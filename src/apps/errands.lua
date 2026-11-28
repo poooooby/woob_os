@@ -1,11 +1,11 @@
 -- Errands (the model is src/errands.lua, env.errands). Two tabs:
 --   Jobs  the three jobs posted (new every six hours) beside the chosen one: what it is, the types it
---         favours, the level it has in mind, how long, what it pays; Choose Team opens the picker (the
---         party, then a box): up to three, a star on the ones whose types suit it, the grade they'd
+--         favours, the level it has in mind, how long, what it pays; Choose Team opens the picker (a page
+--         for the party first, then one for each box): up to three, a star on the ones whose types suit it, the grade they'd
 --         earn, Send
 --   Out   the teams out: how long is left, then Back and Collect (money, the item, EXP for each);
 --         Call Back brings a team home early with nothing (asked twice)
---   buttons  L / R the tab (the box, picking), Up / Down choose, A choose / add / collect, START send,
+--   buttons  L / R the tab (the page: Party, then each box, picking), Up / Down choose, A choose / add / collect, START send,
 --            SELECT call back, B back / close
 --   touch    the tabs, a row, the buttons; drag (or the wheel) scrolls the picker
 --
@@ -40,10 +40,9 @@ return function(ctx, env)
   local function se(name) if env.se then pcall(env.se, name) end end
   local function now() return env.now and env.now() or 0 end
 
-  local st = { tab = "jobs", job = 1, out = 1, picking = false, box = 1, rows = {}, cursor = 1, top = 0, visible = 6,
+  local st = { tab = "jobs", job = 1, out = 1, picking = false, box = 0, rows = {}, cursor = 1, top = 0, visible = 6,
                team = {}, grade = nil, score = 0, toast = nil, keys = false, recallAt = -10, recallI = nil, typeText = {} }
   W.state = st
-  if Bx and Bx.current then st.box = Bx.current(session()) or 1 end
   local resume = ctx.resume
   if resume and resume.app == ctx.app and type(resume.state) == "table" and resume.state.tab == "out" then st.tab = "out" end
   ctx.resume = nil
@@ -131,7 +130,7 @@ return function(ctx, env)
     if not p then return end
     if p.taken then se("SE_FAILURE") return toast(why("taken"), true) end
     if #Er.out() >= Er.MAX then se("SE_FAILURE") return toast(why("busy"), true) end
-    st.picking, st.team, st.cursor, st.top = true, {}, 1, 0
+    st.picking, st.team, st.cursor, st.top, st.box = true, {}, 1, 0, 0
     rebuild()
     regrade()
     se("SE_SELECT")
@@ -152,6 +151,13 @@ return function(ctx, env)
       st.team[#st.team + 1] = r.addr
     end
     regrade()
+    se("SE_SELECT")
+  end
+  -- (the picker's pages: 0 the party, then 1 .. Bx.BOXES; the team kept across them)
+  local function turnPage(d)
+    st.box = (st.box + d) % ((Bx.BOXES or 14) + 1)
+    st.cursor, st.top = 1, 0
+    rebuild()
     se("SE_SELECT")
   end
   local function send()
@@ -211,9 +217,7 @@ return function(ctx, env)
     if st.picking then
       if pressed("b") then st.picking = false se("SE_SELECT") return true end
       if pressed("l") or pressed("r") then
-        st.box = (st.box - 1 + (pressed("r") and 1 or -1)) % (Bx.BOXES or 14) + 1
-        rebuild()
-        se("SE_SELECT")
+        turnPage(pressed("r") and 1 or -1)
       elseif pressed("start") then send()
       elseif pressed("a") then toggle(st.cursor)
       elseif nav.up or nav.down then
@@ -248,11 +252,7 @@ return function(ctx, env)
     if arg == TAB_OUT then st.tab, st.picking = "out", false return se("SE_SELECT") end
     if arg == GO then return openPicker() end
     if arg == SEND then return send() end
-    if arg == BOX_PREV or arg == BOX_NEXT then
-      st.box = (st.box - 1 + (arg == BOX_NEXT and 1 or -1)) % (Bx.BOXES or 14) + 1
-      rebuild()
-      return se("SE_SELECT")
-    end
+    if arg == BOX_PREV or arg == BOX_NEXT then return turnPage(arg == BOX_NEXT and 1 or -1) end
     if type(arg) ~= "number" then return end
     if arg > RECALL and arg <= RECALL + 3 then return recall(arg - RECALL) end
     if arg > COLLECT and arg <= COLLECT + 3 then return collect(arg - COLLECT) end
@@ -634,7 +634,7 @@ return function(ctx, env)
     K.addHit(K.R(x + w - 12, y, 12, 10), "win", BOX_NEXT)
     local since = clock - mv.boxAt
     local eb = K.outCubic(since / 0.26)
-    local bname = Bx.boxName(session(), st.box) or ""
+    local bname = st.box == 0 and T("boxes.party") or Bx.boxName(session(), st.box) or ""
     K.bold(bname, x + 12 + (1 - eb) * mv.boxDir * 6, y + 2.7, K.fit(bname, 4.6, w - 26), C.ink, "center", w - 24, eb)
     K.hairline(x + 2, y + 10, w - 4)
     local top = y + 10.5
@@ -955,7 +955,7 @@ return function(ctx, env)
     if mv.box ~= st.box then
       if mv.box ~= nil then
         local d = st.box - mv.box
-        if abs(d) > (Bx.BOXES or 14) / 2 then d = -d end
+        if abs(d) > ((Bx.BOXES or 14) + 1) / 2 then d = -d end
         mv.boxAt, mv.boxDir = clock, d > 0 and 1 or -1
       end
       mv.box = st.box

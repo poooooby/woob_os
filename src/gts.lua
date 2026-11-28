@@ -16,7 +16,7 @@
 --                           port (the Game Boy games: src/gb/port.lua -- their Pokémon, the trades)
 --   Gx.REGIONS, Gx.LEVELS (request ranges)
 --   Gx.canSend(s, addr) -> true | false, reason        addr: Bx.addr(...)
---   Gx.candidates(s, box, filter) -> { addr ... }       (the party, then that box)
+--   Gx.candidates(s, page, filter) -> { addr ... }      (page 0 or nil: the party; 1..: that box alone)
 --   Gx.wonder(s, addr) -> true, recv, stranger | false, reason
 --   Gx.deposit(s, addr, species, levels, now) / Gx.withdraw(s) / Gx.settle(s, now) / Gx.collect(s)
 --   Gx.posted() -> the deposit { mon, species, levels, at, matchAt, received, stranger } | nil
@@ -160,15 +160,16 @@ return function(engine, deps)
     end
     return true
   end
-  -- the party, then box b: the Pokémon there (filter(addr, mon) -> keep?)
+  -- the party (b 0 or nil) or box b: the Pokémon there (filter(addr, mon) -> keep?)
   function Gx.candidates(s, b, filter)
     local out = {}
-    for i = 1, 6 do
-      local addr = Bx.addr("party", i)
-      local mon = Bx.get(s, addr)
-      if mon and (not filter or filter(addr, mon)) then out[#out + 1] = addr end
-    end
-    if b then
+    if not b or b == 0 then
+      for i = 1, 6 do
+        local addr = Bx.addr("party", i)
+        local mon = Bx.get(s, addr)
+        if mon and (not filter or filter(addr, mon)) then out[#out + 1] = addr end
+      end
+    else
       for i = 1, Bx.SLOTS do
         local addr = Bx.addr("box", i, b)
         local mon = Bx.get(s, addr)

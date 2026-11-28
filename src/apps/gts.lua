@@ -1,5 +1,5 @@
 -- GTS: the Global Trade Station and Wonder Trade (the model is src/gts.lua, env.gts). Three tabs:
---   Wonder Trade  your Pokémon (the party, then a box) on the left, the chosen one on the right:
+--   Wonder Trade  your Pokémon (a page for the party, then one for each box) on the left, the chosen one on the right:
 --                 Send, and a trainer somewhere in the world sends one back (the globe searching,
 --                 the pad swapping the Poké Balls, the newcomer revealed)
 --   GTS           the strangers' listings: what they offer, what they want; the ones you can answer
@@ -8,7 +8,7 @@
 --                 when someone answers; collect it, or withdraw yours
 -- A trade evolution (Kadabra, Machoke ...) plays the game's own evolution scene, then the window comes
 -- back.
---   buttons  Up / Down choose, L / R the box (or the letter, choosing a species), A, B back / close,
+--   buttons  Up / Down choose, L / R the page: Party, then each box (or the letter, choosing a species), A, B back / close,
 --            START the next tab
 --   touch    the tabs, a row, the buttons; drag (or the wheel) scrolls
 -- The look is the Pokédex's glass: the backdrop's lights turning to the shown Pokémon's types (your
@@ -66,6 +66,7 @@ local TAB_KEY = { "gts.wonder", "gts.browse", "gts.deposit" }
 local HINTS = {
   pick = { { "A", "hint.choose" }, { "L R", "hint.box" }, { "START", "hint.tab" }, { "B", "hint.close" } },
   pickBack = { { "A", "hint.choose" }, { "L R", "hint.box" }, { "B", "hint.back" } },
+  pickAll = { { "A", "hint.choose" }, { "B", "hint.back" } },
   browse = { { "A", "hint.trade" }, { "START", "hint.tab" }, { "B", "hint.close" } },
   deposit = { { "A", "hint.choose" }, { "START", "hint.tab" }, { "B", "hint.close" } },
   species = { { "A", "hint.choose" }, { "L R", "hint.letter" }, { "B", "hint.back" } },
@@ -84,13 +85,12 @@ return function(ctx, env)
   local function now() return env.now and env.now() or 0 end
 
   local st = {
-    tab = "wonder", box = 1, rows = {}, cursor = 1, top = 0, visible = 6, picking = nil,
+    tab = "wonder", box = 0, rows = {}, cursor = 1, top = 0, visible = 6, picking = nil,
     lcursor = 1, ltop = 0, listings = {}, listingsAt = nil, lrowH = LROW_H,
     sheet = nil, species = {}, scursor = 1, stop = 0, levels = 1, confirm = nil, yes = true,
     search = nil, reveal = nil, toast = nil, request = nil, depKey = nil, dep = {},
   }
   W.state = st
-  if Bx and Bx.current then st.box = Bx.current(session()) or 1 end
   -- (back from the game's evolution scene: the tab it was on)
   local resume = ctx.resume
   if resume and resume.app == ctx.app and type(resume.state) == "table" then
@@ -162,7 +162,8 @@ return function(ctx, env)
 
   -- ------- the rows (made on a change, not per frame)
 
-  -- the picker: the party, then the box (or, answering a listing, every Pokémon that fits)
+  -- the picker: the party's page or a box's (or, answering a listing, every Pokémon that fits, each
+  -- saying where it is)
   local function rebuildRows()
     local s = session()
     local rows = st.rows
@@ -183,6 +184,8 @@ return function(ctx, env)
         local info = Bx.info(mon, T)
         r.addr, r.mon, r.ok, r.why = addr, mon, ok, (not ok) and why(reason) or nil
         r.name, r.level, r.party = info and info.name or "?", tonumber(mon.level) or 1, addr.loc == "party"
+        r.where = (st.picking and st.picking.purpose == "accept")
+          and (r.party and T("boxes.party") or Bx.boxName(s, addr.boxId) or "") or nil
         r.sp = (tonumber(mon.species or mon.speciesId) or mon.species)
         r.shiny = info and info.shiny == true
         setTypes(r, info or false)
@@ -405,14 +408,14 @@ return function(ctx, env)
     end
   end
   local function setBox(d)
-    st.box = (st.box - 1 + d) % (Bx.BOXES or 14) + 1
+    st.box = (st.box + d) % ((Bx.BOXES or 14) + 1)
     st.cursor, st.top = 1, 0
     rebuildRows()
     se("SE_SELECT")
   end
   local function pickFor(purpose, listing)
     st.picking = { purpose = purpose, listing = listing }
-    st.cursor, st.top = 1, 0
+    st.cursor, st.top, st.box = 1, 0, 0
     rebuildRows()
     if #st.rows == 0 and purpose == "accept" then
       st.picking = nil
@@ -621,7 +624,7 @@ return function(ctx, env)
     if st.confirm then return T.list(HINTS.confirm) end
     if st.sheet == "species" then return T.list(HINTS.species) end
     if st.sheet == "levels" then return T.list(HINTS.levels) end
-    if st.picking then return T.list(HINTS.pickBack) end
+    if st.picking then return T.list(st.picking.purpose == "accept" and HINTS.pickAll or HINTS.pickBack) end
     if st.tab == "wonder" then return T.list(HINTS.pick) end
     if st.tab == "browse" then return T.list(HINTS.browse) end
     return T.list(HINTS.deposit)
@@ -899,7 +902,7 @@ return function(ctx, env)
       K.addHit(K.R(x, y, 12, 10), "win", BOX_PREV)
       K.chevron(x + w - 5, y + 5.3, 4, C.accent, 1)
       K.addHit(K.R(x + w - 12, y, 12, 10), "win", BOX_NEXT)
-      local name = Bx.boxName(session(), st.box) or ""
+      local name = st.box == 0 and T("boxes.party") or Bx.boxName(session(), st.box) or ""
       local ns = K.fit(name, 4.6, w - 26)
       -- (the box's name sliding in from the side it turned to)
       local e = mv.listDir ~= 0 and K.outCubic(since / 0.28) or 1
@@ -935,14 +938,12 @@ return function(ctx, env)
       G.circle("fill", K.X(x + 8.5 + dx), K.Y(ry + 6), 4.8 * K.sc)
       if env.monIconOf then pcall(env.monIconOf, r.mon, x + 3 + dx, ry + 0.5, 11, i == st.cursor and frame or 0, a * f0 * e) end
       local ns = K.fit(r.name, 4.6, w - 40)
-      K.text(r.name, x + 15 + dx, ry + (r.why and 1.2 - gx * 1.5 or 3.4), ns, r.ok and C.ink or C.faint)
+      K.text(r.name, x + 15 + dx, ry + ((r.why or r.where) and 1.2 - gx * 1.5 or 3.4), ns, r.ok and C.ink or C.faint)
       K.text(levelText(r.level), x + w - 4 - 20 + dx, ry + 3.4, 4, C.soft, "right", 20)
       -- (why it can't go: at the size it has at 100%, so a long reason takes no more lines than it did)
       if r.why then K.text(r.why, x + 15 + dx, ry + 6.6, 3.2 / (1 + gx), C.red, "left", w - 40) end
-      if r.party then
-        K.col(C.gold, 0.95)
-        G.circle("fill", K.X(x + w - 4 - 22 - 1.5 + dx), K.Y(ry + ROW_H / 2), 1 * K.sc)
-      end
+      -- (answering a listing: where it is, the party or its box)
+      if r.where and not r.why then K.text(r.where, x + 15 + dx, ry + 6.6, K.fit(r.where, 3.2 / (1 + gx), w - 40), C.soft) end
       if r.shiny then sparkle(x + 13.5 + dx, ry + 2.2, 1.4, C.gold, 0.9) end
       K.setFade(f0)
       K.addHit(K.R(x + 1.5, ry0 + 0.4, w - 3, ROW_H - 0.8), "win", ROW + i, clip)
@@ -1434,7 +1435,7 @@ return function(ctx, env)
     if st.box ~= mv.box then
       if mv.box ~= nil then
         local d = st.box - mv.box
-        if abs(d) > (Bx.BOXES or 14) / 2 then d = -d end
+        if abs(d) > ((Bx.BOXES or 14) + 1) / 2 then d = -d end
         mv.listAt, mv.listDir = clock, d > 0 and 1 or -1
       end
       mv.box = st.box

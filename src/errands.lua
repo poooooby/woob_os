@@ -12,7 +12,8 @@
 --       src/gb/port.lua -- their Pokémon, EXP, Bag and money)
 --   Er.JOBS ; Er.HOURS ; Er.MAX
 --   Er.board(s, now) -> the three jobs posted { key, job, hours, taken }
---   Er.canSend(s, addr) -> true | false, reason ; Er.candidates(s, box) -> { addr } (the party, then box)
+--   Er.canSend(s, addr) -> true | false, reason ; Er.candidates(s, page) -> { addr } (page 0 or nil: the party;
+--       1..: that box alone)
 --   Er.send(s, key, addrs, now) -> true, errand | false, reason
 --   Er.out() -> the teams out { key, job, hours, at, ends, team = { mon }, grade, reward, back }
 --   Er.settle(s, now) (a team back: an "errand" notification) ; Er.waiting() -> teams back
@@ -147,11 +148,12 @@ return function(engine, deps)
   end
   function Er.candidates(s, b)
     local out = {}
-    for i = 1, 6 do
-      local addr = Bx.addr("party", i)
-      if Bx.get(s, addr) then out[#out + 1] = addr end
-    end
-    if b then
+    if not b or b == 0 then
+      for i = 1, 6 do
+        local addr = Bx.addr("party", i)
+        if Bx.get(s, addr) then out[#out + 1] = addr end
+      end
+    else
       for i = 1, Bx.SLOTS do
         local addr = Bx.addr("box", i, b)
         if Bx.get(s, addr) then out[#out + 1] = addr end

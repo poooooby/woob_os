@@ -5,6 +5,12 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Changed
+- **Choosing Pokémon in Errands and the GTS:** the party has a page of its own, the first, then a page for each
+  box (L / R or the arrows), so a party Pokémon is never mixed in with a box's. A team for an errand can come
+  from several pages. Lists of every Pokémon at once (answering a GTS listing, Condition's Search) say under
+  each name whether it's in the party or which box it's in.
+
 ## [0.28.0] - 2026-11-26
 
 ### Added

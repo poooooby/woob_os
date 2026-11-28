@@ -517,7 +517,23 @@ if Er then
   -- (a free job chosen, the picker, a team, Send)
   for i, p in ipairs(Er.board(es, tnow)) do if not p.taken then est.job = i end end
   W.input(input({ "a" }), NONE)
-  T.check(est.picking and #est.rows >= 3, "A: the picker (the party, then the box)")
+  T.check(est.picking and #est.rows >= 3, "A: the picker")
+  do
+    -- (a page for the party, then one for each box: never the two mixed)
+    local function only(loc) for _, r in ipairs(est.rows) do if r.addr.loc ~= loc then return false end end return true end
+    T.check(est.box == 0 and only("party") and #est.rows == #Bx.party(es), "the Party page first, the party alone")
+    W.input(input({ "a" }), NONE)
+    W.input(input({ "r" }), NONE)
+    T.check(est.box == 1 and only("box") and #est.team == 1, "R: box 1, its Pokémon alone, the team kept")
+    pcall(function() drawWin(W, false) end)
+    W.input(input({ "l" }), NONE)
+    W.input(input({ "l" }), NONE)
+    T.eq(est.box, Bx.BOXES, "L from Party: round to the last box")
+    W.input(input({ "r" }), NONE)
+    T.check(est.box == 0 and only("party"), "R: back to Party")
+    W.input(input({ "a" }), NONE)
+    T.eq(#est.team, 0, "the team's one taken off on its page")
+  end
   okW, err = pcall(function() for _ = 1, 2 do drawWin(W, false) drawWin(W, true) end end)
   T.check(okW, "draws the picker (" .. tostring(err) .. ")")
   W.input(input({ "a" }), NONE)

@@ -84,7 +84,12 @@ return function(ctx, env)
     st.rows = st.mode == "party" and Cd.party(s) or Cd.search(s, st.cat)
     st.cursor = 1
     for i, r in ipairs(st.rows) do if r.mon == keep then st.cursor = i end end
-    for _, r in ipairs(st.rows) do r.info = info(r.mon) end
+    for _, r in ipairs(st.rows) do
+      r.info = info(r.mon)
+      -- (Search ranks the party and every box together: each row says where it is)
+      r.whereText = st.mode == "search" and ((r.where or 0) == 0 and T("cond.party")
+        or tostring(env.bx and env.bx.boxName(s, r.where) or r.where)) or nil
+    end
     if st.compare then
       local c = st.compare.mon
       st.compare = nil
@@ -428,7 +433,12 @@ return function(ctx, env)
       local ink = (on and focused) and WHITE or UI.label
       if env.monIcon then pcall(env.monIcon, r.info.species, x + 1, ry - 0.5, 11, 0, 1, 1, 1, K.getFade()) end
       local nw = w - 30
-      K.text(r.info.name, x + 13, ry + 3, K.fit(r.info.name, 4.6, nw), ink)
+      if r.whereText then
+        K.text(r.info.name, x + 13, ry + 1.3, K.fit(r.info.name, 4.2, nw), ink)
+        K.text(r.whereText, x + 13, ry + 6.5, K.fit(r.whereText, 3, nw), (on and focused) and WHITE or UI.secondary)
+      else
+        K.text(r.info.name, x + 13, ry + 3, K.fit(r.info.name, 4.6, nw), ink)
+      end
       -- (its value: the condition searched, or a mini pentagon's mean, filling as it rises in)
       local v = st.mode == "search" and r.conds[st.cat] or floor((r.conds[1] + r.conds[2] + r.conds[3] + r.conds[4]
         + r.conds[5]) / 5)

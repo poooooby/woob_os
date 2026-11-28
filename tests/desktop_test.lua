@@ -2081,6 +2081,16 @@ local GW = D.window()
 T.check(GW and GW.title == "GTS", "GTS opens")
 local gw = GW.state
 T.check(#gw.rows >= 2 and gw.tab == "wonder", "Wonder Trade: your Pokémon to choose from")
+do
+  -- (a page for the party, then one for each box: never the two mixed)
+  local function only(loc) for _, r in ipairs(gw.rows) do if r.addr.loc ~= loc then return false end end return true end
+  T.check(gw.box == 0 and only("party"), "the Party page first, the party alone")
+  press("r")
+  draw(2)
+  T.check(gw.box == 1 and only("box"), "R: box 1, its Pokémon alone")
+  press("l")
+  T.check(gw.box == 0 and only("party") and gw.cursor == 1, "L: back to Party")
+end
 press("down")
 press("a")
 T.check(gw.confirm and gw.confirm.kind == "wonder", "A: send it?")
@@ -2138,7 +2148,14 @@ do
   T.eq(gw.sheet, "species", "a tap on the card itself: still there")
   GW.tap(2014)
   T.check(gw.sheet == nil and gw.request == nil, "Cancel: closed")
+  gw.picking = { purpose = "accept", listing = { offerName = "X" } }
+  local hasBox = false
+  for _, h in ipairs(GW.hints()) do if h[1] == "L R" then hasBox = true end end
+  T.check(not hasBox, "answering a listing: no L R Box in the hints")
   gw.picking = { purpose = "deposit" }
+  hasBox = false
+  for _, h in ipairs(GW.hints()) do if h[1] == "L R" then hasBox = true end end
+  T.check(hasBox, "choosing a deposit: L R Box")
   draw(2)
   T.check(hitAt(2015) ~= nil, "choosing a Pokémon: a Back")
   GW.tap(2015)
