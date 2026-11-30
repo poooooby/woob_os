@@ -588,12 +588,12 @@ return function(K, env, T, Bx, st, A)
       -- the types
       local total = 0
       for i = 1, #info.types do
-        total = total + (K.typeBadgeW(info.types[i].id, 6) or K.width(info.types[i].name, 3.8) + 6) + 1.5
+        total = total + (K.typeBadgeW(info.types[i].name, 6) or K.width(info.types[i].name, 3.8) + 6) + 1.5
       end
       local cx = horizontal and tx or tx + (tw - total + 1.5) / 2
       for i = 1, #info.types do
         local t = info.types[i]
-        local pw = K.typeBadge(t.id, cx, ty, 6)
+        local pw = K.typeBadge(t.name, TYPE[t.id] or C.faint, cx, ty, 6)
         if not pw then
           pw = K.width(t.name, 3.8) + 6
           K.col(TYPE[t.id] or C.faint)

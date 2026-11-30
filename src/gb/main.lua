@@ -874,8 +874,6 @@ return function(mod, loadSibling, optionsRow)
   local function applyTextSize()
     local pct = Settings and Settings.textSize(option("textSize", 100)) or tonumber(option("textSize", 100)) or 100
     Kit.setTextScale(pct / 100)
-    -- (the type badges, their names written on them in English: only while the words are English)
-    Kit.badges = T and T.code and T.code() == "en" or false
     -- (the theme, the same way: Light, Dark or OLED)
     Kit.setTheme(Settings and Settings.theme(option("theme", "light")) or option("theme", "light"))
     -- (the Overworld GPS switch: the mod option or Settings > Map, whichever changed last)

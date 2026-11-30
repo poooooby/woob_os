@@ -192,9 +192,9 @@ return function(ctx, env)
   local names = { [t1 or 0] = typeName(t1) }
   if t2 then names[t2] = typeName(t2) end
   local function typeChip(id, x, y, h)
-    local bw = K.typeBadge(id, x, y, h)
-    if bw then return bw end
     local name = names[id] or ""
+    local bw = K.typeBadge(name, TYPE[id] or TYPE[0], x, y, h)
+    if bw then return bw end
     local tw = K.width(name, h * 0.62) + h * 1.2
     local c = TYPE[id] or TYPE[0]
     local r = K.R(x, y, tw, h)

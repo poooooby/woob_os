@@ -78,7 +78,8 @@ return function(K, env, T, A, sumView)
   -- (the badge with its type's name beside it) -> its width
   local function typeChip(id, x, y, s, size, ink)
     if not (id and TYPE[id]) then return 0 end
-    local bw = K.typeBadge(id, x, y, s)
+    -- (the badge, its name on it; else the square symbol and the name beside it)
+    local bw = K.typeBadge(T(TYPE_KEY[id]), TYPE[id], x, y, s)
     if bw then return bw end
     typeBadge(id, x, y, s)
     local name = T(TYPE_KEY[id])
@@ -87,7 +88,7 @@ return function(K, env, T, A, sumView)
   end
   local function chipW(id, s, size)
     if not (id and TYPE[id]) then return 0 end
-    return K.typeBadgeW(id, s) or s + 1.2 + K.width(T(TYPE_KEY[id]), size)
+    return K.typeBadgeW(T(TYPE_KEY[id]), s) or s + 1.2 + K.width(T(TYPE_KEY[id]), size)
   end
   -- the lead's medal by its picture: a gold disc, a white edge, a crown
   local GOLD, GOLD_D = { 250, 190, 40 }, { 205, 135, 20 }

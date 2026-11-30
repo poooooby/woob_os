@@ -3,16 +3,16 @@
 Each picture is trimmed to what it shows, fitted into its cell (a sixteenth of the cell left round it, so
 mipmaps don't bleed between neighbours) and centred. Cells come in a few sizes, packed in rows: big squares
 for what's drawn large (the types' symbols, the Poké Ball's watermark, the pockets'), wide ones for the type
-badges and the matchup chips, small squares for the stars and the signs. Pixels with nothing showing keep the
+badge's blank pill and the matchup chips, small squares for the stars and the signs. Pixels with nothing showing keep the
 picture's own colour, so a picture tinted or scaled down gets no dark fringe.
 
-The symbols are made white silhouettes (whatever colour a source is): they're tinted where they're drawn.
-The badges and the chips keep their own colours.
+The symbols and the badge's pill are made white silhouettes (whatever colour a source is): they're tinted where
+they're drawn. The chips keep their own colours.
 
     python tools/build_atlas.py
 
-Names in the map: type<id> (the game's type ids, 0..18, 9 the "???"), badge<id> (no 9: from badges.png, a sheet
-of two columns), ball, pocketItems, pocketBerries, pocketKey, pocketTm, pocketPyramid, chipAtk, chipDef,
+Names in the map: type<id> (the game's type ids, 0..18, 9 the "???"), typeBadge (the blank pill a type's name is
+written on), ball, pocketItems, pocketBerries, pocketKey, pocketTm, pocketPyramid, chipAtk, chipDef,
 starFull, starBlank, star3, star4, male, female.
 """
 import os
@@ -25,7 +25,7 @@ ROOT = os.path.dirname(HERE)
 SRC = os.path.join(HERE, "atlas")
 W = 1280
 
-BIG, BADGE, CHIP, MID, SMALL = (256, 256), (256, 112), (256, 128), (128, 128), (64, 64)
+BIG, BADGE, CHIP, MID, SMALL = (256, 256), (256, 96), (256, 128), (128, 128), (64, 64)
 # file -> (name in the map, cell, made white)
 FILES = {
     "ball.png": ("ball", BIG, True),
@@ -34,6 +34,7 @@ FILES = {
     "pocket_key.png": ("pocketKey", BIG, True),
     "pocket_tm.png": ("pocketTm", BIG, True),
     "pocket_pyramid.png": ("pocketPyramid", BIG, True),
+    "type_badge.png": ("typeBadge", BADGE, True),
     "chip_atk.png": ("chipAtk", CHIP, False),
     "chip_def.png": ("chipDef", CHIP, False),
     "star3.png": ("star3", MID, True),
@@ -43,8 +44,6 @@ FILES = {
     "male.png": ("male", SMALL, True),
     "female.png": ("female", SMALL, True),
 }
-# the badges' sheet, read across then down: the game's type id of each
-BADGES = [0, 2, 11, 15, 10, 16, 13, 8, 5, 4, 12, 18, 14, 1, 6, 3, 17, 7]
 
 
 def pixels(im):
@@ -77,45 +76,17 @@ def fitted(im, cell, white):
     return out, w, h
 
 
-def badges():
-    """The sheet's badges, cut where clear rows and columns part them -> [(type id, image)]"""
-    im = Image.open(os.path.join(SRC, "badges.png")).convert("RGBA")
-    a = im.getchannel("A").load()
-    sw, sh = im.size
-
-    def runs(n, on):
-        out, start = [], None
-        for i in range(n):
-            if on(i) and start is None:
-                start = i
-            elif not on(i) and start is not None:
-                out.append((start, i))
-                start = None
-        if start is not None:
-            out.append((start, n))
-        return out
-
-    rows = runs(sh, lambda y: any(a[x, y] > 8 for x in range(0, sw, 2)))
-    cols = runs(sw, lambda x: any(a[x, y] > 8 for y in range(rows[0][0], rows[0][1])))
-    cut = [im.crop((x0, y0, x1, y1)) for (y0, y1) in rows for (x0, x1) in cols]
-    if len(cut) != len(BADGES):
-        sys.exit("badges.png: %d badges found, %d expected" % (len(cut), len(BADGES)))
-    return list(zip(BADGES, cut))
-
-
 def entries():
     out = []
     for f in sorted(os.listdir(SRC)):
         path = os.path.join(SRC, f)
-        if f.startswith("type"):
+        if f.startswith("type") and f[4:6].isdigit():
             out.append(("type%d" % int(f[4:6]), Image.open(path), BIG, True))
         elif f in FILES:
             name, cell, white = FILES[f]
             out.append((name, Image.open(path), cell, white))
-        elif f != "badges.png":
+        else:
             sys.exit("tools/atlas/%s: not a picture the atlas knows" % f)
-    for tid, im in badges():
-        out.append(("badge%d" % tid, im, BADGE, False))
     return out
 
 
@@ -148,7 +119,7 @@ def main():
              '  file = "assets/ui_atlas.png", w = %d, h = %d,' % (W, H)]
 
     def order(n):
-        for i, p in enumerate(("type", "badge")):
+        for i, p in enumerate(("type",)):
             if n.startswith(p) and n[len(p):].isdigit():
                 return (i, int(n[len(p):]), n)
         return (2, 0, n)

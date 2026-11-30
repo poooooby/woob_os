@@ -188,7 +188,7 @@ return function(K, env, T, st, A, KINDS)
 
   -- a type's pill -> its width (`ring`: a light edge, on a backdrop of its own colour)
   local function pill(id, name, x, y, h, size, a, ring)
-    local bw = K.typeBadge(id, x, y, h, a)
+    local bw = K.typeBadge(name, TYPE[id] or C.faint, x, y, h, a)
     if bw then return bw end
     local pw = K.width(name, size) + 5
     local b = K.R(x, y, pw, h)

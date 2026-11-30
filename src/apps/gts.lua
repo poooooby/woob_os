@@ -682,7 +682,7 @@ return function(ctx, env)
   local function chipW(text, size) return K.width(text, size) + 3 end
   -- a type's pill -> its width
   local function typePill(id, name, x, y, h, size, a, ring)
-    local bw = K.typeBadge(id, x, y - h * gx / 2, h * (1 + gx), a)
+    local bw = K.typeBadge(name, TYPE[id] or C.faint, x, y - h * gx / 2, h * (1 + gx), a)
     if bw then return bw end
     local pw = K.width(name, size) + 5
     -- (as tall as its words: grown round its middle with the text size)
@@ -697,8 +697,8 @@ return function(ctx, env)
   local function pillsW(o, size, h)
     if not o.t1 then return 0 end
     local bh = h * (1 + gx)
-    local w = K.typeBadgeW(o.t1, bh) or K.width(o.n1 or "", size) + 5
-    if o.t2 then w = w + 1.5 + (K.typeBadgeW(o.t2, bh) or K.width(o.n2 or "", size) + 5) end
+    local w = K.typeBadgeW(o.n1 or "", bh) or K.width(o.n1 or "", size) + 5
+    if o.t2 then w = w + 1.5 + (K.typeBadgeW(o.n2 or "", bh) or K.width(o.n2 or "", size) + 5) end
     return w
   end
   local function pills(o, x, y, h, size, a, ring)

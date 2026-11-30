@@ -18,7 +18,7 @@ All notable changes to this mod are documented here, in
 - **A new typeface:** WoobOS's screens are set in Inter, with a true semibold for titles and names. The game's own
   text is unchanged.
 - **New artwork across the menus:** Elginive's type symbols in the Pokémon menu, the summary, the Bag and the catch
-  and evolution pages; type badges with the type's name on them (with WoobOS in English); a picture for each of
+  and evolution pages; type badges with the type's name on them, in every language; a picture for each of
   the Bag's pockets; new ♂ and ♀ signs, sparkles, matchup chips in a battle's switch, the Poké Ball turning behind
   pages and the trainer card's stars. All sharp at any size.
 - **The trainer card's badges:** each badge's glass sheen is round, inside its socket; a pale oval stuck out

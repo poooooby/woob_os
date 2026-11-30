@@ -275,18 +275,20 @@ return function(deps)
     end
     return atlas or nil
   end
-  local function quadOf(A, name, e, part)
+  -- (capL / capR: a pill's ends, in its heights; a name always sliced the same way)
+  local function quadOf(A, name, e, part, capL, capR)
     local key = part and (name .. part) or name
     local q = A.quads[key]
     if not q then
       if part then
-        -- (a slice of the picture itself, its cell's margins left out: "L" its left end h wide, "M" a column
-        -- from its middle, "R" its right end half h wide)
+        -- (a slice of the picture itself, its cell's margins left out: "L" its left end, "M" a column from its
+        -- middle, "R" its right end)
         local px, py = e[1] + floor((e[3] - e[6]) / 2), e[2] + floor((e[4] - e[7]) / 2)
         local ph = e[7]
-        if part == "L" then q = love.graphics.newQuad(px, py, ph, ph, A.map.w, A.map.h)
-        elseif part == "R" then q = love.graphics.newQuad(px + e[6] - ph / 2, py, ph / 2, ph, A.map.w, A.map.h)
-        else q = love.graphics.newQuad(px + ph, py, 1, ph, A.map.w, A.map.h) end
+        local lw, rw = floor(ph * capL + 0.5), floor(ph * capR + 0.5)
+        if part == "L" then q = love.graphics.newQuad(px, py, lw, ph, A.map.w, A.map.h)
+        elseif part == "R" then q = love.graphics.newQuad(px + e[6] - rw, py, rw, ph, A.map.w, A.map.h)
+        else q = love.graphics.newQuad(px + lw, py, 1, ph, A.map.w, A.map.h) end
       else
         q = love.graphics.newQuad(e[1], e[2], e[3], e[4], A.map.w, A.map.h)
       end
@@ -324,35 +326,22 @@ return function(deps)
     if not K.sprite(name, x + w / 2, y + h / 2, asp >= 1 and w or h, 0, c, a) then return false end
     return w
   end
-  -- a pill-shaped picture stretched to w units: its left end (a square h wide) and its right end kept, a column
-  -- from its middle stretched between (c false: its own colours) -> false without it
-  function K.sprite3(name, x, y, w, h, c, a)
+  -- a pill-shaped picture stretched to w units: its ends kept (capL / capR of its height: default a square at the
+  -- left, half that at the right, as the matchup chips' disc wants), a column from its middle stretched between
+  -- (c false: its own colours) -> false without it
+  function K.sprite3(name, x, y, w, h, c, a, capL, capR)
     local A = atlasOf()
     local e = A and A.map[name]
     if not e then return false end
+    capL, capR = capL or 1, capR or 0.5
     if c == false then G.setColor(1, 1, 1, (a or 1) * fade) else col(c, a) end
     local k = h * sc / e[7]
-    local mid = max(0, w - h * 1.5)
-    G.draw(A.img, quadOf(A, name, e, "L"), X(x), Y(y), 0, k, k)
-    if mid > 0 then G.draw(A.img, quadOf(A, name, e, "M"), X(x + h), Y(y), 0, mid * sc, k) end
-    G.draw(A.img, quadOf(A, name, e, "R"), X(x + h + mid), Y(y), 0, k, k)
+    local lw, rw = floor(e[7] * capL + 0.5) * k / sc, floor(e[7] * capR + 0.5) * k / sc
+    local mid = max(0, w - lw - rw)
+    G.draw(A.img, quadOf(A, name, e, "L", capL, capR), X(x), Y(y), 0, k, k)
+    if mid > 0 then G.draw(A.img, quadOf(A, name, e, "M", capL, capR), X(x + lw), Y(y), 0, mid * sc, k) end
+    G.draw(A.img, quadOf(A, name, e, "R", capL, capR), X(x + lw + mid), Y(y), 0, k, k)
     return true
-  end
-  -- a type's badge from the atlas, its name written on it in English: only while K.badges (main.lua: the words are
-  -- English); elsewhere the callers draw their pills with the type's name in the player's language.
-  -- K.typeBadgeW(id, h) -> its width `h` units tall, or nil ; K.typeBadge(id, x, y, h, a) -> its width, or false
-  K.badges = false
-  local BADGE = {}
-  for i = 0, 18 do BADGE[i] = "badge" .. i end
-  function K.typeBadgeW(id, h)
-    local n = K.badges and BADGE[id]
-    local asp = n and K.spriteAspect(n)
-    return asp and h * asp or nil
-  end
-  function K.typeBadge(id, x, y, h, a)
-    local n = K.badges and BADGE[id]
-    if not n then return false end
-    return K.spriteAt(n, x, y, h, false, a)
   end
   -- a four-pointed sparkle, its arms r units from cx, cy, turned: the atlas's, else two thin diamonds crossed (love's
   -- filled polygons have to be convex)
@@ -820,6 +809,51 @@ return function(deps)
     return f
   end
   K.text = text
+  -- a type's badge: the atlas's blank pill in the type's colour, its name written on it in the bold face,
+  -- upper-case, white, in any language. K.typeBadgeW(name, h) -> its width `h` units tall, or nil without the atlas
+  -- (the callers draw their own pills then) ; K.typeBadge(name, c, x, y, h, a) -> its width, or false
+  local BADGE_CAP, BADGE_TEXT, BADGE_PAD = 0.42, 0.54, 0.5
+  -- (upper-case, the accented Latin letters and æ ø å too: UTF-8's C3 A0..BE -> C3 80..9E, but ÷; kept per name)
+  local uppers, nUppers = {}, 0
+  local function upper(s)
+    local u = uppers[s]
+    if not u then
+      u = s:upper():gsub("\195([\160-\190])", function(ch)
+        local c = ch:byte()
+        if c == 183 then return "\195" .. ch end
+        return "\195" .. string.char(c - 32)
+      end)
+      if nUppers > 400 then uppers, nUppers = {}, 0 end
+      uppers[s], nUppers = u, nUppers + 1
+    end
+    return u
+  end
+  K.upper = upper
+  local function badgeW(name, h)
+    heavy = hasBold()
+    local tw = measure(upper(name or ""), h * BADGE_TEXT)
+    heavy = false
+    return max(h * 1.8, tw + h * BADGE_PAD * 2)
+  end
+  function K.typeBadgeW(name, h)
+    if not K.spriteAspect("typeBadge") then return nil end
+    return badgeW(name, h)
+  end
+  function K.typeBadge(name, c, x, y, h, a)
+    if not K.spriteAspect("typeBadge") then return false end
+    local w = badgeW(name, h)
+    K.sprite3("typeBadge", x, y, w, h, c, a, BADGE_CAP, BADGE_CAP)
+    heavy = hasBold()
+    local f = font(h * BADGE_TEXT * sc)
+    heavy = false
+    G.setFont(f)
+    ink(WHITE, a)
+    local s = upper(name or "")
+    if K.audit then auditText(s, x, y + (h - f:getHeight() / sc) / 2, h * BADGE_TEXT, "center", w, f, a) end
+    G.printf(s, X(x), floor(Y(y + (h - f:getHeight() / sc) / 2) + 0.5), w * sc, "center")
+    if not hasBold() then G.printf(s, X(x) + 0.55, floor(Y(y + (h - f:getHeight() / sc) / 2) + 0.5), w * sc, "center") end
+    return w
+  end
   -- text that sits on colour: a faint shadow under it
   function K.label(s, x, y, size, c, align, w, a)
     hold = hold + 1

@@ -1808,8 +1808,7 @@ One picture for everything drawn from art rather than shapes: `assets/ui_atlas.p
   README), cut from its one SVG sheet with Inkscape -- the background, title and coloured circles taken out (class
   `st21` is the white shapes), rendered on clear at 4466 px wide, each circle cropped by its centre (r 216), the
   alpha its shape; `type09_unknown.png` the "???";
-- `badges.png`: a sheet of the type badges (their names on them, in English), two columns; the tool cuts them where
-  clear rows and columns part them and names them by `BADGES` (the sheet's order) -> `badge<id>`;
+- `type_badge.png`: the blank pill a type's name is written on (`typeBadge`, made white, tinted per type);
 - the pockets' pictures `pocket_items / key / tm / berries / pyramid.png`, `ball.png` (the Poké Balls pocket's and the
   turning watermark), `star_full / star_blank.png` (the trainer card), `star4.png` (every sparkle), `star3.png`
   (packed, not used yet), `male / female.png`, `chip_atk / chip_def.png` (the matchup chips: a dark disc with a
@@ -1817,9 +1816,9 @@ One picture for everything drawn from art rather than shapes: `assets/ui_atlas.p
 
 Change a source and run `python tools/build_atlas.py`; the tool and every source are in `.modkitignore` (a new
 source needs its own line). Each picture is trimmed and fitted into a cell (256 px squares: symbols, pockets, the
-ball; 256 x 112: badges; 256 x 128: chips; 128: the four- and three-pointed stars; 64: the card's stars and the
+ball; 256 x 96: the badge's pill; 256 x 128: chips; 128: the four- and three-pointed stars; 64: the card's stars and the
 signs), a sixteenth of the cell left round it, centred, cells packed in rows. The symbols are made white
-silhouettes (tinted where they're drawn), the badges and chips keep their colours; a white picture's clear pixels
+silhouettes (tinted where they're drawn), as is the badge's pill; the chips keep their colours; a white picture's clear pixels
 are white, so tinted or mipmapped there's no dark fringe. Map: `name = { x, y, w, h, fill, pw, ph }` (`fill`: the
 pixels its longer side spans; `pw`, `ph` the picture's own size, centred in the cell).
 
@@ -1827,9 +1826,9 @@ pixels its longer side spans; `pw`, `ph` the picture's own size, centred in the 
   function is at 200 locals): `love.graphics.newImage(mod.assets:path(...), { mipmaps = true })`, linear.
 - `K.sprite(name, cx, cy, size, turn, c, a)`: `size` units across the longer side, white tinted through `K.col`
   (the theme maps it, as the shapes it replaced); `c == false` draws its own colours. `K.spriteAt(name, x, y, h, c, a)`
-  -> its width (laid out by its height); `K.spriteAspect(name)`; `K.sprite3(name, x, y, w, h, c, a)`: a pill
-  stretched to w (its left end a square h wide, its right end half that, a one-pixel column from the middle
-  stretched between). All false / nil without the atlas or the name: every caller keeps its shapes (headless
+  -> its width (laid out by its height); `K.spriteAspect(name)`; `K.sprite3(name, x, y, w, h, c, a, capL, capR)`: a
+  pill stretched to w (its ends kept, capL / capR of its height -- default 1 and 0.5, the chips' disc -- a one-pixel
+  column from the middle stretched between; a name always sliced the same way: its quads are kept by name). All false / nil without the atlas or the name: every caller keeps its shapes (headless
   tests run on them).
 - Where: `type_art.lua` (`Art.type`, the scatters, every pocket's picture; an unknown type Normal's, an unknown
   pocket the Items'), `K.ballMark` (the turning watermark: the summary, the Pokédex, the GTS, the Hall of Fame,
@@ -1838,11 +1837,13 @@ pixels its longer side spans; `pw`, `ph` the picture's own size, centred in the 
   the kit's ♀ / ♂ (`sexLines`: in texts and `K.sexMark`; the summary's, the Hall's, the Pokédex's and Boxes'
   own marks hand over to `K.sexMark` while the atlas is there), the trainer card's stars, the party's matchup chips
   (`multChip`: `sprite3` tinted by the multiple's colour, the text on it).
-- The type badges: `K.typeBadge(id, x, y, h, a)` -> width | false and `K.typeBadgeW(id, h)` -> width | nil, only
-  while `K.badges` -- both mains' `applyTextSize` set it while WoobOS's words are English (`T.code() == "en"`):
-  the badges' names are English. Every type pill tries one first (the summary's, the Pokédex's, the Hall's,
-  Boxes' preview, the GTS's, the catch and evolution pages', the party's chip with its name; their width sums
-  too), else its pill with the type's name in the player's language.
+- The type badges: `K.typeBadge(name, c, x, y, h, a)` -> width | false and `K.typeBadgeW(name, h)` -> width | nil:
+  the blank pill (`sprite3`, ends 0.42 of its height) in the type's colour, the name on it in the SemiBold, white,
+  upper-case (`K.upper`: ASCII and UTF-8's C3 A0..BE, so é -> É and æ ø å -> Æ Ø Å; kana as they are; kept per name),
+  `h * 0.54` big, half a height of room each side, at least 1.8 heights wide; in every language. Every type pill
+  tries one first (the summary's, the Pokédex's, the Hall's, Boxes' preview, the GTS's, the catch and evolution
+  pages', the party's lead card -- in the field and a battle's switch: the badge alone, the other cards keep their
+  square symbols; their width sums too), else its own pill (no atlas: headless).
 - desktop_test checks the map against the PNG (its size, every name drawn, each cell inside, `fill` = the longer
   of `pw` / `ph`) and what each drifting field asks the atlas for.
 

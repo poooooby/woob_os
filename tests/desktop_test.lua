@@ -3391,9 +3391,8 @@ do
   local missing = {}
   for id = 0, 18 do
     if not map["type" .. id] then missing[#missing + 1] = "type" .. id end
-    if id ~= 9 and not map["badge" .. id] then missing[#missing + 1] = "badge" .. id end
   end
-  for _, n in ipairs({ "ball", "starFull", "starBlank", "star4", "male", "female", "chipAtk", "chipDef", "pocketItems",
+  for _, n in ipairs({ "typeBadge", "ball", "starFull", "starBlank", "star4", "male", "female", "chipAtk", "chipDef", "pocketItems",
                        "pocketKey", "pocketTm", "pocketBerries", "pocketPyramid" }) do
     if not map[n] then missing[#missing + 1] = n end
   end
@@ -3423,6 +3422,11 @@ do
   T.eq(field("type", 9), "type9", "the ???: its own symbol")
   T.eq(field("type", 42), "type0", "a type it doesn't know: Normal's")
   Kt.sprite = sprite0
+  -- (a badge's name, upper-case in any language: the accented letters and æ ø å too, ÷ and kana left alone)
+  T.eq(Kt.upper("Électrik"), "ÉLECTRIK", "a badge's name upper-case: French")
+  T.eq(Kt.upper("Fée"), "FÉE", "and its é")
+  T.eq(Kt.upper("Overnaturlig æøå"), "OVERNATURLIG ÆØÅ", "Norwegian's æ ø å")
+  T.eq(Kt.upper("ほのお"), "ほのお", "kana as they are")
 end
 
 run.release()

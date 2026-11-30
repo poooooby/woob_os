@@ -147,7 +147,7 @@ return function(ctx, env)
 
   -- (a type's pill -> its width)
   local function pill(id, name, x, y, h, size, a)
-    local bw = K.typeBadge(id, x, y, h, a)
+    local bw = K.typeBadge(name, TYPE[id] or C.faint, x, y, h, a)
     if bw then return bw end
     local pw = K.width(name, size) + 5
     local b = K.R(x, y, pw, h)
@@ -160,7 +160,7 @@ return function(ctx, env)
   local function pillsWidth(m, size)
     local wsum = 0
     for i = 1, #m.types do
-      wsum = wsum + (K.typeBadgeW(m.types[i].id, 5.6) or K.width(m.types[i].name or "", size) + 5) + (i > 1 and 1.5 or 0)
+      wsum = wsum + (K.typeBadgeW(m.types[i].name or "", 5.6) or K.width(m.types[i].name or "", size) + 5) + (i > 1 and 1.5 or 0)
     end
     return wsum
   end
