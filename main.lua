@@ -1460,7 +1460,22 @@ return function(mod)
   -- seconds (so the map opens at once; opened sooner, it finishes the build itself). Which region,
   -- looked at once a second; each built once
   local mapPrep = { at = nil, game = nil, want = nil, nextLook = 0, built = {} }
+  -- (setting the window's mode again -- FaithfulRes's option, the Switch's dock -- empties every canvas: the
+  -- pictures Boxes keeps in canvases made again when next shown; a resize alone doesn't, and costs only that)
+  SC.gfx = { serial = false }
+  function SC.gfxCheck()
+    local gr = love and love.graphics
+    if not (gr and gr.getDimensions) then return end
+    local FR, k = engine("src.core.FaithfulRes"), SC.gfx
+    local s = FR and FR.modeSerial or 0
+    local w, h = gr.getDimensions()
+    if k.serial == false then k.serial, k.w, k.h = s, w, h return end
+    if s == k.serial and w == k.w and h == k.h then return end
+    k.serial, k.w, k.h = s, w, h
+    if env.bx and env.bx.forgetPictures then env.bx.forgetPictures() end
+  end
   local function frame(game)
+    SC.gfxCheck()
     if env.notice then env.notice.step(game) end
     local m3 = env.map3d
     if not m3 then return end

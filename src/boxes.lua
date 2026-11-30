@@ -368,6 +368,11 @@ return function(engine)
   local infos = setmetatable({}, { __mode = "k" })
   local shinies = setmetatable({}, { __mode = "k" })
   function Bx.forget(mon) if mon then infos[mon], shinies[mon] = nil, nil end end
+  -- (the window's mode set again empties every canvas, the pictures kept here among them: made again when next
+  -- shown)
+  function Bx.forgetPictures()
+    for mon in pairs(infos) do infos[mon] = nil end
+  end
   local function call(f, ...)
     if not f then return nil end
     local ok, a, b = pcall(f, ...)

@@ -886,7 +886,23 @@ return function(mod, loadSibling, optionsRow)
   -- the 3D map's region built in the background, a few milliseconds a frame, once the player's been in
   -- the field a few seconds (so the Map opens at once); which region, looked at once a second
   local mapPrep = { at = nil, game = nil, want = nil, nextLook = 0, built = {} }
+  local gfx = { serial = false }
+  -- (setting the window's mode again -- FaithfulRes's option, the Switch's dock -- empties every canvas: the
+  -- pictures Boxes keeps in canvases made again when next shown; a resize alone doesn't, and costs only that)
+  function gfx.gfxCheck()
+    local gr = love and love.graphics
+    if not (gr and gr.getDimensions) then return end
+    local FR, k = engine("src.core.FaithfulRes"), gfx
+    local s = FR and FR.modeSerial or 0
+    local w, h = gr.getDimensions()
+    if k.serial == false then k.serial, k.w, k.h = s, w, h return end
+    if s == k.serial and w == k.w and h == k.h then return end
+    k.serial, k.w, k.h = s, w, h
+    if env.bx and env.bx.forgetPictures then env.bx.forgetPictures() end
+    if Art and Art.forget then Art.forget() end
+  end
   local function frame(game)
+    gfx.gfxCheck()
     local m3 = env.map3d
     if not m3 then return end
     local g = gameId()

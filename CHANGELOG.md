@@ -21,6 +21,8 @@ All notable changes to this mod are documented here, in
 - **Catching with the party and the box full on Red, Blue, Yellow, Gold, Silver and Crystal:** the games refuse a
   Poké Ball when the party and the current box are both full, however much room the other boxes have. A wild
   battle now moves the current box on to the next one with room first, and so does a catch that fills it.
+- **Boxes' pictures after a change of window size:** changing Faithful Resolution (or docking a Switch) left the
+  picture of any Pokémon already looked at in Boxes blank until the game restarted. They're drawn again.
 
 ## [0.28.0] - 2026-11-26
 
