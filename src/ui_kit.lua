@@ -198,17 +198,40 @@ return function(deps)
   end
   K.R = R
 
-  local fonts = {}
+  -- the face: deps.fontFile(bold) -> a TTF's path (Inter's Regular and SemiBold, assets/fonts/inter), else LÖVE's
+  -- own; the SemiBold while K.bold draws (`heavy`). A face that won't load is LÖVE's own from then on.
+  local fonts, boldFonts = {}, {}
   -- (a canvas of one pixel a unit, on a high-DPI device, wants fonts of its own: K.exactFonts)
-  local exactFonts, exact = {}, false
+  local exactFonts, exactBold, exact = {}, {}, false
+  local heavy = false
+  local faces = {}
+  local function faceOf(bold)
+    local k = bold and 2 or 1
+    if faces[k] == nil then
+      faces[k] = false
+      if deps.fontFile then
+        local ok, path = pcall(deps.fontFile, bold)
+        if ok and type(path) == "string" then faces[k] = path end
+      end
+    end
+    return faces[k] or nil
+  end
   function K.exactFonts(on) exact = on end
   local function font(px)
     px = max(6, floor(px + 0.5))
-    local cache = exact and exactFonts or fonts
+    local cache
+    if heavy then cache = exact and exactBold or boldFonts else cache = exact and exactFonts or fonts end
     local f = cache[px]
     if not f then
+      local face = faceOf(heavy)
       local ok, made
-      if exact then ok, made = pcall(G.newFont, px, "normal", 1) else ok, made = pcall(G.newFont, px) end
+      if face then
+        if exact then ok, made = pcall(G.newFont, face, px, "normal", 1) else ok, made = pcall(G.newFont, face, px) end
+        if not ok then faces[heavy and 2 or 1] = false end
+      end
+      if not (ok and made) then
+        if exact then ok, made = pcall(G.newFont, px, "normal", 1) else ok, made = pcall(G.newFont, px) end
+      end
       f = ok and made or G.getFont()
       if ok and made and deps.fallback then pcall(deps.fallback, made, px, exact) end
       cache[px] = f
@@ -216,6 +239,8 @@ return function(deps)
     return f
   end
   K.font = font
+  -- (does the bold have a face of its own: drawn once in it, else twice a hair apart)
+  local function hasBold() return faceOf(true) ~= nil end
 
   local function X(v) return ox + v * sc end
   local function Y(v) return oy + v * sc end
@@ -1160,6 +1185,13 @@ return function(deps)
 
   -- text a touch heavier (drawn twice, under a pixel apart): titles, the chosen segment
   function K.bold(s, x, y, size, c, align, w, a)
+    if hasBold() then
+      heavy = true
+      local ok, f = pcall(text, s, x, y, size, c, align, w, a)
+      heavy = false
+      if not ok then error(f, 0) end
+      return f
+    end
     text(s, x, y, size, c, align, w, a)
     return text(s, x + 0.55 / sc, y, size, c, align, w, a)
   end

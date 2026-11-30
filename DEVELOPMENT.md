@@ -1785,6 +1785,19 @@ scenes block.
   the field's Bag never there, the battle's party, garbage). Driver scratchpad `gearmenus_driver.lua`
   (FireRed; a stand-in display keeps the pushed frames as PNGs).
 
+### The typeface
+
+Inter 4.1 (https://github.com/rsms/inter, SIL Open Font License; `assets/fonts/inter/` with its `LICENSE.txt`,
+credited in the README): `Inter-Regular.ttf` for words, `Inter-SemiBold.ttf` for `K.bold` (drawn once in it; without
+the face, twice a hair apart as before). Both mains' `makeKit` pass `deps.fontFile(bold)` (inline: main.lua's
+function is at 200 locals); the kit's `font(px)` loads the face at each size, cached per size and weight (and per
+`K.exactFonts`), and falls back to LÖVE's own if the file won't load; the Plain Pixel fallback for kana / CJK
+attaches as it did. Against LÖVE's own: the same line height within a pixel, the baseline a pixel lower, words
+about 5% narrower, the SemiBold about as wide as the Regular, so nothing laid out for the old face overflows
+(SHOWCASE_TEXT=130: the same two R-Bay clips with either face, nothing new). The tests' stand-in `newFont` takes
+both `(size)` and `(file, size, ...)`; desktop_test checks the files and what the kit asks for. Only WoobOS's own
+text: the game's dialogue, battle text and the engine's menus are the engine's (no font hook for mods).
+
 ### The atlas: the types, badges, pockets, the Poké Ball, stars, signs and chips
 
 One picture for everything drawn from art rather than shapes: `assets/ui_atlas.png` and its map

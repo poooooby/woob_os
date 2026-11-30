@@ -185,6 +185,10 @@ return function(mod)
   local FALLBACK_FONT = "assets/fonts/plainpixel/PlainPixel-Regular.ttf"
   local fallbackFonts, fallbackMissing = {}, false
   local Kit = makeKit({
+    -- (the face: Inter, Regular and SemiBold (assets/fonts/inter, SIL Open Font License, credited in the README))
+    fontFile = function(bold)
+      return mod.assets:path(bold and "assets/fonts/inter/Inter-SemiBold.ttf" or "assets/fonts/inter/Inter-Regular.ttf")
+    end,
     -- (the atlas, assets/ui_atlas.png with its map src/ui_atlas.lua, loaded the first time one of its pictures is
     -- drawn: mipmapped and smoothed, as they're drawn large and small)
     atlas = function()

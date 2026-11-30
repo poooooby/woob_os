@@ -180,6 +180,9 @@ The Pokémon Center's nurse: [InnerMobius](https://www.deviantart.com/innermobiu
 
 The type symbols: Elginive's [Pokémon type icons](https://github.com/Elginive/pokemon-type-icons).
 
+The typeface: [Inter](https://github.com/rsms/inter) by Rasmus Andersson and the Inter Project Authors, under the
+[SIL Open Font License](assets/fonts/inter/LICENSE.txt).
+
 The G-Max Factor's mark: Lucidious89's [Dynamax plugin](https://lucidious89-tutorials.gitbook.io/deluxe-battle-kit-tutorial/deluxe-battle-kit-for-v21.1/add-on-tutorials/dynamax).
 
 ---

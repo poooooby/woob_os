@@ -1344,8 +1344,10 @@ return function(deps)
   end
 
   -- a Poké Ball facing us, `rad` units round, at cx, cy: a glossy red top lit from the top left,
-  -- a white foot shading to grey, the band and the button (each half shaded inside a scissor)
+  -- a white foot shading to grey, the band and the button (each half shaded inside a scissor). Its own colours
+  -- in every theme (a thing, not the page: the Dark themes' white-to-dark kept off it)
   local function drawBall(G, cx, cy, rad, a, lit, litK)
+    K.themeHold(true)
     local x, y, R = K.X(cx), K.Y(cy), rad * K.sc
     local sx, sy, sw, sh = G.getScissor()
     local band, b = R * 0.09, R * 0.93
@@ -1392,6 +1394,7 @@ return function(deps)
       K.col(light(lit, 0.45), 0.9 * k)
       G.circle("fill", x - R * 0.04, y - R * 0.05, R * 0.07)
     end
+    K.themeHold(false)
   end
   -- a Poké Ball as the pad's effects draw an item: s units square at x, y (its top left)
   local function ballIcon(_, x, y, s, a)

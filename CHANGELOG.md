@@ -15,6 +15,8 @@ All notable changes to this mod are documented here, in
   on it.
 
 ### Changed
+- **A new typeface:** WoobOS's screens are set in Inter, with a true semibold for titles and names. The game's own
+  text is unchanged.
 - **New artwork across the menus:** Elginive's type symbols in the Pokémon menu, the summary, the Bag and the catch
   and evolution pages; type badges with the type's name on them (with WoobOS in English); a picture for each of
   the Bag's pockets; new ♂ and ♀ signs, sparkles, matchup chips in a battle's switch, the Poké Ball turning behind
@@ -27,6 +29,8 @@ All notable changes to this mod are documented here, in
   each name whether it's in the party or which box it's in.
 
 ### Fixed
+- **The Poké Ball on the PC's pad in the Dark and OLED themes:** its white half came out black. It keeps its own
+  colours in every theme, as the items crossing the pad already did.
 - **Catching with the party and the box full on Red, Blue, Yellow, Gold, Silver and Crystal:** the games refuse a
   Poké Ball when the party and the current box are both full, however much room the other boxes have. A wild
   battle now moves the current box on to the next one with room first, and so does a catch that fills it.

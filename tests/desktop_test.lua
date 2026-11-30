@@ -16,7 +16,8 @@ local GAME = arg[1] or "firered"
 local clock = 100
 local function noop() end
 local fontOf = {}
-local function newFont(px)
+local function newFont(px, size)
+  if type(px) == "string" then px = size or 12 end  -- (a face's file, then its size)
   local f = fontOf[px]
   if not f then
     f = { getWidth = function(_, s) return #tostring(s) * px * 0.55 end, getHeight = function() return px * 1.2 end,
@@ -3358,6 +3359,24 @@ do
        "a clerk's script: no greeting or goodbye round ours")
   T.eq(clerk(false), "lock,faceplayer,checkflag,goto_if,pokemart,loadword,callstd,release",
        "the game's own shop (ours not opened): its goodbye kept")
+end
+
+-- ------- the face: Inter (assets/fonts/inter), its Regular for words, its SemiBold for bold
+do
+  for _, f in ipairs({ "Inter-Regular.ttf", "Inter-SemiBold.ttf", "LICENSE.txt" }) do
+    local h = io.open("mods/woob_os/assets/fonts/inter/" .. f, "rb")
+    T.check(h ~= nil, "assets/fonts/inter/" .. f .. " is there")
+    if h then h:close() end
+  end
+  local Kt = X._test.kit
+  local asked, nf0 = {}, G.newFont
+  G.newFont = function(a, ...) asked[#asked + 1] = type(a) == "string" and a:match("[^/]+$") or "-" return nf0(a, ...) end
+  Kt.frame(G, VP, D.PAGE, 0)
+  Kt.width("a size no other check uses", 37.3)
+  Kt.bold("and bold at it", 0, 0, 37.3, Kt.WHITE)
+  G.newFont = nf0
+  T.eq(asked[1], "Inter-Regular.ttf", "words: Inter's Regular")
+  T.eq(asked[2], "Inter-SemiBold.ttf", "bold: its SemiBold, drawn once")
 end
 
 -- ------- the atlas (assets/ui_atlas.png, made by tools/build_atlas.py): its map and the picture agree

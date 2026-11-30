@@ -14,7 +14,8 @@ local GAME = arg[1] or "firered"
 local clock = 100
 local function noop() end
 local fontOf = {}
-local function newFont(px)
+local function newFont(px, size)
+  if type(px) == "string" then px = size or 12 end  -- (a face's file, then its size)
   local f = fontOf[px]
   if not f then
     f = { getWidth = function(_, s) return #tostring(s) * px * 0.55 end, getHeight = function() return px * 1.2 end,
@@ -952,7 +953,11 @@ st.ctx.done()
   -- a high-DPI device (Android always is): a canvas of exactly the picture's pixels, fonts to match
   local madeW, madeH, madeOpts
   local newFont0, fontScale = love.graphics.newFont, nil
-  love.graphics.newFont = function(px, hinting, dpi) fontScale = dpi; return newFont0(px, hinting, dpi) end
+  love.graphics.newFont = function(a, b, c, d)
+    -- (a face's file first, then the size, hinting and scale; else the size first)
+    if type(a) == "string" then fontScale = d else fontScale = c end
+    return newFont0(a, b, c, d)
+  end
   love.graphics.newCanvas = function(w, h, o)
     madeW, madeH, madeOpts = w, h, o
     return { newImageData = function()
