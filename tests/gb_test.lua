@@ -578,6 +578,52 @@ run.loader.events:emit("battle.started", { battle = { player = { species = p1.sp
                                             kind = "wild" })
 run.loader.events:emit("battle.ended", { battle = {}, result = "win" })
 T.check(Jr.count("wild") >= 1, "a wild battle won")
+-- a full party and a full current box: a wild battle moves the current box on to the next with room (the
+-- carts refuse a Ball then, whatever room the others have)
+do
+  local party0, cur0 = save.party, save.currentBox
+  local fill = {}
+  for b = 1, Bx.BOXES do
+    local mons = Bx.boxMons(save, b)
+    fill[b] = {}
+    for i = 1, #mons do fill[b][i] = mons[i] end
+  end
+  save.party = {}
+  for i = 1, 6 do save.party[i] = newMon("PIDGEY", 5) end
+  local last = Bx.BOXES
+  Bx.setCurrent(save, last)
+  local lastMons = Bx.boxMons(save, last)
+  for i = #lastMons + 1, Bx.SLOTS do lastMons[i] = newMon("RATTATA", 3) end
+  local firstMons = Bx.boxMons(save, 1)
+  for i = #firstMons + 1, Bx.SLOTS do firstMons[i] = newMon("RATTATA", 3) end
+  -- (each battle ended, run from: the journal follows one from its start)
+  local function battle(kind)
+    run.loader.events:emit("battle.started", { battle = {}, kind = kind })
+    run.loader.events:emit("battle.ended", { battle = {}, result = "run" })
+  end
+  battle("trainer")
+  T.eq(Bx.current(save), last, "a trainer battle: the box left as it is")
+  battle("wild")
+  T.eq(Bx.current(save), 2, "a wild battle, the box full: the next with room (past the full first box)")
+  if GEN == 1 then
+    T.check(not require("src.inventory.ItemEffects").ballBoxFull(save, { kind = "wild" }), "the game's Ball check passes")
+  else
+    T.check(not require("src.core.gen2.Boxes").isFull(save, save.currentBox), "the game's Ball check passes")
+  end
+  battle("wild")
+  T.eq(Bx.current(save), 2, "room there: it stays")
+  save.party = { party0[1] }
+  Bx.setCurrent(save, last)
+  run.loader.events:emit("pokemon.caught", { mon = newMon("PIDGEY", 4), species = "PIDGEY", destination = "party" })
+  T.eq(Bx.current(save), last, "room in the party: the box left as it is")
+  for b = 1, Bx.BOXES do
+    local mons = Bx.boxMons(save, b)
+    for i = #mons, 1, -1 do mons[i] = nil end
+    for i, m in ipairs(fill[b]) do mons[i] = m end
+  end
+  save.party = party0
+  Bx.setCurrent(save, cur0 or 1)
+end
 local chList = Ch.list(save)
 T.check(#chList == 5, "Challenges: the week's five")
 -- (the swarm)

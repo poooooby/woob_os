@@ -11,6 +11,11 @@ All notable changes to this mod are documented here, in
   from several pages. Lists of every Pokémon at once (answering a GTS listing, Condition's Search) say under
   each name whether it's in the party or which box it's in.
 
+### Fixed
+- **Catching with the party and the box full on Red, Blue, Yellow, Gold, Silver and Crystal:** the games refuse a
+  Poké Ball when the party and the current box are both full, however much room the other boxes have. A wild
+  battle now moves the current box on to the next one with room first, and so does a catch that fills it.
+
 ## [0.28.0] - 2026-11-26
 
 ### Added

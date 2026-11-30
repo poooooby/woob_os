@@ -7,6 +7,9 @@
 - **Fly and phone calls need the open air,** and the PC is indoors: use them from WoobPad.
 - **Boxes follows the game's rules:** your party keeps a Pokémon that can battle, a Pokémon holding mail
   can't go in a box (take the letter off in Mail first), and Eggs can't be released.
+- **A full box:** with your party full, a catch goes to the next box with room. On Red, Blue, Yellow, Gold,
+  Silver and Crystal, that box becomes the current one as a wild battle starts, so a Poké Ball can always be
+  thrown while any box has room.
 - **WoobPad** isn't in the START menu in a link room or the Safari Zone. Decorate stays at the PC.
 - **Notifications** wait until you're free to move, and aren't kept after you close the game.
 - **Playing by touch:** hold - or + in the Mart and R-Bay to count faster, and tap the number for the most

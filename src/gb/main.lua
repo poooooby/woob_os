@@ -1121,6 +1121,15 @@ return function(mod, loadSibling, optionsRow)
   -- (a sprite set chosen or turned off in another mod: the clerk made again)
   mod.events:on("mod.options_changed", function() clerkSpr = nil end)
   mod.events:on("checkpoint.restored", function() if env.marks then pcall(env.marks.load) end end)
+  -- a wild battle with the party and the current box full, and after a catch that filled it: the next box
+  -- with room becomes the current one (Bx.roomAhead)
+  if env.bx then
+    local function roomAhead() pcall(env.bx.roomAhead, Host.session()) end
+    mod.events:on("battle.started", function(ev)
+      if type(ev) == "table" and ev.kind == "wild" then roomAhead() end
+    end)
+    mod.events:on("pokemon.caught", roomAhead)
+  end
   mod.events:on("save.loaded", function(ev)
     Sh.forget()
     if env.marks then pcall(env.marks.load) end

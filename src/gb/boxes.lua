@@ -88,6 +88,21 @@ return function(H, Gd, Art, deps)
     local mons = Bx.boxMons(s, b)
     return mons and #mons or 0
   end
+  -- a full party and a full current box: the next box with room becomes the current one, so a catch has
+  -- somewhere to go (the carts refuse a Ball then, whatever room the other boxes have) -> that box, or nil
+  function Bx.roomAhead(s)
+    if not s or #Bx.party(s) < Bx.PARTY then return nil end
+    local cur, n = Bx.current(s), Bx.BOXES
+    if Bx.count(s, cur) < Bx.SLOTS then return nil end
+    for off = 1, n - 1 do
+      local b = (cur - 1 + off) % n + 1
+      if Bx.count(s, b) < Bx.SLOTS then
+        Bx.setCurrent(s, b)
+        return b
+      end
+    end
+    return nil
+  end
   -- (read each frame: the player's name for it, else the game's default, made once per box)
   local defaults = {}
   function Bx.boxName(s, b)
