@@ -2900,7 +2900,9 @@ do
   SW.state.focus = "side"
   press("a")
   T.eq(SW.state.focus, "detail", "A: Display")
-  -- (the theme first: Light, Dark, OLED, round again; the kit in it at once)
+  -- (the theme first: Light, Dark, OLED, round again; the kit in it at once. From Light, whatever the
+  -- installation's option says: that option already seen, the app's choice counts)
+  X._test.env.setSetting("theme", "light")
   press("a")
   T.check(Set.get("theme") == "dark" and Kt.theme() == "dark", "A: Dark, the kit dark")
   local okD = pcall(draw, 2)
@@ -3356,6 +3358,52 @@ do
        "a clerk's script: no greeting or goodbye round ours")
   T.eq(clerk(false), "lock,faceplayer,checkflag,goto_if,pokemart,loadword,callstd,release",
        "the game's own shop (ours not opened): its goodbye kept")
+end
+
+-- ------- the atlas (assets/ui_atlas.png, made by tools/build_atlas.py): its map and the picture agree
+do
+  local map = dofile("mods/woob_os/src/ui_atlas.lua")
+  local f = io.open("mods/woob_os/" .. map.file, "rb")
+  local head = f and f:read(24) or ""
+  if f then f:close() end
+  local function u32(s, i) local a, b, c, d = s:byte(i, i + 3) return ((a * 256 + b) * 256 + c) * 256 + d end
+  T.check(head:sub(2, 4) == "PNG", "the atlas is there, a PNG")
+  T.check(#head == 24 and u32(head, 17) == map.w and u32(head, 21) == map.h, "the atlas the size its map says")
+  local missing = {}
+  for id = 0, 18 do
+    if not map["type" .. id] then missing[#missing + 1] = "type" .. id end
+    if id ~= 9 and not map["badge" .. id] then missing[#missing + 1] = "badge" .. id end
+  end
+  for _, n in ipairs({ "ball", "starFull", "starBlank", "star4", "male", "female", "chipAtk", "chipDef", "pocketItems",
+                       "pocketKey", "pocketTm", "pocketBerries", "pocketPyramid" }) do
+    if not map[n] then missing[#missing + 1] = n end
+  end
+  T.eq(table.concat(missing, ","), "", "every picture drawn from it is in the map")
+  local outside = {}
+  for n, e in pairs(map) do
+    if type(e) == "table" and (e[1] < 0 or e[2] < 0 or e[1] + e[3] > map.w or e[2] + e[4] > map.h or e[6] > e[3]
+        or e[7] > e[4] or e[5] ~= math.max(e[6], e[7])) then
+      outside[#outside + 1] = n
+    end
+  end
+  T.eq(table.concat(outside, ","), "", "each picture inside the atlas, within its cell")
+  -- (what each drifting field asks the atlas for: a pocket its own picture or none, never a type's)
+  local Kt, Art = X._test.kit, X._test.env.typeArt
+  local asked, sprite0 = {}, Kt.sprite
+  Kt.sprite = function(name) asked[#asked + 1] = name return false end
+  local function field(kind, key)
+    for i = #asked, 1, -1 do asked[i] = nil end
+    pcall(Art.scatter, kind, key, Kt.R(0, 0, 100, 60), 1, Kt.WHITE, 0.3)
+    return asked[1] or "-"
+  end
+  T.eq(field("pocket", "ITEMS"), "pocketItems", "the Items pocket's field: its potions")
+  T.eq(field("pocket", "KEY_ITEMS"), "pocketKey", "the Key Items': its keys")
+  T.eq(field("pocket", "TM_HM"), "pocketTm", "the Game Boy games' TMs: the TM case's")
+  T.eq(field("pocket", "POKE_BALLS"), "ball", "the Poké Balls': the atlas's ball")
+  T.eq(field("type", 10), "type10", "a type's field: its symbol")
+  T.eq(field("type", 9), "type9", "the ???: its own symbol")
+  T.eq(field("type", 42), "type0", "a type it doesn't know: Normal's")
+  Kt.sprite = sprite0
 end
 
 run.release()

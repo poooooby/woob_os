@@ -78,6 +78,8 @@ return function(K, env, T, A, sumView)
   -- (the badge with its type's name beside it) -> its width
   local function typeChip(id, x, y, s, size, ink)
     if not (id and TYPE[id]) then return 0 end
+    local bw = K.typeBadge(id, x, y, s)
+    if bw then return bw end
     typeBadge(id, x, y, s)
     local name = T(TYPE_KEY[id])
     K.text(name, x + s + 1.2, y + (s - size * 1.2) / 2, size, ink)
@@ -85,7 +87,7 @@ return function(K, env, T, A, sumView)
   end
   local function chipW(id, s, size)
     if not (id and TYPE[id]) then return 0 end
-    return s + 1.2 + K.width(T(TYPE_KEY[id]), size)
+    return K.typeBadgeW(id, s) or s + 1.2 + K.width(T(TYPE_KEY[id]), size)
   end
   -- the lead's medal by its picture: a gold disc, a white edge, a crown
   local GOLD, GOLD_D = { 250, 190, 40 }, { 205, 135, 20 }
@@ -223,13 +225,16 @@ return function(K, env, T, A, sumView)
     local w = K.width(word, size) + h + 2
     K.col(C.black, 0.12)
     K.box("fill", K.R(x, y + 0.45, w, h), h / 2)
-    K.col(c)
-    K.box("fill", K.R(x, y, w, h), h / 2)
-    local r = h / 2 - 0.6
-    K.col(C.white)
-    G.circle("fill", K.X(x + h / 2), K.Y(y + h / 2), r * K.sc)
-    -- (the icons their own colours: a red sword, a blue shield)
-    if sword then swordIcon(x + h / 2, y + h / 2, r * 0.62, SWORD_C) else shieldIcon(x + h / 2, y + h / 2, r * 0.62, SHIELD_C) end
+    -- (the atlas's chip in the multiple's colour: its dark disc, the sword or shield and the pill in it; else drawn)
+    if not K.sprite3(sword and "chipAtk" or "chipDef", x, y, w, h, c, 1) then
+      K.col(c)
+      K.box("fill", K.R(x, y, w, h), h / 2)
+      local r = h / 2 - 0.6
+      K.col(C.white)
+      G.circle("fill", K.X(x + h / 2), K.Y(y + h / 2), r * K.sc)
+      -- (the icons their own colours: a red sword, a blue shield)
+      if sword then swordIcon(x + h / 2, y + h / 2, r * 0.62, SWORD_C) else shieldIcon(x + h / 2, y + h / 2, r * 0.62, SHIELD_C) end
+    end
     K.bold(word, x + h + 0.6, y + (h - size * 1.2) / 2, size, C.white)
     return w
   end
@@ -262,10 +267,7 @@ return function(K, env, T, A, sumView)
   end
   -- a four-pointed star (a shiny's): two thin diamonds crossed
   local function star(cx, cy, r, c, a)
-    K.col(c, a)
-    local x, y, rr, q = K.X(cx), K.Y(cy), r * K.sc, r * K.sc * 0.3
-    G.polygon("fill", x, y - rr, x + q, y, x, y + rr, x - q, y)
-    G.polygon("fill", x - rr, y, x, y - q, x + rr, y, x, y + q)
+    K.sparkle(cx, cy, r, c, a)
   end
 
   -- the HP a card shows: eased towards the Pokémon's own, or along an HP bar's fill

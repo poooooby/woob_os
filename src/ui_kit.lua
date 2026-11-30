@@ -19,6 +19,8 @@
 --   K.font(px) ; K.width(s, size) ; K.text(s, x, y, size, c, align, w, a) ; K.label(...) (shadowed)
 --   K.fit(s, size, w) ; K.scissor(b | nil) ; K.pulse() ; K.textCache(make) ; K.inside(rect, x, y)
 --   K.mix / light / dark / fade ; K.WHITE / BLACK ; K.drawPlate(title, x, y, maxW, accent, body, outline)
+--   K.sprite(name, cx, cy, size, turn, c, a) -> false without the atlas (assets/ui_atlas.png) ;
+--   K.ballMark(cx, cy, r, turn, c, a): a Poké Ball's outline, the atlas's or drawn
 --   K.drawLogo(cx, cy, size, accent, a, soft) (window pixels: the W)
 --   K.hints(list, box, keyInk, center, wordColor, keyFill) (wordColor nil: white, shadowed)
 --   K.toast(state, clock, area, badColor, goodColor) ; K.repeater(start, every) -> fn(input, key, held)
@@ -233,6 +235,126 @@ return function(deps)
   end
   K.ink = ink
   function K.setFade(v) fade = v end
+  -- a picture from the mod's atlas (assets/ui_atlas.png, src/ui_atlas.lua: white shapes, the full star gold),
+  -- `size` units across its longer side, centred on cx, cy, turned by `turn`, tinted c at a (c false: its own
+  -- colours, whatever the theme) -> false when
+  -- there's no atlas (headless; deps.atlas() -> image, map failed) or no such picture: the caller draws its own
+  local atlas = nil
+  local function atlasOf()
+    if atlas == nil then
+      atlas = false
+      if deps.atlas then
+        local ok, img, map = pcall(deps.atlas)
+        if ok and img and type(map) == "table" then atlas = { img = img, map = map, quads = {} } end
+      end
+    end
+    return atlas or nil
+  end
+  local function quadOf(A, name, e, part)
+    local key = part and (name .. part) or name
+    local q = A.quads[key]
+    if not q then
+      if part then
+        -- (a slice of the picture itself, its cell's margins left out: "L" its left end h wide, "M" a column
+        -- from its middle, "R" its right end half h wide)
+        local px, py = e[1] + floor((e[3] - e[6]) / 2), e[2] + floor((e[4] - e[7]) / 2)
+        local ph = e[7]
+        if part == "L" then q = love.graphics.newQuad(px, py, ph, ph, A.map.w, A.map.h)
+        elseif part == "R" then q = love.graphics.newQuad(px + e[6] - ph / 2, py, ph / 2, ph, A.map.w, A.map.h)
+        else q = love.graphics.newQuad(px + ph, py, 1, ph, A.map.w, A.map.h) end
+      else
+        q = love.graphics.newQuad(e[1], e[2], e[3], e[4], A.map.w, A.map.h)
+      end
+      A.quads[key] = q
+    end
+    return q
+  end
+  -- (in the colour already set)
+  local function spriteHere(name, cx, cy, size, turn)
+    local A = atlasOf()
+    local e = A and A.map[name]
+    if not e then return false end
+    local k = size * sc / e[5]
+    G.draw(A.img, quadOf(A, name, e), X(cx), Y(cy), turn or 0, k, k, e[3] / 2, e[4] / 2)
+    return true
+  end
+  function K.sprite(name, cx, cy, size, turn, c, a)
+    local A = atlasOf()
+    if not (A and A.map[name]) then return false end
+    if c == false then G.setColor(1, 1, 1, (a or 1) * fade) else col(c, a) end
+    return spriteHere(name, cx, cy, size, turn)
+  end
+  -- a picture's width over its height (nil without it): to lay one out by its height
+  function K.spriteAspect(name)
+    local A = atlasOf()
+    local e = A and A.map[name]
+    return e and e[6] / e[7] or nil
+  end
+  -- a picture `h` units tall with its top left at x, y, as wide as it is (c false: its own colours) -> its width,
+  -- or false without it
+  function K.spriteAt(name, x, y, h, c, a)
+    local asp = K.spriteAspect(name)
+    if not asp then return false end
+    local w = h * asp
+    if not K.sprite(name, x + w / 2, y + h / 2, asp >= 1 and w or h, 0, c, a) then return false end
+    return w
+  end
+  -- a pill-shaped picture stretched to w units: its left end (a square h wide) and its right end kept, a column
+  -- from its middle stretched between (c false: its own colours) -> false without it
+  function K.sprite3(name, x, y, w, h, c, a)
+    local A = atlasOf()
+    local e = A and A.map[name]
+    if not e then return false end
+    if c == false then G.setColor(1, 1, 1, (a or 1) * fade) else col(c, a) end
+    local k = h * sc / e[7]
+    local mid = max(0, w - h * 1.5)
+    G.draw(A.img, quadOf(A, name, e, "L"), X(x), Y(y), 0, k, k)
+    if mid > 0 then G.draw(A.img, quadOf(A, name, e, "M"), X(x + h), Y(y), 0, mid * sc, k) end
+    G.draw(A.img, quadOf(A, name, e, "R"), X(x + h + mid), Y(y), 0, k, k)
+    return true
+  end
+  -- a type's badge from the atlas, its name written on it in English: only while K.badges (main.lua: the words are
+  -- English); elsewhere the callers draw their pills with the type's name in the player's language.
+  -- K.typeBadgeW(id, h) -> its width `h` units tall, or nil ; K.typeBadge(id, x, y, h, a) -> its width, or false
+  K.badges = false
+  local BADGE = {}
+  for i = 0, 18 do BADGE[i] = "badge" .. i end
+  function K.typeBadgeW(id, h)
+    local n = K.badges and BADGE[id]
+    local asp = n and K.spriteAspect(n)
+    return asp and h * asp or nil
+  end
+  function K.typeBadge(id, x, y, h, a)
+    local n = K.badges and BADGE[id]
+    if not n then return false end
+    return K.spriteAt(n, x, y, h, false, a)
+  end
+  -- a four-pointed sparkle, its arms r units from cx, cy, turned: the atlas's, else two thin diamonds crossed (love's
+  -- filled polygons have to be convex)
+  function K.sparkle(cx, cy, r, c, a, turn)
+    if r <= 0 or K.sprite("star4", cx, cy, r * 2, turn, c, a) then return end
+    col(c, a)
+    local x, y, s, t = X(cx), Y(cy), r * sc, turn or 0
+    local ca, sa, w = math.cos(t), math.sin(t), r * sc * 0.26
+    G.polygon("fill", x + ca * s, y + sa * s, x - sa * w, y + ca * w, x - ca * s, y - sa * s, x + sa * w, y - ca * w)
+    G.polygon("fill", x - sa * s, y + ca * s, x - ca * w, y - sa * w, x + sa * s, y - ca * s, x + ca * w, y + sa * w)
+  end
+  -- a Poké Ball's outline, r units round cx, cy, turned (the watermark behind a page): the atlas's, else drawn
+  function K.ballMark(cx, cy, r, turn, c, a)
+    if K.sprite("ball", cx, cy, r * 2, turn, c, a) then return end
+    local pr = r * sc
+    G.push()
+    G.translate(X(cx), Y(cy))
+    G.rotate(turn or 0)
+    col(c, a)
+    G.setLineWidth(max(1, r * 0.11 * sc))
+    G.circle("line", 0, 0, pr)
+    G.line(-pr, 0, -pr * 0.36, 0)
+    G.line(pr * 0.36, 0, pr, 0)
+    G.circle("line", 0, 0, pr * 0.3)
+    G.circle("fill", 0, 0, pr * 0.14)
+    G.pop()
+  end
   function K.getFade() return fade end
   -- motion (the glass windows'; numbers only, nothing made): eases of t in 0..1, a value followed
   -- smoothly whatever the frame rate, something settling in (K.rise(e, dy, dx): `(1 - e) * dy` lower,
@@ -486,6 +608,8 @@ return function(deps)
   end
   -- a ♀ ("F") or ♂ ("M") s units tall, its top left at x, y, in the colour set
   local function sexLines(sex, x, y, s)
+    -- (the atlas's sign, in the colour set, in the box the lines take)
+    if spriteHere(sex == "F" and "female" or "male", x + s * 0.42, y + s * 0.5, s * 0.82, 0) then return end
     G.setLineWidth(max(1, s * 0.15 * sc))
     local r = s * 0.27
     local cx = x + r + s * 0.06

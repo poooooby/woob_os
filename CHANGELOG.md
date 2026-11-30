@@ -10,8 +10,17 @@ All notable changes to this mod are documented here, in
   game's Withdraw shows them, with Choose and the summary on each Pokémon, and Eggs and fainted Pokémon dimmed. Nothing in your
   boxes moves. With the Desktop option off it's the game's own PC, as before. Other mods can ask for a
   Pokémon the same way.
+- **Swiping a notification away:** swipe a banner up, over the field, the desktop or WoobPad, and it slides out
+  of sight. It stays in the notifications list until you clear it there. A banner holds still while your finger is
+  on it.
 
 ### Changed
+- **New artwork across the menus:** Elginive's type symbols in the Pokémon menu, the summary, the Bag and the catch
+  and evolution pages; type badges with the type's name on them (with WoobOS in English); a picture for each of
+  the Bag's pockets; new ♂ and ♀ signs, sparkles, matchup chips in a battle's switch, the Poké Ball turning behind
+  pages and the trainer card's stars. All sharp at any size.
+- **The trainer card's badges:** each badge's glass sheen is round, inside its socket; a pale oval stuck out
+  behind every badge before.
 - **Choosing Pokémon in Errands and the GTS:** the party has a page of its own, the first, then a page for each
   box (L / R or the arrows), so a party Pokémon is never mixed in with a box's. A team for an errand can come
   from several pages. Lists of every Pokémon at once (answering a GTS listing, Condition's Search) say under

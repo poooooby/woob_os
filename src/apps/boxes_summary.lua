@@ -132,6 +132,8 @@ return function(K, env, T, st, A, TABS)
 
   -- a type's pill -> its width
   local function pill(id, name, x, y, h, size, a, ring)
+    local bw = K.typeBadge(id, x, y, h, a)
+    if bw then return bw end
     local pw = K.width(name, size) + 5
     local b = K.R(x, y, pw, h)
     K.col(TYPE[id] or C.faint, a)
@@ -142,6 +144,7 @@ return function(K, env, T, st, A, TABS)
   end
   -- (♀ / ♂ drawn: the fonts have no signs)
   local function sexMark(sex, x, y, s, a, c)
+    if K.spriteAspect("male") then return K.sexMark(sex, x, y, s, a, c or (sex == "F" and C.female or C.male)) end
     K.col(c or (sex == "F" and C.female or C.male), a)
     G.setLineWidth(max(1, s * 0.16 * K.sc))
     local r = s * 0.28
@@ -159,25 +162,11 @@ return function(K, env, T, st, A, TABS)
   end
   -- a four-pointed star (a shiny's), r units round cx, cy: two thin diamonds crossed (love's fills are convex)
   local function star(cx, cy, r, c, a)
-    K.col(c, a)
-    local x, y, rr, q = K.X(cx), K.Y(cy), r * K.sc, r * K.sc * 0.3
-    G.polygon("fill", x, y - rr, x + q, y, x, y + rr, x - q, y)
-    G.polygon("fill", x - rr, y, x, y - q, x + rr, y, x, y + q)
+    K.sparkle(cx, cy, r, c, a)
   end
   -- a big Poké Ball's outline turning slowly (the hero's watermark)
   local function ballMarkBig(cx, cy, r, turn, a)
-    local pr = r * K.sc
-    G.push()
-    G.translate(K.X(cx), K.Y(cy))
-    G.rotate(turn)
-    K.col(C.white, a)
-    G.setLineWidth(max(1, r * 0.11 * K.sc))
-    G.circle("line", 0, 0, pr)
-    G.line(-pr, 0, -pr * 0.36, 0)
-    G.line(pr * 0.36, 0, pr, 0)
-    G.circle("line", 0, 0, pr * 0.3)
-    G.circle("fill", 0, 0, pr * 0.14)
-    G.pop()
+    K.ballMark(cx, cy, r, turn, C.white, a)
   end
   -- the four markings (circle, square, triangle, heart), those set dark, the rest faint
   local function markings(bits, x, y, s, a)

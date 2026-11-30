@@ -192,6 +192,8 @@ return function(ctx, env)
   local names = { [t1 or 0] = typeName(t1) }
   if t2 then names[t2] = typeName(t2) end
   local function typeChip(id, x, y, h)
+    local bw = K.typeBadge(id, x, y, h)
+    if bw then return bw end
     local name = names[id] or ""
     local tw = K.width(name, h * 0.62) + h * 1.2
     local c = TYPE[id] or TYPE[0]
@@ -223,17 +225,8 @@ return function(ctx, env)
     K.glow(cx, cy, size * 0.9, size * 0.9, C.white, 0.2 * fa)
     -- (the Ball: its ring, its band either side of the button, the button's ring)
     local R = size * 0.78
-    local turn = clock * 0.12
-    local X0, Y0 = K.X(cx), K.Y(cy)
-    local ca, sa = math.cos(turn), math.sin(turn)
-    K.col(C.white, 0.22 * fa)
-    G.setLineWidth(max(1, 1.6 * K.sc))
-    G.circle("line", X0, Y0, R * K.sc)
-    local r = R * 0.26
-    G.circle("line", X0, Y0, r * K.sc)
-    G.circle("line", X0, Y0, r * 0.55 * K.sc)
-    G.line(X0 - ca * R * K.sc, Y0 - sa * R * K.sc, X0 - ca * r * K.sc, Y0 - sa * r * K.sc)
-    G.line(X0 + ca * r * K.sc, Y0 + sa * r * K.sc, X0 + ca * R * K.sc, Y0 + sa * R * K.sc)
+    local X0 = K.X(cx)
+    K.ballMark(cx, cy, R, clock * 0.12, C.white, 0.22 * fa)
     -- (the floor: a disc of glass, lit along its far edge)
     local fy = cy + size * 0.43
     K.col(C.white, 0.22 * fa)

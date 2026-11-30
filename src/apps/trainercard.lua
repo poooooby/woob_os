@@ -232,9 +232,11 @@ return function(ctx, env)
   local function star(cx, cy, r, lit, clock, i)
     if lit then
       K.glow(cx, cy, r * 2.4, r * 2.4, C.gold, 0.35 + 0.15 * sin(clock * 3 + i))
-      Fx.star(cx, cy, r * 1.25, C.gold, 1, 0)
-      Fx.star(cx, cy, r * 0.7, C.white, 0.9, 0)
-    else
+      if not K.sprite("starFull", cx, cy, r * 2.5, 0, false, 1) then
+        Fx.star(cx, cy, r * 1.25, C.gold, 1, 0)
+        Fx.star(cx, cy, r * 0.7, C.white, 0.9, 0)
+      end
+    elseif not K.sprite("starBlank", cx, cy, r * 2.3, 0, tier.dark and C.white or C.black, 0.4) then
       Fx.star(cx, cy, r * 1.05, tier.dark and C.white or C.black, 0.3, 0)
     end
   end
@@ -245,7 +247,9 @@ return function(ctx, env)
     if have then K.glow(cx, cy, r * 1.9, r * 1.9, color or C.gold, 0.32) end
     K.col(C.socket, have and 0.28 or 0.4)
     K.box("fill", b, r)
-    K.grad(K.R(cx - r, cy - r, r * 2, r), r, C.white, C.black, have and 0.16 or 0.06)
+    -- (the glass's sheen: the socket's upper half, round as it is -- a rounded box there poked past it)
+    K.col(C.white, have and 0.12 or 0.05)
+    G.arc("fill", K.X(cx), K.Y(cy), r * 0.96 * K.sc, pi, 2 * pi, 24)
     K.ring(b, r, have and (color or C.gold) or C.white, have and 0.95 or 0.22, have and 0.55 or 0.3)
     card.art.badge(set, i, cx, cy, r * 1.45, clock, have)
     if have and glint > 0 then

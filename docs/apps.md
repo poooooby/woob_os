@@ -11,7 +11,8 @@ Everything on the WoobOS desktop, and on WoobPad. Some apps are only on some gam
 - 📱 **WoobPad:** the same desktop as a tablet, from the START menu, wherever you can open it.
 - 🔔 **Notifications:** when you're outbid or win on R-Bay, your GTS deposit is traded, a team is back
   from an errand, a challenge is done, and more. They show as a banner over the field once you're free to
-  move. Pull down from the top of the screen to see them all.
+  move. Tap a banner to open its app, or swipe it up to put it away: it stays in the list until you clear it.
+  Pull down from the top of the screen to see them all.
 - 🛍️ **App Store:** remove the apps you don't want from your home screen, and get them back later.
 
 ## Your Pokémon and things

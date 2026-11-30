@@ -574,12 +574,7 @@ return function(ctx, env)
     g.translate(-K.X(cx), -K.Y(cy))
   end
   local function sparkle(cx, cy, s, c, a)
-    local g = G()
-    K.col(c, a)
-    -- (two thin diamonds crossed: love's filled polygons have to be convex)
-    local x, y, r, q = K.X(cx), K.Y(cy), s * K.sc, s * K.sc * 0.3
-    g.polygon("fill", x, y - r, x + q, y, x, y + r, x - q, y)
-    g.polygon("fill", x - r, y, x, y - q, x + r, y, x, y + q)
+    K.sparkle(cx, cy, s, c, a)
   end
   -- the Shiny badge: gold, a star at its left -> its width
   local function shinyBadge(x, y, size, clock)

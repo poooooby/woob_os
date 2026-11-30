@@ -656,11 +656,7 @@ return function(ctx, env)
     G.translate(-K.X(cx), -K.Y(cy))
   end
   local function sparkle(cx, cy, s, c, a)
-    K.col(c, a)
-    -- (two thin diamonds crossed: love's filled polygons have to be convex)
-    local x, y, r, q = K.X(cx), K.Y(cy), s * K.sc, s * K.sc * 0.3
-    G.polygon("fill", x, y - r, x + q, y, x, y + r, x - q, y)
-    G.polygon("fill", x - r, y, x, y - q, x + r, y, x, y + q)
+    K.sparkle(cx, cy, s, c, a)
   end
   local function rays(cx, cy, r, clock, c, a)
     G.push()
@@ -686,6 +682,8 @@ return function(ctx, env)
   local function chipW(text, size) return K.width(text, size) + 3 end
   -- a type's pill -> its width
   local function typePill(id, name, x, y, h, size, a, ring)
+    local bw = K.typeBadge(id, x, y - h * gx / 2, h * (1 + gx), a)
+    if bw then return bw end
     local pw = K.width(name, size) + 5
     -- (as tall as its words: grown round its middle with the text size)
     local b = K.R(x, y - h * gx / 2, pw, h * (1 + gx))
@@ -695,10 +693,12 @@ return function(ctx, env)
     K.text(name, x, y + (h - size * 1.2) / 2, size, C.white, "center", pw, a)
     return pw
   end
-  local function pillsW(o, size)
+  -- (h: the pills' height, as given to pills: a badge's width goes by it)
+  local function pillsW(o, size, h)
     if not o.t1 then return 0 end
-    local w = K.width(o.n1 or "", size) + 5
-    if o.t2 then w = w + 1.5 + K.width(o.n2 or "", size) + 5 end
+    local bh = h * (1 + gx)
+    local w = K.typeBadgeW(o.t1, bh) or K.width(o.n1 or "", size) + 5
+    if o.t2 then w = w + 1.5 + (K.typeBadgeW(o.t2, bh) or K.width(o.n2 or "", size) + 5) end
     return w
   end
   local function pills(o, x, y, h, size, a, ring)
@@ -738,18 +738,7 @@ return function(ctx, env)
   end
   -- a big Poké Ball's outline turning slowly (a pane's watermark)
   local function ballMark(cx, cy, r, turn, a)
-    local pr = r * K.sc
-    G.push()
-    G.translate(K.X(cx), K.Y(cy))
-    G.rotate(turn)
-    K.col(C.white, a)
-    G.setLineWidth(max(1, r * 0.11 * K.sc))
-    G.circle("line", 0, 0, pr)
-    G.line(-pr, 0, -pr * 0.36, 0)
-    G.line(pr * 0.36, 0, pr, 0)
-    G.circle("line", 0, 0, pr * 0.3)
-    G.circle("fill", 0, 0, pr * 0.14)
-    G.pop()
+    K.ballMark(cx, cy, r, turn, C.white, a)
   end
   -- a soft disc in a type's colour (the Boxes preview's): its halo, a light in it, a bright rim
   local function disc(cx, cy, r, tid, a)
@@ -974,7 +963,7 @@ return function(ctx, env)
     K.label(r.name, tx + ox, ty, ns, C.white, nil, nil, e)
     if r.shiny then sparkle(tx + ox + K.width(r.name, ns) + 2.5, ty + 2.6, 1.8 + 0.4 * sin(clock * 5), C.goldTop, e) end
     K.label(levelText(r.level), tx + ox, ty + 6 + gx * 2, 3.6, C.white, nil, nil, 0.9 * e)
-    if h >= 18 and r.t1 and pillsW(r, 3.2) <= tw then pills(r, tx + ox, ty + 11.5 + gx * 3, 5, 3.2, e, true) end
+    if h >= 18 and r.t1 and pillsW(r, 3.2, 5) <= tw then pills(r, tx + ox, ty + 11.5 + gx * 3, 5, 3.2, e, true) end
   end
 
   -- the picker's right card: what's being done, the chosen Pokémon, the button
@@ -1172,7 +1161,7 @@ return function(ctx, env)
       sparkle(cx + r + 3, py + r * 0.4, 1.2 + 0.8 * abs(sin(clock * 4)), C.goldTop, 0.9)
     else
       local nw = K.width(d.name, 5)
-      local pw = pillsW(d, 3.2)
+      local pw = pillsW(d, 3.2, 5)
       if pw > 0 and nw + pw + 2 > w - 8 then pw = 0 end
       local nx = cx - (nw + (pw > 0 and pw + 2 or 0)) / 2
       K.bold(d.name, nx, ty, 5, C.ink)
@@ -1286,7 +1275,7 @@ return function(ctx, env)
     local tw = chipW(tier, 3.6)
     local lw = K.width(lv, 4)
     local shw = rv.shiny and (shinyW(3.6) + 2) or 0
-    local pw = pillsW(rv, 3.4)
+    local pw = pillsW(rv, 3.4, 5.2)
     local total = tw + 2 + lw + shw
     if pw > 0 and total + pw + 2 <= cw - 6 then total = total + pw + 2 else pw = 0 end
     local sx = cx - total / 2

@@ -188,6 +188,8 @@ return function(K, env, T, st, A, KINDS)
 
   -- a type's pill -> its width (`ring`: a light edge, on a backdrop of its own colour)
   local function pill(id, name, x, y, h, size, a, ring)
+    local bw = K.typeBadge(id, x, y, h, a)
+    if bw then return bw end
     local pw = K.width(name, size) + 5
     local b = K.R(x, y, pw, h)
     K.col(TYPE[id] or C.faint, a)
@@ -213,21 +215,11 @@ return function(K, env, T, st, A, KINDS)
   end
   -- a big Poké Ball's outline turning slowly (the backdrop's watermark), r units round cx, cy
   local function ballMarkBig(cx, cy, r, turn, a)
-    local pr = r * K.sc
-    G.push()
-    G.translate(K.X(cx), K.Y(cy))
-    G.rotate(turn)
-    K.col(C.white, a)
-    G.setLineWidth(max(1, r * 0.11 * K.sc))
-    G.circle("line", 0, 0, pr)
-    G.line(-pr, 0, -pr * 0.36, 0)
-    G.line(pr * 0.36, 0, pr, 0)
-    G.circle("line", 0, 0, pr * 0.3)
-    G.circle("fill", 0, 0, pr * 0.14)
-    G.pop()
+    K.ballMark(cx, cy, r, turn, C.white, a)
   end
   -- (♀ / ♂ drawn: the fonts have no signs)
   local function sexMark(sex, x, y, s, a)
+    if K.spriteAspect("male") then return K.sexMark(sex, x, y, s, a, sex == "f" and C.female or C.male) end
     local c = sex == "f" and C.female or C.male
     K.col(c, a)
     G.setLineWidth(max(1, s * 0.16 * K.sc))

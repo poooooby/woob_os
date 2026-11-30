@@ -205,6 +205,7 @@ return function(K, T)
   -- a four-pointed sparkle: two thin diamonds crossed (love's fills want convex shapes)
   function Fx.star(cx, cy, r, c, a, turn)
     if r <= 0 then return end
+    if K.sparkle then return K.sparkle(cx, cy, r, c, a, turn) end
     local G = K.graphics()
     K.col(c, a)
     local x, y = K.X(cx), K.Y(cy)

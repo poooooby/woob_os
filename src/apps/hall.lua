@@ -147,6 +147,8 @@ return function(ctx, env)
 
   -- (a type's pill -> its width)
   local function pill(id, name, x, y, h, size, a)
+    local bw = K.typeBadge(id, x, y, h, a)
+    if bw then return bw end
     local pw = K.width(name, size) + 5
     local b = K.R(x, y, pw, h)
     K.col(TYPE[id] or C.faint, a)
@@ -157,11 +159,14 @@ return function(ctx, env)
   end
   local function pillsWidth(m, size)
     local wsum = 0
-    for i = 1, #m.types do wsum = wsum + K.width(m.types[i].name or "", size) + 5 + (i > 1 and 1.5 or 0) end
+    for i = 1, #m.types do
+      wsum = wsum + (K.typeBadgeW(m.types[i].id, 5.6) or K.width(m.types[i].name or "", size) + 5) + (i > 1 and 1.5 or 0)
+    end
     return wsum
   end
   -- (♀ / ♂ drawn: the fonts have no signs)
   local function sexMark(sex, x, y, s, a, c)
+    if K.spriteAspect("male") then return K.sexMark(sex, x, y, s, a, c or (sex == "F" and C.female or C.male)) end
     K.col(c or (sex == "F" and C.female or C.male), a)
     G.setLineWidth(max(1, s * 0.16 * K.sc))
     local r = s * 0.28
@@ -186,18 +191,7 @@ return function(ctx, env)
   end
   -- a big Poké Ball's outline turning slowly (the pane's watermark)
   local function ballMark(cx, cy, r, turn, a)
-    local pr = r * K.sc
-    G.push()
-    G.translate(K.X(cx), K.Y(cy))
-    G.rotate(turn)
-    K.col(C.white, a)
-    G.setLineWidth(max(1, r * 0.11 * K.sc))
-    G.circle("line", 0, 0, pr)
-    G.line(-pr, 0, -pr * 0.36, 0)
-    G.line(pr * 0.36, 0, pr, 0)
-    G.circle("line", 0, 0, pr * 0.3)
-    G.circle("fill", 0, 0, pr * 0.14)
-    G.pop()
+    K.ballMark(cx, cy, r, turn, C.white, a)
   end
   -- the chosen one's picture centred on cx, cy, `size` units at `pop` of itself (eggs and windows without
   -- the Pokédex's animation: the still picture)

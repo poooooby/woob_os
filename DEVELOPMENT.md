@@ -1785,9 +1785,57 @@ scenes block.
   the field's Bag never there, the battle's party, garbage). Driver scratchpad `gearmenus_driver.lua`
   (FireRed; a stand-in display keeps the pushed frames as PNGs).
 
+### The atlas: the types, badges, pockets, the Poké Ball, stars, signs and chips
+
+One picture for everything drawn from art rather than shapes: `assets/ui_atlas.png` and its map
+`src/ui_atlas.lua`, both made by `tools/build_atlas.py` from the sources in `tools/atlas/`, all from the owner:
+
+- the types' symbols by the game's id, `type00_normal.png` .. `type18_fairy.png`: the white symbols of Elginive's
+  Scarlet / Violet type icons (https://github.com/Elginive/pokemon-type-icons, "free to use", credited in the
+  README), cut from its one SVG sheet with Inkscape -- the background, title and coloured circles taken out (class
+  `st21` is the white shapes), rendered on clear at 4466 px wide, each circle cropped by its centre (r 216), the
+  alpha its shape; `type09_unknown.png` the "???";
+- `badges.png`: a sheet of the type badges (their names on them, in English), two columns; the tool cuts them where
+  clear rows and columns part them and names them by `BADGES` (the sheet's order) -> `badge<id>`;
+- the pockets' pictures `pocket_items / key / tm / berries / pyramid.png`, `ball.png` (the Poké Balls pocket's and the
+  turning watermark), `star_full / star_blank.png` (the trainer card), `star4.png` (every sparkle), `star3.png`
+  (packed, not used yet), `male / female.png`, `chip_atk / chip_def.png` (the matchup chips: a dark disc with a
+  sword / shield on a white pill).
+
+Change a source and run `python tools/build_atlas.py`; the tool and every source are in `.modkitignore` (a new
+source needs its own line). Each picture is trimmed and fitted into a cell (256 px squares: symbols, pockets, the
+ball; 256 x 112: badges; 256 x 128: chips; 128: the four- and three-pointed stars; 64: the card's stars and the
+signs), a sixteenth of the cell left round it, centred, cells packed in rows. The symbols are made white
+silhouettes (tinted where they're drawn), the badges and chips keep their colours; a white picture's clear pixels
+are white, so tinted or mipmapped there's no dark fringe. Map: `name = { x, y, w, h, fill, pw, ph }` (`fill`: the
+pixels its longer side spans; `pw`, `ph` the picture's own size, centred in the cell).
+
+- Loaded by the kit the first time a picture is drawn (`deps.atlas` in both mains' `makeKit`: inline, main.lua's
+  function is at 200 locals): `love.graphics.newImage(mod.assets:path(...), { mipmaps = true })`, linear.
+- `K.sprite(name, cx, cy, size, turn, c, a)`: `size` units across the longer side, white tinted through `K.col`
+  (the theme maps it, as the shapes it replaced); `c == false` draws its own colours. `K.spriteAt(name, x, y, h, c, a)`
+  -> its width (laid out by its height); `K.spriteAspect(name)`; `K.sprite3(name, x, y, w, h, c, a)`: a pill
+  stretched to w (its left end a square h wide, its right end half that, a one-pixel column from the middle
+  stretched between). All false / nil without the atlas or the name: every caller keeps its shapes (headless
+  tests run on them).
+- Where: `type_art.lua` (`Art.type`, the scatters, every pocket's picture; an unknown type Normal's, an unknown
+  pocket the Items'), `K.ballMark` (the turning watermark: the summary, the Pokédex, the GTS, the Hall of Fame,
+  Ribbons, the catch page), `K.sparkle(cx, cy, r, c, a, turn)` (every four-pointed sparkle: `Fx.star` and the
+  copies in the summary, the party, R-Bay, Slots, the GTS, Errands; the Boxes wallpaper's fan-mesh stars stay),
+  the kit's ♀ / ♂ (`sexLines`: in texts and `K.sexMark`; the summary's, the Hall's, the Pokédex's and Boxes'
+  own marks hand over to `K.sexMark` while the atlas is there), the trainer card's stars, the party's matchup chips
+  (`multChip`: `sprite3` tinted by the multiple's colour, the text on it).
+- The type badges: `K.typeBadge(id, x, y, h, a)` -> width | false and `K.typeBadgeW(id, h)` -> width | nil, only
+  while `K.badges` -- both mains' `applyTextSize` set it while WoobOS's words are English (`T.code() == "en"`):
+  the badges' names are English. Every type pill tries one first (the summary's, the Pokédex's, the Hall's,
+  Boxes' preview, the GTS's, the catch and evolution pages', the party's chip with its name; their width sums
+  too), else its pill with the type's name in the player's language.
+- desktop_test checks the map against the PNG (its size, every name drawn, each cell inside, `fill` = the longer
+  of `pw` / `ph`) and what each drifting field asks the atlas for.
+
 ### The look: type pictures, the Bag's, the chips, the sell card
 
-- `src/apps/type_art.lua` (`env.typeArt`, both mains): a vector picture for each type (the game's ids, 9 the
+- `src/apps/type_art.lua` (`env.typeArt`, both mains; the atlas's pictures first, see above): a vector picture for each type (the game's ids, 9 the
   "???") and each pocket, built of convex pieces, circles and lines in a -1..1 box (the flame a traced concave
   outline, `love.math.triangulate`d once: `flameTris`); each painted once, solid white, into a 256 px canvas
   (msaa 4, a plain one if that fails; drawn faded piece by piece, overlaps showed as seams), then drawn from it

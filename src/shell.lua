@@ -1246,8 +1246,9 @@ return function(mod, deps)
     G.pop()
     if not ok and log then log:warn("the desktop's draw failed: %s", tostring(err)) end
   end
+  local fieldSw = { press = nil }
   -- a press, a move, a release: the one open takes it; a tap on the field's banner opens the
-  -- pad on that notification's app; nil: not ours
+  -- pad on that notification's app, a swipe up puts it away (still in the drawer's list); nil: not ours
   function Sh.pointer(ev)
     if Gp and Gp.pointer(ev) then return true end
     if sceneTop() then return Ts.pointer(ev) end
@@ -1255,11 +1256,31 @@ return function(mod, deps)
     -- (a game screen over ours: its taps aren't for the one waiting under it)
     if h and gameAbove then return false end
     if h then return h.pointer(ev) end
-    -- (a banner's tap opens WoobPad on its app: not with the WoobPad option off, the tap the game's)
-    if Nt and type(ev) == "table" and ev.phase == "pressed" and not (deps.padOn and not deps.padOn()) then
-      local rec = Nt.hitField(tonumber(ev.x) or 0, tonumber(ev.y) or 0)
-      if rec then
-        Sh.openWatch(nil, { app = rec.app, state = rec.state })
+    -- (a finger on the banner: up, it follows and may go; let go where it was, WoobPad opens on its app. Not
+    -- with the WoobPad option off: no banner then, the tap the game's)
+    if Nt and type(ev) == "table" and not (deps.padOn and not deps.padOn()) then
+      local x, y = tonumber(ev.x) or 0, tonumber(ev.y) or 0
+      local fp = fieldSw.press
+      if ev.phase == "pressed" and not fp and Nt.onField(x, y) and Nt.grab() then
+        fieldSw.press = { id = ev.id, x = x, y = y, moved = false, k = Nt.fieldScale() }
+        return true
+      end
+      if fp and ev.id == fp.id then
+        local dy = (y - fp.y) / (fp.k > 0 and fp.k or 1)
+        if ev.phase == "moved" then
+          if math.abs(dy) > 3 or math.abs(x - fp.x) > 3 * fp.k then fp.moved = true end
+          if fp.moved then Nt.pullTo(dy) end
+        elseif ev.phase == "released" or ev.phase == "cancelled" then
+          fieldSw.press = nil
+          if ev.phase == "released" and not fp.moved then
+            Nt.letGo()
+            local rec = Nt.hitField(x, y)
+            if rec then Sh.openWatch(nil, { app = rec.app, state = rec.state }) end
+          else
+            if ev.phase == "cancelled" then Nt.pullTo(0) end
+            Nt.letGo()
+          end
+        end
         return true
       end
     end

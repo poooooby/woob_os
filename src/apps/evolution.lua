@@ -342,6 +342,8 @@ return function(ctx, env)
   local w1, w2 = typeWord(t1), t2 and typeWord(t2) or nil
   local newName = tostring(job.toName or "")
   local function chip(id, name, x, y, h)
+    local bw = K.typeBadge(id, x, y, h)
+    if bw then return bw end
     local tw = K.width(name, h * 0.6) + h * 1.25
     K.col(TYPE[id] or TYPE[0], 0.95)
     K.box("fill", K.R(x, y, tw, h), h / 2)

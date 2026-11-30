@@ -185,6 +185,16 @@ return function(mod)
   local FALLBACK_FONT = "assets/fonts/plainpixel/PlainPixel-Regular.ttf"
   local fallbackFonts, fallbackMissing = {}, false
   local Kit = makeKit({
+    -- (the atlas, assets/ui_atlas.png with its map src/ui_atlas.lua, loaded the first time one of its pictures is
+    -- drawn: mipmapped and smoothed, as they're drawn large and small)
+    atlas = function()
+      local map = loadSibling(mod, "src/ui_atlas.lua")
+      if type(map) ~= "table" then return nil end
+      local img = love.graphics.newImage(mod.assets:path(map.file), { mipmaps = true })
+      img:setFilter("linear", "linear")
+      if img.setMipmapFilter then img:setMipmapFilter("linear") end
+      return img, map
+    end,
     safeArea = function()
       local SafeArea = engine("src.core.SafeArea")
       if SafeArea and SafeArea.windowRect then return SafeArea.windowRect() end
@@ -1431,6 +1441,8 @@ return function(mod)
   local function applyTextSize()
     local pct = Settings and Settings.textSize(option("textSize", 100)) or tonumber(option("textSize", 100)) or 100
     Kit.setTextScale(pct / 100)
+    -- (the type badges, their names written on them in English: only while the words are English)
+    Kit.badges = T and T.code and T.code() == "en" or false
     -- (the theme, the same way: Light, Dark or OLED)
     Kit.setTheme(Settings and Settings.theme(option("theme", "light")) or option("theme", "light"))
     -- (the Overworld GPS switch: the mod option or Settings > Map, whichever changed last; the arrow reads

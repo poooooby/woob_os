@@ -158,6 +158,7 @@ return function(K, env, T, Bx, st, A)
   end
   local function genderMark(G, g, x, y, s)
     if not g then return end
+    if K.spriteAspect("male") then return K.sexMark(g, x, y, s, 1, g == "M" and C.male or C.female) end
     local sc = K.sc
     K.col(g == "M" and C.male or C.female)
     G.setLineWidth(max(1, s * 0.16 * sc))
@@ -586,14 +587,19 @@ return function(K, env, T, Bx, st, A)
       ty = ty + 6 + g
       -- the types
       local total = 0
-      for i = 1, #info.types do total = total + K.width(info.types[i].name, 3.8) + 6 + 1.5 end
+      for i = 1, #info.types do
+        total = total + (K.typeBadgeW(info.types[i].id, 6) or K.width(info.types[i].name, 3.8) + 6) + 1.5
+      end
       local cx = horizontal and tx or tx + (tw - total + 1.5) / 2
       for i = 1, #info.types do
         local t = info.types[i]
-        local pw = K.width(t.name, 3.8) + 6
-        K.col(TYPE[t.id] or C.faint)
-        K.box("fill", K.R(cx, ty, pw, 6), 3)
-        K.text(t.name, cx, ty + 1, 3.8, K.WHITE, "center", pw)
+        local pw = K.typeBadge(t.id, cx, ty, 6)
+        if not pw then
+          pw = K.width(t.name, 3.8) + 6
+          K.col(TYPE[t.id] or C.faint)
+          K.box("fill", K.R(cx, ty, pw, 6), 3)
+          K.text(t.name, cx, ty + 1, 3.8, K.WHITE, "center", pw)
+        end
         cx = cx + pw + 1.5
       end
       ty = ty + 8 + g * 0.5

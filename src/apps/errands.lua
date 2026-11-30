@@ -421,11 +421,7 @@ return function(ctx, env)
   end
   -- a four-pointed star: two thin diamonds crossed (love's fills are convex)
   local function star(cx, cy, r)
-    local G = K.graphics()
-    K.col(C.star)
-    local x, y, rr, q = K.X(cx), K.Y(cy), r * K.sc, r * K.sc * 0.3
-    G.polygon("fill", x, y - rr, x + q, y, x, y + rr, x - q, y)
-    G.polygon("fill", x - rr, y, x, y - q, x + rr, y, x, y + q)
+    K.sparkle(cx, cy, r, C.star, 1)
   end
   -- a capsule: filled top to foot when on (a soft light breathing round it), grey when not
   local function button(b, label, on, focused, top, foot, clock)

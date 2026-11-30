@@ -660,6 +660,8 @@ do
   local F = Nt.FIELD
   local x, y = (F.x + F.w / 2) * 2, (F.y + F.h / 2) * 2
   T.check(Sh.pointer({ id = 1, phase = "pressed", x = x, y = y }) == true, "a tap on it is ours")
+  T.check(not Wt.isOpen(), "nothing yet while the finger's down (it may swipe)")
+  T.check(Sh.pointer({ id = 1, phase = "released", x = x, y = y }) == true, "let go where it was: a tap")
 end
 draw(1)
 T.check(Wt.isOpen() and Wt.window() and Wt.state().winApp.id == "auction", "and opens the pad on R-Bay")
@@ -668,6 +670,40 @@ st = Wt.state()
 draw(3)
 st.ctx.done()
 T.check(not Wt.isOpen() and not Stack.has(PAD_ID), "put away: the field again")
+-- swiped up: out of sight, but kept in the list for the drawer
+do
+  local F = Nt.FIELD
+  local x, y = (F.x + F.w / 2) * 2, (F.y + F.h / 2) * 2
+  local n0 = #Nt.list()
+  Nt.push("soon", { name = "EEVEE", sp = spOf(133) })
+  Nt.drawField(G, FVP, true, clock)
+  clock = clock + 0.5
+  Nt.drawField(G, FVP, true, clock)
+  T.check(Sh.pointer({ id = 2, phase = "pressed", x = x, y = y }) == true, "a finger on the banner: ours")
+  clock = clock + Nt.HOLD + Nt.OUT + 1
+  T.check(Nt.drawField(G, FVP, true, clock) and Nt.showing() ~= nil, "held: it stays past its time")
+  Sh.pointer({ id = 2, phase = "moved", x = x, y = y - 10 })
+  local lift = Nt.offset(clock)
+  T.check(lift < -4 and lift > -6, "it follows the finger up")
+  Sh.pointer({ id = 2, phase = "released", x = x, y = y - 10 })
+  clock = clock + 0.3
+  T.check(Nt.drawField(G, FVP, true, clock) and Nt.showing() ~= nil and not Wt.isOpen(),
+    "a short swipe: back in place, nothing opened")
+  T.eq(Nt.offset(clock), 0, "settled where it was")
+  Sh.pointer({ id = 3, phase = "pressed", x = x, y = y })
+  Sh.pointer({ id = 3, phase = "moved", x = x, y = y + 30 })
+  T.check(Nt.offset(clock) <= 3 and Nt.offset(clock) > 0, "pulled down: only a little, as rubber")
+  Sh.pointer({ id = 3, phase = "moved", x = x, y = y - 30 })
+  T.check(Sh.pointer({ id = 3, phase = "released", x = x, y = y - 30 }) == true, "swiped up: ours")
+  clock = clock + Nt.AWAY_T / 2
+  T.check(Nt.drawField(G, FVP, true, clock) and select(2, Nt.offset(clock)) < 1, "sliding away, fading")
+  clock = clock + Nt.AWAY_T
+  T.check(not Nt.drawField(G, FVP, true, clock) and Nt.showing() == nil, "then gone from the screen")
+  T.check(not Wt.isOpen(), "nothing opened")
+  T.eq(#Nt.list(), n0 + 1, "still in the list")
+  T.eq(Nt.list()[1].kind, "soon", "the one swiped away, first")
+  T.check(Sh.pointer({ id = 4, phase = "pressed", x = x, y = y }) == nil, "and a tap there is the game's again")
+end
 -- one not tapped goes after its time
 Nt.push("soon", { name = "EEVEE", sp = spOf(133) })
 Nt.drawField(G, FVP, true, clock)
@@ -706,6 +742,32 @@ T.check(bh ~= nil, "on the pad: the banner over its screen")
 if bh then tapHit(bh) end
 T.check(Wt.window() and st.winApp.id == "gts", "tapped: the GTS opens")
 draw(3)
+-- swiped up on the pad: gone from its screen, kept in the list, nothing opened
+do
+  local n0 = #Nt.list()
+  Nt.push("outbid", { name = "MEW" })
+  draw(10)
+  local h = hitOf("notify")
+  T.check(h ~= nil, "on the pad: another banner")
+  if h then
+    local x, y = h[1] + h[3] / 2, h[2] + h[4] / 2
+    Wt.pointer({ id = 1, phase = "pressed", x = x, y = y })
+    T.check(Nt.held(), "a finger on it: held")
+    Wt.pointer({ id = 1, phase = "moved", x = x, y = y - h[4] * 0.2 })
+    Wt.pointer({ id = 1, phase = "released", x = x, y = y - h[4] * 0.2 })
+    draw(20)
+    T.check(Nt.showing() ~= nil and st.winApp.id == "gts", "a short swipe: back in place, the window as it was")
+    h = hitOf("notify")
+    x, y = h[1] + h[3] / 2, h[2] + h[4] / 2
+    Wt.pointer({ id = 1, phase = "pressed", x = x, y = y })
+    Wt.pointer({ id = 1, phase = "moved", x = x, y = y - h[4] })
+    Wt.pointer({ id = 1, phase = "released", x = x, y = y - h[4] })
+    draw(30)
+    T.check(Nt.showing() == nil and hitOf("notify") == nil, "swiped up: gone from the pad's screen")
+    T.check(st.winApp.id == "gts", "nothing opened")
+    T.eq(#Nt.list(), n0 + 1, "still in the list")
+  end
+end
 
 -- ------- garbage
 

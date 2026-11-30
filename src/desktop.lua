@@ -837,6 +837,26 @@ return function(deps)
       end
       return true
     end
+    -- (a finger on a banner: up, it follows and may go -- out of sight, still in the drawer's list; let go where
+    -- it was, a tap: its app opens)
+    if press and press.banner and press.id == ev.id then
+      local Nt = deps.notify
+      local dy = (y - press.y) / K.sc
+      if ev.phase == "moved" then
+        if abs(dy) > 3 or abs(x - press.x) > 3 * K.sc then press.moved = true end
+        if press.moved then Nt.pullTo(dy) end
+      elseif ev.phase == "released" or ev.phase == "cancelled" then
+        r.press = nil
+        if ev.phase == "released" and not press.moved then
+          Nt.letGo()
+          tap(x, y)
+        else
+          if ev.phase == "cancelled" then Nt.pullTo(0) end
+          Nt.letGo()
+        end
+      end
+      return true
+    end
     -- (pulled down from the top of the screen: the drawer comes with it)
     if press and press.id == ev.id and press.top and Nd then
       local dy = (y - press.y) / K.sc
@@ -867,6 +887,13 @@ return function(deps)
         winPointer(ev.phase, x, y, ev.id)
       end
       return true
+    end
+    if ev.phase == "pressed" and deps.notify and not r.sheet then
+      local hb = hitAt(x, y)
+      if hb and hb.kind == "notify" and deps.notify.grab() then
+        r.press = { id = ev.id, x = x, y = y, banner = true, moved = false }
+        return true
+      end
     end
     if ev.phase == "pressed" then
       local area, wa = r.gridArea, r.winArea
@@ -2283,8 +2310,12 @@ return function(deps)
       if rec then
         local sb, mb = L.screen, L.menubar
         local bw = min(124, sb[3] - 10)
-        local b = K.R(sb[1] + sb[3] - bw - 4 + (1 - k) * (bw + 8), mb[2] + mb[4] + 3, bw, 24)
-        Nt.drawCard(rec, b, min(1, k * 1.5))
+        local lift, fade = Nt.offset(clock)
+        local b = K.R(sb[1] + sb[3] - bw - 4 + (1 - k) * (bw + 8), mb[2] + mb[4] + 3 + lift, bw, 24)
+        -- (lifted past the screen's top: cut at it, as a card going under the menu bar)
+        K.scissor(sb)
+        Nt.drawCard(rec, b, min(1, k * 1.5) * fade)
+        K.scissor(nil)
         K.addHit(b, "notify")
       end
     end

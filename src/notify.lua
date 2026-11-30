@@ -19,8 +19,13 @@
 --   Nt.step(clock, canShow) -> the banner showing and how far in (0..1) or nil: banners wait their
 --       turn (three at most) until a place can show one
 --   Nt.drawCard(rec, b, a, when, glass) (units, the kit's frame; glass: lighter, for the drawer's frost) ; Nt.drawField(G, vp, free, clock) ;
---   Nt.hitField(x, y) -> the record under a tap on the field's banner (it goes) or nil
+--   Nt.hitField(x, y) -> the record under a tap on the field's banner (it goes) or nil ; Nt.onField(x, y) -> a
+--       press on it
 --   Nt.dismiss() (the banner showing: gone)
+--   Swiping a banner up: Nt.grab() (a finger on it: held in, its time stopped), Nt.pullTo(dy) (units, up < 0:
+--       it follows; down a little, as rubber), Nt.letGo() -> true when it went (far enough up: it slides away,
+--       out of sight but still in the list, the drawer clears it), else it springs back ; Nt.offset(clock) ->
+--       the banner's lift (units) and its opacity, for the places that draw it ; Nt.held()
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -28,6 +33,8 @@ local KEEP, WAITING = 20, 3
 -- a banner: sliding in, held, sliding out (seconds); one left waiting longer than STALE drops to
 -- the list only
 local IN, HOLD, OUT, STALE = 0.3, 4, 0.35, 600
+-- swiped up: past FLICK units it goes, sliding AWAY units more over AWAY_T seconds; short of it, back over BACK_T
+local FLICK, AWAY, AWAY_T, BACK_T = 6, 30, 0.2, 0.22
 local APP = { outbid = "auction", won = "auction", lost = "auction", soon = "auction", gts = "gts", call = "phone",
               bank = "bank", challenge = "challenges", errand = "errands", swarm = "news", story = "news", gps = "map" }
 local SOUND = { outbid = "SE_FAILURE", won = "SE_SUCCESS", lost = "SE_SELECT", soon = "SE_SELECT", gts = "SE_PC_LOGIN",
@@ -50,12 +57,16 @@ local NO_T = setmetatable({ f = string.format }, { __call = function(_, k) retur
 return function(deps)
   deps = deps or {}
   local K, T = deps.K, deps.T or NO_T
-  local Nt = { IN = IN, HOLD = HOLD, OUT = OUT, FIELD = FIELD, APPS = APPS, SETTING = SETTING }
+  local Nt = { IN = IN, HOLD = HOLD, OUT = OUT, FIELD = FIELD, APPS = APPS, SETTING = SETTING, FLICK = FLICK,
+               AWAY_T = AWAY_T }
   local recs, nUnread = {}, 0
   local queue, nQueue = {}, 0
   local showing, showT = nil, 0
   local fieldHit = { 0, 0, 0, 0 }
   local fieldOn = false
+  -- (the swipe: the finger's pull, held while it's down; let go: springing back or sliding away from `from`)
+  local sw = { pull = 0, held = false, backAt = nil, awayAt = nil, from = 0, clock = 0 }
+  local function swReset() sw.pull, sw.held, sw.backAt, sw.awayAt, sw.from = 0, false, nil, nil, 0 end
 
   local function now() return deps.now and deps.now() or 0 end
   local function epoch() return deps.epoch and deps.epoch() or os.time() end
@@ -95,6 +106,45 @@ return function(deps)
   function Nt.seen() nUnread = 0 end
   function Nt.dismiss()
     if showing then showing = nil end
+    swReset()
+  end
+  function Nt.grab()
+    if not showing or sw.awayAt then return false end
+    sw.held, sw.backAt = true, nil
+    return true
+  end
+  function Nt.held() return sw.held end
+  function Nt.pullTo(dy)
+    if not sw.held then return end
+    dy = tonumber(dy) or 0
+    sw.pull = dy < 0 and dy or min(3, dy * 0.3)
+  end
+  function Nt.letGo()
+    if not sw.held then return false end
+    sw.held, sw.from = false, sw.pull
+    if sw.pull <= -FLICK then
+      sw.awayAt = sw.clock
+      return true
+    end
+    sw.backAt = sw.clock
+    return false
+  end
+  local function easeOut(k) k = 1 - k return 1 - k * k * k end
+  function Nt.offset(clock)
+    if sw.awayAt then
+      local k = min(1, max(0, (clock - sw.awayAt) / AWAY_T))
+      return sw.from - AWAY * k * k, 1 - k
+    end
+    if sw.held then return sw.pull, 1 end
+    if sw.backAt then
+      local k = (clock - sw.backAt) / BACK_T
+      if k >= 1 then
+        sw.backAt, sw.pull = nil, 0
+        return 0, 1
+      end
+      return sw.from * (1 - easeOut(max(0, k))), 1
+    end
+    return 0, 1
   end
   local function unqueue(rec)
     for i = nQueue, 1, -1 do
@@ -110,35 +160,51 @@ return function(deps)
       if recs[i] == rec then table.remove(recs, i) end
     end
     unqueue(rec)
-    if showing == rec then showing = nil end
+    if showing == rec then showing = nil; swReset() end
   end
   function Nt.clear()
     for i = #recs, 1, -1 do recs[i] = nil end
     unqueue(nil)
     nUnread, showing = 0, nil
+    swReset()
   end
   -- (tests: everything forgotten)
   function Nt.reset()
     for i = #recs, 1, -1 do recs[i] = nil end
     for i = 1, nQueue do queue[i] = nil end
     nUnread, nQueue, showing = 0, 0, nil
+    swReset()
   end
 
   -- the banner showing (and how far it's in: 0..1), starting the next one when a place can show it
   function Nt.step(clock, canShow)
+    sw.clock = clock
     if showing then
       local age = clock - showT
-      if age >= IN + HOLD + OUT or age < 0 then
+      -- (swiped away: gone once it's out of sight; held: its time stands still, fully in)
+      if sw.awayAt and clock - sw.awayAt >= AWAY_T then
         showing = nil
+        swReset()
+        age = -1
+      elseif sw.held and age > IN then
+        showT = clock - IN
+        age = IN
+      end
+      if not showing then
+        -- (it went)
+      elseif age >= IN + HOLD + OUT or age < 0 then
+        showing = nil
+        swReset()
       elseif not canShow then
         -- (the field gone under it -- the START menu, a summary, the Bag, a message: the banner waits at
         -- the front of the queue and comes back when the field's free again; one already leaving just goes)
-        if age < IN + HOLD then
+        if age < IN + HOLD and not sw.awayAt then
           for i = nQueue, 1, -1 do queue[i + 1] = queue[i] end
           queue[1] = showing
           nQueue = nQueue + 1
         end
         showing = nil
+        swReset()
         return nil
       else
         local k = age < IN and age / IN or (age > IN + HOLD and 1 - (age - IN - HOLD) / OUT or 1)
@@ -210,9 +276,10 @@ return function(deps)
     if not rec then return false end
     local scale = tonumber(vp.scale) or ((tonumber(vp.gameWidth) or 240) / 240)
     K.place(G, tonumber(vp.gameX) or 0, tonumber(vp.gameY) or 0, scale, clock)
-    local y = FIELD.y - (1 - k) * (FIELD.h + FIELD.y + 2)
+    local lift, fade = Nt.offset(clock)
+    local y = FIELD.y - (1 - k) * (FIELD.h + FIELD.y + 2) + lift
     local b = K.R(FIELD.x, y, FIELD.w, FIELD.h)
-    Nt.drawCard(rec, b, min(1, k * 1.5))
+    Nt.drawCard(rec, b, min(1, k * 1.5) * fade)
     fieldHit[1], fieldHit[2], fieldHit[3], fieldHit[4] = K.X(b[1]), K.Y(b[2]), b[3] * K.sc, b[4] * K.sc
     fieldOn = true
     G.setColor(1, 1, 1, 1)
@@ -220,11 +287,17 @@ return function(deps)
   end
   -- (tests: where the field's banner is, window pixels, while it shows)
   function Nt.fieldRect() return fieldOn and showing and fieldHit or nil end
+  function Nt.onField(x, y)
+    return fieldOn and showing ~= nil and not sw.awayAt and K.inside(fieldHit, x, y)
+  end
+  -- (window pixels to the banner's units, for a finger dragging it)
+  function Nt.fieldScale() return fieldHit[4] / FIELD.h end
   function Nt.hitField(x, y)
     if not (fieldOn and showing) then return nil end
     if not K.inside(fieldHit, x, y) then return nil end
     local rec = showing
     showing, fieldOn = nil, false
+    swReset()
     return rec
   end
 

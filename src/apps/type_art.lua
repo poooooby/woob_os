@@ -1,6 +1,7 @@
--- Decorative vector motifs for the modern menus: a picture for each type (the game's ids 0..18, 9 the "???")
+-- Decorative motifs for the modern menus: a picture for each type (the game's ids 0..18, 9 the "???")
 -- and for each of the Bag's pockets, drawn in one colour at any size and turn, and a slow drifting scatter of
--- them for a page's background. Shapes are kept as constant point lists (love's fills want convex ones, so
+-- them for a page's background. The pictures come from the mod's atlas (K.sprite: assets/ui_atlas.png); the
+-- vector shapes here stand in when there's no atlas (headless) or a name has no picture. Shapes are kept as constant point lists (love's fills want convex ones, so
 -- each picture is built of convex pieces, circles and lines). Each is painted once, solid white, into a
 -- small canvas of its own (the pieces overlap: drawn faded one by one their overlaps showed as seams), then
 -- drawn from it tinted and faded; without canvases (headless) the pieces are drawn straight. Nothing is made
@@ -207,11 +208,19 @@ return function(K)
     return cv or nil
   end
 
-  local function draw(fn, cx, cy, size, turn, c, a)
+  -- (the atlas's names: a type by its id, 9 the ???; a pocket's picture, Gen 3's names and the Game Boy games')
+  local TYPE_NAME = {}
+  for id = 0, 18 do TYPE_NAME[id] = "type" .. id end
+  local POCKET_NAME = { ITEMS = "pocketItems", POKE_BALLS = "ball", KEY_ITEMS = "pocketKey", TM_CASE = "pocketTm",
+                        TM_HM = "pocketTm", BERRY_POUCH = "pocketBerries", BERRIES = "pocketBerries",
+                        PYRAMID = "pocketPyramid" }
+
+  local function draw(fn, cx, cy, size, turn, c, a, name)
     if not fn then return end
     G = K.graphics()
     -- (Dark / OLED: quieter, as they are on the light)
     if K.theme and K.theme() ~= "light" then a = (a or 1) * 0.5 end
+    if name and K.sprite and K.sprite(name, cx, cy, size, turn, c, a) then return end
     local cv = canvasOf(fn)
     if cv then
       K.col(c, a)
@@ -229,8 +238,18 @@ return function(K)
     G.pop()
     G.setLineWidth(lw0)
   end
-  function Art.type(id, cx, cy, size, turn, c, a) draw(TYPE_DRAW[id or 0] or TYPE_DRAW[0], cx, cy, size, turn, c, a) end
-  function Art.pocket(name, cx, cy, size, turn, c, a) draw(POCKET_DRAW[name] or POCKET_DRAW.ITEMS, cx, cy, size, turn, c, a) end
+  -- (an id: its symbol, or its own shape (the ???); one unknown: Normal's)
+  local function typeOf(id)
+    if TYPE_DRAW[id or 0] then return TYPE_DRAW[id or 0], TYPE_NAME[id or 0] end
+    return TYPE_DRAW[0], TYPE_NAME[0]
+  end
+  function Art.type(id, cx, cy, size, turn, c, a)
+    local fn, name = typeOf(id)
+    draw(fn, cx, cy, size, turn, c, a, name)
+  end
+  function Art.pocket(name, cx, cy, size, turn, c, a)
+    draw(POCKET_DRAW[name] or POCKET_DRAW.ITEMS, cx, cy, size, turn, c, a, POCKET_NAME[name] or POCKET_NAME.ITEMS)
+  end
 
   -- a field of them over b: fixed places (fractions of b), each size and speed its own, drifting and turning
   local FIELD = {
@@ -240,14 +259,18 @@ return function(K)
   }
   function Art.scatter(kind, key, b, clock, c, a)
     local x, y, w, h = b[1], b[2], b[3], b[4]
-    local one = kind == "pocket" and POCKET_DRAW[key] or TYPE_DRAW[key or 0] or TYPE_DRAW[0]
+    -- (a pocket without an atlas picture keeps its own shape: never a type's)
+    local one, name
+    if kind == "pocket" then one, name = POCKET_DRAW[key] or POCKET_DRAW.ITEMS, POCKET_NAME[key] or POCKET_NAME.ITEMS
+    else one, name = typeOf(key) end
     for i = 1, #FIELD do
       local f = FIELD[i]
       local sp = f[4]
       local cx = x + w * f[1] + sin(clock * 0.13 * sp + i) * 4
       local cy = y + h * f[2] + cos(clock * 0.11 * sp + i * 1.7) * 3
       -- (upright, swaying a little: a flame or a drop has a way up)
-      draw(one, cx, cy, f[3], sp * 0.8 + sin(clock * 0.5 * (0.6 + sp) + i) * 0.22, c, a * (0.75 + 0.25 * sin(clock * 0.4 + i)))
+      draw(one, cx, cy, f[3], sp * 0.8 + sin(clock * 0.5 * (0.6 + sp) + i) * 0.22, c, a * (0.75 + 0.25 * sin(clock * 0.4 + i)),
+        name)
     end
   end
 

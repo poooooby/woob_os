@@ -178,6 +178,8 @@ Original sprites by Wooble: the News anchor, and Mom, Scott and Mr. Stone in the
 
 The Pokémon Center's nurse: [InnerMobius](https://www.deviantart.com/innermobius).
 
+The type symbols: Elginive's [Pokémon type icons](https://github.com/Elginive/pokemon-type-icons).
+
 The G-Max Factor's mark: Lucidious89's [Dynamax plugin](https://lucidious89-tutorials.gitbook.io/deluxe-battle-kit-tutorial/deluxe-battle-kit-for-v21.1/add-on-tutorials/dynamax).
 
 ---
