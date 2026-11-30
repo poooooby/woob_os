@@ -1846,6 +1846,37 @@ return function(mod)
     list = function() return Apps.apps end,
     icons = Apps.icons,
   }
+  -- another mod asking the player for a Pokémon (Galar Rising's den: DEVELOPMENT.md "Choosing a Pokémon for
+  -- another mod"): our Boxes window full screen, the party and every box, nothing in the save changed.
+  --   exports.boxes.pick(session, { title, prompt, party = false (the boxes alone, as the game's Withdraw),
+  --     can = function(mon) -> ok[, why], onSelect = function(mon), onClose = function(picked) }) -> true when it opened (false: the Desktop option is off, something of
+  --     ours is already up; the caller's own screen then) ; exports.boxes.isOpen()
+  mod.exports.boxes = (function()
+    local picking = nil
+    local function pick(s, o)
+      if picking or type(o) ~= "table" or not (Sh and Sh.enabled()) then return false end
+      local app = Apps.byId("storage")
+      if not (app and app.window) then return false end
+      local rec = {}
+      local spec = { title = o.title, prompt = o.prompt, party = o.party, can = o.can, onSelect = function(mon)
+        rec.picked = true
+        if o.onSelect then o.onSelect(mon) end
+      end }
+      picking = rec
+      local ok, opened = pcall(Sh.openFull, "storage", s or session(), function()
+        if picking == rec then picking = nil end
+        if o.onClose then
+          local okC, err = pcall(o.onClose, rec.picked == true)
+          if not okC then mod.log:warn("a pick's onClose failed: %s", tostring(err)) end
+        end
+      end, nil, { pick = spec, backKey = "hint.back" })
+      if ok and opened then return true end
+      if not ok then mod.log:warn("the Boxes couldn't open to choose: %s", tostring(opened)) end
+      if picking == rec then picking = nil end
+      return false
+    end
+    return { pick = pick, isOpen = function() return picking ~= nil end }
+  end)()
   mod.exports._test = { post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, inv = env.inv, mb = env.mb, bx = env.bx,
                         mart = env.mart, auction = env.auction, slots = env.slots, pcgames = env.pcgames, gts = env.gts,
                         bank = env.bank, journal = env.journal, challenges = env.challenges, errands = env.errands,

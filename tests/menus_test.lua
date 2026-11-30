@@ -1486,4 +1486,99 @@ do
   run.loader.modOptions.woob_os = nil
 end
 
+-- ------- choosing a Pokémon for another mod (exports.boxes.pick: Galar Rising's den): our Boxes, nothing changed
+do
+  local XB, Bx = X.boxes, X._test.bx
+  local Pk = require("src.core.game3.pokemon")
+  T.check(XB and type(XB.pick) == "function", "exports.boxes.pick")
+  local sc = { party = {}, storage = Storage.new(), bag = Bag.new(), money = 0 }
+  Party.giveMon(sc, Pk.speciesFromNational(143), 30)
+  local st0 = Storage.ensure(s)
+  local keep1 = st0.boxes[1].mons[1]
+  st0.boxes[1].mons[1] = sc.party[1]
+  local boxed = sc.party[1]
+  local hp2 = s.party[2].hp
+  s.party[2].hp = 0
+  local got, closedP, asked = {}, {}, 0
+  local function opts()
+    return { prompt = "Who goes in slot 1?",
+      can = function(mon) asked = asked + 1; if mon.hp == 0 then return false, "Fainted" end return true end,
+      onSelect = function(mon) got[#got + 1] = mon end,
+      onClose = function(picked) closedP[#closedP + 1] = picked end }
+  end
+  local partyN, boxN = #s.party, Bx.count(s, 1)
+  T.check(XB.pick(s, opts()) == true and XB.isOpen(), "pick: opened")
+  T.check(Tm.isOpen() and Tm.state().ctx.app == "storage" and Stack.has(Sh.MAP_ID), "our Boxes, full screen")
+  T.check(XB.pick(s, opts()) == false, "a second ask while it's up: no")
+  local w = Tm.state().win
+  local bs = w.state
+  T.check(bs.pick ~= nil and w.title ~= "Boxes", "the window choosing, its own title (" .. tostring(w.title) .. ")")
+  frame(40)
+  T.check(not Tm.state().winFailed, "it draws")
+  local before = asked
+  frame(30)
+  T.eq(asked, before, "can() asked once a Pokémon, not every frame")
+  -- (SELECT changes no mode; START is Jump to Box)
+  frame(1, "select")
+  T.eq(bs.mode, 1, "SELECT: no modes")
+  frame(1, "start")
+  T.check(bs.sheet and bs.sheet.kind == "jump", "START: Jump to Box")
+  frame(1, "b")
+  T.check(bs.sheet == nil, "B: the sheet closed")
+  -- (the fainted one: turned down, its reason shown)
+  bs.area, bs.pi = "party", 2
+  frame(1, "a")
+  T.check(bs.sheet and bs.sheet.kind == "pick" and #bs.sheet.rows == 2, "A: Choose / Summary")
+  frame(1, "a")
+  T.check(Tm.isOpen() and #got == 0 and bs.toast and bs.toast.text == "Fainted", "a fainted one: turned down, why shown")
+  -- (Summary: read only)
+  bs.area, bs.bi = "box", 1
+  frame(1, "a")
+  frame(1, "down")
+  frame(1, "a")
+  T.check(bs.sum ~= nil, "Summary: ours")
+  frame(20)
+  frame(1, "b")
+  T.check(bs.sum == nil, "B: back to the box")
+  local kb = garbageOf(60)
+  T.check(kb < 0.5, ("choosing: next to no garbage (%.3f KB a frame)"):format(kb))
+  K.setTextScale(1.3)
+  T.check(pcall(frame, 10), "at 130%")
+  K.setTextScale(1)
+  -- (the boxed Snorlax chosen)
+  frame(1, "a")
+  frame(1, "a")
+  T.check(not Tm.isOpen() and not XB.isOpen(), "Choose: closed")
+  T.check(#got == 1 and got[1] == boxed, "the boxed one handed over")
+  T.check(#closedP == 1 and closedP[1] == true, "onClose(true), once")
+  T.check(#s.party == partyN and Bx.count(s, 1) == boxN and st0.boxes[1].mons[1] == boxed, "nothing moved")
+  -- (B: closed with nothing)
+  T.check(XB.pick(s, opts()) == true, "pick again")
+  frame(10)
+  frame(1, "b")
+  frame(10)
+  T.check(not Tm.isOpen() and #closedP == 2 and closedP[2] == false and #got == 1, "B: closed, onClose(false)")
+  -- (party = false: the boxes alone, as the game's Withdraw)
+  local o2 = opts()
+  o2.party = false
+  T.check(XB.pick(s, o2) == true, "pick, the boxes alone")
+  local bs2 = Tm.state().win.state
+  frame(20)
+  T.check(bs2.noParty and bs2.geo.partyW == 0, "no party column")
+  bs2.area, bs2.bi = "box", 1
+  frame(1, "left")
+  T.eq(bs2.area, "box", "Left from the box's edge: stays in the box")
+  Tm.state().win.tap(Tm.state().win.A.PARTY + 1)
+  T.check(bs2.area == "box" and bs2.sheet == nil, "a party tap: nothing")
+  frame(1, "a")
+  frame(1, "a")
+  T.check(not Tm.isOpen() and got[#got] == boxed, "the boxed one chosen")
+  -- (the Desktop off: the caller's own)
+  run.loader.modOptions.woob_os = { desktop = false }
+  T.check(XB.pick(s, opts()) == false and not Tm.isOpen(), "Desktop off: no")
+  run.loader.modOptions.woob_os = nil
+  s.party[2].hp = hp2
+  st0.boxes[1].mons[1] = keep1
+end
+
 T.finish("woob_os menus (" .. GAME .. ")")

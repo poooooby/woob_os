@@ -125,6 +125,8 @@ return function(K, env, T, Bx, st, A)
   local sparkle
   -- a Pokémon's icon, `size` units square
   local function icon(mon, x, y, size, frame, a)
+    -- (choosing: the ones the caller won't take dimmed)
+    if st.pick and not st.canPick(mon) then a = (a or 1) * 0.35 end
     if env.monIconOf then pcall(env.monIconOf, mon, x, y, size, frame, (a or 1) * K.getFade()) end
   end
   -- a shiny's gold sparkle in the top right of its cell (bx, by, bs units square; the white edge
@@ -403,6 +405,22 @@ return function(K, env, T, Bx, st, A)
   local function drawFoot(x, y, w, color, modeName)
     local G = K.graphics()
     local m = st.mode
+    -- (choosing: no modes, the caller's prompt in a pill of the accent's colour instead)
+    if st.pick then
+      local fs = K.fit(modeName, 4.2, w - 40)
+      local pw = min(w - 28, K.width(modeName, fs) + 15)
+      local pb = K.R(x, y, pw, 9)
+      K.col(C.black, 0.1)
+      K.box("fill", K.R(x + 0.5, y + 0.9, pw - 1, 8), 4)
+      K.col(C.accent)
+      K.box("fill", K.R(x + 0.5, y + 0.5, pw - 1, 8), 4)
+      K.ring(pb, 4.5, C.white, 0.7, 0.3)
+      modeIcon(G, 1, x + 5.2, y + 4.5, 5.6, K.WHITE, 1)
+      K.text(modeName, x + 9.6, y + 2.2, fs, K.WHITE)
+      local n = Bx.count(session(), st.box)
+      K.text(countText(n), x + w - 24, y + 2.2, 4.4, C.soft, "right", 24)
+      return
+    end
     mv.mode = approach(mv.mode, m, mv.dt, 18)
     local lw = K.width(modeName, 4.2)
     local onW = min(w * 0.42, lw + 14)
@@ -720,14 +738,16 @@ return function(K, env, T, Bx, st, A)
       mv.b2 = approach(mv.b2, (t2[3] + (255 - t2[3]) * k2) / 255, dt, rate)
     end
     K.backdrop(body, clock, mv.r, mv.g, mv.b, mv.r2, mv.g2, mv.b2)
+    -- (choosing from the boxes alone, as the game's Withdraw: no party, its room the box's)
+    local noParty = st.noParty
     if portrait then
-      g.slotW = (w - 6) / Bx.PARTY
-      g.slotH = min(20, g.slotW)
-      g.partyX, g.partyY, g.partyW = x + 3, y + 2, w - 6
-      local headY = g.partyY + g.slotH + 2
+      g.slotW = noParty and 0 or (w - 6) / Bx.PARTY
+      g.slotH = noParty and 0 or min(20, g.slotW)
+      g.partyX, g.partyY, g.partyW = x + 3, y + 2, noParty and 0 or w - 6
+      local headY = noParty and y + 2 or g.partyY + g.slotH + 2
       g.cell = min(floor(w / Bx.COLS), 22)
       g.gx, g.gy = x + (w - g.cell * Bx.COLS) / 2, headY + HEAD_H + GAP
-      drawParty(x, y, w, true, clock, color)
+      if not noParty then drawParty(x, y, w, true, clock, color) end
       drawHead(g.gx, headY, g.cell * Bx.COLS)
       drawGrid(clock, color)
       local footY = g.gy + g.cell * Bx.ROWS + GAP
@@ -735,15 +755,19 @@ return function(K, env, T, Bx, st, A)
       local py = footY + 11
       if y + h - py > 20 then drawPreview(mon, x + 3, py, w - 6, y + h - py - 3, true, clock) end
     else
-      local partyW = 40
-      local cell = max(11, min(16, floor((w - partyW - 62 - GAP * 2 - 2) / Bx.COLS)))
+      -- (no party: a margin for the box's glass rim in its place, the box free to grow into the rest)
+      local partyW = noParty and 4 or 40
+      local cell = max(11, min(noParty and 20 or 16, floor((w - partyW - 62 - GAP * 2 - 2) / Bx.COLS)))
       cell = max(9, min(cell, floor((h - HEAD_H - 14 - GAP * 2) / Bx.ROWS)))
       g.cell = cell
-      g.partyX, g.partyY, g.partyW = x + 1, y + HEAD_H + 1, partyW - 1
+      g.partyX, g.partyY, g.partyW = x + 1, y + HEAD_H + 1, noParty and 0 or partyW - 1
       g.slotH = min(15, (h - HEAD_H - 2) / Bx.PARTY)
-      K.bold(T("boxes.party"), x + 1, y + 2.4, 4.6, C.soft, "center", partyW - 1)
-      drawParty(x, y, partyW, false, clock, color)
-      local bx = x + partyW + GAP + 1
+      local bx = x + partyW
+      if not noParty then
+        K.bold(T("boxes.party"), x + 1, y + 2.4, 4.6, C.soft, "center", partyW - 1)
+        drawParty(x, y, partyW, false, clock, color)
+        bx = x + partyW + GAP + 1
+      end
       drawHead(bx, y, cell * Bx.COLS)
       g.gx, g.gy = bx, y + HEAD_H + GAP
       drawGrid(clock, color)

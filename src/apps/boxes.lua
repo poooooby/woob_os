@@ -20,6 +20,11 @@
 --            moves, then Up / Down, A picks one and A another swaps them), B back
 --   touch    the tabs, the arrows, a move (twice: swap), the picture (its cry), < back; drag scrolls
 -- Its drawing is src/apps/boxes_summary.lua.
+-- Choosing (ctx.pick: another mod asking for a Pokémon, exports.boxes.pick in main.lua): the same window
+-- with nothing that changes the save. A on a Pokémon: Choose / Summary (read only); START or the box's
+-- name: Jump to Box; no modes, no carrying, no items, no release. Pokémon pick.can turns down are dimmed;
+-- Choose hands the Pokémon to pick.onSelect and closes (ctx.done). pick.party == false: the boxes alone,
+-- as the game's Withdraw (no party column; the box and the preview take its room).
 --
 --   window(ctx, env, makeView, makeSummary) -> win (src/apps.lua)
 
@@ -43,6 +48,8 @@ local HINTS = {
   sheet = { { "A", "hint.choose" }, { "B", "hint.back" } },
 }
 local ACTIONS = { "boxes.move", "boxes.summary", "boxes.item", "boxes.release" }
+local PICK_ACTIONS = { "boxes.choose", "boxes.summary" }
+HINTS.pick = { { "A", "hint.choose" }, { "L R", "hint.box" }, { "START", "boxes.jump" }, { "B", "hint.back" } }
 local ITEM_ACTIONS = { "boxes.take", "boxes.give" }
 local BOX_ACTIONS = { "boxes.jump", "boxes.rename", "boxes.wallpaper" }
 local BUTTONS = { "a", "b", "l", "r", "start", "select" }
@@ -51,6 +58,10 @@ local NO_T = setmetatable({ list = function(l) return l end, f = string.format }
 return function(ctx, env, makeView, makeSummary)
   local K, Bx, T = env.K, env.bx, env.T or NO_T
   local W = { title = "Boxes", pad = true, ball = true }
+  local P = type(ctx.pick) == "table" and ctx.pick or nil
+  if P then
+    W.title, W.pad, W.ball = P.title or T("boxes.pickTitle"), false, false
+  end
   local function session() return ctx.session or (env.session and env.session()) end
   local function se(name) if env.se then pcall(env.se, name) end end
   local function now() return env.now and env.now() or 0 end
@@ -69,6 +80,26 @@ return function(ctx, env, makeView, makeSummary)
     names = {},
   }
   W.state = st
+  -- (choosing: whether the caller takes a Pokémon, asked once each while the window is up)
+  if P then
+    st.pick = P
+    st.noParty = P.party == false
+    local seen, why = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+    function st.canPick(mon)
+      if not mon then return false end
+      local v = seen[mon]
+      if v == nil then
+        v = true
+        if type(P.can) == "function" then
+          local ok, yes, reason = pcall(P.can, mon)
+          v = ok and yes ~= false and yes ~= nil
+          if not v then why[mon] = ok and type(reason) == "string" and reason or nil end
+        end
+        seen[mon] = v
+      end
+      return v, why[mon]
+    end
+  end
 
   -- (back from the game's summary or naming screen: as it was)
   local resume = ctx.resume
@@ -210,9 +241,18 @@ return function(ctx, env, makeView, makeSummary)
     local mon = Bx.get(session(), cursorAddr())
     if not mon then return end
     local info = Bx.info(mon, T)
-    openSheet("actions", words(ACTIONS), { addr = cursorAddr(), title = info and info.name or "" })
+    openSheet(P and "pick" or "actions", words(P and PICK_ACTIONS or ACTIONS),
+      { addr = cursorAddr(), title = info and info.name or "" })
+  end
+  local function openJump()
+    local s, rows = session(), {}
+    for b = 1, Bx.BOXES do rows[b] = Bx.boxName(s, b) end
+    openSheet("jump", rows, { title = T("boxes.jump") })
+    st.sheet.cursor = st.box
   end
   local function openBoxMenu()
+    -- (choosing: only the way to another box)
+    if P then return openJump() end
     openSheet("box", words(BOX_ACTIONS), { title = Bx.boxName(session(), st.box) })
   end
 
@@ -253,7 +293,7 @@ return function(ctx, env, makeView, makeSummary)
     putBack()
     st.sheet = nil
     -- (the game reorders a party Pokémon's moves from its summary, never a boxed one's)
-    st.sum = Ctl.open(list, index, { session = session, party = addr.loc == "party" })
+    st.sum = Ctl.open(list, index, { session = session, party = addr.loc == "party" and not P })
   end
   W.summary = summary
   local function closeSum()
@@ -268,6 +308,20 @@ return function(ctx, env, makeView, makeSummary)
     if Ctl.tap(st.sum, arg) == "close" then closeSum() end
   end
   W.SUM_TABS = SUM_TABS
+  -- (choosing: the Pokémon handed over, the window closed)
+  local function choosePick(addr)
+    local mon = Bx.get(session(), addr)
+    if not mon then return toast(why("gone"), true) end
+    local ok, reason = st.canPick(mon)
+    if not ok then return toast(reason or T("boxes.cantPick"), true) end
+    st.picked = true
+    se("SE_SELECT")
+    if P.onSelect then
+      local okS, err = pcall(P.onSelect, mon)
+      if not okS and env.log then env.log("a pick's onSelect failed: %s", tostring(err)) end
+    end
+    if ctx.done then ctx.done() end
+  end
   local function rename()
     local s, b = session(), st.box
     over(function(onClose)
@@ -298,7 +352,12 @@ return function(ctx, env, makeView, makeSummary)
     local sh = st.sheet
     if not sh then return end
     local s = session()
-    if sh.kind == "actions" then
+    if sh.kind == "pick" then
+      local addr = sh.extra.addr
+      st.sheet = nil
+      if i == 1 then return choosePick(addr) end
+      return summary(addr)
+    elseif sh.kind == "actions" then
       local addr = sh.extra.addr
       st.sheet = nil
       if i == 1 then pick({ addr })
@@ -343,11 +402,7 @@ return function(ctx, env, makeView, makeSummary)
       toast(T.f("boxes.released", name))
     elseif sh.kind == "box" then
       st.sheet = nil
-      if i == 1 then
-        local rows = {}
-        for b = 1, Bx.BOXES do rows[b] = Bx.boxName(s, b) end
-        openSheet("jump", rows, { title = T("boxes.jump") })
-        st.sheet.cursor = st.box
+      if i == 1 then openJump()
       elseif i == 2 then rename()
       else
         local n = env.boxWallCount and env.boxWallCount() or 16
@@ -372,6 +427,7 @@ return function(ctx, env, makeView, makeSummary)
   -- ------- the mode
 
   local function cycleMode()
+    if P then return true end
     if st.rect then st.rect = nil end
     st.mode = st.mode % 3 + 1
     se("SE_SELECT")
@@ -379,7 +435,7 @@ return function(ctx, env, makeView, makeSummary)
   end
   -- a mode at once (a tap on its icon)
   local function setMode(m)
-    if m == st.mode then return end
+    if P or m == st.mode then return end
     st.rect = nil
     st.mode = m
     se("SE_SELECT")
@@ -425,7 +481,7 @@ return function(ctx, env, makeView, makeSummary)
       if nav.left then setBox(st.box - 1)
       elseif nav.right then setBox(st.box + 1)
       elseif nav.down then area = "box"
-      elseif nav.up and portrait then area = "party"
+      elseif nav.up and portrait and not st.noParty then area = "party"
       end
     else
       if nav.up then
@@ -434,7 +490,7 @@ return function(ctx, env, makeView, makeSummary)
         if row < Bx.ROWS - 1 then bi = bi + Bx.COLS end
       elseif nav.left then
         if col > 0 then bi = bi - 1
-        elseif not portrait then area, pi = "party", min(Bx.PARTY, row + 1)
+        elseif not portrait and not st.noParty then area, pi = "party", min(Bx.PARTY, row + 1)
         end
       elseif nav.right then
         if col < Bx.COLS - 1 then bi = bi + 1 end
@@ -624,7 +680,7 @@ return function(ctx, env, makeView, makeSummary)
       st.area = "head"
       return openBoxMenu()
     end
-    if arg > A.PARTY and arg <= A.PARTY + Bx.PARTY then
+    if arg > A.PARTY and arg <= A.PARTY + Bx.PARTY and not st.noParty then
       st.area, st.pi = "party", arg - A.PARTY
     elseif arg > A.BOX and arg <= A.BOX + Bx.SLOTS then
       st.area, st.bi = "box", arg - A.BOX
@@ -648,6 +704,7 @@ return function(ctx, env, makeView, makeSummary)
   function W.hints()
     if st.sum and Ctl then return Ctl.hints(st.sum) end
     if st.sheet then return T.list(HINTS.sheet) end
+    if P then return T.list(HINTS.pick) end
     if st.held then return T.list(HINTS.held) end
     return T.list(HINTS[st.mode])
   end
@@ -677,7 +734,8 @@ return function(ctx, env, makeView, makeSummary)
       setBox(st.box + st.arrow)
       st.arrowSince = clock
     end
-    view.draw(body, clock, portrait, W.previewMon(), modeColor[st.mode], T(MODE_KEYS[st.mode]))
+    view.draw(body, clock, portrait, W.previewMon(), modeColor[st.mode],
+      P and (P.prompt or T("boxes.pickPrompt")) or T(MODE_KEYS[st.mode]))
     if st.toast and not K.toast(st.toast, clock, body, view.C.bad, view.C.good, K.UI.hud) then
       st.toast = nil
     end

@@ -283,6 +283,36 @@ once. Each drop saves.
   `src/apps/boxes_summary.lua` (the window's fourth argument); its picture is `env.dexSprite` with
   `shiny` (main.lua keeps a shiny's frames apart) and, on the Game Boy games, the Pokémon itself.
 
+### Choosing a Pokémon for another mod
+
+Another mod that asks the player for a Pokémon can use the Boxes window instead of the game's Storage
+System (Galar Rising's den does: its `src/pc_pick.lua` tries this first, and falls back to the game's PC
+when it says no):
+
+```lua
+local wos = mod:find("woob_os")
+local boxes = wos and wos.exports and wos.exports.boxes
+local opened = boxes and boxes.pick(session, {
+  title = nil,                          -- the toolbar's title; nil: "Choose a Pokémon" in the player's language
+  prompt = "Who goes in slot 3?",       -- the words in the pill under the box; nil: the same
+  party = false,                        -- the boxes alone, as the game's Withdraw; nil: the party column too
+  can = function(mon) return true end,  -- false (and the words why, shown as a toast) turns one down: dimmed
+  onSelect = function(mon) end,         -- the Pokémon itself (party or box), nothing moved
+  onClose = function(picked) end,       -- after onSelect, or B / Back with picked false
+})
+-- opened false: the Desktop option is off, or something of ours is already up -> your own screen
+```
+
+It's `Sh.openFull("storage", ..., { pick = spec })` (main.lua `exports.boxes`, Gen 3 only; `isOpen()` while
+up): `ctx.pick` puts the window in its choosing mode (src/apps/boxes.lua `P`): A on a Pokémon is a sheet
+of Choose / Summary, START or the box's name is Jump to Box, SELECT and the modes' icons do nothing, no
+carrying, items or release, and the summary never reorders moves. `party == false` -> `st.noParty`: the
+view leaves the party out (`geo.partyW` / `slotW` 0, so `cellAt` never finds it; the box gets its room),
+the cursor and taps never reach it. `st.canPick(mon)` asks `can` once per
+Pokémon (weak-keyed) for the view's dimming and Choose's refusal. The view draws the prompt in an accent
+pill where the modes' switch was. Tests: `tests/menus_test.lua`'s last block. Driver: scratchpad
+`mrpick_driver.lua` (Galar Rising and WoobleSpritePack switched on for the one run by `mods_run.sh`).
+
 ## The shelf
 
 Under the monitor is a shelf (`D.SHELF.h` units; the page is the monitor's 160 plus the shelf, so

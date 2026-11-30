@@ -5,6 +5,12 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Added
+- **Galar Rising's dens choose from Boxes:** a den's PC opens WoobOS's Boxes full screen, every box as the
+  game's Withdraw shows them, with Choose and the summary on each Pokémon, and Eggs and fainted Pokémon dimmed. Nothing in your
+  boxes moves. With the Desktop option off it's the game's own PC, as before. Other mods can ask for a
+  Pokémon the same way.
+
 ### Changed
 - **Choosing Pokémon in Errands and the GTS:** the party has a page of its own, the first, then a page for each
   box (L / R or the arrows), so a party Pokémon is never mixed in with a box's. A team for an errand can come
