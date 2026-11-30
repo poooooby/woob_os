@@ -13,6 +13,9 @@ All notable changes to this mod are documented here, in
 - **Swiping a notification away:** swipe a banner up, over the field, the desktop or WoobPad, and it slides out
   of sight. It stays in the notifications list until you clear it there. A banner holds still while your finger is
   on it.
+- **Kanto Contests' move categories:** with Kanto Contests installed on Red, Blue, Yellow, Gold, Silver or Crystal,
+  the summary shows the chosen move's contest category (Cool, Beauty, Cute, Smart or Tough), as Ruby, Sapphire and
+  Emerald's summary does.
 
 ### Changed
 - **A new typeface:** WoobOS's screens are set in Inter, with a true semibold for titles and names. The game's own
@@ -29,6 +32,10 @@ All notable changes to this mod are documented here, in
   each name whether it's in the party or which box it's in.
 
 ### Fixed
+- **Other mods' choices in the Pokémon menu on Red, Blue, Yellow, Gold, Silver and Crystal:** a choice another mod
+  adds, like QoL Comp's or QoL Toggles' Rename and Relearn, did nothing when picked. It works now, and so does a
+  field move a mod offers to a Pokémon that doesn't know it. On every game the card shows the change at once (a
+  new name, say), and a mod's choice is written like the others ("Rename", not "RENAME").
 - **The Poké Ball on the PC's pad in the Dark and OLED themes:** its white half came out black. It keeps its own
   colours in every theme, as the items crossing the pad already did.
 - **Catching with the party and the box full on Red, Blue, Yellow, Gold, Silver and Crystal:** the games refuse a

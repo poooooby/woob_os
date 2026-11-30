@@ -684,6 +684,8 @@ return function(K, env, T, st, A, TABS)
       K.col(cc)
       K.box("fill", K.R(x + 1.5, yy + 0.6, cpw, 5), 2.5)
       K.text(c.categoryName, x + 1.5, yy + 1.2, 3.2, C.white, "center", cpw)
+      -- (only its category known -- Kanto Contests' on the Game Boy games: the chip alone)
+      if not c.appeal then return yy + 7 - y end
       local hx = x + 4 + cpw
       -- (Appeal over Jam, apart as the text grows)
       local g = grown() * 3

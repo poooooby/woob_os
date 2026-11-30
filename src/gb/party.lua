@@ -317,28 +317,60 @@ return function(H, Gd, deps)
     return out
   end
 
-  -- another mod's rows through the engine's hook (as the game's party menu asks it): a row with its own onSelect kept
+  -- (a field move another mod's row names, as the game's party menus read one: `move` ("CUT", "MOVE_CUT"), Gold's
+  -- `{ id, fieldMove = true }`, Red's `{ action = "cut" }` / `{ action = "escape", move = "DIG" }`) -> its id, when
+  -- this game's party menu has it
+  local function fieldOf(r)
+    local name = r.move
+    if name == nil and (r.fieldMove or gen == 2) then name = r.id end
+    if name == nil and type(r.action) == "string" then name = r.action end
+    if name == nil then return nil end
+    local id = tostring(name):upper():gsub("^MOVE_", ""):gsub("%s+", "_")
+    if gen == 2 then
+      local PM = engine("src.ui.gen2.PartyMenu")
+      for _, f in ipairs(PM and PM.FIELD_MOVES or {}) do if f == id then return id end end
+      return nil
+    end
+    return FIELD1[id] and id or nil
+  end
+
+  -- another mod's rows through the engine's hook (as the game's party menu asks it): ours by their action / id, a
+  -- row with its own onSelect, a field move the game's menu has (whether it knows it or not: the mod's call, as the
+  -- game's menu does); the rows carry Gold's ids (STATS, CANCEL) and `fieldMove`, which mods place theirs by
   local function hooked(c, i, rows)
     local Runtime = engine("src.mods.Runtime")
     if not (Runtime and Runtime.call) then return rows end
     local items, base = {}, {}
     for k, r in ipairs(rows) do
-      items[k] = { label = r.text, action = r.act, id = r.act }
-      base[r.act] = r
+      local id = r.act == "SUMMARY" and "STATS" or r.act
+      items[k] = { label = r.text, action = r.act, id = id, fieldMove = r.fm or nil }
+      base[r.act], base[id] = r, r
     end
     local g = game()
     local ok, out = pcall(Runtime.call, "ui.party.submenu", function(_, list) return list end, g, items, c.party[i],
       { battle = c.battle, overworld = g and (g.overworld or g.world) })
     if not (ok and type(out) == "table") then return rows end
-    local res = {}
+    local res, seen = {}, {}
     for k = 1, #out do
       local r = out[k]
       if type(r) ~= "table" then return rows end
-      local key = r.action or r.id
-      if base[key] then
-        res[#res + 1] = { act = key, fm = base[key].fm, text = type(r.label) == "string" and r.label or base[key].text }
+      local b = base[r.action] or base[r.id]
+      local label = type(r.label) == "string" and r.label or nil
+      if b then
+        if not seen[b.act] then
+          seen[b.act] = true
+          res[#res + 1] = { act = b.act, fm = b.fm, text = label or b.text }
+        end
       elseif type(r.onSelect) == "function" then
-        res[#res + 1] = { act = "HOOK", text = tostring(r.label or ""), onSelect = r.onSelect }
+        -- (a game's capitals, "RENAME", written as ours are: "Rename")
+        local text = tostring(label or "")
+        res[#res + 1] = { act = "HOOK", text = text:find("%l") and text or Gd.title(text), onSelect = r.onSelect }
+      else
+        local fm = fieldOf(r)
+        if fm and not seen[fm] then
+          seen[fm] = true
+          res[#res + 1] = { act = fm, fm = true, text = label and Gd.title(label) or moveName(fm) }
+        end
       end
     end
     return #res > 0 and res or rows
@@ -368,9 +400,10 @@ return function(H, Gd, deps)
     if kind == "MAIL" then return { row("READ"), row("TAKE_MAIL"), row("CANCEL") } end
     return { row("GIVE"), row("TAKE"), row("CANCEL") }
   end
+  -- (as the game's party menus call one: onSelect(mon, game))
   function Pt.hookRow(c, i, r)
     local g = game()
-    if r and r.onSelect then r.onSelect(g, c.party[i]) end
+    if r and r.onSelect then r.onSelect(c.party[i], g) end
   end
 
   -- ------- SWITCH: two places traded (Gold / Silver / Crystal's mail with them)

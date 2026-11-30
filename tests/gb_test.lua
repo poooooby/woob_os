@@ -358,6 +358,24 @@ T.check(Gd.monName(p1) == (GEN == 2 and "Cyndaquil" or "Pikachu"), "a Pokémon's
 T.check(Gd.typesOf(p2.species)[1] and Gd.typesOf(p2.species)[1].id == 0 and Gd.typesOf(p2.species)[2].id == 2,
   "Pidgey: Normal / Flying, as the windows' numbers")
 T.eq(Bx.BOXES, GEN == 2 and 14 or 12, "the game's boxes")
+-- (a move's contest side from Kanto Contests' public exports: its category alone, or all of it when it offers more)
+do
+  local Ti = X._test.i18n
+  Bx.contestSource({ categories = { TACKLE = "TOUGH" } })
+  local r = Bx.moveRecord("TACKLE", Ti, 1, 35, 35)
+  T.check(r.contest and r.contest.category == 4 and r.contest.appeal == nil and r.contest.categoryName == Ti("sum.contest.tough"),
+          "Kanto Contests' category: Tough, the chip alone")
+  Bx.contestSource({ categories = {}, contestMove = function(id)
+    return id == "TACKLE" and { cat = "COOL", appeal = 40, jam = 10, text = "A highly\nappealing move." } or nil
+  end })
+  r = Bx.moveRecord("TACKLE", Ti, 1, 35, 35)
+  T.check(r.contest and r.contest.category == 0 and r.contest.appeal == 4 and r.contest.jam == 1
+          and r.contest.desc == "A highly appealing move.", "its contestMove when offered: hearts and words")
+  T.check(Bx.moveRecord("GROWL", Ti, 2, 40, 40).contest == nil, "a move it doesn't list: no contest side")
+  Bx.contestSource(false)
+  T.check(Bx.moveRecord("TACKLE", Ti, 1, 35, 35).contest == nil, "without it: no contest side")
+  Bx.contestSource(nil)
+end
 -- (the party's last Pokémon that can battle stays)
 local held, why = Bx.take(save, { Bx.addr("party", 1), Bx.addr("party", 2) })
 T.check(not held and why == "last_usable", "the last one that can battle stays in the party")
@@ -1852,6 +1870,50 @@ do
   local acts = {}
   for _, r in ipairs(rows) do acts[#acts + 1] = r.act end
   T.check(table.concat(acts, ","):find("SUMMARY,SWITCH", 1, true) ~= nil, "its menu: " .. table.concat(acts, ","))
+  -- (another mod's rows through ui.party.submenu -- QoL mods' RENAME / RELEARN, a field move the Pokémon doesn't
+  -- know: its onSelect called (mon, game) as the game's menus call it, the card read again after)
+  do
+    local Runtime = require("src.mods.Runtime")
+    local real = Runtime.call
+    local got, ids
+    Runtime.call = function(name, vanilla, ...)
+      if name ~= "ui.party.submenu" then return real(name, vanilla, ...) end
+      local _, items = ...
+      ids = {}
+      local out = {}
+      for k, r in ipairs(items) do out[k] = r ids[#ids + 1] = tostring(r.id) end
+      out[#out + 1] = { id = "QOL_RENAME", label = "RENAME", onSelect = function(m, g)
+        got = { m, g }
+        if type(m) == "table" then m.nickname = "ZIPPY" end
+      end }
+      out[#out + 1] = GEN == 2 and { id = "CUT", label = "CUT", fieldMove = true } or { label = "CUT", action = "cut" }
+      return out
+    end
+    local okH, hrows = pcall(Pt.actions, P.c, 1)
+    local hook, cut
+    for _, r in ipairs(okH and hrows or {}) do
+      if r.act == "HOOK" then hook = r end
+      if r.act == "CUT" and r.fm then cut = r end
+    end
+    T.check(hook ~= nil and hook.text == "Rename", "another mod's row: kept, its capitals written as ours ("
+            .. tostring(hook and hook.text) .. ")")
+    T.check(cut ~= nil, "another mod's field move: kept")
+    T.check(table.concat(ids or {}, ","):find("STATS", 1, true) ~= nil, "the rows it's handed carry Gold's ids: "
+            .. table.concat(ids or {}, ","))
+    local keepName = pty[1].nickname
+    press1("a")
+    for k, r in ipairs(P.menu and P.menu.rows or {}) do if r.act == "HOOK" then P.menu.sel = k end end
+    press1("a")
+    Runtime.call = real
+    frame(2)
+    T.check(got ~= nil and got[1] == pty[1] and type(got[2]) == "table" and got[2].stack ~= nil,
+            "its onSelect: (mon, game), as the game's menus call it")
+    T.check(P.cards[1] and P.cards[1].name == "ZIPPY", "the card read again after it ran ("
+            .. tostring(P.cards[1] and P.cards[1].name) .. ")")
+    pty[1].nickname = keepName
+    P.view, P.hookRan = "pick", true
+    frame(1)
+  end
   press1("a")
   T.check(P.view == "menu", "A: the Pokémon's menu")
   local si

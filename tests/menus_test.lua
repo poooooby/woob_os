@@ -350,6 +350,42 @@ pframe(1, "down")
 T.eq(P.sum.i, 3, "the summary's Down: the next Pokémon")
 pframe(1, "b")
 T.check(P.view == "pick" and P.cur == 3 and Tm.isOpen(), "B: back on the cards, on the one it ended on")
+-- (another mod's rows through ui.party.submenu -- QoL mods' RENAME / RELEARN, a field move the Pokémon doesn't
+-- know: its onSelect called (mon, game) as the game's menu calls it, the card read again after)
+do
+  local Runtime = require("src.mods.Runtime")
+  local realCall, realWants = Runtime.call, Runtime.wantsHook
+  local got
+  Runtime.wantsHook = function(name, ...) return name == "ui.party.submenu" or realWants(name, ...) end
+  Runtime.call = function(name, vanilla, ...)
+    if name ~= "ui.party.submenu" then return realCall(name, vanilla, ...) end
+    local _, items = ...
+    local out = {}
+    for k, r in ipairs(items) do out[k] = r end
+    out[#out + 1] = { label = "RENAME", onSelect = function(m, g)
+      got = { m, g }
+      if type(m) == "table" then m.nickname = "ZIPPY" end
+    end }
+    out[#out + 1] = { label = "CUT", move = "CUT" }
+    return out
+  end
+  local keepName = s.party[3].nickname
+  pframe(1, "a")
+  local hook = rowAt(P, "HOOK") and P.menu.rows[rowAt(P, "HOOK")]
+  T.check(hook ~= nil and hook.text == "Rename", "another mod's row: kept, its capitals written as ours ("
+          .. tostring(hook and hook.text) .. "; " .. rowsOf(P) .. ")")
+  T.check(rowAt(P, "CUT") ~= nil and P.menu.rows[rowAt(P, "CUT")].fm, "another mod's field move: kept")
+  pickRow(P, "HOOK")
+  Runtime.call, Runtime.wantsHook = realCall, realWants
+  pframe(2)
+  T.check(got ~= nil and got[1] == s.party[3], "its onSelect: (mon, game), as the game's menu calls it")
+  T.check(P.cards[3] and tostring(P.cards[3].name):find("ZIPPY", 1, true) ~= nil, "the card read again after it ran ("
+          .. tostring(P.cards[3] and P.cards[3].name) .. ")")
+  s.party[3].nickname = keepName
+  P.hookRan = true
+  pframe(1)
+  T.check(P.view == "pick" and P.cur == 3, "back on the cards")
+end
 -- (switching places)
 local first, third = s.party[1], s.party[3]
 pframe(1, "a")

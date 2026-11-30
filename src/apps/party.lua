@@ -363,6 +363,7 @@ return function(env, T, A, Ctl)
     elseif act == "HOOK" then
       se("SE_SELECT")
       P.menu, P.view = nil, "pick"
+      P.hookRan = true
       run(P, Pt.hookRow, c, i, r)
     elseif r.fm then
       P.menu, P.view = nil, "pick"
@@ -702,6 +703,14 @@ return function(env, T, A, Ctl)
   end
 
   function Pc.tick(P, clock)
+    -- (another mod's row ran -- a rename, a relearn: the cards read again on the next tick, and again once a game
+    -- screen it opened over ours is gone: ours isn't drawn meanwhile, so a gap in the ticks)
+    local gap = P.lastTick ~= nil and clock - P.lastTick > 0.25
+    P.lastTick = clock
+    if P.hookRan or gap then
+      P.hookRan = nil
+      refresh(P)
+    end
     local a = P.anim
     if a and clock - a.t0 >= a.dur then finishAnim(P) end
     if P.pd and not P.done and not P.prompt then pdStep(P) end

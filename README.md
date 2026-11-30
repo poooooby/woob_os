@@ -163,6 +163,10 @@ installed mods are sorted by kind, each marked On or Off.
 - **WoobleSpawns:** the Pokédex shows where its wild Pokémon live, and how likely you are to meet them.
 - **WoobleSpritePack:** its animated sprites in the Pokédex, and its icons and pictures on the Game Boy
   games.
+- **Mods that add to the Pokémon menu,** like QoL Comp's or QoL Toggles' Rename and Relearn: their choices
+  are in WoobOS's Pokémon menu too, on every game.
+- **Kanto Contests:** on Red, Blue, Yellow, Gold, Silver and Crystal, the summary shows the chosen move's
+  contest category.
 
 ## 📌 Good to Know
 

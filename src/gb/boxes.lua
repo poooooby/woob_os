@@ -6,7 +6,8 @@
 -- boxes (Gen 2); eggs aren't released; Gen 2 heals a Pokémon going into a box (Boxes.enterBox); Yellow's
 -- Pikachu minds being put away.
 --
---   Bx = boxes(host, Gd, Art, deps)    deps: save (mod.save: the boxes' wallpapers, ours)
+--   Bx = boxes(host, Gd, Art, deps)    deps: save (mod.save: the boxes' wallpapers, ours), find (mod.find: Kanto
+--                                      Contests' moves' contest side)
 --   (the interface: src/boxes.lua's header)
 
 return function(H, Gd, Art, deps)
@@ -548,6 +549,37 @@ return function(H, Gd, Art, deps)
     return got
   end
 
+  -- (a move's contest side from Kanto Contests (`kanto_contests`, another author's mod: contests on the Game Boy
+  -- games): its public exports -- `contestMove(id)` -> { cat, appeal, jam, text } when it offers one (appeal / jam in
+  -- Gen 3's points, tens a heart, as its own table), else `categories[id]` -> "COOL", the category alone; nil without it)
+  local CONTEST_CAT = { COOL = 0, BEAUTY = 1, CUTE = 2, SMART = 3, TOUGH = 4 }
+  local CONTEST_WORD = { [0] = "sum.contest.cool", "sum.contest.beauty", "sum.contest.cute", "sum.contest.smart",
+                         "sum.contest.tough" }
+  local kc
+  local function contestOf(id, T)
+    if kc == nil then
+      local m = deps and deps.find and deps.find("kanto_contests")
+      kc = m and type(m.exports) == "table" and m.exports or false
+    end
+    if not kc then return nil end
+    local row
+    if type(kc.contestMove) == "function" then
+      local ok, r = pcall(kc.contestMove, id)
+      row = ok and type(r) == "table" and r or nil
+    end
+    local cat = CONTEST_CAT[tostring(row and row.cat or (type(kc.categories) == "table" and kc.categories[id]) or ""):upper()]
+    if not cat then return nil end
+    local c = { category = cat, categoryName = word(T, CONTEST_WORD[cat]), desc = "" }
+    if row and tonumber(row.appeal) then
+      c.appeal = floor(tonumber(row.appeal) / 10)
+      c.jam = floor((tonumber(row.jam) or 0) / 10)
+      c.desc = type(row.text) == "string" and row.text:gsub("%s+", " ") or ""
+    end
+    return c
+  end
+  -- (tests: another mod's exports in its place; nil: looked for again)
+  function Bx.contestSource(exports) kc = exports end
+
   -- one move as the summary shows it (its PP left of its most; with no numbers, the move's own: a move to learn)
   function Bx.moveRecord(id, T, slot, pp, maxPp)
     local d = data()
@@ -561,7 +593,7 @@ return function(H, Gd, Art, deps)
       id = id, slot = slot, name = Gd.moveName(id), typeId = Gd.typeId(t), typeName = Gd.typeName(t),
       pp = pp, maxPp = maxPp, ppText = ("%d/%d"):format(pp, maxPp),
       powerText = power > 1 and tostring(power) or "—", accText = acc > 0 and (tostring(floor(acc)) .. "%") or "—",
-      physical = Gd.typeId(t) < 9, status = power == 0, desc = desc,
+      physical = Gd.typeId(t) < 9, status = power == 0, desc = desc, contest = contestOf(id, T),
     }
   end
   -- (the moves the games keep from being forgotten: the HMs')

@@ -288,7 +288,7 @@ return function(mod, loadSibling, optionsRow)
     end
   end
   env.inv = Gd and makeInv and makeInv(Host, Gd) or nil
-  env.bx = Gd and makeBx and makeBx(Host, Gd, Art, { save = mod.save }) or nil
+  env.bx = Gd and makeBx and makeBx(Host, Gd, Art, { save = mod.save, find = mod.find }) or nil
   env.mb = Gd and Host.gen == 2 and makeMb and makeMb(Host, Gd) or nil
   if Gd and makeHall then env.hall, env.oak = makeHall(Host, Gd) end
 

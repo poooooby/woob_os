@@ -1557,6 +1557,13 @@ stack: Gen 1 `BagMenu.new` with `list.index` on the row, `list.onChoose`, and in
 `HeldItemMenu` built off the stack (`say` / `ask` / `close` ours). Matchups: Gen 1 `TypeChart.effectiveness`, Gen 2
 `Damage.typeMultiplier` (tenths). Catch chance: the battle's own `catchChance` (a percent), wild only.
 
+Kanto Contests (`kanto_contests`, another author's mod: Gen 3-style contests on these games) puts a contest page on
+the game's Gold / Silver / Crystal summary only; ours shows the chosen move's contest side from its public exports
+(`src/gb/boxes.lua` `contestOf`, `deps.find` = `mod.find`, looked up once): `categories[id]` ("COOL" ...) gives the
+category chip alone (the summary leaves out the hearts and words when `appeal` is nil). Its appeal, jam and effect
+words aren't exported (a local table); a `contestMove(id) -> { cat, appeal, jam, text }` export (Gen 3's points, tens
+a heart, as its own table) is read when it's there. `Bx.contestSource(exports)` is gb_test's seam.
+
 A move to forget: Gen 1's `MoveLearnMenu` is the game's own (its questions, words, finish) with `askForget` replaced on
 the instance -- our summary's forget page in the window that's up (`W.forgetFor`, a `woobOsAbove` stand-in pushed over
 it meanwhile), else its own full-screen summary; Gen 2's field list (`Gen2MoveDeleter` layout "forget", the move from a
@@ -2069,6 +2076,20 @@ cards' held item is a small mark (`heldMark`, blue for mail). `itemIcon` returns
   in the row's corner over the HP; `Pt.battleActions` leaves out SHIFT / SEND OUT for it (the game's `validate`
   still says "can't switch with an ally" if one comes through). Items in battle stay as the engine has them
   (no rule against a partner's). Driver: scratchpad `steven_driver.lua` (emerald).
+- **Other mods' rows** (QoL Comp / QoL Toggles / Project Highlander: Rename, Relearn, field moves a Pokémon doesn't
+  know): both families ask the engine's `ui.party.submenu` hook as the game's menus do, `(game, items, mon, ctx)`,
+  outside a battle. Gen 3 (`src/party.lua` `hooked`): the game's actions by `action`, field moves by `move` or the
+  version's field-move label, rows with their own `onSelect`; anything else keeps ours. The Game Boy games
+  (`src/gb/party.lua`): the items carry Gold's ids (`STATS`, `CANCEL`, the field moves with `fieldMove = true`), which
+  mods place theirs by; back, ours by `action` / `id`, a row with `onSelect`, a field move this game's menu has
+  (`move`, Gold's `{ id, fieldMove }`, Red's `{ action = "cut" }`). A mod's row runs as `onSelect(mon, game)` (the
+  engine's order: on the Game Boy games it was the other way round until 2026-11-30 and did nothing); its label in
+  capitals is written as ours. The window marks `P.hookRan` and reads the cards again on the next tick, and again
+  after any gap in its ticks (a game screen was over it: a naming screen, the Move Relearner). Their own screens
+  open over ours: Gen 3's NICKNAME naming is our keyboard scene, the Relearner the game's; Gen 2's `renameMon` our
+  keyboard, Gen 1's `NamingScreen` the game's. Tests: menus_test / gb_test stub `Runtime.call`; in-game, scratchpad
+  `qolmods_driver.lua` with the mods copied into gen1recomp/mods for the run (`mods_run.sh <game> <tag>
+  qolmods_driver.lua qol_comp kanto_contests`; Red needs `woob_os` too), removed after.
 - **A game screen over ours** (the bag for GIVE, the mail reader, the evolution scene, the game's summary
   for an evolution's move): `Sh.frame` doesn't draw a modern menu while its layer isn't the stack's top;
   the stack gives that screen the input. GIVE opens the game's bag with `location = "party"`; its GIVE

@@ -275,7 +275,8 @@ return function(engine, deps)
       if type(r) ~= "table" then return rows end
       if r.action == nil and type(r.onSelect) == "function" then
         local label = r.label or (r.move ~= nil and fieldLabel(r.move, g)) or ""
-        res[k] = { act = "HOOK", text = tostring(label), onSelect = r.onSelect }
+        -- (a game's capitals, "RENAME", written as ours are: "Rename")
+        res[k] = { act = "HOOK", text = titledName(label) or "", onSelect = r.onSelect }
       elseif r.move == nil and allowed[r.action] then
         local base = rows[1]
         for _, x in ipairs(rows) do if x.act == r.action then base = x break end end
