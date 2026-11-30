@@ -5,6 +5,8 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-11-30
+
 ### Added
 - **Galar Rising's dens choose from Boxes:** a den's PC opens WoobOS's Boxes full screen, every box as the
   game's Withdraw shows them, with Choose and the summary on each Pokémon, and Eggs and fainted Pokémon dimmed. Nothing in your
