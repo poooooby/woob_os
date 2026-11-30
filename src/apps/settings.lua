@@ -5,7 +5,8 @@
 --   Notifications  the banners over the field and in the screens, then each app that tells the player
 --              things, on or off (with its icon; only the apps installed; the Phone only where calls
 --              come: Emerald), R-Bay's ending-soon alert under R-Bay
---   Display    the text size: Normal, Large, Larger (the kit's K.setTextScale, through main.lua)
+--   Display    the theme, the text size: Normal, Large, Larger (the kit's K.setTextScale, through main.lua), the
+--              typeface (src/typefaces.lua: only those with the language's letters, env.typefaces())
 --   WoobPad    its row in the START menu
 --   (a list of switches taller than the window scrolls: buttons follow the cursor, a drag or the wheel)
 -- A choice takes effect at once and is kept for the installation (src/settings.lua).
@@ -49,6 +50,8 @@ local THEME_WORDS = { light = "settings.themeLight", dark = "settings.themeDark"
 local DISPLAY_TOGGLES = {
   { key = "theme", label = "settings.theme", choices = THEME_CHOICES, default = "light", words = THEME_WORDS },
   { key = "textSize", label = "settings.textSize", choices = TEXT_CHOICES, default = 100, words = TEXT_WORDS },
+  -- (the typeface: the ones with the language's letters, env.typefaces(); shown by their own names)
+  { key = "typeface", label = "settings.typeface", choices = { "inter" }, default = "inter", faces = true },
 }
 local WATCH_TOGGLES = {
   { key = "watchRow", label = "settings.watchRow" },
@@ -220,6 +223,8 @@ return function(ctx, env)
   end
   -- a choice row's value and its place among the choices
   local function choiceOf(t)
+    -- (the typefaces: those for the language now -- kept per language, no garbage; one it lacks reads as Inter)
+    if t.faces and env.typefaces then t.choices = env.typefaces() or t.choices end
     -- (a number's choices read as numbers; the theme's are words)
     local raw = env.setting and env.setting(t.key, t.default)
     local v = type(t.default) == "number" and tonumber(raw) or raw
@@ -786,9 +791,11 @@ return function(ctx, env)
       -- (the new value sliding in from the side it stepped to)
       local ve = outCubic((clock - t.at) / 0.24)
       rise(ve, 0, 3 * (t.dir or 1))
-      local vt = t.words and T(t.words[t.shown] or "") or minutesText(t.shown)
+      local vt
+      if t.faces then vt = env.typefaceNames and env.typefaceNames[t.shown] or tostring(t.shown)
+      else vt = t.words and T(t.words[t.shown] or "") or minutesText(t.shown) end
       -- (at a bigger text size kept clear of the < >)
-      local vp = K.textScale() > 1 and 2 or 0
+      local vp = (K.textScale() > 1 or t.faces) and 2 or 0
       K.bold(vt, vb[1] + 5 + vp, vb[2] + 1.4, K.fit(vt, 4.4, vb[3] - 10 - vp * 2), UI.accent, "center", vb[3] - 10 - vp * 2)
       settle(ve)
     else

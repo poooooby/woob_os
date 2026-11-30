@@ -13,6 +13,9 @@ All notable changes to this mod are documented here, in
 - **Swiping a notification away:** swipe a banner up, over the field, the desktop or WoobPad, and it slides out
   of sight. It stays in the notifications list until you clear it there. A banner holds still while your finger is
   on it.
+- **A choice of typeface:** Settings > Display > Typeface: Inter, Pixelify Sans and DotGothic16 for a pixel look, or
+  Nunito, Rubik and Lexend. Only the ones that have your language's letters are offered (Inter and DotGothic16 in
+  Japanese); one chosen in a language it can't write stays Inter until you switch back.
 - **Kanto Contests' move categories:** with Kanto Contests installed on Red, Blue, Yellow, Gold, Silver or Crystal,
   the summary shows the chosen move's contest category (Cool, Beauty, Cute, Smart or Tough), as Ruby, Sapphire and
   Emerald's summary does.

@@ -120,6 +120,7 @@ return {
     ["settings.language"] = "Language",
     ["settings.display"] = "Display",
     ["settings.theme"] = "Appearance",
+    ["settings.typeface"] = "Typeface",
     ["settings.themeLight"] = "Light",
     ["settings.themeDark"] = "Dark",
     ["settings.themeOled"] = "OLED",

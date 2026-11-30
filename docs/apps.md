@@ -75,6 +75,10 @@ Everything on the WoobOS desktop, and on WoobPad. Some apps are only on some gam
 
 ## Settings
 
-⚙️ **Settings** holds the language, wallpaper, theme, text size, notifications for each app, and
+⚙️ **Settings** holds the language, wallpaper, theme, text size, typeface, notifications for each app, and
 switches for WoobPad, the 3D map, Overworld GPS, the PokéNav apps and daily swarms. Some of these are
 mod options too: see [every option](options.md).
+
+The typefaces are Inter, Pixelify Sans and DotGothic16 (pixel fonts), and Nunito, Rubik and Lexend. The list shows
+only the ones that can write your language: in Japanese, that's Inter and DotGothic16. A typeface changes WoobOS's own
+screens, not the game's text.

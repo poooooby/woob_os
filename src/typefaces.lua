@@ -1,0 +1,180 @@
+-- WoobOS's typefaces (Settings > Display > Typeface): Inter, the default, and the others in assets/fonts (made by
+-- tools/build_fonts.py; each SIL Open Font License 1.1, credited in the README). A typeface other than Inter is
+-- offered only while it has every letter the chosen language's words use (`covers`); a saved one that doesn't is Inter
+-- until a language it has is chosen again. Inter is always offered (the engine's Plain Pixel fills in its kana, as
+-- before). Anything a face lacks (arrows and such) comes from Inter, then Plain Pixel (`fallback`).
+--
+--   Tf = typefaces(deps)   deps: path(rel) -> the mod's file's path ; setting(key, default) ; code() -> the language ;
+--                                raw(code) -> its words { key = text } ; log(fmt, ...)
+--   Tf.FACES ; Tf.byId[id] ; Tf.names[id] -> its name as Settings shows it (short) ; Tf.id() -> the face in use ;
+--   Tf.choices() -> the ids offered for the language (kept per language: a draw may call it) ; Tf.covers(id, code) ;
+--   Tf.fontFile(bold) -> its file's path (nil: no bold of its own) ; Tf.letters(code) ; Tf.forget() (tests)
+--   Tf.metrics() -> ascent, height (em) ; Tf.fallback(font, px, exact, bold) ; Tf.refresh() -> true when the face in
+--   use changed (the kit's fonts made again then) ; Tf.coverWith(fn) (tests: fn(face, letters) -> bool)
+
+return function(deps)
+  local Tf = {}
+  -- (ascent and height in em, as LÖVE measures them: the kit lifts a face's text and steps its lines to Inter's)
+  local FACES = {
+    { id = "inter", name = "Inter", dir = "inter", regular = "Inter-Regular.ttf", bold = "Inter-SemiBold.ttf",
+      asc = 0.97, h = 1.21 },
+    { id = "pixelify", name = "Pixelify Sans", short = "Pixelify", dir = "pixelify", regular = "PixelifySans-Regular.ttf",
+      bold = "PixelifySans-SemiBold.ttf", asc = 0.92, h = 1.2 },
+    { id = "dotgothic", name = "DotGothic16", short = "DotGothic", dir = "dotgothic16", regular = "DotGothic16-Regular.ttf",
+      asc = 1.16, h = 1.45 },
+    { id = "nunito", name = "Nunito", dir = "nunito", regular = "Nunito-Regular.ttf", bold = "Nunito-SemiBold.ttf",
+      asc = 1.02, h = 1.36 },
+    { id = "rubik", name = "Rubik", dir = "rubik", regular = "Rubik-Regular.ttf", bold = "Rubik-SemiBold.ttf",
+      asc = 0.94, h = 1.19 },
+    { id = "lexend", name = "Lexend", dir = "lexend", regular = "Lexend-Regular.ttf", bold = "Lexend-SemiBold.ttf",
+      asc = 1.0, h = 1.25 },
+  }
+  Tf.FACES = FACES
+  local byId, names = {}, {}
+  for _, f in ipairs(FACES) do byId[f.id], names[f.id] = f, f.short or f.name end
+  Tf.byId, Tf.names = byId, names
+  local DEFAULT = "inter"
+  local PLAIN = "assets/fonts/plainpixel/PlainPixel-Regular.ttf"
+
+  local function log(...) if deps.log then pcall(deps.log, ...) end end
+  local function fileOf(face, bold)
+    local name = bold and face.bold or (not bold and face.regular) or nil
+    if not name then return nil end
+    local rel = "assets/fonts/" .. face.dir .. "/" .. name
+    if deps.path then
+      local ok, p = pcall(deps.path, rel)
+      if ok and type(p) == "string" then return p end
+    end
+    return rel
+  end
+
+  -- ------- what a language needs: the letters its words use (ASCII letters and digits, accented Latin, Greek,
+  -- Cyrillic, kana, CJK, Hangul; not punctuation or signs: those come from the fallback)
+  local function letter(cp)
+    return (cp >= 48 and cp <= 57) or (cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122)
+      or (cp >= 0xC0 and cp <= 0x24F and cp ~= 0xD7 and cp ~= 0xF7)
+      or (cp >= 0x370 and cp <= 0x4FF) or (cp >= 0x3041 and cp <= 0x30FF) or (cp >= 0x4E00 and cp <= 0x9FFF)
+      or (cp >= 0xAC00 and cp <= 0xD7AF)
+  end
+  local lettersOf = {}
+  local function letters(code)
+    local got = lettersOf[code]
+    if got then return got end
+    local seen, list = {}, {}
+    local ok, words = pcall(deps.raw or error, code)
+    for _, s in pairs(ok and type(words) == "table" and words or {}) do
+      if type(s) == "string" then
+        for ch in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+          if not seen[ch] then
+            seen[ch] = true
+            local cp = utf8 and utf8.codepoint and select(2, pcall(utf8.codepoint, ch)) or nil
+            if type(cp) ~= "number" then
+              -- (LuaJIT: no utf8 library; decode by hand)
+              local b1, b2, b3, b4 = ch:byte(1, 4)
+              if #ch == 1 then cp = b1
+              elseif #ch == 2 then cp = (b1 - 192) * 64 + (b2 - 128)
+              elseif #ch == 3 then cp = ((b1 - 224) * 64 + (b2 - 128)) * 64 + (b3 - 128)
+              else cp = (((b1 - 240) * 64 + (b2 - 128)) * 64 + (b3 - 128)) * 64 + (b4 - 128) end
+            end
+            if letter(cp) then list[#list + 1] = ch end
+          end
+        end
+      end
+    end
+    got = table.concat(list)
+    lettersOf[code] = got
+    return got
+  end
+  Tf.letters = letters
+
+  -- (has the face every letter: its regular file's rasterizer asked once per face and language)
+  local coverFn = function(face, need)
+    local lf = love and love.font
+    if not (lf and lf.newRasterizer) then return false end
+    local ok, r = pcall(lf.newRasterizer, fileOf(face, false), 12)
+    if not (ok and r and r.hasGlyphs) then return false end
+    local okH, yes = pcall(r.hasGlyphs, r, need)
+    if r.release then pcall(r.release, r) end
+    return okH and yes == true
+  end
+  function Tf.coverWith(fn) coverFn = fn end
+  local covered = {}
+  function Tf.covers(id, code)
+    if id == DEFAULT then return true end
+    local face = byId[id]
+    if not face then return false end
+    code = code or (deps.code and deps.code()) or "en"
+    local key = id .. "|" .. code
+    local v = covered[key]
+    if v == nil then
+      local ok, yes = pcall(coverFn, face, letters(code))
+      v = ok and yes == true
+      covered[key] = v
+    end
+    return v
+  end
+  local choicesOf = {}
+  function Tf.choices()
+    local code = (deps.code and deps.code()) or "en"
+    local list = choicesOf[code]
+    if not list then
+      list = {}
+      for _, f in ipairs(FACES) do if Tf.covers(f.id, code) then list[#list + 1] = f.id end end
+      choicesOf[code] = list
+    end
+    return list
+  end
+  -- (tests: after swapping coverWith)
+  function Tf.forget() covered, choicesOf, lettersOf = {}, {}, {} end
+
+  -- ------- the face in use
+  local current = DEFAULT
+  local function wanted()
+    local id = deps.setting and deps.setting("typeface", DEFAULT) or DEFAULT
+    if not byId[id] then return DEFAULT end
+    if id ~= DEFAULT and not Tf.covers(id) then return DEFAULT end
+    return id
+  end
+  function Tf.refresh()
+    local id = wanted()
+    if id == current then return false end
+    current = id
+    return true
+  end
+  function Tf.id() return current end
+  function Tf.fontFile(bold) return fileOf(byId[current], bold) end
+  function Tf.metrics()
+    local f = byId[current]
+    return f.asc, f.h
+  end
+
+  -- ------- what a face lacks: Inter (of the same weight), then the engine's Plain Pixel (kana for Inter)
+  local made, missing = {}, {}
+  local function fontAt(path, size, exact)
+    local key = path .. "|" .. (exact and -size or size)
+    local f = made[key]
+    if f == nil then
+      local ok, got
+      if exact then ok, got = pcall(love.graphics.newFont, path, size, "normal", 1)
+      else ok, got = pcall(love.graphics.newFont, path, size) end
+      f = ok and got or false
+      made[key] = f
+      if not f and not missing[path] then
+        missing[path] = true
+        log("a fallback font won't load: %s", tostring(path))
+      end
+    end
+    return f or nil
+  end
+  function Tf.fallback(font, px, exact, bold)
+    if not (font and font.setFallbacks and love and love.graphics) then return end
+    local size = math.max(6, math.floor(px + 0.5))
+    local plain = fontAt(PLAIN, size, exact)
+    local inter = current ~= DEFAULT and fontAt(fileOf(byId[DEFAULT], bold and true or false), size, exact) or nil
+    if inter and plain then pcall(font.setFallbacks, font, inter, plain)
+    elseif inter or plain then pcall(font.setFallbacks, font, inter or plain) end
+  end
+
+  Tf.refresh()
+  return Tf
+end

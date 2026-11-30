@@ -116,6 +116,7 @@ return {
     ["settings.language"] = "Språk",
     ["settings.display"] = "Skjerm",
     ["settings.theme"] = "Utseende",
+    ["settings.typeface"] = "Skrifttype",
     ["settings.themeLight"] = "Lyst",
     ["settings.themeDark"] = "Mørkt",
     ["settings.themeOled"] = "OLED",

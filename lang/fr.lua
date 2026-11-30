@@ -108,6 +108,7 @@ return {
     ["settings.language"] = "Langue",
     ["settings.display"] = "Affichage",
     ["settings.theme"] = "Apparence",
+    ["settings.typeface"] = "Police",
     ["settings.themeLight"] = "Clair",
     ["settings.themeDark"] = "Sombre",
     ["settings.themeOled"] = "OLED",

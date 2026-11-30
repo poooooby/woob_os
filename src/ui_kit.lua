@@ -217,6 +217,31 @@ return function(deps)
     return faces[k] or nil
   end
   function K.exactFonts(on) exact = on end
+  -- (another face -- Settings > Display > Typeface: deps.metrics() -> its ascent and height in em. Its text is
+  -- lifted to sit where Inter's does (`lift`, em of the size, from the top; `liftMid`, centred on a line's height) and
+  -- its lines step as Inter's (`lineK`, the fonts' line height))
+  local INTER_ASC, INTER_H = 0.97, 1.21
+  local lift, liftMid, lineK = 0, 0, 1
+  local function measureFace()
+    lift, liftMid, lineK = 0, 0, 1
+    if not deps.metrics then return end
+    local ok, a, h = pcall(deps.metrics)
+    a, h = ok and tonumber(a), ok and tonumber(h)
+    if not (a and h and h > 0) then return end
+    lift = INTER_ASC - a
+    liftMid = (INTER_ASC - INTER_H / 2) - (a - h / 2)
+    lineK = INTER_H / h
+    if math.abs(lift) < 0.005 then lift = 0 end
+    if math.abs(liftMid) < 0.005 then liftMid = 0 end
+    if math.abs(lineK - 1) < 0.005 then lineK = 1 end
+  end
+  measureFace()
+  -- the face changed: every font made again from it
+  function K.resetFaces()
+    faces = {}
+    fonts, boldFonts, exactFonts, exactBold = {}, {}, {}, {}
+    measureFace()
+  end
   local function font(px)
     px = max(6, floor(px + 0.5))
     local cache
@@ -233,7 +258,8 @@ return function(deps)
         if exact then ok, made = pcall(G.newFont, px, "normal", 1) else ok, made = pcall(G.newFont, px) end
       end
       f = ok and made or G.getFont()
-      if ok and made and deps.fallback then pcall(deps.fallback, made, px, exact) end
+      if ok and made and lineK ~= 1 and made.setLineHeight then pcall(made.setLineHeight, made, lineK) end
+      if ok and made and deps.fallback then pcall(deps.fallback, made, px, exact, heavy) end
       cache[px] = f
     end
     return f
@@ -792,6 +818,7 @@ return function(deps)
       y = y - (big - size) * 0.6
       size = big
     end
+    if lift ~= 0 then y = y + lift * size end
     local f = font(size * sc)
     G.setFont(f)
     ink(c, a)
@@ -849,9 +876,11 @@ return function(deps)
     G.setFont(f)
     ink(WHITE, a)
     local s = upper(name or "")
-    if K.audit then auditText(s, x, y + (h - f:getHeight() / sc) / 2, h * BADGE_TEXT, "center", w, f, a) end
-    G.printf(s, X(x), floor(Y(y + (h - f:getHeight() / sc) / 2) + 0.5), w * sc, "center")
-    if not hasBold() then G.printf(s, X(x) + 0.55, floor(Y(y + (h - f:getHeight() / sc) / 2) + 0.5), w * sc, "center") end
+    -- (centred on its line's height: another face's lifted to sit as Inter's does)
+    local ty = y + (h - f:getHeight() / sc) / 2 + liftMid * h * BADGE_TEXT
+    if K.audit then auditText(s, x, ty, h * BADGE_TEXT, "center", w, f, a) end
+    G.printf(s, X(x), floor(Y(ty) + 0.5), w * sc, "center")
+    if not hasBold() then G.printf(s, X(x) + 0.55, floor(Y(ty) + 0.5), w * sc, "center") end
     return w
   end
   -- text that sits on colour: a faint shadow under it
@@ -1093,7 +1122,7 @@ return function(deps)
     G.setFont(f)
     local lineH = f:getHeight() / sc
     local tx = px + (pw2 - tw) / 2 + 0.6
-    local ty = py + (ph2 - lineH) / 2 - 0.2
+    local ty = py + (ph2 - lineH) / 2 - 0.2 + liftMid * size
     local firstColor, restColor, edge = dark(accent, 0.12), dark(body, 0.15), dark(outline, 0.45)
     for _, d in ipairs(OUTLINE_AT) do
       plateLetters(chars, split, size, SPACING, tx + d[1] * 0.5, ty + d[2] * 0.5 + 0.2, edge, nil, 1)

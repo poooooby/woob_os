@@ -184,8 +184,14 @@ The Pokémon Center's nurse: [InnerMobius](https://www.deviantart.com/innermobiu
 
 The type symbols: Elginive's [Pokémon type icons](https://github.com/Elginive/pokemon-type-icons).
 
-The typeface: [Inter](https://github.com/rsms/inter) by Rasmus Andersson and the Inter Project Authors, under the
-[SIL Open Font License](assets/fonts/inter/LICENSE.txt).
+The typefaces, each under the SIL Open Font License: [Inter](https://github.com/rsms/inter) by Rasmus Andersson and
+the Inter Project Authors ([licence](assets/fonts/inter/LICENSE.txt)); [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans)
+by the Pixelify Sans Project Authors ([licence](assets/fonts/pixelify/OFL.txt));
+[DotGothic16](https://github.com/fontworks-fonts/DotGothic16) by Fontworks and the DotGothic16 Project Authors
+([licence](assets/fonts/dotgothic16/OFL.txt)); [Nunito](https://github.com/googlefonts/nunito) by the Nunito Project
+Authors ([licence](assets/fonts/nunito/OFL.txt)); [Rubik](https://github.com/googlefonts/rubik) by the Rubik Project
+Authors ([licence](assets/fonts/rubik/OFL.txt)); [Lexend](https://github.com/googlefonts/lexend) by the Lexend
+Project Authors ([licence](assets/fonts/lexend/OFL.txt)).
 
 The G-Max Factor's mark: Lucidious89's [Dynamax plugin](https://lucidious89-tutorials.gitbook.io/deluxe-battle-kit-tutorial/deluxe-battle-kit-for-v21.1/add-on-tutorials/dynamax).
 

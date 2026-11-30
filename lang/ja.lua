@@ -109,6 +109,7 @@ return {
     ["settings.language"] = "げんご",
     ["settings.display"] = "ひょうじ",
     ["settings.theme"] = "がいかん",
+    ["settings.typeface"] = "フォント",
     ["settings.themeLight"] = "ライト",
     ["settings.themeDark"] = "ダーク",
     ["settings.themeOled"] = "OLED",

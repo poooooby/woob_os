@@ -1805,6 +1805,24 @@ about 5% narrower, the SemiBold about as wide as the Regular, so nothing laid ou
 both `(size)` and `(file, size, ...)`; desktop_test checks the files and what the kit asks for. Only WoobOS's own
 text: the game's dialogue, battle text and the engine's menus are the engine's (no font hook for mods).
 
+The other typefaces (Settings > Display > Typeface, setting `typeface`; `src/typefaces.lua` Tf, made in both mains
+before the kit): Pixelify Sans, DotGothic16 (kana and kanji: the Japanese one), Nunito, Rubik, Lexend, each in
+`assets/fonts/<dir>/` with its `OFL.txt`. `tools/build_fonts.py <dir>` makes them from Google Fonts' copies
+(github.com/google/fonts `ofl/<family>/`; needs `fonttools`, kept out of the system Python: a venv): LÖVE loads a
+variable font's default weight only, so each is cut to Regular 400 and SemiBold 600 (DotGothic16 has one weight: its
+bold is drawn twice a hair apart). Offered only with every letter the language's words use (`Tf.letters(code)`: the
+words' letters and digits, accented Latin, Greek, Cyrillic, kana, CJK, Hangul; not signs), asked of the face's
+rasterizer once per face and language (`love.font.newRasterizer(...):hasGlyphs`); Inter always (Plain Pixel writes
+its kana). A saved face the language lacks is Inter until it's back (`Tf.refresh`, on a language change, the setting,
+and once a second; `K.resetFaces` makes the kit's fonts again). What a face lacks (no arrows in any of them) comes from
+Inter of the same weight, then Plain Pixel (`Tf.fallback`). Their metrics differ from Inter's (ascent 0.92-1.16 em
+against 0.97, line height 1.19-1.45 against 1.21): `deps.metrics()` -> the kit lifts text by the ascent's difference
+(`lift`; `liftMid` where it's centred on the line height: the type badges, the plates) and sets each font's line
+height to Inter's (`setLineHeight`), so wrapped lines step the same. The row's chip shows short names (Pixelify,
+DotGothic). desktop_test checks the files, the offer by language (a stand-in for the glyphs), the kit's fonts from
+the chosen face and Inter in a language it lacks; in-game, scratchpad `faces_driver.lua` (the settings file changes:
+put back from the run's backup).
+
 ### The atlas: the types, badges, pockets, the Poké Ball, stars, signs and chips
 
 One picture for everything drawn from art rather than shapes: `assets/ui_atlas.png` and its map

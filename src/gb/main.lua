@@ -112,13 +112,23 @@ return function(mod, loadSibling, optionsRow)
                                padOn = function() return not env or env.padOption() end,
                                enabled = function() return option("desktop", true) ~= false end })
   local engine = Host.engine
-  local FALLBACK_FONT = "assets/fonts/plainpixel/PlainPixel-Regular.ttf"
-  local fallbackFonts, fallbackMissing = {}, false
+  -- (the typeface: Inter, or the one Settings > Display chose while it has the language's letters; src/typefaces.lua)
+  local Tf = loadSibling(mod, "src/typefaces.lua")
+  Tf = type(Tf) == "function" and Tf({
+    path = function(rel) return mod.assets:path(rel) end,
+    setting = function(key, default) if Settings then return Settings.get(key, default) end return default end,
+    code = function() return T and T.code() or "en" end,
+    raw = function(code) return T and T.raw(code) end,
+    log = warn,
+  }) or nil
   local Kit = makeKit({
-    -- (the face: Inter, Regular and SemiBold (assets/fonts/inter, SIL Open Font License, credited in the README))
+    -- (the face: Inter's Regular and SemiBold, else the chosen one's (assets/fonts, SIL Open Font License, credited in
+    -- the README); its ascent and height, to sit and step as Inter's text does)
     fontFile = function(bold)
+      if Tf then return Tf.fontFile(bold) end
       return mod.assets:path(bold and "assets/fonts/inter/Inter-SemiBold.ttf" or "assets/fonts/inter/Inter-Regular.ttf")
     end,
+    metrics = function() if Tf then return Tf.metrics() end end,
     -- (the atlas, assets/ui_atlas.png with its map src/ui_atlas.lua, loaded the first time one of its pictures is
     -- drawn: mipmapped and smoothed, as they're drawn large and small)
     atlas = function()
@@ -133,27 +143,8 @@ return function(mod, loadSibling, optionsRow)
       local SafeArea = engine("src.core.SafeArea")
       if SafeArea and SafeArea.windowRect then return SafeArea.windowRect() end
     end,
-    fallback = function(font, px, exact)
-      if fallbackMissing or not font.setFallbacks then return end
-      local size = math.max(6, math.floor(px + 0.5))
-      local key = exact and -size or size
-      local f = fallbackFonts[key]
-      if not f then
-        local ok, made
-        if exact then
-          ok, made = pcall(love.graphics.newFont, FALLBACK_FONT, size, "normal", 1)
-        else
-          ok, made = pcall(love.graphics.newFont, FALLBACK_FONT, size)
-        end
-        if not (ok and made) then
-          fallbackMissing = true
-          return
-        end
-        f = made
-        fallbackFonts[key] = f
-      end
-      pcall(font.setFallbacks, font, f)
-    end,
+    -- (what the face can't draw: Inter's, then the engine's Plain Pixel; main.lua has the why)
+    fallback = function(font, px, exact, bold) if Tf then Tf.fallback(font, px, exact, bold) end end,
   })
   local gameId = Host.gameId
   local session = Host.session
@@ -184,7 +175,10 @@ return function(mod, loadSibling, optionsRow)
     language = function() return T and T.code() or "en" end,
     setLanguage = function(code)
       if T and T.set(code) and Settings then Settings.set("language", code) end
+      if Tf and Tf.refresh() then Kit.resetFaces() end
     end,
+    typefaces = function() return Tf and Tf.choices() or nil end,
+    typefaceNames = Tf and Tf.names or nil,
     setWallpaper = function(id) if Settings then Settings.set("wallpaper", id) end end,
     wallpaperFit = wallpaperFit,
     setWallpaperFit = function(fit) if Settings then Settings.set("wallpaperFit", fit) end end,
@@ -196,6 +190,7 @@ return function(mod, loadSibling, optionsRow)
       if Settings then Settings.set(key, v) end
       if key == "textSize" then Kit.setTextScale((tonumber(v) or 100) / 100) end
       if key == "theme" then Kit.setTheme(v) end
+      if key == "typeface" and Tf and Tf.refresh() then Kit.resetFaces() end
     end,
   }
   if Gd then
@@ -878,6 +873,7 @@ return function(mod, loadSibling, optionsRow)
     Kit.setTheme(Settings and Settings.theme(option("theme", "light")) or option("theme", "light"))
     -- (the Overworld GPS switch: the mod option or Settings > Map, whichever changed last)
     if Settings then Settings.fieldGps(option("fieldGps", false)) end
+    if Tf and Tf.refresh() then Kit.resetFaces() end
   end
   applyTextSize()
   -- once a second: R-Bay's auctions and the GTS settle, challenges and errands, the News's day, a Badge
@@ -1190,7 +1186,7 @@ return function(mod, loadSibling, optionsRow)
     list = function() return Apps.apps end,
     icons = Apps.icons,
   }
-  mod.exports._test = { post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, env = env, i18n = T, gd = Gd, art = Art,
+  mod.exports._test = { post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, env = env, i18n = T, gd = Gd, art = Art,
                         marks = env.marks, gps = Gps,
                         bx = env.bx, inv = env.inv, mb = env.mb, hall = env.hall, oak = env.oak, port = Port, play = Play,
                         mart = env.mart, bank = env.bank, auction = env.auction, slots = env.slots, gts = env.gts,

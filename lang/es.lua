@@ -108,6 +108,7 @@ return {
     ["settings.language"] = "Idioma",
     ["settings.display"] = "Pantalla",
     ["settings.theme"] = "Aspecto",
+    ["settings.typeface"] = "Tipo de letra",
     ["settings.themeLight"] = "Claro",
     ["settings.themeDark"] = "Oscuro",
     ["settings.themeOled"] = "OLED",

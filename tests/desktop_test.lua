@@ -3379,6 +3379,46 @@ do
   T.eq(asked[2], "Inter-SemiBold.ttf", "bold: its SemiBold, drawn once")
 end
 
+-- ------- the typefaces (src/typefaces.lua, Settings > Display > Typeface): each one's files and licence; offered
+-- only with the language's letters; the chosen one's files on the kit; Inter while the language isn't its
+do
+  local Tf, Kt, E, I = X._test.typefaces, X._test.kit, X._test.env, X._test.i18n
+  T.check(Tf ~= nil and #Tf.FACES == 6, "six typefaces")
+  for _, f in ipairs(Tf and Tf.FACES or {}) do
+    for _, file in ipairs({ f.regular, f.bold or false, f.id == "inter" and "LICENSE.txt" or "OFL.txt" }) do
+      if file then
+        local h = io.open("mods/woob_os/assets/fonts/" .. f.dir .. "/" .. file, "rb")
+        T.check(h ~= nil, "assets/fonts/" .. f.dir .. "/" .. file .. " is there")
+        if h then h:close() end
+      end
+    end
+  end
+  local lang0 = I.code()
+  T.check(Tf.letters("ja"):find("\227\129", 1, true) ~= nil and Tf.letters("fr"):find("\195\169", 1, true) ~= nil
+          and not Tf.letters("en"):find("\227", 1, true), "a language's letters: kana for Japanese, é for French")
+  -- (a stand-in for the fonts' own glyphs: only DotGothic16 has kana)
+  Tf.coverWith(function(face, need) return face.id == "dotgothic" or not need:find("[\227-\233]") end)
+  Tf.forget()
+  E.setLanguage("ja")
+  T.eq(table.concat(Tf.choices(), ","), "inter,dotgothic", "Japanese: Inter and DotGothic16 offered")
+  E.setLanguage("en")
+  T.eq(#Tf.choices(), 6, "English: all six offered")
+  local asked, nf0 = {}, G.newFont
+  G.newFont = function(a, ...) asked[#asked + 1] = type(a) == "string" and a:match("[^/]+$") or "-" return nf0(a, ...) end
+  E.setSetting("typeface", "pixelify")
+  Kt.width("a size no other check uses either", 41.3)
+  G.newFont = nf0
+  T.check(Tf.id() == "pixelify" and asked[1] == "PixelifySans-Regular.ttf", "Pixelify Sans chosen: its fonts on the kit ("
+          .. tostring(asked[1]) .. ")")
+  E.setLanguage("ja")
+  T.eq(Tf.id(), "inter", "Japanese, which it can't write: Inter while it's chosen")
+  E.setLanguage("en")
+  T.eq(Tf.id(), "pixelify", "back to English: Pixelify Sans again")
+  E.setSetting("typeface", "inter")
+  T.eq(Tf.id(), "inter", "Inter again")
+  E.setLanguage(lang0)
+end
+
 -- ------- the atlas (assets/ui_atlas.png, made by tools/build_atlas.py): its map and the picture agree
 do
   local map = dofile("mods/woob_os/src/ui_atlas.lua")

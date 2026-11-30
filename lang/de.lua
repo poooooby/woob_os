@@ -109,6 +109,7 @@ return {
     ["settings.language"] = "Sprache",
     ["settings.display"] = "Anzeige",
     ["settings.theme"] = "Erscheinungsbild",
+    ["settings.typeface"] = "Schriftart",
     ["settings.themeLight"] = "Hell",
     ["settings.themeDark"] = "Dunkel",
     ["settings.themeOled"] = "OLED",

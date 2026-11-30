@@ -45,6 +45,7 @@ docs/screenshots/radio.png
 wallpapers/blastoise-test-wallpaper.png
 tests/drivers/textaudit.lua
 tools/build_atlas.py
+tools/build_fonts.py
 tools/atlas/ball.png
 tools/atlas/male.png
 tools/atlas/star_blank.png

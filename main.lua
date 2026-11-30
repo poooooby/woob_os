@@ -182,13 +182,23 @@ return function(mod)
     engineMods[name] = m
     return m or nil
   end
-  local FALLBACK_FONT = "assets/fonts/plainpixel/PlainPixel-Regular.ttf"
-  local fallbackFonts, fallbackMissing = {}, false
+  -- (the typeface: Inter, or the one Settings > Display chose while it has the language's letters; src/typefaces.lua)
+  local Tf = loadSibling(mod, "src/typefaces.lua")
+  Tf = type(Tf) == "function" and Tf({
+    path = function(rel) return mod.assets:path(rel) end,
+    setting = function(key, default) if Settings then return Settings.get(key, default) end return default end,
+    code = function() return T and T.code() or "en" end,
+    raw = function(code) return T and T.raw(code) end,
+    log = warn,
+  }) or nil
   local Kit = makeKit({
-    -- (the face: Inter, Regular and SemiBold (assets/fonts/inter, SIL Open Font License, credited in the README))
+    -- (the face: Inter's Regular and SemiBold, else the chosen one's (assets/fonts, SIL Open Font License, credited in
+    -- the README); its ascent and height, to sit and step as Inter's text does)
     fontFile = function(bold)
+      if Tf then return Tf.fontFile(bold) end
       return mod.assets:path(bold and "assets/fonts/inter/Inter-SemiBold.ttf" or "assets/fonts/inter/Inter-Regular.ttf")
     end,
+    metrics = function() if Tf then return Tf.metrics() end end,
     -- (the atlas, assets/ui_atlas.png with its map src/ui_atlas.lua, loaded the first time one of its pictures is
     -- drawn: mipmapped and smoothed, as they're drawn large and small)
     atlas = function()
@@ -203,32 +213,10 @@ return function(mod)
       local SafeArea = engine("src.core.SafeArea")
       if SafeArea and SafeArea.windowRect then return SafeArea.windowRect() end
     end,
-    -- (what the default face can't draw, kana and CJK for Japanese among it, comes from the
-    -- engine's own Plain Pixel face, as its launcher does it; Latin keeps its look. At the font's
-    -- own size, not snapped to Plain Pixel's 15 px grid as the launcher does: snapped, kana came
-    -- out half the size of the words around them at some sizes)
-    fallback = function(font, px, exact)
-      if fallbackMissing or not font.setFallbacks then return end
-      local size = math.max(6, math.floor(px + 0.5))
-      -- (exact: for a canvas of one pixel a unit, see K.exactFonts)
-      local key = exact and -size or size
-      local f = fallbackFonts[key]
-      if not f then
-        local ok, made
-        if exact then
-          ok, made = pcall(love.graphics.newFont, FALLBACK_FONT, size, "normal", 1)
-        else
-          ok, made = pcall(love.graphics.newFont, FALLBACK_FONT, size)
-        end
-        if not (ok and made) then
-          fallbackMissing = true
-          return
-        end
-        f = made
-        fallbackFonts[key] = f
-      end
-      pcall(font.setFallbacks, font, f)
-    end,
+    -- (what the face can't draw: Inter's (another face's arrows and such), then the engine's own Plain Pixel (kana and
+    -- CJK for Japanese), as its launcher does it, at the font's own size: snapped to Plain Pixel's 15 px grid, kana
+    -- came out half the size of the words around them)
+    fallback = function(font, px, exact, bold) if Tf then Tf.fallback(font, px, exact, bold) end end,
   })
   local function gameId() return Sh and Sh.gameId() or "" end
   local function frlg()
@@ -469,7 +457,12 @@ return function(mod)
     language = function() return T and T.code() or "en" end,
     setLanguage = function(code)
       if T and T.set(code) and Settings then Settings.set("language", code) end
+      -- (a typeface without the language's letters: Inter while it's chosen)
+      if Tf and Tf.refresh() then Kit.resetFaces() end
     end,
+    -- (Settings > Display > Typeface: the faces offered for the language, and their names)
+    typefaces = function() return Tf and Tf.choices() or nil end,
+    typefaceNames = Tf and Tf.names or nil,
     setWallpaper = function(id) if Settings then Settings.set("wallpaper", id) end end,
     wallpaperFit = wallpaperFit,
     setWallpaperFit = function(fit) if Settings then Settings.set("wallpaperFit", fit) end end,
@@ -482,6 +475,7 @@ return function(mod)
       if Settings then Settings.set(key, v) end
       if key == "textSize" then Kit.setTextScale((tonumber(v) or 100) / 100) end
       if key == "theme" then Kit.setTheme(v) end
+      if key == "typeface" and Tf and Tf.refresh() then Kit.resetFaces() end
     end,
   }
   -- the notifications: pushed by the models below, made once the apps are (Nt set further down);
@@ -1450,6 +1444,8 @@ return function(mod)
     -- (the Overworld GPS switch: the mod option or Settings > Map, whichever changed last; the arrow reads
     -- the setting each frame)
     if Settings then Settings.fieldGps(option("fieldGps", false)) end
+    -- (the typeface: Settings > Display's, while it has the language's letters)
+    if Tf and Tf.refresh() then Kit.resetFaces() end
   end
   applyTextSize()
   -- once a second, wherever the player is: R-Bay's auctions and the GTS settle (their
@@ -1906,7 +1902,7 @@ return function(mod)
     end
     return { pick = pick, isOpen = function() return picking ~= nil end }
   end)()
-  mod.exports._test = { post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, inv = env.inv, mb = env.mb, bx = env.bx,
+  mod.exports._test = { post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
                         mart = env.mart, auction = env.auction, slots = env.slots, pcgames = env.pcgames, gts = env.gts,
                         bank = env.bank, journal = env.journal, challenges = env.challenges, errands = env.errands,
                         swarm = env.swarm, news = env.news, story = env.story, pokecenter = env.pokecenter, menus = env.menus, scenes = SC.scenes, sceneHost = SC.host, optionsScreen = SC.options, modsScreen = env.modsScreen, objectives = env.objectives,

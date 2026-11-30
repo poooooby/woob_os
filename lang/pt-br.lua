@@ -108,6 +108,7 @@ return {
     ["settings.language"] = "Idioma",
     ["settings.display"] = "Tela",
     ["settings.theme"] = "Aparência",
+    ["settings.typeface"] = "Fonte",
     ["settings.themeLight"] = "Claro",
     ["settings.themeDark"] = "Escuro",
     ["settings.themeOled"] = "OLED",
