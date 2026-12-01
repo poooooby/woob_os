@@ -550,6 +550,8 @@ return function(ctx, env)
     K.col(C.bg)
     K.box("fill", b)
     K.scissor(b)
+    -- (retro: stripes in the Rocket red where the lights were)
+    K.stripes(b, clock, C.red, 0.13)
     K.glow(x + w * (0.8 + 0.06 * sin(clock * 0.11)), y + h * (0.16 + 0.08 * cos(clock * 0.09)), w * 0.55, h * 0.75,
       C.red, 0.22)
     K.glow(x + w * (0.2 + 0.08 * cos(clock * 0.07)), y + h * (0.86 + 0.06 * sin(clock * 0.1)), w * 0.5, h * 0.7,

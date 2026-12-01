@@ -683,6 +683,8 @@ return function(ctx, env)
 
   -- a soft light (additive; nothing without meshes), rx x ry units round cx, cy
   local function glow(cx, cy, rx, ry, c, a)
+    -- (retro: no soft lights)
+    if K.retro() then return end
     local g = G()
     if glowMesh == nil then
       glowMesh = false
@@ -759,6 +761,7 @@ return function(ctx, env)
     if hot > 0.01 then K.grad(body, 0, C.stageHot, C.stageFoot, hot) end
     K.scissor(body)
     local c, a = lightOf(1, hot)
+    K.stripes(body, clock, c, 0.1 + 0.08 * hot)
     glow(x + w * (0.2 + 0.09 * sin(clock * 0.21)), y + h * (0.3 + 0.1 * cos(clock * 0.17)), w * 0.5, h * 0.72, c, a)
     c, a = lightOf(2, hot)
     glow(x + w * (0.5 + 0.12 * cos(clock * 0.13)), y + h * (0.62 + 0.08 * sin(clock * 0.19)), w * 0.6, h * 0.85, c, a)

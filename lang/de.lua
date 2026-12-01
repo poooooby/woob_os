@@ -113,6 +113,8 @@ return {
     ["settings.themeLight"] = "Hell",
     ["settings.themeDark"] = "Dunkel",
     ["settings.themeOled"] = "OLED",
+    ["settings.themeRetro"] = "Retro",
+    ["settings.themeRetroDark"] = "Retro dunkel",
     ["settings.textSize"] = "Textgröße",
     ["settings.textNormal"] = "Normal",
     ["settings.textLarge"] = "Groß",

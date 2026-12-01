@@ -45,8 +45,9 @@ local SOON_CHOICES = { 5, 10, 15, 30 }
 local TEXT_CHOICES = { 100, 115, 130 }
 local TEXT_WORDS = { [100] = "settings.textNormal", [115] = "settings.textLarge", [130] = "settings.textLarger" }
 -- (and the theme: Light, Dark, OLED)
-local THEME_CHOICES = { "light", "dark", "oled" }
-local THEME_WORDS = { light = "settings.themeLight", dark = "settings.themeDark", oled = "settings.themeOled" }
+local THEME_CHOICES = { "light", "dark", "oled", "retro", "retroDark" }
+local THEME_WORDS = { light = "settings.themeLight", dark = "settings.themeDark", oled = "settings.themeOled",
+                      retro = "settings.themeRetro", retroDark = "settings.themeRetroDark" }
 local DISPLAY_TOGGLES = {
   { key = "theme", label = "settings.theme", choices = THEME_CHOICES, default = "light", words = THEME_WORDS },
   { key = "textSize", label = "settings.textSize", choices = TEXT_CHOICES, default = 100, words = TEXT_WORDS },

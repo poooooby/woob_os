@@ -120,6 +120,23 @@ return function(deps)
     -- the pad: its aluminium edge, the black glass, the camera
     padTop = { 196, 200, 210 }, padFoot = { 132, 136, 148 }, padEdge = { 84, 88, 100 }, camera = { 30, 34, 52 },
     cameraLens = { 60, 80, 140 },
+    -- the hardware in the Retro themes (3: Retro, 4: Retro Dark), a retro-futuristic console: its casing (lit edge,
+    -- shaded parts), its dark outline, the screen's bezel, two accent stripes and an amber, the room and its grid,
+    -- the deck and its lip, the lift's shaft / plate / hazard blocks
+    rf = {
+      [3] = { body = { 226, 220, 204 }, bodyHi = { 246, 242, 230 }, bodyLo = { 190, 182, 162 }, edge = { 52, 50, 60 },
+              bezel = { 30, 32, 40 }, bezelHi = { 74, 78, 92 }, a1 = { 232, 108, 44 }, a2 = { 36, 150, 160 },
+              amber = { 244, 186, 52 }, room = { 44, 40, 58 }, grid = { 92, 84, 120 },
+              deck = { 204, 196, 178 }, deckLip = { 160, 152, 134 }, shaft = { 22, 22, 30 },
+              plate = { 150, 152, 160 }, plateHi = { 196, 198, 206 }, haz = { 246, 196, 40 }, hazB = { 34, 32, 36 },
+              logo = { 92, 88, 100 } },
+      [4] = { body = { 60, 66, 90 }, bodyHi = { 92, 100, 132 }, bodyLo = { 40, 44, 62 }, edge = { 10, 12, 22 },
+              bezel = { 14, 16, 24 }, bezelHi = { 56, 64, 96 }, a1 = { 236, 72, 140 }, a2 = { 64, 214, 226 },
+              amber = { 250, 184, 60 }, room = { 14, 14, 28 }, grid = { 50, 44, 96 },
+              deck = { 48, 54, 76 }, deckLip = { 30, 34, 50 }, shaft = { 6, 6, 12 },
+              plate = { 84, 92, 120 }, plateHi = { 124, 134, 168 }, haz = { 250, 200, 48 }, hazB = { 12, 12, 18 },
+              logo = { 150, 160, 200 } },
+    },
   }
   -- the words: keys into lang/*.lua (src/i18n.lua), looked up as they're drawn; the hint lists
   -- through T.list (one translated copy per language, made once)
@@ -1454,7 +1471,16 @@ return function(deps)
     local rad = D.SHELF.item / 2
     local rest = p[2] + 1 - rad
     local off, a, lit, litK = 0, 1, C.ballGlowRed, 0
-    if phase == "drop" then
+    -- (retro: no fall and no lift-off -- it comes up on the lift's plate and goes down on it: `up`, 1 at the top)
+    local retro, up = K.retro(), 1
+    if phase == "drop" and retro then
+      local k = 1 - t / B.drop
+      up = 1 - k * k * k
+    elseif phase == "lift" and retro then
+      local k = t / B.lift
+      up = 1 - k * k
+      lit, litK = C.ballGlowGreen, 1 - k
+    elseif phase == "drop" then
       -- falling under gravity to the pad, then one small bounce
       local k = t / B.drop
       if k < 0.72 then
@@ -1493,10 +1519,11 @@ return function(deps)
     local hk = max(0, 1 + off / B.height)
     K.col(BLACK, 0.22 * hk * a * r.ballK)
     G.ellipse("fill", K.X(p[1]), K.Y(p[2] + 0.6), rad * (0.55 + 0.45 * hk) * K.sc, rad * 0.3 * (0.55 + 0.45 * hk) * K.sc)
-    local k = 1 - (1 - r.ballK) * (1 - r.ballK)
-    if r.ballK < 1 then G.setScissor(0, 0, K.ww, floor(K.Y(p[2] + 1))) end
+    local k = (1 - (1 - r.ballK) * (1 - r.ballK)) * up
+    if retro then r.liftK = min(r.liftK or 1, k) end
+    if k < 1 then G.setScissor(0, 0, K.ww, floor(K.Y(p[2] + 1))) end
     drawBall(G, p[1], rest + off + (1 - k) * (rad * 2 + 1), rad, a, lit, litK)
-    if r.ballK < 1 then G.setScissor() end
+    if k < 1 then G.setScissor() end
   end
 
   -- the pad: a silver disc, its glass lit while a window uses it, six lights round it
@@ -1629,8 +1656,253 @@ return function(deps)
     end
   end
 
+  -- ------- the hardware in the Retro themes: a retro-futuristic console (not a beige CRT): a chamfered casing in
+  -- flat colour with a dark outline, two accent stripes under the screen, vents and status lights along the top, a
+  -- square power key; a deck under it with a hazard-framed hatch where the round pad was. Items don't materialise
+  -- there: they ride a lift -- up through the hatch on its plate, or down on it (the Poké Ball too).
+  local RF = {}
+  function RF.of() return C.rf[K.THEMES and K.THEMES[K.themeName()] or 3] or C.rf[3] end
+  -- (an eight-sided box, `c` units off each corner, on whole pixels)
+  function RF.chamfer(mode, b, c)
+    local G = K.graphics()
+    local x0, y0 = floor(K.X(b[1]) + 0.5), floor(K.Y(b[2]) + 0.5)
+    local x1, y1 = floor(K.X(b[1] + b[3]) + 0.5), floor(K.Y(b[2] + b[4]) + 0.5)
+    local d = floor(c * K.sc + 0.5)
+    G.polygon(mode, x0 + d, y0, x1 - d, y0, x1, y0 + d, x1, y1 - d, x1 - d, y1, x0 + d, y1, x0, y1 - d, x0, y0 + d)
+  end
+  -- the deck the console stands on: its top, its front lip with a stripe, bolts at the ends
+  function RF.ledge(L, F)
+    local top, lip = L.shelf, L.lip
+    K.col(BLACK, 0.4)
+    K.box("fill", K.R(lip[1] + 1.5, lip[2] + 1.5, lip[3], lip[4]))
+    K.col(F.deck)
+    K.box("fill", top)
+    K.col(F.bodyHi)
+    K.box("fill", K.R(top[1], top[2] + top[4] - 0.8, top[3], 0.8))
+    K.col(F.deckLip)
+    K.box("fill", lip)
+    K.col(F.a1)
+    K.box("fill", K.R(lip[1] + 8, lip[2] + 2, lip[3] - 16, 1))
+    K.col(F.edge)
+    for i = 0, 1 do
+      local bx = i == 0 and lip[1] + 3 or lip[1] + lip[3] - 4.4
+      K.box("fill", K.R(bx, lip[2] + 1.8, 1.4, 1.4))
+    end
+    K.ring(K.R(top[1], top[2], top[3], top[4] + lip[4]), 0, F.edge, 1, 0.5)
+  end
+  -- the lift's hatch in the deck: a hazard frame, the shaft, the plate (r.liftK: 1 up and flush, 0 down the
+  -- shaft; whatever rides it sets it each frame), a light at each corner (lit while a window uses the pad,
+  -- running round while something crosses)
+  function RF.pad(L, clock, F)
+    local p = L.padC
+    local lk = r.liftK or 1
+    r.liftK = 1
+    local hx, hy, hw, hh = p[1] - p[3] * 0.8, p[2] - p[4] * 0.78, p[3] * 1.6, p[4] * 1.56
+    local fr = K.R(hx - 1.6, hy - 1.3, hw + 3.2, hh + 2.6)
+    K.col(F.hazB)
+    K.box("fill", fr)
+    K.col(F.haz)
+    local n = floor((fr[3] - 2) / 4)
+    local x0 = fr[1] + (fr[3] - n * 4 + 2) / 2
+    for i = 0, n - 1 do
+      K.box("fill", K.R(x0 + i * 4, fr[2], 2, 1.3))
+      K.box("fill", K.R(x0 + i * 4, fr[2] + fr[4] - 1.3, 2, 1.3))
+    end
+    K.col(F.shaft)
+    K.box("fill", K.R(hx, hy, hw, hh))
+    -- (down the shaft: two rails going back)
+    K.col(F.bezelHi, 0.6)
+    K.box("fill", K.R(hx + hw * 0.18, hy, 0.5, hh))
+    K.box("fill", K.R(hx + hw * 0.82 - 0.5, hy, 0.5, hh))
+    if lk > 0.02 then
+      local pb = K.R(hx + 0.6, hy + 0.5 + (1 - lk) * hh * 0.5, hw - 1.2, hh - 1)
+      K.col(F.plate, lk)
+      K.box("fill", pb)
+      K.col(F.plateHi, lk)
+      K.box("fill", K.R(pb[1], pb[2], pb[3], 0.6))
+      -- (its mark: a cross in the middle)
+      K.col(F.edge, 0.55 * lk)
+      K.box("fill", K.R(p[1] - 3, p[2] - 0.3, 6, 0.6))
+      K.box("fill", K.R(p[1] - 0.3, pb[2] + 1, 0.6, pb[4] - 2))
+      if r.padGlow > 0 then
+        K.ring(pb, 0, F.a2, r.padGlow * (0.7 + 0.3 * math.sin(clock * 2.5)), 0.4)
+      end
+    end
+    K.ring(fr, 0, F.edge, 1, 0.4)
+    local busy = r.padN > 0
+    for i = 0, 3 do
+      local lx = (i == 0 or i == 3) and fr[1] - 2.6 or fr[1] + fr[3] + 1.2
+      local ly = i < 2 and fr[2] or fr[2] + fr[4] - 1.4
+      K.col(F.edge)
+      K.box("fill", K.R(lx, ly, 1.4, 1.4))
+      if r.padGlow > 0 or busy then
+        local on = busy and (0.3 + 0.7 * max(0, math.cos(i * math.pi / 2 - clock * 9))) or r.padGlow
+        K.col(busy and F.amber or F.a2, on)
+        K.box("fill", K.R(lx + 0.2, ly + 0.2, 1, 1))
+      end
+    end
+  end
+  -- an item riding the lift: `sunk` 0 standing on the plate .. 1 down the shaft (cut off at the hatch's lip)
+  function RF.ride(icon, id, L, sunk, lift, a)
+    local G = K.graphics()
+    local p = L.padC
+    local s = D.SHELF.item
+    r.liftK = min(r.liftK or 1, 1 - sunk)
+    G.setScissor(0, 0, K.ww, floor(K.Y(p[2] + 1.5)))
+    pcall(icon, id, p[1] - s / 2, p[2] - s + 1 + sunk * (s + 2) - lift, s, a)
+    G.setScissor()
+  end
+  -- the item crossing the pad, by lift: going out it's set down on the plate and taken down; coming in it's
+  -- brought up, stands a moment and is picked up. The glass themes' timings and sounds.
+  function RF.fx(L, clock)
+    if r.padN == 0 then return end
+    local fx, P = r.padQ[1], D.PAD
+    local icon = fx.kind == "ball" and ballIcon or deps.env and deps.env.itemIcon
+    if not icon then return end
+    local t = clock - fx.t0
+    if fx.dir == "out" then
+      if t < P.drop then
+        local k = t / P.drop
+        RF.ride(icon, fx.id, L, 0, 10 * (1 - k * k), min(1, k * 3))
+      elseif t < P.drop + P.out then
+        if not fx.sounded then
+          fx.sounded = true
+          se("SE_WARP_OUT")
+        end
+        local k = (t - P.drop) / P.out
+        RF.ride(icon, fx.id, L, k * k, 0, 1)
+      elseif t < P.drop + P.out + P.flash then
+        -- (the empty plate coming back up)
+        r.liftK = min(r.liftK or 1, (t - P.drop - P.out) / P.flash)
+      end
+    else
+      if t < P.inn then
+        if not fx.sounded then
+          fx.sounded = true
+          se("SE_WARP_IN")
+        end
+        local k = 1 - t / P.inn
+        RF.ride(icon, fx.id, L, k * k * k, 0, 1)
+      elseif t < P.inn + P.hold then
+        RF.ride(icon, fx.id, L, 0, 0, 1)
+      elseif t < P.inn + P.hold + P.fade then
+        local k = (t - P.inn - P.hold) / P.fade
+        RF.ride(icon, fx.id, L, 0, 5 * k, 1 - k)
+      end
+    end
+  end
+  -- the console round the screen, the room (a dark wall, a faint grid) behind it
+  function RF.monitor(L, clock)
+    local G = K.graphics()
+    local F = RF.of()
+    K.themeHold(true)
+    K.col(F.room)
+    G.rectangle("fill", 0, 0, K.ww, K.wh)
+    K.col(F.grid, 0.5)
+    local step = max(8, floor(14 * K.sc + 0.5))
+    for gx = floor(K.ox % step), K.ww, step do G.rectangle("fill", gx, 0, 1, K.wh) end
+    for gy = floor(K.oy % step), K.wh, step do G.rectangle("fill", 0, gy, K.ww, 1) end
+    RF.ledge(L, F)
+    local body, gb = L.body, L.glassB
+    K.col(BLACK, 0.5)
+    RF.chamfer("fill", K.R(body[1] + 1.5, body[2] + 2, body[3], body[4]), 5)
+    K.col(F.body)
+    RF.chamfer("fill", body, 5)
+    K.col(F.bodyHi)
+    K.box("fill", K.R(body[1] + 6, body[2] + 0.7, body[3] - 12, 0.7))
+    K.col(F.edge)
+    G.setLineWidth(max(1, floor(0.7 * K.sc + 0.5)))
+    RF.chamfer("line", body, 5)
+    -- (along the top: vents in the middle, three status lights at the right -- on, a slow amber, off)
+    local ty = body[2] + 1.5
+    K.col(F.edge, 0.7)
+    for i = -4, 4 do K.box("fill", K.R(L.pw / 2 + i * 2 - 0.4, ty, 0.8, 1.5)) end
+    for i = 0, 2 do
+      local lx = body[1] + body[3] - 15 + i * 2.6
+      K.col(F.edge)
+      K.box("fill", K.R(lx, ty, 1.6, 1.6))
+      if i == 0 then K.col(F.a2)
+      elseif i == 1 then K.col(F.amber, 0.45 + 0.55 * max(0, math.sin(clock * 1.6)))
+      else K.col(F.a1, 0.3) end
+      K.box("fill", K.R(lx + 0.3, ty + 0.3, 1, 1))
+    end
+    -- the screen's bezel
+    K.col(F.bezel)
+    K.box("fill", gb)
+    K.ring(gb, 0, F.edge, 1, 0.5)
+    K.ring(K.R(gb[1] + 1.2, gb[2] + 1.2, gb[3] - 2.4, gb[4] - 2.4), 0, F.bezelHi, 1, 0.3)
+    -- (two stripes under it, either side of the W)
+    local sy = gb[2] + gb[4] + 1.2
+    local half = L.pw / 2 - 14 - gb[1]
+    K.col(F.a1)
+    K.box("fill", K.R(gb[1] + 2, sy, half - 2, 0.9))
+    K.box("fill", K.R(L.pw / 2 + 14, sy, half - 2, 0.9))
+    K.col(F.a2)
+    K.box("fill", K.R(gb[1] + 2, sy + 1.5, half - 2, 0.9))
+    K.box("fill", K.R(L.pw / 2 + 14, sy + 1.5, half - 2, 0.9))
+    K.drawLogo(K.X(L.chinLogo[1]), K.Y(L.chinLogo[2]), L.chinLogo[3] * K.sc, F.logo, 0.9, F.bodyLo)
+    -- the power key: square, its sign, a light in its corner
+    local pb = L.power
+    K.col(F.bodyLo)
+    K.box("fill", pb)
+    K.ring(pb, 0, F.edge, 1, 0.4)
+    G.setColor(F.edge[1] / 255, F.edge[2] / 255, F.edge[3] / 255, 0.9)
+    local rad = pb[3] * 0.25 * K.sc
+    local pcx, pcy = K.X(pb[1] + pb[3] / 2), K.Y(pb[2] + pb[4] / 2)
+    G.setLineWidth(max(1, pb[3] * 0.09 * K.sc))
+    G.arc("line", "open", pcx, pcy + pb[3] * 0.03 * K.sc, rad, -math.pi * 0.5 + 0.7, math.pi * 1.5 - 0.7)
+    G.line(pcx, pcy - pb[3] * 0.3 * K.sc, pcx, pcy - pb[3] * 0.02 * K.sc)
+    K.col(F.a2)
+    K.box("fill", K.R(pb[1] + pb[3] - 1.7, pb[2] + 0.7, 1, 1))
+    K.addHit(pb, "power")
+    K.themeHold(false)
+    -- on the deck, in front of it
+    K.themeHold(true)
+    RF.pad(L, clock, F)
+    K.themeHold(false)
+    drawPadBall(L, clock)
+    RF.fx(L, clock)
+  end
+  -- WoobPad in the Retro themes: the game dimmed round it, a chamfered slab, its bezel, two stripes and a light
+  -- where the camera was, its top key
+  function RF.device(L)
+    local G = K.graphics()
+    local F = RF.of()
+    K.col(BLACK, 0.55)
+    G.rectangle("fill", 0, 0, K.ww, K.wh)
+    K.themeHold(true)
+    local body = L.body
+    K.col(BLACK, 0.5)
+    RF.chamfer("fill", K.R(body[1] + 1.5, body[2] + 2, body[3], body[4]), 6)
+    K.col(F.body)
+    RF.chamfer("fill", body, 6)
+    K.col(F.edge)
+    G.setLineWidth(max(1, floor(0.7 * K.sc + 0.5)))
+    RF.chamfer("line", body, 6)
+    local sb = L.screen
+    local gb = K.R(sb[1] - 1.4, sb[2] - 1.4, sb[3] + 2.8, sb[4] + 2.8)
+    K.col(F.bezel)
+    K.box("fill", gb)
+    K.ring(gb, 0, F.edge, 1, 0.4)
+    local cx, cy = L.camera[1], L.camera[2]
+    K.col(F.a1)
+    K.box("fill", K.R(cx - 24, cy - 0.5, 14, 0.9))
+    K.col(F.a2)
+    K.box("fill", K.R(cx + 10, cy - 0.5, 14, 0.9))
+    K.col(F.edge)
+    K.box("fill", K.R(cx - 1, cy - 1, 2, 2))
+    K.col(F.a2)
+    K.box("fill", K.R(cx - 0.6, cy - 0.6, 1.2, 1.2))
+    local pb = L.power
+    K.col(F.bodyLo)
+    K.box("fill", pb)
+    K.addHit(K.R(pb[1] - 2, pb[2] - 3, pb[3] + 4, pb[4] + 5), "power")
+    K.themeHold(false)
+  end
+
   -- the monitor around the screen, the room behind it -> the screen's rectangle (units)
   local function drawMonitor(L, clock)
+    if K.retro() then return RF.monitor(L, clock) end
     local G = K.graphics()
     K.col(C.roomFoot)
     G.rectangle("fill", 0, 0, K.ww, K.wh)
@@ -1669,6 +1941,7 @@ return function(deps)
 
   -- the pad: the game dimmed round it, an aluminium edge, the black glass, the camera, its top button
   local function drawPadDevice(L)
+    if K.retro() then return RF.device(L) end
     local G = K.graphics()
     K.col(BLACK, 0.55)
     G.rectangle("fill", 0, 0, K.ww, K.wh)
@@ -1776,7 +2049,7 @@ return function(deps)
       local a = CORNER_ARCS[i]
       local x = a[1] < 0 and sb[1] + rad or sb[1] + sb[3] - rad
       local y = a[2] < 0 and sb[2] + rad or sb[2] + sb[4] - rad
-      K.col(a[2] < 0 and L.glassAtTop or L.glassAtFoot)
+      K.col(K.retro() and RF.of().bezel or (a[2] < 0 and L.glassAtTop or L.glassAtFoot))
       G.arc("line", "open", K.X(x), K.Y(y), R * 1.35, a[3] * math.pi - 0.08, a[4] * math.pi + 0.08)
     end
   end
@@ -1815,10 +2088,17 @@ return function(deps)
       local c = i == 1 and UI.red or (i == 2 and UI.yellow or UI.green)
       local lx = cx + (i - 1) * 6.2
       K.col(c)
-      G.circle("fill", K.X(lx), K.Y(cy), 2.2 * K.sc)
-      K.col(dark(c, 0.25), 0.55)
-      G.setLineWidth(max(1, 0.3 * K.sc))
-      G.circle("line", K.X(lx), K.Y(cy), 2.2 * K.sc)
+      if K.retro() then
+        -- (retro: square lights, a darker line round each)
+        local lb = K.R(lx - 2.1, cy - 2.1, 4.2, 4.2)
+        K.box("fill", lb)
+        K.ring(lb, 0, dark(c, 0.35), 1, 0.5)
+      else
+        G.circle("fill", K.X(lx), K.Y(cy), 2.2 * K.sc)
+        K.col(dark(c, 0.25), 0.55)
+        G.setLineWidth(max(1, 0.3 * K.sc))
+        G.circle("line", K.X(lx), K.Y(cy), 2.2 * K.sc)
+      end
     end
     K.col(dark(UI.red, 0.55), 0.75)
     G.setLineWidth(max(1, 0.45 * K.sc))
@@ -1985,8 +2265,10 @@ return function(deps)
     local sb = L.screen
     K.addHit(sb, "dim")
     local mb = L.menuB
-    K.shadow(mb, 4, 1.2, 0.3)
-    K.grad(mb, 4, C.sheet, C.sheetFoot)
+    if not K.panel(mb, "float") then
+      K.shadow(mb, 4, 1.2, 0.3)
+      K.grad(mb, 4, C.sheet, C.sheetFoot)
+    end
     K.ring(mb, 4, BLACK, 0.12, 0.5)
     for i, label in ipairs(T.list(TEXT.menu)) do
       local row = K.R(mb[1] + 2, mb[2] + 2 + (i - 1) * 10, mb[3] - 4, 10)
@@ -2010,8 +2292,10 @@ return function(deps)
     K.box("fill", sb, D.SCREEN_RADIUS)
     K.addHit(sb, "dim")
     local nb = L.notesB
-    K.shadow(nb, 6, 2, 0.35)
-    K.grad(nb, 6, C.sheet, C.sheetFoot)
+    if not K.panel(nb, "float") then
+      K.shadow(nb, 6, 2, 0.35)
+      K.grad(nb, 6, C.sheet, C.sheetFoot)
+    end
     K.bold(T("notes.title"), nb[1] + 6, nb[2] + 4, 6.5, C.ink)
     local Nt = deps.notify
     local list = Nt and Nt.list() or {}
@@ -2040,8 +2324,10 @@ return function(deps)
     K.box("fill", sb, D.SCREEN_RADIUS)
     K.addHit(sb, "dim")
     local ab = L.sheetB
-    K.shadow(ab, 8, 2, 0.35)
-    K.grad(ab, 8, C.sheet, C.sheetFoot)
+    if not K.panel(ab, "float") then
+      K.shadow(ab, 8, 2, 0.35)
+      K.grad(ab, 8, C.sheet, C.sheetFoot)
+    end
     if r.sheet == "about" then
       K.drawLogo(K.X(ab[1] + ab[3] / 2), K.Y(ab[2] + 15), 22 * K.sc, C.accent, 1)
       K.text(TEXT.aboutName, ab[1], ab[2] + 26, 8, C.ink, "center", ab[3])
@@ -2275,10 +2561,15 @@ return function(deps)
       end
     end
 
+    -- (the hardware: glass in the glass themes; in the retro themes its own retro form, RF. The wallpaper keeps
+    -- its shapes in every theme)
     if PAD then drawPadDevice(L) else drawMonitor(L, clock) end
     local sb = L.screen
-    local frosting = Nd and Fr and Nd.visible() and Fr.begin(g)
+    -- (retro: nothing frosted, the drawer a plain panel)
+    local frosting = Nd and Fr and Nd.visible() and not K.retro() and Fr.begin(g)
+    K.styleHold(true)
     drawWallpaper(sb)
+    K.styleHold(false)
     if r.win then
       drawWindow(L, clock, portrait)
     else

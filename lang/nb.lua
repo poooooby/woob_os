@@ -120,6 +120,8 @@ return {
     ["settings.themeLight"] = "Lyst",
     ["settings.themeDark"] = "Mørkt",
     ["settings.themeOled"] = "OLED",
+    ["settings.themeRetro"] = "Retro",
+    ["settings.themeRetroDark"] = "Retro mørkt",
     ["settings.textSize"] = "Tekststørrelse",
     ["settings.textNormal"] = "Normal",
     ["settings.textLarge"] = "Stor",

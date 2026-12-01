@@ -2237,6 +2237,58 @@ same table every frame, so gradient meshes keep):
 - **Checks:** desktop_test (the Settings row, the mapping, held), pokedex_test (Dark's garbage); the showcase
   takes `SHOWCASE_THEME=dark | oled` (the kit alone, Settings untouched).
 
+### The Retro themes
+
+Retro and Retro Dark (`theme` `retro` / `retroDark`, the kit's themes 3 and 4) are colours and a style, both in
+`src/ui_kit.lua` (its "the theme" comment):
+- **Colours:** Retro warms the light neutrals (white, the cards, the grounds: judged by chroma, a pale grey's
+  HSL saturation runs high) to cream (`CREAM`) and leaves ink alone; Retro Dark is the dark mapping with the
+  neutrals pulled to navy (`TONE[4]`'s `h` / `s`). `K.theme()` gives the tone ("light" for Retro, "dark" for
+  Retro Dark), so code that asks light-or-dark needs nothing new; `K.themeName()` the theme itself; `darkN`
+  is what the hand-tuned dark branches test.
+- **The style** (`retroOn` = a retro theme and no style hold; `K.retro()`): `box` square on whole pixels (its
+  edges snapped, not its size; a thin one keeps a pixel), `ring` four bars (a thin white ring, a pane's bright
+  edge made by hand, becomes the frame's line: white is lost on cream), `K.shadow` a hard L a unit down and
+  right and only under what floats (alpha 0.12 up; `K.RP[n].paneShadow` for every pane), gradients flat (a
+  white / black see-through sheen or shade not drawn, one colour fading out flat at its mean, two colours
+  their mix; no meshes), `K.glow` nothing, texts and `K.rise`'s offset on whole pixels, `K.typeBadge` a
+  square tag. `K.glass` is `retroPanel`: by its alpha a bevel (0: a gloss over something coloured), a
+  see-through flat wash (under 0.4: what sits on a dark stage under white words), sunk, plain or raised (0.88
+  up), then a dark line outside and a light one inside (one line under 1.5 px a unit); a tint keeps its
+  colour, solid, its frame from itself, and a bright strong tint goes a shade deeper for the white words on
+  it. `K.backdrop` is a flat muted wash and one 16 px repeating stripe picture through one kept quad, a unit
+  a texel (a unit is a GBA pixel on the 160-unit page), sliding with the clock; flat where pictures can't be
+  made (the tests' stand-in graphics).
+- **For screens:** `K.panel(b, kind, tint)` ("sunk" | "raised" | "float") -> true when it drew a retro panel
+  (hand-made glass: the party's `pane`, the map's `glass`, the desktop's sheets), `K.stripes(b, clock, c, a)`
+  the stripes alone over a ground a screen filled itself (R-Bay, Slots, the trainer card's night, Oak's
+  stage, evolution, the catch page), `K.RP` the palette (`panel` / `panelHi` / `panelLo`, `line` / `lineHi` /
+  `lineLo`). No new chunk-level constants in slots.lua / desktop.lua / map3d/scene.lua / auction.lua: they
+  sit near LuaJIT's 60 upvalues.
+- **Held:** `K.styleHold(true / false)` (reset each `K.frame` / `K.place`) is the glass style whatever the
+  theme: the Pokémon Center (with `K.themeHold`), the wallpaper (`D.draw`), the stalls' painted scene. `K.themeHold` alone keeps a scene's colours and still squares its
+  shapes (the trainer card). Nothing is frosted in retro (`Fr.begin`, `Fr.draw`, `Rd.frost` skipped).
+- **The hardware** (`src/desktop.lua` `RF`, one table: the file's functions sit near their local and upvalue
+  limits; palette `C.rf[3 | 4]`): `drawMonitor` / `drawPadDevice` hand over to `RF.monitor` / `RF.device` in
+  the retro themes, drawn under `K.themeHold` (its colours as given): the room a dark wall with a grid, the
+  casing an eight-sided polygon on whole pixels (`RF.chamfer`), two stripes under the bezel either side of the
+  W, vents and three status lights along the top, a square power key; the deck (`RF.ledge`); WoobPad a
+  chamfered slab. The screen's corner arcs take the retro bezel's colour. The pad is a lift (`RF.pad`: a
+  hazard frame, the shaft, the plate at `r.liftK` -- 1 flush, 0 down, reset to 1 each frame and lowered by
+  whatever rides it -- a light at each corner): `RF.fx` plays the same queue, timings (`D.PAD`) and sounds as
+  the beam, the item drawn through a scissor at the hatch's lip (`RF.ride`: going out it's set down and taken
+  down, coming in it's brought up, stands, is picked up); the Poké Ball (`drawPadBall`, `up`) comes up and
+  goes down on the plate where it fell and lifted off. desktop_test: both themes draw, an item each way under
+  0.3 KB a frame, the queue empties; in-game, scratchpad `padlift_driver.lua`.
+- **The typeface:** `Tf.themeChanged(retro)` (src/typefaces.lua), called where the theme is applied: into a
+  retro theme with Inter it saves Pixelify Sans (DotGothic16 where the language lacks it) and keeps the id as
+  `typefaceAuto`; out of one, Inter again only if the face is still that one. Nothing on its first call (the
+  game loading) or while a face is forced (`Tf.force`, the showcase's `SHOWCASE_FACE`).
+- **Checks:** desktop_test (the row's five steps, the mapping, both holds, the typeface's coupling),
+  pokedex_test (a window's garbage in both); the showcase with `SHOWCASE_THEME=retro | retroDark` and
+  `SHOWCASE_FACE=pixelify`; other drivers through the scratchpad's `themed.lua` (`themed_run.sh <game> <theme>
+  <face> <driver>...`), contact sheets by `sheet.py`.
+
 The Pokémon Center's window (`pokecenter_view` `sky`): the device's hour (as the stalls) read when it opens;
 day 5-17 (a blue gradient, the sun's glow past the top right and five faint additive rays under a scissor),
 evening 17-20 (cool to a pink middle to warm, a glow at the horizon), night (deep blue, eight stars

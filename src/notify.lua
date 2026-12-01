@@ -241,7 +241,8 @@ return function(deps)
       K.col(GLASS, a)
       K.box("fill", b, rad)
       K.ring(b, rad, GLASS_EDGE, a, 0.4)
-    else
+    elseif a < 0.999 or not K.panel(b, "float", CARD) then
+      -- (retro: a framed dark panel, once it's fully in)
       K.shadow(b, rad, 1.2, 0.35 * a)
       K.col(CARD, 0.96 * a)
       K.box("fill", b, rad)
@@ -252,7 +253,9 @@ return function(deps)
     local cx, cy = b[1] + 4 + s / 2, b[2] + b[4] / 2
     if app then
       K.col(app.color, a)
-      G.circle("fill", K.X(cx), K.Y(cy), s / 2 * K.sc)
+      -- (retro: the app's tile square, as its icon is on the desktop)
+      if K.retro() then K.box("fill", K.R(cx - s / 2, cy - s / 2, s, s))
+      else G.circle("fill", K.X(cx), K.Y(cy), s / 2 * K.sc) end
       if deps.glyph then pcall(deps.glyph, G, app.glyph, K.X(cx), K.Y(cy), s * K.sc, a, app.color) end
     end
     local tx = b[1] + 8 + s

@@ -254,7 +254,10 @@ return function(K, env, shop, now)
     function S.backdrop(body, clock, band, ...)
       local th = K.theme()
       K.themeHold(true)
+      -- (a painted scene: its soft shapes kept in the retro themes)
+      K.styleHold(true)
       back(body, clock, band, ...)
+      K.styleHold(false)
       if th ~= "light" then
         local G = K.graphics()
         local d = th == "oled" and DIM_OLED or DIM_DARK
@@ -266,7 +269,9 @@ return function(K, env, shop, now)
     end
     function S.front(...)
       K.themeHold(true)
+      K.styleHold(true)
       front(...)
+      K.styleHold(false)
       K.themeHold(false)
     end
   end

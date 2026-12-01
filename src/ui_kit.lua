@@ -100,11 +100,37 @@ return function(deps)
   --     or a bright strong colour, stays
   -- K.themeHold(true / false): the colours as given while held (a scene with a look of its own: the
   -- Pokémon Center, the market stalls, a dark window); the count starts over each frame
+  --
+  -- Retro and Retro Dark (themes 3 and 4) are a style too, after the GBA games' own menus: square corners on
+  -- whole pixels, flat fills, hard lines and shadows, opaque panels, a striped backdrop (each primitive below has
+  -- its retro form, under `retroOn`). Their colours: Retro warms the light neutrals to cream and leaves ink alone;
+  -- Retro Dark is the dark mapping pulled to navy. K.styleHold(true / false): the glass style while held (the
+  -- Pokémon Center, the wallpaper, the market stalls' scene); K.themeHold alone keeps a scene's
+  -- colours and still squares its shapes. Both counts start over each frame.
   local themeN, themeName, hold = 0, "light", 0
-  -- (per theme: the light end's elevated grey, the grounds' grey, the mid greys' end)
-  local TONE = { [1] = { e = 0.17, b = 0.105, m = 0.40 }, [2] = { e = 0.105, b = 0.0, m = 0.36 } }
-  local toneFill, toneInk = { {}, {} }, { {}, {} }
-  for i = 1, 2 do
+  -- (a dark tone: Dark, OLED, Retro Dark; a retro theme; the retro style in force; its palette)
+  local darkN, retroTheme, retroOn, sHold = false, false, false, 0
+  -- (per theme: the light end's elevated grey, the grounds' grey, the mid greys' end; Retro Dark's neutrals' hue
+  -- and saturation)
+  local TONE = { [1] = { e = 0.17, b = 0.105, m = 0.40 }, [2] = { e = 0.105, b = 0.0, m = 0.36 },
+                 [4] = { e = 0.2, b = 0.115, m = 0.42, h = 0.625, s = 0.32 } }
+  -- (Retro's neutrals times this: cream)
+  local CREAM = { 0.98, 0.965, 0.9 }
+  -- the retro palette, per theme (final colours: drawn as they are). panel / panelHi (raised) / panelLo (sunk),
+  -- line (a frame's outer line) / lineHi (its inner one) / lineLo (a soft rule round a card), stripes (the
+  -- backdrop's, alpha), shade (a hard shadow's alpha); paneShadow: a shadow under every pane, not only what floats
+  local RP = {
+    [3] = { panel = { 250, 246, 230 }, panelHi = { 255, 253, 244 }, panelLo = { 232, 227, 208 },
+            line = { 56, 64, 88 }, lineHi = { 152, 166, 204 }, lineLo = { 178, 172, 150 }, stripes = 0.2, shade = 0.3,
+            paneShadow = false },
+    [4] = { panel = { 36, 44, 70 }, panelHi = { 48, 58, 92 }, panelLo = { 24, 30, 48 },
+            line = { 8, 10, 20 }, lineHi = { 92, 108, 160 }, lineLo = { 70, 82, 122 }, stripes = 0.12, shade = 0.45,
+            paneShadow = false },
+  }
+  K.RP = RP
+  local P = RP[3]
+  local toneFill, toneInk = { {}, {}, {}, {} }, { {}, {}, {}, {} }
+  for i = 1, 4 do
     setmetatable(toneFill[i], { __mode = "k" })
     setmetatable(toneInk[i], { __mode = "k" })
   end
@@ -137,13 +163,22 @@ return function(deps)
     local a = c[4] or 1
     local h, s, l = hsl(c[1] / 255, c[2] / 255, c[3] / 255)
     local out = c
-    if l >= 0.55 and not (a <= 0.35 and l > 0.85) and not (s > 0.5 and l < 0.8) then
+    -- (a neutral by its chroma: a pale grey's HSL saturation runs high)
+    local grey = (math.max(c[1], c[2], c[3]) - math.min(c[1], c[2], c[3])) < 16
+    if themeN == 3 then
+      -- (Retro: the light neutrals -- white, the cards, the grounds -- warmed to cream; everything else as given)
+      if grey and l >= 0.55 and not (a <= 0.35 and l > 0.85) then
+        out = { c[1] * CREAM[1], c[2] * CREAM[2], c[3] * CREAM[3], c[4] }
+      end
+    elseif l >= 0.55 and not (a <= 0.35 and l > 0.85) and not (s > 0.5 and l < 0.8) then
       local T = TONE[themeN]
       local nl
       if l >= 0.985 then nl = T.e
       elseif l >= 0.95 then nl = T.b + (l - 0.95) / 0.035 * (T.e - T.b)
       else nl = T.b + (0.95 - l) / 0.4 * (T.m - T.b) end
-      out = fromHsl(h, s * 0.8, nl, c[4])
+      -- (Retro Dark: the neutrals navy)
+      if T.h and grey then out = fromHsl(T.h, T.s, nl, c[4])
+      else out = fromHsl(h, s * 0.8, nl, c[4]) end
     end
     toneFill[themeN][c] = out
     return out
@@ -163,17 +198,34 @@ return function(deps)
   end
   -- (a colour as the theme has it: a fill's, or ink's)
   local function tf(c) if themeN == 0 or hold > 0 then return c end return fillOf(c) end
-  local function ti(c) if themeN == 0 or hold > 0 then return c end return inkOf(c) end
+  -- (Retro's ink is as given: its panels are light)
+  local function ti(c) if themeN == 0 or themeN == 3 or hold > 0 then return c end return inkOf(c) end
   K.toneFill, K.toneInk = tf, ti
+  local THEME_N = { light = 0, dark = 1, oled = 2, retro = 3, retroDark = 4 }
+  K.THEMES = THEME_N
   function K.setTheme(name)
-    name = (name == "dark" or name == "oled") and name or "light"
+    name = THEME_N[name] and name or "light"
     themeName = name
-    themeN = name == "dark" and 1 or (name == "oled" and 2 or 0)
+    themeN = THEME_N[name]
+    darkN = themeN == 1 or themeN == 2 or themeN == 4
+    retroTheme = themeN >= 3
+    retroOn = retroTheme and sHold == 0
+    P = RP[themeN] or RP[3]
   end
-  -- (the theme the colours are drawn in now: "light" while held)
-  function K.theme() return hold > 0 and "light" or themeName end
+  -- (the tone the colours are drawn in now: "light", "dark" or "oled" -- Retro is light, Retro Dark dark;
+  -- "light" while held) ; K.themeName(): the theme itself ; K.retro(): the retro style in force
+  function K.theme()
+    if hold > 0 or themeN == 3 then return "light" end
+    return themeN == 4 and "dark" or themeName
+  end
+  function K.themeName() return themeName end
+  function K.retro() return retroOn end
   function K.themeHold(on)
     if on then hold = hold + 1 elseif hold > 0 then hold = hold - 1 end
+  end
+  function K.styleHold(on)
+    if on then sHold = sHold + 1 elseif sHold > 0 then sHold = sHold - 1 end
+    retroOn = retroTheme and sHold == 0
   end
 
   -- ------- the frame
@@ -427,7 +479,9 @@ return function(deps)
     FADES[riseDepth] = fade
     fade = fade * (e > 0 and e or 0)
     G.push()
-    G.translate((1 - e) * (dx or 0) * sc, (1 - e) * (dy or 0) * sc)
+    -- (retro: on whole pixels, or every snapped edge under it lands between two)
+    if retroOn then G.translate(floor((1 - e) * (dx or 0) * sc + 0.5), floor((1 - e) * (dy or 0) * sc + 0.5))
+    else G.translate((1 - e) * (dx or 0) * sc, (1 - e) * (dy or 0) * sc) end
   end
   function K.settle(e)
     if e >= 1 then return end
@@ -438,9 +492,43 @@ return function(deps)
   -- (no cutoff on `since`: a branch flipping mid-measure made LuaJIT compile a trace inside a garbage check)
   function K.stagger(since, i, each, dur) return K.outCubic((since - i * each) / dur) end
   local function box(mode, b, rad)
+    if retroOn then
+      -- (retro: square, its edges on whole pixels -- the edges, not the size, so neighbours still meet; a thin
+      -- one keeps a pixel)
+      local x0, y0 = floor(X(b[1]) + 0.5), floor(Y(b[2]) + 0.5)
+      local x1, y1 = floor(X(b[1] + b[3]) + 0.5), floor(Y(b[2] + b[4]) + 0.5)
+      if b[3] > 0 and x1 <= x0 then x1 = x0 + 1 end
+      if b[4] > 0 and y1 <= y0 then y1 = y0 + 1 end
+      if mode == "line" then G.rectangle("line", x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1)
+      else G.rectangle(mode, x0, y0, x1 - x0, y1 - y0) end
+      return
+    end
     G.rectangle(mode, X(b[1]), Y(b[2]), b[3] * sc, b[4] * sc, (rad or 0) * sc, (rad or 0) * sc)
   end
   K.box = box
+  -- (a colour as it is, whatever the theme: the retro palette's)
+  local function raw(c, a)
+    G.setColor(c[1] / 255, c[2] / 255, c[3] / 255, (a or 1) * (c[4] or 1) * fade)
+  end
+  -- (white or black, whatever its alpha: a sheen's or a shade's ends)
+  local function plain(c)
+    return c[1] == c[2] and c[2] == c[3] and (c[1] >= 250 or c[1] <= 5)
+  end
+  -- a frame's line just inside b (window pixels wide), in the colour set: four bars, on whole pixels
+  local function frameLine(b, inset, lw)
+    local x0, y0 = floor(X(b[1]) + 0.5) + inset, floor(Y(b[2]) + 0.5) + inset
+    local x1, y1 = floor(X(b[1] + b[3]) + 0.5) - inset, floor(Y(b[2] + b[4]) + 0.5) - inset
+    if x1 - x0 < lw * 2 or y1 - y0 < lw * 2 then
+      if x1 > x0 and y1 > y0 then G.rectangle("fill", x0, y0, x1 - x0, y1 - y0) end
+      return
+    end
+    G.rectangle("fill", x0, y0, x1 - x0, lw)
+    G.rectangle("fill", x0, y1 - lw, x1 - x0, lw)
+    G.rectangle("fill", x0, y0 + lw, lw, y1 - y0 - lw * 2)
+    G.rectangle("fill", x1 - lw, y0 + lw, lw, y1 - y0 - lw * 2)
+  end
+  -- (a frame line's width: half a unit, a pixel at least)
+  local function lineW() return max(1, floor(sc * 0.5 + 0.5)) end
 
   -- a rounded rectangle's outline, as points (rad 0: its corners); only when a mesh is made
   local CORNERS = { {}, {}, {}, {} }
@@ -467,6 +555,25 @@ return function(deps)
   local meshes, meshCount = {}, 0
   local function gradient(g, x, y, w, h, rad, top, foot, alpha)
     if w <= 0 or h <= 0 then return end
+    if retroOn then
+      -- (retro: no shading. A sheen or a shade -- white or black at both ends, see-through -- isn't drawn; one
+      -- colour fading out is that colour, flat, at its mean; two colours are their mix)
+      if plain(top) and plain(foot) and ((top[4] or 1) < 1 or (foot[4] or 1) < 1) then
+        -- (but a light from above -- white at the top to black at the foot, over a pane in a type's colour with
+        -- white words on it: the pane a shade deeper, flat)
+        if top[1] >= 250 and foot[1] <= 5 and (foot[4] or 1) > 0 then
+          g.setColor(0, 0, 0, min(0.3, (foot[4] or 1) * 1.5) * (alpha or 1) * fade)
+          local x0, y0 = floor(x + 0.5), floor(y + 0.5)
+          g.rectangle("fill", x0, y0, max(1, floor(x + w + 0.5) - x0), max(1, floor(y + h + 0.5) - y0))
+        end
+        return
+      end
+      local c = mix(tf(top), tf(foot), 0.5)
+      g.setColor(c[1] / 255, c[2] / 255, c[3] / 255, (c[4] or 1) * (alpha or 1) * fade)
+      local x0, y0 = floor(x + 0.5), floor(y + 0.5)
+      g.rectangle("fill", x0, y0, max(1, floor(x + w + 0.5) - x0), max(1, floor(y + h + 0.5) - y0))
+      return
+    end
     top, foot = tf(top), tf(foot)
     local byFoot = meshes[top]
     if not byFoot then
@@ -502,7 +609,7 @@ return function(deps)
       g.draw(m, x, y)
     else
       local c = mix(top, foot, 0.5)
-      g.setColor(c[1] / 255, c[2] / 255, c[3] / 255, (c[4] or 1) * (alpha or 1))
+      g.setColor(c[1] / 255, c[2] / 255, c[3] / 255, (c[4] or 1) * (alpha or 1) * fade)
       g.rectangle("fill", x, y, w, h, rad, rad)
     end
   end
@@ -514,6 +621,8 @@ return function(deps)
   -- a soft light (additive), rx x ry units round cx, cy; nothing without meshes
   local glowMesh
   function K.glow(cx, cy, rx, ry, c, a)
+    -- (retro: no soft lights)
+    if retroOn then return end
     if glowMesh == nil then
       local v = { { 0, 0, 0, 0, 1, 1, 1, 1 } }
       for i = 0, 28 do
@@ -532,6 +641,18 @@ return function(deps)
   end
   -- a soft shadow under b, `lift` units down
   function K.shadow(b, rad, lift, a)
+    if retroOn then
+      -- (retro: a hard one, a unit down and right, as an L -- never under the panel, which may be fading in. Only
+      -- under what floats (a sheet, a popover, a toast: the stronger shadows), unless P.paneShadow)
+      if (a or 0.18) < 0.12 and not P.paneShadow then return end
+      local d = max(1, floor(sc + 0.5))
+      local x0, y0 = floor(X(b[1]) + 0.5), floor(Y(b[2]) + 0.5)
+      local x1, y1 = floor(X(b[1] + b[3]) + 0.5), floor(Y(b[2] + b[4]) + 0.5)
+      G.setColor(0, 0, 0, P.shade * fade)
+      G.rectangle("fill", x1, y0 + d, d, y1 - y0)
+      G.rectangle("fill", x0 + d, y1, x1 - x0 - d, d)
+      return
+    end
     for i = 1, 3 do
       local s = i * 0.7
       col(BLACK, (a or 0.18) / 3)
@@ -539,6 +660,19 @@ return function(deps)
     end
   end
   local function ring(b, rad, c, a, w)
+    if retroOn then
+      -- (retro: a square line on whole pixels. A thin white one -- a pane's bright edge, made by hand -- is the
+      -- frame's line: white would be lost on cream)
+      c = c or WHITE
+      if (w or 1) <= 0.5 and plain(c) and c[1] >= 250 then
+        raw(darkN and hold == 0 and P.lineHi or P.line, (a or 1) >= 0.4 and 1 or 0.55)
+        frameLine(b, 0, lineW())
+      else
+        ink(c, a)
+        frameLine(b, 0, max(1, floor((w or 1) * sc * 0.6 + 0.5)))
+      end
+      return
+    end
     ink(c, a)
     G.setLineWidth(max(1, (w or 1) * sc))
     box("line", b, rad)
@@ -828,10 +962,13 @@ return function(deps)
       signedText(p, f, x, y, size, align, w)
       return f
     end
+    -- (retro: on whole pixels, as a pixel face wants)
+    local tx, ty = X(x), Y(y)
+    if retroOn then tx, ty = floor(tx + 0.5), floor(ty + 0.5) end
     if align then
-      G.printf(s, X(x), Y(y), w * sc, align)
+      G.printf(s, tx, ty, w * sc, align)
     else
-      G.print(s, X(x), Y(y))
+      G.print(s, tx, ty)
     end
     return f
   end
@@ -869,7 +1006,15 @@ return function(deps)
   function K.typeBadge(name, c, x, y, h, a)
     if not K.spriteAspect("typeBadge") then return false end
     local w = badgeW(name, h)
-    K.sprite3("typeBadge", x, y, w, h, c, a, BADGE_CAP, BADGE_CAP)
+    if retroOn then
+      -- (retro: a square tag in the type's colour, a darker line round it)
+      col(c, a)
+      box("fill", R(x, y, w, h))
+      G.setColor(0, 0, 0, 0.32 * (a or 1) * fade)
+      frameLine(R(x, y, w, h), 0, max(1, floor(sc * 0.3 + 0.5)))
+    else
+      K.sprite3("typeBadge", x, y, w, h, c, a, BADGE_CAP, BADGE_CAP)
+    end
     heavy = hasBold()
     local f = font(h * BADGE_TEXT * sc)
     heavy = false
@@ -955,7 +1100,8 @@ return function(deps)
   -- start a frame: the page laid out on the window's safe area -> pw, ph (units), portrait
   function K.frame(g, vp, page, clock)
     G = g
-    nRect, nHitRec, fade, riseDepth, hold = 0, 0, 1, 0, 0
+    nRect, nHitRec, fade, riseDepth, hold, sHold = 0, 0, 1, 0, 0, 0
+    retroOn = retroTheme
     for i = #hits, 1, -1 do hits[i] = nil end
     local ww = tonumber(vp.width) or (tonumber(vp.gameX) or 0) * 2 + (tonumber(vp.gameWidth) or 240)
     local wh = tonumber(vp.height) or (tonumber(vp.gameY) or 0) * 2 + (tonumber(vp.gameHeight) or 160)
@@ -1039,7 +1185,8 @@ return function(deps)
   -- field's banner, in the game's own pixels)
   function K.place(g, x, y, scale, clock)
     G = g
-    nRect, nHitRec, fade = 0, 0, 1
+    nRect, nHitRec, fade, sHold = 0, 0, 1, 0
+    retroOn = retroTheme
     for i = #hits, 1, -1 do hits[i] = nil end
     sc, ox, oy = scale, x, y
     K.sc, K.ox, K.oy = sc, ox, oy
@@ -1196,7 +1343,7 @@ return function(deps)
       local tw = width(h[2], 5)
       if hx > hb[1] and hx + kw + 2 + tw > hb[1] + hb[3] then hx, hy = hb[1], hy + 10 end
       if hy + 8 <= hb[2] + hb[4] + 0.5 then
-        if themeN ~= 0 and hold == 0 then
+        if darkN and hold == 0 then
           -- (dark: a faint light cap, so it shows on any dark bar, OLED's black too)
           hold = hold + 1
           col(WHITE, 0.16)
@@ -1256,7 +1403,8 @@ return function(deps)
       return f
     end
     text(s, x, y, size, c, align, w, a)
-    return text(s, x + 0.55 / sc, y, size, c, align, w, a)
+    -- (retro: texts sit on whole pixels, so the second a whole one along)
+    return text(s, x + (retroOn and 1 or 0.55) / sc, y, size, c, align, w, a)
   end
   -- a one-pixel rule (a list's separator), across or down
   function K.hairline(x, y, w, c, a)
@@ -1283,6 +1431,10 @@ return function(deps)
   function K.card(b, rad)
     col(UI.card)
     box("fill", b, rad or 4)
+    if retroOn then
+      raw((hold > 0 and RP[3] or P).lineLo)
+      frameLine(b, 0, max(1, floor(sc * 0.25 + 0.5)))
+    end
   end
   -- a list row's highlight: the accent while its list has the focus, grey when it doesn't
   function K.selection(b, focused, rad, c)
@@ -1305,6 +1457,12 @@ return function(deps)
       col(UI.fill)
     end
     box("fill", b, rad)
+    if retroOn then
+      -- (retro: a hard edge -- a filled one's its own colour darker, a plain one's the frame line)
+      if style == "accent" or style == "danger" then G.setColor(0, 0, 0, 0.38 * fade)
+      else raw((hold > 0 and RP[3] or P).line, 0.7) end
+      frameLine(b, 0, max(1, floor(sc * 0.3 + 0.5)))
+    end
     if focused then K.focusRing(b, rad) end
     size = size or 4.6
     local fs = K.fit(label, size, b[3] - 3)
@@ -1318,6 +1476,10 @@ return function(deps)
     local rad = min(h / 2, 2.6)
     col(UI.fill)
     box("fill", tb, rad)
+    if retroOn then
+      raw((hold > 0 and RP[3] or P).line, 0.7)
+      frameLine(tb, 0, max(1, floor(sc * 0.3 + 0.5)))
+    end
     local sw = (w - 1) / n
     for i = 1, n do
       local sb = R(x + 0.5 + (i - 1) * sw, y + 0.5, sw, h - 1)
@@ -1341,12 +1503,78 @@ return function(deps)
   -- top edge at `sheen` (1) of itself, a bright edge at `edge` (0.8); nothing behind it is blurred, so it
   -- sits over soft things (K.backdrop)
   local SHEEN_TOP, SHEEN_FOOT = { 255, 255, 255, 0.55 }, { 255, 255, 255, 0 }
+  -- a retro panel in b: what a pane of glass is in the retro themes. Its fill by how solid the glass was -- none at
+  -- all (a gloss over something of its own colour): a bevel, light along the top and dark along the foot; faint
+  -- (under 0.4, what sits on a dark stage with white words): the same see-through wash, flat; then sunk, plain,
+  -- raised (0.88 up) -- and its frame, a dark line
+  -- outside and a light one inside (one line where a unit is under a pixel and a half). A dark tint keeps its
+  -- colour, solid, its frame from it. `kind` "sunk" | "raised" | "float" (raised, with the hard shadow) overrides.
+  local function retroPanel(b, a, tint, kind)
+    a = a or 0.5
+    local Pp = hold > 0 and RP[3] or P
+    local lw = lineW()
+    if a <= 0.02 and not kind then
+      local x0, y0 = floor(X(b[1]) + 0.5), floor(Y(b[2]) + 0.5)
+      local x1, y1 = floor(X(b[1] + b[3]) + 0.5), floor(Y(b[2] + b[4]) + 0.5)
+      G.setColor(1, 1, 1, 0.35 * fade)
+      G.rectangle("fill", x0, y0, x1 - x0, lw)
+      G.setColor(0, 0, 0, 0.3 * fade)
+      G.rectangle("fill", x0, y1 - lw, x1 - x0, lw)
+      return
+    end
+    if kind == "float" or P.paneShadow then K.shadow(b, 0, 1, 0.3) end
+    if a < 0.4 and not kind then
+      col(tint or WHITE, a)
+      box("fill", b)
+      G.setColor(1, 1, 1, 0.3 * fade)
+      frameLine(b, 0, max(1, floor(lw / 2)))
+      return
+    end
+    if tint == nil or (plain(tint) and tint[1] >= 250) then
+      local fill = Pp.panel
+      if kind == "sunk" or (not kind and a < 0.48) then fill = Pp.panelLo
+      elseif kind == "raised" or kind == "float" or a >= 0.88 then fill = Pp.panelHi end
+      raw(fill)
+      box("fill", b)
+      raw(Pp.line)
+      frameLine(b, 0, lw)
+      if sc >= 1.5 then
+        raw(Pp.lineHi)
+        frameLine(b, lw, lw)
+      end
+      return
+    end
+    -- (a tint: solid, the frame its own colour darker outside and lighter inside; a light one the palette's)
+    local f = tf(tint)
+    -- (a bright strong tint -- a type's yellow behind white words: a shade deeper, as the glass's shading made it)
+    if f[1] * 0.3 + f[2] * 0.59 + f[3] * 0.11 > 150
+        and math.max(f[1], f[2], f[3]) - math.min(f[1], f[2], f[3]) > 60 then
+      f = dark(f, 0.2)
+    end
+    G.setColor(f[1] / 255, f[2] / 255, f[3] / 255, fade)
+    box("fill", b)
+    local deep = f[1] * 0.3 + f[2] * 0.59 + f[3] * 0.11 < 120
+    raw(deep and dark(f, 0.55) or Pp.line)
+    frameLine(b, 0, lw)
+    if sc >= 1.5 then
+      raw(deep and light(f, 0.24) or Pp.lineHi)
+      frameLine(b, lw, lw)
+    end
+  end
+  -- K.panel(b, kind, tint) -> true: a retro panel drawn ("sunk" | "raised" | "float" | nil: plain); false outside
+  -- the retro style: the caller draws its glass
+  function K.panel(b, kind, tint)
+    if not retroOn then return false end
+    retroPanel(b, 0.6, tint, kind)
+    return true
+  end
   function K.glass(b, rad, a, tint, sheen, edge)
+    if retroOn then return retroPanel(b, a, tint) end
     K.shadow(b, rad, 1.2, 0.07)
     col(tint or WHITE, a or 0.5)
     box("fill", b, rad)
     -- (dark: the sheen a faint light from the top, the edge dimmer; as given, not darkened)
-    local dk = themeN ~= 0 and hold == 0
+    local dk = darkN and hold == 0
     hold = hold + 1
     grad(R(b[1], b[2], b[3], min(b[4], 16)), rad, SHEEN_TOP, SHEEN_FOOT, (sheen or 1) * (dk and 0.16 or 1))
     ring(b, rad, WHITE, (edge or 0.8) * (dk and 0.28 or 1), 0.35)
@@ -1356,15 +1584,77 @@ return function(deps)
   -- over b (the first colour, the second, a violet, a pink); colours 0..1, numbers only
   local blobMesh
   local function blob(cx, cy, rx, ry, r, g, bl, a)
-    if themeN ~= 0 and hold == 0 then a = a * (themeN == 2 and 0.3 or 0.42) end
+    if darkN and hold == 0 then a = a * (themeN == 2 and 0.3 or 0.42) end
     G.setColor(r, g, bl, a * fade)
     G.draw(blobMesh, X(cx), Y(cy), 0, rx * sc, ry * sc)
+  end
+  -- (retro: a flat muted wash of the first colour and diagonal stripes of the second over it, a unit a texel,
+  -- sliding slowly: one small repeating picture through one kept quad; flat where pictures can't be made)
+  local stripes, stripeQuad
+  local STRIPE = 16
+  local function stripesOf()
+    if stripes == nil then
+      stripes = false
+      local li = love and love.image
+      if li and li.newImageData and G.newImage and G.newQuad then
+        local ok, img = pcall(function()
+          local d = li.newImageData(STRIPE, STRIPE)
+          for j = 0, STRIPE - 1 do
+            for i = 0, STRIPE - 1 do
+              d:setPixel(i, j, 1, 1, 1, ((i + j) % 8) < 4 and 1 or 0)
+            end
+          end
+          local im = G.newImage(d)
+          im:setWrap("repeat", "repeat")
+          im:setFilter("nearest", "nearest")
+          return im
+        end)
+        local okQ, q = pcall(G.newQuad, 0, 0, STRIPE, STRIPE, STRIPE, STRIPE)
+        if ok and img and okQ and q then stripes, stripeQuad = img, q end
+      end
+    end
+    return stripes
+  end
+  local function stripeLayer(b, clock, r, g, bl, a)
+    local img = stripesOf()
+    if not img then return end
+    local s = max(1, floor(sc + 0.5))
+    local x0, y0 = floor(X(b[1]) + 0.5), floor(Y(b[2]) + 0.5)
+    local wq, hq = (floor(X(b[1] + b[3]) + 0.5) - x0) / s, (floor(Y(b[2] + b[4]) + 0.5) - y0) / s
+    local off = floor((clock or 0) * 5) % STRIPE
+    stripeQuad:setViewport(off, STRIPE - off, wq, hq)
+    G.setColor(r, g, bl, a * fade)
+    G.draw(img, stripeQuad, x0, y0, 0, s, s)
+  end
+  local function retroBackdrop(b, clock, r, g, bl, r2, g2, b2)
+    local dk = darkN and hold == 0
+    if dk then G.setColor(0.07 + r * 0.13, 0.08 + g * 0.13, 0.12 + bl * 0.14, fade)
+    else G.setColor(0.86 + (r - 0.86) * 0.42, 0.85 + (g - 0.85) * 0.42, 0.8 + (bl - 0.8) * 0.42, fade) end
+    box("fill", b)
+    local Pp = hold > 0 and RP[3] or P
+    if dk then stripeLayer(b, clock, 0.2 + r2 * 0.55, 0.2 + g2 * 0.55, 0.25 + b2 * 0.55, Pp.stripes)
+    else stripeLayer(b, clock, r2 * 0.75 + 0.2, g2 * 0.75 + 0.2, b2 * 0.75 + 0.2, Pp.stripes) end
+  end
+  -- K.stripes(b, clock, c, a) -> true: the retro stripes alone, in c at a, over a ground a screen filled itself
+  -- (R-Bay, Slots, a night stage); false outside the retro style
+  function K.stripes(b, clock, c, a)
+    if not retroOn then return false end
+    stripeLayer(b, clock, c[1] / 255, c[2] / 255, c[3] / 255, a or 0.12)
+    return true
+  end
+  -- K.pattern(b, clock, r, g, bl, r2, g2, b2) -> true: the retro backdrop drawn in b (no scissor set); false
+  -- outside the retro style (a screen with a backdrop of its own)
+  function K.pattern(b, clock, r, g, bl, r2, g2, b2)
+    if not retroOn then return false end
+    retroBackdrop(b, clock, r, g, bl, r2 or r, g2 or g, b2 or bl)
+    return true
   end
   function K.backdrop(b, clock, r, g, bl, r2, g2, b2)
     local x, y, w, h = b[1], b[2], b[3], b[4]
     K.scissor(b)
+    if retroOn then return retroBackdrop(b, clock, r, g, bl, r2, g2, b2) end
     -- (dark: a deep wash of the colour, OLED black; the lights dimmer over it)
-    local dk = themeN ~= 0 and hold == 0
+    local dk = darkN and hold == 0
     if themeN == 2 and dk then
       G.setColor(0, 0, 0, fade)
     elseif dk then
@@ -1400,18 +1690,24 @@ return function(deps)
     local rad = h / 2
     local tb = R(x, y, w, h)
     -- (dark: a dark track and a lighter thumb, as given)
-    local dk = themeN ~= 0 and hold == 0
-    hold = hold + 1
-    col(dk and BLACK or WHITE, dk and 0.45 or 0.32)
-    box("fill", tb, rad)
-    ring(tb, rad, WHITE, dk and 0.16 or 0.7, 0.3)
+    local dk = darkN and hold == 0
     local sw = (w - 1) / n
     local tx = x + 0.5 + (shown - 1) * sw
-    col(BLACK, dk and 0.25 or 0.1)
-    box("fill", R(tx, y + 0.9, sw, h - 1), rad - 0.5)
-    col(WHITE, dk and 0.24 or 1)
-    box("fill", R(tx, y + 0.5, sw, h - 1), rad - 0.5)
-    hold = hold - 1
+    if retroOn then
+      -- (retro: a sunk track, the thumb a raised tab)
+      retroPanel(tb, 0.6, nil, "sunk")
+      retroPanel(R(tx, y, sw + 1, h), 0.6, nil, "raised")
+    else
+      hold = hold + 1
+      col(dk and BLACK or WHITE, dk and 0.45 or 0.32)
+      box("fill", tb, rad)
+      ring(tb, rad, WHITE, dk and 0.16 or 0.7, 0.3)
+      col(BLACK, dk and 0.25 or 0.1)
+      box("fill", R(tx, y + 0.9, sw, h - 1), rad - 0.5)
+      col(WHITE, dk and 0.24 or 1)
+      box("fill", R(tx, y + 0.5, sw, h - 1), rad - 0.5)
+      hold = hold - 1
+    end
     for i = 1, n do
       local label = i == 1 and l1 or (i == 2 and l2 or (i == 3 and l3 or (i == 4 and l4 or l5)))
       local sb = R(x + 0.5 + (i - 1) * sw, y + 0.5, sw, h - 1)
@@ -1434,6 +1730,7 @@ return function(deps)
   function K.sheet(b, rad)
     K.auditLayer()
     rad = rad or 6
+    if retroOn then return retroPanel(b, 1, nil, "float") end
     K.shadow(b, rad, 1.6, 0.3)
     col(UI.card)
     box("fill", b, rad)

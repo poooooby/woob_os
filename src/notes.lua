@@ -243,7 +243,9 @@ return function(deps)
     local oy = h * (e - 1)
     geo.oy = oy
     -- the glass: the screen frosted under it, darkened a little, a fine edge at its foot
-    local frosted = deps.frost and deps.frost.draw(G, K.X(x), K.Y(sb[2]), w * K.sc, h * e * K.sc, rad * K.sc)
+    -- (retro: nothing frosted, a plain dark panel)
+    local frosted = deps.frost and not K.retro()
+      and deps.frost.draw(G, K.X(x), K.Y(sb[2]), w * K.sc, h * e * K.sc, rad * K.sc)
     K.col(TINT, frosted and 0.42 or 0.9)
     K.box("fill", K.R(x, sb[2], w, h * e), rad)
     K.col(WHITE, 0.14)

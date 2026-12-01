@@ -129,8 +129,11 @@ return function(deps)
 
   -- ------- the face in use
   local current = DEFAULT
+  -- (Tf.force(id | nil): that face whatever the setting, nothing saved -- the showcase's SHOWCASE_FACE)
+  local forced = nil
+  function Tf.force(id) forced = id end
   local function wanted()
-    local id = deps.setting and deps.setting("typeface", DEFAULT) or DEFAULT
+    local id = forced or (deps.setting and deps.setting("typeface", DEFAULT)) or DEFAULT
     if not byId[id] then return DEFAULT end
     if id ~= DEFAULT and not Tf.covers(id) then return DEFAULT end
     return id
@@ -142,6 +145,35 @@ return function(deps)
     return true
   end
   function Tf.id() return current end
+  -- the theme's say: the Retro themes come in a pixel face. Tf.themeChanged(retro), whenever the theme is applied,
+  -- -> true when the face in use changed. Nothing on the first call (the game loading) or while a face is forced.
+  -- Into a retro theme with Inter chosen: Pixelify Sans (DotGothic16 where the language lacks it) is saved, and
+  -- kept as `typefaceAuto`; out of one: Inter again only if the face is still the one this set (a pixel face the
+  -- player chose stays).
+  local lastRetro = nil
+  function Tf.themeChanged(retro)
+    retro = retro and true or false
+    if lastRetro == nil or forced or not (deps.save and deps.setting) then
+      lastRetro = retro
+      return false
+    end
+    if retro == lastRetro then return false end
+    lastRetro = retro
+    local cur = deps.setting("typeface", DEFAULT)
+    if retro then
+      if cur ~= DEFAULT then return false end
+      local id = Tf.covers("pixelify") and "pixelify" or (Tf.covers("dotgothic") and "dotgothic") or nil
+      if not id then return false end
+      deps.save("typeface", id)
+      deps.save("typefaceAuto", id)
+    else
+      local auto = deps.setting("typefaceAuto", "")
+      if auto == "" then return false end
+      if cur == auto then deps.save("typeface", DEFAULT) end
+      deps.save("typefaceAuto", "")
+    end
+    return Tf.refresh()
+  end
   function Tf.fontFile(bold) return fileOf(byId[current], bold) end
   function Tf.metrics()
     local f = byId[current]

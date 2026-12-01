@@ -113,6 +113,8 @@ return {
     ["settings.themeLight"] = "ライト",
     ["settings.themeDark"] = "ダーク",
     ["settings.themeOled"] = "OLED",
+    ["settings.themeRetro"] = "レトロ",
+    ["settings.themeRetroDark"] = "レトロ ダーク",
     ["settings.textSize"] = "もじの おおきさ",
     ["settings.textNormal"] = "ふつう",
     ["settings.textLarge"] = "おおきい",

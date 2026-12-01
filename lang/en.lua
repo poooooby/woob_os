@@ -124,6 +124,8 @@ return {
     ["settings.themeLight"] = "Light",
     ["settings.themeDark"] = "Dark",
     ["settings.themeOled"] = "OLED",
+    ["settings.themeRetro"] = "Retro",
+    ["settings.themeRetroDark"] = "Retro Dark",
     ["settings.textSize"] = "Text Size",
     ["settings.textNormal"] = "Normal",
     ["settings.textLarge"] = "Large",

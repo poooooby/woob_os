@@ -79,6 +79,12 @@ Everything on the WoobOS desktop, and on WoobPad. Some apps are only on some gam
 switches for WoobPad, the 3D map, Overworld GPS, the PokéNav apps and daily swarms. Some of these are
 mod options too: see [every option](options.md).
 
+The themes are Light, Dark and OLED, all in glass, and Retro and Retro Dark: every screen after the GBA games'
+own menus, with flat panels, hard frames and striped backgrounds. In them the PC is a retro-futuristic console
+with accent stripes, vents and status lights, WoobPad has a matching body, and items cross the pad by lift: up
+through a hatch in the deck, or down it. Choosing a Retro theme switches the typeface to Pixelify Sans (DotGothic16 in Japanese) if
+it's still Inter, and leaving it switches back; a typeface you picked yourself is kept.
+
 The typefaces are Inter, Pixelify Sans and DotGothic16 (pixel fonts), and Nunito, Rubik and Lexend. The list shows
 only the ones that can write your language: in Japanese, that's Inter and DotGothic16. A typeface changes WoobOS's own
 screens, not the game's text.

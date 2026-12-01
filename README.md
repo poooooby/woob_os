@@ -137,7 +137,8 @@ If you'd rather keep the game's own version of something, you can switch it back
 desktop itself, WoobPad, the Pokégear, the shops, the Pokémon Center and the modern menus, which have a
 switch each for the Pokédex, the Bag, the Pokémon menu, the summary, OPTIONS, MODS, evolution, catching and naming, the
 trainer card and the battle menus.
-The options also hold the theme (Light, Dark or OLED), the text size, a 24-hour clock, Overworld GPS, and,
+The options also hold the theme (Light, Dark or OLED in glass, or Retro and Retro Dark after the GBA games' own
+menus), the text size, a 24-hour clock, Overworld GPS, and,
 with Kanto Gear, a battle's menus on its screen.
 Find them under OPTIONS > WOOBOS in the game, or MODS > WoobOS. [Every option](docs/options.md)
 

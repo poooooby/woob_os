@@ -975,6 +975,8 @@ return function(ctx, env, opts)
   local CENTER_C, MART_C, GYM_C = { 255, 92, 80 }, { 80, 150, 255 }, { 170, 196, 186 }
 
   local function glass(b, rad, a, tint)
+    -- (retro: a solid panel in its tint, framed; nothing frosted)
+    if K.panel(b, nil, tint or TINT) then return end
     K.shadow(b, rad, 1.4, 0.3)
     local G = K.graphics()
     local frosted = st.three and Rd.frost(G, K.X(b[1]), K.Y(b[2]), b[3] * K.sc, b[4] * K.sc, rad * K.sc)

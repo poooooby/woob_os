@@ -5,6 +5,22 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Added
+- **Retro and Retro Dark themes:** two more choices under Theme (the mod option, or Settings > Display >
+  Appearance). Every WoobOS screen after the GBA games' own menus: flat cream panels, navy in Retro Dark, with
+  hard two-tone frames, square corners, hard shadows under menus and sheets, and slowly sliding diagonal stripes
+  behind them in the Pokémon's type colours. Nothing is frosted or blurred. The Pokémon Center keeps its own
+  look.
+- **A retro-futuristic PC in them:** the monitor is a chamfered console with two accent stripes, vents, status
+  lights and a square power key, cream in Retro and gunmetal in Retro Dark, on a deck in front of a dark gridded
+  wall; WoobPad has a matching body. Light, Dark and OLED keep the aluminium monitor.
+- **An item lift:** in the Retro themes items don't materialise on the pad. A hatch in the deck, framed in
+  hazard stripes, has a lift: an item you withdraw or buy comes up on its plate, one you deposit or sell is set
+  down and taken below, and Boxes' Poké Ball rides it up and down.
+- **A pixel typeface with them:** choosing a Retro theme switches the typeface from Inter to Pixelify Sans
+  (DotGothic16 in Japanese); going back to Light, Dark or OLED switches it back. A typeface you chose yourself
+  is left alone, and the Typeface row still changes it.
+
 ## [0.29.0] - 2026-11-30
 
 ### Added

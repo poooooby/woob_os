@@ -117,6 +117,7 @@ return function(mod, loadSibling, optionsRow)
   Tf = type(Tf) == "function" and Tf({
     path = function(rel) return mod.assets:path(rel) end,
     setting = function(key, default) if Settings then return Settings.get(key, default) end return default end,
+    save = function(key, v) if Settings then Settings.set(key, v) end end,
     code = function() return T and T.code() or "en" end,
     raw = function(code) return T and T.raw(code) end,
     log = warn,
@@ -189,7 +190,11 @@ return function(mod, loadSibling, optionsRow)
     setSetting = function(key, v)
       if Settings then Settings.set(key, v) end
       if key == "textSize" then Kit.setTextScale((tonumber(v) or 100) / 100) end
-      if key == "theme" then Kit.setTheme(v) end
+      if key == "theme" then
+        Kit.setTheme(v)
+        -- (a Retro theme brings its pixel face, once; leaving it gives Inter back)
+        if Tf and Tf.themeChanged((Kit.THEMES[Kit.themeName()] or 0) >= 3) then Kit.resetFaces() end
+      end
       if key == "typeface" and Tf and Tf.refresh() then Kit.resetFaces() end
     end,
   }
@@ -871,6 +876,7 @@ return function(mod, loadSibling, optionsRow)
     Kit.setTextScale(pct / 100)
     -- (the theme, the same way: Light, Dark or OLED)
     Kit.setTheme(Settings and Settings.theme(option("theme", "light")) or option("theme", "light"))
+    if Tf and Tf.themeChanged((Kit.THEMES[Kit.themeName()] or 0) >= 3) then Kit.resetFaces() end
     -- (the Overworld GPS switch: the mod option or Settings > Map, whichever changed last)
     if Settings then Settings.fieldGps(option("fieldGps", false)) end
     if Tf and Tf.refresh() then Kit.resetFaces() end

@@ -184,6 +184,7 @@ return function(ctx, env)
     local e = min(1, age / COUNT_UP)
     e = 1 - (1 - e) * (1 - e) * (1 - e)
     K.grad(body, 0, C.stageTop, C.stageFoot)
+    K.stripes(body, clock, C.lime, 0.07)
     K.glow(x + w * 0.2, y + h * 0.35, w * 0.5, h * 0.8, C.lime, 0.08)
     local seen, caught = floor(r.seen * e + 0.5), floor(r.caught * e + 0.5)
     if portrait then

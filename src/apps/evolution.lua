@@ -495,6 +495,7 @@ return function(ctx, env)
     -- the night: dark, a light in the new one's colours rising behind it, the far lights drifting up
     local b = K.R(x, y, w, h)
     K.grad(b, 0, C.night, C.nightFoot)
+    K.stripes(b, clock, n1, 0.06 + 0.1 * lit)
     K.glow(cx, cy, w * 0.75, h * 0.7, n1, 0.18 + 0.35 * lit)
     K.glow(cx, cy + rad * 0.3, w * 0.5, h * 0.45, n2, 0.12 + 0.25 * lit)
     for i = 1, NL do

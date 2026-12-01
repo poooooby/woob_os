@@ -162,6 +162,8 @@ return function(ctx, env)
 
   -- the holographic sweep: a soft slanted band of turning colour crossing the card every 5 s
   local function sweep(x, y, w, h, clock, strength)
+    -- (retro: a flat card, no shine crossing it)
+    if K.retro() then return end
     local cyc = (clock * 0.2) % 1
     local u = -0.4 + cyc * 1.8
     local slant = h * 0.5
@@ -277,7 +279,8 @@ return function(ctx, env)
     G.circle("line", K.X(hx), K.Y(hy), hr * 0.56 * K.sc, 20)
     G.line(K.X(hx - hr * 0.56), K.Y(hy), K.X(hx + hr * 0.56), K.Y(hy))
     G.circle("fill", K.X(hx), K.Y(hy), hr * 0.17 * K.sc, 12)
-    K.ring(K.R(hx - hr, hy - hr, hr * 2, hr * 2), hr, C.white, 0.7, 0.35)
+    -- (retro: the sticker stays round, without the ring a square would make)
+    if not K.retro() then K.ring(K.R(hx - hr, hy - hr, hr * 2, hr * 2), hr, C.white, 0.7, 0.35) end
   end
 
   -- the trainer in a glass frame under a spotlight, the stars under it
@@ -567,6 +570,7 @@ return function(ctx, env)
   local function night(b, clock)
     local x, y, w, h = b[1], b[2], b[3], b[4]
     K.grad(b, 0, K.mix(C.night, tier.foot, 0.25), C.nightFoot)
+    K.stripes(b, clock, tier.glow, 0.1)
     K.glow(x + w * 0.5, y + h * 0.48, w * 0.62, h * 0.66, tier.glow, 0.24)
     K.glow(x + w * (0.2 + 0.05 * sin(clock * 0.3)), y + h * 0.85, w * 0.4, h * 0.5, tier.glow2, 0.16)
     K.glow(x + w * (0.82 + 0.04 * cos(clock * 0.23)), y + h * 0.15, w * 0.32, h * 0.4, tier.glow2, 0.1)

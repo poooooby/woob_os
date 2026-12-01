@@ -83,13 +83,16 @@ return function(deps)
     local px1, py1 = hx + ux * z * 0.62, hy + uy * z * 0.62
     local bx, by = hx - ux * z * 0.38, hy - uy * z * 0.38
     local wx, wy = -uy * z * 0.5, ux * z * 0.5
-    K.col(SHADOW, 0.28 * a)
-    G.circle("fill", X(hx), Y(hy + 0.8 * sc), 5.6 * sc)
-    K.col(GLASS, 0.55 * a)
-    G.circle("fill", X(hx), Y(hy), 5.4 * sc)
-    K.col(INK, 0.5 * a)
-    G.setLineWidth(max(1, 0.45 * sc))
-    G.circle("line", X(hx), Y(hy), 5.4 * sc)
+    -- (retro: the arrow alone, in its dark outline -- no glass disc)
+    if not (K.retro and K.retro()) then
+      K.col(SHADOW, 0.28 * a)
+      G.circle("fill", X(hx), Y(hy + 0.8 * sc), 5.6 * sc)
+      K.col(GLASS, 0.55 * a)
+      G.circle("fill", X(hx), Y(hy), 5.4 * sc)
+      K.col(INK, 0.5 * a)
+      G.setLineWidth(max(1, 0.45 * sc))
+      G.circle("line", X(hx), Y(hy), 5.4 * sc)
+    end
     K.col(ACCENT, a)
     local nx, ny = hx - ux * 0.6 * sc, hy - uy * 0.6 * sc
     G.polygon("fill", X(px1), Y(py1), X(bx + wx), Y(by + wy), X(nx), Y(ny))

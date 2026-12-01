@@ -48,10 +48,16 @@ return function(K, env, T, A, sumView)
     -- (large: a shadow, the accent disc, a white edge, its number bold)
     local r = 5.4
     local cx, cy = K.X(x + r), K.Y(y + r)
-    K.col(C.black, 0.2)
-    G.circle("fill", cx, cy + 0.8 * K.sc, (r + 0.4) * K.sc)
-    K.col(C.accent)
-    G.circle("fill", cx, cy, r * K.sc)
+    if K.retro() then
+      -- (retro: a square tile, as its ring is)
+      K.col(C.accent)
+      K.box("fill", K.R(x, y, r * 2, r * 2))
+    else
+      K.col(C.black, 0.2)
+      G.circle("fill", cx, cy + 0.8 * K.sc, (r + 0.4) * K.sc)
+      K.col(C.accent)
+      G.circle("fill", cx, cy, r * K.sc)
+    end
     K.ring(K.R(x, y, r * 2, r * 2), r, C.white, 1, 1)
     local fs = 7
     K.bold(numT(card.orderN), x, y + r - fs * 0.6, fs, C.white, "center", r * 2)
@@ -94,10 +100,15 @@ return function(K, env, T, A, sumView)
   local GOLD, GOLD_D = { 250, 190, 40 }, { 205, 135, 20 }
   local function leadBadge(x, y, r)
     local cx, cy = K.X(x + r), K.Y(y + r)
-    K.col(C.black, 0.2)
-    G.circle("fill", cx, cy + 0.7 * K.sc, (r + 0.4) * K.sc)
-    K.col(GOLD)
-    G.circle("fill", cx, cy, r * K.sc)
+    if K.retro() then
+      K.col(GOLD)
+      K.box("fill", K.R(x, y, r * 2, r * 2))
+    else
+      K.col(C.black, 0.2)
+      G.circle("fill", cx, cy + 0.7 * K.sc, (r + 0.4) * K.sc)
+      K.col(GOLD)
+      G.circle("fill", cx, cy, r * K.sc)
+    end
     K.ring(K.R(x, y, r * 2, r * 2), r, C.white, 1, max(0.6, r * 0.16))
     -- (the crown: three points on a band, a jewel on each)
     local w, h = r * 1.15, r * 0.82
@@ -155,7 +166,8 @@ return function(K, env, T, A, sumView)
     k = k < 0 and 0 or (k > 1 and 1 or k)
     if k > 0 then
       K.col(c, a)
-      K.box("fill", K.R(x, y, max(h, w * k), h), h / 2)
+      -- (a round-ended bar is never shorter than its ends; a square one is as long as it is)
+      K.box("fill", K.R(x, y, K.retro() and w * k or max(h, w * k), h), h / 2)
     end
   end
   local function hpColour(k) return k > 0.5 and C.hpGood or (k > 0.2 and C.hpMid or C.hpLow) end
@@ -314,6 +326,16 @@ return function(K, env, T, A, sumView)
   -- a card's pane: the glass, its type's colour when it's the one chosen, a fainted one's red
   local function pane(b, rad, card, sel, mark)
     local t = card and not card.egg and card.t1 and TYPE[card.t1] or nil
+    if K.retro() then
+      -- (retro: a framed panel -- the chosen one's solid in its type's colour)
+      if sel then K.glass(b, rad, 0.72, t or C.slate) else K.glass(b, rad, 0.5) end
+      if card and card.statusId == 7 then
+        K.col(C.faint, 0.16)
+        K.box("fill", b, rad)
+      end
+      if mark then K.ring(b, rad, mark, 0.95, 0.9) end
+      return
+    end
     K.shadow(b, rad, sel and 1.8 or 1.1, sel and 0.12 or 0.07)
     if sel then
       if t then K.col(t, 0.72) else K.col(C.slate, 0.7) end

@@ -192,7 +192,7 @@ return function(K, env, T, st, A, TABS)
     local fw = w * clamp01(k)
     if fw > 0.2 then
       K.col(c, a)
-      K.box("fill", K.R(x, y, max(h, fw), h), h / 2)
+      K.box("fill", K.R(x, y, K.retro() and fw or max(h, fw), h), h / 2)
     end
   end
   -- a heart, s units wide, at x, y (the contest's appeal and jam)

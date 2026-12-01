@@ -334,6 +334,14 @@ return function(ctx, env)
     K.col(on and C.green or C.track)
     K.box("fill", K.R(x, y, w, h), h / 2)
     local kx = x + h / 2 + (w - h) * k
+    if K.retro() then
+      -- (retro: a square knob in its square track)
+      local kb = K.R(kx - h / 2 + 0.8, y + 0.8, h - 1.6, h - 1.6)
+      K.col(C.white)
+      K.box("fill", kb)
+      K.ring(kb, 0, C.black, 0.45, 0.3)
+      return
+    end
     K.col(C.black, 0.12)
     G.circle("fill", K.X(kx), K.Y(y + h / 2 + 0.3), (h / 2 - 0.6) * K.sc)
     K.col(C.white)

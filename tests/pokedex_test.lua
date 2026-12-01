@@ -343,6 +343,14 @@ if okO and W then
   local okDk = pcall(drawWin, W, false)
   local kbD = garbageOf(120, function() drawWin(W, false) end)
   T.check(okDk and kbD < 0.5, string.format("Dark: draws, next to no garbage (%.3f KB/frame)", kbD))
+  -- (the Retro themes: their panels, frames and flat fills make nothing per frame either)
+  for _, th in ipairs({ "retro", "retroDark" }) do
+    Kt.setTheme(th)
+    pcall(drawWin, W, false)
+    local okRt = pcall(drawWin, W, false)
+    local kbR = garbageOf(120, function() drawWin(W, false) end)
+    T.check(okRt and Kt.retro() and kbR < 0.5, string.format("%s: draws, next to no garbage (%.3f KB/frame)", th, kbR))
+  end
   Kt.setTheme("light")
   W.tap(W.A.TAB + 3)
   W.scroll(-40, 200)

@@ -10,7 +10,8 @@
 --
 -- SHOWCASE_AUTO=<dir> walks every scene by itself through the same keys, a screenshot of each in <dir>
 -- and a log (driver.log), then quits. SHOWCASE_BARE=1: no caption over the screenshots.
--- SHOWCASE_THEME=dark | oled: every scene in that theme (the kit's alone; Settings untouched).
+-- SHOWCASE_THEME=dark | oled | retro | retroDark: every scene in that theme (the kit's alone; Settings untouched).
+-- SHOWCASE_FACE=<typeface id> (pixelify, dotgothic, ...): every scene in that typeface (nothing saved either).
 -- SHOWCASE_TEXT=<percent> (with SHOWCASE_AUTO): each scene's text audited at 100% and at that size (the kit's
 -- K.audit), what's new at that size logged ("TEXT" lines: texts running over each other or out of their
 -- clip), the screenshot taken at it; Settings' text size put back after.
@@ -54,6 +55,13 @@ local function body(game, log, auto)
     T.kit.setTheme(theme)
     T.kit.setTheme = function() end
     log("theme", theme)
+  end
+  -- (a face forced with a theme too: its own or the one in use, so a Retro theme's own choice saves nothing)
+  local face = os.getenv("SHOWCASE_FACE") or (theme and T.typefaces and T.typefaces.id())
+  if face and T.typefaces and T.typefaces.force then
+    T.typefaces.force(face)
+    if T.typefaces.refresh() and T.kit.resetFaces then T.kit.resetFaces() end
+    log("typeface", T.typefaces.id())
   end
   local gid = Sh.gameId()
   local frlg = gid == "firered" or gid == "leafgreen"

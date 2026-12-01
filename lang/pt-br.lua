@@ -112,6 +112,8 @@ return {
     ["settings.themeLight"] = "Claro",
     ["settings.themeDark"] = "Escuro",
     ["settings.themeOled"] = "OLED",
+    ["settings.themeRetro"] = "Retrô",
+    ["settings.themeRetroDark"] = "Retrô escuro",
     ["settings.textSize"] = "Tamanho do texto",
     ["settings.textNormal"] = "Normal",
     ["settings.textLarge"] = "Grande",
