@@ -5,6 +5,8 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-11-30
+
 ### Added
 - **Retro and Retro Dark themes:** two more choices under Theme (the mod option, or Settings > Display >
   Appearance). Every WoobOS screen after the GBA games' own menus: flat cream panels, navy in Retro Dark, with
