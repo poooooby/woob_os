@@ -5,6 +5,8 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [0.30.1] - 2026-12-02
+
 ### Fixed
 - **WoobleDex's natures and abilities on the Game Boy games:** with WoobleDex on, the summary in the Pokémon
   menu and Boxes on Red, Blue, Yellow, Gold, Silver and Crystal shows each Pokémon's nature (with the stats it
