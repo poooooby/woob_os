@@ -5,6 +5,12 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Fixed
+- **WoobleDex's natures and abilities on the Game Boy games:** with WoobleDex on, the summary in the Pokémon
+  menu and Boxes on Red, Blue, Yellow, Gold, Silver and Crystal shows each Pokémon's nature (with the stats it
+  raises and lowers, marked on the Stats tab) and ability, as the game's own summary does with it. On Red,
+  Blue and Yellow it also shows WoobleDex's gender, held item, and Special as Sp. Atk beside its Sp. Def.
+
 ## [0.30.0] - 2026-11-30
 
 ### Added

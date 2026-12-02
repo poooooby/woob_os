@@ -1564,6 +1564,16 @@ category chip alone (the summary leaves out the hearts and words when `appeal` i
 words aren't exported (a local table); a `contestMove(id) -> { cat, appeal, jam, text }` export (Gen 3's points, tens
 a heart, as its own table) is read when it's there. `Bx.contestSource(exports)` is gb_test's seam.
 
+WoobleDex gives the Game Boy games natures (from the DVs), abilities, and on Red gender, a held item and a Sp. Def, and
+draws them on the game's own summary (its `src/gen12/summary.lua`). Ours reads them from the same place its page does:
+`exports._mech.core` (its move mechanics' core: `traits.nature / mods / gender / spDef`, `abilityForMon(record, dvs)`,
+`abilityName`, `facts.genderRates`; Red's item in `mon.extra.national_dex_gen3.item`), `src/gb/boxes.lua` `dexCore` /
+`dexTraits`, looked for until found (it's built while WoobleDex loads). The nature is an Info row with what it raises and
+lowers and the stat rows' marks; the ability the Info card's line (no description: its Game Boy data has none); on Red
+with WoobleDex the stats are `ROWS1X` (Special as Sp. Atk, its Sp. Def beside it). `_mech` is WoobleDex's internal
+table (the owner's repo): a public export would be steadier. `Bx.traitSource(core | false | nil)` is gb_test's seam;
+driver scratchpad `gbsum_driver.lua` (`mods_run.sh red <tag> gbsum_driver.lua woob_os national_dex_gen3`).
+
 A move to forget: Gen 1's `MoveLearnMenu` is the game's own (its questions, words, finish) with `askForget` replaced on
 the instance -- our summary's forget page in the window that's up (`W.forgetFor`, a `woobOsAbove` stand-in pushed over
 it meanwhile), else its own full-screen summary; Gen 2's field list (`Gen2MoveDeleter` layout "forget", the move from a

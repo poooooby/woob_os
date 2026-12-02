@@ -376,6 +376,48 @@ do
   T.check(Bx.moveRecord("TACKLE", Ti, 1, 35, 35).contest == nil, "without it: no contest side")
   Bx.contestSource(nil)
 end
+-- (WoobleDex's nature, ability, Red's gender / held item / Sp. Def on the summary, from its move mechanics' core)
+do
+  local Ti = X._test.i18n
+  local function rowOf(sum, label)
+    for _, r in ipairs(sum.info) do if r.label == label then return r.value end end
+  end
+  local plain = newMon("PIDGEY", 7)
+  Bx.traitSource(false)
+  local s0 = Bx.summary(save, plain, Ti)
+  T.check(rowOf(s0, Ti("sum.nature")) == nil and (s0.abilityName or "") == "" and #s0.rows == (GEN == 2 and 6 or 5),
+          "without WoobleDex: no nature, no ability, the game's own stats")
+  Bx.traitSource({
+    traits = {
+      nature = function() return "ADAMANT" end,
+      mods = function() return { attack = 1.1, spAtk = 0.9 } end,
+      gender = function() return "F" end,
+      spDef = function() return 42 end,
+    },
+    abilityForMon = function(rec) return rec and "KEENEYE" or nil end,
+    abilityName = function() return "KEEN EYE" end,
+    facts = { genderRates = setmetatable({}, { __index = function() return 4 end }) },
+  })
+  local mon = newMon("PIDGEY", 8)
+  if GEN == 1 then mon.extra = { national_dex_gen3 = { item = "POTION" } } end
+  local s1 = Bx.summary(save, mon, Ti)
+  local nat = rowOf(s1, Ti("sum.nature")) or ""
+  T.check(nat:find("Adamant", 1, true) and nat:find(Ti("dex.stat.atk"), 1, true) and nat:find(Ti("dex.stat.spa"), 1, true),
+          "WoobleDex's nature, with what it raises and lowers (" .. nat .. ")")
+  T.eq(s1.abilityName, "Keen Eye", "WoobleDex's ability")
+  local up, down
+  for _, r in ipairs(s1.rows) do
+    if r.nature == 1 then up = r.key elseif r.nature == -1 then down = r.key end
+  end
+  T.check(up == "dex.stat.atk" and down == "dex.stat.spa", "the stat rows marked by the nature")
+  if GEN == 1 then
+    T.check(#s1.rows == 6 and s1.rows[4].key == "dex.stat.spa" and s1.rows[5].key == "dex.stat.spd"
+            and s1.rows[5].value == 42, "Red: Special as Sp. Atk, WoobleDex's Sp. Def beside it")
+    T.check(s1.itemId == "POTION" and rowOf(s1, Ti("sum.item")) == s1.itemName, "Red: WoobleDex's held item")
+    T.eq(Bx.info(mon, Ti).gender, "F", "Red: WoobleDex's gender")
+  end
+  Bx.traitSource(nil)
+end
 -- (the party's last Pokémon that can battle stays)
 local held, why = Bx.take(save, { Bx.addr("party", 1), Bx.addr("party", 2) })
 T.check(not held and why == "last_usable", "the last one that can battle stays in the party")
