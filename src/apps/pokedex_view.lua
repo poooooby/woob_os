@@ -536,6 +536,8 @@ return function(K, env, T, st, A, KINDS)
     G.intersectScissor(K.X(x), K.Y(y), w * K.sc, h * K.sc)
     ballMarkBig(x + w - h * 0.3, y + h * 0.62, h * 0.6, clock * 0.18, 0.13)
     K.scissor(pageArea)
+    -- (the glass themes: two slanted bands of light behind the picture, sliding in with each Pokémon)
+    K.slash(b, 0.17, 0.07, outCubic((clock - mv.pageAt) / 0.4))
     -- (its picture popping up on its shadow, with a light behind it)
     local t = clock - mv.pageAt
     local pop = 0.8 + 0.2 * outBack(t / 0.42)

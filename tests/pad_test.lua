@@ -72,7 +72,7 @@ local function draw(n, step)
 end
 local function garbageOf(n, setup, fn)
   local best = math.huge
-  for _ = 1, 2 do
+  for _ = 1, 4 do
     if setup then setup() end
     collectgarbage("collect")
     collectgarbage("stop")

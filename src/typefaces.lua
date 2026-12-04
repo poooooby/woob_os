@@ -1,4 +1,5 @@
--- WoobOS's typefaces (Settings > Display > Typeface): Inter, the default, and the others in assets/fonts (made by
+-- WoobOS's typefaces (Settings > Display > Typeface): Rubik while none was chosen, Inter (every language behind it:
+-- what a face gives way to in a language it can't write) and the others in assets/fonts (made by
 -- tools/build_fonts.py; each SIL Open Font License 1.1, credited in the README). A typeface other than Inter is
 -- offered only while it has every letter the chosen language's words use (`covers`); a saved one that doesn't is Inter
 -- until a language it has is chosen again. Inter is always offered (the engine's Plain Pixel fills in its kana, as
@@ -33,7 +34,11 @@ return function(deps)
   local byId, names = {}, {}
   for _, f in ipairs(FACES) do byId[f.id], names[f.id] = f, f.short or f.name end
   Tf.byId, Tf.names = byId, names
-  local DEFAULT = "inter"
+  -- (BASE: Inter, the face with every language behind it, the one a face lacking the language's letters gives way
+  -- to; DEFAULT: the face in use while none was chosen -- Rubik, rounder, nearer the newer games' own)
+  local BASE = "inter"
+  local DEFAULT = "rubik"
+  Tf.DEFAULT = DEFAULT
   local PLAIN = "assets/fonts/plainpixel/PlainPixel-Regular.ttf"
 
   local function log(...) if deps.log then pcall(deps.log, ...) end end
@@ -100,7 +105,7 @@ return function(deps)
   function Tf.coverWith(fn) coverFn = fn end
   local covered = {}
   function Tf.covers(id, code)
-    if id == DEFAULT then return true end
+    if id == BASE then return true end
     local face = byId[id]
     if not face then return false end
     code = code or (deps.code and deps.code()) or "en"
@@ -128,14 +133,14 @@ return function(deps)
   function Tf.forget() covered, choicesOf, lettersOf = {}, {}, {} end
 
   -- ------- the face in use
-  local current = DEFAULT
+  local current = BASE
   -- (Tf.force(id | nil): that face whatever the setting, nothing saved -- the showcase's SHOWCASE_FACE)
   local forced = nil
   function Tf.force(id) forced = id end
   local function wanted()
     local id = forced or (deps.setting and deps.setting("typeface", DEFAULT)) or DEFAULT
-    if not byId[id] then return DEFAULT end
-    if id ~= DEFAULT and not Tf.covers(id) then return DEFAULT end
+    if not byId[id] then id = DEFAULT end
+    if id ~= BASE and not Tf.covers(id) then return BASE end
     return id
   end
   function Tf.refresh()
@@ -147,9 +152,9 @@ return function(deps)
   function Tf.id() return current end
   -- the theme's say: the Retro themes come in a pixel face. Tf.themeChanged(retro), whenever the theme is applied,
   -- -> true when the face in use changed. Nothing on the first call (the game loading) or while a face is forced.
-  -- Into a retro theme with Inter chosen: Pixelify Sans (DotGothic16 where the language lacks it) is saved, and
-  -- kept as `typefaceAuto`; out of one: Inter again only if the face is still the one this set (a pixel face the
-  -- player chose stays).
+  -- Into a retro theme with Rubik (none chosen) or Inter: Pixelify Sans (DotGothic16 where the language lacks it)
+  -- is saved, kept as `typefaceAuto`, the face it replaced as `typefaceBack`; out of one: that face again only if
+  -- the face is still the one this set (a pixel face the player chose stays).
   local lastRetro = nil
   function Tf.themeChanged(retro)
     retro = retro and true or false
@@ -161,15 +166,19 @@ return function(deps)
     lastRetro = retro
     local cur = deps.setting("typeface", DEFAULT)
     if retro then
-      if cur ~= DEFAULT then return false end
+      if cur ~= DEFAULT and cur ~= BASE then return false end
       local id = Tf.covers("pixelify") and "pixelify" or (Tf.covers("dotgothic") and "dotgothic") or nil
       if not id then return false end
       deps.save("typeface", id)
       deps.save("typefaceAuto", id)
+      deps.save("typefaceBack", cur)
     else
       local auto = deps.setting("typefaceAuto", "")
       if auto == "" then return false end
-      if cur == auto then deps.save("typeface", DEFAULT) end
+      if cur == auto then
+        local back = deps.setting("typefaceBack", DEFAULT)
+        deps.save("typeface", byId[back] and back or DEFAULT)
+      end
       deps.save("typefaceAuto", "")
     end
     return Tf.refresh()
@@ -202,7 +211,7 @@ return function(deps)
     if not (font and font.setFallbacks and love and love.graphics) then return end
     local size = math.max(6, math.floor(px + 0.5))
     local plain = fontAt(PLAIN, size, exact)
-    local inter = current ~= DEFAULT and fontAt(fileOf(byId[DEFAULT], bold and true or false), size, exact) or nil
+    local inter = current ~= BASE and fontAt(fileOf(byId[BASE], bold and true or false), size, exact) or nil
     if inter and plain then pcall(font.setFallbacks, font, inter, plain)
     elseif inter or plain then pcall(font.setFallbacks, font, inter or plain) end
   end

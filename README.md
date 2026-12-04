@@ -122,6 +122,23 @@ the apps you don't use, and pull down from the top for your notifications.
   </tr>
 </table>
 
+The Retro and Retro Dark themes dress the same screens after the GBA games' own menus, on a console to match:
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/retro-desktop.png" alt="The desktop in Retro"><br><sub>The desktop in Retro</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/retro-pokedex.png" alt="The Pokédex in Retro"><br><sub>The Pokédex in Retro</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/retro-summary.png" alt="A Pokémon's summary in Retro"><br><sub>A Pokémon's summary in Retro</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/retro-dark-boxes.png" alt="Boxes in Retro Dark"><br><sub>Boxes in Retro Dark</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/retro-dark-party.png" alt="The Pokémon menu in Retro Dark"><br><sub>The Pokémon menu in Retro Dark</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/retro-dark-slots.png" alt="Rocket Slots in Retro Dark"><br><sub>Rocket Slots in Retro Dark</sub></td>
+  </tr>
+</table>
+
 ## 💾 Getting started
 
 Install WoobOS from Gen1Recomp's mod manager (or unzip a release into the game's `mods` folder) and turn

@@ -260,7 +260,7 @@ do
   local want = math.atan2(3 * 16 - 128, 12 * 16 - 160)
   T.check(math.abs(A.angle - want) < 0.05, "at the warp's tile")
   local best = math.huge
-  for _ = 1, 2 do
+  for _ = 1, 4 do
     collectgarbage("collect")
     collectgarbage("stop")
     local kb = collectgarbage("count")

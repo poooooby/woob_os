@@ -83,8 +83,16 @@ The themes are Light, Dark and OLED, all in glass, and Retro and Retro Dark: eve
 own menus, with flat panels, hard frames and striped backgrounds. In them the PC is a retro-futuristic console
 with accent stripes, vents and status lights, WoobPad has a matching body, and items cross the pad by lift: up
 through a hatch in the deck, or down it. Choosing a Retro theme switches the typeface to Pixelify Sans (DotGothic16 in Japanese) if
-it's still Inter, and leaving it switches back; a typeface you picked yourself is kept.
+you haven't picked one of your own, and leaving it switches back; a typeface you picked yourself is kept.
 
-The typefaces are Inter, Pixelify Sans and DotGothic16 (pixel fonts), and Nunito, Rubik and Lexend. The list shows
-only the ones that can write your language: in Japanese, that's Inter and DotGothic16. A typeface changes WoobOS's own
-screens, not the game's text.
+In the glass themes each screen takes a colour of its own: the Pokémon's type on its summary, the pocket's in
+the Bag, the app's in its window. Its title sits on a slanted plate in that colour, its tabs are slanted, and the
+chosen row, the links and the buttons are that colour too. Dots and slanted bands of light drift across the
+background, and a light crosses the chosen row now and then. A window's title strip carries the app's picture
+and name on a slanted tab, with one round button at the right end to close it. Under the PC's screen two
+strips of light run faster while an item crosses the pad, and the ring round the power button is a status
+light: green, the pad's blue while it works, amber while a notification waits unread.
+
+The typefaces are Rubik (the one in use until you pick another), Inter, Pixelify Sans and DotGothic16 (pixel
+fonts), Nunito and Lexend. The list shows only the ones that can write your language: in Japanese, that's Inter
+and DotGothic16. A typeface changes WoobOS's own screens, not the game's text.

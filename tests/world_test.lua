@@ -96,7 +96,7 @@ local function drawWin(W, portrait)
 end
 local function garbageOf(n, fn)
   local best = math.huge
-  for _ = 1, 2 do
+  for _ = 1, 4 do
     collectgarbage("collect")
     collectgarbage("stop")
     local kb = collectgarbage("count")

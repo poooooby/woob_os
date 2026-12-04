@@ -495,7 +495,9 @@ return function(ctx, env)
     K.text(backWord, x + 9.5, y + TOP_H / 2 - 2.9, K.fit(backWord, 4.8, w * 0.3), C.accent)
     K.addHit(K.R(x, y, 12 + K.width(backWord, 4.8), TOP_H), "win", A.BACK)
     local title = p.title or ""
-    K.bold(title, x, y + TOP_H / 2 - 3.4, K.fit(title, 5.8, w * 0.5), C.ink, "center", w)
+    if not (K.titlePlate and K.titlePlate(title, x + w * 0.25, y + TOP_H / 2 - 4.5, w * 0.5, 9, 5.4, "center")) then
+      K.bold(title, x, y + TOP_H / 2 - 3.4, K.fit(title, 5.8, w * 0.5), C.ink, "center", w)
+    end
     -- (the chosen option's description, in a card along the foot, when it has one)
     local r0 = p.rows[p.cur]
     local desc = r0 and r0.desc or p.desc

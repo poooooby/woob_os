@@ -218,7 +218,7 @@ return function(K, env, T, st, A, TABS)
     local side = math.max(backW, n > 1 and 54 or 0) + 2
     local title = word("sum.title")
     local tw = w - side * 2
-    if tw > 20 then
+    if tw > 20 and not K.titlePlate(title, x + side, y + 0.5, tw, TOP_H - 1.5, 5, "center") then
       local fs = K.fit(title, 5.4, tw)
       K.bold(title, x + side, y + (TOP_H - fs * 1.2) / 2, fs, C.ink, "center", tw)
     end
@@ -250,6 +250,8 @@ return function(K, env, T, st, A, TABS)
     G.intersectScissor(K.X(x), K.Y(y), w * K.sc, h * K.sc)
     ballMarkBig(x + w - h * 0.3, y + h * 0.62, h * 0.6, clock * 0.18, 0.13)
     K.scissor(pageArea)
+    -- (the glass themes: two slanted bands of light behind the picture, sliding in with each Pokémon)
+    K.slash(b, 0.17, 0.07, outCubic((clock - mv.pageAt) / 0.4))
     -- (its picture popping up on its shadow, a light behind it)
     local t = clock - mv.pageAt
     local pop = 0.8 + 0.2 * outBack(t / 0.42)

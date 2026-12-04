@@ -84,7 +84,7 @@ local function frame(n, press, battle)
 end
 local function garbageOf(n)
   local best = math.huge
-  for _ = 1, 2 do
+  for _ = 1, 4 do
     collectgarbage("collect")
     collectgarbage("stop")
     local kb = collectgarbage("count")
@@ -1059,7 +1059,7 @@ do
   -- (its draw: the Gear's host alone, as the Bag's own check measures the game's)
 
   local gkb = math.huge
-  for _ = 1, 2 do
+  for _ = 1, 4 do
     collectgarbage("collect")
     collectgarbage("stop")
     local k0 = collectgarbage("count")

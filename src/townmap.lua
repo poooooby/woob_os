@@ -260,6 +260,8 @@ return function(deps)
       local tb = K.R(0, 0, pw, TOOL)
       K.grad(tb, 0, UI.toolbar, UI.toolbarFoot)
       K.hairline(0, TOOL, pw)
+      -- (the window's own colour, as it left it a frame ago: the way back, its title's plate)
+      if K.accent then K.accent(r.acc) end
       local back = T and T(r.opts.backKey or "pokenav.back") or "PokeNav"
       K.chevron(5, TOOL / 2, 3.6, UI.accent, -1)
       K.text(back, 8, TOOL / 2 - 2.8, 4.8, UI.accent)
@@ -277,7 +279,10 @@ return function(deps)
         end
       end
       local title = w.title or ""
-      if K.textScale() == 1 then
+      local tw0 = max(10, pw - bw * 2)
+      if K.titlePlate and K.titlePlate(title, (pw - tw0) / 2, TOOL / 2 - 4.5, tw0, 9, 5, "center") then
+        -- (the glass themes: on a slanted plate)
+      elseif K.textScale() == 1 then
         K.bold(title, 0, TOOL / 2 - 2.9, 5, UI.label, "center", pw)
       else
         -- (bigger text: the title kept clear of the way back, still in the middle)
@@ -293,6 +298,7 @@ return function(deps)
     local app = r.ctx.app
     local ok, err = pcall(w.draw, b, clock, pw < ph)
     if not ok then log("the full-screen %s's draw failed: %s", tostring(app), tostring(err)) end
+    if r and K.accentNow then r.acc = K.accentNow() end
     K.scissor()
     -- (the window closed itself while drawing -- a lesson's last press, an HP bar's end: nothing more of it)
     if not r then return end

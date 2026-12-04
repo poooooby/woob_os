@@ -80,7 +80,7 @@ local function frame(n, press)
 end
 local function garbageOf(n)
   local best = math.huge
-  for _ = 1, 2 do
+  for _ = 1, 4 do
     collectgarbage("collect")
     collectgarbage("stop")
     local kb = collectgarbage("count")

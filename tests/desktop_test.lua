@@ -2930,7 +2930,9 @@ do
   T.check(Set.get("theme") == "oled" and Kt.theme() == "oled", "Right: OLED")
   local okO = pcall(draw, 2)
   T.check(okO and not D.state().winFailed, "and OLED")
-  -- (dark: a white card goes dark, words go light, a strong colour stays, a held scene keeps its own)
+  -- (dark: a white card goes dark, words go light, a strong colour stays, a held scene keeps its own; the
+  -- window's own accent -- its backdrop's colour, still in force after the draw -- put away first)
+  Kt.accent(nil)
   local card, words = Kt.toneFill(Kt.UI.card), Kt.toneInk(Kt.UI.label)
   T.check(card[1] < 60 and words[1] > 200 and Kt.toneFill(Kt.UI.accent) == Kt.UI.accent,
     "OLED: the card dark, the words light, the accent as it is")
@@ -2940,6 +2942,44 @@ do
   Kt.themeHold(true)
   T.check(Kt.toneFill(Kt.UI.card) == Kt.UI.card and Kt.theme() == "light", "held: the colours as given")
   Kt.themeHold(false)
+  -- (the accent: the system blue -- the kit's and a window's own copy -- drawn as the window's colour, a mix or a
+  -- fade of it too; made from a colour so white reads on it, none from a grey; the blue again without one)
+  do
+    local blue, th0 = { 10, 132, 255 }, Kt.themeName()
+    Kt.setTheme("light")
+    local fire = Kt.accentOf(240, 128, 48)
+    T.check(fire ~= nil and Kt.accentOf(240, 128, 48) == fire and fire[1] > fire[3], "an accent from a colour: kept, its hue")
+    T.check(Kt.accentOf(128, 128, 128) == nil, "a grey: no accent")
+    local function lum(c)
+      local function f(v) v = v / 255 return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+      return 0.2126 * f(c[1]) + 0.7152 * f(c[2]) + 0.0722 * f(c[3])
+    end
+    local worst = 99
+    for _, c in ipairs({ { 248, 208, 48 }, { 120, 200, 80 }, { 152, 216, 216 }, { 238, 153, 172 }, { 104, 144, 240 } }) do
+      local a = Kt.accentOf(c[1], c[2], c[3])
+      if a then worst = math.min(worst, 1.05 / (lum(a) + 0.05)) else worst = 0 end
+    end
+    T.check(worst >= 3.4, ("white reads on every type's accent (%.1f to 1 at worst)"):format(worst))
+    local lightBlue = Kt.light(blue, 0.5)
+    Kt.accent(fire)
+    T.check(Kt.accentNow() == fire and Kt.toneFill(blue) == fire and Kt.toneInk(Kt.UI.accent) == fire,
+      "an accent set: the blue is drawn as it")
+    local soft = Kt.toneFill(Kt.UI.accentSoft)
+    T.check(soft[1] == fire[1] and soft[3] == fire[3] and soft[4] < 0.2, "a see-through blue: the accent, as see-through")
+    T.check(Kt.toneFill(lightBlue) == Kt.light(fire, 0.5), "a tint of the blue: that tint of the accent")
+    T.check(Kt.toneFill(Kt.UI.red) == Kt.UI.red and Kt.toneInk(Kt.UI.label) == Kt.UI.label, "other colours as they are")
+    Kt.accent(nil)
+    Kt.accentFrom(240 / 255, 128 / 255, 48 / 255)
+    T.check(Kt.accentNow() == fire, "a window's colour: its accent")
+    Kt.accentFrom(0.5, 0.5, 0.5)
+    T.check(Kt.accentNow() == fire, "a grey a moment later (a colour turning to another): the last accent kept")
+    Kt.accent(nil)
+    T.check(Kt.toneFill(blue) == blue, "no accent: the blue")
+    Kt.setTheme("retro")
+    Kt.accent(fire)
+    T.check(Kt.accentNow() == nil, "the Retro themes keep the blue")
+    Kt.setTheme(th0)
+  end
   -- (Retro: the light tone, the retro style; a white card cream, the words and the accent as they are; held by
   -- K.styleHold -- the Pokémon Center, the PC's body -- the glass style again, the colours still Retro's)
   press("right")
@@ -3172,7 +3212,7 @@ end)() end
   T.check(onGrid, "it's on the home screen")
   local tile = { 200, 60, 90 }
   local best = math.huge
-  for _ = 1, 2 do
+  for _ = 1, 4 do
     collectgarbage("collect")
     collectgarbage("stop")
     local kb = collectgarbage("count")
@@ -3457,8 +3497,20 @@ do
   T.eq(Tf.id(), "pixelify", "back to English: Pixelify Sans again")
   E.setSetting("typeface", "inter")
   T.eq(Tf.id(), "inter", "Inter again")
-  -- (a Retro theme brings its pixel face once, and leaving gives Inter back -- unless the player chose the face)
+  -- (none chosen: Rubik, the face in use from the start; Inter in a language it can't write)
+  T.eq(Tf.DEFAULT, "rubik", "the face while none was chosen: Rubik")
+  E.setSetting("typeface", nil)
+  T.eq(Tf.id(), "rubik", "no face chosen: Rubik")
+  E.setLanguage("ja")
+  T.eq(Tf.id(), "inter", "no face chosen, in Japanese: Inter")
+  E.setLanguage("en")
+  -- (a Retro theme brings its pixel face once, and leaving gives the face back -- unless the player chose one)
   E.setSetting("theme", "light")
+  E.setSetting("theme", "retro")
+  T.check(Set.get("typeface") == "pixelify" and Tf.id() == "pixelify", "into Retro with none chosen: Pixelify Sans")
+  E.setSetting("theme", "light")
+  T.check(Set.get("typeface") == "rubik" and Tf.id() == "rubik", "out of Retro: Rubik again")
+  E.setSetting("typeface", "inter")
   E.setSetting("theme", "retro")
   T.check(Set.get("typeface") == "pixelify" and Tf.id() == "pixelify", "into Retro with Inter: Pixelify Sans")
   E.setSetting("theme", "retroDark")

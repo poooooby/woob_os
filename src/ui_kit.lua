@@ -44,6 +44,10 @@ return function(deps)
   -- derived colours are made once and kept (by their parents and the amount, in 64ths): the same
   -- table every frame, so the meshes can be kept by them. Bounded: past 4000 the store starts over.
   local mixed, mixedCount = {}, 0
+  -- (the accent: a colour made from the system blue -- the blue itself, or a mix / fade of it -- is remembered
+  -- with what it was made of, so it can be made again from the accent in force: K.accent below)
+  local accSrc = setmetatable({}, { __mode = "k" })
+  local function isBlue(c) return c[1] == 10 and c[2] == 132 and c[3] == 255 end
   local function memo(a, b, t)
     t = floor(t * 64 + 0.5)
     local byB = mixed[a]
@@ -71,6 +75,7 @@ return function(deps)
             (a[4] or 1) + ((b[4] or 1) - (a[4] or 1)) * t }
       cache[k] = c
       mixedCount = mixedCount + 1
+      if isBlue(a) or isBlue(b) or accSrc[a] or accSrc[b] then accSrc[c] = { a, b, t } end
     end
     return c
   end
@@ -84,6 +89,7 @@ return function(deps)
       f = { c[1], c[2], c[3], k / 64 }
       cache[k] = f
       mixedCount = mixedCount + 1
+      if accSrc[c] then accSrc[f] = { c, FADE, k / 64 } end
     end
     return f
   end
@@ -196,10 +202,116 @@ return function(deps)
     toneInk[themeN][c] = out
     return out
   end
+  -- ------- the accent: the system blue ({ 10, 132, 255 }: K.UI.accent and each window's own copy of it) is drawn
+  -- as the colour in force -- the window's own: K.backdrop sets it from its first colour, a host from its app's
+  -- (K.accent) -- so a chosen row, a focus ring, a link, a tab's thumb take the colour of what's on screen. A
+  -- colour made from the blue (a mix, a fade) follows. Kept per accent, by the table; the Retro themes keep the
+  -- blue; it starts over each frame.
+  local accCur, accKept = nil, nil
+  local accBy = setmetatable({}, { __mode = "k" })
+  local function accOf(c)
+    -- (any other colour is itself, nothing kept for it: only the blue's own are)
+    if (c[1] ~= 10 or c[2] ~= 132 or c[3] ~= 255) and not accSrc[c] then return c end
+    local out = accKept[c]
+    if out then return out end
+    out = c
+    if isBlue(c) then
+      out = (c[4] == nil or c[4] >= 1) and accCur or fade(accCur, c[4])
+    else
+      local src = accSrc[c]
+      if src then
+        if src[2] == FADE then out = fade(accOf(src[1]), src[3])
+        else out = mix(accOf(src[1]), accOf(src[2]), src[3]) end
+      end
+    end
+    accKept[c] = out
+    return out
+  end
+  -- K.accent(c): the accent from here on (c a kept table, strong enough for white words: K.accentOf makes one) ;
+  -- nil: the blue again
+  function K.accent(c)
+    if c and (retroTheme or isBlue(c)) then c = nil end
+    if c == accCur then return end
+    accCur = c
+    if c then
+      local kept = accBy[c]
+      if not kept then
+        kept = setmetatable({}, { __mode = "k" })
+        accBy[c] = kept
+      end
+      accKept = kept
+    end
+  end
+  -- (the accent in force, nil for the blue: a host keeps a window's for the next frame's toolbar)
+  function K.accentNow() return accCur end
+  -- (what a colour is under the accent in force: for a caller that sets colours itself)
+  function K.accented(c) if accCur then return accOf(c) end return c end
+  -- K.accentOf(r, g, b) (0..255) -> a kept colour white words read on, in that colour's hue (a yellow turned
+  -- amber); nil for a grey. One of 24, by the hue alone: a window's colour easing from one Pokémon's type to
+  -- another's passes a few of them, each made once with whatever is drawn in it (nothing made after that:
+  -- an accent per shade made garbage for as long as a colour eased)
+  local ACC_HUES = 24
+  local accHue = {}
+  local function lum(v)
+    v = v / 255
+    return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4
+  end
+  -- (asked every frame by K.backdrop: what a colour gave is kept by the colour in 32nds, so the conversion below
+  -- runs once per shade -- LuaJIT can't compile `hsl` ("register coalescing too complex") and every frame's
+  -- try at it left garbage)
+  local accKey, accKeyN = {}, 0
+  local function hueAccent(r, g, b)
+    local h, s, l = hsl(r / 255, g / 255, b / 255)
+    if s < 0.26 or l <= 0.12 or l >= 0.93 then return false end
+    local k = floor(h * ACC_HUES + 0.5) % ACC_HUES
+    local c = accHue[k]
+    if c then return c end
+    h = k / ACC_HUES
+    -- (yellows: amber, where white still reads)
+    if h > 0.105 and h < 0.2 then h = 0.105 end
+    l = 0.5
+    local t
+    for _ = 1, 20 do
+      t = fromHsl(h, 0.78, l)
+      if 0.2126 * lum(t[1]) + 0.7152 * lum(t[2]) + 0.0722 * lum(t[3]) <= 0.25 then break end
+      l = l - 0.02
+    end
+    c = { floor(t[1] + 0.5), floor(t[2] + 0.5), floor(t[3] + 0.5) }
+    accHue[k] = c
+    return c
+  end
+  function K.accentOf(r, g, b)
+    local key = floor(r / 8) * 1024 + floor(g / 8) * 32 + floor(b / 8)
+    local c = accKey[key]
+    if c == nil then
+      c = hueAccent(r, g, b)
+      if accKeyN > 4096 then accKey, accKeyN = {}, 0 end
+      accKey[key], accKeyN = c, accKeyN + 1
+    end
+    return c or nil
+  end
+  -- K.accentFrom(r, g, b) (0..1): the accent from a window's colour. A grey one (an eased colour passing between
+  -- two hues) keeps the last for half a second, then it's the blue
+  local accLast, accLastT = nil, -10
+  function K.accentFrom(r, g, b)
+    local c = K.accentOf(r * 255, g * 255, b * 255)
+    local now = K.t or 0
+    if c then accLast, accLastT = c, now
+    elseif accLast and now >= accLastT and now - accLastT < 0.5 then c = accLast end
+    K.accent(c)
+  end
   -- (a colour as the theme has it: a fill's, or ink's)
-  local function tf(c) if themeN == 0 or hold > 0 then return c end return fillOf(c) end
+  local function tf(c)
+    if accCur then c = accOf(c) end
+    if themeN == 0 or hold > 0 then return c end
+    return fillOf(c)
+  end
   -- (Retro's ink is as given: its panels are light)
-  local function ti(c) if themeN == 0 or themeN == 3 or hold > 0 then return c end return inkOf(c) end
+  local function ti(c)
+    if accCur then c = accOf(c) end
+    if themeN == 0 or themeN == 3 or hold > 0 then return c end
+    return inkOf(c)
+  end
   K.toneFill, K.toneInk = tf, ti
   local THEME_N = { light = 0, dark = 1, oled = 2, retro = 3, retroDark = 4 }
   K.THEMES = THEME_N
@@ -506,6 +618,62 @@ return function(deps)
     G.rectangle(mode, X(b[1]), Y(b[2]), b[3] * sc, b[4] * sc, (rad or 0) * sc, (rad or 0) * sc)
   end
   K.box = box
+  -- a slanted bar inside b, in the colour set: its left and right edges lean by l and r units (the top to the
+  -- right of the foot when positive, as "/"; 0: upright; r nil: as l). Its edges smoothed by a line of the same
+  -- colour (LOVE fills a polygon without smoothing). Retro: the box
+  local function slant(b, l, r)
+    if retroOn then return box("fill", b) end
+    l = l or 0
+    r = r or l
+    local x0, y0, x1, y1 = X(b[1]), Y(b[2]), X(b[1] + b[3]), Y(b[2] + b[4])
+    local tl, bl = x0 + (l > 0 and l or 0) * sc, x0 - (l < 0 and l or 0) * sc
+    local tr, br = x1 + (r < 0 and r or 0) * sc, x1 - (r > 0 and r or 0) * sc
+    G.polygon("fill", tl, y0, tr, y0, br, y1, bl, y1)
+    G.setLineWidth(1)
+    G.polygon("line", tl, y0, tr, y0, br, y1, bl, y1)
+  end
+  K.slant = slant
+  -- a slanted light crossing b now and then (a chosen row, a filled button): clipped to b, fading at its ends
+  local function shine(b, every, a)
+    if retroOn or not (G.getScissor and G.intersectScissor) then return end
+    every = every or 2.8
+    -- (the same steps every frame, the light see-through between its crossings: a path taken only now and then
+    -- is compiled late, a spike in the tests' garbage readings)
+    local k = min(1, ((K.t or 0) % every) / 0.75)
+    local sx, sy, sw, sh = G.getScissor()
+    G.intersectScissor(X(b[1]), Y(b[2]), max(0, b[3] * sc), max(0, b[4] * sc))
+    local bw, lean = max(4, b[4] * 0.9), b[4] * 0.6
+    local x = b[1] - bw - lean + (b[3] + bw + lean) * k
+    G.setColor(1, 1, 1, (a or 0.22) * math.sin(math.pi * k) * fade)
+    local y0, y1 = Y(b[2]), Y(b[2] + b[4])
+    G.polygon("fill", X(x + lean), y0, X(x + lean + bw), y0, X(x + bw), y1, X(x), y1)
+    if sx then G.setScissor(sx, sy, sw, sh) else G.setScissor() end
+  end
+  K.shine = shine
+  -- two slanted bands of light down a pane, as "/" (behind a Pokémon's picture, at a chosen card's end): the wide
+  -- one's foot `at` of the way across b (0..1), a thin one after it; `a` the wide one's alpha; e (0..1, nil:
+  -- there) slides them in from the left. Clipped to b, kept clear of its corners. Nothing in the Retro themes
+  function K.slash(b, a, at, e)
+    if retroOn or not (G.getScissor and G.intersectScissor) then return end
+    local x, y, w, h = b[1], b[2], b[3], b[4]
+    local lean = h * 0.45
+    local bw = min(w * 0.3, h * 0.62)
+    local thin = bw * 0.2
+    local x0 = min(x + w * (at or 0.1), x + w - 4 - bw - lean - thin * 2.2)
+    if x0 < x + 3 then return end
+    e = e or 1
+    x0 = x0 - (1 - e) * bw
+    a = (a or 0.16) * e * fade
+    local sx, sy, sw, sh = G.getScissor()
+    G.intersectScissor(X(x), Y(y), max(0, w * sc), max(0, h * sc))
+    local y0, y1 = Y(y), Y(y + h)
+    G.setColor(1, 1, 1, a)
+    G.polygon("fill", X(x0 + lean), y0, X(x0 + lean + bw), y0, X(x0 + bw), y1, X(x0), y1)
+    local x1 = x0 + bw + thin * 1.2
+    G.setColor(1, 1, 1, a * 0.7)
+    G.polygon("fill", X(x1 + lean), y0, X(x1 + lean + thin), y0, X(x1 + thin), y1, X(x1), y1)
+    if sx then G.setScissor(sx, sy, sw, sh) else G.setScissor() end
+  end
   -- (a colour as it is, whatever the theme: the retro palette's)
   local function raw(c, a)
     G.setColor(c[1] / 255, c[2] / 255, c[3] / 255, (a or 1) * (c[4] or 1) * fade)
@@ -635,6 +803,7 @@ return function(deps)
     if not glowMesh then return end
     G.setBlendMode("add")
     c = c or WHITE
+    if accCur then c = accOf(c) end
     G.setColor(c[1] / 255, c[2] / 255, c[3] / 255, (a or 1) * (c[4] or 1) * fade)
     G.draw(glowMesh, X(cx), Y(cy), 0, rx * sc, ry * sc)
     G.setBlendMode("alpha")
@@ -1101,7 +1270,7 @@ return function(deps)
   function K.frame(g, vp, page, clock)
     G = g
     nRect, nHitRec, fade, riseDepth, hold, sHold = 0, 0, 1, 0, 0, 0
-    retroOn = retroTheme
+    retroOn, accCur = retroTheme, nil
     for i = #hits, 1, -1 do hits[i] = nil end
     local ww = tonumber(vp.width) or (tonumber(vp.gameX) or 0) * 2 + (tonumber(vp.gameWidth) or 240)
     local wh = tonumber(vp.height) or (tonumber(vp.gameY) or 0) * 2 + (tonumber(vp.gameHeight) or 160)
@@ -1186,7 +1355,7 @@ return function(deps)
   function K.place(g, x, y, scale, clock)
     G = g
     nRect, nHitRec, fade, sHold = 0, 0, 1, 0
-    retroOn = retroTheme
+    retroOn, accCur = retroTheme, nil
     for i = #hits, 1, -1 do hits[i] = nil end
     sc, ox, oy = scale, x, y
     K.sc, K.ox, K.oy = sc, ox, oy
@@ -1436,10 +1605,31 @@ return function(deps)
       frameLine(b, 0, max(1, floor(sc * 0.25 + 0.5)))
     end
   end
+  -- a screen's title on a slanted plate in the accent, white, two slanted stripes after it (the glass themes):
+  -- K.titlePlate(title, x, y, w, h, size, align) -> true, the plate's right end ; in w from x, at the left or
+  -- ("center") in its middle; false in the Retro themes and where there's no room: the caller writes its title
+  function K.titlePlate(title, x, y, w, h, size, align)
+    if retroOn or not title or title == "" then return false end
+    local lean = h * 0.36
+    local fs = K.fit(title, size, w - lean * 2 - 14)
+    local tw = width(title, fs)
+    local pw = tw + 7 + lean
+    if pw + 8 > w then return false end
+    local px = align == "center" and x + (w - pw) / 2 or x
+    col(UI.accent, 0.45)
+    slant(R(px + pw - lean + 1.4, y, 2.2 + lean, h), lean)
+    col(UI.accent, 0.2)
+    slant(R(px + pw - lean + 5, y, 1.4 + lean, h), lean)
+    col(UI.accent)
+    slant(R(px, y, pw, h), lean)
+    K.bold(title, px + lean * 0.5 + 3.5, y + (h - fs * 1.2) / 2, fs, WHITE)
+    return true, px + pw + 7
+  end
   -- a list row's highlight: the accent while its list has the focus, grey when it doesn't
   function K.selection(b, focused, rad, c)
     col(focused and (c or UI.accent) or UI.fillOn)
     box("fill", b, rad or 2.5)
+    if focused then shine(b) end
   end
   -- the keyboard-focus ring macOS draws round a control
   function K.focusRing(b, rad, a)
@@ -1464,6 +1654,8 @@ return function(deps)
       frameLine(b, 0, max(1, floor(sc * 0.3 + 0.5)))
     end
     if focused then K.focusRing(b, rad) end
+    -- (a filled one under the focus: the slanted light crossing it)
+    if focused and (style == "accent" or style == "danger") then shine(R(b[1] + rad, b[2], b[3] - rad * 2, b[4])) end
     size = size or 4.6
     local fs = K.fit(label, size, b[3] - 3)
     local ink = (style == "accent" or style == "danger") and WHITE or (style == "tinted" and UI.accent or UI.label)
@@ -1474,11 +1666,15 @@ return function(deps)
     local n = a3 and 3 or 2
     local tb = R(x, y, w, h)
     local rad = min(h / 2, 2.6)
+    -- (the glass themes: a slanted track, the chosen segment a slanted tab in the accent, its words white)
+    local lean = h * 0.32
     col(UI.fill)
-    box("fill", tb, rad)
     if retroOn then
+      box("fill", tb, rad)
       raw((hold > 0 and RP[3] or P).line, 0.7)
       frameLine(tb, 0, max(1, floor(sc * 0.3 + 0.5)))
+    else
+      slant(R(x - lean / 2, y, w + lean, h), lean)
     end
     local sw = (w - 1) / n
     for i = 1, n do
@@ -1486,14 +1682,18 @@ return function(deps)
       local label = i == 1 and l1 or (i == 2 and l2 or l3)
       local fs = K.fit(label, 4.3, sw - 2)
       local ty = sb[2] + (sb[4] - fs * 1.2) / 2
-      if i == sel then
+      if i == sel and not retroOn then
+        col(UI.accent)
+        slant(R(sb[1] - lean / 2, sb[2], sb[3] + lean, sb[4]), lean)
+        K.bold(label, sb[1], ty, fs, WHITE, "center", sb[3])
+      elseif i == sel then
         col(BLACK, 0.1)
         box("fill", R(sb[1], sb[2] + 0.3, sb[3], sb[4]), rad - 0.5)
         col(WHITE)
         box("fill", sb, rad - 0.5)
         K.bold(label, sb[1], ty, fs, UI.label, "center", sb[3])
       else
-        if i > 1 and i - 1 ~= sel then K.vline(sb[1], sb[2] + 1.5, sb[4] - 3) end
+        if retroOn and i > 1 and i - 1 ~= sel then K.vline(sb[1], sb[2] + 1.5, sb[4] - 3) end
         text(label, sb[1], ty, fs, UI.label, "center", sb[3])
       end
       K.addHit(sb, kind, i == 1 and a1 or (i == 2 and a2 or a3))
@@ -1649,10 +1849,71 @@ return function(deps)
     retroBackdrop(b, clock, r, g, bl, r2 or r, g2 or g, b2 or bl)
     return true
   end
+  -- (the glass themes' pattern over the lights: two wide slanted bands of light crossing slowly, and a field of
+  -- dots in the window's colour thinning out from the top right corner, drifting. The dots: one small repeating
+  -- picture through one kept four-corner mesh, its corners set each frame (numbers only); none where pictures
+  -- or meshes can't be made)
+  local dots, dotMesh
+  local DOT, DOT_CELL = 32, 7
+  local function dotsOf()
+    if dots == nil then
+      dots = false
+      local li = love and love.image
+      if li and li.newImageData and G.newImage and G.newMesh then
+        local ok, img = pcall(function()
+          local d = li.newImageData(DOT, DOT)
+          for j = 0, DOT - 1 do
+            for i = 0, DOT - 1 do
+              -- (two dots a cell, staggered; edges a pixel soft)
+              local d1 = math.sqrt((i + 0.5 - 8) ^ 2 + (j + 0.5 - 8) ^ 2)
+              local d2 = math.sqrt((i + 0.5 - 24) ^ 2 + (j + 0.5 - 24) ^ 2)
+              local a = max(0, min(1, 5.2 - min(d1, d2)))
+              d:setPixel(i, j, 1, 1, 1, a)
+            end
+          end
+          local im = G.newImage(d)
+          im:setWrap("repeat", "repeat")
+          im:setFilter("linear", "linear")
+          return im
+        end)
+        local okM, m = pcall(G.newMesh, { { 0, 0, 0, 0, 1, 1, 1, 1 }, { 1, 0, 1, 0, 1, 1, 1, 1 },
+          { 1, 1, 1, 1, 1, 1, 1, 1 }, { 0, 1, 0, 1, 1, 1, 1, 1 } }, "fan", "dynamic")
+        if ok and img and okM and m and m.setVertex and m.setTexture then
+          m:setTexture(img)
+          dots, dotMesh = img, m
+        end
+      end
+    end
+    return dots
+  end
+  local function patternLayer(b, clock, r, g, bl, dk)
+    local x, y, w, h = b[1], b[2], b[3], b[4]
+    -- (the bands, leaning as "/")
+    local lean = h * 0.5
+    for i = 0, 1 do
+      local bw = w * (i == 0 and 0.2 or 0.07)
+      local px = x - bw - lean + (((clock or 0) * (i == 0 and 0.014 or 0.021) + (i == 0 and 0.34 or 0.71)) % 1) * (w + bw + lean)
+      G.setColor(1, 1, 1, (dk and 0.035 or 0.2) * fade)
+      G.polygon("fill", X(px + lean), Y(y), X(px + lean + bw), Y(y), X(px + bw), Y(y + h), X(px), Y(y + h))
+    end
+    if not dotsOf() then return end
+    local u0, v0 = ((clock or 0) * 0.011) % 1, ((clock or 0) * 0.007) % 1
+    local un, vn = w / DOT_CELL, h / DOT_CELL
+    local pw, ph = w * sc, h * sc
+    dotMesh:setVertex(1, 0, 0, u0, v0, 1, 1, 1, 0.3)
+    dotMesh:setVertex(2, pw, 0, u0 + un, v0, 1, 1, 1, 1)
+    dotMesh:setVertex(3, pw, ph, u0 + un, v0 + vn, 1, 1, 1, 0.22)
+    dotMesh:setVertex(4, 0, ph, u0, v0 + vn, 1, 1, 1, 0)
+    if dk then G.setColor(0.25 + r * 0.75, 0.25 + g * 0.75, 0.25 + bl * 0.75, 0.16 * fade)
+    else G.setColor(r * 0.9, g * 0.9, bl * 0.9, 0.3 * fade) end
+    G.draw(dotMesh, X(x), Y(y))
+  end
   function K.backdrop(b, clock, r, g, bl, r2, g2, b2)
     local x, y, w, h = b[1], b[2], b[3], b[4]
     K.scissor(b)
     if retroOn then return retroBackdrop(b, clock, r, g, bl, r2, g2, b2) end
+    -- (the window's colour is the accent from here on)
+    K.accentFrom(r, g, bl)
     -- (dark: a deep wash of the colour, OLED black; the lights dimmer over it)
     local dk = darkN and hold == 0
     if themeN == 2 and dk then
@@ -1682,6 +1943,26 @@ return function(deps)
       0.55, 0.5, 1, 0.38)
     blob(x + w * (0.08 + 0.05 * cos(clock * 0.08)), y + h * (0.1 + 0.06 * sin(clock * 0.12)), w * 0.28, h * 0.4,
       1, 0.62, 0.7, 0.36)
+    patternLayer(b, clock, r, g, bl, dk)
+  end
+  -- K.tabTrack(x, y, w, h, n, shown) -> true: a strip of n tabs' slanted glass track drawn, its thumb a slanted
+  -- tab in the accent at `shown` (1 .. n, eased by the caller): the words on the thumb are white. false in the
+  -- Retro themes: the caller draws its own
+  function K.tabTrack(x, y, w, h, n, shown)
+    if retroOn then return false end
+    local dk = darkN and hold == 0
+    local sw = (w - 1) / n
+    local tx = x + 0.5 + (shown - 1) * sw
+    local lean = h * 0.32
+    hold = hold + 1
+    col(dk and BLACK or WHITE, dk and 0.45 or 0.4)
+    slant(R(x - lean / 2, y, w + lean, h), lean)
+    hold = hold - 1
+    col(BLACK, 0.14)
+    slant(R(tx - lean / 2 + 0.3, y + 0.9, sw + lean, h - 1), lean)
+    col(UI.accent)
+    slant(R(tx - lean / 2, y + 0.5, sw + lean, h - 1), lean)
+    return true
   end
   -- a glass switch of two, three or four: its white thumb slides to `shown` (1 .. n, eased by the caller);
   -- each segment a hit of `kind`, args a1 .. a4 (the fourth after `size`)
@@ -1698,15 +1979,8 @@ return function(deps)
       retroPanel(tb, 0.6, nil, "sunk")
       retroPanel(R(tx, y, sw + 1, h), 0.6, nil, "raised")
     else
-      hold = hold + 1
-      col(dk and BLACK or WHITE, dk and 0.45 or 0.32)
-      box("fill", tb, rad)
-      ring(tb, rad, WHITE, dk and 0.16 or 0.7, 0.3)
-      col(BLACK, dk and 0.25 or 0.1)
-      box("fill", R(tx, y + 0.9, sw, h - 1), rad - 0.5)
-      col(WHITE, dk and 0.24 or 1)
-      box("fill", R(tx, y + 0.5, sw, h - 1), rad - 0.5)
-      hold = hold - 1
+      -- (a slanted track of glass, the thumb a slanted tab in the accent sliding under the words)
+      K.tabTrack(x, y, w, h, n, shown)
     end
     for i = 1, n do
       local label = i == 1 and l1 or (i == 2 and l2 or (i == 3 and l3 or (i == 4 and l4 or l5)))
@@ -1714,7 +1988,7 @@ return function(deps)
       local fs = K.fit(label, size or 4.3, sw - 2)
       local ty = sb[2] + (sb[4] - fs * 1.2) / 2
       if math.abs(shown - i) < 0.5 then
-        K.bold(label, sb[1], ty, fs, UI.label, "center", sb[3])
+        K.bold(label, sb[1], ty, fs, retroOn and UI.label or WHITE, "center", sb[3])
       else
         text(label, sb[1], ty, fs, UI.secondary, "center", sb[3])
       end

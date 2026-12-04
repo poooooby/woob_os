@@ -1565,13 +1565,15 @@ words aren't exported (a local table); a `contestMove(id) -> { cat, appeal, jam,
 a heart, as its own table) is read when it's there. `Bx.contestSource(exports)` is gb_test's seam.
 
 WoobleDex gives the Game Boy games natures (from the DVs), abilities, and on Red gender, a held item and a Sp. Def, and
-draws them on the game's own summary (its `src/gen12/summary.lua`). Ours reads them from the same place its page does:
-`exports._mech.core` (its move mechanics' core: `traits.nature / mods / gender / spDef`, `abilityForMon(record, dvs)`,
-`abilityName`, `facts.genderRates`; Red's item in `mon.extra.national_dex_gen3.item`), `src/gb/boxes.lua` `dexCore` /
-`dexTraits`, looked for until found (it's built while WoobleDex loads). The nature is an Info row with what it raises and
-lowers and the stat rows' marks; the ability the Info card's line (no description: its Game Boy data has none); on Red
-with WoobleDex the stats are `ROWS1X` (Special as Sp. Atk, its Sp. Def beside it). `_mech` is WoobleDex's internal
-table (the owner's repo): a public export would be steadier. `Bx.traitSource(core | false | nil)` is gb_test's seam;
+draws them on the game's own summary (its `src/gen12/summary.lua`). Ours reads its public `exports.traitsOf(mon, data)`
+(WoobleDex after 1.20.3: `{ nature, natureName, raises, lowers, ability, abilityName, abilityText, gender, item, spDef }`,
+item and Sp. Def on Red only); before that, the same record made from its internal `exports._mech.core` as its page read
+it (`traits.nature / mods / gender / spDef`, `abilityForMon(record, dvs)`, `abilityName`, `facts.genderRates`; Red's
+item in `mon.extra.national_dex_gen3.item`; no ability words). `src/gb/boxes.lua` `dexSource` / `dexTraits`, looked for
+until found (both are built while WoobleDex loads). The nature is an Info row with what it raises and lowers and the stat
+rows' marks; the ability the Info card's line with its words; on Red with WoobleDex the stats are `ROWS1X` (Special as
+Sp. Atk, its Sp. Def beside it). Drop the `_mech` route once players have the WoobleDex with `traitsOf`.
+`Bx.traitSource(fn | core | false | nil)` is gb_test's seam (a traitsOf-like function, or a core for the older route);
 driver scratchpad `gbsum_driver.lua` (`mods_run.sh red <tag> gbsum_driver.lua woob_os national_dex_gen3`).
 
 A move to forget: Gen 1's `MoveLearnMenu` is the game's own (its questions, words, finish) with `askForget` replaced on
@@ -2246,6 +2248,57 @@ same table every frame, so gradient meshes keep):
   never touched (the icons, the sprites, the wallpapers).
 - **Checks:** desktop_test (the Settings row, the mapping, held), pokedex_test (Dark's garbage); the showcase
   takes `SHOWCASE_THEME=dark | oled` (the kit alone, Settings untouched).
+
+### The glass themes' look (2026-12-03)
+
+Light, Dark and OLED lean on the newer Pokémon games' menus rather than a desktop computer's: a colour per
+screen, slanted plates and tabs, a patterned backdrop. Nearly all of it is in the kit (`src/ui_kit.lua`), so a
+window gets it without a line of its own; none of it applies in the Retro themes (`retroOn`), which keep theirs.
+
+- **The accent.** `{ 10, 132, 255 }` (`K.UI.accent`, and the copy of it every window's palette has as
+  `C.accent`) is drawn as the colour in force: `tf` / `ti` (every colour through `K.col` / `K.ink`, gradients,
+  `K.glow`) pass it through `accOf`, kept per accent by the table (weak-keyed: no garbage once seen). A colour
+  made from the blue follows: `mix` / `fade` remember what an accent-made colour was made of (`accSrc`) and it
+  is made again from the accent. A window never asks: `K.backdrop` sets the accent from its first colour
+  (`K.accentFrom(r, g, b)`), the desktop's title strip from the app's colour (`K.accent(K.accentOf(...))`), the
+  full-screen host keeps a window's for its next frame's toolbar (`K.accentNow()`, `r.acc`). `K.accentOf(r, g,
+  b)` gives a kept colour white words read on (contrast 3.5 to 1: lightness stepped down, a yellow's hue turned
+  to amber), nil for a grey (saturation under 0.26: the blue stays). It is one of 24, by the hue alone: an
+  accent per shade made garbage for as long as a backdrop's colour eased (each new accent keeps its own copies
+  of the blue's colours), where a hue is made once. `accOf` keeps nothing for a colour that isn't the blue's. A grey between two hues (a colour turning into another) keeps the
+  last accent for half a second. The accent starts over each `K.frame` / `K.place`. To leave a colour alone,
+  don't write it as 10, 132, 255. `K.accented(c)` for a caller that sets colours itself.
+- **Slanted shapes.** `K.slant(b, l, r)`: a bar whose sides lean (LÖVE fills polygons without smoothing: a
+  line of the same colour over the edges). `K.titlePlate(title, x, y, w, h, size, align)` (the Bag, the
+  Pokémon menu, the summary, OPTIONS, the full-screen host's toolbar; false in Retro or without room: the
+  caller writes its title). `K.tabTrack(x, y, w, h, n, shown)` (the slanted track and the accent thumb:
+  `K.glassSwitch` and the Bag's pockets; the words on the thumb are white), `K.segmented` likewise.
+- **Light.** `K.shine(b)` (a slanted light crossing b every 2.8 s: `K.selection`, a focused filled
+  `K.button`), `K.slash(b, a, at, e)` (two slanted bands down a pane: the summary's and the Pokédex's hero,
+  the Pokémon menu's chosen card). Both clip with `intersectScissor` and put the scissor back; nothing headless.
+- **The backdrop's pattern** (`patternLayer`, after the four lights): two wide slanted bands drifting, and dots
+  in the window's colour thinning out from the top right corner: one 32 px picture of two staggered dots,
+  repeated through one kept four-corner mesh whose corners (place, texture coordinates, alpha) are set each
+  frame with numbers. Nothing where pictures or meshes can't be made (the tests).
+- **The desktop** (`src/desktop.lua`): `drawWindowHead` (the slanted tab with the app's glyph and name sliding
+  in from `r.winT0`, two stripes, a round close button at the right: the hit is still `winclose`; the menu bar
+  keeps the player's name, the tab names the app), `lightStrip` / `lightState` (two strips along the body's
+  foot, a run of light crossing each, quick while `r.padN > 0`; the power button's ring green / the pad's
+  colour / amber while `deps.notify.unread() > 0`; WoobPad's light by its camera), speaker slots in
+  `drawLedge`, the bar's money rolling to a new amount (`r.moneyShown`), an arriving banner under the title
+  strip. `src/notify.lua`'s card ends in the app's colour cut on a slant (the colour under the card's own
+  rounded end, the card's dark laid back over it from the slant on: no stencil).
+- **Rubik** is the face while none was chosen (`Tf.DEFAULT`; `BASE` is Inter, what a face gives way to in a
+  language it can't write). Into a Retro theme with Rubik or Inter: the pixel face, the one it replaced kept as
+  `typefaceBack` and given back on the way out.
+- **Garbage.** Nothing per frame (ten readings of 60 frames after opening the Gear's Bag: 1.07, 0.01, 0.12,
+  then 0.00 to 0.01 KB a frame). The first readings carry one-off costs: a hue's accent the first time it's
+  seen, and LuaJIT compiling paths taken late. A path taken only now and then is compiled whenever it turns
+  hot, so `K.shine` runs the same steps every frame (the light see-through between crossings). The tests'
+  garbage readings take the lowest of four where they took the lower of two.
+- **Checks:** desktop_test (the accent's mapping, its contrast on five types, Retro keeping the blue, Rubik
+  and the way back from Retro); the showcase takes `SHOWCASE_ONLY=Summary,Settings` (scenes by a word of
+  their title) with `SHOWCASE_THEME=light | dark | oled`.
 
 ### The Retro themes
 

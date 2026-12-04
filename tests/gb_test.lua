@@ -416,6 +416,28 @@ do
     T.check(s1.itemId == "POTION" and rowOf(s1, Ti("sum.item")) == s1.itemName, "Red: WoobleDex's held item")
     T.eq(Bx.info(mon, Ti).gender, "F", "Red: WoobleDex's gender")
   end
+  -- (its public traitsOf, when it has one: the ability's words too)
+  Bx.traitSource(function(m)
+    return { nature = "CALM", natureName = "Calm", raises = "spDef", lowers = "attack", ability = "KEENEYE",
+             abilityName = "Keen Eye", abilityText = "Prevents accuracy\nfrom being lowered.", gender = "M",
+             item = GEN == 1 and "POTION" or nil, spDef = GEN == 1 and 30 or nil }
+  end)
+  local mon2 = newMon("PIDGEY", 9)
+  local s2 = Bx.summary(save, mon2, Ti)
+  local nat2 = rowOf(s2, Ti("sum.nature")) or ""
+  T.check(nat2:find("Calm", 1, true) and nat2:find(Ti("dex.stat.spd"), 1, true) and nat2:find(Ti("dex.stat.atk"), 1, true),
+          "traitsOf: the nature (" .. nat2 .. ")")
+  T.check(s2.abilityName == "Keen Eye" and s2.abilityDesc == "Prevents accuracy from being lowered.",
+          "traitsOf: the ability and what it does")
+  local up2, down2
+  for _, r in ipairs(s2.rows) do
+    if r.nature == 1 then up2 = r.key elseif r.nature == -1 then down2 = r.key end
+  end
+  T.check(up2 == "dex.stat.spd" and down2 == "dex.stat.atk", "traitsOf: the stat rows marked")
+  if GEN == 1 then
+    T.check(s2.rows[5].value == 30 and s2.itemId == "POTION" and Bx.info(mon2, Ti).gender == "M",
+            "traitsOf on Red: Sp. Def, held item, gender")
+  end
   Bx.traitSource(nil)
 end
 -- (the party's last Pokémon that can battle stays)
@@ -741,14 +763,16 @@ do
   X._test.env.monIcon("MISSINGNO", 0, 0, 20, 0)
   T.check(#drawn == n or drawn[#drawn][1] ~= fakeImg, "none from the pack: the game's own")
   G.draw = noop
+  -- (the lowest of up to eight readings, done at the first quiet one: a trace made late lands in one)
   local kb = math.huge
-  for _ = 1, 3 do
+  for _ = 1, 8 do
     collectgarbage("collect")
     collectgarbage("stop")
     local c0 = collectgarbage("count")
     for _ = 1, 30 do X._test.env.monIconOf(mon, 0, 0, 20, 0, 1) end
     kb = math.min(kb, (collectgarbage("count") - c0) / 30)
     collectgarbage("restart")
+    if kb < 0.01 then break end
   end
   T.check(kb < 0.05, ("the pack's icons: next to no garbage (%.3f KB)"):format(kb))
   -- (its pictures: the windows its first frame, the Pokédex its animation)
@@ -1078,18 +1102,28 @@ if Dx then
 end
 
 -- ------- the windows open and draw (the PC's desktop), next to no garbage
+-- (the lowest of up to eight readings, done at the first quiet one: when LuaJIT's code cache fills it throws every
+-- trace away -- a flush -- and makes them again over the next hundred frames or so, on the heap; with the game's
+-- own code in the same process one lands somewhere in these windows (GB_KB counts them))
 local function garbageOf(n, fn)
   local best = math.huge
-  for _ = 1, 3 do
+  for _ = 1, 8 do
     collectgarbage("collect")
     collectgarbage("stop")
     local kb = collectgarbage("count")
     for _ = 1, n do fn() end
     best = math.min(best, (collectgarbage("count") - kb) / n)
     collectgarbage("restart")
+    if best < 0.05 then break end
   end
   return best
 end
+-- (GB_KB: what the JIT did, counted: a burst in a reading shows as traces started / stopped / aborted / flushed)
+local jitN = { start = 0, stop = 0, abort = 0, flush = 0 }
+if os.getenv("GB_KB") and jit and jit.attach then
+  jit.attach(function(what) jitN[what] = (jitN[what] or 0) + 1 end, "trace")
+end
+local function jitLine() return ("traces: %d started, %d done, %d aborted, %d flushes"):format(jitN.start, jitN.stop, jitN.abort, jitN.flush) end
 local opened = 0
 local closedAll = false
 do
@@ -1111,7 +1145,7 @@ do
         opened = opened + 1
         local kb = garbageOf(30, function() frame() end)
         T.check(kb < 0.5, ("the %s window: next to no garbage (%.3f KB/frame)"):format(id, kb))
-        if os.getenv("GB_KB") then print(("KB %s %.3f"):format(id, kb)) end
+        if os.getenv("GB_KB") then print(("KB %s %.3f (%s)"):format(id, kb, jitLine())) end
       end
       -- (Boxes: the summary's three tabs draw)
       local W = id == "storage" and D.window()
@@ -1128,6 +1162,12 @@ do
           -- (our draw alone: the game's own update makes garbage of its own here)
           local kbS = garbageOf(30, function() Sh.frame(game, VP) end)
           T.check(kbS < 0.5, ("the summary, tab %d: next to no garbage (%.3f KB/frame)"):format(tab, kbS))
+          -- (GB_KB: ten more readings, to tell a steady leak from traces landing late)
+          if os.getenv("GB_KB") then
+            local parts = {}
+            for i = 1, 10 do parts[i] = ("%.2f"):format(garbageOf(30, function() Sh.frame(game, VP) end)) end
+            print(("KB summary tab %d: %.3f then %s (%s)"):format(tab, kbS, table.concat(parts, " "), jitLine()))
+          end
         end
         W.state.sum = nil
       end
@@ -1326,7 +1366,7 @@ do
     end
     T.check(st.menu and st.say.text:find("anything else", 1, true) ~= nil, label .. ": anything else?")
     local kb = math.huge
-    for _ = 1, 2 do
+    for _ = 1, 4 do
       collectgarbage("collect")
       collectgarbage("stop")
       local k0 = collectgarbage("count")

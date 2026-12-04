@@ -385,53 +385,80 @@ return function(H, Gd, Art, deps)
     for mon in pairs(infos) do infos[mon] = nil end
   end
   -- (WoobleDex on the Game Boy games: a nature from the DVs, an ability, gender on Red too, and on Red a held item and
-  -- a Sp. Def; its move mechanics' core, `exports._mech.core` -- traits.nature / mods / gender / spDef,
-  -- abilityForMon, abilityName, facts.genderRates -- as its own summary page reads them (its src/gen12/summary.lua);
-  -- nil without it; looked for again until found: it's built while WoobleDex loads its move mechanics)
-  local ndx, ndxFixed
-  local function dexCore()
-    if ndxFixed then return ndx or nil end
-    if not ndx then
-      local m = deps and deps.find and deps.find("national_dex_gen3")
-      local mech = m and type(m.exports) == "table" and m.exports._mech
-      ndx = type(mech) == "table" and type(mech.core) == "table" and type(mech.core.traits) == "table" and mech.core
-        or nil
-    end
-    return ndx
-  end
-  -- (tests: a core in its place, false: none; nil: looked for again)
-  function Bx.traitSource(core)
-    ndx, ndxFixed = core or nil, core ~= nil
-  end
-  local function dexGender(core, mon)
-    local d = data()
-    local r = d and d.pokemon and d.pokemon[mon.species]
-    if not r or type(core.traits.gender) ~= "function" then return nil end
-    local dvs = type(mon.dvs) == "table" and mon.dvs or {}
-    if r.genderRatio then return core.traits.gender(r.genderRatio, dvs) end
-    local dex = r.baseDex or r.dex
-    local rates = core.facts and core.facts.genderRates
-    local rate = dex and rates and rates[dex]
-    if rate == nil or rate < 0 then return nil end
-    return core.traits.gender(rate == 0 and 0 or (rate == 8 and 254 or rate * 32 - 1), dvs)
-  end
-  local function call(core, f, ...)
+  -- a Sp. Def. Its public `exports.traitsOf(mon, data)` (WoobleDex after 1.20.3) -> { nature, natureName, raises,
+  -- lowers, ability, abilityName, abilityText, gender, item, spDef }; before that, its move mechanics' core
+  -- (`exports._mech.core`: traits.nature / mods / gender / spDef, abilityForMon, abilityName, facts.genderRates) read
+  -- as its own summary page did, into the same record. nil without it; looked for again until found: it's built
+  -- while WoobleDex loads)
+  local NAT_STATS = { "attack", "defense", "speed", "spAtk", "spDef" }
+  local function call(f, ...)
     if type(f) ~= "function" then return nil end
     local ok, v = pcall(f, ...)
     return ok and v or nil
   end
-  -- (the traits as the summary shows them: nature, the stats it raises / lowers (attack / defense / speed / spAtk /
-  -- spDef), the ability, Red's Sp. Def)
+  local function fromCore(core)
+    local tr = core.traits
+    return function(mon, d)
+      local dvs = type(mon.dvs) == "table" and mon.dvs or {}
+      local out = { nature = call(tr.nature, dvs) }
+      local mods = call(tr.mods, dvs) or {}
+      for _, k in ipairs(NAT_STATS) do
+        local f = tonumber(mods[k])
+        if f and f > 1 then out.raises = k elseif f and f < 1 then out.lowers = k end
+      end
+      local r = d and d.pokemon and d.pokemon[mon.species]
+      local id = call(core.abilityForMon, r, dvs)
+      out.ability = id
+      out.abilityName = id and (call(core.abilityName, id) or tostring(id)) or nil
+      if r and r.genderRatio then
+        out.gender = call(tr.gender, r.genderRatio, dvs)
+      else
+        local dex = r and (r.baseDex or r.dex)
+        local rates = core.facts and core.facts.genderRates
+        local rate = dex and rates and tonumber(rates[dex])
+        if rate and rate >= 0 then
+          out.gender = call(tr.gender, rate == 0 and 0 or (rate == 8 and 254 or rate * 32 - 1), dvs)
+        end
+      end
+      if gen == 1 then
+        local x = type(mon.extra) == "table" and mon.extra.national_dex_gen3
+        out.item = type(x) == "table" and x.item or nil
+        out.spDef = call(tr.spDef, mon, d)
+      end
+      return out
+    end
+  end
+  local ndx, ndxFixed
+  local function dexSource()
+    if ndxFixed then return ndx end
+    if not ndx then
+      local m = deps and deps.find and deps.find("national_dex_gen3")
+      local ex = m and type(m.exports) == "table" and m.exports or nil
+      if ex and type(ex.traitsOf) == "function" then
+        ndx = ex.traitsOf
+      else
+        local mech = ex and ex._mech
+        local core = type(mech) == "table" and mech.core
+        if type(core) == "table" and type(core.traits) == "table" then ndx = fromCore(core) end
+      end
+    end
+    return ndx
+  end
+  -- (tests: a traitsOf-like function, or a core table (the older route), in its place; false: none; nil: looked for
+  -- again)
+  function Bx.traitSource(src)
+    if src == nil then ndx, ndxFixed = nil, false return end
+    ndx, ndxFixed = (type(src) == "table" and fromCore(src)) or (type(src) == "function" and src) or nil, true
+  end
+  -- (a Pokémon's traits, or nil: not an Egg, and only with WoobleDex)
   local function dexTraits(mon)
-    local core = dexCore()
-    if not core then return nil end
-    local dvs = type(mon.dvs) == "table" and mon.dvs or {}
-    local t = { mods = call(core, core.traits.mods, dvs) or {} }
-    t.nature = call(core, core.traits.nature, dvs)
-    local d = data()
-    local id = call(core, core.abilityForMon, d and d.pokemon and d.pokemon[mon.species], dvs)
-    t.ability = id and call(core, core.abilityName, id) or nil
-    if gen == 1 then t.spDef = tonumber(call(core, core.traits.spDef, mon, d)) end
+    local f = dexSource()
+    if not f or isEgg(mon) then return nil end
+    local t = call(f, mon, data())
+    if type(t) ~= "table" then return nil end
+    if t.item == "" then t.item = nil end
+    if t.gender ~= "M" and t.gender ~= "F" then t.gender = nil end
+    t.spDef = tonumber(t.spDef)
     return t
   end
 
@@ -451,11 +478,8 @@ return function(H, Gd, Art, deps)
     if not egg then
       got.shiny = Gd.shiny(mon)
       got.gender = Gd.gender(mon)
-      local core = gen == 1 and not got.gender and dexCore()
-      if core then
-        local g = dexGender(core, mon)
-        got.gender = (g == "M" or g == "F") and g or nil
-      end
+      local tr = gen == 1 and not got.gender and dexTraits(mon)
+      if tr then got.gender = tr.gender end
       got.types = Gd.typesOf(mon.species)
       for _, m in ipairs(mon.moves or {}) do
         local id = type(m) == "table" and m.id or m
@@ -502,7 +526,6 @@ return function(H, Gd, Art, deps)
   local NAT_KEY = { attack = "dex.stat.atk", defense = "dex.stat.def", speed = "dex.stat.spe", spAtk = "dex.stat.spa",
                     spDef = "dex.stat.spd" }
   local NAT_OF = { special = "spAtk", specialAttack = "spAtk", specialDefense = "spDef" }
-  local NO_MODS = {}
   -- (the radar: HP at the top, then clockwise Attack, Defense, Speed, Special)
   local RADAR = { "hp", "attack", "defense", "speed", "special" }
   local RADAR_KEYS = { "auction.ivHp", "auction.ivAtk", "auction.ivDef", "auction.ivSpe", "sum.stat.spc" }
@@ -565,26 +588,21 @@ return function(H, Gd, Art, deps)
     -- (WoobleDex's nature and ability; Red's held item is its too)
     local tr = dexTraits(mon)
     if tr and tr.nature then
-      local up, down
-      for k, f in pairs(tr.mods) do
-        if f > 1 then up = k elseif f < 1 then down = k end
-      end
-      local nWord = Gd.title(tr.nature)
-      if up and down then
-        nWord = nWord .. "  (+" .. word(T, NAT_KEY[up]) .. "  −" .. word(T, NAT_KEY[down]) .. ")"
+      local nWord = Gd.title(tr.natureName or tr.nature)
+      if NAT_KEY[tr.raises] and NAT_KEY[tr.lowers] then
+        nWord = nWord .. "  (+" .. word(T, NAT_KEY[tr.raises]) .. "  −" .. word(T, NAT_KEY[tr.lowers]) .. ")"
       end
       row(word(T, "sum.nature"), nWord)
     end
-    if tr and tr.ability and tr.ability ~= "" then
-      got.abilityName = Gd.title(tr.ability)
-      got.abilityDesc = ""
+    local ab = tr and tostring(tr.abilityName or tr.ability or "") or ""
+    if ab ~= "" then
+      got.abilityName = ab == ab:upper() and Gd.title(ab) or ab
+      got.abilityDesc = type(tr.abilityText) == "string" and tr.abilityText:gsub("%s+", " ") or ""
     end
     if gen == 2 then
       row(word(T, "sum.item"), info.itemName or word(T, "boxes.noItem"))
     elseif tr then
-      local x = type(mon.extra) == "table" and mon.extra.national_dex_gen3
-      local held = type(x) == "table" and x.item or nil
-      if held == "" then held = nil end
+      local held = tr.item
       got.itemId, got.itemName = held, held and Gd.itemName(held) or nil
       row(word(T, "sum.item"), got.itemName or word(T, "boxes.noItem"))
     end
@@ -603,15 +621,15 @@ return function(H, Gd, Art, deps)
     local stats = type(mon.stats) == "table" and mon.stats or {}
     local dvs = type(mon.dvs) == "table" and mon.dvs or {}
     local se = type(mon.statExp) == "table" and mon.statExp or {}
-    local mods = tr and tr.mods or NO_MODS
+    local raises, lowers = tr and tr.raises, tr and tr.lowers
     for i, r in ipairs(gen == 2 and ROWS2 or ((tr and tr.spDef) and ROWS1X or ROWS1)) do
       local v = r.stat == "hp" and info.maxHp or tonumber(stats[r.stat] or (r.dv and stats.special)) or 0
       if r.spDef then v = tr.spDef end
       local dv = r.stat == "hp" and hpDv(dvs) or tonumber(dvs[r.dv or r.stat]) or 0
       local ev = floor(tonumber(se[r.dv or r.stat]) or 0)
-      local f = mods[r.nat or NAT_OF[r.stat] or r.stat]
+      local k = r.nat or NAT_OF[r.stat] or r.stat
       got.rows[i] = { key = r.key, value = v, iv = dv, ev = ev,
-                      nature = f and ((f > 1 and 1) or (f < 1 and -1)) or nil }
+                      nature = (raises and k == raises and 1) or (lowers and k == lowers and -1) or nil }
     end
     local total = 0
     for i, k in ipairs(RADAR) do

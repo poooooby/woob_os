@@ -52,7 +52,7 @@ local DISPLAY_TOGGLES = {
   { key = "theme", label = "settings.theme", choices = THEME_CHOICES, default = "light", words = THEME_WORDS },
   { key = "textSize", label = "settings.textSize", choices = TEXT_CHOICES, default = 100, words = TEXT_WORDS },
   -- (the typeface: the ones with the language's letters, env.typefaces(); shown by their own names)
-  { key = "typeface", label = "settings.typeface", choices = { "inter" }, default = "inter", faces = true },
+  { key = "typeface", label = "settings.typeface", choices = { "inter" }, default = "rubik", faces = true },
 }
 local WATCH_TOGGLES = {
   { key = "watchRow", label = "settings.watchRow" },
@@ -231,6 +231,8 @@ return function(ctx, env)
     local v = type(t.default) == "number" and tonumber(raw) or raw
     if v == nil then v = t.default end
     for j, c in ipairs(t.choices) do if c == v then return v, j end end
+    -- (a face the language can't be written in: Inter, the first, is in use)
+    if t.faces then return t.choices[1], 1 end
     return t.default, 1
   end
   local function stepChoice(i, d)

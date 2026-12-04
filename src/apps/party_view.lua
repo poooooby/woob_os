@@ -344,6 +344,8 @@ return function(K, env, T, A, sumView)
     end
     K.box("fill", b, rad)
     K.grad(K.R(b[1], b[2], b[3], min(b[4], 16)), rad, SHEEN_TOP, SHEEN_FOOT)
+    -- (the chosen one: two slanted bands of light down its far end)
+    if sel and b[3] > b[4] * 2 then K.slash(b, 0.2, 0.7) end
     if card and card.statusId == 7 then
       K.col(C.faint, 0.16)
       K.box("fill", b, rad)
@@ -561,8 +563,11 @@ return function(K, env, T, A, sumView)
       K.addHit(cb, "win", A.CONFIRM)
       bw = bw + cw + 3
     end
-    local fs = K.fit(title, P.compact and 4.4 or 6, w - bw - 6)
-    K.bold(title, x + 1, y + (TOP_H - fs * 1.2) / 2, fs, C.ink)
+    -- (the glass themes: on a slanted plate in the screen's colour)
+    if not K.titlePlate(title, x, y + 1.5, w - bw - 4, 8, P.compact and 4.4 or 5.2) then
+      local fs = K.fit(title, P.compact and 4.4 or 6, w - bw - 6)
+      K.bold(title, x + 1, y + (TOP_H - fs * 1.2) / 2, fs, C.ink)
+    end
   end
 
   -- ------- the chosen one's menu, by its card

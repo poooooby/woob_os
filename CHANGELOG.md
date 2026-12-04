@@ -5,6 +5,35 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Changed
+- **The Light, Dark and OLED themes look less like a desktop computer and more like the newer Pokémon games.**
+  The home screen, the dock and the menu bar are as they were; the windows and menus are what changed:
+  - **Each screen in a colour of its own.** The blue that marked every chosen row, link, button and focus ring
+    is the screen's colour instead: the Pokémon's type on its summary, in the Pokémon menu, Boxes and the
+    Pokédex, the pocket's in the Bag, the app's in its window. Pale colours are deepened so white words still
+    read on them; a yellow turns amber.
+  - **Slanted title plates and tabs.** A window's title strip is a slanted tab in the app's colour with its
+    picture and name, sliding in as the window opens, and one round close button at the right end in place
+    of the three lights. The Bag, the Pokémon menu, the summary, OPTIONS and the full-screen apps have their
+    title on a slanted plate. Tab strips are slanted, the chosen tab filled in the screen's colour.
+  - **A livelier background.** Dots in the screen's colour thin out from the top right corner and two slanted
+    bands of light drift across, over the soft lights. Two slanted bands of light sit behind the Pokémon's
+    picture on its summary and its Pokédex page, and at the end of the chosen card in the Pokémon menu.
+  - **Small motion.** A light crosses the chosen row and a focused button every few seconds. The money in the
+    menu bar rolls to its new amount after a purchase or a sale.
+  - **Notification banners** end in the app's colour, cut on a slant. Over an open window they sit under its
+    title strip, clear of the close button.
+  - **The PC:** two strips of light under the screen, running faster while an item crosses the pad; the ring
+    round the power button is a status light (green, the pad's blue while it works, amber while a notification
+    waits unread); speaker slots at the shelf's ends. WoobPad has a status light by its camera.
+- **Rubik is the typeface until you pick one.** It is rounder than Inter and closer to the newer games' own.
+  If you chose a typeface in Settings > Display, yours is kept; Japanese stays in Inter. Leaving a Retro theme
+  gives back the typeface you had before it.
+
+### Added
+- **An ability's description on the Game Boy games:** with a WoobleDex that offers it, the summary says what
+  the Pokémon's ability does under its name.
+
 ## [0.30.1] - 2026-12-02
 
 ### Fixed

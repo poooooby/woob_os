@@ -114,7 +114,7 @@ return function(deps)
     ballRed = { 228, 64, 58 }, ballRedDark = { 176, 36, 40 }, ballRedLight = { 246, 122, 108 },
     ballWhite = { 248, 248, 250 }, ballShade = { 184, 186, 196 }, ballInk = { 40, 40, 48 },
     ballEdge = { 70, 72, 80 }, ballGlowRed = { 255, 46, 46 }, ballGlowGreen = { 60, 236, 110 },
-    badge = { 255, 59, 48 },
+    badge = { 255, 59, 48 }, statusOn = { 72, 214, 120 }, statusNote = { 255, 176, 46 },
     padGlow = { 90, 214, 255 }, padLight = { 150, 236, 255 },
     beamTop = { 90, 214, 255, 0 }, beamFoot = { 90, 214, 255, 0.7 },
     -- the pad: its aluminium edge, the black glass, the camera
@@ -345,7 +345,7 @@ return function(deps)
       if deps.log then deps.log("the app %s failed to open: %s", app.id, tostring(w)) end
       return
     end
-    r.win, r.winApp, r.winFailed = w, app, false
+    r.win, r.winApp, r.winFailed, r.winT0 = w, app, false, nil
   end
   local function closeWindow()
     local w, app = r.win, r.winApp
@@ -965,7 +965,7 @@ return function(deps)
         end
       else
         local h = hitAt(x, y)
-        r.hover = h and (h.kind == "grid" or h.kind == "dock") and h.kind or nil
+        r.hover = h and (h.kind == "grid" or h.kind == "dock" or h.kind == "winclose") and h.kind or nil
         r.hoverArg = h and h.arg or nil
       end
     elseif ev.phase == "released" then
@@ -1352,6 +1352,49 @@ return function(deps)
     K.col(WHITE, 0.6)
     K.box("fill", K.R(lip[1] + 2, lip[2], lip[3] - 4, 0.6), 0.3)
     K.ring(K.R(top[1], top[2], top[3], top[4] + lip[4]), 2, C.shellEdge, 0.7, 0.6)
+    -- (the speakers: slots in the lip's front, at both ends)
+    local sh = lip[4] - 2.4
+    if sh >= 1 then
+      for side = 0, 1 do
+        for i = 0, 8 do
+          local sx = side == 0 and lip[1] + 7 + i * 1.5 or lip[1] + lip[3] - 7.6 - i * 1.5
+          K.col(C.shellEdge, 0.5)
+          K.box("fill", K.R(sx, lip[2] + 1.4, 0.6, sh), 0.3)
+          K.col(WHITE, 0.4)
+          K.box("fill", K.R(sx + 0.6, lip[2] + 1.4, 0.3, sh), 0.15)
+        end
+      end
+    end
+  end
+  -- the hardware's lights (the glass themes): `work` 0..1 while the pad carries something, unread notifications
+  local function lightState()
+    local work = (r.padN or 0) > 0 and 1 or 0
+    local Nt = deps.notify
+    local unread = Nt and Nt.unread and (Nt.unread() or 0) > 0
+    return work, unread
+  end
+  -- a strip of light from x for w units at y (the pad's colour), a brighter run crossing it: slowly at rest,
+  -- quickly while the pad works
+  local function lightStrip(x, y, w, clock, work, phase)
+    if w <= 2 then return end
+    local G = K.graphics()
+    K.col(C.shellEdge, 0.55)
+    K.box("fill", K.R(x - 0.3, y - 0.3, w + 0.6, 1.2), 0.6)
+    K.col(C.padGlow, min(1, 0.45 + 0.3 * (r.padGlow or 0) + 0.4 * work))
+    K.box("fill", K.R(x, y, w, 0.6), 0.3)
+    local run = 12
+    local k = ((clock * (0.11 + 0.9 * work) + phase) % 1) * (w + run) - run
+    local x0, x1 = max(x, x + k), min(x + w, x + k + run)
+    if x1 > x0 then
+      K.col(C.padLight, 0.95)
+      K.box("fill", K.R(x0, y, x1 - x0, 0.6), 0.3)
+    end
+    if work > 0 then
+      G.setBlendMode("add")
+      K.col(C.padGlow, 0.16 * work)
+      K.box("fill", K.R(x - 1, y - 1, w + 2, 2.6), 1.3)
+      G.setBlendMode("alpha")
+    end
   end
 
   -- the scissor put back to (sx, sy, sw, sh) (none: nil), then narrowed to x, y, w, h (pixels)
@@ -1922,10 +1965,26 @@ return function(deps)
     K.col(WHITE, 0.35)
     K.box("fill", K.R(gb[1] + 6, gb[2] + gb[4] + 0.4, gb[3] - 12, 0.6), 0.3)
     K.drawLogo(K.X(L.chinLogo[1]), K.Y(L.chinLogo[2]), L.chinLogo[3] * K.sc, C.shellEdge, 0.9, C.logoSoft)
+    -- two strips of light along the body's foot, either side of the middle
+    local work, unread = lightState()
+    local fy = body[2] + body[4] - 2.7
+    local fw = (body[3] - 30) / 2 - 9
+    lightStrip(body[1] + 15, fy, fw, clock, work, 0)
+    lightStrip(body[1] + body[3] - 15 - fw, fy, fw, clock, work, 0.5)
     -- the power button
     local pb = L.power
     K.gradient(G, K.X(pb[1]), K.Y(pb[2]), pb[3] * K.sc, pb[4] * K.sc, pb[3] / 2 * K.sc, C.shellTop, C.shellFoot)
     K.ring(pb, pb[3] / 2, C.shellEdge, 0.7, 0.6)
+    -- (its ring a status light: green at rest, the pad's colour running while it works, amber breathing while a
+    -- notification waits unread)
+    do
+      local lit, a = C.statusOn, 0.75
+      if work > 0 then lit, a = C.padGlow, 0.55 + 0.45 * math.sin(clock * 14) ^ 2
+      elseif unread then lit, a = C.statusNote, 0.45 + 0.5 * math.sin(clock * 2.4) ^ 2 end
+      K.themeHold(true)
+      K.ring(K.R(pb[1] + 0.9, pb[2] + 0.9, pb[3] - 1.8, pb[4] - 1.8), pb[3] / 2 - 0.9, lit, a, 0.55)
+      K.themeHold(false)
+    end
     G.setColor(C.shellEdge[1] / 255, C.shellEdge[2] / 255, C.shellEdge[3] / 255, 0.85)
     local rad = pb[3] * 0.27 * K.sc
     local pcx, pcy = K.X(pb[1] + pb[3] / 2), K.Y(pb[2] + pb[4] / 2)
@@ -1958,6 +2017,15 @@ return function(deps)
     G.circle("fill", K.X(cx), K.Y(cy), 1.3 * K.sc)
     K.col(C.cameraLens, 0.8)
     G.circle("fill", K.X(cx - 0.3), K.Y(cy - 0.3), 0.5 * K.sc)
+    -- (a status light beside it: green, amber breathing while a notification waits unread)
+    do
+      local _, unread = lightState()
+      local t = K.t or 0
+      K.themeHold(true)
+      K.col(unread and C.statusNote or C.statusOn, unread and 0.45 + 0.5 * math.sin(t * 2.4) ^ 2 or 0.8)
+      G.circle("fill", K.X(cx + 4.2), K.Y(cy), 0.55 * K.sc)
+      K.themeHold(false)
+    end
     -- (the top button: puts it away)
     local pb = L.power
     K.grad(pb, 0.8, C.padTop, C.padFoot)
@@ -2017,7 +2085,20 @@ return function(deps)
     local s = deps.session and deps.session()
     local money = s and tonumber(s.money)
     if money then
-      local digits = amountText(max(0, floor(money)))
+      -- (a change rolls to its new amount; another save's is there at once)
+      local shown = r.moneyShown
+      if shown == nil or r.moneyOf ~= s or K.retro() then
+        shown, r.moneyOf = money, s
+      elseif shown ~= money then
+        local d = money - shown
+        if abs(d) < 1.5 then shown = money
+        else
+          local step = d * min(1, (r.dt or 0) * 9)
+          shown = shown + (d > 0 and max(1, step) or min(-1, step))
+        end
+      end
+      r.moneyShown = shown
+      local digits = amountText(max(0, floor(shown + 0.5)))
       local dw = K.width(digits, 5)
       local sw2 = sign(0, 0, 5, C.ink, true)
       if x - dw - sw2 > mb[1] + 40 then
@@ -2027,12 +2108,14 @@ return function(deps)
       end
     end
     -- (an app open: its name there, as a Mac does)
-    local name = r.winApp and labelOf(r.winApp) or s and (s.name or s.playerName)
+    -- (the glass themes: the window's own tab names it; the bar keeps the player's name)
+    local named = r.winApp and K.retro()
+    local name = named and labelOf(r.winApp) or s and (s.name or s.playerName)
     if type(name) == "string" and name ~= "" then
       local nx = wb[1] + wb[3] + 3
       local ns = K.fit(name, 5, x - nx)
       K.text(name, nx, mb[2] + 1.6 + (5 - ns) * 0.5, ns, C.ink)
-      if r.winApp then K.text(name, nx + 0.25, mb[2] + 1.6 + (5 - ns) * 0.5, ns, C.ink) end
+      if named then K.text(name, nx + 0.25, mb[2] + 1.6 + (5 - ns) * 0.5, ns, C.ink) end
     end
   end
 
@@ -2056,6 +2139,58 @@ return function(deps)
 
   -- an app's window over the screen: a macOS toolbar (the close, minimise and zoom lights, the
   -- title), then the app on the grouped grey
+  -- the glass themes' title strip: a slanted tab in the app's own colour sliding in from the left with its
+  -- picture and name, two slanted stripes after it, a round close button at the right end. The app's colour is
+  -- the accent for its window (a window with a backdrop takes its own)
+  local HEAD_SLATE = { 74, 80, 98 }
+  local function drawWindowHead(L, clock)
+    local G = K.graphics()
+    local UI = K.UI
+    local tb = L.winTitle
+    local app = r.winApp
+    local ac = app and app.color
+    local strong = ac and K.accentOf(ac[1], ac[2], ac[3]) or nil
+    local tabC = strong or HEAD_SLATE
+    r.winT0 = r.winT0 or clock
+    local e = K.outCubic(min(1, max(0, (clock - r.winT0) / 0.32)))
+    local title = labelOf(app) or r.win.title or ""
+    local lean = 4
+    local ts = K.fit(title, 4.8, tb[3] * 0.5)
+    local tw = K.width(title, ts)
+    local glyphW = (app and app.glyph) and 9 or 2
+    local w = 4 + glyphW + tw + 5 + lean
+    local x = tb[1] - (1 - e) * (w + 8)
+    K.scissor(tb)
+    -- (the stripes: the tab's colour, paler)
+    K.col(tabC, 0.45)
+    K.slant(K.R(x + w - lean + 1.6, tb[2], 2.6 + lean, tb[4]), lean)
+    K.col(tabC, 0.2)
+    K.slant(K.R(x + w - lean + 5.8, tb[2], 1.6 + lean, tb[4]), lean)
+    K.themeHold(true)
+    K.col(tabC)
+    K.slant(K.R(x - 2, tb[2], w + 2, tb[4]), 0, lean)
+    K.col(K.BLACK, 0.1)
+    K.box("fill", K.R(x - 2, tb[2] + tb[4] - 0.6, w - lean + 2, 0.6))
+    if app and app.glyph then
+      glyph(G, app.glyph, K.X(x + 4 + 3.6), K.Y(tb[2] + tb[4] / 2), 9.6 * K.sc, K.getFade(), tabC)
+    end
+    K.bold(title, x + 4 + glyphW, tb[2] + (tb[4] - ts * 1.2) / 2, ts, K.WHITE)
+    K.themeHold(false)
+    K.scissor(nil)
+    -- the close button
+    local cx, cy, cr = tb[1] + tb[3] - 7, tb[2] + tb[4] / 2, 3.3
+    local hover = r.hover == "winclose"
+    K.col(hover and UI.red or UI.fillOn)
+    G.circle("fill", K.X(cx), K.Y(cy), cr * K.sc)
+    K.ink(hover and K.WHITE or UI.secondary)
+    G.setLineWidth(max(1, 0.55 * K.sc))
+    local px, py, d = K.X(cx), K.Y(cy), 1.15 * K.sc
+    G.line(px - d, py - d, px + d, py + d)
+    G.line(px - d, py + d, px + d, py - d)
+    K.addHit(K.R(cx - cr - 2, tb[2], cr * 2 + 4, tb[4]), "winclose")
+    K.accent(strong)
+  end
+
   local function drawWindow(L, clock, portrait)
     -- (win.fullscreen: the whole screen, no toolbar and no menu bar over it)
     if r.win.fullscreen then
@@ -2081,6 +2216,7 @@ return function(deps)
     K.box("fill", K.R(wb[1], wb[2] - 9, wb[3], wb[4] + 9), D.SCREEN_RADIUS)
     K.grad(tb, 0, UI.toolbar, UI.toolbarFoot)
     K.hairline(tb[1], tb[2] + tb[4] - 0.25, tb[3])
+    if not K.retro() then drawWindowHead(L, clock, portrait) else
     -- (only the red one does anything: the window is the whole screen)
     local cb = L.winClose
     local cx, cy = cb[1] + cb[3] / 2, cb[2] + cb[4] / 2
@@ -2108,6 +2244,7 @@ return function(deps)
     K.addHit(K.R(cb[1] - 2, cb[2] - 1, cb[3] + 4, cb[4] + 2), "winclose")
     local title = labelOf(r.winApp) or r.win.title
     K.bold(title, tb[1], tb[2] + 2.5, 4.8, UI.label, "center", tb[3])
+    end
     local body = L.winBody
     local wa = r.winArea or {}
     r.winArea = wa
@@ -2605,7 +2742,9 @@ return function(deps)
         local sb, mb = L.screen, L.menubar
         local bw = min(124, sb[3] - 10)
         local lift, fade = Nt.offset(clock)
-        local b = K.R(sb[1] + sb[3] - bw - 4 + (1 - k) * (bw + 8), mb[2] + mb[4] + 3 + lift, bw, 24)
+        -- (the glass themes: under a window's title strip, clear of its close button)
+        local under = (r.win and not r.win.fullscreen and not K.retro()) and L.winTitle[4] or 0
+        local b = K.R(sb[1] + sb[3] - bw - 4 + (1 - k) * (bw + 8), mb[2] + mb[4] + 3 + under + lift, bw, 24)
         -- (lifted past the screen's top: cut at it, as a card going under the menu bar)
         K.scissor(sb)
         Nt.drawCard(rec, b, min(1, k * 1.5) * fade)

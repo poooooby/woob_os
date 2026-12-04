@@ -131,27 +131,33 @@ return function(K, env, T, A, partyView)
     mv.tab = mv.tab and approach(mv.tab, B.pi, dt, 16) or B.pi
     local tb = K.R(x, y, w, th)
     local rad = th / 2
-    K.col(C.white, 0.32)
-    K.box("fill", tb, rad)
-    K.ring(tb, rad, C.white, 0.7, 0.3)
     local sw = (w - 1) / n
     local tx = x + 0.5 + (mv.tab - 1) * sw
-    K.col(C.black, 0.1)
-    K.box("fill", K.R(tx, y + 0.9, sw, th - 1), rad - 0.5)
-    K.col(C.white)
-    K.box("fill", K.R(tx, y + 0.5, sw, th - 1), rad - 0.5)
+    -- (the glass themes: the kit's slanted track, the pocket's tab in the accent, its words white)
+    -- (one pocket alone -- Red's Bag -- keeps the plain strip: a whole row in the accent would shout)
+    local slanted = n > 1 and K.tabTrack(x, y, w, th, n, mv.tab)
+    if not slanted then
+      K.col(C.white, 0.32)
+      K.box("fill", tb, rad)
+      K.ring(tb, rad, C.white, 0.7, 0.3)
+      K.col(C.black, 0.1)
+      K.box("fill", K.R(tx, y + 0.9, sw, th - 1), rad - 0.5)
+      K.col(C.white)
+      K.box("fill", K.R(tx, y + 0.5, sw, th - 1), rad - 0.5)
+    end
     for i = 1, n do
       local p = B.pockets[i]
       local sb = K.R(x + 0.5 + (i - 1) * sw, y + 0.5, sw, th - 1)
       local on = abs(mv.tab - i) < 0.5
       if B.compact and env.typeArt then
         local pc = POCKET_C[p] or POCKET_C.ITEMS
-        env.typeArt.pocket(p, sb[1] + sb[3] / 2, sb[2] + sb[4] / 2, sb[4] * 0.78, 0, on and pc[1] or K.UI.secondary, on and 1 or 0.7)
+        env.typeArt.pocket(p, sb[1] + sb[3] / 2, sb[2] + sb[4] / 2, sb[4] * 0.78, 0,
+          on and (slanted and C.white or pc[1]) or K.UI.secondary, on and 1 or 0.7)
       else
         local label = T(POCKET_KEY[p] or "pocket.ITEMS")
         local fs = K.fit(label, 4.2, sw - 2)
         local ty = sb[2] + (sb[4] - fs * 1.2) / 2
-        if on then K.bold(label, sb[1], ty, fs, K.UI.label, "center", sb[3])
+        if on then K.bold(label, sb[1], ty, fs, slanted and C.white or K.UI.label, "center", sb[3])
         else K.text(label, sb[1], ty, fs, K.UI.secondary, "center", sb[3]) end
       end
       K.addHit(sb, "win", A.POCKET + i)
@@ -542,8 +548,11 @@ return function(K, env, T, A, partyView)
     end
     -- (the Kanto Gear's screen: the pocket's name as the title, its tabs pictures)
     local title = B.compact and T(POCKET_KEY[pocket] or "pocket.ITEMS") or (B.title or "")
-    local fs = K.fit(title, 6, w - bw - 2 * M - 6)
-    K.bold(title, x + M + 1, y + 1 + (TOP_H - fs * 1.2) / 2, fs, C.ink)
+    -- (the glass themes: on a slanted plate in the pocket's colour)
+    if not K.titlePlate(title, x + M, y + 2.5, w - bw - 2 * M - 4, 8, 5.2) then
+      local fs = K.fit(title, 6, w - bw - 2 * M - 6)
+      K.bold(title, x + M + 1, y + 1 + (TOP_H - fs * 1.2) / 2, fs, C.ink)
+    end
     local top = y + TOP_H + 2
     local th = tabs(B, x + M, top, w - 2 * M, dt) or TAB_H
     top = top + th + GAP + 1

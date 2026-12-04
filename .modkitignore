@@ -42,6 +42,12 @@ docs/screenshots/market-stall.png
 docs/screenshots/mods.png
 docs/screenshots/party.png
 docs/screenshots/radio.png
+docs/screenshots/retro-desktop.png
+docs/screenshots/retro-pokedex.png
+docs/screenshots/retro-summary.png
+docs/screenshots/retro-dark-boxes.png
+docs/screenshots/retro-dark-party.png
+docs/screenshots/retro-dark-slots.png
 wallpapers/blastoise-test-wallpaper.png
 tests/drivers/textaudit.lua
 tools/build_atlas.py

@@ -252,13 +252,27 @@ return function(deps)
     local s = b[4] - 8
     local cx, cy = b[1] + 4 + s / 2, b[2] + b[4] / 2
     if app then
-      K.col(app.color, a)
+      local tile = app.color
+      if not glass and not K.retro() and K.slant then
+        -- (the glass themes' banner: its end in the app's colour, cut on a slant -- the colour under the card's
+        -- own rounded end, the card's dark laid back over it from the slant on)
+        local lean = b[4] * 0.3
+        local xr = b[1] + s + 7 + lean
+        K.themeHold(true)
+        K.col(tile, a)
+        K.box("fill", K.R(b[1], b[2], xr - b[1] + rad + 1, b[4]), rad)
+        K.col(CARD, a)
+        K.slant(K.R(xr - lean, b[2], rad + lean + 2, b[4]), lean, 0)
+        K.themeHold(false)
+        tile = K.dark(tile, 0.2)
+      end
+      K.col(tile, a)
       -- (retro: the app's tile square, as its icon is on the desktop)
       if K.retro() then K.box("fill", K.R(cx - s / 2, cy - s / 2, s, s))
       else G.circle("fill", K.X(cx), K.Y(cy), s / 2 * K.sc) end
-      if deps.glyph then pcall(deps.glyph, G, app.glyph, K.X(cx), K.Y(cy), s * K.sc, a, app.color) end
+      if deps.glyph then pcall(deps.glyph, G, app.glyph, K.X(cx), K.Y(cy), s * K.sc, a, tile) end
     end
-    local tx = b[1] + 8 + s
+    local tx = b[1] + 8 + s + ((app and not glass and not K.retro() and K.slant) and b[4] * 0.3 + 1 or 0)
     local right = b[1] + b[3] - (rec.sp and (b[4] + 1) or 5)
     local ts = min(4.2, b[4] * 0.2)
     local soft = glass and GLASS_SOFT or SOFT

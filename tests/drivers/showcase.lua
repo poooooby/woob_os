@@ -9,8 +9,10 @@
 --   POKEPORT_DRIVER=mods/woob_os/tests/drivers/showcase.lua "/c/Program Files/LOVE/lovec.exe" .
 --
 -- SHOWCASE_AUTO=<dir> walks every scene by itself through the same keys, a screenshot of each in <dir>
--- and a log (driver.log), then quits. SHOWCASE_BARE=1: no caption over the screenshots.
+-- and a log (driver.log), then quits (a banner that dropped in by itself is waited out before a picture, but in the
+-- banner's own scene). SHOWCASE_BARE=1: no caption over the screenshots.
 -- SHOWCASE_THEME=dark | oled | retro | retroDark: every scene in that theme (the kit's alone; Settings untouched).
+-- SHOWCASE_ONLY=<words, comma-separated>: only the scenes whose title has one of them (Summary,Settings).
 -- SHOWCASE_FACE=<typeface id> (pixelify, dotgothic, ...): every scene in that typeface (nothing saved either).
 -- SHOWCASE_TEXT=<percent> (with SHOWCASE_AUTO): each scene's text audited at 100% and at that size (the kit's
 -- K.audit), what's new at that size logged ("TEXT" lines: texts running over each other or out of their
@@ -429,11 +431,20 @@ local function body(game, log, auto)
     ["Kyogre's rainstorm"] = function() return emerald end, ["Groudon's sandstorm"] = function() return emerald end,
   }
   local scenes = {}
+  -- (SHOWCASE_ONLY=Summary,Settings: only the scenes whose title has one of those words)
+  local only = os.getenv("SHOWCASE_ONLY")
+  local function wanted(title)
+    if not only or only == "" then return true end
+    for word in only:gmatch("[^,]+") do if title:lower():find(word:lower(), 1, true) then return true end end
+    return false
+  end
   for _, sc in ipairs(all) do
     local w = WHEN[sc.title]
     local ok, yes = true, true
     if w then ok, yes = pcall(w) end
-    if ok and yes then scenes[#scenes + 1] = sc else log("  left out here: " .. sc.title) end
+    if ok and yes and wanted(sc.title) then scenes[#scenes + 1] = sc
+    elseif ok and yes then -- (left out by SHOWCASE_ONLY)
+    else log("  left out here: " .. sc.title) end
   end
 
   -- ------- the keys, and the caption over everything
@@ -525,6 +536,10 @@ local function body(game, log, auto)
     local textIssues = 0
     local function shoot()
       local name = string.format("%02d_%s.png", cur, scenes[cur].title:gsub("[^%w]+", "_"))
+      -- (a banner that dropped in by itself -- the day's swarm -- gone before the picture, but in the banner's own scene)
+      if Nt and Nt.showing and not scenes[cur].title:lower():find("banner", 1, true) then
+        if not waitFor(function() return not Nt.showing() and Nt.waiting() == 0 end, 900) then log("  a banner still up: " .. scenes[cur].title) end
+      end
       if audit then
         local fresh, n = audit(textPct)
         for _, line in ipairs(fresh) do log(("TEXT %s: %s"):format(scenes[cur].title, line)) end
