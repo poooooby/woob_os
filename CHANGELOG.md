@@ -5,6 +5,8 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [0.31.1] - 2026-12-03
+
 ### Changed
 - **Brighter warm colours.** On a yellow or orange screen (the Phone, the GTS, Slots, an Electric or a Fire
   Pokémon's pages) the chosen row, tab and button are a gold or a bright orange. They were a dark mustard and
