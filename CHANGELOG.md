@@ -5,6 +5,8 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-03
+
 ### Changed
 - **The Light, Dark and OLED themes look less like a desktop computer and more like the newer Pokémon games.**
   The home screen, the dock and the menu bar are as they were; the windows and menus are what changed:
