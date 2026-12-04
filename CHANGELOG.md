@@ -5,6 +5,8 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [0.31.2] - 2026-12-03
+
 ### Fixed
 - **TMs and HMs named with their move in the Mart and Items:** selling from the TM Case, at a shop counter that
   sells TMs, and on both sides of the Items window, each one says its move ("TM01 Focus Punch"), as the Bag does,
