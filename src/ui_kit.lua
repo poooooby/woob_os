@@ -294,15 +294,118 @@ return function(deps)
     end
     return c or nil
   end
-  -- K.accentFrom(r, g, b) (0..1): the accent from a window's colour. A grey one (an eased colour passing between
-  -- two hues) keeps the last for half a second, then it's the blue
-  local accLast, accLastT = nil, -10
-  function K.accentFrom(r, g, b)
+  -- K.accentFrom(r, g, b) (0..1): the accent from a window's colour, which the window eases from one colour to the
+  -- next. Each shade on the way isn't asked for its own accent (blue to orange passed violet, pink and red: the
+  -- accent stepped through them): where the colour is heading is told from how it moves -- each channel eased at
+  -- one rate (K.approach), it travels a straight line, each frame a share 1 - e^(-rate x dt) of the way left; the
+  -- rate is found from the last two steps and their frames' lengths (frames aren't all as long: a guess from the
+  -- steps alone overshot, yellow to purple by way of blue), and the rest of the way is the step x e^(-k) / (1 -
+  -- e^(-k)), k = rate x dt -- and the accent blends from what shows to that one's accent over ACC_BLEND seconds (16
+  -- steps, each kept). The guess wobbles near the end (a frame's length varies, each channel snaps home on its
+  -- own): a new destination is taken only when asked twice running and well away from the last one's, or once the
+  -- colour has stopped. A grey colour, once stopped: the blue. A call after a gap (another window, its first
+  -- frame) takes the colour's accent at once.
+  local ACC_NONE = { 10, 132, 254 }   -- (the blue as a target to blend to; not the blue itself: that's remapped)
+  local ACC_BLEND = 0.3
+  local acc = { r = 0, g = 0, b = 0, t = -10, step = 0, dt = 0, rate = nil, a = nil, b2 = nil, shown = nil, t0 = -10,
+                tr = 0, tg = 0, tb = 0, want = nil }
+  -- (the easing rate that took a step s2 over dt2 after a step s1 over dt1: s2 / s1 = e^(-r dt1) (1 - e^(-r dt2)) /
+  -- (1 - e^(-r dt1)), r between 0.5 and 80 a second, by halving)
+  local exp = math.exp
+  local function accRate(s1, d1, s2, d2)
+    local want = s2 / s1
+    local lo, hi = 0.5, 80
+    for _ = 1, 22 do
+      local r = (lo + hi) / 2
+      local e1 = exp(-r * d1)
+      local got = e1 * (1 - exp(-r * d2)) / (1 - e1)
+      if got > want then lo = r else hi = r end
+    end
+    return (lo + hi) / 2
+  end
+  local function accTarget(r, g, b, still)
     local c = K.accentOf(r * 255, g * 255, b * 255)
+    if c then return c end
+    return still and ACC_NONE or nil
+  end
+  local function accShow(c) K.accent(c ~= ACC_NONE and c or nil) end
+  -- K.accentTo(c): the colour (0..255, a kept table) the window is easing its backdrop to, told before K.backdrop
+  -- this frame: its accent is the blend's end, no guessing (every window that eases its colour tells it; a guess
+  -- is for one that doesn't)
+  local goal, goalT = nil, -10
+  function K.accentTo(c) goal, goalT = c, K.t or 0 end
+  function K.accentFrom(r, g, b)
     local now = K.t or 0
-    if c then accLast, accLastT = c, now
-    elseif accLast and now >= accLastT and now - accLastT < 0.5 then c = accLast end
-    K.accent(c)
+    local A = acc
+    local told = goal and goalT == now and goal or nil
+    -- (a second backdrop in the same frame, the same colour: the same accent)
+    if now == A.t and A.shown and r == A.r and g == A.g and b == A.b then return accShow(A.shown) end
+    local dr, dg, db = r - A.r, g - A.g, b - A.b
+    local step = math.sqrt(dr * dr + dg * dg + db * db)
+    local still = step < 0.0005
+    if now - A.t > 0.3 or now < A.t or not A.shown then
+      -- (fresh: the colour's own accent at once)
+      local c = told and accTarget(told[1] / 255, told[2] / 255, told[3] / 255, true) or accTarget(r, g, b, true)
+      A.a, A.b2, A.shown, A.want, A.t0 = c, c, c, nil, -10
+      A.tr, A.tg, A.tb = r, g, b
+      A.r, A.g, A.b, A.t, A.step, A.dt, A.rate = r, g, b, now, 0, 0, nil
+      return accShow(c)
+    end
+    -- (where it's heading: here when still or just set off; else the rest of the way at the rate the steps show,
+    -- the rate's guesses averaged while the colour keeps moving)
+    local tr, tg, tb = r, g, b
+    local dt = now - A.t
+    if not still and A.step > 0 and A.dt > 0 and dt > 0 then
+      local rate = accRate(A.step, A.dt, step, dt)
+      rate = A.rate and (A.rate + rate) / 2 or rate
+      A.rate = rate
+      local e = exp(-rate * dt)
+      local f = e / (1 - e)
+      if f > 60 then f = 60 end
+      tr, tg, tb = r + dr * f, g + dg * f, b + db * f
+    elseif still then
+      A.rate = nil
+    end
+    if tr < 0 then tr = 0 elseif tr > 1 then tr = 1 end
+    if tg < 0 then tg = 0 elseif tg > 1 then tg = 1 end
+    if tb < 0 then tb = 0 elseif tb > 1 then tb = 1 end
+    local target
+    if told then
+      -- (told: that colour's accent, at once)
+      target = accTarget(told[1] / 255, told[2] / 255, told[3] / 255, true)
+      if target ~= A.b2 then
+        A.a, A.b2, A.t0, A.want = A.shown, target, now, nil
+        A.tr, A.tg, A.tb = told[1] / 255, told[2] / 255, told[3] / 255
+      end
+      target = A.b2
+    else
+      target = accTarget(tr, tg, tb, still)
+    end
+    if target and target ~= A.b2 then
+      local er, eg, eb = tr - A.tr, tg - A.tg, tb - A.tb
+      local far = er * er + eg * eg + eb * eb > 0.0025
+      if still or (far and A.want == target) then
+        A.a, A.b2, A.t0, A.want = A.shown, target, now, nil
+        A.tr, A.tg, A.tb = tr, tg, tb
+      elseif far then
+        A.want = target
+      end
+    elseif target == A.b2 then
+      A.want = nil
+      A.tr, A.tg, A.tb = tr, tg, tb
+    end
+    -- (the blend: eased, in sixteenths)
+    local k = (now - A.t0) / ACC_BLEND
+    if k < 0 then k = 0 elseif k > 1 then k = 1 end
+    k = k * k * (3 - 2 * k)
+    k = floor(k * 16 + 0.5) / 16
+    local shown
+    if k >= 1 or A.a == A.b2 or not A.a then shown = A.b2
+    elseif k <= 0 then shown = A.a
+    else shown = mix(A.a, A.b2, k) end
+    A.shown = shown
+    A.r, A.g, A.b, A.t, A.step, A.dt = r, g, b, now, step, dt
+    return accShow(shown)
   end
   -- (a colour as the theme has it: a fill's, or ink's)
   local function tf(c)

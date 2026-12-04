@@ -5,6 +5,14 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Fixed
+- **TMs and HMs named with their move in the Mart and Items:** selling from the TM Case, at a shop counter that
+  sells TMs, and on both sides of the Items window, each one says its move ("TM01 Focus Punch"), as the Bag does,
+  on FireRed, LeafGreen, Ruby, Sapphire and Emerald.
+- **A screen's colour changes in one smooth blend.** Turning the Bag's pocket, moving down the GTS or the party,
+  paging the Pokédex: the chosen row, tabs and buttons go straight from the old colour to the new one. They used to
+  flicker through three or four colours on the way.
+
 ## [0.31.1] - 2026-12-03
 
 ### Changed

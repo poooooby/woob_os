@@ -896,6 +896,7 @@ return function(ctx, env)
     local tile = SECTIONS[st.section].tile
     local rate = mv.coloured and 7 or 1000
     mv.coloured = true
+    if K.accentTo then K.accentTo(tile) end   -- (the accent: where the colour is heading)
     mv.r, mv.g, mv.b = approach(mv.r, tile[1] / 255, dt, rate), approach(mv.g, tile[2] / 255, dt, rate),
       approach(mv.b, tile[3] / 255, dt, rate)
     mv.r2 = approach(mv.r2, (tile[1] + (255 - tile[1]) * 0.45) / 255, dt, rate)

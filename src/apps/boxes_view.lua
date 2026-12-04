@@ -736,6 +736,7 @@ return function(K, env, T, Bx, st, A)
       t1 = t1 or C.slate
       local rate = mv.coloured and 6 or 1000
       mv.coloured = true
+      if K.accentTo then K.accentTo(t1) end   -- (the accent: where the colour is heading)
       mv.r, mv.g, mv.b = approach(mv.r, t1[1] / 255, dt, rate), approach(mv.g, t1[2] / 255, dt, rate),
         approach(mv.b, t1[3] / 255, dt, rate)
       local k2 = t2 == t1 and 0.35 or 0

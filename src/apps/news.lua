@@ -184,6 +184,7 @@ return function(ctx, env)
     local x, y, w, h = body[1], body[2], body[3], body[4]
     local c = tagColor(cast.stories[st.i])
     if mv.coloured then
+      if K.accentTo then K.accentTo(c) end   -- (the accent: where the colour is heading)
       mv.r = K.approach(mv.r, c[1] / 255, mv.dt, 4)
       mv.g = K.approach(mv.g, c[2] / 255, mv.dt, 4)
       mv.b = K.approach(mv.b, c[3] / 255, mv.dt, 4)

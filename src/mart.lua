@@ -11,6 +11,8 @@
 --   Mt.buy(s, id, qty, badges) -> true, bonus | false, reason   (bonus: a Premier Ball came with it)
 --   Mt.sell(s, id, qty) -> true, earned | false, reason
 --   Mt.sellRows(s, pocket) -> rows { id, qty, name, desc, price (nil: can't be sold) }
+--   Mt.nameOf(id [, info]) -> an item's name as the Bag shows it (a TM / HM with its move: "TM01 Focus Punch"):
+--                            src/inventory.lua's Inv.nameOf, which main.lua puts here; the game's name without it
 --   Mt.seen() -> the Badges at the last visit (nil: never visited) ; Mt.see(n)
 --   reasons: "badges" | "money" | "bag_full" | "cant_sell" | "gone" (lang/*.lua "reason.mart.<reason>")
 
@@ -58,6 +60,11 @@ return function(engine, deps)
   end
   local function descOf(info)
     return ((info and info.description) or ""):gsub("\\n", " "):gsub("\\p", " "):gsub("\n", " ")
+  end
+
+  function Mt.nameOf(id, info)
+    info = info or infoOf(id)
+    return info and info.name or tostring(id)
   end
 
   function Mt.price(id)
@@ -175,7 +182,7 @@ return function(engine, deps)
     if not ok or not rows then return out end
     for _, row in ipairs(rows) do
       local info = infoOf(row.id)
-      out[#out + 1] = { id = row.id, qty = tonumber(row.qty) or 0, name = info and info.name or tostring(row.id),
+      out[#out + 1] = { id = row.id, qty = tonumber(row.qty) or 0, name = Mt.nameOf(row.id, info),
                         desc = descOf(info), price = Mt.sellPrice(row.id) }
     end
     return out

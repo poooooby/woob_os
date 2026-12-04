@@ -2281,8 +2281,19 @@ window gets it without a line of its own; none of it applies in the Retro themes
   hues, as the blue it stands in for; the warm ones let brighter, down to 2.3 to 1 at yellow, whose hue turns to
   gold: held to the blue's brightness a yellow was a mustard and an orange a brown, 2026-12-03), nil for a grey (saturation under 0.26: the blue stays). It is one of 24, by the hue alone: an
   accent per shade made garbage for as long as a backdrop's colour eased (each new accent keeps its own copies
-  of the blue's colours), where a hue is made once. `accOf` keeps nothing for a colour that isn't the blue's. A grey between two hues (a colour turning into another) keeps the
-  last accent for half a second. The accent starts over each `K.frame` / `K.place`. To leave a colour alone,
+  of the blue's colours), where a hue is made once. `accOf` keeps nothing for a colour that isn't the blue's. The accent starts over each `K.frame` / `K.place`.
+- **The accent while a window's colour changes** (2026-12-03): asking each eased shade for its accent stepped it
+  through every hue between (blue to orange: violet, pink, red; a grey between them: a hold, then a jump). A window
+  tells the kit the colour it's easing to, `K.accentTo(c)` (0..255, before `K.backdrop` that frame; every window
+  that eases its colour does, the line above its `approach`), and `K.accentFrom` blends from the accent showing to
+  that colour's over `ACC_BLEND` (0.3 s, eased, in sixteenths: `mix`, kept). A window that doesn't tell gets a guess
+  from how its colour moves (each channel eased at one rate: the rate from the last two steps and their frames'
+  lengths, the rest of the way from it); a new guess is taken only asked twice running and well away from the
+  last, or once the colour stops -- the guess is the fallback only: a window whose frames step at another pace
+  than `K.t` (the GTS on the desktop) threw it off. A grey colour: the blue (`ACC_NONE`, a near-blue blended to,
+  then `K.accent(nil)`). A call after 0.3 s without one (another window) takes the accent at once; a second
+  backdrop in a frame keeps the first's. `tests/desktop_test.lua` eases three changes frame by frame and checks
+  every accent shown lies on the straight way; the scratchpad's `accentwatch_driver.lua` logs them in the game. To leave a colour alone,
   don't write it as 10, 132, 255. `K.accented(c)` for a caller that sets colours itself.
 - **Slanted shapes.** `K.slant(b, l, r)`: a bar whose sides lean (LÖVE fills polygons without smoothing: a
   line of the same colour over the edges). `K.titlePlate(title, x, y, w, h, size, align)` (the Bag, the

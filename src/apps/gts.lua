@@ -1470,6 +1470,7 @@ return function(ctx, env)
     if c1 then c2 = t2 and TYPE[t2] or c1 else c1, c2 = C.globeA, C.globeB end
     local rate = mv.coloured and 6 or 1000
     mv.coloured = true
+    if K.accentTo then K.accentTo(c1) end   -- (the accent: where the colour is heading)
     mv.r = K.approach(mv.r, c1[1] / 255, dt, rate)
     mv.g = K.approach(mv.g, c1[2] / 255, dt, rate)
     mv.b = K.approach(mv.b, c1[3] / 255, dt, rate)

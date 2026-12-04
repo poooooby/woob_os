@@ -1206,6 +1206,7 @@ return function(K, env, T, st, A, KINDS)
     t1 = t1 or C.slate
     local rate = mv.coloured and 8 or 1000
     mv.coloured = true
+    if K.accentTo then K.accentTo(t1) end   -- (the accent: where the colour is heading)
     mv.r, mv.g, mv.b = approach(mv.r, t1[1] / 255, dt, rate), approach(mv.g, t1[2] / 255, dt, rate),
       approach(mv.b, t1[3] / 255, dt, rate)
     -- (the second light: the second type, else the first's, lighter)

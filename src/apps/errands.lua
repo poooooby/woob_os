@@ -969,6 +969,7 @@ return function(ctx, env)
     local c2 = job and job.types and TYPE[job.types[1]] or C.violet
     local rate = mv.coloured and 6 or 1000
     mv.coloured = true
+    if K.accentTo then K.accentTo(c1) end   -- (the accent: where the colour is heading)
     mv.r, mv.g, mv.b = K.approach(mv.r, c1[1] / 255, dt, rate), K.approach(mv.g, c1[2] / 255, dt, rate),
       K.approach(mv.b, c1[3] / 255, dt, rate)
     mv.r2, mv.g2, mv.b2 = K.approach(mv.r2, c2[1] / 255, dt, rate), K.approach(mv.g2, c2[2] / 255, dt, rate),

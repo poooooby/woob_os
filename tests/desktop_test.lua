@@ -741,6 +741,37 @@ T.check(not ok and why == "gone", "nor more than there are")
 ms.money = 999990
 T.check(Mt.sell(ms, POTION, 1) and ms.money == 999999, "the money stops at 999,999")
 T.eq(Mt.sellRows(ms, "POKE_BALLS")[1].price, Mt.sellPrice(Mt.sellRows(ms, "POKE_BALLS")[1].id), "the Bag's rows, priced to sell")
+-- (a TM to sell: named with its move, as the Bag names it)
+do
+  local ItemsData = require("src.core.game3.items_data")
+  local P = require("src.core.game3.pokemon")
+  local tmId
+  for id = 289, 346 do if ItemsData.isTm(id) and P.moveFromTmItem(id) then tmId = id break end end
+  if tmId then
+    local name = Mt.nameOf(tmId)
+    local move = tostring(P.moveName(P.moveFromTmItem(tmId)) or "")
+    T.check(name:find("^" .. ItemsData.info(tmId).name .. " ") ~= nil and name:lower():find(move:lower(), 1, true) ~= nil,
+      "a TM's name with its move (" .. name .. ")")
+    Bag.add(ms.bag, tmId, 1)
+    local shown
+    for _, r in ipairs(Mt.sellRows(ms, "TM_CASE")) do if r.id == tmId then shown = r.name end end
+    T.eq(shown, name, "the sell list names the TM with its move")
+    -- (the Items window: the Bag's side and the PC's)
+    local inv = X._test.inv
+    local bagName, pcName
+    for _, r in ipairs(inv.bagRows(ms, "TM_CASE")) do if r.id == tmId then bagName = r.name end end
+    T.eq(bagName, name, "the Items window's Bag names the TM with its move")
+    local Storage = require("src.core.game3.storage")
+    local stor = Storage.ensure(ms)
+    stor.items[#stor.items + 1] = { id = tmId, qty = 1 }
+    for _, r in ipairs(inv.pcRows(ms)) do if r.id == tmId then pcName = r.name end end
+    T.eq(pcName, name, "and the PC's side")
+    stor.items[#stor.items] = nil
+    T.eq(Mt.nameOf(POTION), ItemsData.info(POTION).name, "anything else: its own name")
+  else
+    T.check(false, "a TM in the game's items")
+  end
+end
 
 -- the window: a locked item, a purchase onto the pad, a sale off it
 s.money = 10000
@@ -2975,11 +3006,67 @@ do
     T.check(Kt.toneFill(lightBlue) == Kt.light(fire, 0.5), "a tint of the blue: that tint of the accent")
     T.check(Kt.toneFill(Kt.UI.red) == Kt.UI.red and Kt.toneInk(Kt.UI.label) == Kt.UI.label, "other colours as they are")
     Kt.accent(nil)
-    Kt.accentFrom(240 / 255, 128 / 255, 48 / 255)
-    T.check(Kt.accentNow() == fire, "a window's colour: its accent")
-    Kt.accentFrom(0.5, 0.5, 0.5)
-    T.check(Kt.accentNow() == fire, "a grey a moment later (a colour turning to another): the last accent kept")
-    Kt.accent(nil)
+    ;(function() -- (its own function: the file's main one is at Lua's 200 locals)
+      local t0 = Kt.t
+      Kt.t = 1000
+      Kt.accentFrom(240 / 255, 128 / 255, 48 / 255)
+      T.check(Kt.accentNow() == fire, "a window's colour: its accent")
+      -- (a window easing its colour from a Water blue to that orange, as the windows do (one rate a channel, frame by
+      -- frame): the accent goes from the one to the other and through nothing else -- not the violet, pink and red a
+      -- blue-to-orange colour passes)
+      local water = Kt.accentOf(104, 144, 240)
+      local function along(c, a, b)
+        if c == a or c == b then return true end
+        -- (on the straight way between them)
+        local best = 1e9
+        for i = 0, 64 do
+          local k = i / 64
+          local d = 0
+          for j = 1, 3 do d = d + math.abs(c[j] - (a[j] + (b[j] - a[j]) * k)) end
+          best = math.min(best, d)
+        end
+        return best < 6
+      end
+      local function ease(from, to, frames, rate)
+        local r, g, b = from[1] / 255, from[2] / 255, from[3] / 255
+        local seen, off = {}, 0
+        for _ = 1, frames do
+          Kt.t = Kt.t + 1 / 60
+          r = Kt.approach(r, to[1] / 255, 1 / 60, rate)
+          g = Kt.approach(g, to[2] / 255, 1 / 60, rate)
+          b = Kt.approach(b, to[3] / 255, 1 / 60, rate)
+          Kt.accentFrom(r, g, b)
+          local c = Kt.accentNow()
+          if c and not seen[c] then seen[c] = true end
+        end
+        return seen
+      end
+      Kt.t = 2000
+      Kt.accentFrom(104 / 255, 144 / 255, 240 / 255)
+      T.check(Kt.accentNow() == water, "a Water blue: its accent")
+      for _, rate in ipairs({ 6, 9, 16 }) do
+        local fromA = Kt.accentNow()
+        local toA = rate % 2 == 0 and fire or water
+        local toC = rate % 2 == 0 and { 240, 128, 48 } or { 104, 144, 240 }
+        local fromC = rate % 2 == 0 and { 104, 144, 240 } or { 240, 128, 48 }
+        local seen = ease(fromC, toC, 90, rate)
+        local stray, n = 0, 0
+        for c in pairs(seen) do
+          n = n + 1
+          if not along(c, fromA, toA) then stray = stray + 1 end
+        end
+        T.check(stray == 0 and Kt.accentNow() == toA and n >= 4,
+          ("eased at %d: the accent blends straight to the new one (%d shades, %d off the way)"):format(rate, n, stray))
+        Kt.t = Kt.t + 0.1
+      end
+      -- (a grey window: the blue, once its colour has stopped)
+      Kt.t = 3000
+      Kt.accentFrom(240 / 255, 128 / 255, 48 / 255)
+      for _ = 1, 30 do Kt.t = Kt.t + 1 / 60 Kt.accentFrom(0.5, 0.5, 0.5) end
+      T.check(Kt.accentNow() == nil, "a grey colour, still: the blue")
+      Kt.t = t0
+      Kt.accent(nil)
+    end)()
     T.check(Kt.toneFill(blue) == blue, "no accent: the blue")
     Kt.setTheme("retro")
     Kt.accent(fire)

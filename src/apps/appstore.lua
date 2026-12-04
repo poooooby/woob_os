@@ -565,6 +565,7 @@ return function(ctx, env)
       local c = shown.app.color
       local rate = mv.coloured and 7 or 1000
       mv.coloured = true
+      if K.accentTo then K.accentTo(c) end   -- (the accent: where the colour is heading)
       mv.r, mv.g, mv.b = approach(mv.r, c[1] / 255, dt, rate), approach(mv.g, c[2] / 255, dt, rate),
         approach(mv.b, c[3] / 255, dt, rate)
       mv.r2 = approach(mv.r2, (c[1] + (255 - c[1]) * 0.45) / 255, dt, rate)

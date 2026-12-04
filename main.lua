@@ -483,6 +483,8 @@ return function(mod)
       if key == "typeface" and Tf and Tf.refresh() then Kit.resetFaces() end
     end,
   }
+  -- (the Mart names a TM with its move as the Bag and the Items window do: the item model's name)
+  if env.mart and env.inv then env.mart.nameOf = env.inv.nameOf end
   -- the notifications: pushed by the models below, made once the apps are (Nt set further down);
   -- quiet (the list only) while the player is looking at that app already
   local Nt, Desktop, Watch

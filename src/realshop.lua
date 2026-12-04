@@ -135,7 +135,9 @@ return function(engine, deps)
           local okDs, desc = pcall(ItemsData.description, id)
           desc = okDs and type(desc) == "string" and desc or tostring(info.description or "")
           desc = desc:gsub("\\n", " "):gsub("\\p", " "):gsub("\n", " ")
-          row = { id = id, price = p, name = info.name or tostring(id), pocket = okP and pocket or "ITEMS",
+          -- (a TM / HM with its move, as the Bag and the sell list name it)
+          local name = deps.base and deps.base.nameOf and deps.base.nameOf(id, info) or info.name or tostring(id)
+          row = { id = id, price = p, name = name, pocket = okP and pocket or "ITEMS",
                   desc = desc }
         end
       end

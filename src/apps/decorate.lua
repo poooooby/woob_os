@@ -525,6 +525,7 @@ return function(ctx, env)
     local t1 = catColour(st.cat)
     local rate = mv.coloured and 6 or 1000
     mv.coloured = true
+    if K.accentTo then K.accentTo(t1) end   -- (the accent: where the colour is heading)
     mv.r, mv.g, mv.b = approach(mv.r, t1[1] / 255, dt, rate), approach(mv.g, t1[2] / 255, dt, rate),
       approach(mv.b, t1[3] / 255, dt, rate)
     mv.r2 = approach(mv.r2, (t1[1] + (255 - t1[1]) * 0.4) / 255, dt, rate)

@@ -296,6 +296,7 @@ return function(ctx, env)
     local t2 = st.folder == "held" and C.slate2 or C.slate
     local rate = mv.coloured and 6 or 1000
     mv.coloured = true
+    if K.accentTo then K.accentTo(t1) end   -- (the accent: where the colour is heading)
     mv.r, mv.g, mv.b = approach(mv.r, t1[1] / 255, dt, rate), approach(mv.g, t1[2] / 255, dt, rate),
       approach(mv.b, t1[3] / 255, dt, rate)
     mv.r2, mv.g2, mv.b2 = approach(mv.r2, t2[1] / 255, dt, rate), approach(mv.g2, t2[2] / 255, dt, rate),

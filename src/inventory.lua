@@ -58,6 +58,34 @@ return function(engine)
   local function important(info)
     return info ~= nil and (tonumber(info.importance) or 0) ~= 0
   end
+  -- an item's name as the Bag shows it: a TM / HM with its move ("TM01 Focus Punch"; the move's name as the summary
+  -- has it, the game keeps capitals), kept per item. The Items window's rows, the Mart's sell list and a shop
+  -- counter's goods name it so (main.lua hands it to the Mart)
+  local function titled(s)
+    s = tostring(s or "")
+    if s:find("%l") then return s end
+    return (s:lower():gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end))
+  end
+  local tmNames = {}
+  function Inv.nameOf(id, info)
+    local ItemsData = engine("src.core.game3.items_data")
+    if info == nil and ItemsData then
+      local ok, got = pcall(ItemsData.info, id)
+      info = ok and got or nil
+    end
+    local name = info and info.name or tostring(id)
+    local kept = tmNames[id]
+    if kept ~= nil then return kept or name end
+    local P = engine("src.core.game3.pokemon")
+    local okT, tm = pcall(ItemsData and ItemsData.isTm or error, id)
+    local got = false
+    if okT and tm and P then
+      local okM, mv = pcall(function() return P.moveName(P.moveFromTmItem(id)) end)
+      if okM and type(mv) == "string" and mv ~= "" then got = tostring(name) .. " " .. titled(mv) end
+    end
+    tmNames[id] = got
+    return got or name
+  end
   local function rowFor(ItemsData, id, qty, pocket)
     local ok, info = pcall(ItemsData.info, id)
     info = ok and info or nil
@@ -66,7 +94,7 @@ return function(engine)
     local okH, hm = pcall(ItemsData.isHm or function() return false end, id)
     return {
       id = id, qty = qty, pocket = pocket,
-      name = info and info.name or tostring(id),
+      name = Inv.nameOf(id, info),
       desc = ((info and info.description) or ""):gsub("\\n", " "):gsub("\\p", " "):gsub("\n", " "),
       important = imp,
       showQty = not (imp or NO_QTY[pocket] or (okH and hm)),

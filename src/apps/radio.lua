@@ -477,6 +477,7 @@ return function(ctx, env)
     local tint = tintOf(station)
     local rate = mv.coloured and 5 or 1000
     mv.coloured = true
+    if K.accentTo then K.accentTo(tint) end   -- (the accent: where the colour is heading)
     mv.r, mv.g, mv.b = approach(mv.r, tint[1] / 255, dt, rate), approach(mv.g, tint[2] / 255, dt, rate),
       approach(mv.b, tint[3] / 255, dt, rate)
     local x, y, w, h = body[1], body[2], body[3], body[4]

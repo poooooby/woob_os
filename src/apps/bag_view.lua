@@ -502,6 +502,7 @@ return function(K, env, T, A, partyView)
     local pc = POCKET_C[pocket] or POCKET_C.ITEMS
     local rate = mv.coloured and 6 or 1000
     mv.coloured = true
+    if K.accentTo then K.accentTo(pc[1]) end   -- (the accent: where the colour is heading)
     mv.r, mv.g, mv.b = approach(mv.r, pc[1][1] / 255, dt, rate), approach(mv.g, pc[1][2] / 255, dt, rate),
       approach(mv.b, pc[1][3] / 255, dt, rate)
     mv.r2, mv.g2, mv.b2 = approach(mv.r2, pc[2][1] / 255, dt, rate), approach(mv.g2, pc[2][2] / 255, dt, rate),

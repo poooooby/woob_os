@@ -143,8 +143,9 @@ return function(engine, deps)
         local mid = Pk and call(Pk.moveFromTmItem, r.id)
         if mid and deps.moveRecord then r.tm = call(deps.moveRecord, mid, T) end
         if r.tm then
-          -- (its move by name beside the number, its type in WoobOS's words: the game keeps six capitals)
-          r.name = tostring(r.name) .. " " .. tostring(r.tm.name)
+          -- (its move by name beside the number -- the item model names it so already, src/inventory.lua -- and its
+          -- type in WoobOS's words: the game keeps six capitals)
+          if not tostring(r.name):find(tostring(r.tm.name), 1, true) then r.name = tostring(r.name) .. " " .. tostring(r.tm.name) end
           local key = "type." .. tostring(r.tm.typeId)
           if T.has and T.has(key) then r.tm.typeName = T(key) end
         end
