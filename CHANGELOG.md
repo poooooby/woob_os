@@ -5,6 +5,22 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Changed
+- **Brighter warm colours.** On a yellow or orange screen (the Phone, the GTS, Slots, an Electric or a Fire
+  Pokémon's pages) the chosen row, tab and button are a gold or a bright orange. They were a dark mustard and
+  a brown. Every screen's colour is a little more vivid.
+- **Rocket Slots, dressed up** (the odds and the pays are as they were):
+  - **Symbols you can tell apart.** Cherries, a green gem and a violet 7 take the places of the Great Ball, the
+    Ultra Ball and the Master Ball, so no two symbols share a shape. They look the same on every game.
+  - **The lines, numbered.** Every line has a numbered tag beside the reels, next to the row it starts or ends
+    on, lit in its colour while you play it. A winning line runs from its tag, which glows.
+  - **A sign.** ROCKET SLOTS sits on a slanted red plate in a gold rim with the R at its head and bulbs running
+    along its edges: slowly while it waits, racing while the reels roll, flashing on a win.
+  - **Readouts.** Balance, Win and Bet sit in dark wells and roll to their new amounts.
+  - **Slanted tabs** for Slots / Prizes and the lines, as in the other windows, and the SPIN button breathes
+    while it waits, a ring going out from it now and then. In the Dark and OLED themes its arrows, and the
+    Bonus coin's star, stay white.
+
 ## [0.31.0] - 2026-12-03
 
 ### Changed

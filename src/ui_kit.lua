@@ -267,14 +267,18 @@ return function(deps)
     local c = accHue[k]
     if c then return c end
     h = k / ACC_HUES
-    -- (yellows: amber, where white still reads)
-    if h > 0.105 and h < 0.2 then h = 0.105 end
-    l = 0.5
+    -- (how warm: 1 at yellow, 0 by red and by green. A warm hue is let brighter than the rest -- a yellow or an
+    -- orange held to the blue's brightness is a mustard, a brown -- white words still reading on it in the
+    -- SemiBold; the yellows a gold)
+    local warm = math.max(0, 1 - math.abs(h - 0.14) / 0.2)
+    if h > 0.105 and h < 0.2 then h = 0.115 end
+    local limit = 0.25 + 0.17 * warm
+    l = 0.56
     local t
-    for _ = 1, 20 do
-      t = fromHsl(h, 0.78, l)
-      if 0.2126 * lum(t[1]) + 0.7152 * lum(t[2]) + 0.0722 * lum(t[3]) <= 0.25 then break end
-      l = l - 0.02
+    for _ = 1, 30 do
+      t = fromHsl(h, 0.9, l)
+      if 0.2126 * lum(t[1]) + 0.7152 * lum(t[2]) + 0.0722 * lum(t[3]) <= limit then break end
+      l = l - 0.01
     end
     c = { floor(t[1] + 0.5), floor(t[2] + 0.5), floor(t[3] + 0.5) }
     accHue[k] = c

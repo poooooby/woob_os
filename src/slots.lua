@@ -36,11 +36,12 @@ local floor, max, min = math.floor, math.max, math.min
 
 local MAX_MONEY = 999999
 
--- the symbols, commonest to rarest: what's drawn on the reel (an item's picture, a Pokémon's
--- icon by its National Dex number, or the Rocket R), then the wild and the Bonus
+-- the symbols, commonest to rarest: what's drawn on the reel (a picture the window draws itself -- `art`:
+-- cherries, a gem, a 7 --, an item's picture, a Pokémon's icon by its National Dex number, or the Rocket R),
+-- then the wild and the Bonus. Each its own shape and colour: four Balls in a row were hard to tell apart
 local SYMBOLS = {
-  { item = 4 }, { item = 3 }, { item = 2 }, { item = 68 }, { dex = 25 }, { dex = 52 }, { item = 1 }, { rocket = true },
-  { dex = 132, wild = true }, { bonus = true },
+  { art = "cherry" }, { item = 4 }, { art = "gem" }, { item = 68 }, { dex = 25 }, { dex = 52 }, { art = "seven" },
+  { rocket = true }, { dex = 132, wild = true }, { bonus = true },
 }
 local ROCKET, WILD, BONUS = 8, 9, 10
 -- three, four, five of a kind from the left: × the bet, and tickets for every ₽50 bet

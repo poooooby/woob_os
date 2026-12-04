@@ -492,6 +492,21 @@ loss whatever the bet, which prices the prize corner (Rare Candy 15 ≈ ₽4.4k,
 - **Prizes:** `Sl.prizes()` (TMs named with their move, `Pokemon.moveFromTmItem`), `Sl.redeem`
   (`Bag.add`, or `Party.giveMonToPlayer` at `10 + 3 × badges`); the tickets come off only after.
 - **Kept:** `mod.save` "slots" (`tickets`, `stats`). Tests swap `Sl.store` and script `Sl.rng`.
+- **The symbols' pictures:** an item's or a Pokémon's from the game, the R and the Bonus coin drawn, and three
+  drawn by the window itself (`SYMBOLS[i].art`: "cherry", "gem", "seven"; `art()` in the window, plain
+  polygons and circles, no table made) so every symbol has its own shape and colour on every game: four Balls
+  in a row were hard to tell apart, and on a Game Boy game without an imported Gen 3 cart they were four tiles.
+  `symbol()` holds the theme (`K.themeHold`): a symbol's white stays white in the Dark themes.
+- **The lines' tags** (2026-12-03): `TAG` (made once) gives each line a side, a row and a place among that row's
+  tags: the lines starting on a row go left and right in turn, a left tag beside the row its line starts on, a
+  right one beside the row it ends on. `drawTags` lights the lines played in `LINE_C`, `lineFrom` runs a line
+  from its tag. They need `ch / TAG.n >= 4.2` units each (`mv.tags`; the reels give up `TAG_W + 4.4` a side):
+  no room, no tags, and the lines run edge to edge as before.
+- **The sign, the readouts:** `drawLogo`'s plate is three `K.slant`s (a gold rim, the red, a lighter top half)
+  with bulbs along both long edges, every third lit and stepping (faster while spinning, all flashing on a
+  win). `roll()` eases the Balance and the Bet shown to their values (`mv.bal`, `mv.betN`; at once in the
+  Retro themes); Win counts as before. The Slots / Prizes switch and the lines' chips are `K.tabTrack`
+  (the old glass switch and gold chip where it returns false: the Retro themes).
 - **The show** (`src/apps/slots.lua`): `drawMachine` lays out ladder | reels | spin, or stacks them under
   170 units wide. `st.teaseFrom` (two Bonus down) holds the later reels back `TEASE` seconds each with
   rising `SE_NOTE_*`. `celebrate` picks a `TIERS` row by × everything bet: under 36 coins the win shows
@@ -2262,8 +2277,9 @@ window gets it without a line of its own; none of it applies in the Retro themes
   is made again from the accent. A window never asks: `K.backdrop` sets the accent from its first colour
   (`K.accentFrom(r, g, b)`), the desktop's title strip from the app's colour (`K.accent(K.accentOf(...))`), the
   full-screen host keeps a window's for its next frame's toolbar (`K.accentNow()`, `r.acc`). `K.accentOf(r, g,
-  b)` gives a kept colour white words read on (contrast 3.5 to 1: lightness stepped down, a yellow's hue turned
-  to amber), nil for a grey (saturation under 0.26: the blue stays). It is one of 24, by the hue alone: an
+  b)` gives a kept colour white words read on (lightness stepped down to a contrast of 3.5 to 1 for the cool
+  hues, as the blue it stands in for; the warm ones let brighter, down to 2.3 to 1 at yellow, whose hue turns to
+  gold: held to the blue's brightness a yellow was a mustard and an orange a brown, 2026-12-03), nil for a grey (saturation under 0.26: the blue stays). It is one of 24, by the hue alone: an
   accent per shade made garbage for as long as a backdrop's colour eased (each new accent keeps its own copies
   of the blue's colours), where a hue is made once. `accOf` keeps nothing for a colour that isn't the blue's. A grey between two hues (a colour turning into another) keeps the
   last accent for half a second. The accent starts over each `K.frame` / `K.place`. To leave a colour alone,

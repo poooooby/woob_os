@@ -4,8 +4,9 @@
 --
 -- The show: a casino under glass. A dark stage with soft lights drifting over it (gold, violet,
 -- magenta; gold and pink while free spins run), every panel a pane of frosted glass over them: the
--- reels in a glass bezel with a gold line and lights running round it, a pay ladder at the side, the
--- round SPIN button in a glass ring and a BALANCE / WIN / BET bar. Two Bonus down hold the remaining reels
+-- reels in a glass bezel with a gold line and lights running round it, each line's numbered tag down their
+-- sides (lit while it's played), the sign above them (a slanted plate, bulbs along its edges), a pay ladder at
+-- the side, the round SPIN button in a glass ring and a BALANCE / WIN / BET bar of readouts that roll. Two Bonus down hold the remaining reels
 -- back (gold light, the notes climb). A small win shows above the reels and its line glows; BIG, MEGA
 -- and JACKPOT take the whole window (rays, a shower of coins, the payout counting up), the winning
 -- lines then shown one after another. Free spins run by themselves; so does Auto. The prize shop:
@@ -64,12 +65,18 @@ local C = {
   coin = { 255, 210, 70 }, coinEdge = { 196, 132, 20 }, ray = { 255, 230, 140 }, blue = { 70, 150, 255 },
   pink = { 255, 92, 170 }, cyan = { 80, 220, 230 }, purple = { 170, 90, 255 },
   wildTop = { 255, 214, 240 }, wildFoot = { 244, 134, 200 },
+  -- (the symbols drawn here, the sign's plate, a readout's well)
+  cherry = { 234, 46, 70 }, cherryDark = { 142, 14, 40 }, leaf = { 112, 206, 88 }, stem = { 104, 158, 66 },
+  gem = { 48, 206, 136 }, gemHi = { 164, 248, 208 }, gemDark = { 14, 110, 78 },
+  seven = { 148, 92, 255 }, sevenHi = { 208, 184, 255 }, sevenDark = { 60, 26, 130 },
+  bulb = { 255, 246, 200 }, well = { 6, 3, 18, 0.5 },
 }
 -- the light behind each symbol
 local SYM_GLOW = {
-  { 255, 96, 96 }, { 96, 150, 255 }, { 255, 214, 96 }, { 120, 220, 255 }, { 255, 228, 96 }, { 255, 200, 140 },
-  { 214, 110, 255 }, { 255, 70, 70 }, { 255, 130, 230 }, { 255, 222, 110 },
+  { 255, 96, 110 }, { 255, 150, 130 }, { 90, 236, 160 }, { 120, 220, 255 }, { 255, 228, 96 }, { 255, 200, 140 },
+  { 180, 120, 255 }, { 255, 70, 70 }, { 255, 130, 230 }, { 255, 222, 110 },
 }
+local TAG_W = 6.4                    -- a line's numbered tag beside the reels
 -- the winning lines' colours, round and round
 local LINE_C = { C.gold, C.cyan, C.pink, C.green, C.purple }
 local glowMesh  -- (one soft light, kept)
@@ -125,7 +132,29 @@ return function(ctx, env)
   local mv = {
     lastT = nil, dt = 0, hot = 0, lines = nil, tab = 1, cur = nil, tabName = nil, tabAt = -10,
     cursor = nil, curAt = -10, table = false, tableAt = -10,
+    -- (the readouts' numbers rolling to their values, whether the lines' tags have room)
+    bal = nil, betN = nil, tags = false,
   }
+  -- the lines' numbered tags down both sides of the reels, each beside the row its line starts on (the left) or
+  -- ends on (the right): the lines starting on a row go left and right in turn, so both sides fill evenly. Made
+  -- once: side, row (-1, 0, 1), its place k among the m tags by that row on that side; n the most by one row
+  local TAG = { side = {}, row = {}, k = {}, m = {}, n = 1 }
+  do
+    local turn, count = {}, {}
+    for l = 1, #Sl.LINES do
+      local start = Sl.LINES[l][1]
+      turn[start] = (turn[start] or 0) + 1
+      local side = turn[start] % 2 == 1 and -1 or 1
+      local row = side < 0 and start or Sl.LINES[l][NREELS]
+      local key = side * 10 + row
+      count[key] = (count[key] or 0) + 1
+      TAG.side[l], TAG.row[l], TAG.k[l] = side, row, count[key]
+    end
+    for l = 1, #Sl.LINES do
+      TAG.m[l] = count[TAG.side[l] * 10 + TAG.row[l]]
+      TAG.n = max(TAG.n, TAG.m[l])
+    end
+  end
   local lightC = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } }   -- (filled each frame: colours for col only)
 
   local numText = K.textCache(function(n) return tostring(n) end)
@@ -649,11 +678,74 @@ return function(ctx, env)
     local fs = K.fit(word, s * 0.23, b[3] - 1)
     K.bold(word, b[1], b[2] + (b[4] - fs) / 2 - fs * 0.08, fs, C.white, "center", b[3], a)
   end
-  -- a reel symbol, `s` units square at x, y
-  local function symbol(i, x, y, s, a)
-    local sym = Sl.SYMBOLS[i]
-    if not sym then return end
-    if sym.rocket then
+  -- the symbols drawn here (no game's picture: the same on every game), `s` units square at x, y: a pair of
+  -- cherries, a green gem, a violet 7 in a gold line
+  local function art(kind, x, y, s, a)
+    local g = G()
+    local x0, y0, u = K.X(x), K.Y(y), s * K.sc
+    if kind == "cherry" then
+      g.setLineWidth(max(1, u * 0.06))
+      K.col(C.stem, a)
+      g.line(x0 + u * 0.3, y0 + u * 0.6, x0 + u * 0.44, y0 + u * 0.34, x0 + u * 0.6, y0 + u * 0.15)
+      g.line(x0 + u * 0.69, y0 + u * 0.62, x0 + u * 0.67, y0 + u * 0.36, x0 + u * 0.6, y0 + u * 0.15)
+      K.col(C.leaf, a)
+      g.ellipse("fill", x0 + u * 0.75, y0 + u * 0.19, u * 0.16, u * 0.08)
+      for k = 0, 1 do
+        local cx, cy = x0 + u * (k == 0 and 0.3 or 0.69), y0 + u * (k == 0 and 0.68 or 0.71)
+        K.col(C.cherryDark, a)
+        g.circle("fill", cx, cy, u * 0.215)
+        K.col(C.cherry, a)
+        g.circle("fill", cx, cy - u * 0.012, u * 0.178)
+        K.col(C.white, 0.6 * a)
+        g.circle("fill", cx - u * 0.07, cy - u * 0.08, u * 0.045)
+      end
+    elseif kind == "gem" then
+      -- (a crown over a point, three facets across each)
+      K.col(C.gemDark, a)
+      g.polygon("fill", x0 + u * 0.27, y0 + u * 0.19, x0 + u * 0.73, y0 + u * 0.19, x0 + u * 0.94, y0 + u * 0.44,
+        x0 + u * 0.06, y0 + u * 0.44)
+      g.polygon("fill", x0 + u * 0.06, y0 + u * 0.44, x0 + u * 0.94, y0 + u * 0.44, x0 + u * 0.5, y0 + u * 0.94)
+      K.col(C.gem, a)
+      g.polygon("fill", x0 + u * 0.3, y0 + u * 0.24, x0 + u * 0.7, y0 + u * 0.24, x0 + u * 0.86, y0 + u * 0.43,
+        x0 + u * 0.14, y0 + u * 0.43)
+      g.polygon("fill", x0 + u * 0.15, y0 + u * 0.47, x0 + u * 0.85, y0 + u * 0.47, x0 + u * 0.5, y0 + u * 0.87)
+      K.col(C.gemHi, a)
+      g.polygon("fill", x0 + u * 0.41, y0 + u * 0.24, x0 + u * 0.59, y0 + u * 0.24, x0 + u * 0.64, y0 + u * 0.43,
+        x0 + u * 0.36, y0 + u * 0.43)
+      g.polygon("fill", x0 + u * 0.37, y0 + u * 0.47, x0 + u * 0.63, y0 + u * 0.47, x0 + u * 0.5, y0 + u * 0.87)
+      K.col(C.white, 0.5 * a)
+      g.polygon("fill", x0 + u * 0.3, y0 + u * 0.24, x0 + u * 0.41, y0 + u * 0.24, x0 + u * 0.36, y0 + u * 0.43,
+        x0 + u * 0.14, y0 + u * 0.43)
+      K.sparkle(x + s * 0.27, y + s * 0.25, s * 0.11, C.white, a)
+    else
+      -- (the 7: a dark edge, the violet numeral, a light along its top, a gold line round it)
+      g.setLineWidth(max(2, u * 0.13))
+      K.col(C.sevenDark, a)
+      g.polygon("line", x0 + u * 0.2, y0 + u * 0.19, x0 + u * 0.82, y0 + u * 0.19, x0 + u * 0.82, y0 + u * 0.36,
+        x0 + u * 0.52, y0 + u * 0.87, x0 + u * 0.29, y0 + u * 0.87, x0 + u * 0.59, y0 + u * 0.36,
+        x0 + u * 0.31, y0 + u * 0.36, x0 + u * 0.31, y0 + u * 0.47, x0 + u * 0.2, y0 + u * 0.47)
+      K.col(C.seven, a)
+      g.polygon("fill", x0 + u * 0.2, y0 + u * 0.19, x0 + u * 0.82, y0 + u * 0.19, x0 + u * 0.82, y0 + u * 0.36,
+        x0 + u * 0.2, y0 + u * 0.36)
+      g.polygon("fill", x0 + u * 0.59, y0 + u * 0.36, x0 + u * 0.82, y0 + u * 0.36, x0 + u * 0.52, y0 + u * 0.87,
+        x0 + u * 0.29, y0 + u * 0.87)
+      g.polygon("fill", x0 + u * 0.2, y0 + u * 0.36, x0 + u * 0.31, y0 + u * 0.36, x0 + u * 0.31, y0 + u * 0.47,
+        x0 + u * 0.2, y0 + u * 0.47)
+      K.col(C.sevenHi, a)
+      g.polygon("fill", x0 + u * 0.2, y0 + u * 0.19, x0 + u * 0.82, y0 + u * 0.19, x0 + u * 0.82, y0 + u * 0.26,
+        x0 + u * 0.2, y0 + u * 0.26)
+      g.setLineWidth(max(1, u * 0.04))
+      K.col(C.goldTop, a)
+      g.polygon("line", x0 + u * 0.2, y0 + u * 0.19, x0 + u * 0.82, y0 + u * 0.19, x0 + u * 0.82, y0 + u * 0.36,
+        x0 + u * 0.52, y0 + u * 0.87, x0 + u * 0.29, y0 + u * 0.87, x0 + u * 0.59, y0 + u * 0.36,
+        x0 + u * 0.31, y0 + u * 0.36, x0 + u * 0.31, y0 + u * 0.47, x0 + u * 0.2, y0 + u * 0.47)
+    end
+  end
+  -- a reel symbol, `s` units square at x, y (its own colours whatever the theme)
+  local function symbolIn(sym, i, x, y, s, a)
+    if sym.art then
+      art(sym.art, x, y, s, a)
+    elseif sym.rocket then
       K.grad(K.R(x + s * 0.06, y + s * 0.06, s * 0.88, s * 0.88), s * 0.2, C.goldTop, C.goldDark, a)
       K.grad(K.R(x + s * 0.12, y + s * 0.12, s * 0.76, s * 0.76), s * 0.16, C.redTop, C.redDeep, a)
       K.bold("R", x, y + s * 0.16, s * 0.6, C.goldTop, "center", s, a)
@@ -677,6 +769,13 @@ return function(ctx, env)
       if sp and env.monIcon then pcall(env.monIcon, sp, x - s * 0.05, y - s * 0.14, s * 1.1, nil, 1, 1, 1, K.getFade()) end
       if sym.wild then ribbon(T("slots.wild"), x, y, s, C.pink, C.redDeep, a) end
     end
+  end
+  local function symbol(i, x, y, s, a)
+    local sym = Sl.SYMBOLS[i]
+    if not sym then return end
+    K.themeHold(true)
+    symbolIn(sym, i, x, y, s, a)
+    K.themeHold(false)
   end
 
   -- ------- the stage
@@ -729,6 +828,16 @@ return function(ctx, env)
     end
     mv.cur = mv.cur and K.approach(mv.cur, st.cursor, dt, 18) or st.cursor
     if st.table ~= mv.table then mv.table, mv.tableAt = st.table, clock end
+  end
+
+  -- a readout's number rolling to its value: most of the way at once, there within a few tenths of a second
+  local function roll(shown, target)
+    if not shown or K.retro() then return target end
+    local d = target - shown
+    if abs(d) < 1 then return target end
+    local step = d * min(1, mv.dt * 12)
+    if abs(step) < 1 then step = d > 0 and 1 or -1 end
+    return shown + step
   end
 
   -- a pane of frosted glass (lavender over the lights), and the sheen and bright edge alone over
@@ -831,24 +940,64 @@ return function(ctx, env)
       money(amount, tx + lw + 4, cy - 3.9, 7, C.white)
       return
     end
-    glow(cx, cy, w * 0.46, h * 1.05, C.red, 0.42)
+    -- (the sign: a slanted red plate in a gold rim, the R at its head, bulbs running along its edges -- slowly
+    -- while it waits, racing while the reels roll, all flashing on a win)
     local word = T("slots.title")
-    local size = K.fit(word, 8.5, w - 18)
+    local size = K.fit(word, 7, w - 34)
     local tw = K.width(word, size)
-    local ty = cy - size * 0.62
-    K.bold(word, x, ty + 0.55, size, C.goldDark, "center", w)
-    outlined(word, x, ty, size, C.goldTop, w, 1, 0.42)
+    local ph = min(h - 1.6, 8.6)
+    local lean = ph * 0.34
+    local pw = tw + 17
+    local px, py = cx - pw / 2, y + 0.2
+    cy = py + ph / 2
+    glow(cx, cy, pw * 0.6, h * 1.25, C.red, 0.44)
+    K.themeHold(true)
+    K.col(C.gold)
+    K.slant(K.R(px - lean / 2, py, pw + lean, ph), lean)
+    local ih = ph - 1.6
+    local il = lean * ih / ph
+    K.col(C.redDeep)
+    K.slant(K.R(px + 0.9 - il / 2, py + 0.8, pw - 1.8 + il, ih), il)
+    K.col(C.redTop, 0.85)
+    K.slant(K.R(px + 0.9, py + 0.8, pw - 1.8 + il / 2, ih / 2), il / 2)
+    symbolIn(Sl.SYMBOLS[Sl.ROCKET], Sl.ROCKET, px + 2, cy - 3.4, 6.8, 1)
+    local tx, ty = px + 11.5, cy - size * 0.62
+    K.bold(word, tx, ty + 0.5, size, C.redDark)
+    K.bold(word, tx, ty, size, C.goldTop)
     -- (the shine)
     local k = (clock % 4.5) / 1.1
     if k < 1 then
-      local sx = cx - tw / 2 - 8 + (tw + 16) * k
-      K.scissor(K.R(sx, y, 6, h))
-      K.bold(word, x, ty, size, C.white, "center", w)
+      local sx = tx - 8 + (tw + 16) * k
+      K.scissor(K.R(sx, py + 1, 6, ph - 2))
+      K.bold(word, tx, ty, size, C.white)
       K.scissor(nil)
     end
+    -- (the bulbs: every third lit, the lit ones stepping along; the foot's run the other way)
+    local g = G()
+    local n = max(4, floor(pw / 3.6))
+    local lit = winLit(clock)
+    local step = floor(clock * (st.spinning and 10 or 2.4))
+    local flash = lit and floor(clock * 7) % 2 == 0
+    for i = 0, n do
+      local t = i / n
+      for row = 0, 1 do
+        local bx = (row == 0 and px + lean / 2 or px - lean / 2) + pw * t
+        local by = row == 0 and py + 0.45 or py + ph - 0.45
+        local on = lit and flash or (not lit and (i + (row == 0 and -step or step)) % 3 == 0)
+        if on then
+          glow(bx, by, 2.2, 2.2, C.goldTop, 0.7)
+          K.col(C.bulb)
+          g.circle("fill", K.X(bx), K.Y(by), 0.62 * K.sc)
+        else
+          K.col(C.goldDark)
+          g.circle("fill", K.X(bx), K.Y(by), 0.5 * K.sc)
+        end
+      end
+    end
+    K.themeHold(false)
     local sa = 0.55 + 0.45 * sin(clock * 3.1)
-    sparkle(cx - tw / 2 - 4.5, cy - 0.4, 2.2, C.goldTop, sa)
-    sparkle(cx + tw / 2 + 4.5, cy - 0.4, 2.2, C.goldTop, 1 - sa * 0.7)
+    sparkle(px - lean / 2 - 4, cy - 0.4, 2.2, C.goldTop, sa)
+    sparkle(px + pw + lean / 2 + 4, cy - 0.4, 2.2, C.goldTop, 1 - sa * 0.7)
   end
 
   -- is this reel's row (-1, 0, 1) part of a win on the line shown (0: on any), or a Bonus that paid?
@@ -937,14 +1086,52 @@ return function(ctx, env)
   end
 
   -- one line through the reels' middles
-  local function polyline(g, xL, xR, c1, step, ry, ch, line)
-    g.line(K.X(xL), K.Y(ry + ch * (1.5 + line[1])),
+  local function polyline(g, xL, xR, c1, step, ry, ch, line, yL, yR)
+    g.line(K.X(xL), K.Y(yL or ry + ch * (1.5 + line[1])),
       K.X(c1), K.Y(ry + ch * (1.5 + line[1])),
       K.X(c1 + step), K.Y(ry + ch * (1.5 + line[2])),
       K.X(c1 + step * 2), K.Y(ry + ch * (1.5 + line[3])),
       K.X(c1 + step * 3), K.Y(ry + ch * (1.5 + line[4])),
       K.X(c1 + step * 4), K.Y(ry + ch * (1.5 + line[5])),
-      K.X(xR), K.Y(ry + ch * (1.5 + line[5])))
+      K.X(xR), K.Y(yR or ry + ch * (1.5 + line[5])))
+  end
+  -- a line's tag: its middle's height beside the reels at ry, each cell ch tall
+  local function tagY(l, ry, ch)
+    return ry + ch * (1.5 + TAG.row[l]) + (TAG.k[l] - (TAG.m[l] + 1) / 2) * ch / TAG.n
+  end
+  -- one line from its tag (when the tags are up) through the reels
+  local function lineFrom(g, l, rx, rw, c1, step, ry, ch, line)
+    if not mv.tags then return polyline(g, rx - 3, rx + rw + 3, c1, step, ry, ch, line) end
+    if TAG.side[l] < 0 then polyline(g, rx - 4.4, rx + rw + 1.5, c1, step, ry, ch, line, tagY(l, ry, ch), nil)
+    else polyline(g, rx - 1.5, rx + rw + 4.4, c1, step, ry, ch, line, nil, tagY(l, ry, ch)) end
+  end
+  -- the tags: each line's number, in its colour while the line is played (the rest dim), aglow when it wins
+  local function drawTags(rx, ry, rw, rh, clock, lit, only)
+    local res = Sl.result
+    local n = st.spinning and res.lines or linesPlayed()
+    local ch = rh / 3
+    local th = min(ch / TAG.n - 0.7, 6)
+    local fs = min(3.4, th * 0.76)
+    K.themeHold(true)
+    for l = 1, #Sl.LINES do
+      local tx = TAG.side[l] < 0 and rx - 4.4 - TAG_W or rx + rw + 4.4
+      local ty = tagY(l, ry, ch) - th / 2
+      local c = LINE_C[(l - 1) % #LINE_C + 1]
+      local b = K.R(tx, ty, TAG_W, th)
+      if l <= n then
+        if lit and l <= res.lines and res.won[l] > 0 and (only == 0 or only == l) then
+          glow(tx + TAG_W / 2, ty + th / 2, TAG_W * 1.1, th * 1.5, c, 0.55 + 0.3 * sin(clock * 10))
+        end
+        K.col(c)
+        K.box("fill", b, 1.3)
+        K.bold(numText(l), tx, ty + (th - fs) / 2 - 0.25, fs, C.bg, "center", TAG_W)
+      else
+        K.col(C.glass, 0.16)
+        K.box("fill", b, 1.3)
+        K.text(numText(l), tx, ty + (th - fs) / 2 - 0.25, fs, C.soft, "center", TAG_W, 0.8)
+      end
+    end
+    K.themeHold(false)
   end
   -- the line's height at x
   local function lineAtX(px, c1, step, ry, ch, line)
@@ -973,16 +1160,16 @@ return function(ctx, env)
       if lit and l <= res.lines and res.won[l] > 0 and (only == 0 or only == l) then
         K.col(c, 0.28 * pulse)
         g.setLineWidth(3.4 * K.sc)
-        polyline(g, xL, xR, c1, step, ry, ch, line)
+        lineFrom(g, l, rx, rw, c1, step, ry, ch, line)
         K.col(c, 1)
         g.setLineWidth(0.9 * K.sc)
-        polyline(g, xL, xR, c1, step, ry, ch, line)
+        lineFrom(g, l, rx, rw, c1, step, ry, ch, line)
         local px = xL + (xR - xL) * ((clock * 0.9 + l * 0.2) % 1)
         glow(px, lineAtX(px, c1, step, ry, ch, line), 5, 5, C.white, 0.9)
       elseif not lit and added >= 0 and added < 0.9 and l <= n then
         K.col(c, 0.75 * (1 - added / 0.9))
         g.setLineWidth(0.7 * K.sc)
-        polyline(g, xL, xR, c1, step, ry, ch, line)
+        lineFrom(g, l, rx, rw, c1, step, ry, ch, line)
       end
     end
   end
@@ -1003,6 +1190,7 @@ return function(ctx, env)
     K.box("fill", K.R(rx - 1, ry - 1, rw + 2, rh + 2), 2.6)
     for r = 1, NREELS do drawReel(r, rx + (r - 1) * (cw + gap), ry, cw, ch, clock, lit, only) end
     lineAt.x, lineAt.y, lineAt.w = rx, cy, rw
+    if mv.tags then drawTags(rx, ry, rw, rh, clock, lit, only) end
     drawLines(rx, ry, rw, cw, ch, gap, clock, lit, only)
     -- (the lights on the frame: two slow ones waiting, a racing six while it spins, gold on a win)
     local n = st.spinning and 6 or 2
@@ -1058,6 +1246,18 @@ return function(ctx, env)
     glow(cx, cy, d * 0.86, d * 0.86, C.red, idle and (0.32 + 0.3 * (0.5 + 0.5 * sin(clock * 3.4))) or 0.22)
     -- (it sits in a ring of glass)
     glassDisc(cx, cy, d / 2 + 1.6, 0.14)
+    -- (waiting: it breathes, a ring going out from it now and then; its own colours whatever the theme)
+    local ready = idle and not st.auto and Sl.freeState() == nil and not K.retro()
+    if ready then
+      local k = (clock % 2.6) / 0.9
+      if k < 1 then
+        g.setLineWidth(max(1, 0.5 * K.sc))
+        K.col(C.goldTop, 0.55 * (1 - k))
+        g.circle("line", K.X(cx), K.Y(cy), (d / 2 + 1 + k * 4.5) * K.sc)
+      end
+      press = press * (1 + 0.022 * sin(clock * 3.4))
+    end
+    K.themeHold(true)
     scaleAbout(cx, cy, press)
     local b = K.R(cx - d / 2, cy - d / 2, d, d)
     K.grad(b, d / 2, C.goldTop, C.goldDark)
@@ -1086,6 +1286,7 @@ return function(ctx, env)
     local fs = K.fit(label, d * 0.2, d * 0.56)
     outlined(label, cx - d / 2, cy - fs * 0.62, fs, C.white, d, 1, 0.4)
     g.pop()
+    K.themeHold(false)
     K.addHit(b, "win", SPIN)
   end
 
@@ -1099,16 +1300,19 @@ return function(ctx, env)
     local locked = st.spinning or Sl.freeState() ~= nil
     -- (the gold chip glides to the lines played)
     local at = mv.lines
-    if at then
+    -- (a slanted tab in the screen's colour under the number, white on it; the gold chip in the Retro themes)
+    local slanted = at and K.tabTrack(x + 2.2, y + 5.4, w - 4.4, 7.2, n, at)
+    if slanted then cw = (w - 5.4) / n end
+    if at and not slanted then
       local chip = K.R(x + 1.5 + (at - 1) * cw, y + 5.4, cw - 0.6, 7.2)
       K.grad(chip, 2, C.goldTop, C.goldDark)
       glaze(chip, 2)
     end
     for i = 1, n do
-      local c = K.R(x + 1.5 + (i - 1) * cw, y + 5.4, cw - 0.6, 7.2)
+      local c = K.R(x + (slanted and 2.7 or 1.5) + (i - 1) * cw, y + 5.4, cw - (slanted and 0 or 0.6), 7.2)
       local v = Sl.LINE_SETS[i]
       if at and abs(at - i) < 0.5 then
-        K.bold(numText(v), c[1], c[2] + 1.4, 4, C.bg, "center", c[3])
+        K.bold(numText(v), c[1], c[2] + 1.4, 4, slanted and C.white or C.bg, "center", c[3])
       else
         K.text(numText(v), c[1], c[2] + 1.4, 4, locked and C.faint or C.text, "center", c[3])
       end
@@ -1145,19 +1349,28 @@ return function(ctx, env)
     local bal = T("slots.balance")
     K.text(bal, x, y + 2, K.fit(bal, 3.2, third - 4), C.soft, "center", third)
     local bal = max(0, (env.money and env.money(s) or floor(tonumber(s and s.money) or 0)) - pending)
-    local bs = moneySize(bal, 5.6, third - 4)
+    -- (each number in a lit well, rolling to its value)
+    mv.bal = roll(mv.bal, bal)
+    bal = floor(mv.bal + 0.5)
+    K.col(C.well)
+    K.box("fill", K.R(x + 5, y + 5.7, third - 10, h - 7.7), 2)
+    K.box("fill", K.R(x + third + 5, y + 5.7, third - 10, h - 7.7), 2)
+    K.box("fill", K.R(x + third * 2 + 12, y + 5.7, third - 24, h - 7.7), 2)
+    local bs = moneySize(bal, 5.6, third - 12)
     money(bal, x + third / 2, y + 6.6 + (5.6 - bs) * 0.5, bs, C.text, "center")
     local w2 = x + third
     K.text(T("slots.win"), w2, y + 2, 3.2, C.soft, "center", third)
     local lit = st.win and not st.spinning and amount > 0
     if lit then glow(w2 + third / 2, y + h / 2, third * 0.45, h * 0.7, C.gold, 0.25 + 0.15 * sin(clock * 8)) end
-    local ws = moneySize(lit and amount or 0, 5.6, third - 4)
+    local ws = moneySize(lit and amount or 0, 5.6, third - 12)
     money(lit and amount or 0, w2 + third / 2, y + 6.6 + (5.6 - ws) * 0.5, ws, lit and C.goldTop or C.faint, "center")
     local w3 = x + third * 2
     K.text(T("slots.bet"), w3, y + 2, 3.2, C.soft, "center", third)
     -- (the bet between its arrows)
     local bet = Sl.BETS[betLevel()] * linesPlayed()
-    local ts = moneySize(bet, 5.6, third - 24)
+    mv.betN = roll(mv.betN, bet)
+    bet = floor(mv.betN + 0.5)
+    local ts = moneySize(bet, 5.6, third - 26)
     money(bet, w3 + third / 2, y + 6.6 + (5.6 - ts) * 0.5, ts, C.goldTop, "center")
     local cy = y + h / 2
     local locked = st.spinning or Sl.freeState() ~= nil
@@ -1187,7 +1400,10 @@ return function(ctx, env)
       local cx, cw0 = x + ladW + gap, w - ladW - sideW - gap * 2
       local logoH = 10
       local ch = (stageH - logoH - frame) / 3
-      local cw = min((cw0 - frame - 6 - rg * (NREELS - 1)) / NREELS, ch * 1.5)
+      -- (the lines' tags down both sides while each has room for its number)
+      mv.tags = ch / TAG.n >= 4.2
+      local side = mv.tags and (TAG_W + 4.4) * 2 + 1 or frame + 6
+      local cw = min((cw0 - side - rg * (NREELS - 1)) / NREELS, ch * 1.5)
       local rw = cw * NREELS + rg * (NREELS - 1)
       drawLadder(x, y, ladW, stageH, clock, false)
       drawLogo(cx, y, cw0, logoH, clock)
@@ -1201,8 +1417,14 @@ return function(ctx, env)
       drawHud(x, y + h - hudH, w, hudH, clock)
     else
       local logoH, spinH = 12, 44
-      local cw = (w - frame - 6 - rg * (NREELS - 1)) / NREELS
-      local ch = min(cw * 1.05, (h - logoH - frame - hudH - spinH - gap * 2) / 3)
+      local roomH = (h - logoH - frame - hudH - spinH - gap * 2) / 3
+      local cw = (w - (TAG_W + 4.4) * 2 - 1 - rg * (NREELS - 1)) / NREELS
+      local ch = min(cw * 1.05, roomH)
+      mv.tags = ch / TAG.n >= 4.2
+      if not mv.tags then
+        cw = (w - frame - 6 - rg * (NREELS - 1)) / NREELS
+        ch = min(cw * 1.05, roomH)
+      end
       local rw = cw * NREELS + rg * (NREELS - 1)
       local rh = ch * 3 + frame
       drawLogo(x, y, w, logoH, clock)
@@ -1625,21 +1847,25 @@ return function(ctx, env)
     K.bold("R", x, y + 1.9, 5.4, C.red, "center", 8)
     glaze(K.R(x, y + 1, 8, 8), 2)
     local sx, sw = x + 11, min(66, w * 0.45)
-    -- (a switch of glass, its brighter thumb sliding to the tab)
-    pane(K.R(sx, y + 1, sw, 8), 2.6, 0.1, 0.36)
+    -- (a slanted track, its tab in the screen's colour sliding to the one shown; in the Retro themes a switch
+    -- of glass with a brighter thumb)
     local half = sw / 2
-    local thumb = K.R(sx + 0.5 + (mv.tab - 1) * half, y + 1.5, half - 1, 7)
-    K.col(C.glass, 0.26)
-    K.box("fill", thumb, 2.2)
-    K.col(C.white, 0.12)
-    K.box("fill", K.R(thumb[1], thumb[2], thumb[3], 3), 2.2)
-    K.ring(thumb, 2.2, C.white, 0.55, 0.35)
+    local slanted = K.tabTrack(sx + 1, y + 1, sw - 1, 8, 2, mv.tab)
+    if not slanted then
+      pane(K.R(sx, y + 1, sw, 8), 2.6, 0.1, 0.36)
+      local thumb = K.R(sx + 0.5 + (mv.tab - 1) * half, y + 1.5, half - 1, 7)
+      K.col(C.glass, 0.26)
+      K.box("fill", thumb, 2.2)
+      K.col(C.white, 0.12)
+      K.box("fill", K.R(thumb[1], thumb[2], thumb[3], 3), 2.2)
+      K.ring(thumb, 2.2, C.white, 0.55, 0.35)
+    end
     for i = 1, 2 do
       local on = abs(mv.tab - i) < 0.5
       local b = K.R(sx + 0.5 + (i - 1) * half, y + 1.5, half - 1, 7)
       local label = T(i == 1 and "slots.machine" or "slots.prizes")
       local fs = K.fit(label, 4.2, half - 4)
-      if on then K.bold(label, b[1], b[2] + 1.3, fs, C.text, "center", b[3])
+      if on then K.bold(label, b[1], b[2] + 1.3, fs, slanted and C.white or C.text, "center", b[3])
       else K.text(label, b[1], b[2] + 1.3, fs, C.soft, "center", b[3]) end
       K.addHit(b, "win", i == 1 and SEG_SLOTS or SEG_PRIZES)
     end

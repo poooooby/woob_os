@@ -2954,12 +2954,18 @@ do
       local function f(v) v = v / 255 return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
       return 0.2126 * f(c[1]) + 0.7152 * f(c[2]) + 0.0722 * f(c[3])
     end
-    local worst = 99
-    for _, c in ipairs({ { 248, 208, 48 }, { 120, 200, 80 }, { 152, 216, 216 }, { 238, 153, 172 }, { 104, 144, 240 } }) do
+    -- (the cool hues as dark as the blue; the warm ones -- a yellow, a yellow green -- let brighter: a gold, not
+    -- a mustard)
+    local worst, warm = 99, 99
+    for i, c in ipairs({ { 248, 208, 48 }, { 120, 200, 80 }, { 152, 216, 216 }, { 238, 153, 172 }, { 104, 144, 240 } }) do
       local a = Kt.accentOf(c[1], c[2], c[3])
-      if a then worst = math.min(worst, 1.05 / (lum(a) + 0.05)) else worst = 0 end
+      local k = a and 1.05 / (lum(a) + 0.05) or 0
+      if i <= 2 then warm = math.min(warm, k) else worst = math.min(worst, k) end
     end
-    T.check(worst >= 3.4, ("white reads on every type's accent (%.1f to 1 at worst)"):format(worst))
+    T.check(worst >= 3.4, ("white reads on a cool type's accent (%.1f to 1 at worst)"):format(worst))
+    T.check(warm >= 2.2 and warm < 3.4, ("a warm type's accent brighter, white still read (%.1f to 1)"):format(warm))
+    local gold = Kt.accentOf(248, 208, 48)
+    T.check(gold[1] > 205 and gold[2] > 140 and gold[3] < 40, ("a yellow: a gold (%d %d %d)"):format(gold[1], gold[2], gold[3]))
     local lightBlue = Kt.light(blue, 0.5)
     Kt.accent(fire)
     T.check(Kt.accentNow() == fire and Kt.toneFill(blue) == fire and Kt.toneInk(Kt.UI.accent) == fire,

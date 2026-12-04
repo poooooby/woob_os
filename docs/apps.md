@@ -47,7 +47,8 @@ Everything on the WoobOS desktop, and on WoobPad. Some apps are only on some gam
   tap the number for as many as you can buy (or all you have, selling).
 - 🚀 **R-Bay:** Team Rocket's Pokémon auctions. They run on your device's clock, even while the game is
   off. Hold - or + to raise your maximum faster, or tap the amount for the most you can bid.
-- 🎰 **Slots:** a five-reel slot machine played with your money, with prizes for its tickets. Four
+- 🎰 **Slots:** a five-reel slot machine played with your money, with prizes for its tickets. Each line
+  you play has a numbered tag beside the reels, lit in its colour; a win runs from its tag. Four
   limited prizes change every day: a sought-after Pokémon, a held item, a 10th Anniversary Pokémon, and a
   special: an event ticket (Eon, Mystic, Aurora or the Old Sea Map) that sails from the harbor like the
   real one, or an event Pokémon as it was given out (Aura Mew, Mystery Mew, Space Center Deoxys, Doel
