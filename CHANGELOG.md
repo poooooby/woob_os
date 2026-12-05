@@ -5,6 +5,8 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [0.32.1] - 2026-12-05
+
 ### Fixed
 - **Red, Blue and Yellow: Prof. Oak takes his parcel.** With Poké Balls in the Bag (the Mart app sells them
   from the first PC), or on Yellow with two Pokémon species owned (R-Bay, the GTS, a catch), Oak would only say
