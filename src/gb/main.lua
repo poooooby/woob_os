@@ -1006,6 +1006,12 @@ return function(mod, loadSibling, optionsRow)
     -- (Gold / Silver / Crystal: the nurse's script, caught as it starts; Red / Blue / Yellow: at game.ready)
     if gen == 2 then pcall(env.pokecenter.install) end
   end
+  -- Red / Blue / Yellow: Oak takes his parcel though the Bag holds our Mart's Poké Balls or two species are
+  -- owned (src/gb/parcel.lua: his script asks about those first; wrapped at game.ready)
+  if gen == 1 then
+    SC.makeParcel = loadSibling(mod, "src/gb/parcel.lua")
+    SC.parcel = SC.makeParcel and SC.makeParcel(engine, { log = function(fmt, ...) mod.log:warn(fmt, ...) end })
+  end
   -- the OPTIONS screen, modern (src/gb/options.lua over src/options_screen.lua): the game's OPTIONS and each mod's
   -- own options page; Modern Menus' "Options" switch
   if SC.optScreen and SC.optWindow and SC.gbOptions and T then
@@ -1139,6 +1145,10 @@ return function(mod, loadSibling, optionsRow)
       local okP, errP = pcall(env.pokecenter.install)
       if not okP then mod.log:warn("the nurse keeps her own counter: %s", tostring(errP)) end
     end
+    if SC.parcel then
+      local okQ, gotQ = pcall(SC.parcel.install)
+      if not (okQ and gotQ) then mod.log:warn("Oak's talk stays the game's: %s", tostring(gotQ)) end
+    end
   end)
   mod.events:on("map.entered", function() Sh.forget() end)
   -- the GPS: each step and each map (there yet? the arrow's next warp); a loaded save's own waypoint; Fly
@@ -1222,5 +1232,5 @@ return function(mod, loadSibling, optionsRow)
                         settings = Settings, wall = Wall, arrange = Arrange, watch = Watch, pad = Watch,
                         notify = Nt, tick = tick, townmap = TownMap, host = Host, sceneHost = SC.host,
                         optionsScreen = SC.options, gbOptions = SC.gbOpt, modsScreen = env.modsScreen, objectives = env.objectives,
-                        scenes = SC.gbScenes, menus = SC.gbMenus, party = env.party, bag = env.bagRules }
+                        scenes = SC.gbScenes, menus = SC.gbMenus, party = env.party, bag = env.bagRules, parcel = SC.parcel }
 end

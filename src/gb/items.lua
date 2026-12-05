@@ -47,6 +47,10 @@ return function(H, Gd)
     return {
       id = id, qty = qty, pocket = pocket, slot = slot,
       name = Gd.itemName(id), desc = desc, important = imp,
+      -- (Red / Blue / Yellow: the game's own PC stores key items and HMs -- one Bag of 20 slots holds
+      -- everything there, and storing them is how a player makes room; only tossing them is refused.
+      -- Gold / Silver / Crystal's keeps them in the Pack, as Gen 3's does)
+      storable = imp and gen == 1 or nil,
       showQty = not (imp or pocket == "KEY_ITEMS"),
     }
   end
@@ -91,7 +95,7 @@ return function(H, Gd)
     local B = Bag()
     local row = Inv.bagRows(s, pocket)[bagIdx]
     if not (B and row) then return false, "gone" end
-    if row.important then return false, "important" end
+    if row.important and not row.storable then return false, "important" end
     qty = math.max(1, math.min(qty or 1, row.qty))
     if not B.pcAdd(s, row.id, qty, data(), PC_CAP) then return false, "pc_full" end
     B.remove(s, row.id, qty, data(), row.slot)

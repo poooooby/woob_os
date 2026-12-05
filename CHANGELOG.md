@@ -5,6 +5,18 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Fixed
+- **Red, Blue and Yellow: Prof. Oak takes his parcel.** With Poké Balls in the Bag (the Mart app sells them
+  from the first PC), or on Yellow with two Pokémon species owned (R-Bay, the GTS, a catch), Oak would only say
+  "come see me sometimes" or rate the Pokédex, and the parcel could never be handed over: no Pokédex, and no
+  way past Viridian's old man. He takes it whatever you carry, and a save already stuck there is unstuck: talk
+  to him again. Your Poké Balls and Pokémon stay.
+- **Red, Blue and Yellow: key items and HMs can be stored in the PC from Items.** These games keep everything
+  in one Bag of 20 slots, and storing key items and HMs in the PC is how you make room. Items refused them
+  ("Important items stay in the Bag"), so a Bag full of them had no room for the Secret Key in the Pokémon
+  Mansion, a drink for Saffron's guards, or an HM. They go into the PC and come back out as the game's own PC
+  does it; tossing them is still refused.
+
 ## [0.32.0] - 2026-12-04
 
 ### Added

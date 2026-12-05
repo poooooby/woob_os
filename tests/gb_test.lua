@@ -520,7 +520,45 @@ local keyRows = Inv.bagRows(save, GEN == 2 and "KEY_ITEMS" or "ITEMS")
 local keyAt
 for i, r in ipairs(keyRows) do if r.id == key then keyAt = i end end
 local okK, whyK = Inv.deposit(save, GEN == 2 and "KEY_ITEMS" or "ITEMS", keyAt or 1, 1)
-T.check(not okK and whyK == "important", "a key item stays in the Bag")
+if GEN == 2 then
+  T.check(not okK and whyK == "important", "a key item stays in the Pack (as the game's own PC keeps it)")
+else
+  -- (Red / Blue / Yellow: one Bag of 20 slots for everything; the game's own PC stores key items and HMs,
+  -- and that's how a player makes room -- for the Secret Key, a drink for Saffron's guards, an HM)
+  T.check(okK and save.inventory[key] == nil, "Gen 1: a key item goes into the PC, as the game's own PC takes it (" .. tostring(whyK) .. ")")
+  local at
+  for i, r in ipairs(Inv.pcRows(save)) do if r.id == key then at = i end end
+  T.check(at ~= nil and Inv.pcRows(save)[at].important == true, "it's in the PC")
+  local okT, whyT = Inv.toss(save, at or 1, 1)
+  T.check(not okT and whyT == "important", "and can't be tossed there")
+  T.check(Inv.withdraw(save, at or 1, 1) and save.inventory[key] == 1, "and comes back out")
+  -- a Bag full of things that can't be tossed: nothing more fits until one is stored
+  local B = require("src.inventory.Bag")
+  local kept, order = save.inventory, save.bagOrder
+  save.inventory, save.bagOrder = {}, nil
+  local full = { "BICYCLE", "TOWN_MAP", "POKE_FLUTE", "SILPH_SCOPE", "COIN_CASE", "ITEMFINDER", "OLD_ROD", "GOOD_ROD", "SUPER_ROD",
+                 "CARD_KEY", "LIFT_KEY", "S_S_TICKET", "GOLD_TEETH", "EXP_ALL", "HM_CUT", "HM_FLY", "HM_SURF", "HM_STRENGTH",
+                 "HM_FLASH", "DOME_FOSSIL" }
+  local put = 0
+  for _, id in ipairs(full) do
+    if B.add(save, id, 1, data) then put = put + 1 end
+  end
+  T.eq(put, 20, "twenty things that can't be tossed fill the Bag")
+  T.check(not B.add(save, "SECRET_KEY", 1, data), "the game: no room for the Secret Key")
+  local fr = Inv.bagRows(save, "ITEMS")
+  local stored = 0
+  for i = #fr, 1, -1 do
+    if fr[i].id == "HM_FLASH" or fr[i].id == "S_S_TICKET" then
+      if Inv.deposit(save, "ITEMS", i, 1) then stored = stored + 1 end
+    end
+  end
+  T.eq(stored, 2, "an HM and a key item stored from the Items app")
+  T.check(B.add(save, "SECRET_KEY", 1, data) and B.add(save, "FRESH_WATER", 1, data), "then the Secret Key and a drink fit")
+  for _, r in ipairs(Inv.pcRows(save)) do
+    if r.id == "HM_FLASH" or r.id == "S_S_TICKET" then save.pcItems[r.id] = nil end
+  end
+  save.inventory, save.bagOrder = kept, order
+end
 T.eq(#Inv.pockets(save), GEN == 2 and 4 or 1, "the game's pockets")
 
 -- (mail: Gold / Silver / Crystal)
@@ -2531,6 +2569,67 @@ do
   local okOwn, own = pcall(Screens.build, game, id, opts)
   T.check(not okOwn or (type(own) == "table" and own.finish == nil), "Trainer Card off: the game's own")
   run.loader.modOptions.woob_os = nil
+end
+
+-- ------- Red / Blue / Yellow: Oak takes his parcel though the Bag holds Poké Balls or two species are owned
+-- (src/gb/parcel.lua). The game's own talk is walked row by row -- its checks through the engine's verbs as the
+-- runner resolves them -- up to the first thing he says.
+if GEN == 1 then
+  local Pa = X._test.parcel
+  local Commands = require("src.script.Commands")
+  T.check(Pa ~= nil and rawget(Commands, "__woobOsParcel") ~= nil, "Oak's talk: its two checks wrapped at game.ready")
+  local rows = require(GAME == "yellow" and "data.scripts.oaks_lab_yellow" or "data.scripts.oaks_lab").talk.TEXT_OAKSLAB_OAK1
+  local labels = {}
+  for i, r in ipairs(rows) do
+    if r[1] == "label" then labels[r[2]] = i end
+  end
+  local function oakSays(sv, map)
+    local ctx = { game = game, save = sv, overworld = { map = { id = map, def = { label = "OaksLab" } } } }
+    local pc = 1
+    while pc <= #rows do
+      local r = rows[pc]
+      local v = r[1]
+      if v == "check_flag" or v == "check_item" or v == "check_dex_owned" then
+        Commands.resolve(data, v)(ctx, r[2])
+      elseif v == "show_text" then
+        return r[2]
+      elseif v == "jump" or (v == "jump_if_true" and ctx.lastCheck) or (v == "jump_if_false" and not ctx.lastCheck) then
+        pc = type(r[2]) == "number" and r[2] - 1 or labels[r[2]] or #rows
+      end
+      pc = pc + 1
+    end
+  end
+  local function state(flags, items, owned)
+    local f, o = {}, {}
+    for _, k in ipairs(flags) do f[k] = true end
+    for _, k in ipairs(owned or {}) do o[k] = true end
+    return { flags = f, inventory = items, pokedex = { owned = o, seen = o } }
+  end
+  local EARLY = { "EVENT_GOT_STARTER", "EVENT_BATTLED_RIVAL_IN_OAKS_LAB", "EVENT_GOT_OAKS_PARCEL" }
+  local DELIVER, COME, RATING = "_OaksLabOak1DeliverParcelText", "_OaksLabOak1ComeSeeMeSometimesText", "_OaksLabOak1HowIsYourPokedexComingText"
+  T.eq(oakSays(state(EARLY, { OAKS_PARCEL = 1 }), "OAKS_LAB"), DELIVER, "the parcel alone: he takes it")
+  -- (the game's own answer, read where ours doesn't apply: this is what kept the parcel from him)
+  T.eq(oakSays(state(EARLY, { OAKS_PARCEL = 1, POKE_BALL = 5 }), "ELSEWHERE"), COME, "the game's own talk with Balls in the Bag: come see me")
+  T.eq(oakSays(state(EARLY, { OAKS_PARCEL = 1, POKE_BALL = 5 }), "OAKS_LAB"), DELIVER, "the parcel and our Mart's Balls: he takes it")
+  T.eq(oakSays(state(EARLY, { OAKS_PARCEL = 1, POKE_BALL = 5 }, { "PIKACHU", "PIDGEY", "RATTATA" }), "OAKS_LAB"), DELIVER,
+       "the parcel, Balls and three species owned: he takes it")
+  if GAME == "yellow" then
+    T.eq(oakSays(state(EARLY, { OAKS_PARCEL = 1 }, { "PIKACHU", "PIDGEY" }), "ELSEWHERE"), RATING, "Yellow's own talk with two species: the rating")
+    T.eq(oakSays(state(EARLY, { OAKS_PARCEL = 1 }, { "PIKACHU", "PIDGEY" }), "OAKS_LAB"), DELIVER, "Yellow, two species owned: he takes it")
+  end
+  -- (only while the parcel waits: the rest of his talk is the game's)
+  T.eq(oakSays(state(EARLY, { POKE_BALL = 5 }), "OAKS_LAB"), COME, "no parcel, Balls: the game's own answer")
+  T.eq(oakSays(state({ "EVENT_GOT_STARTER", "EVENT_BATTLED_RIVAL_IN_OAKS_LAB", "EVENT_GOT_OAKS_PARCEL", "EVENT_OAK_GOT_PARCEL",
+                       "EVENT_GOT_POKEDEX" }, { POKE_BALL = 5 }), "OAKS_LAB"), COME, "the Pokédex given, Balls: the game's own answer")
+  T.eq(oakSays(state({ "EVENT_GOT_STARTER" }, { OAKS_PARCEL = 1, POKE_BALL = 5 }), "OAKS_LAB"), COME,
+       "before the lab battle: the game's own answer")
+  local ctx = { game = game, save = state(EARLY, { OAKS_PARCEL = 1, POKE_BALL = 5, POTION = 1 }), overworld = { map = { id = "OAKS_LAB", def = { label = "OaksLab" } } } }
+  T.check(Pa.waiting(ctx), "waiting: the parcel in the Bag in his lab")
+  Commands.resolve(data, "check_item")(ctx, "POTION")
+  local potion = ctx.lastCheck
+  Commands.resolve(data, "check_item")(ctx, "OAKS_PARCEL")
+  T.check(potion == true and ctx.lastCheck == true, "any other item's check is the game's")
+  T.check(ctx.save.inventory.POKE_BALL == 5 and ctx.save.inventory.OAKS_PARCEL == 1, "nothing taken from the Bag")
 end
 
 T.finish("woob_os gb (" .. GAME .. ")")

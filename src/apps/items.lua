@@ -172,7 +172,9 @@ return function(ctx, env)
     local p = pane()
     local row = p.rows[p.cursor]
     if not row then return end
-    if row.important and (toss or st.focus == "bag") then return toast(T("reason.item.important"), true) end
+    -- (an important item is never tossed; it leaves the Bag only where the game's own PC stores it:
+    -- row.storable, Red / Blue / Yellow)
+    if row.important and (toss or (st.focus == "bag" and not row.storable)) then return toast(T("reason.item.important"), true) end
     if row.qty <= 1 then return act(1, toss) end
     st.step = { qty = row.qty, max = row.qty, toss = toss }
     se("SE_SELECT")
@@ -261,7 +263,7 @@ return function(ctx, env)
       local p = pane()
       local row = p.rows[p.cursor]
       if row then
-        if row.important and st.focus == "bag" then
+        if row.important and st.focus == "bag" and not row.storable then
           toast(T("reason.item.important"), true)
         else
           act(row.qty, false)

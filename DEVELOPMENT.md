@@ -1550,6 +1550,33 @@ states on `game.stack`, the save is plain tables on `game.save`. `main.lua` retu
   `se` (the Gen 3 sound names mapped to these games'), `hold(reopen)` / `tick` (a game screen opened
   over the desktop: the desktop back once the stack is as deep as before), the START rows (the
   `ui.start_menu.items` hook, before SAVE).
+- **Oak's parcel (Red / Blue / Yellow; `src/gb/parcel.lua`, 2026-12-05):** his talk (the engine's
+  `data/scripts/oaks_lab.lua` / `oaks_lab_yellow.lua`, as the cartridge's) asks `check_dex_owned 2` (Yellow:
+  then the rating) and `check_item POKE_BALL` (then "come see me sometimes") BEFORE it looks for the parcel.
+  The game can't get there with the parcel in hand; ours can (the Mart app's Poké Balls, R-Bay's / the GTS's
+  Pokémon), and players were stuck without the Pokédex. The two verbs are wrapped once per process
+  (`Commands.__woobOsParcel`, at game.ready; the runner resolves each row through the live `Commands` table):
+  the engine's answer first, a yes turned to a no only while `Pa.waiting(ctx)` -- the map's id `OAKS_LAB`
+  (its def's label is "OaksLab": the first try matched the label and passed headless, failed in the game),
+  the parcel in the Bag, the lab battle fought, no Pokédex yet. A new app that hands out items or Pokémon
+  early: grep the engine's `data/scripts` for `check_item` / `check_dex_owned` gates first (2026-12-05: only
+  Oak's). gb_test walks the real talk's rows; driver scratchpad `parcel_driver.lua` (the fix off, then on).
+- **Gen 1's key items go into the PC (2026-12-05):** Red / Blue / Yellow keep everything in ONE Bag of 20 slots
+  (`Bag.capacity`), and the game's own PC (`src/ui/PlayerPC.lua`) stores key items and HMs, one at a time --
+  only tossing them is refused. `src/gb/items.lua` refused the deposit as Gen 3's model does, so with our Items
+  in the PC's place a late-game Bag (rods, keys, the Flute, the Scope, five HMs ...) could never be emptied:
+  no room for the Secret Key (the Mansion's item ball), a drink for Saffron's guards, an HM. Rows carry
+  `storable` (important, Gen 1): `Inv.deposit` and the window's A / SELECT on the Bag's side let those through;
+  Gen 2 (its own PC keeps the Key Items pocket and HMs) and Gen 3 are as they were. The owner's install has
+  WoobleDex's Bigger Bag (300 slots: `src/gen12/bigger_bag.lua` there), which is why it never showed locally --
+  a driver that needs a full Bag there can't have one; gb_test fills the engine's own 20.
+- **Checkpoints checked in the game (2026-12-05, Red and Yellow, WoobOS on):** the Secret Key picked up and
+  Cinnabar Gym's door with and without it, Saffron's guards (turned back; a drink taken at the step and by
+  talking), the old man's catching lesson (the game's own battle; it waits on A at "Wild WEEDLE appeared!" as
+  the game does), the Poké Flute's USE on Snorlax through the modern Bag. Scripts' item checks on every game
+  were listed against what the Mart app sells (Gen 2 and Emerald: none; FireRed / LeafGreen's one Poké Ball
+  check is the "out of Balls" one after the Pokédex). Driver scratchpad `gates_driver.lua` (`GATES="store key
+  door guards oldman flute"`).
 - **The PC:** a carrier state the game pushes for its PC menu; its first update opens the desktop; log
   off answers the game. Gen 2 through the screen registry (`Gen2CenterPcMenu`, `Gen2ItemPcMenu` with
   `house`: the bedroom, whose `onClose(changed)` makes the script reload the room after decorations
