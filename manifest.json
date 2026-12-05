@@ -1,7 +1,7 @@
 {
   "id": "woob_os",
   "name": "WoobOS",
-  "version": "0.31.2",
+  "version": "0.32.0",
   "api": 2,
   "entry": "main.lua",
   "profile": "overhaul",

@@ -5,6 +5,8 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-04
+
 ### Added
 - **The Casino.** The Slots app is the Casino: a lobby of Team Rocket's games, all played with your money.
   Rocket Slots is there as it was (your tickets, free spins and home-screen spot carry over), with five more:
