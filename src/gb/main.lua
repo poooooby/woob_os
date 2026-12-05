@@ -180,6 +180,8 @@ return function(mod, loadSibling, optionsRow)
     end,
     typefaces = function() return Tf and Tf.choices() or nil end,
     typefaceNames = Tf and Tf.names or nil,
+    -- (Settings > Display > Light Strip: the PC's strips' colours)
+    lightColors = loadSibling(mod, "src/light_colors.lua"),
     setWallpaper = function(id) if Settings then Settings.set("wallpaper", id) end end,
     wallpaperFit = wallpaperFit,
     setWallpaperFit = function(fit) if Settings then Settings.set("wallpaperFit", fit) end end,
@@ -524,6 +526,25 @@ return function(mod, loadSibling, optionsRow)
                                                  local lt = env.journal and env.journal.localTime(t) or t
                                                  return 86400 - lt % 86400
                                                end }) or nil
+    -- the Casino (the app that was Rocket Slots): its tables' models (src/casino.lua and src/casino/*.lua), the
+    -- fighters' and racers' sprites (PMD SpriteCollab's: src/pmd_data.lua, src/pmd_art.lua), the shared drawing
+    -- and each game's window, hosted by src/apps/casino.lua
+    if env.slots then
+      env.pmdData = loadSibling(mod, "src/pmd_data.lua") or {}
+      env.pmd = (loadSibling(mod, "src/pmd_art.lua") or function() end)(mod, env.pmdData)
+      env.casinoKit = loadSibling(mod, "src/apps/casino_kit.lua")
+      env.casinoLobby = loadSibling(mod, "src/apps/casino_lobby.lua")
+      env.casino = (loadSibling(mod, "src/casino.lua") or function() end)(noEngine, {
+        save = mod.save, slots = env.slots, pmd = env.pmdData, load = function(path) return loadSibling(mod, path) end,
+        log = function(...) mod.log:warn(...) end,
+        port = Port, maxDex = Port.MAX_DEX,
+      })
+      env.casinoGames = { slots = slotsWindow }
+      for _, id in ipairs({ "roulette", "blackjack", "holdem", "race", "fight" }) do
+        env.casinoGames[id] = loadSibling(mod, "src/apps/casino_" .. id .. ".lua")
+      end
+      env.casinoWindow = env.casino and env.casinoKit and env.casinoLobby and loadSibling(mod, "src/apps/casino.lua") or nil
+    end
     if makeGts and env.auction and env.bx then
       env.gts = makeGts(noEngine, {
         save = mod.save, now = os.time, port = Port, hasItem = hasItem,
@@ -779,7 +800,7 @@ return function(mod, loadSibling, optionsRow)
     bank = env.bank and bankWindow or nil,
     auction = env.auction and auctionWindow or nil,
     auctionBadge = env.auction and function() return env.auction.unread() end or nil,
-    slots = env.slots and slotsWindow or nil,
+    slots = env.slots and (env.casinoWindow or slotsWindow) or nil,
     gts = env.gts and gtsWindow or nil,
     gtsBadge = env.gts and function() return env.gts.waiting() end or nil,
     challenges = env.challenges and challengesWindow or nil,
@@ -1195,7 +1216,7 @@ return function(mod, loadSibling, optionsRow)
   mod.exports._test = { post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, env = env, i18n = T, gd = Gd, art = Art,
                         marks = env.marks, gps = Gps,
                         bx = env.bx, inv = env.inv, mb = env.mb, hall = env.hall, oak = env.oak, port = Port, play = Play,
-                        mart = env.mart, bank = env.bank, auction = env.auction, slots = env.slots, gts = env.gts,
+                        mart = env.mart, bank = env.bank, auction = env.auction, slots = env.slots, casino = env.casino, gts = env.gts,
                         journal = env.journal, swarm = env.swarm, challenges = env.challenges, errands = env.errands,
                         news = env.news, dex = env.dex, pokecenter = env.pokecenter,
                         settings = Settings, wall = Wall, arrange = Arrange, watch = Watch, pad = Watch,

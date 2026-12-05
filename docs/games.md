@@ -16,7 +16,7 @@ Everything, plus:
 - **Emerald:** the 3D map shows Kyogre's and Groudon's storms where they're rumoured.
 - **The News** follows the region's story here: Team Rocket in Kanto and the Sevii Islands, or Team
   Magma and Team Aqua in Hoenn.
-- **Slots'** 10th Anniversary Pokémon, specials and event tickets are on these games, each ticket on the
+- **Rocket Slots'** 10th Anniversary Pokémon, specials and event tickets are on these games, each ticket on the
   games whose harbor takes it.
 
 ## Gold, Silver and Crystal

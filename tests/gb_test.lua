@@ -1171,6 +1171,26 @@ do
         end
         W.state.sum = nil
       end
+      -- (the Casino: its lobby, then each game it has, drawn; its Pokémon cut to this game's Pokédex)
+      local CW = id == "slots" and D.window()
+      if CW and CW.open then
+        local Cs = X._test.casino
+        T.check(CW.title == "Casino" and CW.state.sub == nil, "the Casino opens at its lobby")
+        T.check(Cs and Cs.has(25) and Cs.nameOf(25) == "Pikachu" and not Cs.has(GEN == 1 and 160 or 289),
+          "its Pokémon: this game's own (" .. tostring(Cs and Cs.nameOf(25)) .. ")")
+        for _, gid in ipairs(Cs and Cs.GAMES or {}) do
+          if X._test.env.casinoGames[gid] and (gid == "slots" or Cs[gid]) then
+            CW.open(gid)
+            local okG, errG = pcall(function() frame(150) end)
+            T.check(okG and CW.state.id == gid and not D.state().winFailed,
+              "the Casino's " .. gid .. " draws (" .. tostring(errG) .. ")")
+            local kbG = garbageOf(30, function() Sh.frame(game, VP) end)
+            T.check(kbG < 0.5, ("the Casino's %s: next to no garbage (%.3f KB/frame)"):format(gid, kbG))
+            CW.leave()
+            frame(2)
+          end
+        end
+      end
     end
   end
   logOff()

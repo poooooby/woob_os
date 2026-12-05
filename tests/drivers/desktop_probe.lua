@@ -694,6 +694,15 @@ local function body(game, log)
   waitFor(function() return D.window() ~= nil end, 600)
   U.wait(10)
   local SW = D.window()
+  -- (the app is the Casino: its lobby first, Rocket Slots the first game there)
+  check(SW and SW.title == "Casino", "the Casino: its lobby")
+  if SW then
+    U.wait(40)
+    shot("d13_casino")
+    U.tap(game, "a"); U.wait(20)
+    check(SW.state.id == "slots", "Rocket Slots opens from the lobby")
+    SW = SW.state.sub
+  end
   check(SW and SW.title == "Slots", "Slots: its window")
   if SW then
     local ss = SW.state
@@ -808,6 +817,8 @@ local function body(game, log)
     Sl.setTickets(tickets0)
     s0.money = money0
     Sl.rng = rng0
+    -- (B: back to the lobby; B again closes the Casino)
+    U.tap(game, "b"); U.wait(20)
     U.tap(game, "b")
     waitFor(function() return D.window() == nil and D.state() and D.state().zoom == nil end, 600)
     check(D.window() == nil and D.isOpen(), "B: the desktop again")

@@ -27,7 +27,7 @@
 --   Sl.speciesOf(symbol) -> the engine's species for a Pokémon symbol (kept)
 --   Sl.prizes() -> { { kind = "item" | "mon", id, cost, name, level } ... }   (made once)
 --   Sl.redeem(s, i) -> true, where ("bag" | "party" | "pc") | false, reason
---   Sl.tickets() ; Sl.stats() -> { spins, bet, won, jackpots }
+--   Sl.tickets() ; Sl.addTickets(n) ; Sl.stats() -> { spins, bet, won, jackpots }
 --   reasons: lang/*.lua "reason.slots.<reason>" ("money" | "tickets" | "bag_full" | "no_room")
 --   deps.port (the Game Boy games: src/gb/port.lua -- the wallet, the Bag, the Pokémon) with deps.prizes (their
 --   prize corner: { kind = "item", id = "NUGGET", cost } | { kind = "mon", dex, cost })
@@ -185,6 +185,14 @@ return function(engine, deps)
   end
   local function save(d) if Sl.store then Sl.store:set("slots", d) end end
   function Sl.tickets() return data().tickets end
+  -- (the Casino's other tables: a long shot's win there gives tickets too)
+  function Sl.addTickets(n)
+    n = floor(tonumber(n) or 0)
+    if n <= 0 then return end
+    local d = data()
+    d.tickets = (tonumber(d.tickets) or 0) + n
+    save(d)
+  end
   function Sl.stats() return data().stats end
   -- (tests and the probe lend tickets)
   function Sl.setTickets(n)

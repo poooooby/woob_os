@@ -306,7 +306,14 @@ local function body(game, log, auto)
         end
       end
     end),
-    app("slots", "Rocket Slots", "A five-reel video slot: wilds, free spins, Auto, and a prize corner."),
+    app("slots", "Casino", "Team Rocket's games behind one door, all played with your money. A long shot's win gives prize tickets."),
+    app("slots", "Rocket Slots", "A five-reel video slot: wilds, free spins, Auto, and a prize corner.", nil,
+      function(W) W.open("slots") end),
+    app("slots", "Roulette", "A European wheel: numbers, colours, dozens and columns.", nil, function(W) W.open("roulette") end),
+    app("slots", "Blackjack", "Beat the dealer to 21: hit, stand, double, split.", nil, function(W) W.open("blackjack") end),
+    app("slots", "Texas Hold'em", "No-limit hold'em against three players at the table.", nil, function(W) W.open("holdem") end),
+    app("slots", "Rapidash Racing", "Six runners, Win or Place, the race run as you watch.", nil, function(W) W.open("race") end),
+    app("slots", "Live Fights", "Two Pokemon in the ring, odds from their IVs and types, and upsets.", nil, function(W) W.open("fight") end),
     app("phone", "Phone", "Match Call's contacts, recents and favourites (Trainer's Eyes on Ruby and Sapphire)."),
     app("condition", "Condition", "The contest conditions on a radar. Compare two Pokemon and feed them Pokeblocks."),
     app("ribbons", "Ribbons", "A display case of every Pokemon with Ribbons, and what each one is for."),

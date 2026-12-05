@@ -47,14 +47,50 @@ Everything on the WoobOS desktop, and on WoobPad. Some apps are only on some gam
   tap the number for as many as you can buy (or all you have, selling).
 - 🚀 **R-Bay:** Team Rocket's Pokémon auctions. They run on your device's clock, even while the game is
   off. Hold - or + to raise your maximum faster, or tap the amount for the most you can bid.
-- 🎰 **Slots:** a five-reel slot machine played with your money, with prizes for its tickets. Each line
-  you play has a numbered tag beside the reels, lit in its colour; a win runs from its tag. Four
-  limited prizes change every day: a sought-after Pokémon, a held item, a 10th Anniversary Pokémon, and a
-  special: an event ticket (Eon, Mystic, Aurora or the Old Sea Map) that sails from the harbor like the
-  real one, or an event Pokémon as it was given out (Aura Mew, Mystery Mew, Space Center Deoxys, Doel
-  Deoxys). The 10th Anniversary Pokémon, the specials and the tickets are on FireRed, LeafGreen, Ruby,
-  Sapphire and Emerald, each ticket on the games whose harbor takes it.
+- 🎰 **Casino:** Team Rocket's games behind one door, all played with your money: Rocket Slots, Roulette,
+  Blackjack, Texas Hold'em, Rapidash Racing and Live Fights. [More below](#the-casino).
 - 🏦 **Bank:** holds the money your wallet can't (past ₽999,999) and pays a little interest each day.
+
+## The Casino
+
+<img src="screenshots/casino.png" width="480" alt="The Casino's lobby">
+
+The lobby is the casino's floor: each game is a door with a scene of it playing behind the glass, and a small
+tag saying what's on there (roulette's last number, free spins waiting at the slots, your chips if a seat is
+kept for you at the Hold'em table, the race's number). The best win you've made at a game is marked on its
+door. A ticker along the foot runs the house's news, called by Meowth. Pick a game; the round arrow at the top
+left, or B, brings you back. Everything is played with your own money, and the head of every game shows what
+you have. A long shot that comes in (a win of ten
+times your stake or more, on a stake of ₽1,000 or more) also gives Rocket Tickets for the prize corner, which
+is in Rocket Slots (START in the lobby opens it).
+
+- 🎰 **Rocket Slots:** a five-reel slot machine, with prizes for its tickets. Each line you play has a
+  numbered tag beside the reels, lit in its colour; a win runs from its tag. Four limited prizes change every
+  day: a sought-after Pokémon, a held item, a 10th Anniversary Pokémon, and a special: an event ticket (Eon,
+  Mystic, Aurora or the Old Sea Map) that sails from the harbor like the real one, or an event Pokémon as it
+  was given out (Aura Mew, Mystery Mew, Space Center Deoxys, Doel Deoxys). The 10th Anniversary Pokémon, the
+  specials and the tickets are on FireRed, LeafGreen, Ruby, Sapphire and Emerald, each ticket on the games
+  whose harbor takes it.
+- 🎡 **Roulette:** a wheel of 0 to 36. Put chips on as many spots as you like: a single number (35 to 1), red
+  or black, odd or even, 1-18 or 19-36 (1 to 1), a dozen or a column (2 to 1). Zero beats every bet but its
+  own. Your chips stay on the table for the next spin, so the same bets again is one press.
+- 🃏 **Blackjack:** against the dealer, who stands on 17. Hit, stand, double, or split a pair; a blackjack
+  pays 3 to 2 and a tie gives your stake back.
+- ♠️ **Texas Hold'em:** no-limit, against three players who each play their own way: one careful, one who
+  calls a lot, one wild. Three tables: blinds of ₽50 / ₽100 (₽5,000 to sit down), ₽250 / ₽500 (₽25,000) and
+  ₽1,000 / ₽2,000 (₽100,000). Your chips wait at the table until you cash out, even if you close the game
+  mid-hand (the hand is folded). The house keeps 5% of a pot that saw a flop, at most three big blinds.
+- 🐎 **Rapidash Racing:** six Rapidash and Ponyta from a stable of twelve, the race run as you watch. Bet on
+  one to Win, or to Place (first or second). Front-runners get away fast and can fade, closers sit back and
+  kick late, and a stumble or a late charge can turn a race. A or a tap skips to the finish.
+- 🥊 **Live Fights:** two Pokémon in the ring, fought out in real time. There are three bouts to choose from:
+  a close fight, a clear favourite and a long shot. The odds come from each fighter's stats, its IVs (the
+  stars) and how its types match up. Favourites don't always take it seriously: one may nod off, look the
+  other way or play to the crowd, and the underdog gets free hits. A fighter nearly out can find a second
+  wind, anyone can slip, and the crowd gets behind an underdog that lands a big hit. Slaking loafs, Snorlax
+  naps, Magikarp mostly splashes about, and Wobbuffet hits back. The fighters are the Pokémon your game has.
+
+The fighters and racers are drawn by the artists of PMD SpriteCollab: [who drew each one](sprite-credits.md).
 
 ## Every day and every week
 
@@ -93,6 +129,11 @@ background, and a light crosses the chosen row now and then. A window's title st
 and name on a slanted tab, with one round button at the right end to close it. Under the PC's screen two
 strips of light run faster while an item crosses the pad, and the ring round the power button is a status
 light: green, the pad's blue while it works, amber while a notification waits unread.
+
+Settings > Display > Light Strip colours those two strips. Default keeps the pad's blue. Single Colour lights them
+in one colour of your choice: red, orange, yellow, green, blue, indigo, violet, pink or white. Multicolour runs a
+theme of colours along both strips as one band: Rainbow, Pastel, Spring, Summer, Fall, Winter, Aurora, Ocean,
+Sunset, Neon, Fire or Poké Ball. The band flows faster while an item crosses the pad.
 
 The typefaces are Rubik (the one in use until you pick another), Inter, Pixelify Sans and DotGothic16 (pixel
 fonts), Nunito and Lexend. The list shows only the ones that can write your language: in Japanese, that's Inter

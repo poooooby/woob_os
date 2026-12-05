@@ -86,3 +86,12 @@ tools/atlas/pocket_tm.png
 tools/atlas/star3.png
 tools/atlas/star4.png
 tools/atlas/type09_unknown.png
+tests/casino_test.lua
+tests/casino/roulette.lua
+tests/casino/blackjack.lua
+tests/casino/holdem.lua
+tests/casino/race.lua
+tests/casino/fight.lua
+tools/build_pmd.py
+docs/screenshots/casino.png
+docs/screenshots/live-fights.png

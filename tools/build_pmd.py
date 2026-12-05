@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""The Casino's fighters and racers, cut from PMD SpriteCollab (https://github.com/PMDCollab/SpriteCollab,
+CC BY-NC 4.0; the Mystery Dungeon games' own sprites there are Chunsoft's).
+
+    python tools/build_pmd.py [path to a SpriteCollab checkout]     (default: ../SpriteCollab)
+
+For every Pokémon in ROSTER it takes one row of a few animations (facing right; the window flips it for the
+other side), trims each row to what's drawn, stacks them into assets/pmd/<id>.png and writes
+src/pmd_data.lua (each animation's place, frame size, how long each frame shows in 1/60 s, where the frame's
+middle is, the Attack's hit frame; where the ground is under it) and docs/sprite-credits.md (who drew each).
+Nothing else of the checkout is read or shipped."""
+import json
+import os
+import sys
+import xml.etree.ElementTree as ET
+
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(ROOT), "SpriteCollab")
+
+# the fighters (National Dex numbers), then the racers (Rapidash and Ponyta, and their shiny coats)
+FIGHTERS = [
+    3, 6, 9, 25, 26, 34, 39, 52, 54, 57, 59, 62, 65, 68, 76, 80, 94, 95, 106, 107, 108, 112, 115, 123, 125,
+    126, 127, 128, 129, 130, 131, 143, 149,
+    154, 157, 160, 181, 185, 197, 202, 208, 212, 214, 217, 229, 237, 241, 248,
+    254, 257, 260, 272, 286, 288, 289, 296, 297, 302, 303, 306, 308, 335, 336, 373, 376,
+]
+FIGHT_ANIMS = ["Idle", "Walk", "Attack", "Hurt", "Sleep", "Charge", "Hop"]
+RACERS = [("78", "0078", None), ("78s", "0078/0000/0001", "0078"), ("77", "0077", None), ("77s", "0077/0000/0001", "0077")]
+RACE_ANIMS = ["Idle", "Walk", "Hop"]
+RIGHT = 2  # the sheets' rows: down, down-right, right, up-right, up, up-left, left, down-left
+
+
+def anim_data(folder):
+    """AnimData.xml -> { name: { w, h, durations, hit, copyOf } }, the shadow's size."""
+    tree = ET.parse(os.path.join(folder, "AnimData.xml"))
+    out = {}
+    for a in tree.getroot().find("Anims"):
+        name = a.findtext("Name")
+        copy = a.findtext("CopyOf")
+        if copy:
+            out[name] = {"copyOf": copy}
+            continue
+        out[name] = {
+            "w": int(a.findtext("FrameWidth")), "h": int(a.findtext("FrameHeight")),
+            "d": [int(d.text) for d in a.find("Durations")],
+            "hit": a.findtext("HitFrame"),
+        }
+    return out, int(tree.getroot().findtext("ShadowSize") or 1)
+
+
+def resolve(data, name):
+    seen = set()
+    while name in data and "copyOf" in data[name] and name not in seen:
+        seen.add(name)
+        name = data[name]["copyOf"]
+    return name if name in data and "copyOf" not in data[name] else None
+
+
+def row_of(sheet, info):
+    rows = sheet.height // info["h"]
+    return RIGHT if rows > RIGHT else 0
+
+
+def cut(folder, base, data, name):
+    """One animation's row, trimmed -> (image, record) or None."""
+    real = resolve(data, name)
+    if not real:
+        return None
+    path = os.path.join(folder, real + "-Anim.png")
+    if not os.path.exists(path) and base:
+        path = os.path.join(base, real + "-Anim.png")
+    if not os.path.exists(path):
+        return None
+    info = data[real]
+    sheet = Image.open(path).convert("RGBA")
+    fw, fh, n = info["w"], info["h"], len(info["d"])
+    row = row_of(sheet, info)
+    strip = sheet.crop((0, row * fh, fw * n, (row + 1) * fh))
+    # the box every frame's drawing fits in
+    box = None
+    for i in range(n):
+        b = strip.crop((i * fw, 0, (i + 1) * fw, fh)).getbbox()
+        if b:
+            box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+    if box is None:
+        return None
+    cw, ch = box[2] - box[0], box[3] - box[1]
+    out = Image.new("RGBA", (cw * n, ch), (0, 0, 0, 0))
+    for i in range(n):
+        out.paste(strip.crop((i * fw + box[0], box[1], i * fw + box[2], box[3])), (i * cw, 0))
+    rec = {"w": cw, "h": ch, "n": n, "d": info["d"], "ox": box[0] - fw // 2, "oy": box[1] - fh // 2}
+    if info.get("hit") is not None:
+        rec["hit"] = int(info["hit"])
+    return out, rec
+
+
+def ground(folder, base, data):
+    """Where the shadow sits under the frame's middle (Idle, facing right): dx, dy."""
+    real = resolve(data, "Idle")
+    for f in (folder, base):
+        if not f or not real:
+            continue
+        path = os.path.join(f, real + "-Shadow.png")
+        if os.path.exists(path):
+            info = data[real]
+            sheet = Image.open(path).convert("RGBA")
+            row = row_of(sheet, info)
+            b = sheet.crop((0, row * info["h"], info["w"], (row + 1) * info["h"])).getbbox()
+            if b:
+                return (b[0] + b[2]) // 2 - info["w"] // 2, (b[1] + b[3]) // 2 - info["h"] // 2
+    return 0, 8
+
+
+def names_of():
+    """credit_names.txt: the Discord id -> the name to show."""
+    out = {}
+    with open(os.path.join(SRC, "credit_names.txt"), encoding="utf-8") as f:
+        next(f)
+        for line in f:
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) >= 2:
+                out[parts[1]] = parts[0] or parts[1]
+    return out
+
+
+def credit_of(tracker, path, names):
+    node = tracker[path.split("/")[0]]
+    for part in path.split("/")[1:]:
+        node = node["subgroups"][part]
+    c = node["sprite_credit"]
+    who = [c.get("primary")] + list(c.get("secondary") or [])
+    return node, [names.get(w, w) for w in who if w]
+
+
+def lua(v, depth=0):
+    if isinstance(v, dict):
+        return "{ " + ", ".join(f"{k} = {lua(x)}" for k, x in v.items()) + " }"
+    if isinstance(v, list):
+        return "{ " + ", ".join(lua(x) for x in v) + " }"
+    if isinstance(v, str):
+        return json.dumps(v)
+    return str(v)
+
+
+def main():
+    out_dir = os.path.join(ROOT, "assets", "pmd")
+    os.makedirs(out_dir, exist_ok=True)
+    for old in os.listdir(out_dir):
+        if old.endswith(".png"):
+            os.remove(os.path.join(out_dir, old))
+    tracker = json.load(open(os.path.join(SRC, "tracker.json"), encoding="utf-8"))
+    names = names_of()
+    jobs = [(str(d), f"{d:04d}", None, FIGHT_ANIMS) for d in FIGHTERS] + [(k, p, b, RACE_ANIMS) for k, p, b in RACERS]
+    records, credits, total = [], [], 0
+    for key, path, base, anims in jobs:
+        folder = os.path.join(SRC, "sprite", *path.split("/"))
+        base_folder = os.path.join(SRC, "sprite", base) if base else None
+        xml_folder = folder if os.path.exists(os.path.join(folder, "AnimData.xml")) else base_folder
+        data, shadow = anim_data(xml_folder)
+        strips, recs = [], {}
+        for name in anims:
+            got = cut(folder, base_folder, data, name)
+            if got:
+                strips.append((name, got[0]))
+                recs[name] = got[1]
+        missing = [a for a in ("Idle", "Walk") if a not in recs]
+        if missing:
+            print(f"!! {key}: no {missing}, left out")
+            continue
+        w = max(s.width for _, s in strips)
+        h = sum(s.height for _, s in strips)
+        sheet = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        y = 0
+        for name, s in strips:
+            sheet.paste(s, (0, y))
+            recs[name]["y"] = y
+            y += s.height
+        file = f"assets/pmd/{key}.png"
+        # (few colours each: a palette where it fits, else as it is)
+        small = sheet
+        if len(sheet.getcolors(maxcolors=1 << 16) or []) and len(sheet.getcolors(maxcolors=1 << 16)) <= 256:
+            small = sheet.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+            if small.convert("RGBA").tobytes() != sheet.tobytes():
+                small = sheet
+        small.save(os.path.join(ROOT, file), optimize=True)
+        total += os.path.getsize(os.path.join(ROOT, file))
+        gx, gy = ground(folder, base_folder, data)
+        node, who = credit_of(tracker, path, names)
+        dex = int(path.split("/")[0])
+        label = tracker[path.split("/")[0]]["name"] + (" (shiny)" if key.endswith("s") else "")
+        records.append((key, {"file": file, "dex": dex, "w": w, "h": h, "gx": gx, "gy": gy, "shadow": shadow, "anims": recs}))
+        credits.append((dex, label, who))
+
+    with open(os.path.join(ROOT, "src", "pmd_data.lua"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("-- Made by tools/build_pmd.py from PMD SpriteCollab: don't edit. Each sprite's sheet and its animations\n")
+        f.write("-- (a row of frames facing right: y its top in the sheet, w x h a frame, n frames, d how long each shows\n")
+        f.write("-- in 1/60 s, ox / oy the frame's corner from the Pokémon's middle, hit the Attack's hit frame from 0),\n")
+        f.write("-- gx / gy the ground under its middle, shadow 0..2 its size.\nreturn {\n")
+        for key, rec in records:
+            f.write(f"  [{json.dumps(key)}] = {{ file = {json.dumps(rec['file'])}, dex = {rec['dex']}, w = {rec['w']}, h = {rec['h']}, "
+                    f"gx = {rec['gx']}, gy = {rec['gy']}, shadow = {rec['shadow']},\n    anims = {{\n")
+            for name, a in rec["anims"].items():
+                f.write(f"      {name} = {lua(a)},\n")
+            f.write("    } },\n")
+        f.write("}\n")
+
+    with open(os.path.join(ROOT, "docs", "sprite-credits.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("# The Casino's sprites\n\n")
+        f.write("The Pokémon in Live Fights and Rapidash Racing are from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) "
+                "([sprites.pmdcollab.org](https://sprites.pmdcollab.org/)), used under "
+                "[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). One row of a few animations was cut "
+                "from each sheet and trimmed; nothing was redrawn. CHUNSOFT marks a sprite from the Pokémon Mystery "
+                "Dungeon games themselves.\n\n[← Back to the README](../README.md)\n\n| No. | Pokémon | Sprite by |\n| --- | --- | --- |\n")
+        for dex, label, who in sorted(credits, key=lambda c: (c[0], c[1])):
+            f.write(f"| {dex:03d} | {label} | {', '.join(who)} |\n")
+    print(f"{len(records)} sprites, {total / 1024:.0f} KB")
+
+
+if __name__ == "__main__":
+    main()

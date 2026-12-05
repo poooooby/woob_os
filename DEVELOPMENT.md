@@ -528,6 +528,125 @@ loss whatever the bet, which prices the prize corner (Rare Candy 15 ≈ ₽4.4k,
   engine's store, and would push the field's sounds out. The desktop test checks every `"SE_..."` the
   window names is queued.
 
+## The Casino
+
+The app that was Rocket Slots (2026-12-04). Its id is still `slots`, so the player's arrangement, the App
+Store's removed list and Kanto Gear's `woob_slots` tile carry over; the words call it Casino. One window,
+`src/apps/casino.lua`: a lobby of games and the game chosen, hosted inside it.
+
+- **The host.** `env.casinoGames[id]` are the games' window factories (`slots` the old Slots window; the tables'
+  `src/apps/casino_<id>.lua`), `Cs.GAMES` the lobby's order; a game is listed when its window and its model
+  (`Cs[id]`) are both there. A game is an ordinary app window (`draw / input / tap / scroll / pointer / hints /
+  close`), made when it's opened (`W.open(id, tab)`) and closed (`sub.close()`) when the player goes back. The
+  host draws the stage (the game's `look`, a `Ck.STAGE`), the head (the way back, the game's name, the balance
+  rolling, the Rocket Tickets) and hands the body under it to the game's `draw`. Rocket Slots has `ownHead`: it
+  gets the whole body and only the round arrow is drawn over its corner's R. A `B` the game returns false for
+  goes back to the lobby; the lobby's `B` closes the app. Hit args 9000..9199 are the host's (`9000 + i` a
+  tile, 9100 the way back, 9101 the tickets: the prize corner, which is Rocket Slots opened with
+  `ctx.casinoTab = "prizes"`). `ctx.resume.state = { game, tab }` opens at a game.
+- **The lobby** (`src/apps/casino_lobby.lua`, `env.casinoLobby`, made by the host: `L.draw`, `L.refresh`,
+  `L.moved`): a door per game, each a scene drawn in its box under a scissor (`PIC[id](p, clock, hot)`: the
+  slot's reels rolling and stopping, a triple seven every third round; the wheel and its ball; a blackjack
+  dealt; five board cards turning to a royal flush; three racers; two fighters trading blows on the Attack's
+  hit frame), a neon frame in the game's colour (`TILE`), the name on a slanted plate, a tag (`drawTag`:
+  what's on there now) and the best win made there (`Cs.data().stats[id].best`). A scene keeps clear of the
+  tag's row and the foot's words. The ticker's lines (`news`) and the tags' facts (`live`) are made in
+  `L.refresh` (when the lobby opens and when a game is left), never per frame; the ticker measures them once
+  and scrolls. Meowth ("52") idles at the ticker's head and hops on `L.moved()`. Two spotlights are additive
+  triangles. The chosen door: `K.slash`, `K.shine`, a PLAY plate, its scene quicker.
+- **The look** (2026-12-04, the glass themes'; nothing of it in the Retro themes): `Ck.stage` ends with
+  `K.pattern` (the kit's backdrop bands and dots, made public for a window with a ground of its own; Rocket
+  Slots' stage too); the host sets the game's colour as the accent (`Ck.accent(look)`: `look.tint`) and
+  writes its name on `Ck.sign` (a slanted plate in a gold rim, bulbs stepping along it, racing while the
+  game's `W.live()` says a round is on); `Ck.plate` / `Ck.label` / `Ck.labelW` (slanted two-tone plates),
+  `Ck.tabs` (`K.tabTrack`), `Ck.chosen` (a wash of the accent, `K.slash`, `K.shine`), `Ck.button`'s light when
+  focused, `Ck.result` a slanted band sliding in. Each table then carries it through its own screens: labels,
+  totals, actions and results on plates, switches as tab tracks, the chosen row lit, readouts rolling, plates
+  that slam in for the big moments. Where the accent is near the ground's own colour (Blackjack's green felt,
+  Roulette's red numbers) a table lights its chosen thing in white instead.
+- **What the tables share** (`src/casino.lua`, `Cs`, `env.casino`): the wallet (`Cs.money / take / pay`:
+  the engine's `Prize.apply`, so the full wallet's rest goes to the Bank; the port's on the Game Boy games),
+  the dice (`Cs.rng(n)`, `Cs.random()`: tests swap them), cards (1..52, `Cs.rankOf` 2..14, `Cs.suitOf`,
+  `Cs.shuffle(deck, packs)`), the counts (`Cs.record(game, staked, paid)` into `mod.save` "casino"
+  `stats[game] = { plays, staked, won, best }`), the species (`Cs.speciesOf(dex)` / `nameOf` / `has`, cut to
+  the game's Pokédex by `deps.maxDex`). A table's model is `src/casino/<id>.lua`, `return function(Cs, deps)`,
+  made by `Cs` itself through `deps.load` and kept as `Cs.<id>`.
+- **Tickets from every table**: `Cs.record` gives Rocket Tickets for a long shot (`Cs.ticketsFor`: a win of
+  ten times the stake or more, 1 per ₽1,000 staked; thirty times or more, 2), through `Sl.addTickets`. Worth
+  less than each game's edge at those odds (a roulette number: 1 in 37 for 2 a ₽1,000, about 1.6% of the stake
+  at a ticket's ₽290; the wheel keeps 2.7%), so no bet is worth making for the tickets alone.
+- **Money and time.** A stake is taken when a round starts; a result shown later than it's decided is held in
+  the model and paid by its `collect(s)` when the window has shown it (as `Sl.collect`), so the head's balance
+  doesn't tell; `settle(s)` from the window's `close` pays a round closed midway. Nothing of a round is kept in
+  the save but Hold'em's stack (below): a game saved mid-round (the Kanto Gear panel leaves the game running)
+  has paid its stake and loses the round.
+- **The shared drawing** (`src/apps/casino_kit.lua`, `Ck`, made once and kept as `env.ck`): the stage and its
+  lights, glass, felt, chips by value, playing cards (suits are shapes: the fonts have none) turning over, the
+  stake's stepper, buttons, the gold focus ring, the result's banner, a pool of coins, and the sprites.
+- **The sprites.** Live Fights' and Rapidash Racing's Pokémon are PMD SpriteCollab's (CC BY-NC 4.0; the
+  owner's checkout at `GitHub/SpriteCollab`). `tools/build_pmd.py [checkout]` cuts one row (facing right) of
+  Idle / Walk / Attack / Hurt / Sleep / Charge / Hop for each fighter in its `FIGHTERS` and Idle / Walk / Hop
+  for Rapidash and Ponyta and their shiny coats, trims each row to what's drawn, stacks them into
+  `assets/pmd/<key>.png` (69 sheets, 388 KB) and writes `src/pmd_data.lua` (each animation's place, frame size,
+  durations in 1/60 s, the frame's corner from the Pokémon's middle, the Attack's hit frame; the ground under
+  it from the sheet's shadow) and `docs/sprite-credits.md` (who drew each, from the checkout's tracker).
+  `src/pmd_art.lua` (`env.pmd`) loads a sheet the first time it's asked for and lets them go when the Casino
+  closes. `Ck.sprite(key, anim, t, cx, foot, px, flip, a)` draws a frame at whole screen pixels, its ground
+  point at `cx, foot`; false without the sheet (headless), where a window draws `env.monIcon`. A sheet each on
+  purpose (the owner, 2026-12-04): two atlas pages were tried (345 KB, fewer files) and dropped, as a whole
+  2048-wide page sat in video memory (about 10 MB) for a few sprites on screen. A new fighter:
+  its number in `FIGHTERS`, its stats and types in `src/casino/fighters.lua`, run the tool.
+- **Roulette** (`src/casino/roulette.lua`, `Ro`): `Ro.SPOTS` 1..49 (1..37 the numbers 0..36 at 35 to 1,
+  38..43 red / black / odd / even / low / high at 1 to 1, 44..46 the dozens and 47..49 the columns at 2 to 1;
+  zero in no outside bet), every spot's return exactly 36/37 (the test walks the 37 pockets). ₽50,000 a spot,
+  ₽200,000 a table. `Ro.spin(s, bets)` takes the stake and draws `Cs.rng(37) - 1`; `Ro.collect` pays and
+  keeps `Ro.history` (twelve, memory). The window keeps the bets (they stay for the next spin), finds the
+  pad's next item by where things are drawn (so one rule serves every layout), and lets the wheel take the
+  small body over while it spins. Hit args `W.HIT`.
+- **Blackjack** (`src/casino/blackjack.lua`, `Bj`): six packs shuffled every hand, the dealer stands on every
+  17 and peeks under an Ace or a ten-card, a blackjack pays 3 to 2 (rounded down), double on any first two
+  cards (after a split too), one split of equal ranks (split Aces one card each; 21 there pays 1 to 1), 21
+  stands by itself. The dealer's play is decided when the last hand is done (phase "dealer"); the window turns
+  the cards and then collects. `Bj.stacked` puts cards on top of the next shoe (tests). Basic strategy returns
+  99.65% over 200,000 hands (the test's own count).
+- **Texas Hold'em** (`src/casino/holdem.lua`, `Hd`): four seats (1 the player), `Hd.TABLES`, the stack in the
+  save while seated (`Cs.data().holdem = { table, stack, bought }`, rewritten whenever the player's chips
+  move), `Hd.leave` pays it back and records the sitting once. No-limit rules with side pots, a short all-in
+  that doesn't reopen the betting, ties split with the odd chips from the button's left; the rake 5% of a pot
+  that saw a flop, at most three big blinds. `Hd.evaluate(cards, n)` scores 5..7 cards without garbage
+  (checked against a second evaluator and the known seven-card odds). Opponents (`careful / steady / loose /
+  wild`, fourteen names): Chen's count before the flop, forty deals against random hands after it weighed
+  against the pot odds, their style on top; replaced when broke or past five buy-ins. `Hd.step()` is one
+  opponent's action or the next street, called by the window on a timer. `Hd.settle` folds an open hand (an
+  all-in one is played out) and leaves the stack in the save: the next visit offers Carry on or Cash out.
+  The file turns the JIT off for itself (`jit.off(true, true)`): the tests' 32-bit LuaJIT kept retrying
+  traces through the opponents' code, and interpreted it plays 5,000 hands a second. `Hd._test` holds the
+  tests' seams. A careful player beats this table by about 9 big blinds a hundred hands.
+- **Rapidash Racing** (`src/casino/race.lua`, `Rc`): `STABLE` of twelve named racers (a coat "78" / "78s" /
+  "77" / "77s", a class, a style, a consistency), six a race over 400 m in 0.1 s steps: a pack until 60% (the
+  leader in the wind, the rest towed), then front-runners fade and closers kick; gusts, and once a second a
+  chance to stumble, burst, be boxed in or charge late. Odds from 600 runs of the field (`0.88 / chance`,
+  1.1 to 60, to a tenth; one win and two places counted in beforehand so no chance is zero), made a few runs
+  a frame (`Rc.draft` / `Rc.prepare(n, seconds)`: 600 runs are about 40 ms). `Rc.bet` runs the race into
+  reused arrays (every position at every step, the events, the commentary's cues); the window plays it back.
+  Win and Place both return about 88%. `Cs.data().race.n` is the race's number.
+- **Live Fights** (`src/casino/fight.lua`, `Fi`; data `src/casino/fighters.lua`): the roster is every
+  `F.STATS` number with a sprite that the game has. A fighter: level-50 stats from its base stats and six IVs
+  (rolled in tiers so the star grades spread). A bout in seconds: each attacks on its own rhythm (Speed), with
+  its better side through its best type against the other's (same-type bonus, the chart; a Normal hit, then a
+  typeless "scrap", when its types do nothing), damage scaled per bout so it lasts about 21 s. The wildcards
+  are in the one simulation, each scaled by how lopsided the bout is (`lop`): the favourite naps, idles or
+  shows off (the other's hits come quicker, can't be dodged, the first a sure critical, each at least 5 to 8%
+  of its HP), a second wind under 35% HP, lucky criticals, slips, stage fright, the crowd's lift; Slaking
+  loafs, Snorlax naps, Magikarp splashes and flails, Wobbuffet hits back. Odds from 800 runs on a generator of
+  their own seeded by the matchup (`0.92 / chance`, 1.05 to 25); the card is a close fight, a clear favourite
+  and a long shot. Both sides return about 92 to 93%. `Fi.bet(s, slot, side, stake)` records the timeline the
+  window plays; captions are made in the window when the bet is placed.
+- **Tests**: `tests/casino_test.lua [game] [part]` (the shared pieces, the lobby, then
+  `tests/casino/<part>.lua` for each table, a chunk returning `function(H)` over the harness the file's header
+  describes). Without the engine: the scratchpad's `casinoshot/` (`CASINO_SCN=<scenario file> lovec
+  casinoshot`) plays the real windows over the real kit with a stand-in wallet and saves PNGs.
+
 ## PC Games
 
 The app appears only when the PC Games mod (`pc_solitaire`) is on. `src/pcgames.lua` calls its public
@@ -2326,6 +2445,25 @@ window gets it without a line of its own; none of it applies in the Retro themes
 - **Checks:** desktop_test (the accent's mapping, its contrast on five types, Retro keeping the blue, Rubik
   and the way back from Retro); the showcase takes `SHOWCASE_ONLY=Summary,Settings` (scenes by a word of
   their title) with `SHOWCASE_THEME=light | dark | oled`.
+- **The accent as words in the dark themes** (2026-12-04): `inkOf` lifts a strong colour's lightness until its
+  luminance reaches `INK_LUM` (0.22, about 5:1 on black). An accent is made dark enough for white words on it, so
+  drawn as words on the dark it was near black (Settings > Display's indigo, 2.4:1). desktop_test checks five
+  accents on Dark, OLED and Retro Dark.
+- **Settings' value capsules** are as wide as the row's widest choice at 4.4 (`capsuleW`, at most half the row);
+  the label gets what's left. `K.fit` stops at a floor size and the centred value then wrapped onto a second line.
+  The draw keeps `t.over` (words wider than their room) for the tests.
+
+### The PC's light strips (2026-12-04)
+
+Settings > Display > Light Strip (`lightMode` default / single / multi) with a row under it, `lightColor` or
+`lightTheme`, only the one the mode wants (`displayRows()` rebuilds Display's list on open and when the mode
+steps). The palettes are data in `src/light_colors.lua` (`Lc.palette(mode, color, theme)`, nil for Default;
+`env.lightColors` in both mains). desktop.lua's `lightStrip` draws a theme as 1.5-unit segments, each blended
+between its two neighbouring colours by its absolute x (`LIGHT_STEP` units a colour), so both strips flow as one
+band, faster while the pad works. The mixes are the kit's memoised `K.mix`, so nothing is made per frame. The
+strips are drawn under `K.themeHold`: the Dark themes would dim a pastel or a white. Glass themes only (Retro's
+console has no strips). desktop_test steps the rows, draws every theme and measures the garbage. Driver:
+scratchpad `lightshow_driver.lua`.
 
 ### The Retro themes
 

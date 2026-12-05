@@ -84,6 +84,10 @@ return function(mod, deps)
     SE_POKENAV_CALL = "Start_Menu", SE_POKENAV_ON = "Start_Menu", SE_POKENAV_HANG_UP = "Press_AB",
     SE_NOTE_C = "Tink", SE_NOTE_D = "Tink", SE_NOTE_E = "Tink", SE_NOTE_F = "Tink", SE_NOTE_G = "Tink",
     SE_NOTE_A = "Tink", SE_NOTE_B = "Tink", SE_NOTE_C_HIGH = "Tink",
+    -- (the Casino's fights and races: the battle's own hits, a bell)
+    SE_EFFECTIVE = "Damage", SE_SUPER_EFFECTIVE = "Super_Effective", SE_NOT_EFFECTIVE = "Not_Very_Effective",
+    SE_M_MEGA_KICK = "Super_Effective", SE_M_COMET_PUNCH = "Damage", SE_FAINT = "Faint_Thud", SE_LEDGE = "Ledge_Jump",
+    SE_BOO = "Denied", SE_DING_DONG = "Safari_Zone_PA",
   }
   local SFX2 = {
     SE_SELECT = "Sfx_ReadText2", SE_FAILURE = "Sfx_Wrong", SE_SUCCESS = "Sfx_Item", SE_SHOP = "Sfx_Transaction",
@@ -97,6 +101,10 @@ return function(mod, deps)
     SE_POKENAV_HANG_UP = "Sfx_HangUp", SE_NOTE_C = "Sfx_GlassTing", SE_NOTE_D = "Sfx_GlassTing",
     SE_NOTE_E = "Sfx_GlassTing2", SE_NOTE_F = "Sfx_GlassTing2", SE_NOTE_G = "Sfx_Tingle", SE_NOTE_A = "Sfx_Tingle",
     SE_NOTE_B = "Sfx_Twinkle", SE_NOTE_C_HIGH = "Sfx_Twinkle",
+    -- (the Casino's fights and races: the battle's own hits, a bell)
+    SE_EFFECTIVE = "Sfx_Damage", SE_SUPER_EFFECTIVE = "Sfx_SuperEffective", SE_NOT_EFFECTIVE = "Sfx_NotVeryEffective",
+    SE_M_MEGA_KICK = "Sfx_MegaKick", SE_M_COMET_PUNCH = "Sfx_CometPunch", SE_FAINT = "Sfx_Faint",
+    SE_LEDGE = "Sfx_JumpOverLedge", SE_M_YAWN = "Sfx_Snore", SE_BOO = "Sfx_Wrong", SE_DING_DONG = "Sfx_ElevatorEnd",
   }
   H.SFX = gen == 1 and SFX1 or SFX2
   function H.sfx(name)

@@ -1,4 +1,4 @@
--- Slots, R-Bay and the GTS as Kanto Gear apps, through the hook Kanto Gear offers other mods
+-- The Casino (its id still woob_slots), R-Bay and the GTS as Kanto Gear apps, through the hook Kanto Gear offers other mods
 -- (exports.modules, api 1). Each is a tile with its own Silph Store listing and opens straight into
 -- that app; the full-screen host is the shell's (Sh.openFromGear). Separate from the App Store: the
 -- Silph Store says what's on the Gear, the App Store what's on the WoobOS home screen.
@@ -17,14 +17,14 @@
 --   Gear.find        where the hook is looked up (a test swaps it)
 
 local APPS = {
-  { app = "slots", id = "woob_slots", label = "ROCKET SLOTS", accent = "amber", glyph = "slots",
-    lines = { "FIVE REELS, WILDS AND FREE SPINS.", "WIN TICKETS FOR THE PRIZE CORNER." },
+  { app = "slots", id = "woob_slots", label = "CASINO", accent = "amber", glyph = "slots",
+    lines = { "SLOTS, CARDS, RACES AND LIVE FIGHTS.", "WIN TICKETS FOR THE PRIZE CORNER." },
     words = {
-      de = { "FÜNF WALZEN, WILDS UND FREISPIELE.", "GEWINNE TICKETS FÜR DIE PREISECKE." },
-      es = { "CINCO RODILLOS, COMODINES Y GIROS GRATIS.", "GANA FICHAS PARA EL RINCÓN DE PREMIOS." },
-      fr = { "CINQ ROULEAUX, JOKERS ET TOURS GRATUITS.", "GAGNEZ DES TICKETS POUR LES LOTS." },
-      it = { "CINQUE RULLI, JOLLY E GIRI GRATIS.", "VINCI BIGLIETTI PER L'ANGOLO PREMI." },
-      ja = { "5リール ワイルド フリースピン", "チケットを あつめて けいひんと こうかん" },
+      de = { "SLOTS, KARTEN, RENNEN UND LIVE-KÄMPFE.", "GEWINNE TICKETS FÜR DIE PREISECKE." },
+      es = { "TRAGAPERRAS, CARTAS, CARRERAS Y COMBATES.", "GANA FICHAS PARA EL RINCÓN DE PREMIOS." },
+      fr = { "MACHINES, CARTES, COURSES ET COMBATS.", "GAGNEZ DES TICKETS POUR LES LOTS." },
+      it = { "SLOT, CARTE, CORSE E LOTTE DAL VIVO.", "VINCI BIGLIETTI PER L'ANGOLO PREMI." },
+      ja = { "スロット カード レース ライブバトル", "チケットを あつめて けいひんと こうかん" },
     } },
   { app = "auction", id = "woob_rbay", label = "R-BAY", accent = "red", glyph = "rocket",
     lines = { "TEAM ROCKET'S POKÉMON AUCTIONS.", "BID AGAINST OTHER TRAINERS." },

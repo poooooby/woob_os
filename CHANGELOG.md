@@ -5,6 +5,37 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Added
+- **The Casino.** The Slots app is the Casino: a lobby of Team Rocket's games, all played with your money.
+  Rocket Slots is there as it was (your tickets, free spins and home-screen spot carry over), with five more:
+  - **Roulette:** a wheel of 0 to 36; chips on numbers, red or black, odd or even, 1-18 or 19-36, dozens and
+    columns, as many spots as you like.
+  - **Blackjack:** hit, stand, double, split; a blackjack pays 3 to 2, the dealer stands on 17.
+  - **Texas Hold'em:** no-limit against three players with their own styles, at three tables (₽5,000,
+    ₽25,000 or ₽100,000 to sit down). Your chips wait at the table until you cash out.
+  - **Rapidash Racing:** six Rapidash and Ponyta race as you watch; bet to Win or to Place.
+  - **Live Fights:** two Pokémon fight in the ring in real time, with odds from their stats, IVs and types.
+    A favourite may nod off, look away or show off, an underdog may find a second wind: upsets happen.
+  The lobby is a floor of doors, each showing its game being played, with what's on there now (the last
+  number, a seat kept at the Hold'em table, free spins waiting), your best win at it, and a news ticker called
+  by Meowth. Every table has the glass themes' look: the game's name on a lit sign, slanted plates and tabs in
+  the game's colour, light across what's chosen, plates that slam in for a win, a knockout or a photo finish.
+  A long shot's win at any of them (ten times the stake or more) gives Rocket Tickets for the prize corner.
+  The fighters and racers are PMD SpriteCollab's sprites (docs/sprite-credits.md). On Kanto Gear the tile is
+  CASINO.
+- **The PC's light strips in your colours.** Settings > Display > Light Strip: Default (the pad's blue), Single
+  Colour (red, orange, yellow, green, blue, indigo, violet, pink or white) or Multicolour, a theme flowing along
+  both strips as one band: Rainbow, Pastel, Spring, Summer, Fall, Winter, Aurora, Ocean, Sunset, Neon, Fire or
+  Poké Ball. The row under Light Strip picks the colour or the theme.
+
+### Fixed
+- **Words in the screen's colour read in the Dark and OLED themes.** A blue or an indigo screen's chosen row,
+  values and links (Settings > Display's were near black on black) are drawn lighter on the dark, still in
+  their colour.
+- **Settings' values stay inside their boxes.** Appearance, Text Size and Typeface's box is as wide as its
+  longest choice, so "Retro Dark" and the longer names in other languages no longer wrap onto a second line over
+  its edge with the pixel typefaces or bigger text.
+
 ## [0.31.2] - 2026-12-03
 
 ### Fixed

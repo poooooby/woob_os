@@ -1611,8 +1611,14 @@ do
   D.launch("grid", at)
 end
 draw(30)
-X._test.env.prewarm = prewarm0
+-- (the app is the Casino: its lobby, Rocket Slots the first game there)
 local SW = D.window()
+T.check(SW and SW.title == "Casino" and SW.state.sub == nil, "the Casino opens at its lobby")
+press("a")
+draw(30)
+X._test.env.prewarm = prewarm0
+T.check(SW.state.id == "slots", "A: Rocket Slots, the lobby's first game")
+SW = SW.state.sub
 T.check(SW and SW.title == "Slots", "Slots opens")
 do
   local f = io.open("mods/woob_os/src/apps/slots.lua", "rb")
@@ -1667,7 +1673,7 @@ press("start")
 T.check(sws.table, "START: the pay table")
 draw(2)
 press("b")
-T.check(not sws.table and D.window() == SW, "B: back to the machine")
+T.check(not sws.table and D.window() and D.window().state.sub == SW, "B: back to the machine")
 -- the lines: Up / Down, the LINES button going round
 press("up")
 press("up")
@@ -1826,7 +1832,9 @@ for _, shape in ipairs({ { 480, 320 }, { 320, 480 }, { 900, 320 } }) do
 end
 VP.width, VP.height = 480, 320
 press("b")
-T.check(D.window() == nil, "B closes Slots")
+T.check(D.window() and D.window().state.sub == nil, "B: back to the Casino's lobby")
+press("b")
+T.check(D.window() == nil, "B again closes the Casino")
 
 -- ------- the Hall of Fame: the game's records, newest first
 do
@@ -2961,6 +2969,57 @@ do
   T.check(Set.get("theme") == "oled" and Kt.theme() == "oled", "Right: OLED")
   local okO = pcall(draw, 2)
   T.check(okO and not D.state().winFailed, "and OLED")
+  -- (each value fits its capsule on one line and each label its room: the capsule as wide as the row's
+  -- longest choice -- "Retro Dark" wrapped over its edge at 130%)
+  ;(function()
+    local over = {}
+    for _, sc in ipairs({ 1, 1.3 }) do
+      Kt.setTextScale(sc)
+      for _, sec in ipairs(SW.SECTIONS) do
+        if sec.id == "display" then
+          for _, t in ipairs(sec.toggles) do
+            t.over = nil
+          end
+          draw(2)
+          for _, t in ipairs(sec.toggles) do if t.over then over[#over + 1] = t.key .. "@" .. sc end end
+        end
+      end
+    end
+    Kt.setTextScale(1)
+    T.check(#over == 0, "Display's values fit their capsules (" .. table.concat(over, ", ") .. ")")
+  end)()
+  -- (the Light Strip: Default, Single Colour with a colour row under it, Multicolour with a theme row; the PC's
+  -- strips drawn in it with next to no garbage; back to Default)
+  ;(function()
+    local E = X._test.env
+    E.setSetting("lightMode", "default")
+    SW.displayRows()
+    local rows
+    for _, sec in ipairs(SW.SECTIONS) do if sec.id == "display" then rows = sec.toggles end end
+    T.check(#rows == 4 and rows[4].key == "lightMode", "Display: the Light Strip's row, nothing under it at Default")
+    local c0 = SW.state.toggleCursor
+    SW.state.toggleCursor = 4
+    press("a")
+    T.check(Set.get("lightMode") == "single" and #rows == 5 and rows[5].key == "lightColor" and rows[5].under,
+      "A: Single Colour, its colour under it")
+    SW.state.toggleCursor = 5
+    press("right")
+    T.check(Set.get("lightColor") == "indigo", "Right: the next colour")
+    SW.state.toggleCursor = 4
+    press("a")
+    T.check(Set.get("lightMode") == "multi" and #rows == 5 and rows[5].key == "lightTheme", "A: Multicolour, a theme under it")
+    for _, th in ipairs(E.lightColors.THEMES) do
+      E.setSetting("lightTheme", th)
+      local ok = pcall(draw, 2)
+      T.check(ok and not D.state().winFailed, "the strips in " .. th)
+    end
+    draw(60)
+    local per = garbageOf(60)
+    T.check(per < 0.3, ("a theme's strips: next to no garbage (%.3f KB a frame)"):format(per))
+    press("a")
+    T.check(Set.get("lightMode") == "default" and #rows == 4, "A: Default again, the row under it gone")
+    SW.state.toggleCursor = c0
+  end)()
   -- (dark: a white card goes dark, words go light, a strong colour stays, a held scene keeps its own; the
   -- window's own accent -- its backdrop's colour, still in force after the draw -- put away first)
   Kt.accent(nil)
@@ -3005,6 +3064,24 @@ do
     T.check(soft[1] == fire[1] and soft[3] == fire[3] and soft[4] < 0.2, "a see-through blue: the accent, as see-through")
     T.check(Kt.toneFill(lightBlue) == Kt.light(fire, 0.5), "a tint of the blue: that tint of the accent")
     T.check(Kt.toneFill(Kt.UI.red) == Kt.UI.red and Kt.toneInk(Kt.UI.label) == Kt.UI.label, "other colours as they are")
+    -- (the accent as words in the dark themes: lifted until it reads on black -- Settings > Display's indigo, a
+    -- Water blue, the blue itself -- still its hue)
+    ;(function() -- (its own function: the file's main one is at Lua's 200 locals)
+    for _, th in ipairs({ "dark", "oled", "retroDark" }) do
+      Kt.setTheme(th)
+      local least, hueOk = 99, true
+      for _, c in ipairs({ { 88, 86, 214 }, { 10, 132, 255 }, { 104, 144, 240 }, { 175, 82, 222 }, { 112, 56, 248 } }) do
+        local a = Kt.accentOf(c[1], c[2], c[3])
+        Kt.accent(a)
+        local ink = Kt.toneInk(Kt.UI.accent)
+        least = math.min(least, (lum(ink) + 0.05) / 0.05)
+        if a and ink[3] < ink[1] then hueOk = false end
+        Kt.accent(nil)
+      end
+      T.check(least >= 5 and hueOk, ("%s: the accent as words reads on black (%.1f to 1 at worst)"):format(th, least))
+    end
+    end)()
+    Kt.setTheme("light")
     Kt.accent(nil)
     ;(function() -- (its own function: the file's main one is at Lua's 200 locals)
       local t0 = Kt.t

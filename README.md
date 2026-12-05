@@ -69,8 +69,8 @@ turns over to your badges and your records.
 
 ### 🎰 Things to do
 
-Bid against Team Rocket on **R-Bay**, trade with strangers on the **GTS**, try your luck at **Slots** for
-prizes that change every day, send your Pokémon on **Errands**, take on weekly **Challenges**, and keep up
+Bid against Team Rocket on **R-Bay**, trade with strangers on the **GTS**, try your luck at the **Casino** (slots,
+roulette, blackjack, Texas Hold'em, Rapidash races and live Pokémon fights) for prizes that change every day, send your Pokémon on **Errands**, take on weekly **Challenges**, and keep up
 with the **News**, which reports on your battles and follows the region's story as it unfolds. The
 **Bank** holds whatever your wallet can't.
 
@@ -78,6 +78,10 @@ with the **News**, which reports on your battles and follows the region's story 
   <tr>
     <td align="center" width="50%"><img src="docs/screenshots/r-bay.png" alt="R-Bay"><br><sub>R-Bay</sub></td>
     <td align="center" width="50%"><img src="docs/screenshots/slots.png" alt="Rocket Slots"><br><sub>Rocket Slots</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/casino.png" alt="The Casino"><br><sub>The Casino</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/live-fights.png" alt="Live Fights"><br><sub>Live Fights</sub></td>
   </tr>
 </table>
 
@@ -172,7 +176,7 @@ installed mods are sorted by kind, each marked On or Off.
 ## 🔗 Works With
 
 - **Other mods** can add their own apps to the desktop.
-- **Kanto Gear:** Slots, R-Bay and the GTS are apps in its Silph Store, on the Gear's own screen, and a
+- **Kanto Gear:** the Casino, R-Bay and the GTS are apps in its Silph Store, on the Gear's own screen, and a
   battle's Bag and Pokémon menu can open there too (the Kanto Gear Battle Menus option).
 - **WoobleDex:** every box of its Bigger PC, its Pokémon in R-Bay and the Pokédex, a page for each of its
   forms, and Dynamax Level and G-Max Factor in Boxes. On Red, Blue, Yellow, Gold, Silver and Crystal the
@@ -203,6 +207,9 @@ Original sprites by Wooble: the News anchor, and Mom, Scott and Mr. Stone in the
 The Pokémon Center's nurse: [InnerMobius](https://www.deviantart.com/innermobius).
 
 The type symbols: Elginive's [Pokémon type icons](https://github.com/Elginive/pokemon-type-icons).
+
+The Casino's fighters and racers: [PMD SpriteCollab](https://sprites.pmdcollab.org/), under
+[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). [Who drew each sprite](docs/sprite-credits.md).
 
 The typefaces, each under the SIL Open Font License: [Inter](https://github.com/rsms/inter) by Rasmus Andersson and
 the Inter Project Authors ([licence](assets/fonts/inter/LICENSE.txt)); [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans)

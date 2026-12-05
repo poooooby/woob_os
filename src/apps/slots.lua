@@ -111,7 +111,8 @@ local NO_T = setmetatable({ list = function(l) return l end, f = string.format }
 
 return function(ctx, env)
   local K, Sl, T = env.K, env.slots, env.T or NO_T
-  local W = { title = "Slots", pad = true }
+  -- (ownHead: inside the Casino it draws its own stage and head; ctx.casinoTab "prizes": opened at the prize corner)
+  local W = { title = "Slots", pad = true, ownHead = true }
   local function session() return ctx.session or (env.session and env.session()) end
   local function se(name) if env.se then pcall(env.se, name) end end
   local function now() return env.now and env.now() or 0 end
@@ -120,7 +121,7 @@ return function(ctx, env)
   end
 
   local st = {
-    tab = "slots", bet = 1, lines = 2, spinning = false, t0 = 0, stopAt = { 0, 0, 0, 0, 0 }, stopped = { true, true, true, true, true },
+    tab = ctx.casinoTab == "prizes" and "prizes" or "slots", bet = 1, lines = 2, spinning = false, t0 = 0, stopAt = { 0, 0, 0, 0, 0 }, stopped = { true, true, true, true, true },
     landT = { -10, -10, -10, -10, -10 }, pos = { 1, 1, 1, 1, 1 }, final = { 1, 1, 1, 1, 1 }, teaseFrom = nil, win = nil, table = false,
     cursor = 1, top = 0, visible = 6, toast = nil, pressT = -10, shownTickets = nil, ticketPop = -10,
     noteAt = 0, note = 0, redeemT = -10, redeemId = nil, auto = false, nextAt = nil, intro = nil, outro = nil,
@@ -884,6 +885,8 @@ return function(ctx, env)
       local r = 1.2 + (i % 3) * 0.9
       glow(px, py, r, r, (i % 3 == 0 or hot > 0.5) and C.gold or C.violetHi, 0.18 + 0.14 * sin(clock * 1.3 + i))
     end
+    -- (the glass themes' slanted bands and dots, as the Casino's other stages have them)
+    K.pattern(body, clock, 0.99, 0.73, 0.24, true)
   end
 
   -- the win being shown now: its pay counted up in twenty steps

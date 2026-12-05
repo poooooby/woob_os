@@ -165,7 +165,28 @@ return function(ctx, env)
     GAME_TOGGLES[#GAME_TOGGLES + 1] = SWARM_TOGGLE
   end
 
+  -- Display's rows: the three above, then the PC's Light Strip (Default / Single Colour / Multicolour) and, under it,
+  -- the colour or the theme it takes (made once; only the one the mode wants is in the list)
+  local Lc = env.lightColors
+  local LIGHT = Lc and {
+    mode = { key = "lightMode", label = "settings.lightStrip", choices = Lc.MODES, default = "default",
+             words = Lc.MODE_WORDS },
+    single = { key = "lightColor", label = "settings.lightColor", choices = Lc.COLORS, default = "blue",
+               words = Lc.COLOR_WORDS, under = true },
+    multi = { key = "lightTheme", label = "settings.lightThemeRow", choices = Lc.THEMES, default = "rainbow",
+              words = Lc.THEME_WORDS, under = true },
+  }
+  local function displayRows()
+    for i = #DISPLAY_TOGGLES, 4, -1 do DISPLAY_TOGGLES[i] = nil end
+    if not LIGHT then return end
+    DISPLAY_TOGGLES[4] = LIGHT.mode
+    local mode = env.setting and env.setting("lightMode", "default")
+    if LIGHT[mode] and mode ~= "mode" then DISPLAY_TOGGLES[5] = LIGHT[mode] end
+  end
+  W.displayRows = displayRows
+
   local function refresh()
+    displayRows()
     notifyRows()
     gameRows()
     st.langs = T.languages()
@@ -242,6 +263,8 @@ return function(ctx, env)
     j = (j - 1 + d) % #t.choices + 1
     env.setSetting(t.key, t.choices[j])
     t.dir = d > 0 and 1 or -1
+    -- (the Light Strip's mode: its colour or theme row comes or goes under it)
+    if t.key == "lightMode" then displayRows() end
     se("SE_SELECT")
     return true
   end
@@ -762,6 +785,19 @@ return function(ctx, env)
   end
   -- one row of switches: its words (an app's after its icon, popping in; a row under another set in
   -- line with its words), then its switch or its value between < > in a capsule
+  -- (a choice's words: a typeface by its name, else its words or minutes)
+  local function choiceWords(t, v)
+    if t.faces then return env.typefaceNames and env.typefaceNames[v] or tostring(v) end
+    return t.words and T(t.words[v] or "") or minutesText(v)
+  end
+  -- (the value's capsule: as wide as the row's widest choice needs -- the words at their size, or no smaller than
+  -- the kit lets them go -- and never past half the row; vp keeps them clear of the < >)
+  local function capsuleW(t, rw, vp)
+    local most = 0
+    for k = 1, #t.choices do most = max(most, K.width(choiceWords(t, t.choices[k]), 4.4)) end
+    return min(max(32, most + 10 + vp * 2 + 1), max(32, rw * 0.5))
+  end
+  W._capsuleW, W._choiceWords = capsuleW, choiceWords
   local function drawToggleRow(i, t, rb, area, e, clock, dt, live)
     rise(e, 3)
     local on = st.focus == "detail" and i == st.toggleCursor
@@ -779,13 +815,17 @@ return function(ctx, env)
       lx = rb[1] + TOGGLE_H + 3
     end
     local label = T(t.label)
-    local ls = K.fit(label, 5, rb[1] + rb[3] - lx - (t.choices and 37 or 21))
+    if t.choices then choiceOf(t) end
+    local vp = t.choices and (K.textScale() > 1 or t.faces) and 2 or 0
+    local cw = t.choices and capsuleW(t, rb[3], vp) or 0
+    t.rw = rb[3]
+    local ls = K.fit(label, 5, rb[1] + rb[3] - lx - (t.choices and cw + 5 or 21))
     K.text(label, lx, rb[2] + 3.4 + (5 - ls) * 0.5, ls, on and UI.accent or (t.under and UI.secondary or UI.label))
     if t.choices then
       local v = choiceOf(t)
       if t.shown == nil then t.shown, t.at = v, -10
       elseif t.shown ~= v then t.shown, t.at = v, clock end
-      local vb = K.R(rb[1] + rb[3] - 36, rb[2] + 2.5, 32, 8)
+      local vb = K.R(rb[1] + rb[3] - 4 - cw, rb[2] + 2.5, cw, 8)
       K.col(C.white, on and 0.85 or 0.55)
       K.box("fill", vb, 4)
       K.ring(vb, 4, on and UI.accent or C.white, on and 0.8 or 0.8, 0.35)
@@ -794,12 +834,11 @@ return function(ctx, env)
       -- (the new value sliding in from the side it stepped to)
       local ve = outCubic((clock - t.at) / 0.24)
       rise(ve, 0, 3 * (t.dir or 1))
-      local vt
-      if t.faces then vt = env.typefaceNames and env.typefaceNames[t.shown] or tostring(t.shown)
-      else vt = t.words and T(t.words[t.shown] or "") or minutesText(t.shown) end
-      -- (at a bigger text size kept clear of the < >)
-      local vp = (K.textScale() > 1 or t.faces) and 2 or 0
-      K.bold(vt, vb[1] + 5 + vp, vb[2] + 1.4, K.fit(vt, 4.4, vb[3] - 10 - vp * 2), UI.accent, "center", vb[3] - 10 - vp * 2)
+      local vt, room = choiceWords(t, t.shown), vb[3] - 10 - vp * 2
+      local vs = K.fit(vt, 4.4, room)
+      -- (kept for the tests: words wider than their room -- the value's would wrap onto a second line)
+      t.over = K.width(vt, vs) > room + 0.01 or K.width(label, ls) > vb[1] - 1 - lx + 0.01
+      K.bold(vt, vb[1] + 5 + vp, vb[2] + 1.4, vs, UI.accent, "center", room)
       settle(ve)
     else
       switch(rb[1] + rb[3] - 19, rb[2] + 2.5, toggled(i), t, dt)

@@ -1375,26 +1375,65 @@ return function(deps)
   end
   -- a strip of light from x for w units at y (the pad's colour), a brighter run crossing it: slowly at rest,
   -- quickly while the pad works
-  local function lightStrip(x, y, w, clock, work, phase)
+  -- (Settings > Display > Light Strip: nil for the pad's blue, else a list of colours -- one, or a theme's, which
+  -- flow along both strips as one band, LIGHT_STEP units a colour)
+  local LIGHT_STEP, LIGHT_SEG = 14, 1.5
+  local function lightPalette()
+    local E = deps.env
+    local Lc = E and E.lightColors
+    if not (Lc and E.setting) then return nil end
+    local mode = E.setting("lightMode", "default")
+    if mode == "default" then return nil end
+    return Lc.palette(mode, E.setting("lightColor", "blue"), E.setting("lightTheme", "rainbow"))
+  end
+  -- (a theme's colour at x: blended between its two neighbours, the band moving with the clock)
+  local function lightAt(pal, x, flow)
+    local n = #pal
+    local p = (x / LIGHT_STEP - flow) % n
+    local i = floor(p)
+    return K.mix(pal[i + 1], pal[(i + 1) % n + 1], p - i)
+  end
+  local function lightStrip(x, y, w, clock, work, phase, pal)
     if w <= 2 then return end
     local G = K.graphics()
     K.col(C.shellEdge, 0.55)
     K.box("fill", K.R(x - 0.3, y - 0.3, w + 0.6, 1.2), 0.6)
-    K.col(C.padGlow, min(1, 0.45 + 0.3 * (r.padGlow or 0) + 0.4 * work))
-    K.box("fill", K.R(x, y, w, 0.6), 0.3)
+    local a = min(1, 0.45 + 0.3 * (r.padGlow or 0) + 0.4 * work)
+    local base = pal and pal[1] or C.padGlow
+    -- (lights: their own colours in every theme -- the Dark themes would dim a pastel or a white)
+    K.themeHold(true)
+    if pal and #pal > 1 then
+      -- (a theme: short segments, each its colour, brighter than the blue's rest -- the colours are the point)
+      local flow = clock * (pal.speed or 0.3) * (1 + 2 * work)
+      local sx = x
+      while sx < x + w do
+        local sw = min(LIGHT_SEG, x + w - sx)
+        K.col(lightAt(pal, sx + sw / 2, flow), min(1, a + 0.3))
+        K.box("fill", K.R(sx, y, sw, 0.6), (sx == x or sx + sw >= x + w) and 0.3 or 0)
+        sx = sx + sw
+      end
+      base = lightAt(pal, x + w / 2, flow)
+    else
+      K.col(base, pal and min(1, a + 0.2) or a)
+      K.box("fill", K.R(x, y, w, 0.6), 0.3)
+    end
     local run = 12
     local k = ((clock * (0.11 + 0.9 * work) + phase) % 1) * (w + run) - run
     local x0, x1 = max(x, x + k), min(x + w, x + k + run)
     if x1 > x0 then
-      K.col(C.padLight, 0.95)
+      -- (the brighter run: the blue's lighter blue, a colour's paler self, white over a theme)
+      if not pal then K.col(C.padLight, 0.95)
+      elseif #pal > 1 then K.col(WHITE, 0.45)
+      else K.col(K.light(base, 0.55), 0.95) end
       K.box("fill", K.R(x0, y, x1 - x0, 0.6), 0.3)
     end
     if work > 0 then
       G.setBlendMode("add")
-      K.col(C.padGlow, 0.16 * work)
+      K.col(base, 0.16 * work)
       K.box("fill", K.R(x - 1, y - 1, w + 2, 2.6), 1.3)
       G.setBlendMode("alpha")
     end
+    K.themeHold(false)
   end
 
   -- the scissor put back to (sx, sy, sw, sh) (none: nil), then narrowed to x, y, w, h (pixels)
@@ -1969,8 +2008,9 @@ return function(deps)
     local work, unread = lightState()
     local fy = body[2] + body[4] - 2.7
     local fw = (body[3] - 30) / 2 - 9
-    lightStrip(body[1] + 15, fy, fw, clock, work, 0)
-    lightStrip(body[1] + body[3] - 15 - fw, fy, fw, clock, work, 0.5)
+    local pal = lightPalette()
+    lightStrip(body[1] + 15, fy, fw, clock, work, 0, pal)
+    lightStrip(body[1] + body[3] - 15 - fw, fy, fw, clock, work, 0.5, pal)
     -- the power button
     local pb = L.power
     K.gradient(G, K.X(pb[1]), K.Y(pb[2]), pb[3] * K.sc, pb[4] * K.sc, pb[3] / 2 * K.sc, C.shellTop, C.shellFoot)

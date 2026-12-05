@@ -10,6 +10,8 @@
 --   src/auction.lua, src/apps/auction.lua   R-Bay: the auction market (worked out from a seed and the
 --                                       clock; the player's bids in the save), its window
 --   src/slots.lua, src/apps/slots.lua   Rocket Slots: the machine, its tickets and prize corner, its window
+--   src/casino.lua, src/casino/*.lua, src/apps/casino*.lua   the Casino: the lobby that hosts Rocket Slots and the
+--                                       tables (Roulette, Blackjack, Texas Hold'em, Rapidash Racing, Live Fights)
 --   src/pcgames.lua, src/apps/pcgames.lua   the PC Games mod's screen in a window
 --   src/ribbons.lua, src/apps/ribbons.lua   the Ribbons app
 --   src/hall.lua, src/apps/hall.lua   the Hall of Fame app
@@ -464,6 +466,8 @@ return function(mod)
     -- (Settings > Display > Typeface: the faces offered for the language, and their names)
     typefaces = function() return Tf and Tf.choices() or nil end,
     typefaceNames = Tf and Tf.names or nil,
+    -- (Settings > Display > Light Strip: the PC's strips' colours)
+    lightColors = loadSibling(mod, "src/light_colors.lua"),
     setWallpaper = function(id) if Settings then Settings.set("wallpaper", id) end end,
     wallpaperFit = wallpaperFit,
     setWallpaperFit = function(fit) if Settings then Settings.set("wallpaperFit", fit) end end,
@@ -550,6 +554,24 @@ return function(mod)
         if R then R.setFlag(name, on, session()) end
       end,
     })
+  end
+  -- the Casino (the app that was Rocket Slots): its tables' models (src/casino.lua and src/casino/*.lua), the
+  -- fighters' and racers' sprites (PMD SpriteCollab's: src/pmd_data.lua, src/pmd_art.lua), the shared drawing
+  -- and each game's window, hosted by src/apps/casino.lua
+  if env.slots then
+    env.pmdData = loadSibling(mod, "src/pmd_data.lua") or {}
+    env.pmd = (loadSibling(mod, "src/pmd_art.lua") or function() end)(mod, env.pmdData)
+    env.casinoKit = loadSibling(mod, "src/apps/casino_kit.lua")
+    env.casinoLobby = loadSibling(mod, "src/apps/casino_lobby.lua")
+    env.casino = (loadSibling(mod, "src/casino.lua") or function() end)(engine, {
+      save = mod.save, slots = env.slots, pmd = env.pmdData, load = function(path) return loadSibling(mod, path) end,
+      log = function(...) mod.log:warn(...) end,
+    })
+    env.casinoGames = { slots = slotsWindow }
+    for _, id in ipairs({ "roulette", "blackjack", "holdem", "race", "fight" }) do
+      env.casinoGames[id] = loadSibling(mod, "src/apps/casino_" .. id .. ".lua")
+    end
+    env.casinoWindow = env.casino and env.casinoKit and env.casinoLobby and loadSibling(mod, "src/apps/casino.lua") or nil
   end
   -- the GTS: strangers' Pokémon (R-Bay's species and tiers), the deposit kept in the save
   if makeGts and env.auction and env.bx then
@@ -1295,7 +1317,7 @@ return function(mod)
     mail = env.mb and mailWindow or nil,
     mart = env.mart and martWindow or nil,
     auction = env.auction and auctionWindow or nil,
-    slots = env.slots and slotsWindow or nil,
+    slots = env.slots and (env.casinoWindow or slotsWindow) or nil,
     pcgames = env.pcgames and pcGamesWindow or nil,
     pcgamesAvailable = env.pcgames and env.pcgames.available or nil,
     gts = env.gts and gtsWindow or nil,
@@ -1911,7 +1933,7 @@ return function(mod)
     return { pick = pick, isOpen = function() return picking ~= nil end }
   end)()
   mod.exports._test = { post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
-                        mart = env.mart, auction = env.auction, slots = env.slots, pcgames = env.pcgames, gts = env.gts,
+                        mart = env.mart, auction = env.auction, slots = env.slots, casino = env.casino, pcgames = env.pcgames, gts = env.gts,
                         bank = env.bank, journal = env.journal, challenges = env.challenges, errands = env.errands,
                         swarm = env.swarm, news = env.news, story = env.story, pokecenter = env.pokecenter, menus = env.menus, scenes = SC.scenes, sceneHost = SC.host, optionsScreen = SC.options, modsScreen = env.modsScreen, objectives = env.objectives,
                         env = env, i18n = T, settings = Settings, wall = Wall, arrange = Arrange,

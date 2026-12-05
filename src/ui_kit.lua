@@ -189,6 +189,7 @@ return function(deps)
     toneFill[themeN][c] = out
     return out
   end
+  local INK_LUM = 0.22
   local function inkOf(c)
     local kept = toneInk[themeN][c]
     if kept then return kept end
@@ -198,6 +199,19 @@ return function(deps)
     elseif s > 0.5 and l > 0.3 and l < 0.48 then
       -- (a strong colour too deep to read on the dark: the Mart's gold prices, a deep green: a lighter shade)
       out = fromHsl(h, s, 0.66, c[4])
+    end
+    -- (a strong colour still too dark to read on the dark by its luminance -- the screen's colour as words: a
+    -- blue or an indigo at a lightness that reads on white is ~2.4:1 on black -- lifted until it reads)
+    if s > 0.5 then
+      local function ch(v)
+        v = v / 255
+        return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4
+      end
+      local nl = l
+      while 0.2126 * ch(out[1]) + 0.7152 * ch(out[2]) + 0.0722 * ch(out[3]) < INK_LUM and nl < 0.9 do
+        nl = math.max(nl, 0.5) + 0.02
+        out = fromHsl(h, s, nl, c[4])
+      end
     end
     toneInk[themeN][c] = out
     return out
@@ -2014,6 +2028,12 @@ return function(deps)
     if dk then G.setColor(0.25 + r * 0.75, 0.25 + g * 0.75, 0.25 + bl * 0.75, 0.16 * fade)
     else G.setColor(r * 0.9, g * 0.9, bl * 0.9, 0.3 * fade) end
     G.draw(dotMesh, X(x), Y(y))
+  end
+  -- K.pattern(b, clock, r, g, bl, dark): the backdrop's bands and dots alone (r g bl 0..1), over a ground the
+  -- window drew itself (the Casino's stage); nothing in the Retro themes
+  function K.pattern(b, clock, r, g, bl, dark)
+    if retroOn then return end
+    patternLayer(b, clock, r, g, bl, dark)
   end
   function K.backdrop(b, clock, r, g, bl, r2, g2, b2)
     local x, y, w, h = b[1], b[2], b[3], b[4]
