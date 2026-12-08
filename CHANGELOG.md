@@ -5,6 +5,8 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-07
+
 ### Added
 - **Red, Blue and Yellow: Fly on the 3D map.** FLY from the Pokémon menu opens the 3D map of Kanto in place of
   the Town Map, and so does the TOWN MAP from the Bag and the maps on the houses' walls. Pick a town you've
