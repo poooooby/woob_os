@@ -978,6 +978,8 @@ return function(mod, loadSibling, optionsRow)
                         scenes = SC.host,
                         fieldDraw = Gps and Gps.arrow and function(G, vp, free, t) Gps.arrow.draw(G, vp, free, t) end or nil,
                         map3d = env.map3d, padOn = function() return env.padOption() end,
+                        -- (Settings' 3D Town Map: off, the game's own Fly / town map)
+                        map3dOn = function() return not Settings or Settings.get("map3d", true) ~= false end,
                         watchRow = function() return not Settings or Settings.get("watchRow", true) ~= false end,
                         watchLabel = function() return T and T("watch.start") or "WATCH" end })
   Sh.enabled = function() return option("desktop", true) ~= false end

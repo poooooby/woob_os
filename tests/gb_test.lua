@@ -283,6 +283,14 @@ if GEN == 2 then
   T.check(radioApp and not radioApp.available({ session = save }), "no Radio before the Radio Card")
   save.engineFlags[0] = true
   T.check(radioApp and radioApp.available({ session = save }), "the Radio with it")
+  -- (the time of day pinned to DAY: in the morning the first station is the Pokédex Show, which reads a caught
+  -- Pokémon's entry and says nothing with none caught -- these checks failed between 4 and 10 by the clock)
+  local radioTime = { gear = X._test.host.gear, tod = 1 }
+  X._test.host.gear = function(...)
+    local g = radioTime.gear(...)
+    if g then g.timeOfDay = radioTime.tod end
+    return g
+  end
   T.check(Rd.open(), "the radio tunes in")
   local stations = 0
   for _, row in ipairs(Rd.stations()) do if row.station then stations = stations + 1 end end
@@ -313,6 +321,27 @@ if GEN == 2 then
   end
   Rd.close()
   T.check(not Rd.isOpen() and Rd.historyCount() == 0, "closed, the transcript cleared")
+  -- (the morning: the Pokédex Show on that station, reading a caught Pokémon's entry)
+  do
+    radioTime.tod = 0
+    save.pokedex = save.pokedex or {}
+    local caught0 = save.pokedex.caught
+    save.pokedex.caught = { PIKACHU = true }
+    T.check(Rd.open(), "the radio tunes in in the morning")
+    local show
+    for _, row in ipairs(Rd.stations()) do if row.station and not show then show = row end end
+    if show then
+      Rd.setKnob(show.knob)
+      for i = 1, 400 do Rd.step(200 + i / 60) end
+      local top, bottom = Rd.lines()
+      T.check(show.station ~= "POKEDEX_SHOW" or (top .. bottom) ~= "",
+              "the morning's show (" .. tostring(show.station) .. "): " .. top .. " / " .. bottom)
+      T.check(show.station ~= "POKEDEX_SHOW" or Rd.featured() == "PIKACHU", "the Pokédex Show on about the one caught")
+    end
+    Rd.close()
+    save.pokedex.caught = caught0
+  end
+  X._test.host.gear = radioTime.gear
   Screens.push(game, "Gen2CenterPcMenu", { save = save, events = {}, onClose = function() stack:pop() end })
   frame(2)
   if D.skipBoot then D.skipBoot() end
@@ -864,7 +893,90 @@ if M3 then
   T.check(rid == first and home and px >= home.x0 and px <= home.x1 and pz >= home.z0 and pz <= home.z1,
           "the player where they stand (" .. tostring(rid) .. ")")
   Mdl.live(region, save)
-  T.check(Mdl.flyCheck() == nil, "no Fly from it")
+  T.check(Mdl.flyCheck() == nil, "no Fly from it without a save")
+  if GEN == 1 then
+    -- ------- Red / Blue / Yellow's Fly on our map: the game's own Fly list, its TOWN MAP taken over
+    local visited0 = save.visited
+    save.visited = { PALLET_TOWN = true, VIRIDIAN_CITY = true, ROUTE_1 = true, ROUTE_4 = true, ROUTE_10 = true }
+    Mdl.live(region, save)
+    local by = {}
+    for _, p in ipairs(region.places) do by[p.sym] = p end
+    T.check(by.PALLET_TOWN and by.PALLET_TOWN.canFly and by.PALLET_TOWN.spawn == "PALLET_TOWN"
+            and by.VIRIDIAN_CITY and by.VIRIDIAN_CITY.canFly, "Fly: the towns visited, each its map's id")
+    T.check(by.PEWTER_CITY and not by.PEWTER_CITY.canFly, "not a town never visited")
+    local odd = 0
+    for _, p in ipairs(region.places) do if p.canFly and p.kind ~= "town" then odd = odd + 1 end end
+    T.eq(odd, 0, "no Fly to a route visited (Route 4's and Route 10's Pokémon Centers too)")
+    -- (from the Map app: the overworld's own check -- a stand-in for its partyKnows, as the engine's reads the
+    -- running game's save -- then outdoors; the flight its flyTo, what's over the field closed first)
+    local party0, map0, knows0, fly0 = save.party, overworld.map, rawget(overworld, "partyKnows"), rawget(overworld, "flyTo")
+    local flier = { species = "PIDGEOTTO", moves = { { id = "FLY" } } }
+    local badge = false
+    overworld.partyKnows = function(_, mv)
+      if mv ~= "FLY" or not badge then return nil end
+      for _, m in ipairs(save.party) do for _, x in ipairs(m.moves) do if x.id == mv then return m end end end
+    end
+    save.party = { flier }
+    overworld.map = { id = "PALLET_TOWN", def = data.maps.PALLET_TOWN }
+    local m, why = Mdl.flyCheck(save)
+    T.check(m == nil and why == "badge", "Fly known, no Thunder Badge: the badge (" .. tostring(why) .. ")")
+    badge = true
+    T.eq(Mdl.flyCheck(save), flier, "with it: the Pokémon that flies")
+    overworld.map = { id = "VIRIDIAN_POKECENTER", def = data.maps.VIRIDIAN_POKECENTER }
+    m, why = Mdl.flyCheck(save)
+    T.check(m == nil and why == "indoors", "indoors: no (" .. tostring(why) .. ")")
+    overworld.map = { id = "PALLET_TOWN", def = data.maps.PALLET_TOWN }
+    save.party = { { species = "RATTATA", moves = { { id = "TACKLE" } } } }
+    m, why = Mdl.flyCheck(save)
+    T.check(m == nil and why == "mon", "no Pokémon with Fly: the Pokémon (" .. tostring(why) .. ")")
+    local flewTo
+    overworld.flyTo = function(self, id) flewTo = id; self.flyDest = { map = id } end
+    local startMenu = { update = function() end, draw = function() end }
+    local nb = #stack.states
+    stack:push(startMenu)
+    T.check(Mdl.flyTo(by.VIRIDIAN_CITY, flier) and flewTo == "VIRIDIAN_CITY" and stack:top() == overworld,
+            "the flight: the START menu closed, the overworld's flyTo with the town's map")
+    overworld.flyDest = nil
+    -- (the TOWN MAP: the party menu's FLY -- and another mod's, opened the same way -- on our map)
+    local Tm = X._test.townmap
+    local flown, own
+    -- (the game's own TOWN MAP loads its picture: a stand-in headless)
+    local TownMapM = require("src.ui.TownMap")
+    local townNew0 = TownMapM.new
+    TownMapM.new = function(_, o) return { own = true, fly = o and o.fly, update = function() end, draw = function() end } end
+    local function openTown(opts)
+      local c = Screens.build(game, "TownMap", opts)
+      stack:push(c)
+      frame(2)
+      return c
+    end
+    local c = openTown({ fly = true, onFly = function(id) flown = id end })
+    T.check(c.open ~= nil and Tm.isOpen() and Tm.state().opts.mode == "fly", "the TOWN MAP's Fly: our map, its Fly mode")
+    Tm.state().opts.pick(region, by.VIRIDIAN_CITY)
+    frame(1)
+    T.check(flown == "VIRIDIAN_CITY" and not Tm.isOpen() and #stack.states == nb, "a town chosen: the screen gone, onFly(its map)")
+    flown = nil
+    openTown({ fly = true, onFly = function(id) flown = id end })
+    Tm.state().opts.cancel()
+    frame(1)
+    T.check(flown == nil and not Tm.isOpen() and #stack.states == nb, "B: the screen gone, no flight")
+    openTown(nil)
+    T.check(Tm.isOpen() and Tm.state().opts.mode == "town", "the Bag's TOWN MAP and the walls': our map")
+    Tm.state().opts.cancel()
+    frame(1)
+    T.check(not Tm.isOpen() and #stack.states == nb, "closed, the screen gone")
+    own = Screens.build(game, "TownMap", { nestSpecies = "PIDGEY" })
+    T.check(type(own) == "table" and own.own == true, "the Pokédex's AREA: the game's own")
+    -- (the map switched off in Settings: the game's own, from the carrier)
+    Settings.set("map3d", false)
+    c = openTown({ fly = true, onFly = function(id) flown = id end })
+    T.check(not Tm.isOpen() and stack:top() ~= c and stack:top().fly == true, "the 3D map off: the game's own Fly map")
+    stack:pop()
+    Settings.set("map3d", true)
+    T.eq(#stack.states, nb, "the stack as it was")
+    TownMapM.new = townNew0
+    overworld.partyKnows, overworld.flyTo, overworld.map, save.party, save.visited = knows0, fly0, map0, party0, visited0
+  end
   -- (the map's markers here too; the GPS on Gold / Silver / Crystal, not Red / Blue / Yellow)
   local Mk = X._test.marks
   T.check(Mk ~= nil and Mk.add(first, home.x, home.z, "ball", home.id) ~= nil, "a marker on the map")

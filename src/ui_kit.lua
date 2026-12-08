@@ -1296,6 +1296,9 @@ return function(deps)
   function K.typeBadge(name, c, x, y, h, a)
     if not K.spriteAspect("typeBadge") then return false end
     local w = badgeW(name, h)
+    -- (the type's colour as given, whatever the theme: the Dark themes turn a pale fill dark, and Steel's, Normal's
+    -- and Ice's are pale -- their badges came out near black)
+    hold = hold + 1
     if retroOn then
       -- (retro: a square tag in the type's colour, a darker line round it)
       col(c, a)
@@ -1305,6 +1308,7 @@ return function(deps)
     else
       K.sprite3("typeBadge", x, y, w, h, c, a, BADGE_CAP, BADGE_CAP)
     end
+    hold = hold - 1
     heavy = hasBold()
     local f = font(h * BADGE_TEXT * sc)
     heavy = false

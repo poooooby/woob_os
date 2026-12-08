@@ -674,6 +674,67 @@ return function(mod, deps)
     return true
   end
 
+  -- ------- Red / Blue / Yellow's TOWN MAP (src/ui/TownMap.lua; the Settings `map3d` switch, through
+  -- Sh.openMapScreen). One screen, three callers:
+  --   Fly (opts.fly + opts.onFly: the party menu's FLY, ours, and any mod opening it the same way): our map in
+  --     its Fly mode, only the game's own Fly list (the model's flyPoints); a pick pops the screen, then
+  --     onFly(mapId), as the game's does; B pops it
+  --   the Bag's TOWN MAP and the houses' wall maps (no opts): our map; B pops it
+  --   the Pokédex's AREA (opts.nestSpecies): the game's own (its nests on the game's picture)
+  -- With the map off, without the desktop, or anything failing: the game's own
+  local function townMapBuiltin(game, opts)
+    local M = engine("src.ui.TownMap")
+    return M.new(game, opts)
+  end
+  local function townMapScreen()
+    local reg = mod.content and mod.content.screens
+    if not (reg and reg.register) then return false end
+    reg:register("TownMap", { new = function(game, opts)
+      opts = opts or {}
+      local wanted = Sh and Sh.openMapScreen and (not deps.enabled or deps.enabled())
+      if not wanted or opts.nestSpecies then return townMapBuiltin(game, opts) end
+      local c = H.noId({ update = gearCarrierUpdate, draw = stateDraw, isOpaque = true, game = game,
+                         opts = opts, fallback = townMapBuiltin })
+      local function popSelf()
+        local stk = stack()
+        if stk and stk:top() == c then pcall(stk.pop, stk) end
+      end
+      c.cancel = popSelf
+      if opts.fly then
+        c.open = function()
+          return Sh.openMapScreen({ session = game.save, mode = "fly",
+            onPick = function(_, place)
+              c.done = true
+              popSelf()
+              if place and place.spawn and opts.onFly then opts.onFly(place.spawn) end
+            end,
+            onClose = function()
+              c.done = true
+              popSelf()
+            end })
+        end
+      else
+        c.open = function()
+          return Sh.openMapScreen({ session = game.save, mode = "town",
+            onClose = function()
+              c.done = true
+              popSelf()
+            end,
+            -- (START: the game's own, in ours' place)
+            classic = function()
+              c.done = true
+              popSelf()
+              local okB, own = pcall(townMapBuiltin, game, opts)
+              local stk = stack()
+              if okB and own and stk then stk:push(own) end
+            end })
+        end
+      end
+      return c
+    end })
+    return true
+  end
+
   function H.install()
     local ok, err = pcall(gen == 2 and gen2Screens or gen1Screens)
     if not ok and log then log:warn("the PC screens weren't taken over: %s", tostring(err)) end
@@ -682,6 +743,9 @@ return function(mod, deps)
     if gen == 2 then
       local okG, errG = pcall(gearScreen)
       if not okG and log then log:warn("the Pokégear wasn't taken over: %s", tostring(errG)) end
+    else
+      local okT, errT = pcall(townMapScreen)
+      if not okT and log then log:warn("the Town Map wasn't taken over: %s", tostring(errT)) end
     end
   end
 

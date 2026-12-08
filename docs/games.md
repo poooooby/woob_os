@@ -29,7 +29,8 @@ Everything, plus:
 ## Red, Blue and Yellow
 
 - No Mail, Phone, Radio or shiny Pokémon, as in the games themselves.
-- Their Map can't Fly and has no GPS, but markers work.
+- FLY, the TOWN MAP and the houses' wall maps open the 3D map, and the Map app flies too. There's no GPS,
+  but markers work.
 
 ## Item pictures on the Game Boy games
 

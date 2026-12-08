@@ -5,7 +5,10 @@
 -- (where each leads) for the buildings. The same interface as src/map3d/model.lua, so src/map3d/scene.lua
 -- and render.lua draw it unchanged. No weather. Fly on Gold / Silver / Crystal: a town holding one of the
 -- game's fly points the player has visited (FieldMoves.flyPoints) can be flown to; the point's spawn is
--- what the Pokégear's Fly map hands back (M.pickArgs), and from the app World:flyTo flies there.
+-- what the Pokégear's Fly map hands back (M.pickArgs), and from the app World:flyTo flies there. On Red /
+-- Blue / Yellow: the towns the game's own Fly list has (visited, a fly town with a landing spot: the
+-- TownMap's buildFlyList), the spawn the town's map id, what its TownMap's onFly takes; from the app the
+-- overworld's flyTo.
 --
 --   Mdl = map3d(host, Gd, deps)   deps.world: a src/map3d/world.lua made with no engine (its classes,
 --                                 heights, unit and terrain); deps.place(mapId) -> its name (src/gb/play.lua)
@@ -502,7 +505,30 @@ return function(H, Gd, deps)
   -- (Gen 2 Fly: the party's Pokémon that knows it, as the field allows: the Storm Badge, outdoors, nothing
   -- going on; why not: "badge" | "mon" | "indoors" | "none")
   local FLY_MOVE = 19
+  -- (Red / Blue / Yellow: the overworld's own check -- the Thunder Badge and a Pokémon with the move, or a mod's
+  -- `fieldmove.eligibility` -- then outdoors, as the party menu's FLY asks)
+  local function flyCheck1(s)
+    local g = H.game()
+    local ow = g and g.overworld
+    if type(s) ~= "table" or not (ow and ow.map and ow.map.def and ow.partyKnows) then return nil, "none" end
+    local okK, mon = pcall(ow.partyKnows, ow, "FLY")
+    if not okK then return nil, "none" end
+    if not mon then
+      for _, m in ipairs(s.party or {}) do
+        for _, mv in ipairs(type(m) == "table" and m.moves or {}) do
+          if type(mv) == "table" and mv.id == "FLY" then return nil, "badge" end
+        end
+      end
+      return nil, "mon"
+    end
+    local Map, FD = engine("src.world.Map"), engine("src.world.FieldDefaults")
+    if not (Map and Map.isOutside) then return nil, "none" end
+    local okO, out = pcall(Map.isOutside, ow.map.def, FD and FD.field and FD.field(g.data, "outsideTilesets"))
+    if not (okO and out) then return nil, "indoors" end
+    return mon
+  end
   function M.flyCheck(s)
+    if gen == 1 then return flyCheck1(s) end
     if gen ~= 2 or type(s) ~= "table" then return nil, "none" end
     local g = H.game()
     local w = g and g.world
@@ -529,6 +555,21 @@ return function(H, Gd, deps)
   function M.pickArgs(region, place) return place and place.spawn or nil end
   -- the game's flight to the place's fly point, from the app (Model.flyCheck's Pokémon)
   function M.flyTo(place, mon)
+    if gen == 1 then
+      -- (the flight runs in the overworld's own update: what's over it -- the START menu the WoobPad came from --
+      -- closed first)
+      local g = H.game()
+      local ow, stk = g and g.overworld, g and g.stack
+      if not (place and place.spawn and ow and ow.flyTo and stk and stk.top) then return false end
+      for _ = 1, 8 do
+        local top = stk:top()
+        if top == ow or not top then break end
+        stk:pop()
+      end
+      if stk:top() ~= ow then return false end
+      local ok = pcall(ow.flyTo, ow, place.spawn)
+      return ok and ow.flyDest ~= nil
+    end
     local g = H.game()
     local w = g and g.world
     if not (place and place.spawn and type(w) == "table" and w.flyTo) then return false end
@@ -644,6 +685,23 @@ return function(H, Gd, deps)
   local flyByMap = {}
   local function flyPoints(s, regionId)
     for k in pairs(flyByMap) do flyByMap[k] = nil end
+    if gen == 1 and s then
+      -- (Red / Blue / Yellow: the game's own Fly list -- in flyOrder, visited, a landing spot, a fly town (map ids 0 to
+      -- 10: the towns and Indigo Plateau, not Route 4's / Route 10's Pokémon Centers) -- the spawn the map's id)
+      local d = data()
+      local field = d and d.field
+      local Map = engine("src.world.Map")
+      if not (field and Map and Map.isFlyTown and type(d.maps) == "table") then return flyByMap end
+      local visited, warps = s.visited or {}, field.flyWarps or {}
+      for _, id in ipairs(field.flyOrder or {}) do
+        local def = d.maps[id]
+        if visited[id] and warps[id] and def then
+          local okT, town = pcall(Map.isFlyTown, def)
+          if okT and town then flyByMap[id] = id end
+        end
+      end
+      return flyByMap
+    end
     if gen ~= 2 or not s then return flyByMap end
     local d = data()
     local FM = engine("src.world.gen2.FieldMoves")

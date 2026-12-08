@@ -84,12 +84,15 @@ return function(K, env, T, A, partyView)
       K.col(C.black, 0.8 * a)
       G.circle("line", cx, cy, rr * 0.28)
     elseif r.tm then
+      -- (a disc in its move's type's colour, as given in every theme)
+      K.themeHold(true)
       K.col(TYPE[r.tm.typeId] or TILE_C, a)
       G.circle("fill", cx, cy, rr)
       K.col(C.white, 0.55 * a)
       G.circle("fill", cx - rr * 0.3, cy - rr * 0.3, rr * 0.35)
       K.col(C.white, a)
       G.circle("fill", cx, cy, rr * 0.22)
+      K.themeHold(false)
     elseif pocket == "BERRY_POUCH" then
       K.col(BERRY_C, a)
       G.circle("fill", cx, cy + rr * 0.1, rr * 0.9)
@@ -234,8 +237,11 @@ return function(K, env, T, A, partyView)
       local tn = m.typeName or ""
       local pw = K.width(tn, 3.6) + 5
       local px = narrow and tx or (tx + (tw - pw) / 2)
+      -- (the type's colour as given in every theme)
+      K.themeHold(true)
       K.col(TYPE[m.typeId] or C.soft)
       K.box("fill", K.R(px, ty, pw, 5.4), 2.7)
+      K.themeHold(false)
       K.text(tn, px, ty + 0.5, 3.6, C.white, "center", pw)
       ty = ty + 7
       local cw = tw / 3

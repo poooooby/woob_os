@@ -74,11 +74,15 @@ return function(K, env, T, A, sumView)
     local rad = s * 0.24
     K.col(BADGE_SHADE)
     K.box("fill", K.R(x, y + 0.45, s, s), rad)
+    -- (its colour and its white picture as given: the Dark themes turned Steel's, Normal's and Ice's tile dark
+    -- and the picture with it, a blank square)
+    K.themeHold(true)
     K.col(c)
     local b = K.R(x, y, s, s)
     K.box("fill", b, rad)
     K.ring(b, rad, K.dark(c, 0.38), 1, max(0.35, s * 0.08))
     if Art then Art.type(id, x + s / 2, y + s / 2, s * 0.64, 0, C.white, 1) end
+    K.themeHold(false)
     return s
   end
   -- (the badge with its type's name beside it) -> its width

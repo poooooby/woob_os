@@ -5,6 +5,22 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Added
+- **Red, Blue and Yellow: Fly on the 3D map.** FLY from the Pokémon menu opens the 3D map of Kanto in place of
+  the Town Map, and so does the TOWN MAP from the Bag and the maps on the houses' walls. Pick a town you've
+  visited to fly there, as the game's own Fly map allows. The Map app on WoobPad flies too, once a Pokémon
+  knows Fly and you have the Thunder Badge. Other mods that open the game's Fly map get this one. The
+  Pokédex's AREA keeps the game's own map.
+
+### Fixed
+- **Settings > Map > 3D Town Map works on Gold, Silver and Crystal.** Switched off, Fly, the Pokégear's map
+  and the walls' maps are the game's own again; it did nothing on those games.
+- **Steel, Normal and Ice badges keep their colours in the Dark, OLED and Retro Dark themes.** These three
+  types' colours are pale, and the dark themes turned them near black: a Steel Pokémon's type in the party's
+  list was a blank dark square, and its name badge on the summary, the Pokédex, Boxes and the GTS a dim grey.
+  Every type's badge is its own colour in every theme, with its symbol and name in white; so is a TM's type
+  in the Bag and a team's types in Errands.
+
 ## [0.32.1] - 2026-12-05
 
 ### Fixed

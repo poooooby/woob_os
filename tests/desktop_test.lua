@@ -3750,6 +3750,37 @@ do
   T.eq(Kt.upper("Fée"), "FÉE", "and its é")
   T.eq(Kt.upper("Overnaturlig æøå"), "OVERNATURLIG ÆØÅ", "Norwegian's æ ø å")
   T.eq(Kt.upper("ほのお"), "ほのお", "kana as they are")
+  -- (a type's badge keeps its type's colour in every theme: the Dark themes turn a pale fill dark, and Steel's,
+  -- Normal's and Ice's are pale -- a kit of its own with a stand-in atlas, the colour of each draw kept)
+  -- (in a function of its own: the main one is at Lua's 200 locals)
+  ;(function()
+  local K2 = dofile("mods/woob_os/src/ui_kit.lua")({ atlas = function() return {}, map end })
+  local now, drawn = { 1, 1, 1, 1 }, {}
+  local G2 = setmetatable({
+    setColor = function(r, g, b, a) now = { r, g, b, a } end,
+    draw = function() drawn[#drawn + 1] = now end,
+    rectangle = function() drawn[#drawn + 1] = now end,
+    printf = function() drawn[#drawn + 1] = now end,
+  }, { __index = G })
+  local PAGE2 = { height = 160, minWidth = 220, maxWidth = 300, portraitWidth = 180, portraitHeight = 260, portraitAspect = 1.15 }
+  local STEEL, ICE, NORMAL, FIRE = { 184, 184, 208 }, { 152, 216, 216 }, { 168, 168, 120 }, { 240, 128, 48 }
+  local function badge(theme, c)
+    K2.setTheme(theme)
+    K2.frame(G2, { width = 960, height = 640, noSafeArea = true }, PAGE2, 0)
+    for i = #drawn, 1, -1 do drawn[i] = nil end
+    local w = K2.typeBadge("Steel", c, 10, 10, 6)
+    local pill, words = drawn[1], drawn[#drawn]
+    return w and pill and words and math.abs(pill[1] * 255 - c[1]) < 1 and math.abs(pill[2] * 255 - c[2]) < 1
+      and math.abs(pill[3] * 255 - c[3]) < 1 and words[1] == 1 and words[2] == 1 and words[3] == 1
+  end
+  for _, theme in ipairs({ "light", "dark", "oled", "retroDark" }) do
+    T.check(badge(theme, STEEL) and badge(theme, ICE) and badge(theme, NORMAL) and badge(theme, FIRE),
+      theme .. ": Steel's, Ice's, Normal's and Fire's badges in their own colours, their names white")
+  end
+  K2.setTheme("oled")
+  K2.frame(G2, { width = 960, height = 640, noSafeArea = true }, PAGE2, 0)
+  T.check(K2.toneFill(STEEL)[1] < 90 and K2.theme() == "oled", "and the theme in force again after a badge (a pale fill dark)")
+  end)()
 end
 
 run.release()

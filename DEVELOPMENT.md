@@ -2384,6 +2384,28 @@ behind the base, the hood's shadow and the machine's light on the slats. A previ
 (no engine) is the scratchpad's `pcshot/`. Tests: `tests/pokecenter_test.lua` (a stand-in VM over the
 cart's own scripts), `gb_test`'s Pokémon Center section.
 
+## Red / Blue / Yellow's Fly and TOWN MAP (2026-12-07)
+
+The engine's `src/ui/TownMap.lua` is the one screen behind FLY (the party menu's, ours in `src/gb/party.lua`,
+and any mod's: `Screens.push(game, "TownMap", { fly = true, onFly = function(mapId) ... end })`), the Bag's TOWN
+MAP and the houses' wall maps (no opts), and the Pokédex's AREA (`nestSpecies`). `src/gb/host.lua`
+`townMapScreen` registers "TownMap" on Gen 1 (`H.install`): a carrier (`gearCarrierUpdate`, as Gen 2's
+Pokégear) opening `Sh.openMapScreen` in "fly" or "town" mode; a pick pops the carrier, then `onFly(mapId)`, as
+the game's screen pops itself before its callback; B pops it; `nestSpecies`, the desktop option off, Settings'
+`map3d` off (`deps.map3dOn`, passed by `src/gb/main.lua` since this: Gen 2's Pokégear honours it too) or a
+failure: the game's own (`fallback = townMapBuiltin`).
+
+`src/gb/map3d.lua`: `flyPoints` on Gen 1 is the game's own list (`buildFlyList`: `field.flyOrder`, `save.visited`,
+`field.flyWarps`, `Map.isFlyTown`: towns and Indigo Plateau, not Route 4's / Route 10's Pokémon Centers), the
+spawn the map's id (`M.pickArgs` hands it back). `flyCheck1`: the overworld's `partyKnows("FLY")` (the Thunder
+Badge, or a mod's `fieldmove.eligibility`), "badge" when one knows it without the badge, "mon", then
+`Map.isOutside` ("indoors"). `M.flyTo` on Gen 1 pops what's over the overworld (the START menu the WoobPad came
+from) and calls its `flyTo(mapId)`: the flight runs in the overworld's own update.
+
+- **Checks:** gb_test (Gen 1: the list, the reasons, the flight under a START menu, the carrier's pick / B / town
+  mode / AREA / the switch off, with a stand-in for the game's TownMap: it loads a picture). In the game:
+  scratchpad `fly1_driver.lua` (`mods_run.sh red <tag> fly1_driver.lua woob_os`).
+
 ## The theme
 
 Light / Dark / OLED: the mod option `theme` and Settings > Display's row, whichever changed last
@@ -2407,6 +2429,13 @@ same table every frame, so gradient meshes keep):
   tent, vendor, goods) as the time of day draws it in every theme; in Dark / OLED only the beach below `band`
   (behind the window's panels) goes under one layer of night blue (`DIM_DARK`, 0.62) or black (`DIM_OLED`, 0.86). Preview: scratchpad `stalltheme/`. Images and `G.setColor` calls are
   never touched (the icons, the sprites, the wallpapers).
+- **A type's colour is held** (2026-12-07): Steel's `{ 184, 184, 208 }`, Normal's and Ice's are pale tints by the
+  fills' rule (lightness 0.55 and up, saturation under 0.5), so a badge drawn through `K.col` went near black in
+  Dark / OLED / Retro Dark -- and the party's square tile's white symbol with it (`type_art` halves its alpha
+  there too): a blank square. `K.typeBadge` holds the theme round its pill, the party's `typeBadge` round its
+  tile and symbol, the Bag's TM type pill / disc and Errands' pill round theirs. A new chip in a type's colour
+  goes through `K.typeBadge` or under `K.themeHold`; a type's colour as a backdrop's light or a tint stays toned.
+  desktop_test draws badges through a kit of its own with a stand-in atlas and reads each draw's colour.
 - **Checks:** desktop_test (the Settings row, the mapping, held), pokedex_test (Dark's garbage); the showcase
   takes `SHOWCASE_THEME=dark | oled` (the kit alone, Settings untouched).
 

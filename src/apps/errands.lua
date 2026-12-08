@@ -391,8 +391,11 @@ return function(ctx, env)
   local function pill(id, x, y, h, size)
     local name = typeName(id)
     local pw = K.width(name, size) + 5
+    -- (the type's colour as given in every theme)
+    K.themeHold(true)
     K.col(TYPE[id] or C.faint)
     K.box("fill", K.R(x, y, pw, h), h / 2)
+    K.themeHold(false)
     K.text(name, x, y + (h - size * 1.2) / 2, size, C.white, "center", pw)
     return pw
   end
