@@ -5,6 +5,13 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Added
+- **Every WoobOS option in the Settings app.** What was only in OPTIONS > WOOBOS is in Settings on the PC and
+  WoobPad too, and it's the same switch in both places: change it in one and the other shows it. A new
+  Features page holds what WoobOS takes over (the PC desktop, WoobPad, the Pokégear on Gold, Silver and
+  Crystal, Real Shops, the Pokémon Center, Modern Menus with each menu's own switch under it). Display gains
+  the 24-hour clock and the boot screen, and Map gains Map Objectives and Invert X / Y.
+
 ## [0.33.0] - 2026-12-07
 
 ### Added

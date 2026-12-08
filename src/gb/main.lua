@@ -199,6 +199,16 @@ return function(mod, loadSibling, optionsRow)
       end
       if key == "typeface" and Tf and Tf.refresh() then Kit.resetFaces() end
     end,
+    -- (the Settings app's rows that are the mod's own options: read as the game reads them, set as OPTIONS and
+    -- MODS set them -- the engine's ManagerState, kept in the engine's options.lua, mod.options_changed sent)
+    option = function(key, default) return option(key, default) end,
+    setOption = function(key, v)
+      local MS, game = engine("src.mods.ManagerState"), Sh and Sh.game and Sh.game()
+      if not (MS and MS.new and game) then return false end
+      local ok, err = pcall(function() MS.new(game):setOption(mod.id or "woob_os", key, v) end)
+      if not ok then mod.log:warn("the option %s couldn't be set: %s", tostring(key), tostring(err)) end
+      return ok
+    end,
   }
   if Gd then
     env.gd = Gd

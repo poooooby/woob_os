@@ -2996,18 +2996,19 @@ do
     SW.displayRows()
     local rows
     for _, sec in ipairs(SW.SECTIONS) do if sec.id == "display" then rows = sec.toggles end end
-    T.check(#rows == 4 and rows[4].key == "lightMode", "Display: the Light Strip's row, nothing under it at Default")
+    -- (after Theme, Text Size, Typeface, 24-Hour Clock and Boot Screen)
+    T.check(#rows == 6 and rows[6].key == "lightMode", "Display: the Light Strip's row, nothing under it at Default")
     local c0 = SW.state.toggleCursor
-    SW.state.toggleCursor = 4
+    SW.state.toggleCursor = 6
     press("a")
-    T.check(Set.get("lightMode") == "single" and #rows == 5 and rows[5].key == "lightColor" and rows[5].under,
+    T.check(Set.get("lightMode") == "single" and #rows == 7 and rows[7].key == "lightColor" and rows[7].under,
       "A: Single Colour, its colour under it")
-    SW.state.toggleCursor = 5
+    SW.state.toggleCursor = 7
     press("right")
     T.check(Set.get("lightColor") == "indigo", "Right: the next colour")
-    SW.state.toggleCursor = 4
+    SW.state.toggleCursor = 6
     press("a")
-    T.check(Set.get("lightMode") == "multi" and #rows == 5 and rows[5].key == "lightTheme", "A: Multicolour, a theme under it")
+    T.check(Set.get("lightMode") == "multi" and #rows == 7 and rows[7].key == "lightTheme", "A: Multicolour, a theme under it")
     for _, th in ipairs(E.lightColors.THEMES) do
       E.setSetting("lightTheme", th)
       local ok = pcall(draw, 2)
@@ -3017,8 +3018,100 @@ do
     local per = garbageOf(60)
     T.check(per < 0.3, ("a theme's strips: next to no garbage (%.3f KB a frame)"):format(per))
     press("a")
-    T.check(Set.get("lightMode") == "default" and #rows == 4, "A: Default again, the row under it gone")
+    T.check(Set.get("lightMode") == "default" and #rows == 6, "A: Default again, the row under it gone")
     SW.state.toggleCursor = c0
+  end)()
+  -- (the mod's own options in Settings: Display's 24-hour clock and boot screen, Map's objectives and inverts,
+  -- Features' takeovers with Modern Menus' switches under it -- each read and set as the mod option, no copy kept)
+  ;(function()
+    local E = X._test.env
+    local opts, sets = {}, {}
+    local oOption, oSet = E.option, E.setOption
+    E.option = function(key, default)
+      local v = opts[key]
+      if v == nil then return default end
+      return v
+    end
+    E.setOption = function(key, v) opts[key] = v; sets[#sets + 1] = key; return true end
+    local function sectionOf(id)
+      for i, sec in ipairs(SW.SECTIONS) do if sec.id == id then return i, sec end end
+    end
+    local function go(id, row)
+      SW.state.section = sectionOf(id)
+      SW.state.focus = "detail"
+      SW.state.toggleCursor, SW.state.toggleTop = row, 0
+    end
+    local c0, s0 = SW.state.toggleCursor, SW.state.section
+    local _, disp = sectionOf("display")
+    T.check(disp.toggles[4].key == "clock24" and disp.toggles[5].key == "boot", "Display: 24-Hour Clock and Boot Screen")
+    go("display", 4)
+    press("a")
+    T.check(opts.clock24 == true and Set.get("clock24") == nil, "A: the 24-hour clock, the mod option itself")
+    go("display", 5)
+    press("a")
+    T.check(opts.boot == false, "A: no boot screen")
+    press("a")
+    T.check(opts.boot == true, "A: the boot screen again")
+    -- Map: the objectives' choice and the camera's inverts
+    local _, map = sectionOf("map")
+    local mi
+    for i, t in ipairs(map.toggles) do if t.key == "mapObjectives" then mi = i end end
+    T.check(mi ~= nil and map.toggles[mi + 1].key == "mapInvertX" and map.toggles[mi + 2].key == "mapInvertY",
+      "Map: Map Objectives, Invert X, Invert Y")
+    go("map", mi)
+    press("right")
+    T.eq(opts.mapObjectives, "spoilers", "Right: Spoilers")
+    press("right")
+    T.eq(opts.mapObjectives, "off", "Right: Off")
+    press("left")
+    T.eq(opts.mapObjectives, "spoilers", "Left: Spoilers again")
+    go("map", mi + 1)
+    press("a")
+    T.check(opts.mapInvertX == true and not opts.mapInvertY, "A: Invert X alone")
+    -- Features
+    local fi, feat = sectionOf("features")
+    T.check(fi ~= nil, "a Features section")
+    SW.featureRows()
+    local keys = {}
+    for _, t in ipairs(feat.toggles) do keys[#keys + 1] = t.key end
+    local list = table.concat(keys, ",")
+    T.eq(list, "desktop,woobpad,realShops,pokecenter,modernMenus,pokedex,menuBag,menuParty,menuSummary,menuBattle,"
+      .. "gearMenus,menuOptions,menuMods,menuEvolution,menuCatch,menuTrainerCard",
+      "Features: the takeovers, Modern Menus' switches under it (no Pokégear on a GBA game)")
+    T.check(feat.toggles[6].under and not feat.toggles[5].under, "(its switches drawn under it)")
+    go("features", 4)
+    press("a")
+    T.check(opts.pokecenter == false, "A: the Pokémon Center off")
+    go("features", 5)
+    press("a")
+    T.check(opts.modernMenus == false and #feat.toggles == 5, "A: Modern Menus off, its switches gone")
+    local ok = pcall(draw, 2)
+    T.check(ok and not D.state().winFailed, "Features draws")
+    press("a")
+    T.check(opts.modernMenus == true and #feat.toggles == 16, "A: on, its switches back")
+    go("features", 16)
+    press("a")
+    T.check(opts.menuTrainerCard == false, "A on the last: the Trainer Card off")
+    -- (every row's label in its room and every value in its capsule, at 100% and 130%)
+    local Kt = X._test.kit
+    local over = {}
+    for _, sc in ipairs({ 1, 1.3 }) do
+      Kt.setTextScale(sc)
+      for _, id in ipairs({ "display", "map", "features" }) do
+        local i, sec = sectionOf(id)
+        SW.state.section = i
+        for _, t in ipairs(sec.toggles) do t.over = nil end
+        draw(2)
+        for _, t in ipairs(sec.toggles) do if t.over then over[#over + 1] = t.key .. "@" .. sc end end
+      end
+    end
+    Kt.setTextScale(1)
+    T.check(#over == 0, "the option rows fit (" .. table.concat(over, ", ") .. ")")
+    -- (the real setter: no game drawn headless, so nothing set and no error)
+    E.option, E.setOption = oOption, oSet
+    T.check(E.setOption("boot", true) == false, "(headless: the real setter has no game and sets nothing)")
+    T.check(Set.get("boot") == nil and Set.get("clock24") == nil, "(nothing kept in Settings for them)")
+    SW.state.toggleCursor, SW.state.section, SW.state.toggleTop = c0, s0, 0
   end)()
   -- (dark: a white card goes dark, words go light, a strong colour stays, a held scene keeps its own; the
   -- window's own accent -- its backdrop's colour, still in force after the draw -- put away first)

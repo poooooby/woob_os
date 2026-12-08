@@ -112,9 +112,11 @@ The fighters and racers are drawn by the artists of PMD SpriteCollab: [who drew 
 
 ## Settings
 
-⚙️ **Settings** holds the language, wallpaper, theme, text size, typeface, notifications for each app, and
-switches for WoobPad, the 3D map, Overworld GPS, the PokéNav apps and daily swarms. Some of these are
-mod options too: see [every option](options.md).
+⚙️ **Settings** holds the language, wallpaper, theme, text size, typeface, the 24-hour clock, the boot screen,
+notifications for each app, and switches for WoobPad, the 3D map, Overworld GPS, Map Objectives, the PokéNav apps
+and daily swarms. Its Features page has what WoobOS takes over: the PC desktop, WoobPad, the Pokégear (Gold, Silver,
+Crystal), Real Shops, the Pokémon Center and Modern Menus, each menu with its own switch. Every one of
+[WoobOS's options](options.md) is here, the same switch as in OPTIONS.
 
 The themes are Light, Dark and OLED, all in glass, and Retro and Retro Dark: every screen after the GBA games'
 own menus, with flat panels, hard frames and striped backgrounds. In them the PC is a retro-futuristic console

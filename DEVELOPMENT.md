@@ -2406,6 +2406,23 @@ from) and calls its `flyTo(mapId)`: the flight runs in the overworld's own updat
   mode / AREA / the switch off, with a stand-in for the game's TownMap: it loads a picture). In the game:
   scratchpad `fly1_driver.lua` (`mods_run.sh red <tag> fly1_driver.lua woob_os`).
 
+## The mod's options in Settings (2026-12-08)
+
+Every row of `options.lua` is in the Settings app too (`src/apps/settings.lua`): Display's `clock24` / `boot`,
+Map's `mapObjectives` (a choice) / `mapInvertX` / `mapInvertY`, and a Features section (`FEATURES`: `desktop`,
+`woobpad`, `pokegear` with `family = "gen2"`, `realShops`, `pokecenter`, `modernMenus`, then `MENU_ROWS` -- the
+Modern Menus switches, `under`, listed only while it's on: `featureRows()`, made again on open and when its row
+changes). A row with `opt = true` is the mod option itself, nothing kept in Settings: read through
+`env.option(key, default)` (the mains' `option()`, what the game reads) and set through `env.setOption(key, v)` =
+the engine's `ManagerState.new(game):setOption(modId, key, v)` (as OPTIONS / MODS and the update's notice do:
+`mod.options` updated, the engine's options.lua written, `mod.options_changed` sent), the game from `Sh.game()`
+(the shell's last `render.hud`; nil headless, so the real setter sets nothing there). `valueFor` / `setValue` pick
+the store; an option's value can be `false`: never `a and b or c` over it. The theme, text size and Overworld GPS
+stay Settings' own values kept in step with their options ("whichever changed last", `Settings.theme` /
+`textSize` / `fieldGps`): they were there before the engine's setter was used. Tests: desktop_test swaps
+`env.option` / `env.setOption` for a table. In-engine runs that flip one write the engine's options.lua: put each
+back with `env.setOption` and the file from a backup (scratchpad `feat_driver.lua`, `FEAT_GEN=gb` on Gen 1 / 2).
+
 ## The theme
 
 Light / Dark / OLED: the mod option `theme` and Settings > Display's row, whichever changed last

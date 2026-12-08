@@ -21,7 +21,7 @@ return {
     label = "24-Hour Clock",
     type = "toggle",
     default = false,
-    description = "The menu bar's clock in 24-hour time (15:30) instead of 3:30 PM.",
+    description = "The menu bar's clock in 24-hour time (15:30) instead of 3:30 PM, on the PC and WoobPad.",
   },
   {
     key = "textSize",

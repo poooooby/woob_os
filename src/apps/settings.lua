@@ -25,7 +25,8 @@
 --
 --   window(ctx, env) -> win (src/apps.lua); env: T, wall, language() / setLanguage(code),
 --   wallpaper() / setWallpaper(id), wallpaperFit() / setWallpaperFit(fit), gameId(),
---   setting(key, default) / setSetting(key, value), notifications = { apps, setting } (src/notify.lua's
+--   setting(key, default) / setSetting(key, value), option(key, default) / setOption(key, value) (the mod's own
+--   options: a row with `opt` reads and sets one), notifications = { apps, setting } (src/notify.lua's
 --   Nt.APPS / Nt.SETTING), apps (src/apps.lua: byId, isInstalled), appIcon(app, x, y, size)
 
 local floor, max, min, abs, sin, pi = math.floor, math.max, math.min, math.abs, math.sin, math.pi
@@ -33,7 +34,7 @@ local floor, max, min, abs, sin, pi = math.floor, math.max, math.min, math.abs, 
 -- the sections' tiles (the rest of the look is the kit's K.UI)
 local C = { langTile = { 10, 132, 255 }, wallTile = { 175, 82, 222 }, watchTile = { 255, 69, 58 },
             mapTile = { 46, 170, 120 }, navTile = { 255, 92, 160 }, gameTile = { 255, 149, 0 },
-            notifyTile = { 255, 59, 48 }, displayTile = { 88, 86, 214 },
+            notifyTile = { 255, 59, 48 }, displayTile = { 88, 86, 214 }, featureTile = { 142, 142, 147 },
             white = { 255, 255, 255 }, black = { 0, 0, 0 } }
 -- (a switch's track: off, a grey glass; on, green; eased between)
 local OFF_R, OFF_G, OFF_B, OFF_A = 120 / 255, 120 / 255, 128 / 255, 0.3
@@ -53,7 +54,12 @@ local DISPLAY_TOGGLES = {
   { key = "textSize", label = "settings.textSize", choices = TEXT_CHOICES, default = 100, words = TEXT_WORDS },
   -- (the typeface: the ones with the language's letters, env.typefaces(); shown by their own names)
   { key = "typeface", label = "settings.typeface", choices = { "inter" }, default = "rubik", faces = true },
+  -- (the menu bar's clock in 24-hour time, and the PC's boot screen: the mod's own options)
+  { key = "clock24", label = "settings.clock24", default = false, opt = true },
+  { key = "boot", label = "settings.boot", opt = true },
 }
+-- (the rows always there; the Light Strip's come after them)
+local DISPLAY_N = #DISPLAY_TOGGLES
 local WATCH_TOGGLES = {
   { key = "watchRow", label = "settings.watchRow" },
 }
@@ -63,7 +69,28 @@ local MAP_TOGGLES = {
   { key = "map3d", label = "settings.map3d" },
   -- (the GPS's arrow over the field: off unless turned on; only where there's a GPS)
   { key = "fieldGps", label = "settings.fieldGps", default = false, gps = true },
+  -- (the mod's own options: the objectives' card, the camera's turn and tilt)
+  { key = "mapObjectives", label = "settings.opt.mapObjectives", choices = { "on", "spoilers", "off" }, default = "on",
+    words = { on = "settings.opt.objOn", spoilers = "settings.opt.objSpoilers", off = "settings.opt.objOff" }, opt = true },
+  { key = "mapInvertX", label = "settings.opt.mapInvertX", default = false, opt = true },
+  { key = "mapInvertY", label = "settings.opt.mapInvertY", default = false, opt = true },
 }
+-- (Features: the mod's options for what WoobOS takes over, each set as OPTIONS sets it; Modern Menus' own
+-- switches under it while it's on, Pokégear's only on Gold / Silver / Crystal; made when the window opens)
+local FEATURES = {
+  { key = "desktop", label = "settings.opt.desktop", opt = true },
+  { key = "woobpad", label = "settings.opt.woobpad", opt = true },
+  { key = "pokegear", label = "settings.opt.pokegear", opt = true, family = "gen2" },
+  { key = "realShops", label = "settings.opt.realShops", opt = true },
+  { key = "pokecenter", label = "settings.opt.pokecenter", opt = true },
+  { key = "modernMenus", label = "settings.opt.modernMenus", opt = true },
+}
+local MENU_ROWS = {}
+for _, k in ipairs({ "pokedex", "menuBag", "menuParty", "menuSummary", "menuBattle", "gearMenus", "menuOptions",
+                     "menuMods", "menuEvolution", "menuCatch", "menuTrainerCard" }) do
+  MENU_ROWS[#MENU_ROWS + 1] = { key = k, label = "settings.opt." .. k, opt = true, under = true }
+end
+local FEATURE_TOGGLES = {}
 local NAV_TOGGLES = {
   { key = "pokenavApps", label = "settings.pokenavApps" },
 }
@@ -84,6 +111,8 @@ local ALL_SECTIONS = {
   { id = "pokenav", key = "settings.pokenav", tile = C.navTile, toggles = NAV_TOGGLES, note = "settings.pokenavNote",
     family = "rse", pad = true },
   { id = "game", key = "settings.game", tile = C.gameTile, toggles = GAME_TOGGLES, note = "settings.gameNote" },
+  { id = "features", key = "settings.features", tile = C.featureTile, toggles = FEATURE_TOGGLES,
+    note = "settings.featuresNote" },
 }
 -- (a switch's hit: TOGGLE + its section's place * 20 + its row)
 local TOGGLE_SPAN = 20
@@ -159,13 +188,25 @@ return function(ctx, env)
     end
   end
 
+  local function featureRows()
+    for i = #FEATURE_TOGGLES, 1, -1 do FEATURE_TOGGLES[i] = nil end
+    local fam = ctx and ctx.family
+    for _, t in ipairs(FEATURES) do
+      if not t.family or t.family == fam then FEATURE_TOGGLES[#FEATURE_TOGGLES + 1] = t end
+    end
+    if not env.option or env.option("modernMenus", true) ~= false then
+      for _, t in ipairs(MENU_ROWS) do FEATURE_TOGGLES[#FEATURE_TOGGLES + 1] = t end
+    end
+  end
+  W.featureRows = featureRows
+
   local function gameRows()
     for i = #GAME_TOGGLES, 1, -1 do GAME_TOGGLES[i] = nil end
     if not env.dexOption or env.dexOption() then GAME_TOGGLES[#GAME_TOGGLES + 1] = DEX_TOGGLE end
     GAME_TOGGLES[#GAME_TOGGLES + 1] = SWARM_TOGGLE
   end
 
-  -- Display's rows: the three above, then the PC's Light Strip (Default / Single Colour / Multicolour) and, under it,
+  -- Display's rows: the five above, then the PC's Light Strip (Default / Single Colour / Multicolour) and, under it,
   -- the colour or the theme it takes (made once; only the one the mode wants is in the list)
   local Lc = env.lightColors
   local LIGHT = Lc and {
@@ -177,11 +218,11 @@ return function(ctx, env)
               words = Lc.THEME_WORDS, under = true },
   }
   local function displayRows()
-    for i = #DISPLAY_TOGGLES, 4, -1 do DISPLAY_TOGGLES[i] = nil end
+    for i = #DISPLAY_TOGGLES, DISPLAY_N + 1, -1 do DISPLAY_TOGGLES[i] = nil end
     if not LIGHT then return end
-    DISPLAY_TOGGLES[4] = LIGHT.mode
+    DISPLAY_TOGGLES[DISPLAY_N + 1] = LIGHT.mode
     local mode = env.setting and env.setting("lightMode", "default")
-    if LIGHT[mode] and mode ~= "mode" then DISPLAY_TOGGLES[5] = LIGHT[mode] end
+    if LIGHT[mode] and mode ~= "mode" then DISPLAY_TOGGLES[DISPLAY_N + 2] = LIGHT[mode] end
   end
   W.displayRows = displayRows
 
@@ -189,6 +230,7 @@ return function(ctx, env)
     displayRows()
     notifyRows()
     gameRows()
+    featureRows()
     st.langs = T.languages()
     local code = env.language and env.language() or "en"
     for i, l in ipairs(st.langs) do if l.code == code then st.langCursor = i end end
@@ -236,19 +278,36 @@ return function(ctx, env)
       showToggle()
     elseif s == "language" then st.langCursor = i else st.wallCursor = i end
   end
+  -- (a row's value: the mod's option for an `opt` row, else the kept setting)
+  local function valueFor(t, def)
+    if t.opt then
+      if not env.option then return def end
+      local v = env.option(t.key, def)
+      if v == nil then return def end
+      return v
+    end
+    if not env.setting then return def end
+    return env.setting(t.key, def)
+  end
+  local function setValue(t, v)
+    if t.opt then
+      if env.setOption then env.setOption(t.key, v) end
+    elseif env.setSetting then
+      env.setSetting(t.key, v)
+    end
+  end
   local function toggled(i)
     local t = toggles() and toggles()[i]
     if t == nil then return false end
     local def = t.default ~= false
-    if not env.setting then return def end
-    return env.setting(t.key, def) ~= false
+    return valueFor(t, def) ~= false
   end
   -- a choice row's value and its place among the choices
   local function choiceOf(t)
     -- (the typefaces: those for the language now -- kept per language, no garbage; one it lacks reads as Inter)
     if t.faces and env.typefaces then t.choices = env.typefaces() or t.choices end
     -- (a number's choices read as numbers; the theme's are words)
-    local raw = env.setting and env.setting(t.key, t.default)
+    local raw = valueFor(t, t.default)
     local v = type(t.default) == "number" and tonumber(raw) or raw
     if v == nil then v = t.default end
     for j, c in ipairs(t.choices) do if c == v then return v, j end end
@@ -258,10 +317,10 @@ return function(ctx, env)
   end
   local function stepChoice(i, d)
     local t = toggles() and toggles()[i]
-    if not (t and t.choices and env.setSetting) then return false end
+    if not (t and t.choices and (env.setSetting or t.opt)) then return false end
     local _, j = choiceOf(t)
     j = (j - 1 + d) % #t.choices + 1
-    env.setSetting(t.key, t.choices[j])
+    setValue(t, t.choices[j])
     t.dir = d > 0 and 1 or -1
     -- (the Light Strip's mode: its colour or theme row comes or goes under it)
     if t.key == "lightMode" then displayRows() end
@@ -280,7 +339,9 @@ return function(ctx, env)
     if toggles() then
       local t = toggles()[st.toggleCursor]
       if t and t.choices then return stepChoice(st.toggleCursor, 1) end
-      if t and env.setSetting then env.setSetting(t.key, not toggled(st.toggleCursor)) end
+      if t and (env.setSetting or t.opt) then setValue(t, not toggled(st.toggleCursor)) end
+      -- (Modern Menus: its own switches come or go under it)
+      if t and t.key == "modernMenus" then featureRows() end
     elseif section() == "language" then
       local l = st.langs[st.langCursor]
       if l and env.setLanguage then env.setLanguage(l.code) end
@@ -505,6 +566,17 @@ return function(ctx, env)
       G.rectangle("fill", cx - u * 0.3, cy + u * 0.13, u * 0.6, u * 0.06, u * 0.03, u * 0.03)
       G.circle("fill", cx, cy + u * 0.26, u * 0.06)
       G.circle("fill", cx, cy - u * 0.22, u * 0.04)
+    elseif id == "features" then
+      -- (two switches: the top one on -- a white track, its knob in the tile's colour at the right -- the lower
+      -- one off, an outline with a white knob at the left)
+      local w, h = u * 0.62, u * 0.24
+      local y1, y2 = cy - u * 0.29, cy + u * 0.05
+      G.rectangle("fill", cx - w / 2, y1, w, h, h / 2, h / 2)
+      K.col(C.featureTile)
+      G.circle("fill", cx + w / 2 - h / 2, y1 + h / 2, h * 0.34)
+      K.col(C.white)
+      G.rectangle("line", cx - w / 2, y2, w, h, h / 2, h / 2)
+      G.circle("fill", cx - w / 2 + h / 2, y2 + h / 2, h * 0.34)
     elseif id == "map" then
       -- (a folded map, a pin on it)
       G.polygon("fill", cx - u * 0.3, cy - u * 0.16, cx - u * 0.1, cy - u * 0.1, cx - u * 0.1, cy + u * 0.24, cx - u * 0.3, cy + u * 0.18)

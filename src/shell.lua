@@ -426,6 +426,8 @@ return function(mod, deps)
   -- (back from an app the script ran: the next PC menu skips the boot and zooms back into it)
   local warm = nil
   local curGame = nil
+  -- (the game last drawn: the Settings app sets the mod's options through it)
+  function Sh.game() return curGame end
   function Sh.forget() warm = nil end
 
   -- the desktop in place of the game's menu; false: let the game's menu open
