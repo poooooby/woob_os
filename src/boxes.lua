@@ -22,6 +22,8 @@
 --   Bx.dynamax = fn() -> WoobleDex's exports.dynamax | nil (main.lua): the preview's Dynamax Level
 --       (info.dmax 0..10, nil when it can't Dynamax) and Gigantamax Factor (info.gmax)
 --   Bx.galar = fn() -> true while Galar Rising (max_raids) is on (main.lua): the summary's Dynamax row
+--   Bx.hiddenAbility = fn(mon) -> true when its ability is its hidden one (WoobleDex's Ability Patch, Battle Bond;
+--                      main.lua): the preview's, the summary's and the party's Hidden mark
 --   Bx.summary(s, mon, T) -> the summary's page (kept per Pokémon until Bx.forget) ; Bx.swapMoves(mon, a, b)
 --   Bx.sendBox(s) the box caught Pokémon go to = the current one (as the game's own screen does on close)
 --   Bx.openNaming(s, b, onDone)
@@ -418,6 +420,7 @@ return function(engine)
       if not ability then ability = call(P and P.abilityId, got.species, mon.personality) end
       got.ability = ability and call(P and P.abilityName, ability) or nil
       if got.ability then got.ability = tostring(got.ability) end
+      got.hidden = got.ability and Bx.hiddenAbility and call(Bx.hiddenAbility, mon) == true or nil
       -- (Dynamax: WoobleDex's, kept on the Pokémon; Max Raids' dens hand out the levels and factors)
       local Dx = Bx.dynamax and call(Bx.dynamax)
       if type(Dx) == "table" and call(Dx.canDynamax, mon) == true then
@@ -628,6 +631,7 @@ return function(engine)
     local ability = tonumber(mon.ability or mon.abilityId)
     if not ability then ability = tonumber(call(P and P.abilityId, sp, mon.personality)) end
     got.abilityName = titled(info.ability or "")
+    got.abilityHidden = info.hidden
     got.abilityDesc = ability and tostring(call(SD and SD.abilityDescription, ability, got.abilityName) or "") or ""
     row(word(T, "sum.item"), info.itemName or word(T, "boxes.noItem"))
     local ball = tonumber(mon.pokeball or mon.ball)

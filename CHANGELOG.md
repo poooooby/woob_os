@@ -11,6 +11,14 @@ All notable changes to this mod are documented here, in
   Features page holds what WoobOS takes over (the PC desktop, WoobPad, the Pokégear on Gold, Silver and
   Crystal, Real Shops, the Pokémon Center, Modern Menus with each menu's own switch under it). Display gains
   the 24-hour clock and the boot screen, and Map gains Map Objectives and Invert X / Y.
+- **Hidden abilities, marked.** With WoobleDex's hidden abilities (its Ability Patch, Battle Bond), a
+  Pokémon whose ability is its hidden one has a purple HIDDEN badge by the ability in its summary, on the
+  lead's card in the Pokémon menu and in Boxes, on every game. On Red to Crystal the lead's card also shows
+  WoobleDex's ability and nature, as on the GBA games.
+- **Ash-Greninja in the Casino's prize corner.** With WoobleDex, one of the limited specials is Ash-Greninja
+  as the Sun & Moon Special Demo gave it: OT Ash, ID 131017, level 36, male, Battle Bond, a Poké Ball, with
+  Water Shuriken, Aerial Ace, Double Team and Night Slash, met in a fateful encounter. On FireRed, LeafGreen,
+  Ruby, Sapphire and Emerald.
 
 ## [0.33.0] - 2026-12-07
 

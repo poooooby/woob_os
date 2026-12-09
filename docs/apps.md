@@ -68,9 +68,11 @@ is in Rocket Slots (START in the lobby opens it).
   numbered tag beside the reels, lit in its colour; a win runs from its tag. Four limited prizes change every
   day: a sought-after Pokémon, a held item, a 10th Anniversary Pokémon, and a special: an event ticket (Eon,
   Mystic, Aurora or the Old Sea Map) that sails from the harbor like the real one, or an event Pokémon as it
-  was given out (Aura Mew, Mystery Mew, Space Center Deoxys, Doel Deoxys). The 10th Anniversary Pokémon, the
-  specials and the tickets are on FireRed, LeafGreen, Ruby, Sapphire and Emerald, each ticket on the games
-  whose harbor takes it.
+  was given out (Aura Mew, Mystery Mew, Space Center Deoxys, Doel Deoxys). With WoobleDex, Ash-Greninja is
+  one of the specials, as the Sun & Moon Special Demo gave it: OT Ash, ID 131017, level 36, Battle Bond, with
+  Water Shuriken, Aerial Ace, Double Team and Night Slash. The 10th Anniversary Pokémon, the specials and the
+  tickets are on FireRed, LeafGreen, Ruby, Sapphire and Emerald, each ticket on the games whose harbor takes
+  it.
 - 🎡 **Roulette:** a wheel of 0 to 36. Put chips on as many spots as you like: a single number (35 to 1), red
   or black, odd or even, 1-18 or 19-36 (1 to 1), a dozen or a column (2 to 1). Zero beats every bet but its
   own. Your chips stay on the table for the next spin, so the same bets again is one press.

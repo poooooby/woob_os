@@ -467,6 +467,22 @@ do
     T.check(s2.rows[5].value == 30 and s2.itemId == "POTION" and Bx.info(mon2, Ti).gender == "M",
             "traitsOf on Red: Sp. Def, held item, gender")
   end
+  -- (a hidden ability: WoobleDex's Ability Patch or Battle Bond, marked on the summary and the party's card)
+  local h0 = Bx.hiddenAbility
+  T.check(not h0(mon2), "without WoobleDex: no hidden ability")
+  Bx.hiddenAbility = function(m) return m == mon2 end
+  Bx.forget(mon2)
+  Bx.forget(mon)
+  T.check(Bx.summary(save, mon2, Ti).abilityHidden == true and not Bx.summary(save, mon, Ti).abilityHidden,
+          "a hidden ability: marked on its summary alone")
+  local Pt = X._test.env.party
+  if Pt then
+    local c = Pt.card(mon2)
+    T.check(c.ability == "Keen Eye" and c.nature == "Calm" and c.abilityHidden == true,
+            "the party's card: WoobleDex's ability (marked) and nature")
+    T.check(not Pt.card(mon).abilityHidden, "(the other's not)")
+  end
+  Bx.hiddenAbility = h0
   Bx.traitSource(nil)
 end
 -- (the party's last Pokémon that can battle stays)

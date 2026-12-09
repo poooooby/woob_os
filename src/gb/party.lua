@@ -9,7 +9,8 @@
 --
 -- A flow talks to the window through `ui` (src/party.lua's header).
 --
---   Pt = GbParty(H, Gd, deps)   deps: T, log
+--   Pt = GbParty(H, Gd, deps)   deps: T, log, traits (WoobleDex's nature and ability: the Boxes model's Bx.traits),
+--                               hidden (its ability is its hidden one: Bx.hiddenAbility)
 --   (src/party.lua's functions) ; Pt.battleOf(game) -> the battle on the stack | nil
 
 local floor, max, min = math.floor, math.max, math.min
@@ -137,6 +138,18 @@ return function(H, Gd, deps)
       c.t1 = types[1] and tonumber(types[1].id) or nil
       c.t2 = types[2] and tonumber(types[2].id) or nil
       if c.t2 == c.t1 then c.t2 = nil end
+      -- (WoobleDex's nature and ability: the lead's card shows them, as on Gen 3)
+      local okT, tr = pcall(deps.traits or error, mon)
+      if okT and type(tr) == "table" then
+        c.nature = tr.natureName or tr.nature
+        if c.nature then c.nature = Gd.title(tostring(c.nature)) end
+        local ab = tostring(tr.abilityName or tr.ability or "")
+        if ab ~= "" then
+          c.ability = ab == ab:upper() and Gd.title(ab) or ab
+          local okH, h = pcall(deps.hidden or error, mon)
+          c.abilityHidden = okH and h == true or nil
+        end
+      end
       local now, lo, hi = expOf(mon, Gd.def(mon.species))
       if now and hi and hi > lo then
         c.expK = max(0, min(100, floor((now - lo) / (hi - lo) * 100)))

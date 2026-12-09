@@ -425,6 +425,7 @@ return {
     ["sum.id"] = "N° ID",
     ["sum.nature"] = "Nature",
     ["sum.ability"] = "Talent",
+    ["sum.hidden"] = "Caché",
     ["sum.item"] = "Objet",
     ["sum.ball"] = "Ball",
     ["sum.origin"] = "Rencontre",
@@ -821,6 +822,8 @@ return {
     ["slots.event.mystryMew"] = "%s Mystère",
     ["slots.event.spaceDeoxys"] = "%s du Space Center",
     ["slots.event.doelDeoxys"] = "%s Doel",
+    ["slots.event.ashGreninja"] = "%s de Sacha",
+    ["slots.event.battleBond"] = "Synergie : après avoir mis K.O. un Pokémon, il devient Amphinobi de Sacha.",
     ["slots.event.aniv"] = "%s du 10e anniversaire",
     ["slots.toBag"] = "%s dans le Sac !",
     ["slots.toParty"] = "%s rejoint l'équipe !",
@@ -829,6 +832,7 @@ return {
     ["reason.slots.tickets"] = "Pas assez de Tickets Rocket.",
     ["reason.slots.bag_full"] = "Le Sac est plein.",
     ["reason.slots.no_room"] = "Plus de place dans l'équipe ni sur le PC.",
+    ["reason.slots.unavailable"] = "Il ne peut pas être remis pour l'instant. Réessayez plus tard.",
 
     -- GTS
     ["app.gts"] = "GTS",

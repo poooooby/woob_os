@@ -61,6 +61,8 @@ local C = {
   dmax = { 255, 140, 24 }, dmaxEmpty = { 118, 118, 128, 0.28 },
   white = { 255, 255, 255 }, black = { 0, 0, 0 }, track = { 118, 118, 128, 0.16 },
   slate = { 120, 132, 178 }, slate2 = { 150, 120, 190 },
+  -- (a hidden ability's badge)
+  hidden = { 124, 92, 220 },
 }
 -- the box's corners (units)
 local BOX_R = 3.5
@@ -514,10 +516,17 @@ return function(K, env, T, Bx, st, A)
   -- (a line of the card's step: a little more as the player's text size grows; 5.4 at 100%)
   local function lineStep() return 5.4 + (K.textScale() - 1) * 3 end
   -- a labelled line of the card -> the next line's y
-  local function previewLine(label, value, tx, ty, tw)
+  local function previewLine(label, value, tx, ty, tw, hidden)
     K.text(label, tx, ty, 3.6, C.faint)
     local lw = K.width(label, 3.6) + 2
-    K.text(value, tx + lw, ty, K.fit(value, 3.8, tw - lw), C.ink)
+    local vs = K.fit(value, 3.8, tw - lw)
+    K.text(value, tx + lw, ty, vs, C.ink)
+    -- (a hidden ability: its badge after the name, where it fits)
+    if hidden then
+      local hs = T("sum.hidden")
+      local hx, bw = tx + lw + K.width(value, vs) + 1.5, K.typeBadgeW(hs, 3.8)
+      if bw and hx + bw <= tx + tw then K.typeBadge(hs, C.hidden, hx, ty + 0.1, 3.8) end
+    end
     return ty + lineStep()
   end
 
@@ -608,7 +617,7 @@ return function(K, env, T, Bx, st, A)
       local lines = 0
       if room > lines and info.dmax then lines, ty = lines + 1, dynamaxLine(info.dmax, tx, ty, tw) end
       if room > lines and info.nature then lines, ty = lines + 1, previewLine(T("boxes.nature"), info.nature, tx, ty, tw) end
-      if room > lines and info.ability then lines, ty = lines + 1, previewLine(T("boxes.ability"), info.ability, tx, ty, tw) end
+      if room > lines and info.ability then lines, ty = lines + 1, previewLine(T("boxes.ability"), info.ability, tx, ty, tw, info.hidden) end
       if room > lines then lines, ty = lines + 1, previewLine(T("boxes.held"), info.itemName or T("boxes.noItem"), tx, ty, tw) end
       for i = 1, #info.moves do
         if lines >= room then break end

@@ -437,6 +437,7 @@ return {
     ["sum.id"] = "ID No.",
     ["sum.nature"] = "Nature",
     ["sum.ability"] = "Ability",
+    ["sum.hidden"] = "Hidden",
     ["sum.item"] = "Item",
     ["sum.ball"] = "Ball",
     ["sum.origin"] = "Origin",
@@ -833,6 +834,8 @@ return {
     ["slots.event.mystryMew"] = "Mystery %s",
     ["slots.event.spaceDeoxys"] = "Space Center %s",
     ["slots.event.doelDeoxys"] = "Doel %s",
+    ["slots.event.ashGreninja"] = "Ash-%s",
+    ["slots.event.battleBond"] = "Battle Bond: after it knocks a Pokémon out, it becomes Ash-Greninja.",
     ["slots.event.aniv"] = "10th Anniversary %s",
     ["slots.toBag"] = "%s to the Bag!",
     ["slots.toParty"] = "%s joined your party!",
@@ -841,6 +844,7 @@ return {
     ["reason.slots.tickets"] = "Not enough Rocket Tickets.",
     ["reason.slots.bag_full"] = "No room in the Bag.",
     ["reason.slots.no_room"] = "No room in your party or the PC.",
+    ["reason.slots.unavailable"] = "It can't be handed over right now. Try again later.",
 
     -- GTS
     ["app.gts"] = "GTS",

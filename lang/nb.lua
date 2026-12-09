@@ -433,6 +433,7 @@ return {
     ["sum.id"] = "ID-nr.",
     ["sum.nature"] = "Natur",
     ["sum.ability"] = "Evne",
+    ["sum.hidden"] = "Skjult",
     ["sum.item"] = "Gjenstand",
     ["sum.ball"] = "Ball",
     ["sum.origin"] = "Opprinnelse",
@@ -829,6 +830,8 @@ return {
     ["slots.event.mystryMew"] = "Mystery %s",
     ["slots.event.spaceDeoxys"] = "Space Center %s",
     ["slots.event.doelDeoxys"] = "Doel %s",
+    ["slots.event.ashGreninja"] = "Ash-%s",
+    ["slots.event.battleBond"] = "Battle Bond: når den har slått ut en Pokémon, blir den Ash-Greninja.",
     ["slots.event.aniv"] = "10-årsjubileum %s",
     ["slots.toBag"] = "%s til Sekken!",
     ["slots.toParty"] = "%s ble med på laget ditt!",
@@ -837,6 +840,7 @@ return {
     ["reason.slots.tickets"] = "Ikke nok Rocket-billetter.",
     ["reason.slots.bag_full"] = "Det er ikke plass i Sekken.",
     ["reason.slots.no_room"] = "Ikke plass på laget eller i PC-en.",
+    ["reason.slots.unavailable"] = "Den kan ikke deles ut akkurat nå. Prøv igjen senere.",
 
     -- GTS
     ["app.gts"] = "GTS",

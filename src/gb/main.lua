@@ -1069,7 +1069,9 @@ return function(mod, loadSibling, optionsRow)
   -- choosers; Modern Menus' switches
   if SC.party and SC.menus and SC.menusWindow and SC.partyCtl and SC.partyView and boxesSummary and summaryCtl and T then
     local MENU_OPTION = { bag = "menuBag", party = "menuParty", summary = "menuSummary" }
-    env.party = SC.party(Host, Gd, { T = T, log = function(fmt, ...) mod.log:warn(fmt, ...) end })
+    env.party = SC.party(Host, Gd, { T = T, log = function(fmt, ...) mod.log:warn(fmt, ...) end,
+      traits = function(mon) return env.bx and env.bx.traits and env.bx.traits(mon) end,
+      hidden = function(mon) return env.bx and env.bx.hiddenAbility and env.bx.hiddenAbility(mon) == true end })
     env.partyCtl = SC.partyCtl
     if SC.bag and SC.bagCtl and SC.bagView and env.inv then
       env.bagRules = SC.bag(Host, Gd, { T = T, inv = env.inv, party = env.party,

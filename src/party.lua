@@ -173,6 +173,11 @@ return function(engine, deps)
       if not ability then ability = tonumber(p and call(p.abilityId, c.sp, mon.personality)) end
       local an = ability and p and call(p.abilityName, ability)
       c.ability = an and titledName(an) or nil
+      -- (its hidden ability: WoobleDex's Ability Patch or Battle Bond)
+      if c.ability and deps.hidden then
+        local okH, h = pcall(deps.hidden, mon)
+        c.abilityHidden = okH and h == true or nil
+      end
     end
     c.item = heldOf(mon)
     c.mail = isMail(c.item)

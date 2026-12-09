@@ -31,6 +31,8 @@ local C = {
   down = { 64, 120, 230 }, phys = { 236, 104, 60 }, spec = { 90, 120, 230 }, statusC = { 150, 150, 160 },
   dmax = { 255, 140, 24 }, swap = { 52, 199, 89 }, ppMid = { 230, 160, 0 },
   ppLow = { 240, 110, 30 }, ppOut = { 230, 50, 50 }, mark = { 90, 90, 100 },
+  -- (a hidden ability's badge)
+  hidden = { 124, 92, 220 },
 }
 -- the G-Max Factor's mark (env.gmaxMark): its height in units, its width for each unit of height (34 x 24)
 local GMAX_H, GMAX_W = 5.6, 34 / 24
@@ -421,7 +423,18 @@ return function(K, env, T, st, A, TABS)
       G.setColor(mv.r, mv.g, mv.b, 0.85 * K.getFade())
       K.box("fill", K.R(x + 1.5, yy + 0.3, 1.3, bh - 1), 0.65)
       K.text(word("sum.ability"), x + 5, yy, 3.4, C.soft)
-      K.bold(R.abilityName, x + 6 + K.width(word("sum.ability"), 3.4) + 2, yy - 0.2, 3.8, C.ink)
+      local ax = x + 6 + K.width(word("sum.ability"), 3.4) + 2
+      K.bold(R.abilityName, ax, yy - 0.2, 3.8, C.ink)
+      if R.abilityHidden then
+        -- (its hidden ability: a badge after the name, else the word where there's no atlas)
+        local hx, hs = ax + K.width(R.abilityName, 3.8) + 2.2, word("sum.hidden")
+        local hw = K.typeBadgeW(hs, 4.2)
+        if hw and hx + hw <= x + w - 2 then
+          K.typeBadge(hs, C.hidden, hx, yy + 0.1, 4.2)
+        elseif not hw and x + w - 2 - hx > 6 then
+          K.text(hs, hx, yy, K.fit(hs, 3.4, x + w - 2 - hx), C.hidden)
+        end
+      end
       drawLines(lines, x + 5, yy + 5.3 + g, 3.5, C.soft)
       settle(ein)
       yy = yy + bh + 1

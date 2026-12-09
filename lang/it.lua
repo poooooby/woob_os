@@ -425,6 +425,7 @@ return {
     ["sum.id"] = "N. ID",
     ["sum.nature"] = "Natura",
     ["sum.ability"] = "Abilità",
+    ["sum.hidden"] = "Nascosta",
     ["sum.item"] = "Strumento",
     ["sum.ball"] = "Ball",
     ["sum.origin"] = "Incontro",
@@ -821,6 +822,8 @@ return {
     ["slots.event.mystryMew"] = "%s Mistero",
     ["slots.event.spaceDeoxys"] = "%s dello Space Center",
     ["slots.event.doelDeoxys"] = "%s Doel",
+    ["slots.event.ashGreninja"] = "%s di Ash",
+    ["slots.event.battleBond"] = "Morfosintonia: dopo aver messo KO un Pokémon, diventa Greninja di Ash.",
     ["slots.event.aniv"] = "%s del 10° anniversario",
     ["slots.toBag"] = "%s nella Borsa!",
     ["slots.toParty"] = "%s si unisce alla squadra!",
@@ -829,6 +832,7 @@ return {
     ["reason.slots.tickets"] = "Non hai abbastanza Ticket Rocket.",
     ["reason.slots.bag_full"] = "Non c'è posto nella Borsa.",
     ["reason.slots.no_room"] = "Non c'è posto in squadra né nel PC.",
+    ["reason.slots.unavailable"] = "Al momento non può essere consegnato. Riprova più tardi.",
 
     -- GTS
     ["app.gts"] = "GTS",

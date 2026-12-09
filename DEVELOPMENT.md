@@ -479,6 +479,18 @@ loss whatever the bet, which prices the prize corner (Rare Candy 15 ≈ ₽4.4k,
   Lv. 10), Mystery Mew (MYSTRY, 06930, Lv. 10), Space Center Deoxys (SPACE C, 00010, Lv. 70), Doel Deoxys
   (DOEL, 28606, Lv. 70), the 10th Anniversary Pokémon (10 ANIV, 00010, Lv. 70; twenty species, moves
   from the ID 00010 list where it was read, else the Bryant Park one's).
+- **Ash-Greninja** (2026-12-08, `ashGreninja`): the Sun / Moon Special Demo's, Serebii's event dex page 658:
+  OT Ash, ID 131017 (a newer game's six digits are the whole 32-bit ID mod 1,000,000: trainer ID 65481 with
+  secret ID 1, `e.sid`; `e.shownId` is what its words show, the summary shows the Gen 3 ID 65481), Lv. 36,
+  male (`e.gender`: the personality rerolled until `Pokemon.gender` says so), Battle Bond, a Poké Ball, any
+  nature, IVs not fixed (random, as given), no EVs; the Souvenir Ribbon has no Gen 3 equal. Only with
+  WoobleDex: the pick skips a special whose species (`speciesOfDex`), moves (`moveNum`: the constants, else
+  main.lua's `deps.moveNum` = the engine's `Gen3Compat.moveId`, which knows a mod's moves: Water Shuriken 646,
+  Night Slash 355) or Battle Bond (`deps.battleBond` = WoobleDex's `exports.abilities.giveBattleBond`, on its
+  form-changes branch) the game lacks. `giveBattleBond(mon)` turns its hidden ability to Battle Bond and on;
+  refused, nothing is made and the tickets stay (reason `unavailable`). Tests stand in for both through
+  `Sl.deps` and dice that vary (the scripted ones roll a personality of 0: female). Driver scratchpad
+  `ash_driver.lua`.
 - **Names** go through `Sl.titled` ("PP MAX" -> "PP Max": PP, TM, HM, X and words with a digit kept).
 
 - **A spin:** `Sl.spin(s, level, lines)` takes the bet × the lines and draws the five stops at once (`Sl.rng`, else
@@ -1736,6 +1748,17 @@ rows' marks; the ability the Info card's line with its words; on Red with Wooble
 Sp. Atk, its Sp. Def beside it). Drop the `_mech` route once players have the WoobleDex with `traitsOf`.
 `Bx.traitSource(fn | core | false | nil)` is gb_test's seam (a traitsOf-like function, or a core for the older route);
 driver scratchpad `gbsum_driver.lua` (`mods_run.sh red <tag> gbsum_driver.lua woob_os national_dex_gen3`).
+
+Hidden abilities (2026-12-08): WoobleDex's Ability Patch and Battle Bond (its form-changes branch) keep the flag on the
+Pokémon (`mon.extra.national_dex_gen3.hiddenAbility`, and on Gen 3 the ability itself in `mon.ability`, which our reads
+already take first); its `exports.abilities.hasHidden(mon)` (both families) is what we ask. Gen 3: main.lua
+`env.bx.hiddenAbility` -> `Bx.info`'s `hidden` (the Boxes preview) and `Bx.summary`'s `abilityHidden`; the party's
+`deps.hidden` -> `card.abilityHidden`. Game Boy: `src/gb/boxes.lua` `Bx.hiddenAbility` (the summary) and `Bx.traits`
+(= `dexTraits`), which the party's card reads through `deps.traits` / `deps.hidden` for the lead's ability and nature
+(it showed neither before); `fromCore` hands the Pokémon to `abilityForMon` so the older route sees a patch too. Drawn
+as `K.typeBadge(T("sum.hidden"), C.hidden, ...)` (a violet pill; headless, with no atlas, the summary writes the word
+and the others leave it out). Kept per Pokémon like the rest of the summary: a patch shows on the next build
+(`Bx.forget`). Tests: menus_test (Gen 3), gb_test.
 
 A move to forget: Gen 1's `MoveLearnMenu` is the game's own (its questions, words, finish) with `askForget` replaced on
 the instance -- our summary's forget page in the window that's up (`W.forgetFor`, a `woobOsAbove` stand-in pushed over

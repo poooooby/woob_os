@@ -179,7 +179,8 @@ installed mods are sorted by kind, each marked On or Off.
 - **Kanto Gear:** the Casino, R-Bay and the GTS are apps in its Silph Store, on the Gear's own screen, and a
   battle's Bag and Pokémon menu can open there too (the Kanto Gear Battle Menus option).
 - **WoobleDex:** every box of its Bigger PC, its Pokémon in R-Bay and the Pokédex, a page for each of its
-  forms, and Dynamax Level and G-Max Factor in Boxes. On Red, Blue, Yellow, Gold, Silver and Crystal the
+  forms, and Dynamax Level and G-Max Factor in Boxes. A hidden ability is marked in the summary and the
+  Pokémon menu, and Ash-Greninja is a Casino prize. On Red, Blue, Yellow, Gold, Silver and Crystal the
   summary shows the nature and ability it gives each Pokémon, and on Red, Blue and Yellow its gender, held
   item and Sp. Def too.
 - **Galar Rising:** Dynamax Level and G-Max Factor in a Pokémon's summary, the G-Max Factor's mark under

@@ -407,7 +407,7 @@ return function(H, Gd, Art, deps)
         if f and f > 1 then out.raises = k elseif f and f < 1 then out.lowers = k end
       end
       local r = d and d.pokemon and d.pokemon[mon.species]
-      local id = call(core.abilityForMon, r, dvs)
+      local id = call(core.abilityForMon, r, dvs, mon)
       out.ability = id
       out.abilityName = id and (call(core.abilityName, id) or tostring(id)) or nil
       if r and r.genderRatio then
@@ -460,6 +460,14 @@ return function(H, Gd, Art, deps)
     if t.gender ~= "M" and t.gender ~= "F" then t.gender = nil end
     t.spDef = tonumber(t.spDef)
     return t
+  end
+  -- (the party's cards: the same record; made in actions only, a new table each call)
+  Bx.traits = dexTraits
+  -- (its ability is its hidden one: WoobleDex's exports.abilities, its Ability Patch and Battle Bond)
+  function Bx.hiddenAbility(mon)
+    local m = deps and deps.find and deps.find("national_dex_gen3")
+    local ab = m and type(m.exports) == "table" and m.exports.abilities
+    return type(ab) == "table" and call(ab.hasHidden, mon) == true
   end
 
   function Bx.info(mon, T)
@@ -598,6 +606,7 @@ return function(H, Gd, Art, deps)
     if ab ~= "" then
       got.abilityName = ab == ab:upper() and Gd.title(ab) or ab
       got.abilityDesc = type(tr.abilityText) == "string" and tr.abilityText:gsub("%s+", " ") or ""
+      got.abilityHidden = Bx.hiddenAbility(mon) or nil
     end
     if gen == 2 then
       row(word(T, "sum.item"), info.itemName or word(T, "boxes.noItem"))

@@ -467,6 +467,34 @@ do
   T.check(not env.party.card(gm).gmax, "without Galar Rising: no mark")
 end
 
+-- ------- a hidden ability (WoobleDex's Ability Patch, Battle Bond): Hidden by it on the lead's card and the summary
+do
+  local env, hm = X._test.env, s.party[1]
+  local h0 = env.bx.hiddenAbility
+  env.bx.hiddenAbility = function(mon) return mon == hm end
+  env.bx.forget(hm)
+  T.check(env.party.card(hm).abilityHidden == true and not env.party.card(s.party[2]).abilityHidden,
+          "a hidden ability: marked on its own card alone")
+  local Pg = open({ session = s, onClose = function() end })
+  T.check(Pg and Pg.cards[1].abilityHidden == true, "the party: the lead's card marked")
+  pframe(2)
+  T.check(not Tm.state().winFailed, "drawn")
+  pframe(1, "b")
+  T.check(not Tm.isOpen(), "closed")
+  local rec = env.bx.summary(s, hm, X._test.i18n)
+  T.check(rec.abilityHidden == true and not env.bx.summary(s, s.party[2], X._test.i18n).abilityHidden,
+          "the summary: its ability marked, the others' not")
+  SM.openMenu(s.party, 1, { session = s, onClose = function() end })
+  frame(3)
+  T.check(Tm.isOpen() and Tm.state().win.state.sum.rec.abilityHidden == true and not Tm.state().winFailed,
+          "the summary drawn with it")
+  frame(1, "b")
+  T.check(not Tm.isOpen(), "closed")
+  env.bx.hiddenAbility = h0
+  env.bx.forget(hm)
+  T.check(not env.party.card(hm).abilityHidden, "without WoobleDex's: no mark")
+end
+
 -- ------- a battle's switch: the battle hands it input; the game's validate; onClose, then onSelect
 local order, why = {}, nil
 local function battleOpts(mode)

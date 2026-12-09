@@ -563,6 +563,16 @@ return function(mod)
         local R = engine("src.core.game3.rse.init")
         if R then R.setFlag(name, on, session()) end
       end,
+      -- (a mod's newer move by its name: WoobleDex's, for Ash-Greninja's)
+      moveNum = function(name)
+        local G3 = engine("src.mods.Gen3Compat")
+        return G3 and G3.moveId and tonumber(G3.moveId(name)) or nil
+      end,
+      battleBond = function()
+        local nd = mod.find("national_dex_gen3")
+        local ab = nd and type(nd.exports) == "table" and nd.exports.abilities
+        return type(ab) == "table" and ab.giveBattleBond or nil
+      end,
     })
   end
   -- the Casino (the app that was Rocket Slots): its tables' models (src/casino.lua and src/casino/*.lua), the
@@ -1305,6 +1315,12 @@ return function(mod)
     end
     -- (the summary's Dynamax row: while Galar Rising, the raids that hand the levels out, is on)
     env.bx.galar = function() return mod.find("max_raids") ~= nil end
+    -- (the Hidden mark by an ability: WoobleDex's exports.abilities, its Ability Patch and Battle Bond)
+    env.bx.hiddenAbility = function(mon)
+      local nd = mod.find("national_dex_gen3")
+      local ab = nd and type(nd.exports) == "table" and nd.exports.abilities
+      return type(ab) == "table" and type(ab.hasHidden) == "function" and ab.hasHidden(mon) == true
+    end
   end
   if makePcGames and pcGamesWindow then
     env.pcgames = makePcGames(engine, {
@@ -1649,7 +1665,9 @@ return function(mod)
         gmax = function(mon)
           local Dx = env.bx and env.bx.galar and env.bx.galar() and env.bx.dynamax and env.bx.dynamax()
           return type(Dx) == "table" and type(Dx.canGigantamax) == "function" and Dx.canGigantamax(mon) == true
-        end })
+        end,
+        -- (the lead's ability marked Hidden: as the summary)
+        hidden = function(mon) return env.bx and env.bx.hiddenAbility and env.bx.hiddenAbility(mon) == true end })
       env.partyCtl = partyCtl
       if makeBagRules and bagCtl and env.inv then
         env.bagRules = makeBagRules(engine, { T = T, inv = env.inv, moveRecord = env.bx and env.bx.moveRecord,

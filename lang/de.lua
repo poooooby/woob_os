@@ -426,6 +426,7 @@ return {
     ["sum.id"] = "ID-Nr.",
     ["sum.nature"] = "Wesen",
     ["sum.ability"] = "Fähigkeit",
+    ["sum.hidden"] = "Versteckt",
     ["sum.item"] = "Item",
     ["sum.ball"] = "Ball",
     ["sum.origin"] = "Fundort",
@@ -822,6 +823,8 @@ return {
     ["slots.event.mystryMew"] = "Mystery-%s",
     ["slots.event.spaceDeoxys"] = "Space-Center-%s",
     ["slots.event.doelDeoxys"] = "Doel-%s",
+    ["slots.event.ashGreninja"] = "Ash-%s",
+    ["slots.event.battleBond"] = "Freundschaftsakt: Nachdem es ein Pokémon besiegt hat, wird es zu Ash-Quajutsu.",
     ["slots.event.aniv"] = "%s zum 10. Jubiläum",
     ["slots.toBag"] = "%s in den Beutel!",
     ["slots.toParty"] = "%s ist jetzt im Team!",
@@ -830,6 +833,7 @@ return {
     ["reason.slots.tickets"] = "Nicht genug Rocket-Tickets.",
     ["reason.slots.bag_full"] = "Kein Platz im Beutel.",
     ["reason.slots.no_room"] = "Kein Platz im Team oder auf dem PC.",
+    ["reason.slots.unavailable"] = "Es kann gerade nicht übergeben werden. Versuch es später noch einmal.",
 
     -- GTS
     ["app.gts"] = "GTS",

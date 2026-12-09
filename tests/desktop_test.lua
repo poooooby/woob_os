@@ -1505,7 +1505,12 @@ do
   slotsSave.data = {}
   -- (every move and item they name is the game's)
   local missing = {}
-  for _, e in ipairs(Sl.SPECIALS) do for _, mv in ipairs(e.moves or {}) do if not Cs:id("moves", "MOVE_" .. mv) then missing[#missing + 1] = mv end end end
+  -- (Ash-Greninja's are WoobleDex's newer moves: it needs that mod)
+  for _, e in ipairs(Sl.SPECIALS) do
+    for _, mv in ipairs(e.moves or {}) do
+      if not e.battleBond and not Cs:id("moves", "MOVE_" .. mv) then missing[#missing + 1] = mv end
+    end
+  end
   for _, e in ipairs(Sl.ANIV) do
     for _, mv in ipairs(e.moves) do if not Cs:id("moves", "MOVE_" .. mv) then missing[#missing + 1] = mv end end
     if e.item and not Cs:id("items", "ITEM_" .. e.item) then missing[#missing + 1] = e.item end
@@ -1575,6 +1580,74 @@ do
     for k = 1, 60 do if limitedAt(base + (eventDay + k) * 86400)[1].key == e.key then later = true end end
     T.check(not later, "and never offered again")
   end
+  -- (Ash-Greninja: the Sun / Moon Special Demo's, only with WoobleDex's Greninja, newer moves and Battle Bond)
+  ;(function()
+    local ash
+    for _, e in ipairs(Sl.SPECIALS) do if e.key == "ashGreninja" then ash = e end end
+    T.check(ash ~= nil and ash.ot == "Ash" and ash.id + 65536 * ash.sid == tonumber(ash.shownId) and ash.shownId == "131017"
+      and ash.level == 36 and ash.gender == "M" and ash.battleBond and ash.dex == 658,
+      "Ash-Greninja: OT Ash, ID 131017 (65481 and secret ID 1), Lv. 36, male, Battle Bond")
+    local offered = false
+    for k = 0, 150 do
+      local o = limitedAt(base + k * 86400)[1]
+      if o and o.special and o.special.key == "ashGreninja" then offered = true end
+    end
+    T.check(not offered, "without WoobleDex: never offered")
+    -- (WoobleDex stood in for: a species this game has, the newer moves' numbers, Battle Bond)
+    local kept, bond0, num0, rng0 = {}, Sl.deps.battleBond, Sl.deps.moveNum, Sl.rng
+    -- (dice that vary: the scripted ones roll 1, a personality of 0, female every time)
+    local seed = 12345
+    Sl.rng = function(n) seed = (seed * 16807) % 2147483647 return seed % n + 1 end
+    for i, e in ipairs(Sl.SPECIALS) do kept[i] = e end
+    local stand = {}
+    for k, v in pairs(ash) do stand[k] = v end
+    stand.dex = 6   -- (Charizard: seven in eight male, as Greninja)
+    for i = #Sl.SPECIALS, 1, -1 do Sl.SPECIALS[i] = nil end
+    Sl.SPECIALS[1] = stand
+    local given, answer = {}, true
+    Sl.deps.battleBond = function()
+      return function(m) given[#given + 1] = m return answer end
+    end
+    local NUM = { WATER_SHURIKEN = Cs:id("moves", "MOVE_WATER_GUN"), NIGHT_SLASH = Cs:id("moves", "MOVE_SLASH") }
+    Sl.deps.moveNum = function(mv) return NUM[mv] end
+    slotsSave.data = {}
+    Sl.setTickets(5000)
+    local day = base + 200 * 86400
+    local ap = limitedAt(day)[1]
+    T.check(ap and ap.special == stand and ap.desc:find("131017", 1, true) and ap.desc:find(X._test.i18n("slots.event.battleBond"), 1, true),
+      "with it: offered, its words with the ID and Battle Bond (" .. tostring(ap and ap.desc) .. ")")
+    local ai
+    for k, p in ipairs(Sl.prizes()) do if p == ap then ai = k end end
+    ss.party = {}
+    ok, why = Sl.redeem(ss, ai)
+    local m = ss.party[1]
+    T.check(ok and why == "party" and m and m.otName == "Ash" and m.otId == 65481 and m.otSecretId == 1 and m.level == 36
+      and P.gender(m.species, m.personality) == "M" and not P.isShiny(m) and m.modernFatefulEncounter == true,
+      "redeemed: Ash's, ID 65481 / 1, Lv. 36, male, not shiny, a fateful encounter")
+    T.check(m and m.moves[1] == NUM.WATER_SHURIKEN and m.moves[2] == Cs:id("moves", "MOVE_AERIAL_ACE")
+      and m.moves[3] == Cs:id("moves", "MOVE_DOUBLE_TEAM") and m.moves[4] == NUM.NIGHT_SLASH,
+      "its four moves, the newer ones by WoobleDex's numbers")
+    T.check(#given == 1 and given[1] == m, "Battle Bond given to it, once")
+    -- (Battle Bond refused: nothing made, no tickets taken)
+    slotsSave.data = {}
+    Sl.setTickets(5000)
+    answer = false
+    ap = limitedAt(day + 86400)[1]
+    for k, p in ipairs(Sl.prizes()) do if p == ap then ai = k end end
+    ss.party = {}
+    ok, why = Sl.redeem(ss, ai)
+    T.check(not ok and why == "unavailable" and #ss.party == 0 and Sl.tickets() == 5000 and not ap.claimed,
+      "Battle Bond refused: no Greninja, the tickets kept")
+    -- (a newer move the game can't find: not offered)
+    Sl.deps.moveNum = function() return nil end
+    ap = limitedAt(day + 2 * 86400)[1]
+    T.check(not (ap and ap.special == stand), "a newer move unknown: not offered")
+    for i = #Sl.SPECIALS, 1, -1 do Sl.SPECIALS[i] = nil end
+    for i, e in ipairs(kept) do Sl.SPECIALS[i] = e end
+    Sl.deps.battleBond, Sl.deps.moveNum, Sl.rng = bond0, num0, rng0
+    slotsSave.data = {}
+    Sl.setTickets(5000)
+  end)()
   -- (the 10th Anniversary Pokémon and the day's own: once each)
   local an = lim[2]
   Sl.refresh(ss, base)

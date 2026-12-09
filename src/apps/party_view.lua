@@ -20,6 +20,8 @@ local C = {
   hpMid = { 255, 204, 0 }, hpLow = { 255, 59, 48 }, track = { 118, 118, 128, 0.2 }, statusC = { 150, 150, 160 },
   gold = { 232, 170, 28 }, faint = { 230, 70, 70 }, slate = { 120, 132, 178 }, slate2 = { 150, 120, 190 },
   able = { 52, 168, 83 }, notAble = { 150, 150, 160 },
+  -- (a hidden ability's badge)
+  hidden = { 124, 92, 220 },
 }
 local STATUS_C = { [1] = { 160, 64, 160 }, [2] = { 216, 176, 32 }, [3] = { 140, 140, 150 }, [4] = { 96, 176, 216 },
                    [5] = { 232, 104, 56 }, [7] = { 220, 64, 64 } }
@@ -383,10 +385,19 @@ return function(K, env, T, A, sumView)
 
   -- the lead's big card: the picture, the name, the level, HP
   -- (one of the lead's facts: its label, its value at the right) -> the next line's top
-  local function fact(label, value, x, y, w, size, ink, soft)
+  local function fact(label, value, x, y, w, size, ink, soft, hidden)
     if not value or value == "" then return y end
     K.text(label, x, y, size, soft, nil, nil, 0.9)
     local lw = K.width(label, size) + 2
+    -- (a hidden ability: its badge at the end of the line, the name before it)
+    if hidden then
+      local hs, bh = T("sum.hidden"), size * 1.05
+      local bw = K.typeBadgeW(hs, bh)
+      if bw and w - lw - bw - 1.5 > size * 4 then
+        K.typeBadge(hs, C.hidden, x + w - bw, y + (K.lineH(size) - bh) / 2, bh)
+        w = w - bw - 1.5
+      end
+    end
     K.bold(value, x + lw, y, K.fit(value, size, w - lw), ink, "right", w - lw)
     return y + lineH(size)
   end
@@ -457,7 +468,7 @@ return function(K, env, T, A, sumView)
       G.rectangle("fill", K.X(x + 5), K.Y(ty), (w - 10) * K.sc, max(1, 0.25 * K.sc))
       ty = ty + 1.8
       local fsz = 3.8
-      if ty + lineH(fsz) <= foot then ty = fact(T("sum.ability"), card.ability, x + 5, ty, w - 10, fsz, ink, soft) end
+      if ty + lineH(fsz) <= foot then ty = fact(T("sum.ability"), card.ability, x + 5, ty, w - 10, fsz, ink, soft, card.abilityHidden) end
       if ty + lineH(fsz) <= foot then ty = fact(T("sum.nature"), card.nature, x + 5, ty, w - 10, fsz, ink, soft) end
       if ty + lineH(fsz) <= foot then fact(T("sum.item"), card.itemTitle or card.itemName, x + 5, ty, w - 10, fsz, ink, soft) end
     end

@@ -426,6 +426,7 @@ return {
     ["sum.id"] = "IDNo.",
     ["sum.nature"] = "せいかく",
     ["sum.ability"] = "とくせい",
+    ["sum.hidden"] = "かくれ",
     ["sum.item"] = "もちもの",
     ["sum.ball"] = "ボール",
     ["sum.origin"] = "であい",
@@ -822,6 +823,8 @@ return {
     ["slots.event.mystryMew"] = "ミステリーの %s",
     ["slots.event.spaceDeoxys"] = "うちゅうセンターの %s",
     ["slots.event.doelDeoxys"] = "ドールの %s",
+    ["slots.event.ashGreninja"] = "サトシ%s",
+    ["slots.event.battleBond"] = "きずなへんげ: あいてを たおすと サトシゲッコウガに なる。",
     ["slots.event.aniv"] = "10しゅうねんの %s",
     ["slots.toBag"] = "%s を バッグに いれた！",
     ["slots.toParty"] = "%s が てもちに くわわった！",
@@ -830,6 +833,7 @@ return {
     ["reason.slots.tickets"] = "ロケットチケットが たりません。",
     ["reason.slots.bag_full"] = "バッグが いっぱいです。",
     ["reason.slots.no_room"] = "てもちも パソコンも いっぱいです。",
+    ["reason.slots.unavailable"] = "いまは わたせません。あとで もういちど ためしてください。",
 
     -- GTS
     ["app.gts"] = "GTS",

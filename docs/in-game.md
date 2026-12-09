@@ -69,6 +69,9 @@ Rare Candy's new stats. So do items given to hold, choosing a Pokémon for the D
 choosing a team for the Battle Tower and Frontier, and the Move Tutor.
 
 A Pokémon's summary is the same glass as in Boxes: its picture, info, stats with IVs and EVs, and moves.
+With WoobleDex, a Pokémon whose ability is its hidden one (from an Ability Patch, or Ash-Greninja's Battle
+Bond) has a purple HIDDEN badge by the ability's name, in its summary, on the lead's card in the Pokémon menu
+and in Boxes.
 When a Pokémon learns a new move with four already, you choose the one to forget there, with the new move
 shown below. On Red, Blue, Yellow, Gold, Silver and Crystal, an Ether, a Max Ether or a PP Up asks which
 move there too, and so does Blackthorn's Move Deleter.

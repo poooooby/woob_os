@@ -28,9 +28,11 @@
 --   Sl.prizes() -> { { kind = "item" | "mon", id, cost, name, level } ... }   (made once)
 --   Sl.redeem(s, i) -> true, where ("bag" | "party" | "pc") | false, reason
 --   Sl.tickets() ; Sl.addTickets(n) ; Sl.stats() -> { spins, bet, won, jackpots }
---   reasons: lang/*.lua "reason.slots.<reason>" ("money" | "tickets" | "bag_full" | "no_room")
+--   reasons: lang/*.lua "reason.slots.<reason>" ("money" | "tickets" | "bag_full" | "no_room" | "unavailable")
 --   deps.port (the Game Boy games: src/gb/port.lua -- the wallet, the Bag, the Pokémon) with deps.prizes (their
 --   prize corner: { kind = "item", id = "NUGGET", cost } | { kind = "mon", dex, cost })
+--   deps.moveNum(name) -> a move's number the game's constants don't have (WoobleDex's newer moves: "NIGHT_SLASH")
+--   deps.battleBond() -> WoobleDex's exports.abilities.giveBattleBond, or nil (no Ash-Greninja without it)
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -109,6 +111,11 @@ local SPECIALS = {
     moves = { "COSMIC_POWER", "RECOVER", "PSYCHO_BOOST", "HYPER_BEAM" } },
   { key = "doelDeoxys", cost = 1000, dex = 386, ot = "DOEL", id = 28606, level = 70,
     moves = { "COSMIC_POWER", "RECOVER", "PSYCHO_BOOST", "HYPER_BEAM" } },
+  -- Ash-Greninja, as the Sun / Moon Special Demo gave it (2016): OT Ash, ID 131017 (a newer game's six digits: the
+  -- trainer ID 65481 with secret ID 1), Lv. 36, male, Battle Bond, a Poké Ball, any nature, IVs not fixed. Only with
+  -- WoobleDex (Greninja, its newer moves, Battle Bond: `battleBond`)
+  { key = "ashGreninja", cost = 1200, dex = 658, ot = "Ash", id = 65481, sid = 1, shownId = "131017", level = 36,
+    gender = "M", battleBond = true, moves = { "WATER_SHURIKEN", "AERIAL_ACE", "DOUBLE_TEAM", "NIGHT_SLASH" } },
 }
 -- the 10th Anniversary ("10 ANIV", ID 00010, level 70) Pokémon, each with its own moves and item
 local function aniv(dex, item, a, b, c, d)
@@ -169,7 +176,9 @@ return function(engine, deps)
   local Sl = { BETS = BETS, SYMBOLS = SYMBOLS, REELS = REELS, PAYS = PAYS, ROCKET = ROCKET, WILD = WILD, BONUS = BONUS,
                BONUS_PAY = BONUS_PAY, FREE = FREE, FREE_MULT = FREE_MULT,
                LINES = LINES, LINE_SETS = LINE_SETS, store = deps.save, rng = deps.rng,
-               SPECIALS = SPECIALS, ANIV = ANIV, HIGH_MONS = HIGH_MONS, HIGH_ITEMS = HIGH_ITEMS, HIGH_ITEMS_GB = HIGH_ITEMS_GB }
+               SPECIALS = SPECIALS, ANIV = ANIV, HIGH_MONS = HIGH_MONS, HIGH_ITEMS = HIGH_ITEMS, HIGH_ITEMS_GB = HIGH_ITEMS_GB,
+               -- (tests: moveNum / battleBond stood in for)
+               deps = deps }
 
   local loose
   local function data()
@@ -488,17 +497,31 @@ return function(engine, deps)
     return claimed(d)[e.key] ~= nil
   end
 
+  -- a move's number: the game's constants, else a mod's move (WoobleDex's Water Shuriken, Night Slash)
+  local function moveNum(mv)
+    local num = C("moves", "MOVE_" .. mv)
+    if num then return num end
+    local ok, n = pcall(deps.moveNum or error, mv)
+    return ok and tonumber(n) or nil
+  end
+  -- (Battle Bond's giver, WoobleDex's; nil without it)
+  local function battleBond()
+    local ok, f = pcall(deps.battleBond or error)
+    return ok and type(f) == "function" and f or nil
+  end
   local function eventDesc(e, sp)
     local P = engine("src.core.game3.pokemon")
     local names = {}
     for i, mv in ipairs(e.moves or {}) do
-      local num = C("moves", "MOVE_" .. mv)
+      local num = moveNum(mv)
       local ok, n = pcall(P and P.moveName or error, num)
       names[i] = ok and n and n ~= "" and titled(n) or mv
     end
     local T = deps.T
     if not T then return "" end
-    return T.f("slots.event.desc", e.ot, ("%05d"):format(e.id), e.level, table.concat(names, ", "))
+    local s = T.f("slots.event.desc", e.ot, e.shownId or ("%05d"):format(e.id), e.level, table.concat(names, ", "))
+    if e.battleBond then s = s .. " " .. T("slots.event.battleBond") end
+    return s
   end
   local function speciesName(sp)
     if Port then return Port.name(sp) end
@@ -552,6 +575,10 @@ return function(engine, deps)
       local sp = pick(Sl.SPECIALS, "special", function(e)
         if e.ticket and not ticketFlags(e.ticket, g) then return false end
         if e.ticket and not C("items", e.ticket.item) then return false end
+        -- (a Pokémon only where the game has it, its moves and, for Ash-Greninja, Battle Bond)
+        if e.dex and not speciesOfDex(e.dex) then return false end
+        if e.battleBond and not battleBond() then return false end
+        for _, mv in ipairs(e.moves or {}) do if not moveNum(mv) then return false end end
         return not isClaimed(s, e, d)
       end)
       if sp and sp.ticket then
@@ -615,33 +642,42 @@ return function(engine, deps)
   function Sl.limitedCount() return limited and #limited or 0 end
 
   -- an event Pokémon as the event gave it: made on a scratch session with the event's trainer, then
-  -- its moves, item, met in a fateful encounter; never shiny
+  -- its moves, item, met in a fateful encounter; never shiny; its gender when the event's was fixed
   local function eventMon(e, sp)
     local Party, P = engine("src.core.game3.party"), engine("src.core.game3.pokemon")
     if not (Party and P) then return nil end
     local mon
-    for _ = 1, 8 do
-      local scratch = { party = {}, name = e.ot, trainerId = e.id, secretId = 0,
+    for _ = 1, 32 do
+      local scratch = { party = {}, name = e.ot, trainerId = e.id, secretId = e.sid or 0,
                         dex = { seen = {}, owned = {}, caught = {} }, gender = 0 }
       local pid = (roll(65536) - 1) * 65536 + (roll(65536) - 1)
-      local ok, given, _, m = pcall(Party.giveMon, scratch, sp, e.level, nil, { fixedPersonality = pid })
-      if ok and given and type(m) == "table" then
-        mon = m
-        local okS, shiny = pcall(P.isShiny, m)
-        if not (okS and shiny) then break end
+      local okG, gender = pcall(P.gender, sp, pid)
+      if not e.gender or (okG and gender == e.gender) then
+        local ok, given, _, m = pcall(Party.giveMon, scratch, sp, e.level, nil, { fixedPersonality = pid })
+        if ok and given and type(m) == "table" then
+          local okS, shiny = pcall(P.isShiny, m)
+          if not (okS and shiny) then mon = m break end
+        end
       end
     end
     if not mon then return nil end
-    mon.ot, mon.otName, mon.otId, mon.otSecretId, mon.otGender = e.ot, e.ot, e.id, 0, 0
+    mon.ot, mon.otName, mon.otId, mon.otSecretId, mon.otGender = e.ot, e.ot, e.id, e.sid or 0, 0
     for i, mv in ipairs(e.moves or {}) do
-      local num = C("moves", "MOVE_" .. mv)
-      if num and P.replaceMove then pcall(P.replaceMove, mon, i, num) end
+      local num = moveNum(mv)
+      if not num then return nil end
+      if P.replaceMove then pcall(P.replaceMove, mon, i, num) end
     end
     if e.item then
       local item = C("items", "ITEM_" .. e.item)
       if item then mon.item, mon.heldItem = item, item end
     end
     mon.metLocation, mon.metLevel, mon.language, mon.modernFatefulEncounter = 0xFF, e.level, 2, true
+    -- (Battle Bond: WoobleDex's, its hidden ability for good; without it, no Ash-Greninja)
+    if e.battleBond then
+      local give = battleBond()
+      local okB, done = pcall(give or error, mon)
+      if not (okB and done) then return nil end
+    end
     mon.hp = nil
     pcall(P.applyStats, mon)
     mon.hp = mon.maxHp
@@ -687,8 +723,9 @@ return function(engine, deps)
       for _, f in ipairs(ticketFlags(e.ticket, gameOf()) or {}) do pcall(deps.setFlag or error, f, true) end
       where = "bag"
     elseif e and e.ot then
+      -- (nothing made: WoobleDex refused Battle Bond, a move or the Pokémon itself)
       local mon = eventMon(e, p.id)
-      if not mon then return false, "no_room" end
+      if not mon then return false, "unavailable" end
       where = place(s, mon, p.id)
       if not where then return false, "no_room" end
     elseif Port then
