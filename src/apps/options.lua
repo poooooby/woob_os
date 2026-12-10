@@ -498,19 +498,31 @@ return function(ctx, env)
     if not (K.titlePlate and K.titlePlate(title, x + w * 0.25, y + TOP_H / 2 - 4.5, w * 0.5, 9, 5.4, "center")) then
       K.bold(title, x, y + TOP_H / 2 - 3.4, K.fit(title, 5.8, w * 0.5), C.ink, "center", w)
     end
-    -- (the chosen option's description, in a card along the foot, when it has one)
+    -- (the chosen row's own description, in a card along the foot, when it has one: never another row's)
     local r0 = p.rows[p.cur]
-    local desc = r0 and r0.desc or p.desc
+    local desc = r0 and r0.desc
     local dh = 0
     if desc and desc ~= "" then
-      -- (as tall as its lines: measured when the option or the text size changes)
-      if st.descOf ~= desc or st.descTS ~= K.textScale() or st.descW ~= w then
-        local lines = math.ceil(K.width(desc, 3.9) * 1.1 / max(20, w - M * 2 - 10))
-        st.descOf, st.descTS, st.descW = desc, K.textScale(), w
-        st.descH = 6 + lines * K.lineH(3.9) * 1.06
+      -- (as tall as its lines, wrapped as the font wraps them: measured when the row, the text size or the window
+      -- changes; a new one starts at its top)
+      if st.descOf ~= desc or st.descTS ~= K.textScale() or st.descW ~= w or st.descSc ~= K.sc then
+        local ww = max(20, w - M * 2 - 10)
+        local f = K.font(3.9 * K.textScale() * K.sc)
+        local ok, _, wrapped = pcall(f.getWrap, f, desc, ww * K.sc)
+        local lines = ok and type(wrapped) == "table" and #wrapped or math.ceil(K.width(desc, 3.9) * 1.1 / ww)
+        -- (a line as the font spaces them when it wraps, not the bare size)
+        local okH, fh = pcall(f.getHeight, f)
+        local okK, fk = pcall(f.getLineHeight, f)
+        local lh = okH and type(fh) == "number" and fh / K.sc * (okK and type(fk) == "number" and fk or 1) or K.lineH(3.9) * 1.2
+        if st.descOf ~= desc then st.descAt = clock end
+        st.descOf, st.descTS, st.descW, st.descSc, st.descLine = desc, K.textScale(), w, K.sc, lh
+        st.descH = 6 + max(1, lines) * lh
       end
-      dh = st.descH
+      -- (four lines at most, never past a quarter of the window, the list kept in view: a longer one scrolls inside
+      -- its card)
+      dh = min(st.descH, max(6 + st.descLine * 2, min(6 + st.descLine * 4, h * 0.25)))
     end
+    st.descShown, st.bodyH = dh, h
     local top = y + TOP_H + 1
     local listH = y + h - M - (dh > 0 and dh + 3 or 0) - top
     local rh, gap = rowH(), 2.2
@@ -571,7 +583,19 @@ return function(ctx, env)
     if dh > 0 then
       local db = K.R(x + M, y + h - M - dh, w - M * 2, dh)
       K.glass(db, 5, 0.9)
-      K.text(desc, db[1] + 5, db[2] + 3, 3.9, C.ink, "left", db[3] - 10)
+      -- (too long for its card: held at the top, read down slowly, held at the foot, back up; clipped to the card)
+      local over, off = st.descH - dh, 0
+      if over > 0.5 then
+        local run = over / 5
+        local t = (clock - (st.descAt or clock)) % (run * 2 + 5)
+        if t < 2.5 then off = 0
+        elseif t < 2.5 + run then off = (t - 2.5) * 5
+        elseif t < 5 + run then off = over
+        else off = over - (t - 5 - run) * 5 end
+        K.scissor(K.R(db[1], db[2] + 3, db[3], dh - 6))
+      end
+      K.text(desc, db[1] + 5, db[2] + 3 - off, 3.9, C.ink, "left", db[3] - 10)
+      if over > 0.5 then K.scissor(body) end
     end
     -- (a note: defaults back)
     if st.toast and clock - st.toastAt < 1.8 then

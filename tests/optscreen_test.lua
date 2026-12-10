@@ -18,7 +18,14 @@ local function newFont(px, size)
   local f = fontOf[px]
   if not f then
     f = { getWidth = function(_, s) return #tostring(s) * px * 0.55 end, getHeight = function() return px * 1.2 end,
-          getWrap = function(_, s) return 0, { s } end }
+          getWrap = function(_, s, wpx)
+            -- (by width, as a font wraps: the description card is as tall as its lines)
+            s = tostring(s)
+            local per = math.max(1, math.floor((wpx or 1e9) / (px * 0.55)))
+            local lines = {}
+            for i = 1, math.max(1, #s), per do lines[#lines + 1] = s:sub(i, i + per - 1) end
+            return 0, lines
+          end }
     fontOf[px] = f
   end
   return f
@@ -268,7 +275,26 @@ do
   local MP = pg()
   T.check(MP ~= P and MP.title == "WoobOS" and rowAt(MP, "on") and rowAt(MP, "options") and rowAt(MP, "version")
           and rowAt(MP, "perms"), "A: its page (" .. tostring(MP and MP.title) .. ")")
-  T.check(MP.desc and #MP.desc > 10, "its description for the card along the foot")
+  do
+    local _, onr = rowAt(MP, "on")
+    local _, ver = rowAt(MP, "version")
+    local _, opr = rowAt(MP, "options")
+    T.check(onr and onr.desc and #onr.desc > 10, "its description under its switch, for the card along the foot")
+    T.check(MP.desc == nil and ver and ver.desc == nil and opr and opr.desc == nil,
+            "not repeated under its facts: the card only for a row's own words")
+    -- (a long one: its card held to a third of the window, the rest read by scrolling inside it)
+    local keep = onr.desc
+    onr.desc = ("A mod that says a great deal about itself, line after line after line. "):rep(30)
+    moveTo(MP, rowAt(MP, "on"))
+    frame(2)
+    local W = st()
+    T.check(W.descH and W.descShown and W.descH > W.descShown + 1 and W.descShown <= W.bodyH * 0.26,
+            "a long description capped (" .. tostring(W.descShown) .. " of " .. tostring(W.descH) .. ", window "
+            .. tostring(W.bodyH) .. ")")
+    onr.desc = keep
+    frame(2)
+    T.check(W.descShown <= W.descH and W.descOf == keep, "a short one as tall as its lines")
+  end
   local _, pr = rowAt(MP, "perms")
   T.check(pr and pr.valueText and pr.valueText:find("code", 1, true), "what it may touch: " .. tostring(pr and pr.valueText))
   local oi = rowAt(MP, "options")

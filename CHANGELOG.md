@@ -5,6 +5,11 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Fixed
+- **MODS: a mod's description no longer covers its page.** It shows under the mod's switch alone, not again under
+  Options, Version, Author, Kind and Games, and its card along the foot is at most four lines tall: a longer one
+  scrolls slowly inside it, so the whole list stays in view. OPTIONS' descriptions get the same card.
+
 ## [0.34.0] - 2026-12-09
 
 ### Added

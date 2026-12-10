@@ -162,8 +162,8 @@ return function(engine, deps)
       page.rows = rows
       if not m then return rows end
       page.title = tostring(m.name or m.id)
+      -- (what it is: under its switch alone, where it's chosen; the facts below it have none, the list kept whole)
       local desc = m.description and tostring(m.description) or nil
-      page.desc = desc
       local word, tone = status(ms, m)
       -- (a word under its switch only when it says more than on or off)
       local more = tone == "accent" or tone == "red" or (m.enabled and tone ~= "green")
@@ -174,7 +174,7 @@ return function(engine, deps)
                           step = function() toggle(ms, m, ui) return false end }
       -- (its options: OPTIONS' page for it)
       if not safeMode() and call(ms.schemaFor, ms, m) and Os and Os.modPage then
-        rows[#rows + 1] = { id = "options", kind = "group", label = T("mods.row.options"), desc = desc,
+        rows[#rows + 1] = { id = "options", kind = "group", label = T("mods.row.options"),
                             activate = function()
                               local p = Os.modPage(id, ms.game)
                               if p then ui.push(p) end
@@ -218,17 +218,17 @@ return function(engine, deps)
                             end or nil }
       end
       -- (what it is)
-      rows[#rows + 1] = { id = "version", kind = "plain", label = T("mods.row.version"), desc = desc,
+      rows[#rows + 1] = { id = "version", kind = "plain", label = T("mods.row.version"),
                           value = function() return tostring(m.version or "-") end }
       local who = authorOf(m)
       if who then
-        rows[#rows + 1] = { id = "author", kind = "plain", label = T("mods.row.author"), desc = desc, value = function() return who end }
+        rows[#rows + 1] = { id = "author", kind = "plain", label = T("mods.row.author"), value = function() return who end }
       end
-      rows[#rows + 1] = { id = "kind", kind = "plain", label = T("mods.row.kind"), desc = desc,
+      rows[#rows + 1] = { id = "kind", kind = "plain", label = T("mods.row.kind"),
                           value = function() return sectionWord(kindOf(m)) end }
       local games = MT and call(MT.label, m)
       if games then
-        rows[#rows + 1] = { id = "games", kind = "plain", label = T("mods.row.games"), desc = desc, value = function() return games end }
+        rows[#rows + 1] = { id = "games", kind = "plain", label = T("mods.row.games"), value = function() return games end }
       end
       -- (what it may touch)
       local perms = {}
@@ -237,7 +237,7 @@ return function(engine, deps)
         perms[#perms + 1] = k and T(k) or sentence(tostring(p):gsub("_", " "))
       end
       rows[#rows + 1] = { id = "perms", kind = "plain", label = T("mods.row.perms"),
-                          desc = #perms > 0 and T("mods.desc.perms") or desc,
+                          desc = #perms > 0 and T("mods.desc.perms") or nil,
                           value = function()
                             if #perms == 0 then return T("mods.perm.none") end
                             return (table.concat(perms, ", "):gsub("^%l", string.upper))

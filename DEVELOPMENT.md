@@ -1888,7 +1888,11 @@ profile) and hands the OPTIONS window (`src/apps/options.lua`, model `kind = "mo
 list by `category` (`SECTIONS`; `SAME` folds "Tools" into TOOL) with `row.section`, `row.badge`, `row.sub` (where it
 stands: `isStaged`, `runsHere`, `state`, `error`) and `row.open` (its page); a mod's page (`on`, `options` ->
 `Os.modPage`, `try` -> `toggleGen2Force` (its own confirm's `onYes` taken and asked in our words), `order` ->
-`moveOrder` / `loadOrderList`, the facts, `perms`, the error). Turning one on or off is `loader:resolveToggle` (else
+`moveOrder` / `loadOrderList`, the facts, `perms`, the error). The mod's `description` is the `on` row's alone (the
+facts carry none; there's no page-wide fallback: the window's card is a row's own `desc` or nothing). The card along
+the foot (both screens) is measured by the font's `getWrap` and line height, held to four lines / a quarter of the
+window, and scrolls a longer text inside a scissor (held 2.5 s at each end, 5 units a second; `st.descAt`); tests read
+`st.descShown` / `st.descH` / `st.bodyH`. Turning one on or off is `loader:resolveToggle` (else
 `ManagerState.resolveToggle`), its missing / conflicts / badVersion an OK sheet, alsoEnable / alsoDisable a Cancel /
 OK sheet, experimental asked first, then `commitToggle` (the loader persists it in the engine's options file: tests
 stub `loader._saveState`). Restart: `restartGame`; undo: `discardChanges`. The window's `ui`: `push`, `ok`, `confirm`
