@@ -5,6 +5,8 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-10
+
 ### Added
 - **The Casino's Prize Center.** The prizes have a counter of their own, like an arcade's prize corner: a
   clerk behind the counter, every prize in a cubby on the wall with its ticket price on a tag, and the one you
