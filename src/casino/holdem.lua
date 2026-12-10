@@ -21,7 +21,7 @@
 -- is believed. A broke one makes way for a new one; so does one past five buy-ins.
 --
 --   Hd = holdem(Cs, deps)
---   Hd.TABLES { { sb, bb, buy } x3 } ; Hd.STYLES ; Hd.PEOPLE { { name key, style } ... }
+--   Hd.TABLES { { sb, bb, buy } x4 } (5 / 10, 50 / 100, 250 / 500, 1,000 / 2,000) ; Hd.STYLES ; Hd.PEOPLE { { name key, style } ... }
 --   Hd.seated() -> { table, stack, bought } (the save's) | nil
 --   Hd.sit(s, i) -> true | false, "money" | "seated" | "table"   (the buy-in taken)
 --   Hd.rebuy(s) -> true | false, "money" | "stack" | "hand" | "seat"   (another buy-in, busted, between hands)
@@ -71,7 +71,7 @@ do
 end
 
 local TABLES = {
-  { sb = 50, bb = 100, buy = 5000 }, { sb = 250, bb = 500, buy = 25000 }, { sb = 1000, bb = 2000, buy = 100000 },
+  { sb = 5, bb = 10, buy = 1000 }, { sb = 50, bb = 100, buy = 5000 }, { sb = 250, bb = 500, buy = 25000 }, { sb = 1000, bb = 2000, buy = 100000 },
 }
 local SEATS = 4
 local RAKE, RAKE_CAP = 0.05, 3    -- of a pot that saw a flop; big blinds at most
@@ -336,6 +336,8 @@ return function(Cs, deps)
   -- the save's seat against the one in memory: a new visit, or a save loaded under us, sets the table again
   local function sync()
     local d = Cs.data().holdem
+    -- (a seat kept before the ₽5 / ₽10 table came first, 2026-12-10: its table one along. `v` 2 marks the new order)
+    if type(d) == "table" and d.v ~= 2 and type(d.table) == "number" then d.table, d.v = d.table + 1, 2 end
     if type(d) ~= "table" or not TABLES[d.table] or type(d.stack) ~= "number" then
       if mem.seated then
         mem.seated = false
@@ -354,7 +356,7 @@ return function(Cs, deps)
     local t = TABLES[i]
     if not t then return false, "table" end
     if not Cs.take(s, t.buy) then return false, "money" end
-    Cs.data().holdem = { table = i, stack = t.buy, bought = t.buy }
+    Cs.data().holdem = { table = i, stack = t.buy, bought = t.buy, v = 2 }
     Cs.keep()
     sync()
     return true

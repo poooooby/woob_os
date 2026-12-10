@@ -10,9 +10,13 @@
 -- lit sign whose bulbs race while the game's `live()` says a round is on, the balance and the Rocket Tickets)
 -- and the body under it handed to its draw. Rocket Slots has
 -- a head of its own (`ownHead`): it gets the whole body and only the way back is drawn over its corner. A B
--- the game doesn't use goes back to the lobby; the lobby's B closes the app.
---   buttons  the lobby: the pad a game, A play, START the prize corner, B close
---   touch    a game's tile; the tickets for the prize corner; the round arrow for the way back
+-- the game doesn't use goes back to the lobby; the lobby's B closes the app. The Prize Center
+-- (src/apps/casino_prizes.lua, env.casinoGames.prizes) is hosted the same way but isn't a door: START, the tickets,
+-- its button by the ticker (the pad's place after the doors) and a game's own way to it (ctx.casinoOpen("prizes"):
+-- Rocket Slots' button) open it, and its B goes back to where it was opened from.
+--   buttons  the lobby: the pad a game (down from the last row: the Prize Center), A play, START the Prize Center,
+--            B close
+--   touch    a game's tile; the tickets or the Prize Center's button; the round arrow for the way back
 --
 --   window(ctx, env) -> win (src/apps.lua)   env.casino (Cs), env.casinoGames, env.casinoKit, env.pmd
 -- Hit args 9000..9199 are the host's: a game's own stay under 9000.
@@ -49,38 +53,57 @@ return function(ctx, env)
   for _, id in ipairs(Cs.GAMES) do
     if makers[id] and (id == "slots" or Cs[id]) then games[#games + 1] = id end
   end
-  local st = { cursor = 1, sub = nil, id = nil, cols = 3, openedAt = -10, bal = nil, lastT = nil, toast = nil }
+  local st = { cursor = 1, sub = nil, id = nil, back = nil, cols = 3, openedAt = -10, bal = nil, lastT = nil, toast = nil,
+               prizeShown = false }
   W.state = st
   local nameKey, tagKey = {}, {}
   for _, id in ipairs(games) do nameKey[id], tagKey[id] = "casino.game." .. id, "casino.tag." .. id end
+  nameKey.prizes = "casino.game.prizes"
   local numText = K.textCache(function(n) return tostring(n) end)
   local lobby = env.casinoLobby(env, Ck, Cs, st, games, nameKey, tagKey)
 
+  local open
   local function leave()
-    local sub = st.sub
-    st.sub, st.id, W.pointer = nil, nil, nil
+    local sub, back = st.sub, st.back
+    st.sub, st.id, st.back, W.pointer = nil, nil, nil, nil
     if sub and sub.close then pcall(sub.close) end
+    -- (the Prize Center opened from a game: back to that game)
+    if back and makers[back] then return open(back) end
     lobby.refresh()
     st.openedAt = env.now and env.now() or 0
     se("SE_SELECT")
   end
-  local function open(id, tab)
+  -- (back: the game to go back to when this one is left, the Prize Center's; the one open now is closed first)
+  function open(id, back)
     local make = makers[id]
     if not make then return end
-    ctx.casinoTab = tab
+    local was = st.sub
+    if was then
+      st.sub, st.id, W.pointer = nil, nil, nil
+      if was.close then pcall(was.close) end
+    end
     local ok, sub = pcall(make, ctx, env)
-    ctx.casinoTab = nil
     if not ok or type(sub) ~= "table" then
       if env.log then pcall(env.log, "casino: %s didn't open (%s)", id, tostring(sub)) end
       se("SE_FAILURE")
+      if was then lobby.refresh() end
       return
     end
-    st.sub, st.id = sub, id
+    st.sub, st.id, st.back = sub, id, back
     st.openedAt = env.now and env.now() or 0
     if sub.pointer then W.pointer = function(phase, x, y, pid) return st.sub and st.sub.pointer and st.sub.pointer(phase, x, y, pid) end end
     se("SE_SELECT")
   end
   W.open, W.leave = open, leave
+  -- (a game's way to another of the Casino's screens: Rocket Slots' Prize Center button; back to it after)
+  local function prizes()
+    local sub = st.sub
+    if sub and (st.id == "prizes" or (sub.live and sub.live())) then return end
+    open("prizes", st.id)
+  end
+  ctx.casinoOpen = function(id)
+    if id == "prizes" then prizes() else open(id) end
+  end
 
   function W.input(input, nav)
     local sub = st.sub
@@ -92,28 +115,35 @@ return function(ctx, env)
     if input:wasPressed("b") then return false end
     local n, cols = #games, max(1, st.cols)
     local c = st.cursor
-    if nav.left then c = c - 1
+    -- (the Prize Center's button: the place after the doors, down from the last row)
+    if c > n then
+      if nav.up then c = n end
+    elseif nav.left then c = c - 1
     elseif nav.right then c = c + 1
     elseif nav.up then c = c - cols
-    elseif nav.down then c = c + cols end
-    if c ~= st.cursor and c >= 1 and c <= n then
+    elseif nav.down then
+      c = c + cols
+      if c > n then c = (st.prizeShown and floor((st.cursor - 1) / cols) == floor((n - 1) / cols)) and n + 1 or st.cursor end
+    end
+    if c ~= st.cursor and c >= 1 and (c <= n or (c == n + 1 and st.prizeShown and nav.down)) then
       st.cursor = c
       lobby.moved()
       se("SE_SELECT")
     end
-    if input:wasPressed("a") then open(games[st.cursor])
-    elseif input:wasPressed("start") then open("slots", "prizes") end
+    if input:wasPressed("a") then
+      if st.cursor > n then prizes() else open(games[st.cursor]) end
+    elseif input:wasPressed("start") then prizes() end
     return true
   end
 
   function W.tap(arg, x, y)
     if arg == BACK then return leave() end
+    if arg == PRIZES then return prizes() end
     local sub = st.sub
     if sub then
       if sub.tap then return sub.tap(arg, x, y) end
       return
     end
-    if arg == PRIZES then return open("slots", "prizes") end
     if type(arg) == "number" and arg > GAME and arg <= GAME + #games then
       st.cursor = arg - GAME
       open(games[st.cursor])
@@ -189,7 +219,7 @@ return function(ctx, env)
     Ck.well(tb, 2.4)
     ticket(tb[1] + 2.4, tb[2] + 2.4, 3.2)
     K.text(tt, tb[1] + 9, tb[2] + 1.5, 4.6, C.gold)
-    if not st.sub then K.addHit(tb, "win", PRIZES) end
+    if st.id ~= "prizes" and not (st.sub and st.sub.live and st.sub.live()) then K.addHit(tb, "win", PRIZES) end
     local money = Cs.money(session())
     st.bal = Ck.roll(st.bal, money, dt)
     local shown = floor(st.bal + 0.5)
@@ -241,6 +271,6 @@ return function(ctx, env)
 
   -- (opened at a game: a notification's tap, a test)
   local resume = ctx.resume and ctx.resume.state
-  if type(resume) == "table" and resume.game and makers[resume.game] then open(resume.game, resume.tab) end
+  if type(resume) == "table" and resume.game and makers[resume.game] then open(resume.game) end
   return W
 end

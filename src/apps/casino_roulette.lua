@@ -21,7 +21,7 @@
 --            while the ball runs skips it
 --
 --   window(ctx, env) -> win (the Casino hosts it: src/apps/casino.lua)
--- Hit args: 100 + an item (1..49 the model's spots, 50..54 the chips, 55 Undo, 56 Clear, 57 Spin), 190 skip,
+-- Hit args: 100 + an item (1..49 the model's spots, 50..56 the chips, 57 Undo, 58 Clear, 59 Spin), 190 skip,
 -- 191 the result put away (W.HIT).
 
 local floor, max, min, sin, cos, abs, pi = math.floor, math.max, math.min, math.sin, math.cos, math.abs, math.pi
@@ -51,7 +51,7 @@ local PAD = 1.9                      -- the felt's rim
 local MIN_LABEL = 2.9                -- a long word on the table: shrunk to this (units, as drawn), then cut
 local FLASH = 0.45                   -- the winning spots' flash as the ball lands
 -- the things the pad goes over: the model's spots, then the chips, then the buttons
-local NSPOTS, CHIP0, UNDO, CLEAR, SPIN, NITEMS = 49, 49, 55, 56, 57, 57
+local NSPOTS, CHIP0, UNDO, CLEAR, SPIN, NITEMS = 49, 49, 57, 58, 59, 59   -- (the chips: CHIP0 + 1..7)
 local HIT, SKIP, DISMISS = 100, 190, 191
 local HISTORY = 12
 
@@ -105,7 +105,7 @@ return function(ctx, env)
   end
 
   local st = {
-    bets = {}, total = 0, chip = 1, cursor = Ro.RED_SPOT, phase = "bet", landAt = 0, n = nil, idx = nil,
+    bets = {}, total = 0, chip = 3, cursor = Ro.RED_SPOT, phase = "bet", landAt = 0, n = nil, idx = nil,
     shown = nil, lit = nil, resultAt = -100, wordKey = "roulette.none", tone = "lose", paid = 0, ticketText = nil,
     stale = false, undoSpot = {}, undoVal = {}, undoN = 0, putT = {}, toast = { text = "", bad = false, t = -100 },
     toastOn = false, wheelA = 0, lastJ = nil, tickAt = 0, geo = false, small = false,

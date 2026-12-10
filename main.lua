@@ -324,7 +324,7 @@ return function(mod)
   end
   -- a Pokémon's menu icon, `size` units square: frame 0 / 1, tinted r, g, b, a (white by default; the
   -- Pokédex's unseen are dark) (kept per species: the engine's lookup makes garbage every call; a species
-  -- without one is remembered too)
+  -- without one is remembered too, and answered false: a caller may draw its picture instead)
   local iconFor = {}
   local function monIcon(species, x, y, size, frame, r, g, b, a)
     local e = iconFor[species]
@@ -335,11 +335,12 @@ return function(mod)
       e = ok and type(got) == "table" and got.image and got.quads and got or false
       iconFor[species] = e
     end
-    if not e then return end
+    if not e then return false end
     local q = e.quads[frame or 0] or e.quads[0]
     local G = Kit.graphics()
     G.setColor(r or 1, g or 1, b or 1, a or 1)
     G.draw(e.image, q, Kit.X(x), Kit.Y(y), 0, size * Kit.sc / e.w, size * Kit.sc / e.h)
+    return true
   end
   -- a Pokémon's own menu icon (eggs, forms), `size` units square, frame 0 / 1, alpha a (kept per
   -- Pokémon: the engine's lookup builds names)
@@ -588,7 +589,7 @@ return function(mod)
       log = function(...) mod.log:warn(...) end,
     })
     env.casinoGames = { slots = slotsWindow }
-    for _, id in ipairs({ "roulette", "blackjack", "holdem", "race", "fight" }) do
+    for _, id in ipairs({ "roulette", "blackjack", "holdem", "race", "fight", "prizes" }) do
       env.casinoGames[id] = loadSibling(mod, "src/apps/casino_" .. id .. ".lua")
     end
     env.casinoWindow = env.casino and env.casinoKit and env.casinoLobby and loadSibling(mod, "src/apps/casino.lua") or nil

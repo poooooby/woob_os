@@ -99,7 +99,7 @@ return function(ctx, env)
   end
 
   local st = {
-    phase = "card", card = nil, lane = 1, kind = 1, stake = 4, focus = "list", cardAt = 0, readyAt = nil, raceName = "",
+    phase = "card", card = nil, lane = 1, kind = 1, stake = 7, focus = "list", cardAt = 0, readyAt = nil, raceName = "",
     race = nil, t0 = 0, endShow = 0, lines = {}, line = 0, lineAt = -10, belled = false, cheered = false, ticks = 0,
     hoofAt = 0, loudAt = -10, finAt = nil, pays = 0, tickets = 0, burst = false, margins = {}, timeText = "", toast = nil,
   }

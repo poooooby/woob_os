@@ -14,7 +14,7 @@
 -- the round is paid.
 --
 --   Bj = blackjack(Cs, deps)   (Cs.blackjack)
---   Bj.STAKES   { 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000 } ; Bj.MIN, Bj.MAX (any whole stake
+--   Bj.STAKES   { 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000 } ; Bj.MIN, Bj.MAX (any whole stake
 --               between them is taken) ; Bj.DECKS 6
 --   Bj.value(card) -> 2..11 (an Ace 11) ; Bj.total(cards, n) -> total, soft   (the first n cards, all without
 --               n; soft: an Ace counted 11)
@@ -44,8 +44,8 @@
 
 local floor = math.floor
 
-local STAKES = { 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000 }
-local MIN, MAX, DECKS = 100, 50000, 6
+local STAKES = { 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000 }
+local MIN, MAX, DECKS = 10, 50000, 6
 
 return function(Cs, deps)
   local Bj = { STAKES = STAKES, MIN = MIN, MAX = MAX, DECKS = DECKS, last = nil, stacked = nil }

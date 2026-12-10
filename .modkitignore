@@ -92,6 +92,7 @@ tests/casino/blackjack.lua
 tests/casino/holdem.lua
 tests/casino/race.lua
 tests/casino/fight.lua
+tests/casino/prizes.lua
 tools/build_pmd.py
 docs/screenshots/casino.png
 docs/screenshots/live-fights.png

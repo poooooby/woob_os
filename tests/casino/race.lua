@@ -132,7 +132,7 @@ return function(H)
   settleAll()
   s.money = 50000
   local card = Rc.card()
-  ok, why = Rc.bet(s, "win", 1, 50)
+  ok, why = Rc.bet(s, "win", 1, 5)
   T.check(not ok and why == "stake" and s.money == 50000, "a stake under the least: refused, nothing taken")
   ok, why = Rc.bet(s, "win", 1, 60000)
   T.check(not ok and why == "stake" and s.money == 50000, "a stake over the most: refused")
@@ -307,8 +307,8 @@ return function(H)
   T.check(Rc.STAKES[st.stake] == 500, "the stake stops at what the wallet holds (" .. tostring(Rc.STAKES[st.stake]) .. ")")
   s.money = 50000
   for _ = 1, 9 do H.press(W, "l") end
-  H.press(W, "r")
-  H.press(W, "r")
+  T.check(Rc.STAKES[st.stake] == 10, "L down to the smallest stake, ₽10")
+  for _ = 1, 5 do H.press(W, "r") end
   local stake = Rc.STAKES[st.stake]
   T.check(stake == 500, "the stake set to 500")
   H.go(W, "down")

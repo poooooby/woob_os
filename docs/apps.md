@@ -59,28 +59,31 @@ The lobby is the casino's floor: each game is a door with a scene of it playing 
 tag saying what's on there (roulette's last number, free spins waiting at the slots, your chips if a seat is
 kept for you at the Hold'em table, the race's number). The best win you've made at a game is marked on its
 door. A ticker along the foot runs the house's news, called by Meowth. Pick a game; the round arrow at the top
-left, or B, brings you back. Everything is played with your own money, and the head of every game shows what
-you have. A long shot that comes in (a win of ten
-times your stake or more, on a stake of ₽1,000 or more) also gives Rocket Tickets for the prize corner, which
-is in Rocket Slots (START in the lobby opens it).
+left, or B, brings you back. Everything is played with your own money, from ₽10 a bet up, and the head of
+every game shows what you have. A long shot that comes in (a win of ten times your stake or more, on a stake of
+₽1,000 or more) also gives Rocket Tickets for the Prize Center.
 
-- 🎰 **Rocket Slots:** a five-reel slot machine, with prizes for its tickets. Each line you play has a
-  numbered tag beside the reels, lit in its colour; a win runs from its tag. Four limited prizes change every
-  day: a sought-after Pokémon, a held item, a 10th Anniversary Pokémon, and a special: an event ticket (Eon,
-  Mystic, Aurora or the Old Sea Map) that sails from the harbor like the real one, or an event Pokémon as it
-  was given out (Aura Mew, Mystery Mew, Space Center Deoxys, Doel Deoxys). With WoobleDex, Ash-Greninja is
-  one of the specials, as the Sun & Moon Special Demo gave it: OT Ash, ID 131017, level 36, Battle Bond, with
-  Water Shuriken, Aerial Ace, Double Team and Night Slash. The 10th Anniversary Pokémon, the specials and the
-  tickets are on FireRed, LeafGreen, Ruby, Sapphire and Emerald, each ticket on the games whose harbor takes
-  it.
+- 🎟️ **Prize Center:** the counter where Rocket Tickets buy prizes, like an arcade's. The prizes stand in
+  cubbies on the wall behind the clerk, each with its price on a tag; the one you pick turns in the glass case
+  by the counter, with what it is and how many tickets it still needs, and the clerk hands it over with a cheer.
+  Its button is beside the lobby's ticker (or START in the lobby, or L / R at Rocket Slots, which brings you
+  back to the machine after). Four limited prizes change every day: a sought-after Pokémon, a held item, a 10th
+  Anniversary Pokémon, and a special: an event ticket (Eon, Mystic, Aurora or the Old Sea Map) that sails from
+  the harbor like the real one, or an event Pokémon as it was given out (Aura Mew, Mystery Mew, Space Center
+  Deoxys, Doel Deoxys). With WoobleDex, Ash-Greninja is one of the specials, as the Sun & Moon Special Demo
+  gave it: OT Ash, ID 131017, level 36, Battle Bond, with Water Shuriken, Aerial Ace, Double Team and Night
+  Slash. The 10th Anniversary Pokémon, the specials and the tickets are on FireRed, LeafGreen, Ruby, Sapphire
+  and Emerald, each ticket on the games whose harbor takes it.
+- 🎰 **Rocket Slots:** a five-reel slot machine that pays in money and Rocket Tickets, ₽10 to ₽1,000 a line.
+  Each line you play has a numbered tag beside the reels, lit in its colour; a win runs from its tag.
 - 🎡 **Roulette:** a wheel of 0 to 36. Put chips on as many spots as you like: a single number (35 to 1), red
   or black, odd or even, 1-18 or 19-36 (1 to 1), a dozen or a column (2 to 1). Zero beats every bet but its
   own. Your chips stay on the table for the next spin, so the same bets again is one press.
 - 🃏 **Blackjack:** against the dealer, who stands on 17. Hit, stand, double, or split a pair; a blackjack
   pays 3 to 2 and a tie gives your stake back.
 - ♠️ **Texas Hold'em:** no-limit, against three players who each play their own way: one careful, one who
-  calls a lot, one wild. Three tables: blinds of ₽50 / ₽100 (₽5,000 to sit down), ₽250 / ₽500 (₽25,000) and
-  ₽1,000 / ₽2,000 (₽100,000). Your chips wait at the table until you cash out, even if you close the game
+  calls a lot, one wild. Four tables: blinds of ₽5 / ₽10 (₽1,000 to sit down), ₽50 / ₽100 (₽5,000), ₽250 /
+  ₽500 (₽25,000) and ₽1,000 / ₽2,000 (₽100,000). Your chips wait at the table until you cash out, even if you close the game
   mid-hand (the hand is folded). The house keeps 5% of a pot that saw a flop, at most three big blinds.
 - 🐎 **Rapidash Racing:** six Rapidash and Ponyta from a stable of twelve, the race run as you watch. Bet on
   one to Win, or to Place (first or second). Front-runners get away fast and can fade, closers sit back and

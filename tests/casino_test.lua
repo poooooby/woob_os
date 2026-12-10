@@ -2,8 +2,8 @@
 -- cart imported, FireRed by default).
 --
 -- The Casino: what its tables share (the wallet, the dice, the counts, the tickets, cards), the lobby (the app
--- that was Rocket Slots: a game opened, the way back, the prize corner), and each table's own checks in
--- tests/casino/<part>.lua (roulette, blackjack, holdem, race, fight): a chunk returning function(H). `part`
+-- that was Rocket Slots: a game opened, the way back, the Prize Center's ways in), and each part's own checks in
+-- tests/casino/<part>.lua (roulette, blackjack, holdem, race, fight, prizes): a chunk returning function(H). `part`
 -- runs that one alone. CASINO_WORDS=<dir>: words still to be merged into lang/en.lua (<part>.lua there, a
 -- table of key -> English) count as English.
 --
@@ -278,16 +278,37 @@ if not ONLY then
   T.check(W.state.id == "slots", "a tap on its tile opens it")
   W.tap(9100)
   T.check(W.state.sub == nil, "a tap on the round arrow: back")
-  T.check(H.press(W, "start") and W.state.id == "slots" and W.state.sub.state.tab == "prizes", "START: the prize corner")
+  T.check(H.press(W, "start") and W.state.id == "prizes" and W.state.sub ~= nil and W.state.back == nil, "START: the Prize Center")
   H.draw(W, false, 20)
-  H.press(W, "b")
-  -- (the pad through the tiles: never off the end)
+  T.check(H.hasHit(9100), "the Prize Center: a way back on the screen")
+  T.check(H.press(W, "b") and W.state.sub == nil, "B: from the Prize Center back to the lobby")
+  -- (the pad through the tiles: never off the end; down from the last row, the Prize Center's button)
   H.draw(W, false, 2)
   local n = 0
   for _ = 1, 12 do H.go(W, "right") n = math.max(n, W.state.cursor) end
   local games = 0
   for _, id in ipairs(Cs.GAMES) do if env.casinoGames[id] and (id == "slots" or Cs[id]) then games = games + 1 end end
   T.eq(n, games, "the pad stops at the last game")
+  T.check(W.state.prizeShown and H.hasHit(9101), "the lobby: the Prize Center's button")
+  for _ = 1, 4 do H.go(W, "down") end
+  T.eq(W.state.cursor, games + 1, "down from the last row: the Prize Center's button")
+  H.go(W, "right")
+  T.eq(W.state.cursor, games + 1, "(nothing past it)")
+  H.go(W, "up")
+  T.check(W.state.cursor == games, "up from it: back to the doors")
+  H.go(W, "down")
+  T.check(H.press(W, "a") and W.state.id == "prizes", "A on it: the Prize Center")
+  H.press(W, "b")
+  W.tap(9101)
+  T.check(W.state.id == "prizes", "a tap on it: the Prize Center")
+  W.tap(9100)
+  -- (from Rocket Slots: its own button; back to it after)
+  W.tap(9001)
+  H.draw(W, false, 10)
+  T.check(H.press(W, "r") and W.state.id == "prizes" and W.state.back == "slots", "Rocket Slots' R: the Prize Center")
+  T.check(H.press(W, "b") and W.state.id == "slots" and W.state.sub ~= nil, "B there: back to Rocket Slots")
+  W.tap(9100)
+  W.state.cursor = 1
   H.draw(W, true, 20)
   T.check(W.state.cols == math.min(2, games), "upright: two across")
   for i = 1, games do
@@ -315,7 +336,7 @@ if not ONLY then
 end
 
 -- ------- each table
-for _, part in ipairs({ "roulette", "blackjack", "holdem", "race", "fight" }) do
+for _, part in ipairs({ "roulette", "blackjack", "holdem", "race", "fight", "prizes" }) do
   if not ONLY or ONLY == part then
     local chunk = loadfile("mods/woob_os/tests/casino/" .. part .. ".lua")
     if chunk then

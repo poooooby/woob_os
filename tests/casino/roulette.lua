@@ -212,7 +212,7 @@ return function(H)
   T.check(low > SPINS / 37 * 0.85 and high < SPINS / 37 * 1.15, "roulette: every pocket comes up (" .. low .. " to " .. high .. " times)")
 
   -- ------- the window
-  local HIT, CHIP, UNDO, CLEAR, SPIN, SKIP, DISMISS = 100, 149, 155, 156, 157, 190, 191
+  local HIT, CHIP, UNDO, CLEAR, SPIN, SKIP, DISMISS = 100, 149, 157, 158, 159, 190, 191
   local function spot(n) return HIT + Ro.NUMBER + n + 1 end
   local realSe = H.env.se
   s.money = 50000
@@ -225,7 +225,7 @@ return function(H)
   H.draw(W, false, 30)
   local all = true
   for id = 1, 49 do if not H.hasHit(HIT + id) then all = false end end
-  for i = 1, 5 do if not H.hasHit(CHIP + i) then all = false end end
+  for i = 1, 7 do if not H.hasHit(CHIP + i) then all = false end end
   T.check(all, "roulette: a hit for every spot and every chip")
   T.check(not H.hasHit(SPIN) and not H.hasHit(UNDO) and not H.hasHit(CLEAR), "roulette: Spin, Undo and Clear are off on an empty table")
 
@@ -250,21 +250,21 @@ return function(H)
   for _ = 1, 14 do H.go(W, "right") end
   T.eq(st.cursor, Ro.COLUMN + 2, "roulette: right to the columns' end")
   for _ = 1, 4 do H.go(W, "down") end
-  T.check(st.cursor > 49 and st.cursor <= 54, "roulette: down from the table, the chips (" .. st.cursor .. ")")
+  T.check(st.cursor > 49 and st.cursor <= 56, "roulette: down from the table, the chips (" .. st.cursor .. ")")
   local tile = st.cursor - 49
   H.press(W, "a")
   T.eq(st.chip, tile, "roulette: A on a chip's tile chooses its value")
   H.go(W, "down")
-  T.eq(st.cursor, 57, "roulette: down again, Spin")
+  T.eq(st.cursor, 59, "roulette: down again, Spin")
   H.go(W, "left")
-  T.eq(st.cursor, 56, "roulette: left of it, Clear")
+  T.eq(st.cursor, 58, "roulette: left of it, Clear")
   H.go(W, "left")
-  T.eq(st.cursor, 55, "roulette: and Undo")
+  T.eq(st.cursor, 57, "roulette: and Undo")
   H.press(W, "r")
-  T.eq(st.chip, math.min(5, tile + 1), "roulette: R the next chip up")
-  H.press(W, "l") H.press(W, "l") H.press(W, "l") H.press(W, "l") H.press(W, "l")
+  T.eq(st.chip, math.min(7, tile + 1), "roulette: R the next chip up")
+  for _ = 1, 7 do H.press(W, "l") end
   T.eq(st.chip, 1, "roulette: L down to the smallest")
-  -- (the pad reaches everything: from each thing, the four ways; all 57 found from red)
+  -- (the pad reaches everything: from each thing, the four ways; all 59 found from red)
   local reach, queue = { [Ro.RED_SPOT] = true }, { Ro.RED_SPOT }
   local qi = 1
   H.env.se = function() end
@@ -280,7 +280,7 @@ return function(H)
     qi = qi + 1
   end
   H.env.se = realSe
-  T.eq(#queue, 57, "roulette: the pad reaches every spot, chip and button")
+  T.eq(#queue, 59, "roulette: the pad reaches every spot, chip and button")
   -- and back the way it came, for every pair side by side in the number grid
   local back2 = true
   for n1 = 1, 33 do
@@ -296,16 +296,16 @@ return function(H)
   st.cursor = Ro.RED_SPOT
   T.check(sub.input(H.input({ "b" }), H.NONE) == true and st.bets[Ro.RED_SPOT] == 0 and st.total == 0, "roulette: B takes the chip back off the spot")
   T.check(sub.input(H.input({ "b" }), H.NONE) == false, "roulette: B with nothing to take back isn't used")
-  st.cursor = 57
+  st.cursor = 59
   T.check(sub.input(H.input({ "b" }), H.NONE) == false, "roulette: nor on a button")
   -- START on an empty table: refused
   H.press(W, "start")
   T.check(st.phase == "bet" and st.toastOn and s.money == 50000, "roulette: START on an empty table says so")
 
   -- a whole round by buttons: 500 on 17 and 100 on black, 17 comes up
-  st.cursor, st.chip = Ro.NUMBER + 17 + 1, 2
+  st.cursor, st.chip = Ro.NUMBER + 17 + 1, 4
   H.press(W, "a")
-  st.cursor, st.chip = Ro.BLACK, 1
+  st.cursor, st.chip = Ro.BLACK, 3
   H.press(W, "a")
   H.rng({ 18 })
   H.press(W, "start")
@@ -340,8 +340,8 @@ return function(H)
 
   -- by taps alone: a chip's value, chips on spots, Undo, Clear, Spin, a tap to skip
   H.draw(W, false, 2)
-  W.tap(CHIP + 3)
-  T.eq(st.chip, 3, "roulette: a tap on a chip's tile chooses it")
+  W.tap(CHIP + 5)
+  T.eq(st.chip, 5, "roulette: a tap on a chip's tile chooses it")
   W.tap(spot(7)) W.tap(spot(7)) W.tap(HIT + Ro.DOZEN + 1)
   T.check(st.bets[Ro.NUMBER + 7 + 1] == 2000 and st.bets[Ro.DOZEN + 1] == 1000 and st.total == 3000 and st.cursor == Ro.DOZEN + 1,
     "roulette: a tap on a spot puts a chip on it")
@@ -351,7 +351,7 @@ return function(H)
   T.check(st.bets[Ro.NUMBER + 7 + 1] == 1000 and st.total == 1000, "roulette: and the one before")
   W.tap(CLEAR)
   T.check(st.total == 0 and st.undoN == 0, "roulette: Clear takes them all")
-  W.tap(CHIP + 2) W.tap(HIT + Ro.RED_SPOT) W.tap(HIT + Ro.ODD)
+  W.tap(CHIP + 4) W.tap(HIT + Ro.RED_SPOT) W.tap(HIT + Ro.ODD)
   before = s.money
   H.rng({ 4 })   -- (3: red, odd)
   W.tap(SPIN)
@@ -369,7 +369,7 @@ return function(H)
 
   -- the limits, as the window keeps them
   s.money = 300000
-  W.tap(CHIP + 5)
+  W.tap(CHIP + 7)
   for _ = 1, 6 do W.tap(spot(20)) end
   T.check(st.bets[Ro.NUMBER + 20 + 1] == 50000 and st.toastOn, "roulette: the window stops a spot at 50,000")
   for _, id in ipairs({ Ro.RED_SPOT, Ro.BLACK, Ro.ODD }) do
@@ -380,7 +380,7 @@ return function(H)
   T.check(st.total == 200000 and st.bets[Ro.EVEN] == 0, "roulette: and no more")
   W.tap(CLEAR)
   s.money = 250
-  W.tap(CHIP + 1)
+  W.tap(CHIP + 3)
   W.tap(spot(1)) W.tap(spot(1)) W.tap(spot(1))
   T.check(st.total == 200 and st.bets[Ro.NUMBER + 1 + 1] == 200, "roulette: never more chips than the wallet holds")
 
@@ -396,7 +396,7 @@ return function(H)
 
   -- closing mid-spin: the round is settled (a win paid, a loss kept)
   s.money = 50000
-  W.tap(CHIP + 3) W.tap(spot(30))
+  W.tap(CHIP + 5) W.tap(spot(30))
   H.rng({ 31 })
   W.tap(SPIN)
   H.draw(W, false, 30)
@@ -407,7 +407,7 @@ return function(H)
   W, sub = H.open("roulette")
   st = sub.state
   H.draw(W, false, 5)
-  W.tap(CHIP + 3) W.tap(spot(30))
+  W.tap(CHIP + 5) W.tap(spot(30))
   H.rng({ 2 })
   H.press(W, "start")
   H.draw(W, false, 30)
@@ -426,19 +426,19 @@ return function(H)
     local rects, inside, big = {}, true, true
     for i = 1, #K.hits do
       local h = K.hits[i]
-      if h.kind == "win" and h.arg > HIT and h.arg <= HIT + 57 then
+      if h.kind == "win" and h.arg > HIT and h.arg <= HIT + 59 then
         rects[h.arg - HIT] = h
         if h[1] < K.X(0) - 0.5 or h[2] < K.Y(0) - 0.5 or h[1] + h[3] > K.X(bw) + 0.5 or h[2] + h[4] > K.Y(bh) + 0.5 then inside = false end
         if h[3] < 7.5 * K.sc or h[4] < 9 * K.sc then big = false end
       end
     end
     local found = 0
-    for id = 1, 54 do if rects[id] then found = found + 1 end end
-    T.check(found == 54 and inside, "roulette (" .. name .. "): every spot and chip on the screen, inside the body")
+    for id = 1, 56 do if rects[id] then found = found + 1 end end
+    T.check(found == 56 and inside, "roulette (" .. name .. "): every spot and chip on the screen, inside the body")
     T.check(big, "roulette (" .. name .. "): each big enough for a finger")
     local apart = true
-    for a = 1, 54 do
-      for b = a + 1, 54 do
+    for a = 1, 56 do
+      for b = a + 1, 56 do
         local p, q = rects[a], rects[b]
         if p and q and p[1] < q[1] + q[3] - 0.5 and q[1] < p[1] + p[3] - 0.5 and p[2] < q[2] + q[4] - 0.5 and q[2] < p[2] + p[4] - 0.5 then
           apart = false
@@ -447,7 +447,7 @@ return function(H)
     end
     T.check(apart, "roulette (" .. name .. "): no two of them over each other")
     -- a round in this body, by taps: chips, the spin drawn all the way, the result, the next bet
-    W.tap(CHIP + 2) W.tap(spot(11)) W.tap(HIT + Ro.BLACK) W.tap(HIT + Ro.COLUMN + 2)
+    W.tap(CHIP + 4) W.tap(spot(11)) W.tap(HIT + Ro.BLACK) W.tap(HIT + Ro.COLUMN + 2)
     H.drawIn(W, bw, bh, 20)
     H.rng({ 12 })
     W.tap(SPIN)
@@ -495,8 +495,8 @@ return function(H)
     local bw, bh, name = size[1], size[2], size[3]
     local function frame() H.drawIn(W, bw, bh) end
     H.drawIn(W, bw, bh, 10)
-    W.tap(CHIP + 3) W.tap(spot(17)) W.tap(spot(0)) W.tap(HIT + Ro.RED_SPOT) W.tap(HIT + Ro.DOZEN + 2) W.tap(HIT + Ro.COLUMN + 1)
-    W.tap(CHIP + 5) W.tap(HIT + Ro.BLACK) W.tap(spot(36))
+    W.tap(CHIP + 5) W.tap(spot(17)) W.tap(spot(0)) W.tap(HIT + Ro.RED_SPOT) W.tap(HIT + Ro.DOZEN + 2) W.tap(HIT + Ro.COLUMN + 1)
+    W.tap(CHIP + 7) W.tap(HIT + Ro.BLACK) W.tap(spot(36))
     -- (a first round warms everything: the fonts, the traces)
     H.rng({ 18 })
     W.tap(SPIN)

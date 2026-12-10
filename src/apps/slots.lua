@@ -1,6 +1,6 @@
 -- Rocket Slots: Team Rocket's video slot, played with money (the model is src/slots.lua, env.slots).
 -- Five reels, 1 / 5 / 10 / 20 lines, Ditto wild, Bonus for free spins; the rarer wins pay Rocket
--- Tickets too, and the Prizes tab trades the tickets for TMs, rare items and Pokémon (onto the pad).
+-- Tickets too, which the Casino's Prize Center (src/apps/casino_prizes.lua) trades for TMs, rare items and Pokémon.
 --
 -- The show: a casino under glass. A dark stage with soft lights drifting over it (gold, violet,
 -- magenta; gold and pink while free spins run), every panel a pane of frosted glass over them: the
@@ -9,12 +9,11 @@
 -- the side, the round SPIN button in a glass ring and a BALANCE / WIN / BET bar of readouts that roll. Two Bonus down hold the remaining reels
 -- back (gold light, the notes climb). A small win shows above the reels and its line glows; BIG, MEGA
 -- and JACKPOT take the whole window (rays, a shower of coins, the payout counting up), the winning
--- lines then shown one after another. Free spins run by themselves; so does Auto. The prize shop:
--- prizes by rarity (a shimmer on the best), the chosen one on a glow with a bar towards it.
---   buttons  Slots: A spin (A again stops the next reel), < > the bet, ^ v the lines, SELECT Auto,
---            START the pay table; Prizes: Up / Down the prize, A redeem; L / R Slots | Prizes, B close
---   touch    SPIN (a reel, to stop it), the bet's arrows, LINES, AUTO, the ladder for the pay table;
---            a prize, Redeem
+-- lines then shown one after another. Free spins run by themselves; so does Auto.
+--   buttons  A spin (A again stops the next reel), < > the bet, ^ v the lines, SELECT Auto, START the pay
+--            table, L / R the Prize Center (inside the Casino: ctx.casinoOpen), B close
+--   touch    SPIN (a reel, to stop it), the bet's arrows, LINES, AUTO, the ladder for the pay table; the
+--            Prize Center's button in the head
 --
 --   window(ctx, env) -> win (src/apps.lua)
 --
@@ -45,9 +44,8 @@ local LINE_SHOW = 1.1                -- seconds on each winning line
 local INTRO, OUTRO = 2.2, 2.6        -- the free spins' cards
 local PARTICLES = 90
 -- hit args
-local SEG_SLOTS, SEG_PRIZES, BET_DOWN, BET_UP, SPIN, PAYTABLE, REDEEM, LINES_BTN, AUTO_BTN = 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009
+local PRIZE_CENTER, BET_DOWN, BET_UP, SPIN, PAYTABLE, LINES_BTN, AUTO_BTN = 2002, 2003, 2004, 2005, 2006, 2008, 2009
 local REEL = 2100   -- + r
-local PRIZE = 3000  -- + i
 
 local C = {
   bg = { 14, 9, 30 }, card = { 38, 28, 72 }, cardHi = { 68, 52, 116 }, line = { 255, 255, 255, 0.07 },
@@ -84,13 +82,6 @@ local glowMesh  -- (one soft light, kept)
 local LIGHTS = { { 252, 186, 60 }, { 124, 72, 255 }, { 236, 44, 120 }, { 255, 110, 200 } }
 local LIGHTS_HOT = { { 255, 214, 90 }, { 255, 160, 40 }, { 255, 70, 160 }, { 255, 200, 110 } }
 local LIGHT_A, LIGHT_A_HOT = { 0.24, 0.34, 0.24, 0.14 }, { 0.36, 0.3, 0.32, 0.24 }
--- the prizes' rarity, by what they cost: its colour
-local RARITY = {
-  { upto = 25, key = "slots.rarity1", c = { 120, 170, 210 } },
-  { upto = 90, key = "slots.rarity2", c = { 70, 150, 255 } },
-  { upto = 150, key = "slots.rarity3", c = { 170, 90, 255 } },
-  { upto = 99999, key = "slots.rarity4", c = { 252, 196, 40 } },
-}
 local CONFETTI = { C.gold, C.red, C.blue, C.pink, C.cyan, C.green, C.purple, C.white }
 -- the win's size: × the bet it starts at, its banner, how long the payout counts, how many coins
 local TIERS = {
@@ -102,16 +93,16 @@ local TIERS = {
 }
 
 local HINTS = {
-  slots = { { "A", "hint.spin" }, { "+", "hint.betLines" }, { "SELECT", "hint.auto" }, { "START", "hint.payTable" }, { "L R", "hint.tab" } },
+  slots = { { "A", "hint.spin" }, { "+", "hint.betLines" }, { "SELECT", "hint.auto" }, { "START", "hint.payTable" }, { "L R", "hint.prizes" } },
   spinning = { { "A", "hint.stop" }, { "SELECT", "hint.auto" } },
-  prizes = { { "A", "hint.redeem" }, { "L R", "hint.tab" }, { "B", "hint.close" } },
   table = { { "B", "hint.back" } },
 }
 local NO_T = setmetatable({ list = function(l) return l end, f = string.format }, { __call = function(_, k) return k end })
 
 return function(ctx, env)
   local K, Sl, T = env.K, env.slots, env.T or NO_T
-  -- (ownHead: inside the Casino it draws its own stage and head; ctx.casinoTab "prizes": opened at the prize corner)
+  -- (ownHead: inside the Casino it draws its own stage and head; ctx.casinoOpen(id): the Casino opens another of its
+  -- screens -- "prizes", the Prize Center)
   local W = { title = "Slots", pad = true, ownHead = true }
   local function session() return ctx.session or (env.session and env.session()) end
   local function se(name) if env.se then pcall(env.se, name) end end
@@ -121,18 +112,17 @@ return function(ctx, env)
   end
 
   local st = {
-    tab = ctx.casinoTab == "prizes" and "prizes" or "slots", bet = 1, lines = 2, spinning = false, t0 = 0, stopAt = { 0, 0, 0, 0, 0 }, stopped = { true, true, true, true, true },
+    tab = "slots", bet = 3, lines = 2, spinning = false, t0 = 0, stopAt = { 0, 0, 0, 0, 0 }, stopped = { true, true, true, true, true },
     landT = { -10, -10, -10, -10, -10 }, pos = { 1, 1, 1, 1, 1 }, final = { 1, 1, 1, 1, 1 }, teaseFrom = nil, win = nil, table = false,
-    cursor = 1, top = 0, visible = 6, toast = nil, pressT = -10, shownTickets = nil, ticketPop = -10,
-    noteAt = 0, note = 0, redeemT = -10, redeemId = nil, auto = false, nextAt = nil, intro = nil, outro = nil,
+    toast = nil, pressT = -10, shownTickets = nil, ticketPop = -10,
+    noteAt = 0, note = 0, auto = false, nextAt = nil, intro = nil, outro = nil,
     bx = 0, by = 0, bw = 240,
   }
   W.state = st
-  -- the glass's motion (numbers only): the free spins' light eased in, the LINES chip, the tabs'
-  -- thumb and the prize highlight gliding, when the tab, the prize and the pay table last changed
+  -- the glass's motion (numbers only): the free spins' light eased in, the LINES chip, when the pay table last
+  -- changed
   local mv = {
-    lastT = nil, dt = 0, hot = 0, lines = nil, tab = 1, cur = nil, tabName = nil, tabAt = -10,
-    cursor = nil, curAt = -10, table = false, tableAt = -10,
+    lastT = nil, dt = 0, hot = 0, lines = nil, table = false, tableAt = -10,
     -- (the readouts' numbers rolling to their values, whether the lines' tags have room)
     bal = nil, betN = nil, tags = false,
   }
@@ -409,69 +399,24 @@ return function(ctx, env)
   -- ------- the prizes
 
   local function prizes() return Sl.prizes() end
-  -- (the limited prizes: made again when the day turns, looked at once a second, never per frame; the
-  -- time to the next change, its words made when the minute changes)
+  -- (the limited prizes: made again when the day turns, looked at once a second, never per frame: the head counts
+  -- what the tickets reach)
   local function limitTick(force)
     if not Sl.refresh then return end
     local t = now()
     if not force and t < (st.limitAt or 0) then return end
     st.limitAt = t + 1
-    local left = Sl.refresh(session(), os.time())
-    if not left then return end
-    local hrs, mins = floor(left / 3600), floor(left % 3600 / 60)
-    local key = hrs * 60 + mins
-    if key ~= st.limitKey then
-      st.limitKey = key
-      st.limitText = T.f("slots.limitedIn", hrs > 0 and T.f("slots.hm", hrs, mins) or T.f("slots.m", max(1, mins)))
-    end
+    Sl.refresh(session(), os.time())
   end
-  local function rarityOf(p)
-    for _, r in ipairs(RARITY) do if p.cost <= r.upto then return r end end
-    return RARITY[#RARITY]
+  -- (the Casino's Prize Center, when there's one to go to)
+  local function prizeCenter()
+    if st.spinning or not ctx.casinoOpen then return false end
+    ctx.casinoOpen("prizes")
+    return true
   end
-  -- (keeps the chosen row in view, unless the list was scrolled by hand since the last press: a drag
-  -- or the wheel would otherwise be pulled straight back to it on the next frame)
-  local function clampList(follow)
-    if follow then st.free = false end
-    local n = #prizes()
-    st.cursor = max(1, min(st.cursor, n))
-    if not st.free then
-      if st.cursor > st.top + st.visible then st.top = st.cursor - st.visible end
-      if st.cursor <= st.top then st.top = st.cursor - 1 end
-    end
-    st.top = max(0, min(st.top, max(0, n - st.visible)))
-  end
-  local detailAt = { x = 0, y = 0 }
-  local function redeem()
-    local p = prizes()[st.cursor]
-    if not p then return end
-    local ok, where = Sl.redeem(session(), st.cursor)
-    if not ok then return toast(T("reason.slots." .. tostring(where)), true) end
-    if env.pad and env.pad.transfer then
-      if p.kind == "mon" then pcall(env.pad.transfer, p.id, "in", "ball") else pcall(env.pad.transfer, p.id, "in") end
-    end
-    local t = now()
-    st.redeemT, st.redeemId = t, st.cursor
-    -- (confetti from the prize)
-    for i = 1, 60 do
-      local a = (i / 60) * pi * 2 + sin(i * 3.3) * 0.3
-      local v = 30 + (i * 29 % 45)
-      emit(CONF, detailAt.x, detailAt.y, cos(a) * v, sin(a) * v - 25, 1.8, CONFETTI[i % #CONFETTI + 1])
-    end
-    local key = where == "party" and "slots.toParty" or (where == "pc" and "slots.toPc" or "slots.toBag")
-    toast(T.f(key, p.name), false, "SE_VEND")
-    seLater("SE_SHINY", 0.35)
-  end
-
   local function setAuto(on)
     st.auto = on
     st.nextAt = on and not st.spinning and now() + 0.3 or st.nextAt
-    se("SE_SELECT")
-  end
-
-  local function setTab(tab)
-    if st.tab == tab or st.spinning then return end
-    st.tab, st.table = tab, false
     se("SE_SELECT")
   end
 
@@ -523,10 +468,10 @@ return function(ctx, env)
       return false
     end
     if pressed("l") or pressed("r") then
-      setTab(st.tab == "slots" and "prizes" or "slots")
+      prizeCenter()
       return true
     end
-    if st.tab == "slots" then
+    do
       if pressed("a") then spin()
       elseif pressed("select") then setAuto(not st.auto)
       elseif nav.left then setBet(st.bet - 1)
@@ -536,17 +481,6 @@ return function(ctx, env)
       elseif pressed("start") and not st.spinning then
         st.table = true
         se("SE_SELECT")
-      end
-    else
-      local d = nav.up and -1 or (nav.down and 1 or 0)
-      if d ~= 0 then
-        local c = max(1, min(#prizes(), st.cursor + d))
-        if c ~= st.cursor then
-          st.cursor = c
-          clampList(true)
-          se("SE_SELECT")
-        end
-      elseif pressed("a") then redeem()
       end
     end
     return true
@@ -558,8 +492,7 @@ return function(ctx, env)
       st.table = false
       return
     end
-    if arg == SEG_SLOTS then return setTab("slots") end
-    if arg == SEG_PRIZES then return setTab("prizes") end
+    if arg == PRIZE_CENTER then return prizeCenter() end
     if arg == BET_DOWN then return setBet(st.bet - 1) end
     if arg == BET_UP then return setBet(st.bet + 1) end
     if arg == LINES_BTN then return setLines(st.lines + 1, true) end
@@ -569,28 +502,10 @@ return function(ctx, env)
       st.table = true
       return se("SE_SELECT")
     end
-    if arg == REDEEM then return redeem() end
-    if arg > PRIZE then
-      local i = arg - PRIZE
-      if prizes()[i] then
-        if st.cursor == i then return redeem() end
-        st.cursor = i
-        clampList(true)
-        se("SE_SELECT")
-      end
-    end
-  end
-
-  function W.scroll(dy)
-    if st.tab == "prizes" then
-      st.free = true
-      st.top = max(0, min(max(0, #prizes() - st.visible), st.top - dy / ROW_H))
-    end
   end
 
   function W.hints()
     if st.table then return T.list(HINTS.table) end
-    if st.tab == "prizes" then return T.list(HINTS.prizes) end
     return T.list(st.spinning and HINTS.spinning or HINTS.slots)
   end
 
@@ -821,13 +736,6 @@ return function(ctx, env)
     local played, at = linesPlayed(), nil
     for i = 1, #Sl.LINE_SETS do if Sl.LINE_SETS[i] == played then at = i end end
     if at then mv.lines = mv.lines and K.approach(mv.lines, at, dt, 16) or at end
-    mv.tab = K.approach(mv.tab, st.tab == "slots" and 1 or 2, dt, 16)
-    if st.tab ~= mv.tabName then mv.tabName, mv.tabAt = st.tab, clock end
-    if st.cursor ~= mv.cursor then
-      if mv.cursor then mv.curAt = clock end
-      mv.cursor = st.cursor
-    end
-    mv.cur = mv.cur and K.approach(mv.cur, st.cursor, dt, 18) or st.cursor
     if st.table ~= mv.table then mv.table, mv.tableAt = st.table, clock end
   end
 
@@ -1665,218 +1573,28 @@ return function(ctx, env)
     K.scissor(nil)
   end
 
-  -- the prize shop: a row per prize (its rarity's colour down the side, a shimmer across the best),
-  -- the chosen one on a glow with a bar towards it and Redeem
-  local function drawPrizes(x, y, w, h, portrait, clock)
-    local list = prizes()
-    local have = st.shownTickets or Sl.tickets()
-    local lw = portrait and w or floor(w * 0.55)
-    local lh = portrait and h - 46 - M or h
-    pane(K.R(x, y, lw, lh), 4)
-    st.visible = max(1, floor((lh - 2) / ROW_H))
-    clampList()
-    local clip = K.R(x, y + 1, lw, lh - 2)
-    K.scissor(clip)
-    local first = floor(st.top) + 1
-    -- (the rows rise in, one after another, as the tab opens; the highlight glides to the chosen
-    -- prize, in its rarity's colour, rising with its row)
-    local since = clock - mv.tabAt
-    local chosen = list[st.cursor]
-    if chosen and mv.cur then
-      local hc = rarityOf(chosen).c
-      local eh = K.stagger(since, max(0, st.cursor - first), 0.035, 0.3)
-      K.rise(eh, 5)
-      local hb = K.R(x + 1.5, y + 1 + (mv.cur - 1 - st.top) * ROW_H + 0.4, lw - 3, ROW_H - 0.8)
-      K.col(hc, 0.24)
-      K.box("fill", hb, 2.5)
-      K.col(C.white, 0.08)
-      K.box("fill", K.R(hb[1], hb[2], hb[3], hb[4] * 0.45), 2.5)
-      K.ring(hb, 2.5, hc, 0.75, 0.5)
-      K.settle(eh)
-    end
-    for i = first, min(#list, first + st.visible + 1) do
-      local p = list[i]
-      local rar = rarityOf(p)
-      local ry = y + 1 + (i - 1 - st.top) * ROW_H
-      local rb = K.R(x + 1.5, ry + 0.4, lw - 3, ROW_H - 0.8)
-      local can = p.cost <= Sl.tickets() and not p.claimed
-      local e = K.stagger(since, i - first, 0.035, 0.3)
-      K.rise(e, 5)
-      K.col(rar.c, can and 1 or 0.4)
-      K.box("fill", K.R(rb[1] + 0.6, rb[2] + 1.5, 1.1, rb[4] - 3), 0.5)
-      -- (the best prizes: a shimmer sweeping across)
-      if rar == RARITY[#RARITY] or rar == RARITY[#RARITY - 1] then
-        local k = ((clock + i * 0.4) % 2.6) / 0.9
-        if k < 1 then
-          K.scissor(rb)
-          local g = G()
-          K.col(C.white, 0.12)
-          local sx = rb[1] - 10 + (rb[3] + 20) * k
-          g.polygon("fill", K.X(sx), K.Y(rb[2]), K.X(sx + 6), K.Y(rb[2]), K.X(sx + 2), K.Y(rb[2] + rb[4]), K.X(sx - 4), K.Y(rb[2] + rb[4]))
-          K.scissor(clip)
-        end
-      end
-      if p.kind == "mon" then
-        if env.monIcon then pcall(env.monIcon, p.id, x + 3.5, ry + 1, 10, nil, 1, 1, 1, K.getFade()) end
-      elseif env.itemIcon then
-        pcall(env.itemIcon, p.id, x + 4, ry + 1.5, 9, (can and 1 or 0.5) * K.getFade())
-      end
-      -- (a claimed limited prize: Claimed where its cost was; the limited ones: their pill)
-      local cw = p.claimed and K.width(T("slots.claimed"), 3.8) + 2 or K.width(numText(p.cost), 4.4) + 8
-      local pw = p.limited and K.width(T("slots.limited"), 3) + 3 or 0
-      local ns = K.fit(p.name, 4.6, lw - 22 - cw - (pw > 0 and pw + 2 or 0))
-      K.text(p.name, x + 15, ry + 3.2 + (4.6 - ns) * 0.5, ns, can and C.text or C.faint)
-      if pw > 0 then
-        local px = x + lw - 6 - cw - pw
-        K.col(C.violet, p.claimed and 0.35 or 0.9)
-        K.box("fill", K.R(px, ry + 3.2, pw, 4.6), 2.3)
-        K.text(T("slots.limited"), px, ry + 3.6, 3, C.white, "center", pw)
-      end
-      if p.claimed then
-        K.text(T("slots.claimed"), x + lw - 4 - cw, ry + 3.6, 3.8, C.faint)
-      else
-        ticket(x + lw - 4 - cw, ry + 4, 3.6, can and 1 or 0.5)
-        K.text(numText(p.cost), x + lw - 4 - cw + 6.5, ry + 3.4, 4.4, can and C.gold or C.faint)
-        if can then sparkle(x + lw - 4 - cw - 2, ry + 3, 1.1 + 0.5 * sin(clock * 6 + i), C.goldTop, 0.8) end
-      end
-      -- (the limited section's end: a line under its last row)
-      if p.limited and not (list[i + 1] and list[i + 1].limited) then
-        K.col(C.violetHi, 0.5)
-        K.box("fill", K.R(x + 4, ry + ROW_H - 0.3, lw - 8, 0.35), 0)
-      end
-      K.settle(e)
-      K.addHit(rb, "win", PRIZE + i, clip)
-    end
-    K.scrollbar(x + lw, y + 1, lh - 2, st.top, st.visible, #list)
-    K.scissor(nil)
-    -- the chosen prize
-    local p = list[st.cursor]
-    local dx, dy, dw, dh
-    if portrait then dx, dy, dw, dh = x, y + lh + M, w, 46 else dx, dy, dw, dh = x + lw + M, y, w - lw - M, h end
-    pane(K.R(dx, dy, dw, dh), 4, 0.15, 0.4)
-    if not p then return end
-    local rar = rarityOf(p)
-    local ps = portrait and 18 or 30
-    local ax, ay = dx + 4 + ps / 2, dy + 4 + ps / 2
-    detailAt.x, detailAt.y = ax, ay
-    -- (its art on a glow in its rarity's colour; rays behind the best; sparkles round it. A new
-    -- choice pops in, its words rising after it)
-    local g = G()
-    local chose = clock - mv.curAt
-    if rar == RARITY[#RARITY] then rays(ax, ay, ps * 0.9, clock, rar.c, 0.18) end
-    glow(ax, ay, ps * 0.62, ps * 0.62, rar.c, 0.34)
-    for k = 3, 1, -1 do
-      K.col(rar.c, 0.1 * k)
-      g.circle("fill", K.X(ax), K.Y(ay), ps * (0.22 + 0.12 * (3 - k)) * K.sc)
-    end
-    local pop = chose < 0.4 and 0.7 + 0.3 * K.outBack(chose / 0.32) or 1
-    local since = clock - st.redeemT
-    if st.redeemId == st.cursor and since >= 0 and since < 0.5 then pop = 1 + 0.35 * sin(since / 0.5 * pi) end
-    scaleAbout(ax, ay, pop * (1 + 0.03 * sin(clock * 3)))
-    if p.kind == "mon" then
-      if not (env.monPic and env.monPic(p.id, ax - ps / 2, ay - ps / 2, ps)) and env.monIcon then
-        pcall(env.monIcon, p.id, ax - ps * 0.4, ay - ps * 0.4, ps * 0.8)
-      end
-      K.rescissor()
-    elseif env.itemIcon then
-      pcall(env.itemIcon, p.id, ax - ps * 0.32, ay - ps * 0.32, ps * 0.64)
-    end
-    g.pop()
-    local e = chose < 0.5 and K.outCubic((chose - 0.04) / 0.28) or 1
-    K.rise(e, 0, 5)
-    sparkle(ax - ps * 0.45, ay - ps * 0.35, 1.2 + 0.8 * abs(sin(clock * 3)), C.white, 0.9)
-    sparkle(ax + ps * 0.42, ay + ps * 0.25, 1 + 0.7 * abs(sin(clock * 4 + 1)), rar.c, 0.9)
-    local tx = dx + ps + 9
-    local ns = K.fit(p.name, 5, dw - (tx - dx) - 3)
-    K.bold(p.name, tx, dy + 4 + (5 - ns) * 0.5, ns, C.text)
-    -- (its rarity's pill as tall as its words; at a bigger text size the lines under it move down: dg)
-    local rw = K.width(T(rar.key), 3.4) + 3
-    local dg = gx * 3
-    K.col(rar.c)
-    K.box("fill", K.R(tx, dy + 10.5 + dg * 0.4 - 2.3 * gx, rw, 4.6 * (1 + gx)), 2.3 * (1 + gx))
-    K.text(T(rar.key), tx, dy + 10.7 + dg * 0.4, 3.4, C.bg, "center", rw)
-    local lvw = 0
-    if p.kind == "mon" then
-      local lt = levelText(p.level or Sl.level(session()))
-      K.text(lt, tx + rw + 2, dy + 10.6 + dg * 0.4, 4.2, C.soft)
-      lvw = K.width(lt, 4.2) + 3
-    end
-    -- (a limited prize: when the day's four change)
-    if p.limited and st.limitText then
-      local lx = tx + rw + 2 + lvw
-      local ls = K.fit(st.limitText, 3.6, dx + dw - 4 - lx)
-      K.text(st.limitText, lx, dy + 11 + dg * 0.4 + (3.6 - ls) * 0.5, ls, C.violetHi)
-    end
-    -- (the bar towards it)
-    local tickets = Sl.tickets()
-    local fb = K.R(tx, dy + 17 + dg, dw - (tx - dx) - 4, 3.4)
-    K.col(C.black, 0.4)
-    K.box("fill", fb, 1.7)
-    local f = min(1, tickets / max(1, p.cost))
-    if f > 0 then K.grad(K.R(fb[1], fb[2], max(3.4, fb[3] * f), fb[4]), 1.7, C.goldTop, C.goldDark) end
-    ticket(tx, dy + 22.2 + dg, 3.4)
-    K.text(progressText(min(tickets, 99999) * 100000 + p.cost), tx + 6.5, dy + 21.8 + dg, 4, f >= 1 and C.gold or C.soft)
-    if not portrait and p.desc ~= "" then
-      local dh2 = dh - ps - 10 - 16 - dg
-      -- (at a bigger text size, cut after its last whole line)
-      if gx > 0 then
-        local lh = K.lineH(4) * 1.17
-        dh2 = floor((dh2 + 2.4 * gx) / lh) * lh - 2.4 * gx + 0.8
-      end
-      K.scissor(K.R(dx, dy + ps + 10 + dg, dw, max(0, dh2)))
-      K.text(p.desc, dx + 4, dy + ps + 10 + dg, 4, C.soft, "left", dw - 8)
-      K.scissor(nil)
-    end
-    K.settle(e)
-    local go = K.R(dx + 4, dy + dh - 13, dw - 8, 10)
-    local can = p.cost <= tickets and not p.claimed
-    if can then
-      local pp = 0.5 + 0.5 * sin(clock * 4)
-      K.col(C.red, 0.3 * pp)
-      K.box("fill", K.R(go[1] - 1.5, go[2] - 1.5, go[3] + 3, go[4] + 3), 4.5)
-      K.grad(go, 3.2, C.redTop, C.redDeep)
-      glaze(go, 3.2)
-    else
-      pane(go, 3.2, 0.07, 0.22)
-    end
-    outlined(T(p.claimed and "slots.claimed" or "slots.redeem"), go[1], go[2] + 2.2, 4.8, can and C.white or C.faint, go[3])
-    K.addHit(go, "win", REDEEM)
-  end
-
-  -- the head: the gold R, Slots | Prizes (the prizes you can afford counted), the tickets (they pop
-  -- as more land)
+  -- the head: the gold R, the Prize Center's button inside the Casino (the prizes the tickets reach counted on it),
+  -- the tickets (they pop as more land)
   local function drawHead(x, y, w, clock)
     K.grad(K.R(x, y + 1, 8, 8), 2, C.goldTop, C.goldDark)
     K.bold("R", x, y + 1.9, 5.4, C.red, "center", 8)
     glaze(K.R(x, y + 1, 8, 8), 2)
-    local sx, sw = x + 11, min(66, w * 0.45)
-    -- (a slanted track, its tab in the screen's colour sliding to the one shown; in the Retro themes a switch
-    -- of glass with a brighter thumb)
-    local half = sw / 2
-    local slanted = K.tabTrack(sx + 1, y + 1, sw - 1, 8, 2, mv.tab)
-    if not slanted then
-      pane(K.R(sx, y + 1, sw, 8), 2.6, 0.1, 0.36)
-      local thumb = K.R(sx + 0.5 + (mv.tab - 1) * half, y + 1.5, half - 1, 7)
-      K.col(C.glass, 0.26)
-      K.box("fill", thumb, 2.2)
-      K.col(C.white, 0.12)
-      K.box("fill", K.R(thumb[1], thumb[2], thumb[3], 3), 2.2)
-      K.ring(thumb, 2.2, C.white, 0.55, 0.35)
-    end
-    for i = 1, 2 do
-      local on = abs(mv.tab - i) < 0.5
-      local b = K.R(sx + 0.5 + (i - 1) * half, y + 1.5, half - 1, 7)
-      local label = T(i == 1 and "slots.machine" or "slots.prizes")
-      local fs = K.fit(label, 4.2, half - 4)
-      if on then K.bold(label, b[1], b[2] + 1.3, fs, slanted and C.white or C.text, "center", b[3])
-      else K.text(label, b[1], b[2] + 1.3, fs, C.soft, "center", b[3]) end
-      K.addHit(b, "win", i == 1 and SEG_SLOTS or SEG_PRIZES)
-    end
-    -- (how many prizes the tickets reach: a red count on Prizes)
+    local sx = x + 11
+    local label = T("casino.game.prizes")
+    local sw = min(66, w * 0.45, K.width(label, 4.2) + 12)
     local tickets = Sl.tickets()
+    if ctx.casinoOpen then
+      local b = K.R(sx, y + 1, sw, 8)
+      pane(b, 2.6, 0.14, 0.4)
+      ticket(sx + 2.2, y + 3.4, 3)
+      local fs = K.fit(label, 4.2, sw - 9)
+      K.bold(label, sx + 7, y + 2.3 + (4.2 - fs) * 0.5, fs, C.text)
+      K.addHit(b, "win", PRIZE_CENTER)
+    end
+    -- (how many prizes the tickets reach: a red count on the Prize Center's button)
     local n = 0
     for _, p in ipairs(prizes()) do if p.cost <= tickets and not p.claimed then n = n + 1 end end
-    if n > 0 then
+    if n > 0 and ctx.casinoOpen then
       local g = G()
       local bx, by = sx + sw - 1.5, y + 1.5
       local k = 1 + 0.12 * abs(sin(clock * 3))
@@ -1917,19 +1635,14 @@ return function(ctx, env)
     drawHead(x + M, y + 1, w - M * 2, clock)
     local top = y + HEAD_H + 1.5
     local bodyH = y + h - M - top
-    if st.tab == "slots" then
-      drawMachine(x + M, top, w - M * 2, bodyH, clock, portrait)
-      K.scissor(body)
-      drawBigBack(body, clock)
-      -- (the coins behind the words, so they stay clear)
-      drawParticles(clock, body)
-      K.scissor(body)
-      drawBigFront(body, clock)
-      drawCard(body, clock)
-    else
-      drawPrizes(x + M, top, w - M * 2, bodyH, portrait, clock)
-      drawParticles(clock, body)
-    end
+    drawMachine(x + M, top, w - M * 2, bodyH, clock, portrait)
+    K.scissor(body)
+    drawBigBack(body, clock)
+    -- (the coins behind the words, so they stay clear)
+    drawParticles(clock, body)
+    K.scissor(body)
+    drawBigFront(body, clock)
+    drawCard(body, clock)
     K.scissor(body)
     if st.table then drawTable(x, y, w, h, clock) end
     if st.toast and not K.toast(st.toast, clock, K.R(x, y, w, h), C.red, C.green, K.UI.hud) then

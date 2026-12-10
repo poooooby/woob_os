@@ -15,7 +15,7 @@
 --               2 steady, 3 closer), cons (how much its form varies, in % of pace) }
 --   Rc.STYLE { "front", "steady", "closer" } ; Rc.LANES 6 ; Rc.DIST 400 (m) ; Rc.DT 0.1 (s a step) ;
 --   Rc.MAX_T 40 (s: a race is over by then) ; Rc.LENGTH 2.4 (m) ; Rc.BASE (m/s) ; Rc.SIMS (per card) ;
---   Rc.STAKES { 100 .. 50000 } (the stepper's) ; Rc.MIN_STAKE, Rc.MAX_STAKE ; Rc.MARGIN 0.88 ;
+--   Rc.STAKES { 10 .. 50000 } (the stepper's) ; Rc.MIN_STAKE, Rc.MAX_STAKE ; Rc.MARGIN 0.88 ;
 --   Rc.SHAPE (the race's shape: the pack, the turn for home, the kick and the fade; see below)
 --   Rc.card() -> the next race, its odds made: { no, ready = true, runners = { [lane 1..6] = { id (in STABLE),
 --               name, key, dex, style, cls, cons, pWin, pPlace (the chances found), win, place (the odds: 4.2),
@@ -56,8 +56,8 @@ local COAST = 25                  -- steps recorded after the last one is past t
 local SIMS = 600
 local MARGIN = 0.88
 local ODDS_MIN, ODDS_MAX = 11, 600
-local MIN_STAKE, MAX_STAKE = 100, 50000
-local STAKES = { 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000 }
+local MIN_STAKE, MAX_STAKE = 10, 50000
+local STAKES = { 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000 }
 local FRONT, STEADY, CLOSER = 1, 2, 3
 local STYLE = { "front", "steady", "closer" }
 local STUMBLE, BURST, BOXED, CHARGE = 1, 2, 3, 4

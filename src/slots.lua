@@ -8,8 +8,9 @@
 -- (mod.save "slots"), so they rewind with the money they came from.
 --
 --   Sl = slots(engine, deps)   deps: save (mod.save), rng(n) -> 1..n, badges(s) -> 0..8
---   Sl.BETS { 50, 100, 500, 1000 }   Sl.SYMBOLS   Sl.REELS (five strips of symbol numbers)
---   Sl.WILD, Sl.BONUS, Sl.ROCKET   Sl.PAYS[sym] = { x = { 3, 4, 5 of a kind: × the bet }, t = { tickets × bet / 50 } }
+--   Sl.BETS { 10, 20, 50, 100, 200, 500, 1000 }   Sl.SYMBOLS   Sl.REELS (five strips of symbol numbers)
+--   Sl.WILD, Sl.BONUS, Sl.ROCKET   Sl.PAYS[sym] = { x = { 3, 4, 5 of a kind: × the bet }, t = { tickets for each ₽50 bet } } (a smaller bet's
+--       share kept in the save as `bits`, ₽ of bet, and counted with the next win: no ticket is lost to rounding)
 --   Sl.BONUS_PAY[n], Sl.FREE[n] (n Bonus: × the whole bet, free spins)   Sl.FREE_MULT
 --   Sl.LINES (each line's row on each reel: -1 top, 0 middle, 1 bottom)   Sl.LINE_SETS { 1, 5, 10, 20 }
 --   Sl.at(r, stop, row) -> the symbol on reel r at that row when it stops at `stop`
@@ -66,7 +67,9 @@ local REELS = {
   { 1, 5, 2, 1, 4, 9, 6, 4, 1, 2, 1, 2, 3, 9, 1, 4, 8, 1, 2, 3, 2, 3, 2, 1, 3, 5, 10, 1, 3, 7 },
   { 3, 4, 1, 2, 1, 2, 4, 1, 2, 1, 3, 8, 6, 1, 2, 5, 1, 3, 8, 3, 1, 5, 4, 3, 7, 2, 1, 10, 1, 2 },
 }
-local BETS = { 50, 100, 500, 1000 }
+local BETS = { 10, 20, 50, 100, 200, 500, 1000 }
+-- (the bets before ₽10 / ₽20 / ₽200 came, 2026-12-10: a free spin kept then carries its bet's place in them)
+local OLD_BETS = { 3, 4, 6, 7 }
 -- the twenty lines (rows on reels 1 to 5)
 local LINES = {
   { 0, 0, 0, 0, 0 }, { -1, -1, -1, -1, -1 }, { 1, 1, 1, 1, 1 }, { -1, 0, 1, 0, -1 }, { 1, 0, -1, 0, 1 },
@@ -79,12 +82,12 @@ local NREELS = #REELS
 
 -- the prize corner: items by id, Pokémon by National Dex number; tickets each
 local PRIZES = {
-  { kind = "item", id = 110, cost = 10 }, { kind = "item", id = 68, cost = 15 }, { kind = "item", id = 69, cost = 25 },
-  { kind = "mon", dex = 63, cost = 40 }, { kind = "mon", dex = 35, cost = 40 },
-  { kind = "item", id = 301, cost = 60 }, { kind = "item", id = 312, cost = 60 }, { kind = "item", id = 323, cost = 60 },
-  { kind = "item", id = 314, cost = 80 }, { kind = "mon", dex = 123, cost = 90 }, { kind = "mon", dex = 127, cost = 90 },
-  { kind = "item", id = 303, cost = 100 }, { kind = "mon", dex = 147, cost = 150 }, { kind = "mon", dex = 137, cost = 200 },
-  { kind = "item", id = 1, cost = 600 },
+  { kind = "item", id = 110, cost = 5 }, { kind = "item", id = 68, cost = 8 }, { kind = "item", id = 69, cost = 12 },
+  { kind = "mon", dex = 63, cost = 20 }, { kind = "mon", dex = 35, cost = 20 },
+  { kind = "item", id = 301, cost = 30 }, { kind = "item", id = 312, cost = 30 }, { kind = "item", id = 323, cost = 30 },
+  { kind = "item", id = 314, cost = 40 }, { kind = "mon", dex = 123, cost = 45 }, { kind = "mon", dex = 127, cost = 45 },
+  { kind = "item", id = 303, cost = 50 }, { kind = "mon", dex = 147, cost = 75 }, { kind = "mon", dex = 137, cost = 100 },
+  { kind = "item", id = 1, cost = 300 },
 }
 
 -- the limited prizes (src/slots.lua's "limited" section). The specials: each game's event tickets (the
@@ -92,34 +95,34 @@ local PRIZES = {
 -- they were given out (OT, ID, level, moves, held item; Serebii's event pages)
 local LILYCOVE, VERMILION = "slots.harbor.lilycove", "slots.harbor.vermilion"
 local SPECIALS = {
-  { key = "eon", cost = 500, ticket = { item = "ITEM_EON_TICKET", where = { all = LILYCOVE },
+  { key = "eon", cost = 250, ticket = { item = "ITEM_EON_TICKET", where = { all = LILYCOVE },
     flags = { emerald = { "FLAG_ENABLE_SHIP_SOUTHERN_ISLAND" }, ruby = { "FLAG_SYS_HAS_EON_TICKET" },
               sapphire = { "FLAG_SYS_HAS_EON_TICKET" } } } },
-  { key = "mystic", cost = 500, ticket = { item = "ITEM_MYSTIC_TICKET", where = { emerald = LILYCOVE, all = VERMILION },
+  { key = "mystic", cost = 250, ticket = { item = "ITEM_MYSTIC_TICKET", where = { emerald = LILYCOVE, all = VERMILION },
     flags = { emerald = { "FLAG_ENABLE_SHIP_NAVEL_ROCK", "FLAG_RECEIVED_MYSTIC_TICKET" },
               firered = { "FLAG_ENABLE_SHIP_NAVEL_ROCK", "FLAG_RECEIVED_MYSTIC_TICKET" },
               leafgreen = { "FLAG_ENABLE_SHIP_NAVEL_ROCK", "FLAG_RECEIVED_MYSTIC_TICKET" } } } },
-  { key = "aurora", cost = 500, ticket = { item = "ITEM_AURORA_TICKET", where = { emerald = LILYCOVE, all = VERMILION },
+  { key = "aurora", cost = 250, ticket = { item = "ITEM_AURORA_TICKET", where = { emerald = LILYCOVE, all = VERMILION },
     flags = { emerald = { "FLAG_ENABLE_SHIP_BIRTH_ISLAND", "FLAG_RECEIVED_AURORA_TICKET" },
               firered = { "FLAG_ENABLE_SHIP_BIRTH_ISLAND", "FLAG_RECEIVED_AURORA_TICKET" },
               leafgreen = { "FLAG_ENABLE_SHIP_BIRTH_ISLAND", "FLAG_RECEIVED_AURORA_TICKET" } } } },
-  { key = "oldSeaMap", cost = 500, ticket = { item = "ITEM_OLD_SEA_MAP", where = { all = LILYCOVE },
+  { key = "oldSeaMap", cost = 250, ticket = { item = "ITEM_OLD_SEA_MAP", where = { all = LILYCOVE },
     flags = { emerald = { "FLAG_ENABLE_SHIP_FARAWAY_ISLAND", "FLAG_RECEIVED_OLD_SEA_MAP" } } } },
-  { key = "auraMew", cost = 800, dex = 151, ot = "Aura", id = 20078, level = 10, moves = { "POUND", "TRANSFORM" } },
-  { key = "mystryMew", cost = 800, dex = 151, ot = "MYSTRY", id = 6930, level = 10, moves = { "POUND", "TRANSFORM" } },
-  { key = "spaceDeoxys", cost = 1000, dex = 386, ot = "SPACE C", id = 10, level = 70,
+  { key = "auraMew", cost = 400, dex = 151, ot = "Aura", id = 20078, level = 10, moves = { "POUND", "TRANSFORM" } },
+  { key = "mystryMew", cost = 400, dex = 151, ot = "MYSTRY", id = 6930, level = 10, moves = { "POUND", "TRANSFORM" } },
+  { key = "spaceDeoxys", cost = 500, dex = 386, ot = "SPACE C", id = 10, level = 70,
     moves = { "COSMIC_POWER", "RECOVER", "PSYCHO_BOOST", "HYPER_BEAM" } },
-  { key = "doelDeoxys", cost = 1000, dex = 386, ot = "DOEL", id = 28606, level = 70,
+  { key = "doelDeoxys", cost = 500, dex = 386, ot = "DOEL", id = 28606, level = 70,
     moves = { "COSMIC_POWER", "RECOVER", "PSYCHO_BOOST", "HYPER_BEAM" } },
   -- Ash-Greninja, as the Sun / Moon Special Demo gave it (2016): OT Ash, ID 131017 (a newer game's six digits: the
   -- trainer ID 65481 with secret ID 1), Lv. 36, male, Battle Bond, a Poké Ball, any nature, IVs not fixed. Only with
   -- WoobleDex (Greninja, its newer moves, Battle Bond: `battleBond`)
-  { key = "ashGreninja", cost = 1200, dex = 658, ot = "Ash", id = 65481, sid = 1, shownId = "131017", level = 36,
+  { key = "ashGreninja", cost = 600, dex = 658, ot = "Ash", id = 65481, sid = 1, shownId = "131017", level = 36,
     gender = "M", battleBond = true, moves = { "WATER_SHURIKEN", "AERIAL_ACE", "DOUBLE_TEAM", "NIGHT_SLASH" } },
 }
 -- the 10th Anniversary ("10 ANIV", ID 00010, level 70) Pokémon, each with its own moves and item
 local function aniv(dex, item, a, b, c, d)
-  return { key = "aniv" .. dex, cost = 700, dex = dex, ot = "10 ANIV", id = 10, level = 70, item = item, moves = { a, b, c, d } }
+  return { key = "aniv" .. dex, cost = 350, dex = dex, ot = "10 ANIV", id = 10, level = 70, item = item, moves = { a, b, c, d } }
 end
 local ANIV = {
   aniv(145, nil, "AGILITY", "DETECT", "DRILL_PECK", "CHARGE"),
@@ -145,30 +148,30 @@ local ANIV = {
 }
 -- sought-after Pokémon (at the prize corner's level) and held items, a new one each day
 local HIGH_MONS = {
-  { key = "m371", dex = 371, cost = 350 }, { key = "m374", dex = 374, cost = 350 }, { key = "m246", dex = 246, cost = 350 },
-  { key = "m131", dex = 131, cost = 300 }, { key = "m143", dex = 143, cost = 300 }, { key = "m142", dex = 142, cost = 300 },
-  { key = "m133", dex = 133, cost = 250 }, { key = "m359", dex = 359, cost = 250 }, { key = "m349", dex = 349, cost = 250 },
-  { key = "m113", dex = 113, cost = 250 }, { key = "m175", dex = 175, cost = 250 },
-  { key = "m1", dex = 1, cost = 300 }, { key = "m4", dex = 4, cost = 300 }, { key = "m7", dex = 7, cost = 300 },
-  { key = "m152", dex = 152, cost = 300 }, { key = "m155", dex = 155, cost = 300 }, { key = "m158", dex = 158, cost = 300 },
-  { key = "m252", dex = 252, cost = 300 }, { key = "m255", dex = 255, cost = 300 }, { key = "m258", dex = 258, cost = 300 },
+  { key = "m371", dex = 371, cost = 175 }, { key = "m374", dex = 374, cost = 175 }, { key = "m246", dex = 246, cost = 175 },
+  { key = "m131", dex = 131, cost = 150 }, { key = "m143", dex = 143, cost = 150 }, { key = "m142", dex = 142, cost = 150 },
+  { key = "m133", dex = 133, cost = 125 }, { key = "m359", dex = 359, cost = 125 }, { key = "m349", dex = 349, cost = 125 },
+  { key = "m113", dex = 113, cost = 125 }, { key = "m175", dex = 175, cost = 125 },
+  { key = "m1", dex = 1, cost = 150 }, { key = "m4", dex = 4, cost = 150 }, { key = "m7", dex = 7, cost = 150 },
+  { key = "m152", dex = 152, cost = 150 }, { key = "m155", dex = 155, cost = 150 }, { key = "m158", dex = 158, cost = 150 },
+  { key = "m252", dex = 252, cost = 150 }, { key = "m255", dex = 255, cost = 150 }, { key = "m258", dex = 258, cost = 150 },
 }
 local HIGH_ITEMS = {
-  { key = "leftovers", id = "ITEM_LEFTOVERS", cost = 250 }, { key = "luckyEgg", id = "ITEM_LUCKY_EGG", cost = 250 },
-  { key = "choiceBand", id = "ITEM_CHOICE_BAND", cost = 300 }, { key = "shellBell", id = "ITEM_SHELL_BELL", cost = 200 },
-  { key = "focusBand", id = "ITEM_FOCUS_BAND", cost = 200 }, { key = "scopeLens", id = "ITEM_SCOPE_LENS", cost = 150 },
-  { key = "amuletCoin", id = "ITEM_AMULET_COIN", cost = 200 }, { key = "expShare", id = "ITEM_EXP_SHARE", cost = 200 },
-  { key = "kingsRock", id = "ITEM_KINGS_ROCK", cost = 150 }, { key = "quickClaw", id = "ITEM_QUICK_CLAW", cost = 150 },
-  { key = "brightPowder", id = "ITEM_BRIGHT_POWDER", cost = 150 }, { key = "ppMax", id = "ITEM_PP_MAX", cost = 120 },
-  { key = "sacredAsh", id = "ITEM_SACRED_ASH", cost = 300 },
+  { key = "leftovers", id = "ITEM_LEFTOVERS", cost = 125 }, { key = "luckyEgg", id = "ITEM_LUCKY_EGG", cost = 125 },
+  { key = "choiceBand", id = "ITEM_CHOICE_BAND", cost = 150 }, { key = "shellBell", id = "ITEM_SHELL_BELL", cost = 100 },
+  { key = "focusBand", id = "ITEM_FOCUS_BAND", cost = 100 }, { key = "scopeLens", id = "ITEM_SCOPE_LENS", cost = 75 },
+  { key = "amuletCoin", id = "ITEM_AMULET_COIN", cost = 100 }, { key = "expShare", id = "ITEM_EXP_SHARE", cost = 100 },
+  { key = "kingsRock", id = "ITEM_KINGS_ROCK", cost = 75 }, { key = "quickClaw", id = "ITEM_QUICK_CLAW", cost = 75 },
+  { key = "brightPowder", id = "ITEM_BRIGHT_POWDER", cost = 75 }, { key = "ppMax", id = "ITEM_PP_MAX", cost = 60 },
+  { key = "sacredAsh", id = "ITEM_SACRED_ASH", cost = 150 },
 }
 local HIGH_ITEMS_GB = {
-  { key = "leftovers", id = "LEFTOVERS", cost = 250 }, { key = "luckyEgg", id = "LUCKY_EGG", cost = 250 },
-  { key = "amuletCoin", id = "AMULET_COIN", cost = 200 }, { key = "expShare", id = "EXP_SHARE", cost = 200 },
-  { key = "kingsRock", id = "KINGS_ROCK", cost = 150 }, { key = "quickClaw", id = "QUICK_CLAW", cost = 150 },
-  { key = "scopeLens", id = "SCOPE_LENS", cost = 150 }, { key = "focusBand", id = "FOCUS_BAND", cost = 200 },
-  { key = "expAll", id = "EXP_ALL", cost = 250 }, { key = "ppUp", id = "PP_UP", cost = 100 },
-  { key = "maxElixer", id = "MAX_ELIXER", cost = 150 },
+  { key = "leftovers", id = "LEFTOVERS", cost = 125 }, { key = "luckyEgg", id = "LUCKY_EGG", cost = 125 },
+  { key = "amuletCoin", id = "AMULET_COIN", cost = 100 }, { key = "expShare", id = "EXP_SHARE", cost = 100 },
+  { key = "kingsRock", id = "KINGS_ROCK", cost = 75 }, { key = "quickClaw", id = "QUICK_CLAW", cost = 75 },
+  { key = "scopeLens", id = "SCOPE_LENS", cost = 75 }, { key = "focusBand", id = "FOCUS_BAND", cost = 100 },
+  { key = "expAll", id = "EXP_ALL", cost = 125 }, { key = "ppUp", id = "PP_UP", cost = 50 },
+  { key = "maxElixer", id = "MAX_ELIXER", cost = 75 },
 }
 
 return function(engine, deps)
@@ -190,6 +193,11 @@ return function(engine, deps)
     end
     d.tickets = tonumber(d.tickets) or 0
     d.stats = d.stats or { spins = 0, bet = 0, won = 0, jackpots = 0 }
+    -- (kept before the bets' new steps: free spins' bet moved to its place among them)
+    if d.v ~= 2 then
+      if type(d.free) == "table" then d.free.level = OLD_BETS[tonumber(d.free.level) or 1] or 3 end
+      d.v = 2
+    end
     return d
   end
   local function save(d) if Sl.store then Sl.store:set("slots", d) end end
@@ -245,7 +253,7 @@ return function(engine, deps)
 
   local function newResult()
     local r = { stops = {}, level = 1, lines = 1, won = {}, count = {}, sym = {}, symbol = nil, scatters = 0, free = false,
-                mult = 1, freeAdded = 0, pays = 0, tickets = 0, jackpot = false, freeTotal = nil }
+                mult = 1, freeAdded = 0, pays = 0, tickets = 0, jackpot = false, freeTotal = nil, bits = 0 }
     for i = 1, NREELS do r.stops[i] = 1 end
     for l = 1, #LINES do r.won[l], r.count[l], r.sym[l] = 0, 0, false end
     return r
@@ -277,6 +285,7 @@ return function(engine, deps)
     end
     local d = data()
     if tickets > 0 then d.tickets = d.tickets + tickets end
+    d.bits = result.bits
     -- (the free spins' running total; the last one ends them)
     if type(d.free) == "table" then
       d.free.total = (tonumber(d.free.total) or 0) + pays
@@ -323,7 +332,7 @@ return function(engine, deps)
     local st = result.stops
     for r = 1, NREELS do st[r] = roll(#REELS[r]) end
     local mult = free and FREE_MULT or 1
-    local pays, tickets, jackpot, symbol, bestX = 0, 0, false, nil, 0
+    local pays, worth, jackpot, symbol, bestX = 0, 0, false, nil, 0
     local won, count, sym = result.won, result.count, result.sym
     for l = 1, #LINES do
       won[l], count[l], sym[l] = 0, 0, false
@@ -332,7 +341,7 @@ return function(engine, deps)
         local x, t, j, a, n = Sl.payout(Sl.at(1, st[1], row[1]), Sl.at(2, st[2], row[2]), Sl.at(3, st[3], row[3]),
           Sl.at(4, st[4], row[4]), Sl.at(5, st[5], row[5]))
         won[l], count[l], sym[l] = x, n, a or false
-        pays, tickets = pays + x * bet * mult, tickets + t * floor(bet / 50)
+        pays, worth = pays + x * bet * mult, worth + t * bet
         if j then jackpot = true end
         if x > bestX then symbol, bestX = a, x end
       end
@@ -355,7 +364,10 @@ return function(engine, deps)
     save(d)
     result.level, result.lines, result.symbol, result.scatters = level, lines, symbol, scatters
     result.free, result.mult, result.freeAdded, result.freeTotal = free ~= nil, mult, added, nil
-    result.pays, result.tickets, result.jackpot = pays, tickets, jackpot
+    -- (tickets for each ₽50 of a winning line's bet; what's short of one carried to the next)
+    local bits = (tonumber(d.bits) or 0) + worth
+    local tickets = floor(bits / 50)
+    result.pays, result.tickets, result.jackpot, result.bits = pays, tickets, jackpot, bits - tickets * 50
     held = true
     return true, result
   end

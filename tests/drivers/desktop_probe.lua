@@ -798,14 +798,16 @@ local function body(game, log)
     check(kbS / math.max(1, nS) < 0.5, "the Slots window makes next to no garbage")
     waitFor(function() return not ss.spinning end, 600)
     U.tap(game, "r"); U.wait(6)
-    check(ss.tab == "prizes", "R: the prizes")
+    local cw = D.window()
+    check(cw and cw.state.id == "prizes", "R: the Casino's Prize Center")
+    local ps = cw and cw.state.sub and cw.state.sub.state or {}
     Sl.setTickets(500)
-    for i, p in ipairs(Sl.prizes()) do if p.kind == "mon" and p.cost == 200 then ss.cursor = i end end
-    U.wait(6)
+    for i, p in ipairs(Sl.prizes()) do if p.kind == "mon" and not p.limited and not ps.picked then ps.cursor, ps.picked = i, true end end
+    U.wait(60)
     shot("d13e_slots_prizes")
     local candy
     for i, p in ipairs(Sl.prizes()) do if p.kind == "item" and p.id == 68 then candy = i end end
-    ss.cursor = candy or 1
+    ps.cursor = candy or 1
     local candies0 = Bag.get(s0.bag, 68)
     U.tap(game, "a"); U.wait(4)
     check(Bag.get(s0.bag, 68) == candies0 + 1, "a Rare Candy redeemed into the Bag")
@@ -817,7 +819,9 @@ local function body(game, log)
     Sl.setTickets(tickets0)
     s0.money = money0
     Sl.rng = rng0
-    -- (B: back to the lobby; B again closes the Casino)
+    -- (B: back to Rocket Slots, B to the lobby; B again closes the Casino)
+    U.tap(game, "b"); U.wait(20)
+    check(D.window() and D.window().state.id == "slots", "B: back to Rocket Slots")
     U.tap(game, "b"); U.wait(20)
     U.tap(game, "b")
     waitFor(function() return D.window() == nil and D.state() and D.state().zoom == nil end, 600)

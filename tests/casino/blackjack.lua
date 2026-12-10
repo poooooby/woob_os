@@ -43,8 +43,8 @@ return function(H)
   T.check(Bj.total({ c(KING), c(QUEEN), c(5) }, 2) == 20, "totals: the first n cards")
   T.check(Bj.value(c(A)) == 11 and Bj.value(c(KING)) == 10 and Bj.value(c(JACK, 3)) == 10 and Bj.value(c(10, 4)) == 10
     and Bj.value(c(2)) == 2 and Bj.value(c(9, 2)) == 9, "a card's value: faces 10, an Ace 11")
-  T.check(#Bj.STAKES >= 5 and Bj.STAKES[1] == 100 and Bj.STAKES[#Bj.STAKES] == 50000 and Bj.DECKS == 6,
-    "the stakes: ₽100 to ₽50,000, a six-pack shoe")
+  T.check(#Bj.STAKES >= 5 and Bj.STAKES[1] == 10 and Bj.STAKES[#Bj.STAKES] == 50000 and Bj.DECKS == 6,
+    "the stakes: ₽10 to ₽50,000, a six-pack shoe")
   for _, chip in ipairs(Cs.CHIPS) do
     local found = false
     for _, v in ipairs(Bj.STAKES) do found = found or v == chip end
@@ -152,7 +152,7 @@ return function(H)
   refused("no hand in play: stand refused", Bj.stand, "phase", s)
   refused("no hand in play: double refused", Bj.double, "phase", s)
   refused("no hand in play: split refused", Bj.split, "phase", s)
-  refused("a stake under ₽100 refused", Bj.deal, "stake", s, 50)
+  refused("a stake under ₽10 refused", Bj.deal, "stake", s, 5)
   refused("a stake over ₽50,000 refused", Bj.deal, "stake", s, 60000)
   T.check(Bj.can("deal", s) and not Bj.can("hit", s) and not Bj.can("double", s), "between rounds: only a deal")
   T.check(deal({ c(10), c(6, 2), c(QUEEN, 3), c(7, 4), c(2), c(3) }), "a hand of a King-high pair's worth: 10 and Queen")
@@ -176,9 +176,9 @@ return function(H)
   local ok, why = Bj.can("double", s)
   T.check(ok == false and why == "money" and S.n == 1 and #S.hands[1].cards == 2 and S.staked == 1000, "refused: the hand as it was")
   Bj.settle(s)
-  s.money = 60
+  s.money = 6
   refused("a deal the wallet can't cover", Bj.deal, "money", s, 100)
-  T.check(not Bj.can("deal", s) and Bj.fit(s, 5000) == nil, "under ₽100: no stake fits")
+  T.check(not Bj.can("deal", s) and Bj.fit(s, 5000) == nil, "under ₽10: no stake fits")
   s.money = 700
   T.check(Bj.fit(s, 5000) == 500 and Bj.fit(s, 200) == 200 and Bj.fit(s, 150) == 100, "the stake fitted to the wallet")
   -- (a round decided and not yet collected: the next deal pays it first)
@@ -424,11 +424,11 @@ return function(H)
   H.pass(3, W, true)
   T.check(not st.resultAt, "the banner goes by itself")
   -- an empty wallet: Deal says why, nothing taken
-  s.money = 60
+  s.money = 6
   H.draw(W, true, 2)
   T.check(H.hasHit(DEAL), "an empty wallet: Deal still takes a tap")
   W.tap(DEAL)
-  T.check(st.phase == "done" and s.money == 60 and st.toast ~= nil, "and says there's not enough money")
+  T.check(st.phase == "done" and s.money == 6 and st.toast ~= nil, "and says there's not enough money")
   -- (the stake never past the wallet)
   s.money = 1500
   for _ = 1, 8 do H.go(W, "right") end
@@ -436,8 +436,8 @@ return function(H)
   -- the wallet can't cover a double: dimmed, a press says why
   s.money = 1000
   Bj.stacked = { c(5), c(9, 2), c(6, 3), c(7, 4), c(4, 2) }
-  for _ = 1, 4 do H.go(W, "left") end
-  for _ = 1, 3 do H.go(W, "right") end
+  for _ = 1, 8 do H.go(W, "left") end
+  for _ = 1, 6 do H.go(W, "right") end
   T.eq(st.stake, 1000, "the stake back at ₽1,000")
   st.toast = nil
   H.press(W, "a")

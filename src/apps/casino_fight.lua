@@ -102,7 +102,7 @@ return function(ctx, env)
 
   -- (st.fx: the two fighters as they're shown, for a test to look at)
   local st = {
-    mode = "card", bout = 1, side = 1, focus = "bout", stake = 4, toast = nil,
+    mode = "card", bout = 1, side = 1, focus = "bout", stake = 7, toast = nil,
     res = nil, t0 = 0, ft = 0, at = 1, pre = 1, n = 0, caption = "", capAt = -10,
     endAt = nil, paid = 0, tickets = 0, won = false, shown = false,
   }

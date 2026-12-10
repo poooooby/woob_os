@@ -22,7 +22,7 @@
 --                          a wild flail when nearly out; Wobbuffet hits back what it takes
 --
 --   Fi = fight(Cs, deps)   deps.load("src/casino/fighters.lua"), deps.pmd (a fighter needs a sprite)
---   Fi.STAKES              the stake's steps, ₽100 .. ₽50,000 ; Fi.MIN / Fi.MAX ; Fi.LIMIT (seconds) ;
+--   Fi.STAKES              the stake's steps, ₽10 .. ₽50,000 ; Fi.MIN / Fi.MAX ; Fi.LIMIT (seconds) ;
 --                          Fi.MARGIN (0.92: what the odds pay back) ; Fi.F (the fighters' data)
 --   Fi.roster() -> { dex, ... }      every fighter this game has (a sprite, and Cs.has), by number
 --   Fi.stat(base, iv, isHp) -> the level 50 stat ; Fi.grade(ivSum) -> 1..5 stars
@@ -64,7 +64,7 @@ local CRIT, CRIT_P = 2, 0.07
 local MARGIN = 0.92
 local ODDS_MIN, ODDS_MAX = 105, 2500
 local SIMS, QUICK = 800, 140
-local STAKES = { 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000 }
+local STAKES = { 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000 }
 local NORMAL = 0
 -- a kind's band: the favourite's chance
 local BAND = { close = { 0.5, 0.6 }, clear = { 0.64, 0.79 }, david = { 0.8, 0.93 } }

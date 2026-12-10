@@ -513,21 +513,21 @@ return function(mod, loadSibling, optionsRow)
     }) or nil
     local function hasItem(id) return Gd.item(id) ~= nil end
     local PRIZES = Host.gen == 1 and {
-      { kind = "item", id = "NUGGET", cost = 10 }, { kind = "item", id = "RARE_CANDY", cost = 15 },
-      { kind = "mon", dex = 63, cost = 40 }, { kind = "mon", dex = 35, cost = 40 },
-      { kind = "item", id = "TM_ICE_BEAM", cost = 60 }, { kind = "item", id = "TM_THUNDERBOLT", cost = 60 },
-      { kind = "item", id = "TM_FIRE_BLAST", cost = 60 }, { kind = "item", id = "TM_EARTHQUAKE", cost = 80 },
-      { kind = "mon", dex = 123, cost = 90 }, { kind = "mon", dex = 127, cost = 90 },
-      { kind = "item", id = "TM_HYPER_BEAM", cost = 100 }, { kind = "mon", dex = 147, cost = 150 },
-      { kind = "mon", dex = 137, cost = 200 }, { kind = "item", id = "MASTER_BALL", cost = 600 },
+      { kind = "item", id = "NUGGET", cost = 5 }, { kind = "item", id = "RARE_CANDY", cost = 8 },
+      { kind = "mon", dex = 63, cost = 20 }, { kind = "mon", dex = 35, cost = 20 },
+      { kind = "item", id = "TM_ICE_BEAM", cost = 30 }, { kind = "item", id = "TM_THUNDERBOLT", cost = 30 },
+      { kind = "item", id = "TM_FIRE_BLAST", cost = 30 }, { kind = "item", id = "TM_EARTHQUAKE", cost = 40 },
+      { kind = "mon", dex = 123, cost = 45 }, { kind = "mon", dex = 127, cost = 45 },
+      { kind = "item", id = "TM_HYPER_BEAM", cost = 50 }, { kind = "mon", dex = 147, cost = 75 },
+      { kind = "mon", dex = 137, cost = 100 }, { kind = "item", id = "MASTER_BALL", cost = 300 },
     } or {
-      { kind = "item", id = "NUGGET", cost = 10 }, { kind = "item", id = "RARE_CANDY", cost = 15 },
-      { kind = "item", id = "PP_UP", cost = 25 }, { kind = "mon", dex = 63, cost = 40 }, { kind = "mon", dex = 35, cost = 40 },
-      { kind = "item", id = "TM_THUNDER", cost = 60 }, { kind = "item", id = "TM_BLIZZARD", cost = 60 },
-      { kind = "item", id = "TM_FIRE_BLAST", cost = 60 }, { kind = "item", id = "TM_EARTHQUAKE", cost = 80 },
-      { kind = "mon", dex = 123, cost = 90 }, { kind = "mon", dex = 127, cost = 90 },
-      { kind = "item", id = "TM_HYPER_BEAM", cost = 100 }, { kind = "mon", dex = 147, cost = 150 },
-      { kind = "mon", dex = 137, cost = 200 }, { kind = "item", id = "MASTER_BALL", cost = 600 },
+      { kind = "item", id = "NUGGET", cost = 5 }, { kind = "item", id = "RARE_CANDY", cost = 8 },
+      { kind = "item", id = "PP_UP", cost = 12 }, { kind = "mon", dex = 63, cost = 20 }, { kind = "mon", dex = 35, cost = 20 },
+      { kind = "item", id = "TM_THUNDER", cost = 30 }, { kind = "item", id = "TM_BLIZZARD", cost = 30 },
+      { kind = "item", id = "TM_FIRE_BLAST", cost = 30 }, { kind = "item", id = "TM_EARTHQUAKE", cost = 40 },
+      { kind = "mon", dex = 123, cost = 45 }, { kind = "mon", dex = 127, cost = 45 },
+      { kind = "item", id = "TM_HYPER_BEAM", cost = 50 }, { kind = "mon", dex = 147, cost = 75 },
+      { kind = "mon", dex = 137, cost = 100 }, { kind = "item", id = "MASTER_BALL", cost = 300 },
     }
     env.slots = makeSlots and makeSlots(noEngine, { save = mod.save, badges = badges, port = Port, prizes = PRIZES,
                                                hasItem = hasItem, T = T, seed = seed,
@@ -550,7 +550,7 @@ return function(mod, loadSibling, optionsRow)
         port = Port, maxDex = Port.MAX_DEX,
       })
       env.casinoGames = { slots = slotsWindow }
-      for _, id in ipairs({ "roulette", "blackjack", "holdem", "race", "fight" }) do
+      for _, id in ipairs({ "roulette", "blackjack", "holdem", "race", "fight", "prizes" }) do
         env.casinoGames[id] = loadSibling(mod, "src/apps/casino_" .. id .. ".lua")
       end
       env.casinoWindow = env.casino and env.casinoKit and env.casinoLobby and loadSibling(mod, "src/apps/casino.lua") or nil

@@ -5,6 +5,21 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Added
+- **The Casino's Prize Center.** The prizes have a counter of their own, like an arcade's prize corner: a
+  clerk behind the counter, every prize in a cubby on the wall with its ticket price on a tag, and the one you
+  pick turning in a lit glass case beside it with its details and how many tickets it still needs. The clerk
+  greets you, says when you're short and cheers when a prize is handed over. It opens from a button beside the
+  lobby's ticker, START in the lobby, or L / R at Rocket Slots (B then goes back to the machine). It was a tab
+  inside Rocket Slots before.
+
+### Changed
+- **Bets from ₽10 in every game of the Casino.** Roulette has ₽10 and ₽50 chips, Rocket Slots takes ₽10 to
+  ₽1,000 a line, Blackjack, Rapidash Racing and Live Fights start at ₽10, and Texas Hold'em has a fourth table
+  with blinds of ₽5 / ₽10 (₽1,000 to sit down). A kept seat at Hold'em stays at the same table, and free
+  spins keep the bet that won them. Small Slots wins add up toward Rocket Tickets instead of being lost.
+- **Prizes cost half the Rocket Tickets they did**, on every game.
+
 ### Fixed
 - **MODS: a mod's description no longer covers its page.** It shows under the mod's switch alone, not again under
   Options, Version, Author, Kind and Games, and its card along the foot is at most four lines tall: a longer one

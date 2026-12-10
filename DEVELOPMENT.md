@@ -23,7 +23,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/apps/auction.lua` | The R-Bay window: Browse \| My Bids, the IVs, the max-bid stepper |
 | `src/gts.lua` | The GTS: strangers and their Pokémon (traded, their OT), the trade rules, Wonder Trade, the deposit and its match, the listings |
 | `src/apps/gts.lua` | The GTS window: Wonder Trade's picker, the globe search and the reveal; the listings; My Deposit |
-| `src/slots.lua` | Rocket Slots: the reels, the pay table, spins (the win held until the reels stop), tickets and the prize corner |
+| `src/slots.lua` | Rocket Slots: the reels, the pay table, spins (the win held until the reels stop), tickets and the prizes (the Casino's Prize Center shows them) |
 | `src/pcgames.lua`, `src/apps/pcgames.lua` | The PC Games mod's screen kept in a window: catching its layer, the picture |
 | `src/apps/slots.lua` | The Slots window: the stage, the reels' roll, the pay ladder and table, free spins, Auto, Prizes |
 | `src/mart.lua` | The shop model: the badge-gated stock, buy / sell on the session's money and the engine's `Bag` |
@@ -448,13 +448,16 @@ the hidden value `V` (the tier's band x `0.6 + 0.8 q^2` x `1 + 0.08` per 31), an
 
 `src/slots.lua`: five fixed strips of 30 stops, `REELS` (one Bonus each; wilds on reels 2 to 4 only,
 so a line's first symbol is never wild). `LINES` are rows per reel (-1 top, 0 middle, 1 bottom);
-1, 5, 10 or 20 are played (`LINE_SETS`), the bet on each, and `Sl.at(r, stop, row)` reads one.
+1, 5, 10 or 20 are played (`LINE_SETS`), the bet on each (`BETS` ₽10 to ₽1,000, 2026-12-10; a free spin's
+`level` kept from before is mapped onto them once, `OLD_BETS`, under the save's `v = 2`), and
+`Sl.at(r, stop, row)` reads one.
 `Sl.payout(a, b, c, d, e)` counts three, four or five from the left, wilds standing in:
-`PAYS[sym].x[n - 2]` × the bet and `.t[n - 2]` tickets per ₽50 bet. Bonus counts anywhere
+`PAYS[sym].x[n - 2]` × the bet and `.t[n - 2]` tickets per ₽50 bet (a spin's share under a whole ticket is
+kept in the save as `bits`, ₽ of bet, and counted with the next win: a ₽10 bet still earns its tickets). Bonus counts anywhere
 (`Sl.bonusOn`): `BONUS_PAY[n]` × the whole bet and `FREE[n]` free spins. The return is computed exactly
 in the test from each reel's symbol counts: 68.7% lines + 2.1% Bonus + 20.5% free spins = 91.3%;
 free spins about 1 spin in 117, the jackpot 1 line in 225,000. A ticket costs about ₽290 of expected
-loss whatever the bet, which prices the prize corner (Rare Candy 15 ≈ ₽4.4k, Porygon 200 ≈ ₽58k).
+loss whatever the bet, which prices the prizes (halved 2026-12-10: Rare Candy 8 ≈ ₽2.3k, Porygon 100 ≈ ₽29k).
 
 - **The limited prizes:** four at the top of `Sl.prizes()`, made by `Sl.refresh(s, t)` when the local
   day (`deps.day`, the journal's) or the session changes; the window calls it once a second (never
@@ -554,8 +557,20 @@ Store's removed list and Kanto Gear's `woob_slots` tile carry over; the words ca
   rolling, the Rocket Tickets) and hands the body under it to the game's `draw`. Rocket Slots has `ownHead`: it
   gets the whole body and only the round arrow is drawn over its corner's R. A `B` the game returns false for
   goes back to the lobby; the lobby's `B` closes the app. Hit args 9000..9199 are the host's (`9000 + i` a
-  tile, 9100 the way back, 9101 the tickets: the prize corner, which is Rocket Slots opened with
-  `ctx.casinoTab = "prizes"`). `ctx.resume.state = { game, tab }` opens at a game.
+  tile, 9100 the way back, 9101 the Prize Center: the lobby's button and the head's tickets).
+  `ctx.resume.state = { game }` opens at a game.
+- **The Prize Center** (2026-12-10; it was Rocket Slots' Prizes tab): `src/apps/casino_prizes.lua`, a game window
+  like the tables (`env.casinoGames.prizes`, `Ck.STAGE.prizes`) but not one of `Cs.GAMES`, so it has no door. Its
+  ways in: the lobby's button beside the ticker (`L.PRIZES`, drawn only when the ticker is: `st.prizeShown`; on
+  the pad the place after the last door, `n + 1`, down from the last row), START in the lobby, and Rocket Slots'
+  L / R and head button (`ctx.casinoOpen("prizes")`). The host's `open(id, back)`: opened from a game, `back` is
+  that game and `leave()` reopens it (B at the Prize Center goes back to Rocket Slots); nothing opens while a
+  game's `live()` says a round is on. The window: a wall of cubbies (`CELL + i`, the prices on tags, Claimed ones
+  stamped, the limited ones lit violet), the counter (the game's clerk, `env.clerk()`, hopping or shaking its
+  head; the ticket machine's readout; the sign), a glass case with the chosen prize turning on a stand, and its
+  card (`REDEEM`). The clerk's words (`prizes.say.*`) are made in actions; the bubble measures its lines when the
+  words or the size change. It opens on the dearest prize the tickets reach. Redeeming is `Sl.redeem`, as the
+  tab's was. Its checks: `tests/casino/prizes.lua`.
 - **The lobby** (`src/apps/casino_lobby.lua`, `env.casinoLobby`, made by the host: `L.draw`, `L.refresh`,
   `L.moved`): a door per game, each a scene drawn in its box under a scissor (`PIC[id](p, clock, hot)`: the
   slot's reels rolling and stopping, a triple seven every third round; the wheel and its ball; a blackjack
@@ -583,6 +598,10 @@ Store's removed list and Kanto Gear's `woob_slots` tile carry over; the words ca
   `stats[game] = { plays, staked, won, best }`), the species (`Cs.speciesOf(dex)` / `nameOf` / `has`, cut to
   the game's Pokédex by `deps.maxDex`). A table's model is `src/casino/<id>.lua`, `return function(Cs, deps)`,
   made by `Cs` itself through `deps.load` and kept as `Cs.<id>`.
+- **The bets** (2026-12-10: ₽10 the least everywhere, the owner's ask): `Cs.CHIPS` ₽10 / 50 / 100 / 500 / 1,000 /
+  5,000 / 10,000 (roulette's tiles, the chips' colours in `Ck`'s `CHIP`); Blackjack's, Racing's and Live Fights'
+  `STAKES` ₽10 .. ₽50,000; Slots' `BETS` ₽10 .. ₽1,000 a line; Hold'em's ₽5 / ₽10 table. The windows start a
+  round at the stake they used to (roulette's chip 3, the racing / fights stepper's 7, Slots' bet 3).
 - **Tickets from every table**: `Cs.record` gives Rocket Tickets for a long shot (`Cs.ticketsFor`: a win of
   ten times the stake or more, 1 per ₽1,000 staked; thirty times or more, 2), through `Sl.addTickets`. Worth
   less than each game's edge at those odds (a roulette number: 1 in 37 for 2 a ₽1,000, about 1.6% of the stake
@@ -621,7 +640,8 @@ Store's removed list and Kanto Gear's `woob_slots` tile carry over; the words ca
   stands by itself. The dealer's play is decided when the last hand is done (phase "dealer"); the window turns
   the cards and then collects. `Bj.stacked` puts cards on top of the next shoe (tests). Basic strategy returns
   99.65% over 200,000 hands (the test's own count).
-- **Texas Hold'em** (`src/casino/holdem.lua`, `Hd`): four seats (1 the player), `Hd.TABLES`, the stack in the
+- **Texas Hold'em** (`src/casino/holdem.lua`, `Hd`): four seats (1 the player), `Hd.TABLES` (four; the ₽5 / ₽10
+  table first since 2026-12-10, so a seat kept before it is moved one along once: the save's `v = 2`), the stack in the
   save while seated (`Cs.data().holdem = { table, stack, bought }`, rewritten whenever the player's chips
   move), `Hd.leave` pays it back and records the sitting once. No-limit rules with side pots, a short all-in
   that doesn't reopen the betting, ties split with the odd chips from the button's left; the rake 5% of a pot

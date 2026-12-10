@@ -33,7 +33,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 local MAX_MONEY = 999999
 local GAMES = { "slots", "roulette", "blackjack", "holdem", "race", "fight" }
-local CHIPS = { 100, 500, 1000, 5000, 10000 }
+local CHIPS = { 10, 50, 100, 500, 1000, 5000, 10000 }
 
 return function(engine, deps)
   deps = deps or {}

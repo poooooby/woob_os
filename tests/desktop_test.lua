@@ -1388,14 +1388,14 @@ local function stopsFor(a, b, c, d, e)
 end
 local ss = newSession()
 ss.money = 40
-ok, why = Sl.spin(ss, 1)
+ok, why = Sl.spin(ss, 3)
 T.check(not ok and why == "money" and ss.money == 40, "less than the bet: no spin")
 ss.money = 10000
 stopsFor(1, 2, 3, 4, 5)
-ok = Sl.spin(ss, 2)
+ok = Sl.spin(ss, 4)
 T.check(ok and Sl.collect(ss) == 0 and ss.money == 9900, "a losing spin: only the bet goes")
 stopsFor(5, 5, 5, 1, 2)
-ok = Sl.spin(ss, 2)
+ok = Sl.spin(ss, 4)
 T.eq(ss.money, 9800, "the win held back while the reels turn")
 local pays, tickets = Sl.collect(ss)
 T.check(pays == 2000 and ss.money == 11800, "three Pikachu: 20 times the bet (" .. tostring(pays) .. ")")
@@ -1404,7 +1404,7 @@ T.check(Sl.result.count[1] == 3 and Sl.result.sym[1] == 5, "the result says what
 T.check(Sl.collect(ss) == 0, "paid once")
 stopsFor(Sl.ROCKET, Sl.ROCKET, Sl.ROCKET, Sl.ROCKET, Sl.ROCKET)
 ss.money = 999000
-local okJ, res = Sl.spin(ss, 4)
+local okJ, res = Sl.spin(ss, 7)
 Sl.collect(ss)
 T.check(okJ and res.jackpot and ss.money == 999999, "the jackpot, the money stops at 999,999")
 T.eq(Sl.stats().jackpots, 1, "counted")
@@ -1414,19 +1414,19 @@ do
   local function topRow() return { above(1, 2), above(2, 2), above(3, 2), above(4, 2), above(5, 2) } end
   queue = topRow()
   ss.money = 10000
-  ok = Sl.spin(ss, 2, 1)
+  ok = Sl.spin(ss, 4, 1)
   T.check(ok and ss.money == 9900 and Sl.result.won[2] == 0, "one line: the top row isn't played")
   Sl.collect(ss)
   queue = topRow()
   ss.money = 10000
-  ok = Sl.spin(ss, 2, 5)
+  ok = Sl.spin(ss, 4, 5)
   T.check(ok and ss.money == 9500, "five lines: five bets taken")
   T.check(Sl.result.won[2] == Sl.PAYS[2].x[3], "the top line: five Great Balls")
   local p5, sum = Sl.collect(ss), 0
   for l = 1, 5 do sum = sum + Sl.result.won[l] * 100 end
   T.check(p5 == sum and p5 >= 4500, "paid line by line (" .. tostring(p5) .. ")")
   ss.money = 400
-  ok, why = Sl.spin(ss, 2, 5)
+  ok, why = Sl.spin(ss, 4, 5)
   T.check(not ok and why == "money" and ss.money == 400, "five lines of ₽100 with ₽400: no spin")
 end
 -- free spins: three Bonus anywhere pay on the whole bet and give ten; they keep the bet, cost nothing,
@@ -1435,33 +1435,33 @@ do
   local B = Sl.BONUS
   ss.money = 10000
   stopsFor(B, B, B, 1, 2)
-  ok, res = Sl.spin(ss, 2, 5)
+  ok, res = Sl.spin(ss, 4, 5)
   T.check(ok and res.scatters == 3 and res.freeAdded == Sl.FREE[3], "three Bonus: free spins")
   local paid = Sl.collect(ss)
   T.eq(paid, Sl.BONUS_PAY[3] * 100 * 5, "and they pay on the whole bet")
   local f = Sl.freeState()
-  T.check(f and f.left == Sl.FREE[3] and f.level == 2 and f.lines == 5, "kept with the bet that won them")
+  T.check(f and f.left == Sl.FREE[3] and f.level == 4 and f.lines == 5, "kept with the bet that won them")
   T.check(slotsSave.data.slots.free == f, "in the save")
   local m0 = ss.money
   stopsFor(5, 5, 5, 1, 2)
-  ok, res = Sl.spin(ss, 4, 1)
-  T.check(ok and res.free and res.mult == 3 and res.lines == 5 and res.level == 2 and ss.money == m0, "a free spin: no cost, the same bet")
+  ok, res = Sl.spin(ss, 7, 1)
+  T.check(ok and res.free and res.mult == 3 and res.lines == 5 and res.level == 4 and ss.money == m0, "a free spin: no cost, the same bet")
   T.check(Sl.freeState().left == Sl.FREE[3] - 1, "one fewer")
   local p3 = Sl.collect(ss)
   T.check(p3 >= 2000 * 3, "its wins tripled (" .. tostring(p3) .. ")")
   stopsFor(B, B, B, 1, 2)
-  ok, res = Sl.spin(ss, 2, 5)
+  ok, res = Sl.spin(ss, 4, 5)
   T.check(res.freeAdded == Sl.FREE[3] and Sl.freeState().left == Sl.FREE[3] * 2 - 2, "more Bonus: more free spins")
   Sl.collect(ss)
   Sl.freeState().left = 1
   local total0 = Sl.freeState().total
   stopsFor(1, 2, 3, 4, 5)
-  ok, res = Sl.spin(ss, 2, 5)
+  ok, res = Sl.spin(ss, 4, 5)
   local lastPay = Sl.collect(ss)
   T.check(Sl.freeState() == nil and res.freeTotal == total0 + lastPay and total0 > 0, "the last one: over, with what they won")
   T.check(slotsSave.data.slots.free == nil, "gone from the save")
   ss.money = 100
-  ok = Sl.spin(ss, 2, 1)
+  ok = Sl.spin(ss, 4, 1)
   T.check(ok and ss.money == 0, "then spins cost again")
   Sl.collect(ss)
 end
@@ -1712,11 +1712,12 @@ do
   T.check(first and queued.SE_NOTE_C_HIGH == 2, "the spin's and the tease's sounds first")
 end
 local sws = SW.state
-press("left")
+T.eq(Sl.BETS[sws.bet], 50, "₽50 a line to begin with")
+for _ = 1, 4 do press("left") end
 T.eq(sws.bet, 1, "Left: no smaller than the smallest")
-press("right")
-press("right")
-T.eq(sws.bet, 3, "Right: a bigger one (₽500)")
+T.eq(Sl.BETS[sws.bet], 10, "(₽10)")
+for _ = 1, 5 do press("right") end
+T.eq(sws.bet, 6, "Right: a bigger one (₽500)")
 T.eq(Sl.LINE_SETS[sws.lines], 5, "five lines to begin with")
 stopsFor(5, 5, 5, 5, 5)
 press("a")
@@ -1881,13 +1882,16 @@ end)
 draw(150)
 T.check(not sws.spinning, "(the last spin done)")
 press("r")
-T.eq(sws.tab, "prizes", "R: the prizes")
+do
+local casinoW = D.window()
+T.check(casinoW and casinoW.state.id == "prizes" and casinoW.state.back == "slots", "R: the Casino's Prize Center")
+local pws = casinoW.state.sub and casinoW.state.sub.state or {}
 draw(60)
 local perPrizes = garbageOf(120)
 FrlgFont3.drawGlyph = realGlyph3
-T.check(perIdle < 0.3 and perSpin < 0.3 and perPrizes < 0.3, ("Slots draws next to no garbage (%.3f idle, %.3f spinning, %.3f prizes KB a frame)"):format(
+T.check(perIdle < 0.3 and perSpin < 0.3 and perPrizes < 0.3, ("Slots and the Prize Center draw next to no garbage (%.3f idle, %.3f spinning, %.3f the Prize Center KB a frame)"):format(
   perIdle, perSpin, perPrizes))
-for i, p in ipairs(Sl.prizes()) do if p.id == 68 and p.kind == "item" then sws.cursor = i end end
+for i, p in ipairs(Sl.prizes()) do if p.id == 68 and p.kind == "item" then pws.cursor = i end end
 local candies2 = Bag.get(s.bag, 68)
 press("a")
 T.check(Bag.get(s.bag, 68) == candies2 + 1, "A: a Rare Candy redeemed")
@@ -1898,16 +1902,20 @@ end
 for _, shape in ipairs({ { 480, 320 }, { 320, 480 }, { 900, 320 } }) do
   VP.width, VP.height = shape[1], shape[2]
   draw(2)
-  press("l")
+  T.check(not D.state().winFailed, "the Prize Center draws " .. shape[1] .. "x" .. shape[2])
+  press("b")
   draw(2)
-  T.check(not D.state().winFailed, "Slots draws " .. shape[1] .. "x" .. shape[2])
+  T.check(not D.state().winFailed and casinoW.state.id == "slots", "Slots draws " .. shape[1] .. "x" .. shape[2])
   press("r")
 end
 VP.width, VP.height = 480, 320
 press("b")
+T.check(D.window() and D.window().state.id == "slots", "B: from the Prize Center back to Rocket Slots")
+press("b")
 T.check(D.window() and D.window().state.sub == nil, "B: back to the Casino's lobby")
 press("b")
 T.check(D.window() == nil, "B again closes the Casino")
+end
 
 -- ------- the Hall of Fame: the game's records, newest first
 do

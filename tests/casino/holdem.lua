@@ -223,17 +223,22 @@ return function(H)
   end
   local S = Hd.state()
   local function kept() return store.data.casino and store.data.casino.holdem end
-  T.check(#Hd.TABLES == 3 and Hd.TABLES[1].sb == 50 and Hd.TABLES[1].bb == 100 and Hd.TABLES[1].buy == 5000
-    and Hd.TABLES[2].bb == 500 and Hd.TABLES[2].buy == 25000 and Hd.TABLES[3].bb == 2000 and Hd.TABLES[3].buy == 100000,
-    "three tables: 50 / 100 for 5,000, 250 / 500 for 25,000, 1,000 / 2,000 for 100,000")
+  T.check(#Hd.TABLES == 4 and Hd.TABLES[1].sb == 5 and Hd.TABLES[1].bb == 10 and Hd.TABLES[1].buy == 1000
+    and Hd.TABLES[2].sb == 50 and Hd.TABLES[2].bb == 100 and Hd.TABLES[2].buy == 5000
+    and Hd.TABLES[3].bb == 500 and Hd.TABLES[3].buy == 25000 and Hd.TABLES[4].bb == 2000 and Hd.TABLES[4].buy == 100000,
+    "four tables: 5 / 10 for 1,000, 50 / 100 for 5,000, 250 / 500 for 25,000, 1,000 / 2,000 for 100,000")
   s.money = 4000
-  local ok, why = Hd.sit(s, 1)
+  local ok, why = Hd.sit(s, 2)
   T.check(not ok and why == "money" and s.money == 4000 and not Hd.seated(), "sitting: not enough for the buy-in, nothing taken")
   s.money = 50000
-  ok = Hd.sit(s, 1)
-  T.check(ok and s.money == 45000 and kept() and kept().table == 1 and kept().stack == 5000 and kept().bought == 5000,
+  ok = Hd.sit(s, 2)
+  T.check(ok and s.money == 45000 and kept() and kept().table == 2 and kept().stack == 5000 and kept().bought == 5000,
     "sitting takes the buy-in; the seat is in the save")
-  ok, why = Hd.sit(s, 2)
+  -- (a seat kept before the ₽5 / ₽10 table came first: its table one along, once)
+  store.data.casino.holdem = { table = 1, stack = 5000, bought = 5000 }
+  T.check(Hd.seated() and kept().table == 2 and kept().v == 2 and Hd.state().bb == 100, "an older save's seat: the same table under its new number")
+  T.check(Hd.seated() and kept().table == 2, "(and only once)")
+  ok, why = Hd.sit(s, 3)
   T.check(not ok and why == "seated" and s.money == 45000, "sitting: one seat at a time")
   S = Hd.state()
   T.check(S.seated and S.phase == "idle" and not S.on and S.seats[1].stack == 5000 and S.sb == 50 and S.bb == 100, "the table set: the player's stack, the blinds")
@@ -501,7 +506,7 @@ return function(H)
 
   -- settle with a decision still to make: the hand is given up, played out, the stack stays in the save
   s.money = 50000
-  Hd.sit(s, 2)
+  Hd.sit(s, 3)
   S = Hd.state()
   script({})
   deal(2)
@@ -540,7 +545,7 @@ return function(H)
 
   -- a long shot's tickets: a stack cashed out at ten times what was bought in
   s.money = 50000
-  Hd.sit(s, 1)
+  Hd.sit(s, 2)
   S = Hd.state()
   stacks(52000, 5000, 5000, 5000)
   local had = Cs.tickets()
@@ -550,7 +555,7 @@ return function(H)
   -- ------- the opponents
   Hd._test.brain = nil
   s.money = 50000
-  Hd.sit(s, 1)
+  Hd.sit(s, 2)
   S = Hd.state()
   -- a broke one makes way; so does a rich one
   stacks(5000, 0, 25100, 5000)
@@ -710,8 +715,8 @@ return function(H)
     return table.concat(parts, "; ")
   end
   local HANDS_RUN = 2000
-  for tableNo = 1, 3 do
-    local r = simulate(tableNo, HANDS_RUN, ({ "tight", "steady", "wild" })[tableNo])
+  for tableNo = 1, 4 do
+    local r = simulate(tableNo, HANDS_RUN, ({ "steady", "tight", "steady", "wild" })[tableNo])
     T.check(r.leaks == 0 and r.sums, ("table %d, %d hands: the stacks, the pot, the rake and what left always sum to what was bought in (%d off)"):format(tableNo, HANDS_RUN, r.leaks))
     T.check(r.stuck == 0 and r.negative == 0 and r.over == 0, ("table %d: no hand stuck, no stack under zero, no bet over the round's, the rake within its rules (%d %d %d)"):format(tableNo, r.stuck, r.negative, r.over))
     T.check(r.raked == r.rk and r.wallet and r.got, ("table %d: the wallet paid exactly the buy-ins and got exactly the stack back (%+d)"):format(tableNo, r.stackNet))
@@ -754,18 +759,19 @@ return function(H)
   T.check(sub and sub.look and sub.state and sub.state.screen == "tables", "the window opens at the tables")
   local st = sub.state
   H.draw(W, false, 30)
-  T.check(H.hasHit(ARG.TABLE + 1) and H.hasHit(ARG.TABLE + 2) and H.hasHit(ARG.TABLE + 3), "a card for each table")
+  T.check(H.hasHit(ARG.TABLE + 1) and H.hasHit(ARG.TABLE + 2) and H.hasHit(ARG.TABLE + 3) and H.hasHit(ARG.TABLE + 4), "a card for each table")
   T.check(not H.press(W, "b") or W.state.sub == nil, "B at the tables goes back to the Casino")
   W, sub = H.open("holdem")
   st = sub.state
   H.draw(W, false, 10)
-  -- by buttons: the third table is too dear
-  H.go(W, "right") H.go(W, "right")
-  T.eq(st.cursor, 3, "the pad along the tables")
+  -- by buttons: the fourth table is too dear
+  H.go(W, "right") H.go(W, "right") H.go(W, "right")
+  T.eq(st.cursor, 4, "the pad along the tables")
   H.press(W, "a")
   T.check(st.screen == "tables" and s.money == 50000 and st.toast, "a table the wallet can't afford: told, nothing taken")
-  H.go(W, "left") H.go(W, "left") H.go(W, "left")
+  for _ = 1, 4 do H.go(W, "left") end
   T.eq(st.cursor, 1, "(never off the end)")
+  H.go(W, "right")
   H.press(W, "a")
   S = Hd.state()
   T.check(st.screen == "table" and s.money == 45000 and S.seated and S.phase == "idle", "A: sat down, the buy-in taken")
@@ -863,7 +869,7 @@ return function(H)
   W, sub = H.open("holdem")
   st = sub.state
   H.draw(W, false, 10)
-  W.tap(ARG.TABLE + 2)
+  W.tap(ARG.TABLE + 3)
   S = Hd.state()
   T.check(st.screen == "table" and s.money == 25000 and S.bb == 500, "a tap on a table: sat down")
   H.draw(W, false, 10)
@@ -939,7 +945,7 @@ return function(H)
   W.tap(ARG.LEAVE)
   T.check(st.screen == "tables" and s.money == 25000 + stack and not kept(), "a tap on Leave: cashed out")
   -- busted: Rebuy or Leave
-  W.tap(ARG.TABLE + 1)
+  W.tap(ARG.TABLE + 2)
   S = Hd.state()
   H.draw(W, false, 5)
   S.button = 4

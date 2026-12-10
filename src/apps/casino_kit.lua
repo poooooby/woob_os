@@ -5,7 +5,7 @@
 --
 --   Ck = casinoKit(env)        (made once: the casino's window keeps it as env.ck)
 --   Ck.C                       the colours (constants: never changed)
---   Ck.STAGE.<name>            a stage's colours: lobby, roulette, cards, poker, race, fight (top / foot the
+--   Ck.STAGE.<name>            a stage's colours: lobby, roulette, cards, poker, race, fight, prizes (top / foot the
 --                              ground, three lights, plate / plateTop a sign's two tones, tint the game's colour)
 --   Ck.stage(body, clock, look)            the dark ground, its drifting lights and specks, the glass themes'
 --                                          slanted bands and dots (K.pattern)
@@ -81,13 +81,16 @@ local STAGE = {
            plate = { 168, 82, 12 }, plateTop = { 240, 140, 40 }, tint = { 255, 150, 50 } },
   fight = { top = { 52, 10, 20 }, foot = { 10, 3, 10 }, { 240, 50, 60 }, { 252, 186, 60 }, { 150, 70, 255 },
             plate = { 150, 28, 22 }, plateTop = { 244, 86, 52 }, tint = { 240, 60, 70 } },
+  prizes = { top = { 44, 20, 66 }, foot = { 10, 5, 22 }, { 252, 196, 60 }, { 80, 200, 240 }, { 255, 92, 170 },
+             plate = { 170, 96, 10 }, plateTop = { 250, 170, 40 }, tint = { 255, 176, 40 } },
 }
 -- a chip's colour by its value, its edge marks'
 local CHIP = {
   { 50000, { 252, 204, 60 }, { 120, 76, 8 } }, { 10000, { 150, 80, 230 }, { 255, 255, 255 } },
   { 5000, { 40, 40, 52 }, { 252, 204, 60 } }, { 1000, { 40, 170, 100 }, { 255, 255, 255 } },
   { 500, { 60, 120, 230 }, { 255, 255, 255 } }, { 100, { 222, 48, 70 }, { 255, 255, 255 } },
-  { 0, { 236, 232, 240 }, { 70, 110, 200 } },
+  { 50, { 255, 140, 40 }, { 255, 255, 255 } }, { 10, { 236, 232, 240 }, { 70, 110, 200 } },
+  { 0, { 200, 196, 210 }, { 90, 90, 110 } },
 }
 local RANK = { [11] = "J", [12] = "Q", [13] = "K", [14] = "A" }
 local PARTICLES = 70

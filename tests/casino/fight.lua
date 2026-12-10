@@ -317,8 +317,8 @@ return function(H)
   s.money = 50000
   local p0, st0, w0 = counts()
   T.check(Fi.result() == nil and Fi.collect(s) == nil, "nothing to collect before a bet")
-  local r, why = Fi.bet(s, 1, 1, 50)
-  T.check(r == nil and why == "stake" and s.money == 50000, "a stake under ₽100 is refused")
+  local r, why = Fi.bet(s, 1, 1, 5)
+  T.check(r == nil and why == "stake" and s.money == 50000, "a stake under ₽10 is refused")
   r, why = Fi.bet(s, 1, 1, 60000)
   T.check(r == nil and why == "stake" and s.money == 50000, "a stake over ₽50,000 is refused")
   r, why = Fi.bet(s, 4, 1, 1000)
@@ -329,7 +329,7 @@ return function(H)
   r, why = Fi.bet(s, 1, 1, 500)
   T.check(r == nil and why == "money" and s.money == 400 and Fi.result() == nil, "not enough money: nothing taken, no bout")
   s.money = 50000
-  T.check(Fi.STAKES[1] == 100 and Fi.STAKES[#Fi.STAKES] == 50000 and Fi.MIN == 100 and Fi.MAX == 50000, "the stakes: ₽100 to ₽50,000")
+  T.check(Fi.STAKES[1] == 10 and Fi.STAKES[#Fi.STAKES] == 50000 and Fi.MIN == 10 and Fi.MAX == 50000, "the stakes: ₽10 to ₽50,000")
   for _, chip in ipairs(Cs.CHIPS) do
     local found = false
     for _, v in ipairs(Fi.STAKES) do found = found or v == chip end
@@ -541,11 +541,11 @@ return function(H)
   H.pass(1.5, W)
   H.press(W, "b")
   T.check(st.mode == "card" and W.state.sub ~= nil, "B afterwards: the card (not the lobby)")
-  s.money = 40
+  s.money = 5
   H.draw(W, false, 5)
   T.check(not H.hasHit(BET), "with no money for the smallest stake the button is off")
   H.press(W, "a")
-  T.check(st.mode == "card" and s.money == 40 and st.toast ~= nil, "and A says so")
+  T.check(st.mode == "card" and s.money == 5 and st.toast ~= nil, "and A says so")
   -- a window closed mid-bout settles
   s.money = 50000
   W, sub = H.open("fight")

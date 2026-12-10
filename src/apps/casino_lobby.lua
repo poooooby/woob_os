@@ -4,19 +4,21 @@
 -- stretch, two fighters trading blows in the ring -- its name on a slanted plate, a small tag saying what's on
 -- there now (the last number, free spins waiting, a seat kept at the Hold'em table, the race's number, LIVE),
 -- and the best win made at it. Two spotlights sweep the floor; along the foot a ticker runs the house's news
--- (the best wins, what the tickets are for), called by Meowth, who hops when the cursor moves.
+-- (the best wins, what the tickets are for), called by Meowth, who hops when the cursor moves; at its end the Prize
+-- Center's button (a ticket and its name on a gold plate), the pad's place after the doors.
 --
 --   L = lobby(env, Ck, Cs, st, games, nameKey, tagKey)   (src/apps/casino.lua, the host: st its state --
 --       cursor, cols, openedAt, clip; games the ids on show; the words' keys by id)
 --   L.refresh()   what the tags and the ticker say, read again (the lobby opened, a game left: never per frame)
 --   L.moved()     the cursor moved: Meowth hops
---   L.draw(x, y, w, h, clock, portrait)   the tiles (hits "win", L.HIT + i), the ticker, the lights
+--   L.draw(x, y, w, h, clock, portrait)   the tiles (hits "win", L.HIT + i), the ticker, the Prize Center's button
+--       (hit "win", L.PRIZES; st.prizeShown while there's room for it), the lights
 --   L.TILE[id]    a game's colour
 -- Nothing here makes a table or a string per frame: the ticker's lines are made in L.refresh.
 
 local floor, max, min, sin, cos, abs, pi, ceil = math.floor, math.max, math.min, math.sin, math.cos, math.abs, math.pi, math.ceil
 
-local HIT = 9000
+local HIT, PRIZES = 9000, 9101
 local TICKER_H, GAP = 7.5, 2.6
 -- each game's colour, and its scene's ground (top, foot)
 local TILE = {
@@ -41,7 +43,7 @@ local GEM, LEAF = { 60, 210, 140 }, { 110, 204, 90 }
 return function(env, Ck, Cs, st, games, nameKey, tagKey)
   local K, T, C = env.K, env.T, Ck.C
   local Sl = env.slots
-  local L = { HIT = HIT, TILE = TILE }
+  local L = { HIT = HIT, PRIZES = PRIZES, TILE = TILE }
   local function G() return K.graphics() end
   local numText = K.textCache(function(n) return tostring(n) end)
   local timesText = K.textCache(function(n) return "×" .. tostring(n) end)
@@ -474,6 +476,28 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey)
     if not ok then monFallback(52, cx, foot + 1, 10) end
   end
 
+  -- the Prize Center's button: a gold plate, a ticket on it, the name; lit and framed when the pad is on it
+  local function drawPrizeButton(x, y, w, h, clock, hot)
+    K.themeHold(true)
+    Ck.glow(x + w / 2, y + h / 2, w * 0.6, h * 1.2, C.gold, hot and 0.36 + 0.08 * sin(clock * 4) or 0.12)
+    local b = K.R(x, y, w, h)
+    K.shadow(b, 1.8, hot and 1.2 or 0.6, 0.35)
+    K.grad(b, 1.8, C.goldTop, C.goldDark)
+    Ck.glaze(b, 1.8)
+    if hot then K.shine(b, 1.8, 0.2) end
+    local s = h * 0.5
+    K.col(C.red)
+    K.box("fill", K.R(x + 2.2, y + (h - s) / 2, s * 1.5, s), s * 0.15)
+    K.col(C.goldTop)
+    K.box("fill", K.R(x + 2.2 + s * 0.45, y + (h - s) / 2 + s * 0.2, s * 0.6, s * 0.6), s * 0.1)
+    local word = T("casino.game.prizes")
+    local fs = K.fit(word, 3.8, w - s * 1.5 - 5.4)
+    K.bold(word, x + s * 1.5 + 3.6, y + (h - fs * 1.2) / 2, fs, C.cardInk)
+    K.themeHold(false)
+    if hot then Ck.focus(b, 1.8) end
+    K.addHit(b, "win", PRIZES)
+  end
+
   -- two spotlights sweeping the floor
   local function drawLights(x, y, w, h, clock)
     if K.retro() then return end
@@ -571,7 +595,15 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey)
       if hot then Ck.focus(b, 2.2) end
       K.addHit(b, "win", HIT + i)
     end
-    if ticker then drawTicker(x, y + h - TICKER_H, w, clock) end
+    -- (the ticker, the Prize Center's button at its end; without room for them the pad stays on the doors)
+    st.prizeShown = ticker
+    if ticker then
+      local bw = min(w * 0.36, K.width(T("casino.game.prizes"), 3.8) + TICKER_H * 0.75 + 6.4)
+      drawTicker(x, y + h - TICKER_H, w - bw - GAP, clock)
+      drawPrizeButton(x + w - bw, y + h - TICKER_H, bw, TICKER_H, clock, st.cursor == n + 1)
+    elseif st.cursor > n then
+      st.cursor = n
+    end
   end
 
   L.refresh()
