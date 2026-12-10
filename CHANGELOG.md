@@ -5,6 +5,8 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-09
+
 ### Added
 - **Every WoobOS option in the Settings app.** What was only in OPTIONS > WOOBOS is in Settings on the PC and
   WoobPad too, and it's the same switch in both places: change it in one and the other shows it. A new

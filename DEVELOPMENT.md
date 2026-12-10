@@ -487,7 +487,7 @@ loss whatever the bet, which prices the prize corner (Rare Candy 15 ≈ ₽4.4k,
   WoobleDex: the pick skips a special whose species (`speciesOfDex`), moves (`moveNum`: the constants, else
   main.lua's `deps.moveNum` = the engine's `Gen3Compat.moveId`, which knows a mod's moves: Water Shuriken 646,
   Night Slash 355) or Battle Bond (`deps.battleBond` = WoobleDex's `exports.abilities.giveBattleBond`, on its
-  form-changes branch) the game lacks. `giveBattleBond(mon)` turns its hidden ability to Battle Bond and on;
+  released 2026-12-09) the game lacks. `giveBattleBond(mon)` turns its hidden ability to Battle Bond and on;
   refused, nothing is made and the tickets stay (reason `unavailable`). Tests stand in for both through
   `Sl.deps` and dice that vary (the scripted ones roll a personality of 0: female). Driver scratchpad
   `ash_driver.lua`.
@@ -1749,7 +1749,7 @@ Sp. Atk, its Sp. Def beside it). Drop the `_mech` route once players have the Wo
 `Bx.traitSource(fn | core | false | nil)` is gb_test's seam (a traitsOf-like function, or a core for the older route);
 driver scratchpad `gbsum_driver.lua` (`mods_run.sh red <tag> gbsum_driver.lua woob_os national_dex_gen3`).
 
-Hidden abilities (2026-12-08): WoobleDex's Ability Patch and Battle Bond (its form-changes branch) keep the flag on the
+Hidden abilities (2026-12-08): WoobleDex's Ability Patch and Battle Bond (released 2026-12-09) keep the flag on the
 Pokémon (`mon.extra.national_dex_gen3.hiddenAbility`, and on Gen 3 the ability itself in `mon.ability`, which our reads
 already take first); its `exports.abilities.hasHidden(mon)` (both families) is what we ask. Gen 3: main.lua
 `env.bx.hiddenAbility` -> `Bx.info`'s `hidden` (the Boxes preview) and `Bx.summary`'s `abilityHidden`; the party's
