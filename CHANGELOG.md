@@ -5,6 +5,8 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [0.35.1] - 2026-12-11
+
 ### Fixed
 - **Item pictures in the Bag on Red / Blue / Yellow and Gold / Silver / Crystal.** The Bag and the party's
   cards painted a grey tile with the item's first letter over each item's picture (a "?" for a name in
