@@ -342,6 +342,52 @@ do
   frame(3)
 end
 
+-- ------- OPTIONS from the START menu grows in from the screen's middle, fading in over the field, and goes the
+-- same way backwards -- the game told it closed only once it's gone. Headless there's no canvas to draw it into,
+-- so it opens and closes at once (everything above); here one is stood in for
+do
+  frame(1, "b")
+  frame(3)
+  T.check(not Tm.isOpen(), "OPTIONS closed at once without a canvas")
+  T.check(Tm.canGrow() == false, "headless: no growing")
+  rawset(G, "newCanvas", function() return { getDimensions = function() return 480, 320 end } end)
+  rawset(G, "getDimensions", function() return 480, 320 end)
+  Tm._canGrow = nil
+  local before = closed
+  Screens.get("option", s).show({ session = s, game = game, onClose = function() closed = closed + 1 end })
+  T.check(Tm.isOpen() and Tm.growing() and Tm.state().grow.phase == "in", "with one: OPTIONS grows in")
+  frame(3)
+  T.check(Tm.growing() and pg() ~= nil, "  on its way, its page there already")
+  frame(1, "down")
+  T.check(pg().cur == 2, "  and it answers as it comes")
+  frame(15)
+  T.check(Tm.isOpen() and not Tm.growing(), "whole after a fifth of a second")
+  frame(1, "b")
+  T.check(Tm.isOpen() and Tm.state().grow.phase == "out" and closed == before, "B: shrinking away, the game not told yet")
+  local at = pg().cur
+  frame(1, "down")
+  T.check(Tm.isOpen() and pg().cur == at, "  nothing answers on the way out")
+  frame(12)
+  T.check(not Tm.isOpen() and closed == before + 1 and not Stack.has(Sh.MAP_ID), "gone: closed, the game told once")
+  -- (B while it's still coming in: back out from where it is)
+  Screens.get("option", s).show({ session = s, game = game, onClose = function() closed = closed + 1 end })
+  frame(4)
+  frame(1, "b")
+  T.check(Tm.isOpen() and Tm.state().grow.phase == "out", "B partway in: back out from there")
+  frame(12)
+  T.check(not Tm.isOpen(), "  and gone")
+  rawset(G, "newCanvas", nil)
+  rawset(G, "getDimensions", nil)
+  Tm._canGrow = nil
+  -- (the rest as before: OPTIONS up again, at once)
+  Screens.get("option", s).show({ session = s, game = game, onClose = function() closed = closed + 1 end })
+  frame(3)
+  T.check(Tm.isOpen() and not Tm.growing(), "without one again: at once")
+  P0 = pg()
+  -- (the count of closes as the checks below expect it: none yet)
+  closed = 0
+end
+
 -- ------- the hints' buttons: the player's own keys on a keyboard, the controller's buttons on a controller
 do
   local Hk = X._test.env.hintKeys

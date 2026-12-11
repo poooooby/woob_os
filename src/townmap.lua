@@ -11,6 +11,11 @@
 --                        (window(ctx, env)), app, chrome, backKey (the toolbar's way back; default the PokéNav's); cancel(): B, or that) ; Tm.close() ;
 --                        Tm.isOpen() ; Tm.state()
 --   Tm.draw(G, vp) ; Tm.input(input) ; Tm.pointer(ev) -> true ; Tm.wheel(dy) -> true
+--   opts.grow = see(on): the window fades in over the field as it grows out from the screen's middle (OPTIONS,
+--                        MODS from the START menu); Tm.shrink(after) the same backwards, after() once it's gone.
+--                        The whole window is drawn into a canvas of the window's size and that laid over the
+--                        field, smaller and fainter: one fade for everything in it, no text made at odd sizes.
+--                        Where canvases can't be made (headless) it opens and closes at once.
 --   opts.veil = see(on): a fade through black from the field and back to it, the host's own (a shop
 --                        counter): the field to black, then the window up from it; Tm.leave(after) the
 --                        same backwards, after() once the field is back. see(true) shows the field
@@ -54,12 +59,74 @@ return function(deps)
       r.veil = { phase = "in", t = now(), after = nil }
       pcall(opts.veil, true)
     end
+    if opts.grow and Tm.GROW.IN > 0 and Tm.canGrow() then
+      r.grow = { phase = "in", t = now(), after = nil }
+      pcall(opts.grow, true)
+    end
     return true
   end
   function Tm.close()
     local w = r and r.win
     r = nil
+    Tm.growDone()
     if w and w.close then pcall(w.close) end
+  end
+
+  -- ------- growing in, shrinking out: `in` (the window from FROM of its size and clear to whole), nil while it
+  -- stands, `out` (back the same way; then after())
+  Tm.GROW = { IN = 0.2, OUT = 0.16, FROM = 0.88 }
+  local growC, growW, growH = nil, 0, 0
+  -- (can a canvas be made here: asked once)
+  function Tm.canGrow()
+    if Tm._canGrow == nil then
+      local LG = love and love.graphics
+      local ok, c = pcall(function() return LG.newCanvas(1, 1) end)
+      Tm._canGrow = ok and c ~= nil and type(LG.setCanvas) == "function" and type(LG.getCanvas) == "function"
+      if ok and type(c) == "userdata" and c.release then pcall(c.release, c) end
+    end
+    return Tm._canGrow
+  end
+  -- (the canvas let go: it's the window's size, held only while something moves)
+  function Tm.growDone()
+    if growC and type(growC) == "userdata" and growC.release then pcall(growC.release, growC) end
+    growC, growW, growH = nil, 0, 0
+  end
+  -- -> true when it's shrinking away now (after() comes later), false: nothing to play, close at once
+  function Tm.shrink(after)
+    if not (r and r.opts.grow and Tm.GROW.OUT > 0 and Tm.canGrow()) then return false end
+    local g = r.grow
+    if g and (g.phase == "out" or g.phase == "gone") then return true end
+    -- (from partway in: back from where it is)
+    local k = 1
+    if g and g.phase == "in" then k = min(1, max(0, (now() - g.t) / Tm.GROW.IN)) end
+    r.grow = { phase = "out", t = now() - (1 - k) * Tm.GROW.OUT, after = after }
+    pcall(r.opts.grow, true)
+    return true
+  end
+  function Tm.growing() return r ~= nil and r.grow ~= nil and r.grow.phase ~= nil end
+  -- (stepped once a frame from the draw) -> how much of it is there, 0 .. 1 | nil while it stands
+  local function growStep(clock)
+    local g = r.grow
+    if not (g and g.phase) then return nil end
+    if g.phase == "in" then
+      local t = (clock - g.t) / Tm.GROW.IN
+      if t >= 1 then
+        g.phase = nil
+        pcall(r.opts.grow, false)
+        Tm.growDone()
+        return nil
+      end
+      return K.outCubic(t)
+    end
+    local t = (clock - g.t) / Tm.GROW.OUT
+    if g.phase == "gone" or t >= 1 then
+      local after = g.after
+      g.phase, g.after = "gone", nil
+      Tm.growDone()
+      if after then after() end
+      return 0
+    end
+    return K.outCubic(1 - t)
   end
 
   -- ------- the veil: in (the field to black), up (the window from black), down (the window to black),
@@ -121,7 +188,7 @@ return function(deps)
   function Tm.input(input)
     if not (r and input) then return end
     cur = input
-    if Tm.veiling() then return end
+    if Tm.veiling() or (r.grow and r.grow.phase == "out") then return end
     if r.waitRelease then
       local okD, down = pcall(input.isDown, input, "a")
       if input:wasPressed("a") or (okD and down) then return end
@@ -178,7 +245,7 @@ return function(deps)
   -- every finger to the map (it turns, tilts and pinches); a still one's release is a tap
   function Tm.pointer(ev)
     if not (r and type(ev) == "table") then return true end
-    if Tm.veiling() then
+    if Tm.veiling() or (r.grow and r.grow.phase == "out") then
       r.touch[ev.id or 1] = nil
       return true
     end
@@ -221,13 +288,37 @@ return function(deps)
     return true
   end
   function Tm.wheel(dy)
-    if r and r.win.scroll and not Tm.veiling() then pcall(r.win.scroll, dy * 10) end
+    if r and r.win.scroll and not Tm.veiling() and not (r.grow and r.grow.phase == "out") then
+      pcall(r.win.scroll, dy * 10)
+    end
     return true
   end
 
   function Tm.draw(G, vp)
     if not r then return end
     local clock = now()
+    -- (growing in or shrinking out: the window drawn whole into a canvas, laid over the field after)
+    local gk = growStep(clock)
+    if not r then return end
+    local target = nil
+    if gk then
+      -- (as big as what it's drawn onto: the window, or the canvas the engine handed the hud)
+      local onto = G.getCanvas()
+      local ww0, wh0
+      if onto then ww0, wh0 = onto:getDimensions() else ww0, wh0 = G.getDimensions() end
+      if not (growC and growW == ww0 and growH == wh0) then
+        Tm.growDone()
+        local ok, c = pcall(G.newCanvas, ww0, wh0)
+        if ok and c then growC, growW, growH = c, ww0, wh0 end
+      end
+      if growC then
+        target = G.getCanvas()
+        G.setCanvas(growC)
+        G.clear(0, 0, 0, 0)
+      else
+        gk = nil
+      end
+    end
     local pw, ph = K.frame(G, vp, Tm.PAGE, clock - r.t0)
     local b = r.body
     local w = r.win
@@ -242,8 +333,8 @@ return function(deps)
       return
     end
     -- (a window fading over the field shows it through: win.see() true)
-    local through = false
-    if w.see then
+    local through = gk ~= nil
+    if w.see and not through then
       local okS, yes = pcall(w.see)
       through = okS and yes == true
     end
@@ -301,7 +392,10 @@ return function(deps)
     if r and K.accentNow then r.acc = K.accentNow() end
     K.scissor()
     -- (the window closed itself while drawing -- a lesson's last press, an HP bar's end: nothing more of it)
-    if not r then return end
+    if not r then
+      if gk then G.setCanvas(target) end
+      return
+    end
     if locked() then
       -- (the game's busy: nothing here that changes the party or the money until it's done)
       K.col(K.BLACK, 0.6)
@@ -327,6 +421,20 @@ return function(deps)
     if black > 0 then
       G.setColor(0, 0, 0, black)
       G.rectangle("fill", 0, 0, K.ww, K.wh)
+    end
+    if gk then
+      -- (onto the field: a black coming up behind it -- whole, it's the black the window stands on -- then the
+      -- window itself, smaller and fainter the less of it there is)
+      G.setCanvas(target)
+      G.setScissor()
+      G.setColor(0, 0, 0, gk)
+      G.rectangle("fill", 0, 0, K.ww, K.wh)
+      local s = Tm.GROW.FROM + (1 - Tm.GROW.FROM) * gk
+      G.setBlendMode("alpha", "premultiplied")
+      G.setColor(gk, gk, gk, gk)
+      G.draw(growC, K.ww / 2, K.wh / 2, 0, s, s, growW / 2, growH / 2)
+      G.setBlendMode("alpha")
+      G.setColor(1, 1, 1, 1)
     end
     if deps.keepHits then keepHits() end
   end

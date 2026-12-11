@@ -216,6 +216,9 @@ return function(mod, deps)
   function H.opaque(id, yes)
     local st = states[id]
     if st then st.isOpaque = yes and true or false end
+    -- (the desktop fading in over the field: the game's PC menu's carrier under it shows the field with it)
+    local c = H.carrierNow
+    if id == "woob_os" and type(c) == "table" and not c.done then c.isOpaque = yes and true or false end
   end
   function H.has(id)
     local st = states[id]

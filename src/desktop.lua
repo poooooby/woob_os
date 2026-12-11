@@ -61,6 +61,18 @@ return function(deps)
   -- the boot (seconds): the screen black, the W with its progress bar (full FILL in, held full to
   -- the end of LOGO), the desktop fading up
   D.BOOT = { BLACK = 0.25, LOGO = 1.1, FILL = 0.75, REVEAL = 0.45 }
+  -- how they come and go (seconds; 0: at once). The PC: the field to black, then the black off the PC, its boot
+  -- starting from there (ctx.fade, ctx.seeField: the shell shows the field under the black). WoobPad: up from under
+  -- the screen's foot, a little past its place and back; put away, the same backwards (ctx.rise)
+  D.FADE = { IN = 0.16, OUT = 0.2 }
+  D.SLIDE = { IN = 0.28, OUT = 0.22, PAST = 1.15 }
+  -- (0 -> 1, a little past 1 on the way: the bounce at the top)
+  local function pastAndBack(t)
+    if t <= 0 then return 0 end
+    if t >= 1 then return 1 end
+    local u, k = t - 1, D.SLIDE.PAST
+    return 1 + (k + 1) * u * u * u + k * u * u
+  end
   local function revealAt() return D.BOOT.BLACK + D.BOOT.LOGO end
   local function bootLength() return revealAt() + D.BOOT.REVEAL end
   -- the bar (0..1) at `into` seconds past the black: quick at first, full from the reveal on
@@ -243,6 +255,9 @@ return function(deps)
           padGlow = 0, padN = 0, padQ = { {}, {}, {} },
           waitRelease = true, booted = PAD or ctx.warm or options().boot == false }
     if r.booted then r.t0 = now() - bootLength() end
+    -- (the PC opened from the field: through black first; the pad taken out: up from the foot)
+    if not PAD and ctx.fade and D.FADE.IN > 0 then r.fadeAt = now() end
+    if PAD and ctx.rise and D.SLIDE.IN > 0 then r.riseAt = now() end
     if Nd then Nd.reset() end
     -- (back from one of the game's screens an app's window opened: the window again, as it was)
     local resume = ctx.resume
@@ -578,6 +593,11 @@ return function(deps)
   local function logoff()
     r.sheet = nil
     se("SE_SELECT")
+    -- (the pad: back down under the screen's foot first; the draw puts it away once it's there)
+    if PAD and D.SLIDE.OUT > 0 then
+      if not r.leaveAt then r.leaveAt, r.menuOpen = now(), false end
+      return
+    end
     if r.ctx.logoff then r.ctx.logoff() end
   end
   local function menuChoose(i)
@@ -637,6 +657,8 @@ return function(deps)
   function D.input(input)
     if not (r and input) then return end
     cur = input
+    -- (on its way in through black, or on its way out: nothing answers)
+    if r.leaveAt or (r.fadeAt and not r.fadeOutAt) then return end
     if r.waitRelease then
       local okD, down = pcall(input.isDown, input, "a")
       if input:wasPressed("a") or (okD and down) then return end
@@ -758,6 +780,7 @@ return function(deps)
 
   function D.wheel(dy)
     if not r then return false end
+    if r.leaveAt then return true end
     if r.sheet == "notes" and Nd then
       Nd.wheel(dy)
       return true
@@ -839,6 +862,10 @@ return function(deps)
 
   function D.pointer(ev)
     if not (r and type(ev) == "table") then return false end
+    if r.leaveAt or (r.fadeAt and not r.fadeOutAt) then
+      r.press = nil
+      return true
+    end
     local x, y = tonumber(ev.x) or 0, tonumber(ev.y) or 0
     local press = r.press
     if r.sheet == "notes" and Nd and not (press and press.pulling) then
@@ -1943,7 +1970,7 @@ return function(deps)
   function RF.device(L)
     local G = K.graphics()
     local F = RF.of()
-    K.col(BLACK, 0.55)
+    K.col(BLACK, 0.55 * (r.dimK or 1))
     G.rectangle("fill", 0, 0, K.ww, K.wh)
     K.themeHold(true)
     local body = L.body
@@ -2035,7 +2062,7 @@ return function(deps)
   local function drawPadDevice(L)
     if K.retro() then return RF.device(L) end
     local G = K.graphics()
-    K.col(BLACK, 0.55)
+    K.col(BLACK, 0.55 * (r.dimK or 1))
     G.rectangle("fill", 0, 0, K.ww, K.wh)
     local body = L.body
     K.shadow(body, 12, 2.5, 0.55)
@@ -2660,7 +2687,43 @@ return function(deps)
   function D.draw(g, vp)
     if not (r and g and vp) then return end
     local clock = now()
+    -- (the PC coming in: the field going to black under it, nothing of the PC yet; then the black lifts off it,
+    -- its boot starting as it does)
+    if r.fadeAt and not r.fadeOutAt then
+      local t = (clock - r.fadeAt) / D.FADE.IN
+      if t < 1 then
+        K.frame(g, vp, D.PAGE, 0)
+        g.setColor(0, 0, 0, max(0, t))
+        g.rectangle("fill", 0, 0, K.ww, K.wh)
+        g.setColor(1, 1, 1, 1)
+        return
+      end
+      r.fadeOutAt = clock
+      r.t0 = r.booted and clock - bootLength() or clock
+      if r.ctx.seeField then pcall(r.ctx.seeField, false) end
+    end
+    -- (the pad put away: gone once it's back under the foot)
+    if r.leaveAt and clock - r.leaveAt >= D.SLIDE.OUT then
+      local away = r.ctx.logoff
+      r.leaveAt = nil
+      if away then away() end
+      return
+    end
     local pw, ph, portrait = K.frame(g, vp, D.PAGE, clock - r.t0)
+    -- (the pad on its way up or down: everything of it that far below its place, the field's dim with it)
+    r.dimK = 1
+    if r.riseAt or r.leaveAt then
+      local e
+      if r.leaveAt then
+        e = pastAndBack(1 - (clock - r.leaveAt) / D.SLIDE.OUT)
+      else
+        local t = (clock - r.riseAt) / D.SLIDE.IN
+        if t >= 1 then r.riseAt = nil end
+        e = pastAndBack(t)
+      end
+      r.dimK = max(0, min(1, e))
+      K.transform(K.sc, K.ox, K.oy + floor((1 - e) * (ph + 6) * K.sc + 0.5))
+    end
     local L = layoutKey.L
     if not (L and layoutKey.pw == pw and layoutKey.ph == ph and layoutKey.portrait == portrait) then
       L = D.layout(pw, ph, portrait)
@@ -2812,6 +2875,16 @@ return function(deps)
       local halves = halvesOf(hints)
       drawHints(halves[1], L.hints, C.bar, false, C.ink, C.ink)
       drawHints(halves[2], L.hints2, C.bar, false, C.ink, C.ink)
+    end
+    -- (the PC's way in: the black lifting off it)
+    if r.fadeOutAt then
+      local a = 1 - (clock - r.fadeOutAt) / max(0.001, D.FADE.OUT)
+      if a > 0 then
+        g.setColor(0, 0, 0, a)
+        g.rectangle("fill", 0, 0, K.ww, K.wh)
+      else
+        r.fadeAt, r.fadeOutAt = nil, nil
+      end
     end
     g.setColor(1, 1, 1, 1)
     if launch and launch.window then

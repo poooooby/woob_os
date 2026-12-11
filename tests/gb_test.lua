@@ -107,6 +107,11 @@ end
 local run = T.sdk.loadMods({ "mods/woob_os" }, { generation = GEN, data = data, fs = testFs() })
 T.eq(#run.errors, 0, "loads clean on " .. GAME .. " (" .. tostring(run.errors[1]) .. ")")
 local X = run.loader.exports.woob_os
+-- (the PC's fade in from the field and the pad's slide take time: off here; desktop_test and pad_test check them)
+if X and X._test and X._test.desktop and X._test.desktop.FADE then
+  X._test.desktop.FADE.IN = 0
+  if X._test.pad and X._test.pad.SLIDE then X._test.pad.SLIDE.IN, X._test.pad.SLIDE.OUT = 0, 0 end
+end
 T.check(X ~= nil and X._test ~= nil and X._test.host ~= nil, "the Game Boy wiring is made (src/gb/main.lua)")
 if not (X and X._test and X._test.host) then return T.finish("woob_os gb (" .. GAME .. ")") end
 local Sh, D, Wt, H, Settings = X._test.shell, X._test.desktop, X._test.watch, X._test.host, X._test.settings

@@ -385,7 +385,7 @@ return function(engine, deps)
         local okC, err = pcall(onClose)
         if not okC then log("after MODS: %s", tostring(err)) end
       end
-    end, nil, { menu = model, chrome = false, noHints = true })
+    end, nil, { menu = model, chrome = false, noHints = true, grow = true })
     if not (ok and got) then
       open = false
       if not ok then log("the modern MODS failed to open: %s", tostring(got)) end

@@ -63,6 +63,11 @@ local run = T.sdk.loadMods({ "mods/woob_os" }, { data = {}, generation = 3 })
 T.eq(#run.errors, 0, "loads clean (" .. tostring(run.errors[1]) .. ")")
 run.loader.events:emit("game.ready", {})
 local X = run.loader.exports.woob_os
+-- (the PC's fade in from the field and the pad's slide take time: off here; desktop_test and pad_test check them)
+if X and X._test and X._test.desktop and X._test.desktop.FADE then
+  X._test.desktop.FADE.IN = 0
+  if X._test.pad and X._test.pad.SLIDE then X._test.pad.SLIDE.IN, X._test.pad.SLIDE.OUT = 0, 0 end
+end
 local Sh, Apps, Wt, Tm = X._test.shell, X._test.apps, X._test.watch, X._test.townmap
 local M3 = X._test.map3d
 local Settings = X._test.settings

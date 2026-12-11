@@ -243,7 +243,7 @@ return function(H, Os, deps)
     if model then
       open = true
       ok, got = pcall(Sh.openFull, "options", self.game.save, function() self.finish() end, nil,
-                      { menu = model, chrome = false, noHints = true })
+                      { menu = model, chrome = false, noHints = true, grow = true })
       if not ok then log("the modern OPTIONS failed to open: %s", tostring(got)) end
     end
     if not (ok and got) then

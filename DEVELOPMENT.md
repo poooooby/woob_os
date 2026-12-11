@@ -916,6 +916,33 @@ screenshots each. Settings changed by hand during it are the real ones.
   R-Bay and Slots draw their own dark backdrops (soft lights over a night colour) and dark panes through
   `K.glass(b, rad, a, tint, sheen, edge)` with a dark tint. `env.appIcon(app, x, y, size, a)` and
   `Wall.draw(..., fit, a)` take an alpha; the icons' glyphs take the kit's fade themselves.
+- **The PC's and WoobPad's way in** (2026-12-11; src/desktop.lua, each desktop its own numbers). The PC from the
+  field (`ctx.fade`, set by the shell's `openDesktop` unless it's back from an app's errand: `warm`): `D.FADE`
+  `IN` 0.16 s of the field going to black -- the draw is only that black, nothing answers -- then
+  `ctx.seeField(false)`, the boot's clock started there (`r.t0`), and the black lifting off the PC over `OUT`
+  0.2 s. The field shows under the black because the layer isn't full screen while the shell's `deskSee` is
+  set (`SEE_DESK`, `Layer.draw` paints nothing then); on the Game Boy games `H.opaque("woob_os", false)` also
+  makes the game's PC menu's carrier under it see-through (it's a black state of its own). WoobPad taken out
+  (`ctx.rise`, set by `Sh.openWatch`, not by its reopen after a game screen): `D.SLIDE` `IN` 0.28 s up from
+  under the foot along `pastAndBack` (a back-out curve, `PAST` how far over), the whole draw moved by
+  `K.transform` and the field's dim with it (`r.dimK`); put away (`logoff()` on the pad): `r.leaveAt`, the same
+  curve backwards over `OUT` 0.22 s, nothing answering, and the draw calls `ctx.logoff()` once it's down. An
+  app's own `ctx.done()` / `ctx.finish()` still closes at once. Tests move their own clock, so the five that
+  open the PC or the pad zero `FADE.IN` / `SLIDE.IN` / `SLIDE.OUT` at the top; desktop_test and pad_test check
+  the two on their own. Drivers: scratchpad `padpc_driver.lua` (Gen 3), `gbpadpc_driver.lua` (Crystal), the
+  numbers made 2 s so a picture catches each partway.
+- **OPTIONS' and MODS' way in** (2026-12-11; src/townmap.lua, `Sh.openFull(..., { grow = true })`: the game's
+  OPTIONS on every game, MODS). `Tm.GROW` `IN` 0.2 s: the window fades in over the field as it grows from `FROM`
+  (0.88) of its size about the screen's middle; `Tm.shrink(after)` the same backwards over `OUT` 0.16 s, the
+  shell's close waiting for it (as a veil's does), nothing answering on the way out; B partway in turns it back
+  from where it is. The whole window is drawn into a canvas the size of what the hud is drawn onto and that laid
+  over the field with one alpha (premultiplied), a black coming up behind it that at 1 is the black the window
+  stands on: one fade for everything in it, panes over panes and pictures alike, and no text made at in-between
+  sizes (scaling the kit's transform would make a font per size). The canvas is let go as soon as it stands or
+  is gone. The field shows under it through the same `see` as a veil (`seeField`, `H.opaque`). Where no canvas
+  can be made (`Tm.canGrow()`, asked once: the headless tests) it opens and closes at once, so nothing there
+  changed; optscreen_test stands one in. A mod's page opened on the scene host is as it was. Driver: scratchpad
+  `grow_driver.lua` (the numbers made 2 s).
 - **The hints' buttons** (2026-12-11): `K.hints` draws each hint's button as the player's own on what they're
   playing with. `src/hint_keys.lua` (Hk, `env.hintKeys`, handed to the kit by `K.setHintKeys(Hk.now)`):
   `Hk.now()` -> device (`"keys"` | `"pad"` | nil for touch), `N` (the same tables every call, filled twice a

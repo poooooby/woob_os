@@ -418,7 +418,7 @@ return function(engine, deps)
         if not ok then log("after OPTIONS: %s", tostring(err)) end
       end
     end
-    if not Sh.openFull("options", opts.session, closed, nil, { menu = model, chrome = false, noHints = true }) then
+    if not Sh.openFull("options", opts.session, closed, nil, { menu = model, chrome = false, noHints = true, grow = true }) then
       open = false
       if Fr then Fr.open = false end
       return false

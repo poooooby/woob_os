@@ -54,6 +54,11 @@ local run = T.sdk.loadMods({ "mods/woob_os" }, { data = {}, generation = 3 })
 T.eq(#run.errors, 0, "loads clean (" .. tostring(run.errors[1]) .. ")")
 run.loader.events:emit("game.ready", {})
 local X = run.loader.exports.woob_os
+-- (the PC's fade in from the field and the pad's slide take time: off here; desktop_test and pad_test check them)
+if X and X._test and X._test.desktop and X._test.desktop.FADE then
+  X._test.desktop.FADE.IN = 0
+  if X._test.pad and X._test.pad.SLIDE then X._test.pad.SLIDE.IN, X._test.pad.SLIDE.OUT = 0, 0 end
+end
 local Wt, Nt, Sh, Apps, D = X._test.pad, X._test.notify, X._test.shell, X._test.apps, X._test.desktop
 local Settings = X._test.settings
 local Stack = require("src.ui.game3.stack")
@@ -1004,6 +1009,42 @@ st.ctx.done()
   end
   Sh.free, Gear.find, Gp.bridge = free0, find0, bridge0
 end)()
+
+-- ------- taken out and put away: up from under the screen's foot, a little past its place and back; down again
+do
+  if Wt.isOpen() then Wt.state().ctx.done() end
+  Wt.SLIDE.IN, Wt.SLIDE.OUT = 0.28, 0.22
+  T.check(Sh.openWatch(s) and Wt.isOpen() and Wt.state().riseAt ~= nil, "taken out: on its way up")
+  local st = Wt.state()
+  local oy0
+  draw(1)
+  local low = K.oy
+  local top, past = low, false
+  for _ = 1, 30 do
+    draw(1)
+    if K.oy < top then top = K.oy end
+  end
+  draw(1)
+  local rest = K.oy
+  T.check(low > rest and top < rest and st.riseAt == nil and st.dimK == 1,
+          ("it starts below its place, goes a little past it and settles (%.0f, %.0f, %.0f px)"):format(low - rest, top - rest, 0))
+  -- (B: not gone at once -- back down first, nothing answering meanwhile)
+  press("b")
+  T.check(Wt.isOpen() and st.leaveAt ~= nil, "B on the home screen: on its way down, still there")
+  press("a")
+  T.check(Wt.isOpen() and st.win == nil and st.zoom == nil, "  nothing answers on the way")
+  draw(9)
+  T.check(K.oy > rest and st.dimK < 1, "  lower, the field's dim lifting with it")
+  draw(20)
+  T.check(not Wt.isOpen() and not Stack.has(PAD_ID), "then put away")
+  -- (back from one of the game's screens: there at once)
+  Sh.openWatch(s)
+  draw(30)
+  Wt.state().ctx.over(function(reopen) reopen() end)
+  T.check(Wt.isOpen() and Wt.state().riseAt == nil, "back from one of the game's screens: at once")
+  Wt.SLIDE.IN, Wt.SLIDE.OUT = 0, 0
+  Wt.state().ctx.done()
+end
 
 run.release()
 T.finish("woob_os pad (" .. GAME .. ")")

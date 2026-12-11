@@ -56,6 +56,11 @@ local run = T.sdk.loadMods({ "mods/woob_os" }, { data = {}, generation = 3 })
 T.eq(#run.errors, 0, "loads clean (" .. tostring(run.errors[1]) .. ")")
 run.loader.events:emit("game.ready", {})
 local X = run.loader.exports.woob_os
+-- (the PC's fade in from the field and the pad's slide take time: off here; desktop_test and pad_test check them)
+if X and X._test and X._test.desktop and X._test.desktop.FADE then
+  X._test.desktop.FADE.IN = 0
+  if X._test.pad and X._test.pad.SLIDE then X._test.pad.SLIDE.IN, X._test.pad.SLIDE.OUT = 0, 0 end
+end
 local D, Sh, Apps = X._test.desktop, X._test.shell, X._test.apps
 local PcMenu = require("src.ui.game3.pc_menu")
 local Stack = require("src.ui.game3.stack")
@@ -3955,6 +3960,37 @@ do
   K2.frame(G2, { width = 960, height = 640, noSafeArea = true }, PAGE2, 0)
   T.check(K2.toneFill(STEEL)[1] < 90 and K2.theme() == "oled", "and the theme in force again after a badge (a pale fill dark)")
   end)()
+end
+
+-- ------- the PC's way in from the field: through black (the field under it until it's black), then its boot
+do
+  if D.isOpen() then D.state().ctx.done() end
+  Sh.forget()
+  D.FADE.IN = 0.16
+  openPc({ startMode = "select" })
+  local st = D.state()
+  T.check(D.isOpen() and st.fadeAt ~= nil and st.ctx.fade == true, "the PC from the field: through black first")
+  local rects, lastA = 0, nil
+  local wasR, wasC = G.rectangle, G.setColor
+  G.setColor = function(r_, g_, b_, a_) lastA = a_ end
+  G.rectangle = function(mode, x, y, w, h) rects = rects + 1 end
+  clock = clock + 0.08
+  D.draw(G, VP)
+  G.rectangle, G.setColor = wasR, wasC
+  T.check(rects == 1 and #X._test.kit.hits == 0 and st.fadeOutAt == nil, "halfway: only the black over the field, nothing to tap ("
+    .. rects .. " rectangle)")
+  press("b")
+  T.check(D.isOpen() and st.fadeAt ~= nil, "  and no button answers yet")
+  clock = clock + 0.1
+  D.draw(G, VP)
+  T.check(st.fadeOutAt ~= nil and (D.booting() or st.booted), "black: the PC under it, its boot starting from here")
+  draw(30)
+  T.check(st.fadeAt == nil and st.fadeOutAt == nil and D.isOpen(), "then the black lifts off it")
+  -- (back from an app's errand: no fade, no boot)
+  st.ctx.over(function(reopen) reopen() end)
+  T.check(D.isOpen() and D.state().fadeAt == nil, "back from one of the game's screens: at once")
+  D.state().ctx.done()
+  D.FADE.IN = 0
 end
 
 run.release()

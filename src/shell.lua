@@ -132,11 +132,13 @@ return function(mod, deps)
 
   local Layer = { isMenu = true }
   Sh.layer = Layer
+  -- (the PC fading in over the field: the field shown under it while `deskSee`)
+  local deskSee = false
   function Layer.handleInput(input) D.input(input) end
   function Layer.update() end
   function Layer.draw()
     local G = love and love.graphics
-    if G then
+    if G and not deskSee then
       G.setColor(0, 0, 0, 1)
       G.rectangle("fill", 0, 0, 240, 160)
       G.setColor(1, 1, 1, 1)
@@ -281,6 +283,7 @@ return function(mod, deps)
   -- (a full-screen window that fades in and out over the field: the field drawn under it while `seeField`)
   local seeField = false
   local SEE = { hideBelow = true, fullscreen = function() return not seeField end }
+  local SEE_DESK = { hideBelow = true, fullscreen = function() return not deskSee end }
   -- (the game's screen black under a full-screen window; nothing while the field shows through)
   function MapLayer.draw()
     if not seeField then Layer.draw() end
@@ -294,7 +297,8 @@ return function(mod, deps)
     end
     local Stack = engine("src.ui.game3.stack")
     if not Stack then return false end
-    local ok, err = pcall(Stack.push, id, layer, see and SEE or (layer == WatchLayer and OVER or FULL))
+    local ok, err = pcall(Stack.push, id, layer,
+      (see and (layer == Layer and SEE_DESK or SEE)) or (layer == WatchLayer and OVER or FULL))
     if not ok then
       if log then log:warn("the desktop could not open: %s", tostring(err)) end
       return false
@@ -452,8 +456,14 @@ return function(mod, deps)
     local closed = false
     local function close()
       closed = true
+      deskSee = false
       D.close()
       pop()
+    end
+    -- (the PC's way in from the field: the field under it until it's black -- ctx.seeField(false) from the desktop)
+    function ctx.seeField(on)
+      deskSee = on == true
+      if H and H.opaque then H.opaque(Sh.LAYER_ID, not deskSee) end
     end
     -- a row to the game's script (127: logged off)
     function ctx.finish(result)
@@ -481,7 +491,7 @@ return function(mod, deps)
       local back = ctx.app
       local function reopen()
         if closed then return end
-        ctx.warm, ctx.back = true, back
+        ctx.warm, ctx.back, ctx.fade = true, back, nil
         ctx.resume = resume ~= nil and { app = back, state = resume } or nil
         D.open(ctx)
         push()
@@ -505,12 +515,19 @@ return function(mod, deps)
     if warm then
       ctx.warm, ctx.back = true, warm.back
       warm = nil
+    else
+      -- (from the field, not back from an app's errand: through black)
+      ctx.fade = true
     end
     D.open(ctx)
-    if not push() then
+    local fading = ctx.fade and D.state() and D.state().fadeAt ~= nil
+    if fading then deskSee = true end
+    if not push(nil, nil, fading) then
+      deskSee = false
       D.close()
       return false
     end
+    if fading and H and H.opaque then H.opaque(Sh.LAYER_ID, false) end
     return true
   end
   Sh.openDesktop = openDesktop
@@ -541,7 +558,7 @@ return function(mod, deps)
       local function reopen()
         if closed then return end
         ctx.resume = { app = back, state = resume }
-        ctx.back = back
+        ctx.back, ctx.rise = back, nil
         Wt.open(ctx)
         push(Sh.WATCH_ID, WatchLayer)
       end
@@ -555,6 +572,8 @@ return function(mod, deps)
     function ctx.original() end
     function ctx.sheet(kind) if Wt.sheet then Wt.sheet(kind) end end
     if opts and opts.app then ctx.resume = { app = opts.app, state = opts.state } end
+    -- (taken out: up from under the screen's foot)
+    ctx.rise = true
     Wt.open(ctx)
     if not push(Sh.WATCH_ID, WatchLayer) then
       Wt.close()
@@ -710,9 +729,18 @@ return function(mod, deps)
       if closed then return end
       closed = true
       Tm.close()
-      if o.fade or o.veil then see(false) end
+      if o.fade or o.veil or o.grow then see(false) end
       pop(Sh.MAP_ID)
       if onClose then onClose() end
+    end
+    -- (o.grow: the host fades the window in over the field as it grows from the middle, and back the same way;
+    -- the close waits for it)
+    if o.grow then
+      local shut = close
+      close = function()
+        if closed then return end
+        if not (Tm.shrink and Tm.shrink(shut)) then shut() end
+      end
     end
     -- (o.veil: the host fades through black from the field and back to it; the close waits for it)
     if o.veil then
@@ -738,15 +766,15 @@ return function(mod, deps)
       end
     end
     local so = { maker = app.window, app = appId, chrome = o.chrome ~= false, cancel = close, backKey = o.backKey,
-                 noHints = o.noHints, veil = o.veil and see or nil }
+                 noHints = o.noHints, veil = o.veil and see or nil, grow = o.grow and see or nil }
     if not Tm.open(ctx, so) then return false end
-    if not push(Sh.MAP_ID, MapLayer, o.fade or o.veil) then
+    if not push(Sh.MAP_ID, MapLayer, o.fade or o.veil or o.grow) then
       Tm.close()
-      if o.veil then see(false) end
+      if o.veil or o.grow then see(false) end
       return false
     end
     -- (the field asked for while opening, before the layer was there: the Game Boy host hears it now)
-    if (o.fade or o.veil) and seeField then see(true) end
+    if (o.fade or o.veil or o.grow) and seeField then see(true) end
     return true
   end
 
