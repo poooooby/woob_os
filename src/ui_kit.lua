@@ -466,6 +466,14 @@ return function(deps)
   local G
   local ox, oy, sc, t0 = 0, 0, 1, 0
   local hits, hitPool, nHitRec = {}, {}, 0
+  -- (moving between screens, below: hits not taken while `mute`, the clips' stack in window pixels, a slide's
+  -- origins kept, the timings' turn. One table: the factory is short of locals)
+  local MV = { mute = 0, clipN = 0, cx = {}, cy = {}, cw = {}, ch = {}, slideN = 0, sx = {}, sy = {}, paceI = 0, DITHER_OFF = 0.25,
+               -- (a hint's label: the buttons it names -- K.hints)
+               HINT_IDS = { A = { "a" }, B = { "b" }, L = { "l" }, R = { "r" }, ["L R"] = { "l", "r" },
+                            ["^"] = { "up" }, v = { "down" }, ["<"] = { "left" }, [">"] = { "right" },
+                            ["^ v"] = { "up", "down" }, ["< >"] = { "left", "right" },
+                            ["+"] = { "up", "down", "left", "right" }, START = { "start" }, SELECT = { "select" } } }
   local rects, nRect = {}, 0
   K.hits = hits
   K.sc = 1
@@ -971,6 +979,7 @@ return function(deps)
 
   -- a tappable rectangle (units), clipped to `clip`; records kept and filled again each frame
   function K.addHit(b, kind, arg, clip)
+    if MV.mute > 0 then return end
     local x, y, w, h = X(b[1]), Y(b[2]), b[3] * sc, b[4] * sc
     if clip then
       local cx, cy, cw, ch = X(clip[1]), Y(clip[2]), clip[3] * sc, clip[4] * sc
@@ -1345,6 +1354,15 @@ return function(deps)
     return size
   end
   function K.scissor(b)
+    local n = MV.clipN
+    if n > 0 then
+      -- (inside a clip -- a screen sliding in, a value swiping: never past it)
+      local cx, cy, cw, ch = MV.cx[n], MV.cy[n], MV.cw[n], MV.ch[n]
+      if not b then return G.setScissor(cx, cy, cw, ch) end
+      local x, y = max(cx, X(b[1])), max(cy, Y(b[2]))
+      local x2, y2 = min(cx + cw, X(b[1] + b[3])), min(cy + ch, Y(b[2] + b[4]))
+      return G.setScissor(x, y, max(0, x2 - x), max(0, y2 - y))
+    end
     if b then G.setScissor(X(b[1]), Y(b[2]), max(0, b[3] * sc), max(0, b[4] * sc)) else G.setScissor() end
   end
   -- the scissor there is, set again: after anything that drew into a canvas in the middle of a draw
@@ -1395,6 +1413,7 @@ return function(deps)
   function K.frame(g, vp, page, clock)
     G = g
     nRect, nHitRec, fade, riseDepth, hold, sHold = 0, 0, 1, 0, 0, 0
+    MV.mute, MV.clipN, MV.slideN, MV.glassK, MV.caught = 0, 0, 0, nil, false
     retroOn, accCur = retroTheme, nil
     for i = #hits, 1, -1 do hits[i] = nil end
     local ww = tonumber(vp.width) or (tonumber(vp.gameX) or 0) * 2 + (tonumber(vp.gameWidth) or 240)
@@ -1480,6 +1499,7 @@ return function(deps)
   function K.place(g, x, y, scale, clock)
     G = g
     nRect, nHitRec, fade, sHold = 0, 0, 1, 0
+    MV.mute, MV.clipN, MV.slideN = 0, 0, 0
     retroOn, accCur = retroTheme, nil
     for i = #hits, 1, -1 do hits[i] = nil end
     sc, ox, oy = scale, x, y
@@ -1495,6 +1515,213 @@ return function(deps)
     return psc, pox, poy
   end
   function K.graphics() return G end
+
+  -- ------- moving between screens (DEVELOPMENT.md "Moving between screens"): a screen opened over another comes
+  -- in as a drawer from the side while the one under it darkens and gives a little; backing out is the same
+  -- backwards. Numbers and kept meshes only: nothing made in a draw.
+  --   K.pace(kind) -> seconds, 0.10 .. 0.30: each kind's own length ("push" a screen in, "back" one out, "swipe" a
+  --                   value, "tab", "sheet", "pop"), a little different each time it's asked
+  --   tr = K.newTurn() ; K.turn(tr, dir, clock, kind): started (dir 1: a screen over this one, -1: back out) ;
+  --   K.turning(tr, clock) -> how far, 0 .. 1 eased | nil when still
+  --   K.clip(b) .. K.unclip(): nothing drawn past b until then, whatever scissors are set between (they nest)
+  --   K.slide(b, dx, dy) .. K.slideEnd(): everything between drawn dx, dy units across, clipped to b
+  --   K.mute(true) .. K.mute(false): no hits taken between (the screen underneath)
+  --   K.vignette(b, k): b darkened towards its edges, k of the way (the screen underneath)
+  --   K.edgeShade(x, y, h, k): the shadow a drawer's left edge at x casts on what's under it
+  --   Retro: the same drawer, gliding as smoothly, dressed a Game Boy Advance's way -- K.vignette is a dither,
+  --   K.edgeShade the panels' two-line edge and a hard shadow, K.landFlash(b, p) the frame's flash as it lands
+  local PACE = { push = 0.25, back = 0.2, swipe = 0.14, tab = 0.16, sheet = 0.2, pop = 0.15 }
+  local PACE_VARY = { 1, 0.88, 1.07, 0.94, 1.1, 0.82, 1.03 }
+  function K.pace(kind)
+    MV.paceI = MV.paceI % #PACE_VARY + 1
+    return max(0.1, min(0.3, (PACE[kind] or 0.18) * PACE_VARY[MV.paceI]))
+  end
+  function K.newTurn() return { dir = 0, at = -10, dur = 0.2, pop = 0 } end
+  function K.turn(tr, dir, clock, kind)
+    tr.dir, tr.at, tr.dur = dir, clock, K.pace(kind or (dir > 0 and "push" or "back"))
+    -- (a screen that came in settles: its own backdrop takes the glass's place, a moment more)
+    tr.pop = dir > 0 and K.pace("pop") or 0
+  end
+  -- -> how far it has moved (0 .. 1, eased), how much of its own backdrop the moving screen shows (0: glass) | nil
+  -- when still. One move, nothing joined end to end (glass all the way and then a pop read as two steps: the owner,
+  -- 2026-12-11): coming in, its backdrop eases in over the glass from a third of the way through the whole of it
+  -- (the glide and tr.pop after), so it's already on its way as the screen lands and done a moment later; going
+  -- out, it eases to glass over the first part of the way
+  function K.turning(tr, clock)
+    if tr.dir == 0 then return nil end
+    local t = (clock - tr.at) / tr.dur
+    if t < 0 then
+      tr.dir = 0
+      return nil
+    end
+    if tr.dir > 0 then
+      local u = (clock - tr.at) / (tr.dur + tr.pop)
+      if u >= 1 then
+        tr.dir = 0
+        return nil
+      end
+      local o = max(0, (u - 0.3) / 0.7)
+      return t >= 1 and 1 or K.outCubic(t), o * o * (3 - 2 * o)
+    end
+    if t >= 1 then
+      tr.dir = 0
+      return nil
+    end
+    local o = min(1, t / 0.6)
+    return K.outCubic(t), 1 - o * o * (3 - 2 * o)
+  end
+  -- the glass (the Light / Dark / OLED themes, with canvases and shaders: src/frost.lua, handed in by main.lua): the
+  -- screen moving over another is frosted glass over it -- what's under it, blurred, shows through its backdrop --
+  -- until it settles and its own backdrop pops in.
+  --   K.glassCatch() -> true: what's drawn until K.glassCaught() (the screen underneath) is kept, blurred
+  --   K.glassOver(k) .. K.glassOver(nil): the K.backdrop drawn between is that glass, its own at k (0 .. 1) over it
+  function K.setMoveFrost(fr) MV.fr = fr end
+  function K.glassCatch()
+    MV.caught, MV.catching = false, false
+    if retroOn or not MV.fr then return false end
+    local ok, yes = pcall(MV.fr.begin, G)
+    MV.catching = ok and yes == true
+    return MV.catching
+  end
+  function K.glassCaught()
+    if not MV.catching then return end
+    MV.catching = false
+    MV.caught = pcall(MV.fr.finish, G) == true
+  end
+  function K.glassOver(k) MV.glassK = k end
+  function K.clip(b)
+    local x, y, w, h = X(b[1]), Y(b[2]), max(0, b[3] * sc), max(0, b[4] * sc)
+    local n = MV.clipN
+    if n > 0 then
+      local x2, y2 = min(MV.cx[n] + MV.cw[n], x + w), min(MV.cy[n] + MV.ch[n], y + h)
+      x, y = max(MV.cx[n], x), max(MV.cy[n], y)
+      w, h = max(0, x2 - x), max(0, y2 - y)
+    end
+    n = n + 1
+    MV.clipN, MV.cx[n], MV.cy[n], MV.cw[n], MV.ch[n] = n, x, y, w, h
+    G.setScissor(x, y, w, h)
+  end
+  function K.unclip()
+    local n = max(0, MV.clipN - 1)
+    MV.clipN = n
+    if n > 0 then G.setScissor(MV.cx[n], MV.cy[n], MV.cw[n], MV.ch[n]) else G.setScissor() end
+  end
+  function K.slide(b, dx, dy)
+    K.clip(b)
+    local n = MV.slideN + 1
+    MV.slideN, MV.sx[n], MV.sy[n] = n, ox, oy
+    -- (on whole pixels: text and the retro themes' snapped edges stay sharp while it moves)
+    ox, oy = ox + floor(dx * sc + 0.5), oy + floor((dy or 0) * sc + 0.5)
+    K.ox, K.oy = ox, oy
+  end
+  function K.slideEnd()
+    local n = MV.slideN
+    if n < 1 then return end
+    ox, oy = MV.sx[n], MV.sy[n]
+    K.ox, K.oy = ox, oy
+    MV.slideN = n - 1
+    K.unclip()
+  end
+  function K.mute(on) MV.mute = max(0, MV.mute + (on and 1 or -1)) end
+  -- (the vignette: a ring of black from clear in the middle to dark at the edges, over an even dim; the edge's
+  -- shade a strip from clear to dark. Flat without meshes and in the retro themes)
+  -- (retro: no soft dim -- a dither over the screen underneath, one pixel in four, then a checkerboard once the
+  -- drawer is most of the way over it; two 2 x 2 pictures repeated through one kept quad, half a unit a dot. Flat
+  -- without pictures. None at all under the drawer's last quarter: the glide eases, so a drawer backing out is
+  -- all but gone long before its move ends, and a dither held until then popped off after it -- the owner,
+  -- 2026-12-11)
+  local function dither(b, k)
+    if k <= MV.DITHER_OFF then return end
+    if MV.d25 == nil then
+      MV.d25 = false
+      local li = love and love.image
+      if li and li.newImageData and G.newImage and G.newQuad then
+        local ok = pcall(function()
+          local function make(both)
+            local d = li.newImageData(2, 2)
+            d:setPixel(0, 0, 1, 1, 1, 1)
+            d:setPixel(1, 0, 1, 1, 1, 0)
+            d:setPixel(0, 1, 1, 1, 1, 0)
+            d:setPixel(1, 1, 1, 1, 1, both and 1 or 0)
+            local im = G.newImage(d)
+            im:setWrap("repeat", "repeat")
+            im:setFilter("nearest", "nearest")
+            return im
+          end
+          MV.d25, MV.d50, MV.dq = make(false), make(true), G.newQuad(0, 0, 2, 2, 2, 2)
+        end)
+        if not ok then MV.d25 = false end
+      end
+    end
+    if not MV.d25 then
+      G.setColor(0, 0, 0, 0.3 * k * fade)
+      return box("fill", b, 0)
+    end
+    local s = max(1, floor(sc * 0.5 + 0.5))
+    local x0, y0 = floor(X(b[1]) + 0.5), floor(Y(b[2]) + 0.5)
+    MV.dq:setViewport(0, 0, (floor(X(b[1] + b[3]) + 0.5) - x0) / s, (floor(Y(b[2] + b[4]) + 0.5) - y0) / s)
+    G.setColor(0, 0, 0, (darkN and hold == 0 and 0.8 or 0.62) * fade)
+    G.draw(k > 0.6 and MV.d50 or MV.d25, MV.dq, x0, y0, 0, s, s)
+  end
+  function K.vignette(b, k)
+    if k <= 0 then return end
+    if retroOn then return dither(b, k) end
+    G.setColor(0, 0, 0, 0.3 * k * fade)
+    box("fill", b, 0)
+    if MV.vig == nil then
+      local v = {}
+      for i = 0, 40 do
+        local t = i / 40 * 2 * math.pi
+        local c, s = math.cos(t), math.sin(t)
+        local r = 0.5 / max(math.abs(c), math.abs(s))
+        v[#v + 1] = { 0.5 + c * r, 0.5 + s * r, 0, 0, 0, 0, 0, 1 }
+        v[#v + 1] = { 0.5 + c * 0.24, 0.5 + s * 0.24, 0, 0, 0, 0, 0, 0 }
+      end
+      local ok, m = pcall(G.newMesh, v, "strip", "static")
+      MV.vig = ok and m or false
+    end
+    if not MV.vig then return end
+    G.setColor(1, 1, 1, 0.55 * k * fade)
+    G.draw(MV.vig, X(b[1]), Y(b[2]), 0, b[3] * sc, b[4] * sc)
+  end
+  function K.edgeShade(x, y, h, k)
+    if k <= 0 then return end
+    if retroOn then
+      -- (retro: the drawer's own edge -- the panels' two lines, dark outside and light inside -- and a hard shadow
+      -- a unit wide beside it, a unit down)
+      local d = max(1, floor(sc + 0.5))
+      local lw = max(1, floor(sc * 0.4 + 0.5))
+      local x0, y0, hh = floor(X(x) + 0.5), floor(Y(y) + 0.5), floor(h * sc + 0.5)
+      G.setColor(0, 0, 0, P.shade * fade)
+      G.rectangle("fill", x0 - lw - d, y0 + d, d, hh - d)
+      raw(P.line)
+      G.rectangle("fill", x0 - lw, y0, lw, hh)
+      raw(P.lineHi)
+      G.rectangle("fill", x0, y0, lw, hh)
+      return
+    end
+    if MV.edge == nil then
+      local ok, m = pcall(G.newMesh, { { 0, 0, 0, 0, 0, 0, 0, 0 }, { 1, 0, 0, 0, 0, 0, 0, 1 },
+                                       { 1, 1, 0, 0, 0, 0, 0, 1 }, { 0, 1, 0, 0, 0, 0, 0, 0 } }, "fan", "static")
+      MV.edge = ok and m or false
+    end
+    if not MV.edge then return end
+    G.setColor(1, 1, 1, 0.38 * k * fade)
+    G.draw(MV.edge, X(x - 7), Y(y), 0, 7 * sc, h * sc)
+  end
+  -- (retro: a screen that has just landed -- `p` 0 .. 1 through its settling -- flashes its frame, light, for the
+  -- first half: the beat the glass themes get from their backdrop popping in)
+  function K.landFlash(b, p)
+    if not retroOn or p >= 0.8 then return end
+    local lw = max(1, floor(sc * 0.6 + 0.5))
+    local x0, y0 = floor(X(b[1]) + 0.5), floor(Y(b[2]) + 0.5)
+    local x1, y1 = floor(X(b[1] + b[3]) + 0.5), floor(Y(b[2] + b[4]) + 0.5)
+    raw(P.panelHi)
+    G.rectangle("fill", x0, y0, x1 - x0, lw)
+    G.rectangle("fill", x0, y1 - lw, x1 - x0, lw)
+    G.rectangle("fill", x0, y0, lw, y1 - y0)
+    G.rectangle("fill", x1 - lw, y0, lw, y1 - y0)
+  end
 
   -- ------- pieces
 
@@ -1625,28 +1852,196 @@ return function(deps)
 
   -- the button hints: { { key, words }, ... } in `hb` (units), wrapping onto more lines; centred
   -- when `center`; keyInk the key caps' letters
+  -- the hints along a screen's foot: each a button and what it does. The button is the player's own on what they're
+  -- playing with (src/hint_keys.lua, handed in by main.lua: K.setHintKeys) -- on a keyboard the key it's bound to
+  -- as a keycap (square, with its side showing under it; an arrow key its arrow, all four the arrow keys' block);
+  -- on a controller that button's shape (a round face button, the D-pad's cross with its arms lit, a flat bar for
+  -- a shoulder, a pill for START / SELECT) -- so a key and a button never look alike; on the touch pad, or for a
+  -- label that names no button, the plain cap with the label. A label names its buttons: A, B, L R, ^ v, < >, +,
+  -- START, SELECT (HINT_IDS)
+  function K.setHintKeys(fn) MV.hk = fn end
+  local HN = {}
+  function HN.fill(keyFill, k)
+    if darkN and hold == 0 then
+      -- (dark: a faint light cap, so it shows on any dark bar, OLED's black too)
+      hold = hold + 1
+      col(WHITE, 0.16 * k)
+      hold = hold - 1
+    else
+      col(keyFill or WHITE, 0.9 * k)
+    end
+  end
+  function HN.arrow(cx, cy, s, dir, c)
+    ink(c)
+    G.setLineWidth(max(1, s * 0.22 * sc))
+    local h, d = s * 0.5 * sc, s * 0.3 * sc
+    local x, y = X(cx), Y(cy)
+    if dir == "up" then G.line(x - h, y + d, x, y - d, x + h, y + d)
+    elseif dir == "down" then G.line(x - h, y - d, x, y + d, x + h, y - d)
+    elseif dir == "left" then G.line(x + d, y - h, x - d, y, x + d, y + h)
+    else G.line(x - d, y - h, x + d, y, x - d, y + h) end
+  end
+  -- (a keycap: its side under it -- a darker shade of the cap, on a light bar or a dark one -- its top a square
+  -- with a fine edge)
+  function HN.cap(x, y, w, h, keyInk, keyFill)
+    local side = R(x, y + h * 0.2, w, h * 0.8)
+    G.setColor(0, 0, 0, 0.34 * fade)
+    box("fill", side, 1.4)
+    HN.fill(keyFill, 0.5)
+    box("fill", side, 1.4)
+    HN.fill(keyFill, 1)
+    box("fill", R(x, y, w, h * 0.84), 1.4)
+    ring(R(x, y, w, h * 0.84), 1.4, keyInk, 0.3, 0.3)
+  end
+  function HN.keyW(s) return max(8, width(s, 4.3) + 4.4) end
+  -- one button of a label -> its width; drawn at x, y when `draw`
+  function HN.one(id, dev, N, x, y, keyInk, keyFill, draw)
+    if dev == "keys" then
+      local dir, s = N.arrow[id], N.key[id]
+      local w = dir and 8 or HN.keyW(s)
+      if draw then
+        HN.cap(x, y, w, 8, keyInk, keyFill)
+        if dir then HN.arrow(x + w / 2, y + 3.4, 3, dir, keyInk)
+        else text(s, x, y + 0.9, 4.3, keyInk, "center", w) end
+      end
+      return w
+    end
+    local kind, s = N.kind[id], N.pad[id]
+    if kind == "face" then
+      if draw then
+        HN.fill(keyFill, 1)
+        G.circle("fill", X(x + 4), Y(y + 4), 4 * sc)
+        ink(keyInk, 0.6)
+        G.setLineWidth(max(1, 0.5 * sc))
+        G.circle("line", X(x + 4), Y(y + 4), 3.7 * sc)
+        K.bold(s, x, y + 1.25, 4.6, keyInk, "center", 8)
+      end
+      return 8
+    elseif kind == "dpad" then
+      if draw then
+        local cx, cy = x + 4, y + 4
+        HN.fill(keyFill, 1)
+        box("fill", R(cx - 1.5, y, 3, 8), 0.7)
+        box("fill", R(x, cy - 1.5, 8, 3), 0.7)
+        local arm = N.arm[id]
+        ink(keyInk, 0.9)
+        if arm == "up" then box("fill", R(cx - 1, y + 0.5, 2, 2.4), 0.4)
+        elseif arm == "down" then box("fill", R(cx - 1, y + 5.1, 2, 2.4), 0.4)
+        elseif arm == "left" then box("fill", R(x + 0.5, cy - 1, 2.4, 2), 0.4)
+        else box("fill", R(x + 5.1, cy - 1, 2.4, 2), 0.4) end
+      end
+      return 8
+    elseif kind == "shoulder" then
+      local w = max(11, width(s, 4.2) + 6)
+      if draw then
+        local b = R(x, y + 0.9, w, 6.2)
+        HN.fill(keyFill, 1)
+        box("fill", b, 1.6)
+        ring(b, 1.6, keyInk, 0.6, 0.45)
+        K.bold(s, x, y + 0.9 + (6.2 - 4.2 * 1.2) / 2, 4.2, keyInk, "center", w)
+      end
+      return w
+    end
+    -- (a pill: START, SELECT, a button with no shape of its own)
+    local w = max(10, width(s or "?", 3.5) + 5.5)
+    if draw then
+      local b = R(x, y + 1.2, w, 5.6)
+      HN.fill(keyFill, 1)
+      box("fill", b, 2.8)
+      ring(b, 2.8, keyInk, 0.6, 0.45)
+      text(s or "?", x, y + 1.2 + (5.6 - 3.5 * 1.2) / 2, 3.5, keyInk, "center", w)
+    end
+    return w
+  end
+  -- a hint's key (label: the spec's "A", "L R", "^ v" ...) -> its width; drawn at x, y when `draw`
+  function HN.key(label, x, y, keyInk, keyFill, draw)
+    local ids = MV.HINT_IDS[label]
+    local dev, N
+    if ids and MV.hk then dev, N = MV.hk() end
+    -- (every button of it must be known on this device: else the plain cap)
+    if dev then
+      for i = 1, #ids do
+        local id = ids[i]
+        if dev == "keys" then
+          if not N.key[id] then dev = nil break end
+        elseif not N.kind[id] then
+          dev = nil
+          break
+        end
+      end
+    end
+    if not dev then
+      local kw = max(8, width(label, 4.5) + 4)
+      if draw then
+        HN.fill(keyFill, 1)
+        box("fill", R(x, y, kw, 8), 4)
+        text(label, x, y + 1.4, 4.5, keyInk, "center", kw)
+      end
+      return kw
+    end
+    local n = #ids
+    if dev == "pad" then
+      -- (directions all on the D-pad: one cross, those arms lit)
+      local all = n > 1
+      for i = 1, n do if N.kind[ids[i]] ~= "dpad" then all = false end end
+      if all then
+        if draw then
+          HN.one(ids[1], dev, N, x, y, keyInk, keyFill, true)
+          ink(keyInk, 0.9)
+          local cx, cy = x + 4, y + 4
+          for i = 2, n do
+            local arm = N.arm[ids[i]]
+            if arm == "up" then box("fill", R(cx - 1, y + 0.5, 2, 2.4), 0.4)
+            elseif arm == "down" then box("fill", R(cx - 1, y + 5.1, 2, 2.4), 0.4)
+            elseif arm == "left" then box("fill", R(x + 0.5, cy - 1, 2.4, 2), 0.4)
+            else box("fill", R(x + 5.1, cy - 1, 2.4, 2), 0.4) end
+          end
+        end
+        return 8
+      end
+    elseif n == 4 then
+      -- (all four on the arrow keys: their block, the up key over the other three)
+      local all = true
+      for i = 1, n do if not N.arrow[ids[i]] then all = false end end
+      if all then
+        local kw, kh, g = 3.8, 3.8, 0.4
+        if draw then
+          for i = 1, n do
+            local dir = N.arrow[ids[i]]
+            local kx = x + (dir == "left" and 0 or (dir == "right" and 2 * (kw + g) or kw + g))
+            local ky = y + (dir == "up" and 0 or kh + g)
+            HN.cap(kx, ky, kw, kh, keyInk, keyFill)
+            HN.arrow(kx + kw / 2, ky + kh * 0.4, 1.7, dir, keyInk)
+          end
+        end
+        return kw * 3 + g * 2
+      end
+    end
+    local w = 0
+    for i = 1, n do
+      if i > 1 then w = w + 1 end
+      w = w + HN.one(ids[i], dev, N, x + w, y, keyInk, keyFill, draw)
+    end
+    return w
+  end
+  -- (a list's width on one line, as K.hints lays it out)
+  function K.hintsWidth(list)
+    local n = 0
+    for i = 1, #list do
+      local h = list[i]
+      n = n + HN.key(h[1], 0, 0, nil, nil, false) + 2 + width(h[2], 5) + 6
+    end
+    return n - 6
+  end
   function K.hints(list, hb, keyInk, center, wordColor, keyFill)
     local hx, hy = hb[1], hb[2]
-    if center then
-      local total = 0
-      for _, h in ipairs(list) do total = total + max(8, width(h[1], 4.5) + 4) + 2 + width(h[2], 5) + 6 end
-      hx = hb[1] + max(0, (hb[3] - total + 6) / 2)
-    end
+    if center then hx = hb[1] + max(0, (hb[3] - K.hintsWidth(list)) / 2) end
     for _, h in ipairs(list) do
-      local kw = max(8, width(h[1], 4.5) + 4)
+      local kw = HN.key(h[1], 0, 0, nil, nil, false)
       local tw = width(h[2], 5)
       if hx > hb[1] and hx + kw + 2 + tw > hb[1] + hb[3] then hx, hy = hb[1], hy + 10 end
       if hy + 8 <= hb[2] + hb[4] + 0.5 then
-        if darkN and hold == 0 then
-          -- (dark: a faint light cap, so it shows on any dark bar, OLED's black too)
-          hold = hold + 1
-          col(WHITE, 0.16)
-          hold = hold - 1
-        else
-          col(keyFill or WHITE, 0.9)
-        end
-        box("fill", R(hx, hy, kw, 8), 4)
-        text(h[1], hx, hy + 1.4, 4.5, keyInk, "center", kw)
+        HN.key(h[1], hx, hy, keyInk, keyFill, true)
         if wordColor then
           text(h[2], hx + kw + 2, hy + 1.2, 5, wordColor)
         else
@@ -2047,6 +2442,17 @@ return function(deps)
     K.accentFrom(r, g, bl)
     -- (dark: a deep wash of the colour, OLED black; the lights dimmer over it)
     local dk = darkN and hold == 0
+    -- (a screen moving over another: the blurred screen under it and a wash, then its own backdrop at `gk` over
+    -- that -- no change of size with it: it only comes clear)
+    local gk, f0 = MV.glassK, fade
+    if gk and MV.caught then
+      pcall(MV.fr.draw, G, X(x), Y(y), w * sc, h * sc, 0, fade)
+      local v = dk and 0.06 or 1
+      G.setColor(v, v, v, (dk and 0.34 or 0.3) * fade)
+      box("fill", b)
+      if gk <= 0 then return end
+      fade = fade * gk
+    end
     if themeN == 2 and dk then
       G.setColor(0, 0, 0, fade)
     elseif dk then
@@ -2064,7 +2470,10 @@ return function(deps)
       local ok, m = pcall(G.newMesh, v, "fan", "static")
       blobMesh = ok and m or false
     end
-    if not blobMesh then return end
+    if not blobMesh then
+      fade = f0
+      return
+    end
     local sin, cos = math.sin, math.cos
     blob(x + w * (0.74 + 0.07 * sin(clock * 0.11)), y + h * (0.22 + 0.08 * cos(clock * 0.09)), w * 0.5, h * 0.62,
       r, g, bl, 0.9)
@@ -2075,6 +2484,7 @@ return function(deps)
     blob(x + w * (0.08 + 0.05 * cos(clock * 0.08)), y + h * (0.1 + 0.06 * sin(clock * 0.12)), w * 0.28, h * 0.4,
       1, 0.62, 0.7, 0.36)
     patternLayer(b, clock, r, g, bl, dk)
+    fade = f0
   end
   -- K.tabTrack(x, y, w, h, n, shown) -> true: a strip of n tabs' slanted glass track drawn, its thumb a slanted
   -- tab in the accent at `shown` (1 .. n, eased by the caller): the words on the thumb are white. false in the

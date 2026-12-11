@@ -12,7 +12,7 @@
 
 local floor, max, min, abs, sin = math.floor, math.max, math.min, math.abs, math.sin
 
-local A = { ROW = 3000, DEC = 3200, INC = 3400, BACK = 3600, KEY = 3700, SCRIM = 3690, SHEET = 3680 }
+local A = { ROW = 3000, DEC = 3200, INC = 3400, BACK = 3600, KEY = 3700, SCRIM = 3690, SHEET = 3680, CLR = 3800 }
 local M, TOP_H = 4, 15
 local C = {
   ink = { 28, 28, 30 }, soft = { 112, 112, 120 }, faint = { 160, 160, 170 }, white = { 255, 255, 255 },
@@ -27,6 +27,7 @@ return function(ctx, env)
   local K, T = env.K, env.T
   local Os = env.optionsScreen
   local Mm = env.modsScreen
+  local Ct = env.controlsScreen
   local model = ctx.menu or ctx.scene
   local function now() return env.now and env.now() or (love and love.timer and love.timer.getTime() or 0) end
   local function se(name) if env.se then pcall(env.se, name) end end
@@ -43,6 +44,17 @@ return function(ctx, env)
   local st = { pages = {}, kb = nil, toast = nil, toastAt = -10, t0 = now(), valuesAt = -1 }
   W.state = st
   local function page() return st.pages[#st.pages] end
+  -- (moving between pages: the one opened comes in as a drawer over the one it came from, which darkens; back the
+  -- same backwards. st.other: the page under it / the one leaving. A value changed swipes across (st.swipe), the
+  -- row answered flashes (st.flash))
+  st.turn = K.newTurn and K.newTurn() or nil
+  st.swipe = { key = nil, page = nil, from = "", dir = 1, at = -10, dur = 0.15 }
+  st.flash = { key = nil, page = nil, at = -10, dur = 0.12 }
+  local function keyOf(r) return r and (r.id or r.label) or nil end
+  local function flash(p, r)
+    local f = st.flash
+    f.key, f.page, f.at, f.dur = keyOf(r), p, now(), K.pace and K.pace("pop") or 0.12
+  end
 
   -- (a row's words, kept: the engine's own value() builds a new string each time it's asked -- asked when the
   -- page shows, after a change, and twice a second)
@@ -51,6 +63,10 @@ return function(ctx, env)
     if not p then return end
     for _, r in ipairs(p.rows) do
       if r.reset then r.valueText = nil
+      elseif r.binds then
+        -- (CONTROLS: the key and the controller button it's on, and whether that's the player's own doing)
+        local ok, key, pad, set = pcall(r.binds)
+        r.keyText, r.padText, r.isSet = ok and key or nil, ok and pad or nil, ok and set == true
       elseif r.value then
         local ok, v = pcall(r.value, ectx)
         r.valueText = ok and v ~= nil and Os.sentence(tostring(v)) or nil
@@ -69,8 +85,15 @@ return function(ctx, env)
     p.top = p.top or 0
     p.shown = p.shown or 0
     p.at = now()
+    local under = page()
     st.pages[#st.pages + 1] = p
     refresh(p)
+    if under and st.turn then
+      -- (over another page: the drawer; its rows already in place as it comes)
+      p.at = p.at - 1
+      st.other = under
+      K.turn(st.turn, 1, now(), "push")
+    end
   end
   local function openPage(title, rows)
     push({ title = Os.sentence(title), rows = Os.pageRows(ectx, rows) })
@@ -118,12 +141,21 @@ return function(ctx, env)
     se("SE_SELECT")
     return true
   end
+  -- (CONTROLS asked for from OPTIONS: src/controls_screen.lua's page here)
+  function W.openControls(p)
+    if type(p) ~= "table" or type(p.rows) ~= "table" then return false end
+    p.ui = ui
+    push(p)
+    se("SE_SELECT")
+    return true
+  end
   if model.kind == "options" then
     local top = model.build(openPage)
     top.title = T("opt.title")
     push(top)
     Os.inWindow = W.openMod
     if Mm then Mm.inWindow = W.openMods end
+    if Ct then Ct.inWindow = W.openControls end
   elseif model.kind == "mods" then
     st.mods = model
     push(model.top(ui))
@@ -131,17 +163,30 @@ return function(ctx, env)
     push(model.page)
   end
 
-  finish = function()
+  -- (a page left behind: what it kept for then -- CONTROLS' map handed to the live input)
+  local function left(p) if p and p.leave then pcall(p.leave) end end
+  local function leftAll()
+    for i = #st.pages, 1, -1 do left(st.pages[i]) end
     if Os.inWindow == W.openMod then Os.inWindow = nil end
     if Mm and Mm.inWindow == W.openMods then Mm.inWindow = nil end
+    if Ct and Ct.inWindow == W.openControls then Ct.inWindow = nil end
+  end
+  finish = function()
+    leftAll()
     if ctx.done then ctx.done() end
   end
   local function back()
     se("SE_SELECT")
     if #st.pages > 1 then
+      local leaving = page()
       st.pages[#st.pages] = nil
+      left(leaving)
       rebuild(page())
       refresh()
+      if st.turn then
+        st.other = leaving
+        K.turn(st.turn, -1, now(), "back")
+      end
       return
     end
     finish()
@@ -160,10 +205,18 @@ return function(ctx, env)
   end
   local function step(p, r, dir)
     if not (r and r.step) then return false end
+    local was, key = r.valueText, keyOf(r)
     local ok, res = pcall(r.step, ectx, dir)
     if not ok then return false end
     se("SE_SELECT")
     changed(p, r, res == true)
+    -- (its words changed: the old ones swiped out the way it was turned, the new ones in after them)
+    local nr = p.rows[p.cur]
+    if was and nr and keyOf(nr) == key and nr.valueText and nr.valueText ~= was and nr.kind ~= "toggle" then
+      local sw = st.swipe
+      sw.key, sw.page, sw.from, sw.dir, sw.at = key, p, was, (dir or 1) < 0 and -1 or 1, now()
+      sw.dur = K.pace and K.pace("swipe") or 0.15
+    end
     return true
   end
   local function activate(p, r)
@@ -175,6 +228,13 @@ return function(ctx, env)
       se("SE_SELECT")
       return
     end
+    -- (CONTROLS: the next key or button pressed is this one's)
+    if r.kind == "bind" and r.capture then
+      flash(p, r)
+      se("SE_SELECT")
+      r.capture()
+      return
+    end
     if r.kind == "text" and Kb then
       st.kb = Kb.new(r.valueText or "", r.maxLen or 7)
       st.kbRow, st.kbAt = r, now()
@@ -183,11 +243,13 @@ return function(ctx, env)
     end
     -- (a mod: its own page)
     if r.open then
+      flash(p, r)
       local ok, np = pcall(r.open)
       if ok and np then ui.push(np) end
       return
     end
     if r.activate then
+      flash(p, r)
       se("SE_SELECT")
       local ok, err = pcall(r.activate, ectx)
       if not ok and env.log then pcall(env.log, "an OPTIONS row: %s", tostring(err)) end
@@ -257,6 +319,16 @@ return function(ctx, env)
     end
     local p = page()
     if not p then return true end
+    -- (CONTROLS waiting for a press: nothing here answers a button -- the press is the answer -- nor the frame
+    -- after it's taken)
+    if p.busy and p.busy() then
+      st.wasBusy = true
+      return true
+    end
+    if st.wasBusy then
+      st.wasBusy = false
+      return true
+    end
     local n = #p.rows
     if nav and nav.up and n > 0 then
       p.cur = p.cur > 1 and p.cur - 1 or n
@@ -268,6 +340,15 @@ return function(ctx, env)
       step(p, p.rows[p.cur], nav.left and -1 or 1)
     elseif input:wasPressed("a") then
       activate(p, p.rows[p.cur])
+    elseif input:wasPressed("select") and p.rows[p.cur] and p.rows[p.cur].select then
+      -- (CONTROLS: this one back as it came)
+      pcall(p.rows[p.cur].select)
+      flash(p, p.rows[p.cur])
+      se("SE_SELECT")
+      refresh(p)
+    elseif input:wasPressed("start") and p.start then
+      se("SE_SELECT")
+      p.start(ui)
     elseif input:wasPressed("b") or input:wasPressed("start") then
       back()
     end
@@ -295,7 +376,22 @@ return function(ctx, env)
       return
     end
     local p = page()
+    -- (CONTROLS waiting for a press: a tap anywhere calls it off)
+    if p.busy and p.busy() then
+      if p.cancel then p.cancel() end
+      return
+    end
     if arg == A.BACK then return back() end
+    if arg > A.CLR and arg <= A.CLR + #p.rows then
+      p.cur = arg - A.CLR
+      local r = p.rows[p.cur]
+      if r and r.select then
+        pcall(r.select)
+        se("SE_SELECT")
+        refresh(p)
+      end
+      return
+    end
     if arg > A.INC and arg <= A.INC + #p.rows then
       p.cur = arg - A.INC
       return step(p, p.rows[p.cur], 1)
@@ -315,10 +411,7 @@ return function(ctx, env)
     if p then p.top = max(0, min((p.contentH or 0) - (p.viewH or 0), p.top - dy)) p.dragged = true end
   end
   function W.hints() return nil end
-  function W.close()
-    if Os.inWindow == W.openMod then Os.inWindow = nil end
-    if Mm and Mm.inWindow == W.openMods then Mm.inWindow = nil end
-  end
+  function W.close() leftAll() end
 
   -- ------- drawing
 
@@ -373,7 +466,12 @@ return function(ctx, env)
     end
     local b = K.R(x + ind, y, w - ind, h)
     K.glass(b, 4, sel and 0.95 or 0.72, sel and C.white or nil)
-    if sel then K.ring(b, 4, C.accent, 0.9, 0.7) end
+    -- (answered: a flash of the accent, gone in a moment)
+    local fl = st.flash
+    if fl.page == p and fl.key == (r.id or r.label) and clock - fl.at < fl.dur then
+      K.col(C.accent, 0.3 * (1 - (clock - fl.at) / fl.dur))
+      K.box("fill", b, 4)
+    end
     K.addHit(b, "win", A.ROW + i)
     local lx = b[1] + 5
     local ly = y + (h - 4.8 * 1.2) / 2
@@ -401,6 +499,39 @@ return function(ctx, env)
       r.knob = K.approach(r.knob or (r.isOn and 1 or 0), r.isOn and 1 or 0, 1 / 60, 14)
       switch(right - 13, y + (h - 7.4) / 2, r.isOn, r.knob)
       K.addHit(K.R(right - 15, y, 17, h), "win", A.INC + i)
+    elseif kind == "bind" then
+      -- (CONTROLS: the controller's button on a chip at the right, the key on one before it; one the player
+      -- set has a cross to put it back)
+      local ch = h - 5
+      local cy = y + (h - ch) / 2
+      local px = right
+      local pt = r.padText or "—"
+      local pw = max(ch + 2, K.width(pt, 4.2) + 5)
+      px = px - pw
+      K.col(C.accent, r.padText and 0.16 or 0.07)
+      K.box("fill", K.R(px, cy, pw, ch), 2)
+      K.bold(pt, px, cy + (ch - 4.2 * 1.2) / 2, 4.2, r.padText and C.accent or C.faint, "center", pw)
+      local kt = r.keyText or "—"
+      local kw = max(ch + 2, K.width(kt, 4.2) + 5)
+      px = px - 2 - kw
+      local kb = K.R(px, cy, kw, ch)
+      K.col(C.track)
+      K.box("fill", kb, 2)
+      K.ring(kb, 2, C.line, 1, 0.35)
+      K.bold(kt, px, cy + (ch - 4.2 * 1.2) / 2, 4.2, r.keyText and C.ink or C.faint, "center", kw)
+      cw = right - px
+      if r.isSet then
+        local xb = K.R(px - 2 - ch, cy, ch, ch)
+        K.col(C.red, 0.14)
+        K.box("fill", xb, ch / 2)
+        local m, cx0, cy0 = ch * 0.2, xb[1] + ch / 2, cy + ch / 2
+        K.col(C.red)
+        G.setLineWidth(max(1, 0.5 * K.sc))
+        G.line(K.X(cx0 - m), K.Y(cy0 - m), K.X(cx0 + m), K.Y(cy0 + m))
+        G.line(K.X(cx0 - m), K.Y(cy0 + m), K.X(cx0 + m), K.Y(cy0 - m))
+        K.addHit(K.R(xb[1] - 1, y, ch + 2, h), "win", A.CLR + i)
+        cw = cw + ch + 2
+      end
     elseif kind == "group" or kind == "action" then
       K.chevron(right - 1.5, y + h / 2, 2.6, C.soft, 1)
       cw = 4
@@ -416,7 +547,21 @@ return function(ctx, env)
       local aw = arrows and 6 or 0
       local vx = right - aw - vw
       local vs = K.fit(vt, 4.6, vw)
-      K.bold(vt, vx, ly, vs, sel and C.accent or C.ink, "center", vw)
+      local sw = st.swipe
+      local t = sw.page == p and sw.key == (r.id or r.label) and K.clip and (clock - sw.at) / sw.dur or 1
+      if t < 1 and t >= 0 then
+        -- (just changed: the old words out one side, these in from the other, inside the value's own room)
+        local k = K.outCubic(t)
+        local os = K.fit(sw.from, 4.6, b[3] * 0.45)
+        local room = max(vw, min(b[3] * 0.45, K.width(sw.from, os) + 2))
+        local rx = vx + vw - room
+        K.clip(K.R(rx, y, room, h))
+        K.bold(sw.from, rx - sw.dir * k * room, ly, os, sel and C.accent or C.ink, "center", room, 1 - k)
+        K.bold(vt, vx + sw.dir * (1 - k) * room, ly, vs, sel and C.accent or C.ink, "center", vw, k)
+        K.unclip()
+      else
+        K.bold(vt, vx, ly, vs, sel and C.accent or C.ink, "center", vw)
+      end
       if arrows then
         K.chevron(right - 1.5, y + h / 2, 2.4, sel and C.accent or C.faint, 1)
         K.chevron(vx - 4.5, y + h / 2, 2.4, sel and C.accent or C.faint, -1)
@@ -480,18 +625,25 @@ return function(ctx, env)
     end
   end
 
-  function W.draw(body, clock, portrait)
-    G = K.graphics()
-    clock = now()
-    local p = page()
-    if not p then return end
-    if clock - st.valuesAt > 0.5 then refresh(p) end
+  -- (a page's back word: the page under it; a page that just left: the one it left for)
+  local function backWordOf(p)
+    local n = #st.pages
+    for i = 2, n do
+      if st.pages[i] == p then return st.pages[i - 1].title end
+    end
+    if st.pages[1] == p then return T("opt.done") end
+    return st.pages[n] and st.pages[n].title or T("opt.done")
+  end
+  local GAP = 2.2
+  local function rowYOf(p, i, rh, DIV) return (i - 1) * (rh + GAP) + (p.divN[i] or 0) * DIV end
+
+  -- one page: its backdrop, top, rows and the chosen row's description (live: the one that answers)
+  local function drawPage(p, body, clock, live)
     local x, y, w, h = body[1], body[2], body[3], body[4]
     if K.backdrop then K.backdrop(body, clock, 0.35, 0.55, 0.95, 0.65, 0.45, 0.9) end
     -- (the top: back, the page's title, its place under the others)
-    local tb = K.R(x, y, w, TOP_H)
     K.chevron(x + 6, y + TOP_H / 2, 3.4, C.accent, -1)
-    local backWord = #st.pages > 1 and st.pages[#st.pages - 1].title or T("opt.done")
+    local backWord = backWordOf(p)
     K.text(backWord, x + 9.5, y + TOP_H / 2 - 2.9, K.fit(backWord, 4.8, w * 0.3), C.accent)
     K.addHit(K.R(x, y, 12 + K.width(backWord, 4.8), TOP_H), "win", A.BACK)
     local title = p.title or ""
@@ -505,7 +657,7 @@ return function(ctx, env)
     if desc and desc ~= "" then
       -- (as tall as its lines, wrapped as the font wraps them: measured when the row, the text size or the window
       -- changes; a new one starts at its top)
-      if st.descOf ~= desc or st.descTS ~= K.textScale() or st.descW ~= w or st.descSc ~= K.sc then
+      if p.descOf ~= desc or p.descTS ~= K.textScale() or p.descW ~= w or p.descSc ~= K.sc then
         local ww = max(20, w - M * 2 - 10)
         local f = K.font(3.9 * K.textScale() * K.sc)
         local ok, _, wrapped = pcall(f.getWrap, f, desc, ww * K.sc)
@@ -514,18 +666,21 @@ return function(ctx, env)
         local okH, fh = pcall(f.getHeight, f)
         local okK, fk = pcall(f.getLineHeight, f)
         local lh = okH and type(fh) == "number" and fh / K.sc * (okK and type(fk) == "number" and fk or 1) or K.lineH(3.9) * 1.2
-        if st.descOf ~= desc then st.descAt = clock end
-        st.descOf, st.descTS, st.descW, st.descSc, st.descLine = desc, K.textScale(), w, K.sc, lh
-        st.descH = 6 + max(1, lines) * lh
+        if p.descOf ~= desc then p.descAt = clock end
+        p.descOf, p.descTS, p.descW, p.descSc, p.descLine = desc, K.textScale(), w, K.sc, lh
+        p.descH = 6 + max(1, lines) * lh
       end
       -- (four lines at most, never past a quarter of the window, the list kept in view: a longer one scrolls inside
       -- its card)
-      dh = min(st.descH, max(6 + st.descLine * 2, min(6 + st.descLine * 4, h * 0.25)))
+      dh = min(p.descH, max(6 + p.descLine * 2, min(6 + p.descLine * 4, h * 0.25)))
     end
-    st.descShown, st.bodyH = dh, h
+    if live then
+      st.descOf, st.descH, st.descLine, st.descAt = p.descOf, p.descH, p.descLine, p.descAt
+      st.descShown, st.bodyH = dh, h
+    end
     local top = y + TOP_H + 1
     local listH = y + h - M - (dh > 0 and dh + 3 or 0) - top
-    local rh, gap = rowH(), 2.2
+    local rh = rowH()
     local n = #p.rows
     -- (a line with words over a row that starts a part: the rows other mods added, apart from the game's; each of
     -- MODS' sections. Worked out when the page's rows change)
@@ -548,24 +703,22 @@ return function(ctx, env)
       end
     end
     local DIV = 11 + (K.textScale() - 1) * 4
-    local divN = p.divN
-    local function rowY(i) return (i - 1) * (rh + gap) + (divN[i] or 0) * DIV end
-    local contentH = n * (rh + gap) + (divN[n] or 0) * DIV
+    local contentH = n * (rh + GAP) + (p.divN[n] or 0) * DIV
     p.contentH, p.viewH = contentH, listH
     -- (the chosen one kept in view, the list easing to it)
     if p.followed ~= p.cur then
       p.followed = p.cur
-      local a = rowY(p.cur)
+      local a = rowYOf(p, p.cur, rh, DIV)
       if a < p.top then p.top = a elseif a + rh > p.top + listH then p.top = a + rh - listH end
     end
     p.top = max(0, min(p.top, max(0, contentH - listH)))
     p.shown = K.approach(p.shown, p.top, 1 / 60, 16)
     local area = K.R(x, top, w, listH)
-    K.scissor(area)
+    if K.clip then K.clip(area) else K.scissor(area) end
     local e = K.outCubic((clock - (p.at or 0)) / 0.25)
     local lx, lw = x + M + (1 - e) * 10, w - M * 2 - 2
     for i = 1, n do
-      local ry = top + rowY(i) - p.shown
+      local ry = top + rowYOf(p, i, rh, DIV) - p.shown
       local word = p.divs[i]
       if word and ry > top - DIV - 2 and ry - DIV < top + listH + 2 then
         local dy = ry - DIV / 2 - 1.5
@@ -578,16 +731,26 @@ return function(ctx, env)
       end
       if ry + rh > top - 2 and ry < top + listH + 2 then drawRow(p, i, p.rows[i], lx, ry, lw, rh, i == p.cur, clock) end
     end
+    -- (the chosen row's ring: it glides from the row it left, in the list's own space, so a scroll doesn't drag it)
+    local rc = p.rows[p.cur]
+    if rc then
+      local ind = (rc.depth or 0) * 8
+      local ty = rowYOf(p, p.cur, rh, DIV)
+      if p.ringOf ~= p.rows or not p.ringY then p.ringOf, p.ringY, p.ringX = p.rows, ty, ind end
+      p.ringY, p.ringX = K.approach(p.ringY, ty, 1 / 60, 28), K.approach(p.ringX, ind, 1 / 60, 28)
+      K.ring(K.R(lx + p.ringX, top + p.ringY - p.shown, lw - p.ringX, rh), 4, C.accent, 0.9, 0.7)
+    end
+    if K.clip then K.unclip() end
     K.scissor(body)
     K.scrollbar(x + w - M + 0.6, top, listH, p.shown, listH, max(listH, contentH))
     if dh > 0 then
       local db = K.R(x + M, y + h - M - dh, w - M * 2, dh)
       K.glass(db, 5, 0.9)
       -- (too long for its card: held at the top, read down slowly, held at the foot, back up; clipped to the card)
-      local over, off = st.descH - dh, 0
+      local over, off = p.descH - dh, 0
       if over > 0.5 then
         local run = over / 5
-        local t = (clock - (st.descAt or clock)) % (run * 2 + 5)
+        local t = (clock - (p.descAt or clock)) % (run * 2 + 5)
         if t < 2.5 then off = 0
         elseif t < 2.5 + run then off = (t - 2.5) * 5
         elseif t < 5 + run then off = over
@@ -597,6 +760,69 @@ return function(ctx, env)
       K.text(desc, db[1] + 5, db[2] + 3 - off, 3.9, C.ink, "left", db[3] - 10)
       if over > 0.5 then K.scissor(body) end
     end
+  end
+
+  -- (how far the page underneath gives way, of the window's width)
+  local GIVE = 0.07
+  function W.draw(body, clock, portrait)
+    G = K.graphics()
+    clock = now()
+    local p = page()
+    if not p then return end
+    if clock - st.valuesAt > 0.5 then refresh(p) end
+    -- (CONTROLS: the capture's presses taken; once it's over the rows say what they're on now)
+    if p.tick then pcall(p.tick) end
+    local waiting = p.busy and p.busy() or nil
+    if waiting then
+      -- (its words made once, as it starts: T.f makes a string)
+      if not st.waitAt then st.waitAt, st.waitHead = clock, T.f and T.f("ctl.press", waiting) or waiting end
+    elseif st.waitAt then
+      st.waitAt = nil
+      refresh(p)
+      flash(p, p.rows[p.cur])
+    end
+    local x, y, w, h = body[1], body[2], body[3], body[4]
+    local e, own
+    if st.turn and st.other then e, own = K.turning(st.turn, clock) end
+    if e then
+      -- (one page over another: the one underneath darkened and a little aside, the other a drawer from the right
+      -- with its edge's shadow on it -- coming in over the page it was opened from, or leaving the one backed out to)
+      local o = st.other
+      local opening = st.turn.dir > 0
+      local under, over = opening and o or p, opening and p or o
+      local k = opening and e or 1 - e
+      -- (what the page underneath gives up at its right is always under the drawer)
+      -- (the glass themes: the drawer is frosted glass over the page underneath until it settles, then its own
+      -- backdrop pops in; without it -- Retro, no shaders -- the page underneath darkens under a vignette)
+      local glass = K.glassCatch()
+      if under ~= p then K.mute(true) end
+      -- (under glass it stays where it is: the glass shows what's under it, to its far edge)
+      K.slide(body, (glass or K.retro()) and 0 or -k * w * GIVE)
+      drawPage(under, body, clock, under == p)
+      K.slideEnd()
+      if under ~= p then K.mute(false) end
+      K.scissor(body)
+      if glass then
+        K.glassCaught()
+        K.col(C.black, 0.14 * k)
+        K.box("fill", body)
+      else
+        K.vignette(body, k)
+      end
+      K.edgeShade(x + (1 - k) * w, y, h, min(1, (1 - k) * 6) * (glass and 0.6 or 1))
+      if over ~= p then K.mute(true) end
+      K.slide(body, (1 - k) * w)
+      if glass then K.glassOver(own) end
+      drawPage(over, body, clock, over == p)
+      K.glassOver(nil)
+      K.slideEnd()
+      if over ~= p then K.mute(false) end
+      if opening and e >= 1 and not glass then K.landFlash(body, own or 1) end
+    else
+      st.other = nil
+      drawPage(p, body, clock, true)
+    end
+    K.scissor(body)
     -- (a note: defaults back)
     if st.toast and clock - st.toastAt < 1.8 then
       local tw = K.width(st.toast, 4.2) + 12
@@ -632,6 +858,23 @@ return function(ctx, env)
       else
         sheetButton(sh, 1, sb[1] + 7, by, sw - 14, bh, T("opt.ok"), true)
       end
+    end
+    -- (CONTROLS waiting for a press: what to do, over a dim; a tap calls it off)
+    if waiting then
+      K.col(C.black, 0.3)
+      K.box("fill", body)
+      K.addHit(body, "win", A.SCRIM)
+      local sw = min(w - 16, 170)
+      local head = st.waitHead or waiting
+      local lh = K.lineH(4.2) * 1.25
+      local lines = math.ceil(K.width(T("ctl.release"), 4.2) * 1.12 / max(20, sw - 14))
+      local shH = 9 + K.lineH(5.4) * 1.3 + 3 + lines * lh + 8
+      local k = K.outBack(min(1, (clock - st.waitAt) / 0.2))
+      local sb = K.R(x + (w - sw) / 2, y + (h - shH) / 2 + (1 - k) * 8, sw, shH)
+      K.glass(sb, 7, 0.97, C.white)
+      K.bold(head, sb[1] + 7, sb[2] + 8, K.fit(head, 5.4, sw - 14), C.accent, "center", sw - 14,
+             0.7 + 0.3 * sin(clock * 5))
+      K.text(T("ctl.release"), sb[1] + 7, sb[2] + 9 + K.lineH(5.4) * 1.3 + 3, 4.2, C.soft, "center", sw - 14)
     end
     -- (a text option: the keyboard over a dim)
     if st.kb then

@@ -5,6 +5,27 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Added
+- **Screens move instead of switching.** In OPTIONS and MODS a page you open glides in as a drawer from the
+  right, frosted glass over the page behind it that clears to its own background as it lands; backing out
+  slides it away again. The modern menus do the same between the Bag, the Pokémon menu and a summary. The
+  moves are quick (a screen in takes about four tenths of a second, out about two) and never quite the same
+  length twice. The Retro themes
+  dress it a Game Boy Advance's way: the drawer glides in with its hard edge and shadow, the page behind it
+  dithers out, and the frame flashes as it lands.
+- **Controls in glass.** OPTIONS > Controls opened the game's own screen; it's a page of OPTIONS on every game:
+  each button with the key and the controller button it's on, A and then the one to use, SELECT (or the cross)
+  to put one back, START to reset them all. The game's own rules are kept: a key another button had swaps with
+  it, and a second press or Esc calls it off.
+- **Hints show your own buttons.** The hints along a screen's foot were always the same round A, B, L R and
+  arrows. They show what you're playing with: on a keyboard, the key each button is bound to as a keycap
+  (Enter, Bksp, Esc, the arrow keys...); on a controller, that controller's buttons (a round A and B, the D-pad
+  with its arms lit, flat L and R, START and SELECT pills); on the touch pad, the pad's letters as before. They
+  follow your bindings in OPTIONS > Controls and change the moment you pick up the other.
+- **A choice's words swipe.** Changing an option with Left / Right (or its arrows) swipes the old words out and
+  the new ones in, the way you turned it. The chosen row's ring glides from row to row, and a row flashes as it
+  answers.
+
 ## [0.35.1] - 2026-12-11
 
 ### Fixed

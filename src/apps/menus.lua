@@ -242,21 +242,114 @@ return function(ctx, env, makeSummary, makeParty, makeBag)
     if not S then return end
     S.top = max(0, min(max(0, S.h - S.vis), S.top - dy))
   end
+  -- ------- moving between its screens: the one opened (the party over the Bag, the Bag over the party, a summary
+  -- over either) comes in as a drawer from the right over the one it came from, which darkens and gives a little;
+  -- back out the same backwards (the kit's K.turn / K.slide / K.vignette). What's on screen is told apart by its
+  -- state's own table; how deep it is says which way to go.
+  local turn = K.newTurn and K.newTurn() or nil
+  local GIVE = 0.07
+  local function screenNow()
+    local level = (st.inner or st.innerBag or st.gameInner) and 1 or 0
+    if st.forgetFor then return "summary", st.sum, level + 1 end
+    if st.page == "party" and st.party then
+      local P = st.party
+      if P.view == "summary" and P.sum then return "summary", P.sum, level + 1 end
+      return "party", P, level
+    end
+    if st.page == "bag" and st.bag then return "bag", st.bag, level end
+    return "summary", st.sum, level
+  end
+  -- (the screen that answers, as it always drew)
+  local function drawLive(body, clock, portrait)
+    if st.page == "party" and partyView and st.party then return partyView.draw(body, clock, portrait, st.party) end
+    if st.page == "bag" and bagView and st.bag then return bagView.draw(body, clock, portrait, st.bag) end
+    if st.page == "summary" and sumView then sumView.draw(body, clock, portrait, st.sum) end
+  end
+  -- (the one it came from, or the one that left: drawn as it stood, taking no taps)
+  local function drawOther(kind, obj, body, clock, portrait)
+    if kind == "party" and partyView then
+      -- (the party's list under its own summary)
+      local v = obj.view
+      if v == "summary" then obj.view = "pick" end
+      local ok, err = pcall(partyView.draw, body, clock, portrait, obj)
+      obj.view = v
+      if not ok then error(err, 0) end
+    elseif kind == "bag" and bagView then
+      bagView.draw(body, clock, portrait, obj)
+    elseif kind == "summary" and sumView then
+      sumView.draw(body, clock, portrait, obj)
+    end
+  end
+  local function other(body, clock, portrait, dx)
+    K.mute(true)
+    K.slide(body, dx)
+    local ok, err = pcall(drawOther, st.fromKind, st.fromObj, body, clock, portrait)
+    K.slideEnd()
+    K.mute(false)
+    if not ok then
+      -- (it can't be drawn any more: the move dropped, the screen that answers alone)
+      st.fromObj = nil
+      if env.log then pcall(env.log, "a menu's page while it moved: %s", tostring(err)) end
+    end
+  end
+
   function W.draw(body, clock, portrait)
     -- (on the Kanto Gear's screen, a battle's: the Bag's compact look, the party's smaller title and names)
     if st.bag then st.bag.compact = ctx.gear == true end
     if st.party then st.party.compact = ctx.gear == true end
-    if st.page == "party" then
-      if not st.closed then step(Pc.tick(st.party, clock)) end
-      if st.page == "party" and partyView and st.party then partyView.draw(body, clock, portrait, st.party) return end
+    if not st.closed then
+      if st.page == "party" and st.party then step(Pc.tick(st.party, clock))
+      elseif st.page == "bag" and st.bag then step(Bc.tick(st.bag, clock)) end
     end
-    if st.page == "bag" then
-      if not st.closed then step(Bc.tick(st.bag, clock)) end
-      if st.page == "bag" and bagView and st.bag then bagView.draw(body, clock, portrait, st.bag) return end
-      if st.page == "party" and partyView and st.party then partyView.draw(body, clock, portrait, st.party) end
-      return
+    local kind, obj, level = screenNow()
+    if obj ~= st.seenObj or kind ~= st.seenKind then
+      if st.seenObj and obj and turn then
+        st.fromKind, st.fromObj = st.seenKind, st.seenObj
+        K.turn(turn, level < (st.seenLevel or 0) and -1 or 1, clock)
+      end
+      st.seenKind, st.seenObj, st.seenLevel = kind, obj, level
     end
-    if st.page == "summary" and sumView then sumView.draw(body, clock, portrait, st.sum) end
+    local e, own
+    if turn and st.fromObj then e, own = K.turning(turn, clock) end
+    if not e then
+      st.fromObj = nil
+      return drawLive(body, clock, portrait)
+    end
+    local w = body[3]
+    local opening = turn.dir > 0
+    local k = opening and e or 1 - e
+    -- (the glass themes: the drawer is frosted glass over the screen underneath until it settles, then its own
+    -- backdrop pops in; without it -- Retro, no shaders -- the screen underneath darkens under a vignette)
+    local glass = K.glassCatch()
+    -- (under glass it stays where it is: the glass shows what's under it, to its far edge)
+    local give = (glass or K.retro()) and 0 or -k * w * GIVE
+    if opening then
+      other(body, clock, portrait, give)
+    else
+      K.slide(body, give)
+      drawLive(body, clock, portrait)
+      K.slideEnd()
+    end
+    K.scissor(body)
+    if glass then
+      K.glassCaught()
+      K.col(K.BLACK, 0.14 * k)
+      K.box("fill", body)
+    else
+      K.vignette(body, k)
+    end
+    K.edgeShade(body[1] + (1 - k) * w, body[2], body[4], min(1, (1 - k) * 6) * (glass and 0.6 or 1))
+    if glass then K.glassOver(own) end
+    if opening then
+      K.slide(body, (1 - k) * w)
+      drawLive(body, clock, portrait)
+      K.slideEnd()
+    else
+      other(body, clock, portrait, (1 - k) * w)
+    end
+    K.glassOver(nil)
+    K.scissor(body)
+    if opening and e >= 1 and not glass then K.landFlash(body, own or 1) end
   end
   function W.hints()
     if st.page == "party" and st.party then return Pc.hints(st.party) end

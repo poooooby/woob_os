@@ -184,14 +184,7 @@ return function(deps)
   end
   -- the hints in their row (the kit's K.hints): at a bigger text size, drawn only as big as lets all of
   -- them fit the row (never smaller than at 100%), so none drops off its end that 100% shows
-  local function hintsWidth(list)
-    local n = 0
-    for i = 1, #list do
-      local h = list[i]
-      n = n + max(8, K.width(h[1], 4.5) + 4) + 2 + K.width(h[2], 5) + 6
-    end
-    return n - 6
-  end
+  local function hintsWidth(list) return K.hintsWidth(list) end
   local function drawHints(list, hb, keyInk, center, wordColor, keyFill)
     local ts = K.textScale()
     if ts > 1 then

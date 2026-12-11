@@ -158,7 +158,12 @@ frame(1, "right")
 frame(2)
 T.check(ts.valueText ~= before, "Right: Button mode changes (" .. tostring(before) .. " -> " .. tostring(ts.valueText) .. ")")
 T.check(writes > w0 or family == "rse", "and the game keeps it (" .. (writes - w0) .. " writes)")
+-- (its words swipe across: the old ones kept for the move, the way it was turned, a tenth of a second or so)
+local sw = st().swipe
+T.check(sw.key == "buttonMode" and sw.page == P0 and sw.from == before and sw.dir == 1 and sw.dur >= 0.1 and sw.dur <= 0.3,
+        "the value swipes from the old words (" .. tostring(sw.from) .. ", " .. tostring(sw.dur) .. " s)")
 frame(1, "left")
+T.check(st().swipe.dir == -1 and st().swipe.from ~= before, "Left: the other way")
 -- (a page: A opens it, B back)
 local gi
 for i, r in ipairs(P0.rows) do if r.kind == "group" and not gi then gi = i end end
@@ -166,8 +171,94 @@ moveTo(P0, gi)
 frame(1, "a")
 frame(2)
 T.check(#st().pages == 2 and pg() ~= P0 and #pg().rows > 0, "A on a page: opened (" .. tostring(pg().title) .. ")")
+-- (it comes in as a drawer over the page it was opened from; back out the same backwards; each move its own length)
+local tr = st().turn
+T.check(tr and tr.dur >= 0.1 and tr.dur <= 0.3 and (st().other == P0 or tr.dir == 0),
+        "a drawer over the top page (" .. tostring(tr and tr.dur) .. " s)")
+local d1, opened = tr.dur, pg()
 frame(1, "b")
 T.check(#st().pages == 1, "B: back to the top")
+T.check(st().other == opened and tr.dir == -1 and tr.dur ~= d1, "the page left slides away, at a length of its own ("
+  .. tostring(tr.dur) .. " s)")
+do
+  -- (the kit's pieces: lengths between a tenth and three tenths of a second, not the same twice running; a clip a
+  -- scissor can't get past; no hits taken while muted)
+  local seen, same = {}, true
+  for i = 1, 7 do
+    seen[i] = K.pace("push")
+    if seen[i] < 0.1 or seen[i] > 0.3 then same = nil end
+  end
+  T.check(same ~= nil and seen[1] ~= seen[2] and seen[2] ~= seen[3], "K.pace: 0.10 .. 0.30 s, varied")
+  local set
+  local Gk = K.graphics()
+  local was = Gk.setScissor
+  Gk.setScissor = function(x, y, w, h) set = { x, y, w, h } end
+  K.clip(K.R(10, 10, 20, 20))
+  K.scissor(K.R(0, 0, 100, 15))
+  local x2, y2 = set[1] + set[3], set[2] + set[4]
+  T.check(math.abs(set[1] - K.X(10)) < 0.01 and math.abs(set[2] - K.Y(10)) < 0.01 and math.abs(x2 - K.X(30)) < 0.01
+          and math.abs(y2 - K.Y(15)) < 0.01, "K.clip: a scissor inside it stays inside")
+  K.unclip()
+  Gk.setScissor = was
+  local n = #K.hits
+  K.mute(true)
+  K.addHit(K.R(0, 0, 5, 5), "win", 1)
+  K.mute(false)
+  T.check(#K.hits == n, "K.mute: the page underneath takes no taps")
+  -- (a screen coming in: glass at first, its own backdrop easing in from partway and on past its landing -- one
+  -- move, never back a step; one going out: glass over the first part of the way; headless there's no glass to
+  -- catch, and the page underneath darkens instead)
+  local t2 = K.newTurn()
+  K.turn(t2, 1, 100, "push")
+  local total = t2.dur + t2.pop
+  local e0, own0 = K.turning(t2, 100 + total * 0.1)
+  local eL, ownL = K.turning(t2, 100 + t2.dur)
+  local rising, lastOwn, lastE = true, -1, -1
+  for i = 0, 99 do
+    local e, own = K.turning(t2, 100 + total * i / 100)
+    if own < lastOwn or e < lastE then rising = false end
+    lastOwn, lastE = own, e
+  end
+  T.check(own0 == 0 and e0 > 0 and eL == 1 and ownL > 0.1 and ownL < 0.9 and rising and lastOwn > 0.98,
+          ("a screen in: glass, its backdrop easing in through the landing (%.2f there), one move"):format(ownL))
+  T.check(K.turning(t2, 100 + total + 0.01) == nil and t2.dir == 0, "  then still")
+  K.turn(t2, -1, 200, "back")
+  local _, own3 = K.turning(t2, 200 + t2.dur * 0.7)
+  local _, own4 = K.turning(t2, 200 + t2.dur * 0.2)
+  T.check(t2.pop == 0 and own3 == 0 and own4 > 0.5 and K.turning(t2, 200 + t2.dur + 0.001) == nil,
+          "a screen out: glass as it leaves, no wait")
+  T.check(K.glassCatch() == false, "headless: no glass (the vignette instead)")
+  -- (Retro: the same drawer, gliding as the others do -- never in steps -- under a dither, with a hard edge and
+  -- a flash of its frame as it lands)
+  local theme = K.themeName()
+  K.setTheme("retro")
+  frame(1)
+  K.turn(t2, 1, 300, "push")
+  local smooth, last = true, -1
+  for i = 0, 49 do
+    local e = K.turning(t2, 300 + t2.dur * i / 50)
+    if e <= last then smooth = false end
+    last = e
+  end
+  T.check(smooth and K.turning(t2, 300) == 0, "Retro: the drawer glides, a little further every frame")
+  -- (its dither is gone under the drawer's last quarter: a drawer backing out never leaves it behind)
+  do
+    local Gk = K.graphics()
+    local drew = 0
+    local wasR, wasD = Gk.rectangle, Gk.draw
+    Gk.rectangle = function(...) drew = drew + 1 end
+    Gk.draw = function(...) drew = drew + 1 end
+    K.vignette(K.R(0, 0, 50, 50), 0.2)
+    local low = drew
+    K.vignette(K.R(0, 0, 50, 50), 0.5)
+    Gk.rectangle, Gk.draw = wasR, wasD
+    T.check(low == 0 and drew > 0, "Retro: no dither left under a drawer that's all but gone")
+  end
+  T.check(pcall(K.vignette, K.R(0, 0, 50, 50), 0.4) and pcall(K.edgeShade, 20, 0, 50, 1) and pcall(K.landFlash, K.R(0, 0, 50, 50), 0.2),
+          "its dither, edge and landing flash draw")
+  K.setTheme(theme)
+  frame(1)
+end
 -- (garbage, text size)
 frame(30)
 local kb = garbageOf(Tm, 60)
@@ -175,6 +266,139 @@ T.check(kb < 0.5, ("the OPTIONS screen: next to no garbage (%.3f KB a frame)"):f
 K.setTextScale(1.3)
 T.check(pcall(frame, 10), "the text at 130%")
 K.setTextScale(1)
+
+-- ------- CONTROLS: a page of ours over the engine's own rebinding (src/controls_screen.lua), not the game's screen
+do
+  local Input = require("src.core.Input")
+  local Controls = require("src.ui.game3.controls_menu")
+  local ci = rowAt(P0, "controls")
+  T.check(ci ~= nil, "the game's Controls row")
+  moveTo(P0, ci)
+  frame(1, "a")
+  frame(2)
+  local CP = pg()
+  T.check(#st().pages == 2 and CP.kind == "controls" and not Controls.open and not Stack.has(Controls.ID),
+          "A on Controls: a page of ours, the game's own screen not opened")
+  local _, ra = rowAt(CP, "bind.a")
+  local _, rl = rowAt(CP, "bind.l")
+  T.check(#CP.rows == 13 and ra and ra.kind == "bind" and ra.keyText == "Z" and ra.padText == "A" and not ra.isSet
+          and rl and rl.padText == "LB", "a row for each button: its key and its controller button (A: "
+          .. tostring(ra and ra.keyText) .. " / " .. tostring(ra and ra.padText) .. ")")
+  -- (A: the next key pressed and let go is its key; nothing else answers meanwhile)
+  moveTo(CP, (rowAt(CP, "bind.a")))
+  local w1 = writes
+  frame(1, "a")
+  T.check(CP.busy() ~= nil and Input.captureArmed == true, "A on a button: waiting for a press")
+  local at = CP.cur
+  frame(1, "down")
+  T.check(CP.cur == at and #st().pages == 2, "  nothing else answers while it waits")
+  local ev = Input.captureEvents
+  ev[#ev + 1] = { kind = "key", phase = "pressed", value = "k" }
+  ev[#ev + 1] = { kind = "key", phase = "released", value = "k" }
+  frame(2)
+  T.check(CP.busy() == nil and not Input.captureArmed and game.options.bindings and game.options.bindings.a
+          and game.options.bindings.a.key == "k" and writes > w1, "a key pressed and let go: A is on it, kept")
+  T.check(ra.keyText == "K" and ra.padText == "A" and ra.isSet, "the row says so (" .. tostring(ra.keyText) .. ")")
+  -- (a key another button had: they swap, as the game's screen does)
+  local _, rb = rowAt(CP, "bind.b")
+  moveTo(CP, (rowAt(CP, "bind.b")))
+  frame(1, "a")
+  ev = Input.captureEvents
+  ev[#ev + 1] = { kind = "key", phase = "pressed", value = "k" }
+  ev[#ev + 1] = { kind = "key", phase = "released", value = "k" }
+  frame(3)
+  T.check(rb.keyText == "K" and ra.keyText == "X", "a key another button had: the two swap (A: " .. tostring(ra.keyText)
+          .. ", B: " .. tostring(rb.keyText) .. ")")
+  -- (a second press while the first is held: called off)
+  frame(1, "a")
+  ev = Input.captureEvents
+  ev[#ev + 1] = { kind = "key", phase = "pressed", value = "j" }
+  ev[#ev + 1] = { kind = "key", phase = "pressed", value = "h" }
+  frame(2)
+  T.check(CP.busy() == nil and rb.keyText == "K", "a second press while the first is held: called off")
+  -- (a tap while it waits calls it off too; SELECT puts one back; START asks, then resets them all)
+  frame(1, "a")
+  T.check(CP.busy() ~= nil, "waiting again")
+  win().tap(3690)
+  frame(1)
+  T.check(CP.busy() == nil, "a tap: called off")
+  frame(1, "select")
+  frame(1)
+  T.check(rb.keyText == "X" and not rb.isSet, "SELECT: B back on its own key (" .. tostring(rb.keyText) .. ")")
+  frame(1, "start")
+  T.check(st().sheet ~= nil and st().sheet.yes ~= nil, "START: asked first")
+  frame(1, "a")
+  frame(2)
+  T.check(game.options.bindings == nil and ra.keyText == "Z" and not ra.isSet, "OK: every button back as it came")
+  local kbC = garbageOf(Tm, 60)
+  T.check(kbC < 0.5, ("the CONTROLS page: next to no garbage (%.3f KB a frame)"):format(kbC))
+  -- (B: back to OPTIONS; the map handed to the live input as the page is left)
+  local applied = 0
+  local apply = Input.applyBindings
+  Input.applyBindings = function(...) applied = applied + 1 end
+  frame(1, "b")
+  Input.applyBindings = apply
+  T.check(#st().pages == 1 and applied == 1, "B: back to OPTIONS, the bindings handed to the input")
+  frame(3)
+end
+
+-- ------- the hints' buttons: the player's own keys on a keyboard, the controller's buttons on a controller
+do
+  local Hk = X._test.env.hintKeys
+  local Input = require("src.core.Input")
+  T.check(Hk ~= nil and type(K.hintsWidth) == "function", "the hints' keys: made, handed to the kit")
+  -- (the game the shell has: the test's own, for this)
+  local shGame = Sh.game
+  Sh.game = function() return game end
+  local g = game
+  local had = g.options
+  g.options = g.options or {}
+  local kept = g.options.bindings
+  g.options.bindings = { a = { key = "return" }, b = "backspace", l = { pad = "x" } }
+  Hk.set("keys")
+  local dev, N = Hk.now()
+  T.check(dev == "keys" and N.key.a == "Enter" and N.key.b == "Bksp" and N.key.start == "Esc" and N.key.select == "Tab"
+          and N.arrow.up == "up" and N.arrow.a == nil, "on a keyboard: the keys the player bound (A: " .. tostring(N.key.a)
+          .. ", B: " .. tostring(N.key.b) .. "), the defaults for the rest")
+  local plain = { { "A", "x" } }
+  local wide = { { "B", "x" } }
+  local dirs = { { "+", "x" } }
+  local wA, wB, wD = K.hintsWidth(plain), K.hintsWidth(wide), K.hintsWidth(dirs)
+  T.check(wA > 14 and wB > 14 and wD > 8, ("their caps as wide as their words (Enter %.1f, Bksp %.1f; the arrow keys' block %.1f)"):format(wA, wB, wD))
+  Hk.set("pad")
+  dev, N = Hk.now()
+  T.check(dev == "pad" and N.kind.a == "face" and N.pad.a == "A" and N.kind.l == "face" and N.pad.l == "X"
+          and N.kind.r == "shoulder" and N.pad.r == "R" and N.kind.up == "dpad" and N.arm.up == "up"
+          and N.kind.start == "pill" and N.pad.select == "SELECT",
+          "on a controller: each button's own shape, a button the player chose by its letter")
+  T.check(K.hintsWidth(dirs) < wD and K.hintsWidth(plain) < wA, "one cross for the four ways, a round button for A")
+  -- (what's held says which: a key, a controller's button, the touch pad -- the plain caps there)
+  local src = Input.sources
+  Input.sources = { a = { ["key:z"] = true } }
+  g.input = nil
+  T.check(Hk.now() == "keys", "a key held: the keyboard")
+  Input.sources = { up = { ["pad:dpup"] = true } }
+  T.check(Hk.now() == "pad", "the D-pad held: the controller")
+  Input.sources = { a = { ["touch:a"] = true } }
+  T.check(Hk.now() == nil and K.hintsWidth(plain) < wA, "the touch pad: the plain caps")
+  Input.sources = {}
+  T.check(Hk.now() == nil, "and it stays until another kind presses")
+  Input.sources = src
+  -- (a label that names no button keeps its plain cap; drawn on each without a hitch, next to no garbage)
+  Hk.set("keys")
+  T.check(K.hintsWidth({ { "USE", "x" } }) > 8, "a label that names no button: its plain cap")
+  local all = { { "A", "x" }, { "B", "x" }, { "L R", "x" }, { "^ v", "x" }, { "< >", "x" }, { "+", "x" },
+                { "START", "x" }, { "SELECT", "x" }, { "USE", "x" } }
+  local hb = K.R(0, 0, 400, 8)
+  local okK = pcall(K.hints, all, hb, K.BLACK, true, K.WHITE, K.WHITE)
+  Hk.set("pad")
+  local okP = pcall(K.hints, all, hb, K.BLACK, true, K.WHITE, K.WHITE)
+  T.check(okK and okP, "every label drawn on a keyboard and on a controller")
+  g.options.bindings = kept
+  g.options = had
+  Sh.game = shGame
+  Hk.set(nil)
+end
 
 -- ------- WoobOS's row: its page here, its options as a tree
 local wi = rowAt(P0, "woob_os")

@@ -1961,6 +1961,73 @@ do
     frame(1)
     T.eq(#ws.pages, 1, "B: back to the top")
   end
+  -- (CONTROLS: a page of ours in this window -- src/controls_screen.lua over the engine's own rebinding -- not the
+  -- game's screen on the stack; on the top page or in one of the game's own)
+  do
+    local Input = require("src.core.Input")
+    local function controlsAt(pg)
+      for i, r in ipairs(pg.rows) do if r.id == "controls" then return i end end
+    end
+    local depth = 1
+    local ci = controlsAt(P)
+    if not ci then
+      for i, r in ipairs(P.rows) do
+        if not ci and r.kind == "group" then
+          P.cur = i
+          pressedNow = { a = true }
+          frame(1)
+          frame(2)
+          local Pg = ws.pages[#ws.pages]
+          ci = Pg ~= P and controlsAt(Pg) or nil
+          if ci then depth = 2 elseif Pg ~= P then pressedNow = { b = true } frame(1) frame(1) end
+        end
+      end
+    end
+    local Pc = ws.pages[#ws.pages]
+    T.check(ci ~= nil, "the game's Controls row")
+    if ci then
+      local stackN = #stack.states
+      Pc.cur = ci
+      pressedNow = { a = true }
+      frame(1)
+      frame(3)
+      local CP = ws.pages[#ws.pages]
+      T.check(#ws.pages == depth + 1 and CP.kind == "controls" and #stack.states == stackN,
+              "A on Controls: a page of ours, nothing left on the game's stack")
+      local ra
+      for _, r in ipairs(CP.rows) do if r.id == "bind.a" then ra = r end end
+      T.check(ra and ra.keyText == "Z" and ra.padText == "A" and #CP.rows == (GEN == 2 and 11 or 11),
+              "a row for each button (" .. #CP.rows .. " rows; A: " .. tostring(ra and ra.keyText) .. " / "
+              .. tostring(ra and ra.padText) .. ")")
+      for i, r in ipairs(CP.rows) do if r.id == "bind.a" then CP.cur = i end end
+      pressedNow = { a = true }
+      frame(1)
+      T.check(CP.busy() ~= nil, "A on a button: waiting for a press")
+      local ev = Input.captureEvents
+      ev[#ev + 1] = { kind = "key", phase = "pressed", value = "k" }
+      ev[#ev + 1] = { kind = "key", phase = "released", value = "k" }
+      frame(3)
+      local b = save.options.bindings and save.options.bindings.a
+      T.check(CP.busy() == nil and type(b) == "table" and b.key == "k" and ra.keyText == "K" and ra.isSet,
+              "a key pressed and let go: A is on it, in the save's options")
+      pressedNow = { select = true }
+      frame(1)
+      frame(2)
+      T.check(ra.keyText == "Z" and not ra.isSet, "SELECT: back on its own key")
+      local apply, applied = Input.applyBindings, 0
+      Input.applyBindings = function() applied = applied + 1 end
+      pressedNow = { b = true }
+      frame(1)
+      Input.applyBindings = apply
+      T.check(#ws.pages == depth and applied == 1, "B: back, the bindings handed to the input")
+      frame(2)
+    end
+    while #ws.pages > 1 do
+      pressedNow = { b = true }
+      frame(1)
+      frame(1)
+    end
+  end
   pressedNow = { b = true }
   frame(1)
   frame(2)

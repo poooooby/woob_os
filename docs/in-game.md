@@ -137,6 +137,14 @@ On every game, OPTIONS from the START menu opens in glass, with every option the
 for one that's on or off, and its value between arrows for one with choices. The rows other mods add sit below
 a line marked "Added by mods", each with a Mod tag.
 
+Controls is a page there as well: each button with the key and the controller button it's on. A on a button, then
+the key or button to use (let go to set it; a second press, Esc or a tap calls it off); one that another button had
+swaps with it. SELECT, or the cross beside it, puts a button back as it came, and START resets them all.
+
+The hints along a screen's foot show those same buttons as you have them, on what you're playing with: on a
+keyboard the keys they're bound to, as keycaps; on a controller its own buttons (a round A and B, the D-pad, flat
+L and R, START and SELECT); on the touch pad, the pad's letters. Pick up the other and they change with you.
+
 Each mod's own options page opens there too, from its row or from MODS (on Gold, Silver and Crystal, MODS in
 the START menu): options that only show once another
 is on sit indented under it, with a line to it, and the chosen option's description is in a card along the

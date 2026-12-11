@@ -68,6 +68,8 @@ return function(mod, loadSibling, optionsRow)
   -- (the modern screens over the game's own: OPTIONS, and the scene host's moments -- kept in one table)
   local SC = { optScreen = loadSibling(mod, "src/options_screen.lua"), optWindow = loadSibling(mod, "src/apps/options.lua"),
                modsScreen = loadSibling(mod, "src/mods_screen.lua"),
+               controlsScreen = loadSibling(mod, "src/controls_screen.lua"),
+               hintKeys = loadSibling(mod, "src/hint_keys.lua"),
                gbOptions = loadSibling(mod, "src/gb/options.lua"), keyboard = loadSibling(mod, "src/keyboard.lua"),
                trainerCard = loadSibling(mod, "src/gb/trainercard.lua"),
                trainerCardWindow = loadSibling(mod, "src/apps/trainercard.lua"),
@@ -147,6 +149,8 @@ return function(mod, loadSibling, optionsRow)
     -- (what the face can't draw: Inter's, then the engine's Plain Pixel; main.lua has the why)
     fallback = function(font, px, exact, bold) if Tf then Tf.fallback(font, px, exact, bold) end end,
   })
+  -- (a screen moving over another is frosted glass over it: the kit's own frost, apart from the desktops')
+  if Kit.setMoveFrost and makeFrost then Kit.setMoveFrost(makeFrost({ log = function(...) mod.log:warn(...) end })) end
   local gameId = Host.gameId
   local session = Host.session
   -- the game's facts and its Pokémon's pictures (src/gb/data.lua, src/gb/art.lua)
@@ -1059,6 +1063,20 @@ return function(mod, loadSibling, optionsRow)
         on = function() return option("modernMenus", true) ~= false and option("menuMods", true) ~= false end })
       local okM, errM = pcall(env.modsScreen.install, mod.content and mod.content.screens)
       if not okM then mod.log:warn("the game keeps its own MODS: %s", tostring(errM)) end
+    end
+    -- CONTROLS (OPTIONS > Controls), a page of the same window (src/controls_screen.lua): the "BindingsMenu" screen
+    if SC.controlsScreen then
+      env.controlsScreen = SC.controlsScreen(engine, { Os = SC.options, T = T, gen = gen, noId = Host.noId,
+        log = function(fmt, ...) mod.log:warn(fmt, ...) end })
+      local okC, errC = pcall(env.controlsScreen.install, mod.content and mod.content.screens)
+      if not okC then mod.log:warn("the game keeps its own CONTROLS: %s", tostring(errC)) end
+      -- (the hints' buttons: the player's own keys or controller buttons, src/hint_keys.lua)
+      if SC.hintKeys and Kit.setHintKeys then
+        env.hintKeys = SC.hintKeys(engine, { Ct = env.controlsScreen, gen = gen,
+          game = function() return Host.game() end,
+          log = function(fmt, ...) mod.log:warn(fmt, ...) end })
+        Kit.setHintKeys(env.hintKeys.now)
+      end
     end
     if type(optionsRow) == "table" then
       optionsRow.inWindow = function(id)

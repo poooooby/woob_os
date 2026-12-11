@@ -94,6 +94,8 @@ return function(mod)
                caughtWindow = loadSibling(mod, "src/apps/caught.lua"), fx = loadSibling(mod, "src/apps/scene_fx.lua"),
                optScreen = loadSibling(mod, "src/options_screen.lua"), optWindow = loadSibling(mod, "src/apps/options.lua"),
                modsScreen = loadSibling(mod, "src/mods_screen.lua"),
+               controlsScreen = loadSibling(mod, "src/controls_screen.lua"),
+               hintKeys = loadSibling(mod, "src/hint_keys.lua"),
                objectives = loadSibling(mod, "src/map3d/objectives.lua"),
                objectivesView = loadSibling(mod, "src/map3d/objectives_view.lua"),
                shopKind = loadSibling(mod, "src/map3d/shop_kind.lua"),
@@ -221,6 +223,8 @@ return function(mod)
     -- came out half the size of the words around them)
     fallback = function(font, px, exact, bold) if Tf then Tf.fallback(font, px, exact, bold) end end,
   })
+  -- (a screen moving over another is frosted glass over it: the kit's own frost, apart from the desktops')
+  if Kit.setMoveFrost and makeFrost then Kit.setMoveFrost(makeFrost({ log = function(...) mod.log:warn(...) end })) end
   local function gameId() return Sh and Sh.gameId() or "" end
   local function frlg()
     local g = gameId()
@@ -1780,6 +1784,18 @@ return function(mod)
         log = function(fmt, ...) mod.log:warn(fmt, ...) end,
         on = function() return option("modernMenus", true) ~= false and option("menuMods", true) ~= false end })
     end
+    -- CONTROLS (OPTIONS > Controls), a page of the same window (src/controls_screen.lua)
+    if SC.controlsScreen then
+      env.controlsScreen = SC.controlsScreen(engine, { Os = SC.options, T = T, gen = 3,
+        log = function(fmt, ...) mod.log:warn(fmt, ...) end })
+      -- (the hints' buttons: the player's own keys or controller buttons, src/hint_keys.lua)
+      if SC.hintKeys and Kit.setHintKeys then
+        env.hintKeys = SC.hintKeys(engine, { Ct = env.controlsScreen, gen = 3,
+          game = function() return Sh and Sh.game and Sh.game() or nil end,
+          log = function(fmt, ...) mod.log:warn(fmt, ...) end })
+        Kit.setHintKeys(env.hintKeys.now)
+      end
+    end
   end
   -- the trainer card, modern (src/trainercard.lua; the window an app that's never on the grid): Modern Menus'
   -- "Trainer Card" switch
@@ -1806,6 +1822,10 @@ return function(mod)
     if env.modsScreen then
       local okM, errM = pcall(env.modsScreen.wrap)
       if not okM then mod.log:warn("the game keeps its own MODS: %s", tostring(errM)) end
+    end
+    if env.controlsScreen then
+      local okC, errC = pcall(env.controlsScreen.wrap)
+      if not okC then mod.log:warn("the game keeps its own CONTROLS: %s", tostring(errC)) end
     end
     if SC.scenes then
       local okS, errS = pcall(SC.scenes.wrap)

@@ -916,6 +916,68 @@ screenshots each. Settings changed by hand during it are the real ones.
   R-Bay and Slots draw their own dark backdrops (soft lights over a night colour) and dark panes through
   `K.glass(b, rad, a, tint, sheen, edge)` with a dark tint. `env.appIcon(app, x, y, size, a)` and
   `Wall.draw(..., fit, a)` take an alpha; the icons' glyphs take the kit's fade themselves.
+- **The hints' buttons** (2026-12-11): `K.hints` draws each hint's button as the player's own on what they're
+  playing with. `src/hint_keys.lua` (Hk, `env.hintKeys`, handed to the kit by `K.setHintKeys(Hk.now)`):
+  `Hk.now()` -> device (`"keys"` | `"pad"` | nil for touch), `N` (the same tables every call, filled twice a
+  second: `N.key[id]` the key's words, `N.arrow[id]` when it's an arrow key; `N.kind[id]` face / shoulder / dpad /
+  pill, `N.pad[id]` the words on it, `N.arm[id]`). The device is whatever pressed the button held now -- the
+  engine's `Input.sources[btn]` keeps each press's source (`key:`, `pad:` / `joy:` / `hat:`, `touch:`) -- kept
+  until another kind presses; before any: a controller if one is plugged in, touch on a phone, else the keyboard.
+  The bindings are read as CONTROLS reads them (`Ct.raw(options, def)` over the engine's `BindingsMenu` button
+  lists; L / R on the Game Boy games from the engine's defaults). In the kit a spec's label names its buttons
+  (`MV.HINT_IDS`: A, B, L R, ^ v, < >, +, START, SELECT ...); `HN.key(label, x, y, ink, fill, draw)` measures and
+  draws (one function for both, so `K.hintsWidth(list)` -- the desktop's fit -- can't drift from the draw): a
+  keycap is a square with its side showing under it, a controller's buttons a circle, a cross with its arms lit, a
+  flat bar, a pill -- never alike (the owner asked). A label that names no button, or a button the device has
+  nothing for, keeps the plain cap. Nothing made per frame (key words memoised). Tests: optscreen_test. Driver:
+  scratchpad `hints_driver.lua` (`Hk.set(device)`).
+- **Moving between screens** (2026-12-11): a screen opened over another comes in as a drawer from the right,
+  frosted glass over the one under it (the owner asked for Apple's material in place of a vignette), its own
+  backdrop easing in over the glass from a third of the way through and on past its landing: one move. (Glass
+  all the way and then a pop of the backdrop, a touch bigger, read as two steps and harsher than no glass at
+  all: the owner, 2026-12-11. Nothing is joined end to end, nothing changes size.) Backing out is the same
+  backwards, the screen easing to glass over the first part of its way out (no wait before it moves: B must
+  answer at once). A device without
+  canvases or shaders has no glass: there the screen underneath darkens under a vignette and gives a little to
+  the left. Retro is the same drawer, gliding as smoothly (stepped across in five it read as harsh and slow: the
+  owner, 2026-12-11), dressed a Game Boy Advance's way: `K.vignette` is a dither
+  over the screen underneath (one dot in four, a checkerboard once the drawer is 0.6 of the way over, none at all
+  under its last quarter -- the glide eases, so a drawer backing out is all but gone long before its move ends, and
+  a dither held until then popped off after it: two 2 x 2 pictures through one kept quad, half a unit a dot); `K.edgeShade` the panels' two-line edge and a hard shadow; `K.landFlash(b, p)` the
+  frame's light flash as it lands (the beat the glass themes get from the pop); the screen underneath stays
+  where it is. The kit's pieces, numbers and a few kept meshes and pictures only:
+  - `K.pace(kind)` -> seconds, always 0.10 .. 0.30: each kind's own length (`push` 0.25, `back` 0.2, `swipe`
+    0.14, `tab`, `sheet`, `pop` 0.15) times the next of seven factors (0.82 .. 1.1), so no two moves in a row
+    last the same. The owner set the pace by feel (2026-12-11: quicker than the first try, then a screen in at
+    about 0.4 s all told -- the glide and the pop -- and out in about 0.2). Ask it once when the move starts, never per frame.
+  - `tr = K.newTurn()`, `K.turn(tr, dir, clock, kind)` (1: a screen over this one, -1: back out),
+    `K.turning(tr, clock)` -> how far (0 .. 1 eased), how much of its own backdrop the moving screen shows
+    (in: eased 0 .. 1 from 0.3 of the whole -- `tr.dur` and `tr.pop` after it -- to its end; out: 1 .. 0 over
+    the first 0.6 of the way) | nil when still.
+  - The glass: `K.glassCatch()` -> true when what's drawn until `K.glassCaught()` (the screen underneath) is
+    kept, blurred (`src/frost.lua`, one of the kit's own handed in by main.lua: `K.setMoveFrost`; caught every
+    frame of the move, as the notifications drawer does). `K.glassOver(k)` .. `K.glassOver(nil)`: the
+    `K.backdrop` drawn between is that glass under a wash, with its own lights at `k` over it. So any window that draws its backdrop through the kit gets it with no change. Under
+    glass the screen underneath stays where it is: the blur has to reach the drawer's far edge.
+  - `K.slide(b, dx, dy)` .. `K.slideEnd()`: everything between drawn that far across (the origin moved by
+    whole pixels) and clipped to `b`. `K.clip(b)` .. `K.unclip()` is the clip alone: while one is set,
+    `K.scissor` can't get past it (a page's own `K.scissor(body)` stays inside the window while it slides), and
+    they nest (a list's clip, a value's inside it). A window that sets `G.setScissor` itself escapes it.
+  - `K.mute(true)` .. `K.mute(false)`: no hits taken (the screen underneath, the one leaving).
+  - `K.vignette(b, k)` (an even dim and a ring of black towards the edges; flat in Retro and without meshes),
+    `K.edgeShade(x, y, h, k)` (the drawer's shadow on what's under it).
+  Without glass the page underneath is drawn `GIVE` (7%) of the width aside; the drawer always covers what that
+  leaves bare.
+  OPTIONS / MODS (`src/apps/options.lua`): `drawPage(p, body, clock, live)` draws one page, `W.draw` two while
+  `st.turn` runs (`st.other`: the page under the new one, or the one that left); a page's description measure is
+  kept on the page. A choice's words swipe (`st.swipe`: the old words out the way it was turned, clipped to the
+  value's room), the row answered flashes (`st.flash`), the chosen row's ring glides (`p.ringY`, in the list's
+  own space). The modern menus (`src/apps/menus.lua`): what's on screen is told apart by its state's table
+  (`screenNow()` -> kind, state, how deep), a change starts the turn, and the screen it came from is drawn from
+  the state kept in `st.fromObj` (the party's list under its own summary by lending `P.view`); a state that
+  can't be drawn any more drops the move. Tests: optscreen_test (the turn, the swipe, the kit's pieces).
+  Drivers: scratchpad `trans_driver.lua` (the window's clock held through `env.now`), `mtrans_driver.lua`
+  (`K.pace` swapped for 2 s so a picture catches a move partway).
 - **The text size** (Settings > Display, the mod option `textSize`: 100 / 115 / 130): `Settings.textSize(option)`
   picks whichever changed last (the app can't set the mod's option, so the option's value last seen is kept
   as `textSizeOpt`); main.lua's `applyTextSize` puts it on the kit at load, once a second and when the
@@ -1868,6 +1930,25 @@ our own, in phases (the plan: the Summary, then the Party, then the Bag); the mo
   opening words; the first input after opening is the host's wait for the opening A to be let go).
 
 ### The OPTIONS screen (`menuOptions`)
+
+**Controls** (2026-12-11): OPTIONS > Controls was still the game's own rebinding screen over ours. It's a page of
+the window now, `src/controls_screen.lua` (Ct, `env.controlsScreen`), over the engine's own `src/ui/BindingsMenu.lua`
+made off the stack and never drawn or updated: `bm:beginCapture(item)` (arms the engine's Input capture),
+`bm:drainCapture()` once a frame while it waits (`page.tick`), `bm:clearBinding(item)`, `bm:commitBindings()` as the
+page is left (`page.leave`: the live map changes only then, as on the game's screen -- a new A mid-screen would
+turn the next confirm into a cancel). Reset all is ours (`options.bindings = nil`, written): the engine's pushes a
+YES / NO box on the game's stack. What a button is on is read from `options.bindings[id]` as the engine reads it
+(a key's name, `{ key, pad }`, `false` for an action left off), named roomier than its five letters (`KEYS` /
+`PADS`). Gen 3 hands the engine's menu a stand-in game with `save.options` = the engine options, as its own
+`controls_menu` does; the Game Boy games the game itself. Ways in: Gen 3 `controls_menu.show` wrapped
+(`__woobOsControls`), Game Boy the "BindingsMenu" screen registered (a state that only pops itself); both only
+while an OPTIONS window of ours is up (`Ct.inWindow`, set by the window as `Os.inWindow` is), else the game's own.
+The window's part, generic: a page may have `tick()`, `busy()` (non-nil: a sheet over a dim, no button answers --
+key presses still reach the game's buttons while a capture is armed -- nor the frame after), `cancel()`,
+`start(ui)` (START; else START is back), `leave()`; a row `kind = "bind"` with `binds()` -> key, pad, changed
+(two chips and a cross, `A.CLR + i`), `capture()`, `select()` (SELECT). Tests: optscreen_test (set, swap, a second
+press, a tap, SELECT, START, the hand-over), gb_test. Driver: scratchpad `ctl_driver.lua` (presses put into
+`Input.captureEvents`). The touch layout editor (Gen 2's) is still the game's.
 
 The Game Boy games' are `src/gb/options.lua` (Go): `OptionsMenu` / `Gen2OptionsMenu` registered through
 `mod.content.screens`, a carrier in the game's screen's place that opens the window (`Sh.openFull("options")`) and
