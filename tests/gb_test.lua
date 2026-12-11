@@ -1442,6 +1442,43 @@ do
   T.check(tmId ~= nil and tmName:match("^TM%d+ %a") ~= nil and tmDesc ~= "" and tmDesc ~= "?",
           "a TM: " .. tmName .. " (" .. tmDesc .. ")")
   if os.getenv("GB_KB") then print("TM " .. tmName .. " | " .. tmDesc) end
+  -- (a cart or language mod naming it in its own words -- わざマシン41, CT41 -- still names its move)
+  do
+    local tm = data.items[tmId]
+    local fake = {}
+    for k, v in pairs(tm or {}) do fake[k] = v end
+    fake.name = "わざマシン" .. (tostring(tm and tm.name or ""):match("%d+") or "01")
+    data.items.TM_WOOB_TEST = fake
+    local n = Gd.itemName("TM_WOOB_TEST")
+    data.items.TM_WOOB_TEST = nil
+    T.eq(n, fake.name .. " " .. Gd.moveName(Gd.tmMove(tmId)), "a TM named in another language still names its move")
+  end
+  -- (Gold / Silver / Crystal: the TM / HM pocket in the game's order, whatever order they came in; an HM kept
+  -- whatever its name)
+  if GEN == 2 then
+    local B = require("src.inventory.Bag")
+    local kept, order = save.inventory, save.bagOrder
+    save.inventory, save.bagOrder = {}, nil
+    local mid
+    for id, it in pairs(data.items) do
+      local n = type(it) == "table" and tonumber(it.tmNumber)
+      if not mid and id:match("^TM_") and n and n > 20 and n < 40 then mid = id end
+    end
+    for _, id in ipairs({ "HM_SURF", mid, "HM_CUT", "TM_DYNAMICPUNCH", "POTION" }) do B.add(save, id, 1, data) end
+    local rows = Inv.bagRows(save, "TM_CASE")
+    local ids = {}
+    for i, r in ipairs(rows) do ids[i] = r.id end
+    T.eq(table.concat(ids, " "), "TM_DYNAMICPUNCH " .. tostring(mid) .. " HM_CUT HM_SURF",
+         "Gold / Silver / Crystal's TM pocket: TMs by number, HMs after, as the game's")
+    local hm = data.items.HM_CUT
+    local was = hm.name
+    hm.name = "ひでんマシン01"
+    local cut
+    for _, r in ipairs(Inv.bagRows(save, "TM_CASE")) do if r.id == "HM_CUT" then cut = r end end
+    hm.name = was
+    T.check(cut and cut.important and not Inv.deposit(save, "TM_CASE", 3, 1), "an HM kept, whatever its name")
+    save.inventory, save.bagOrder = kept, order
+  end
   local closed = 0
   local c
   if GEN == 2 then
@@ -1660,8 +1697,8 @@ do
     -- (headless: no image module, so no picture is found and the tile is drawn, as with no Gen 3 game)
     T.eq(Gi.source(), nil, "headless: no Gen 3 pictures")
     T.eq(Gi.draw(X._test.kit.graphics(), "POTION", 0, 0, 1, 1), false, "and nothing drawn")
-    local ok = pcall(X._test.env.itemIcon, "POTION", 0, 0, 20, 1)
-    T.check(ok, "the item's picture: its tile")
+    local ok, drawn = pcall(X._test.env.itemIcon, "POTION", 0, 0, 20, 1)
+    T.check(ok and drawn == true, "the item's picture: its tile, told as drawn (the Bag paints nothing over it)")
   end
 end
 

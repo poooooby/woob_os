@@ -27,8 +27,8 @@ return function(H, Gd)
   local function important(id)
     local it = Gd.item(id)
     if not it then return false end
-    if gen == 2 then return it.pocket == "KEY_ITEM" or (it.pocket == "TM_HM" and tostring(it.name):match("^HM") ~= nil) end
-    return it.keyItem == true or tostring(id):match("^HM_") ~= nil
+    if gen == 2 then return it.pocket == "KEY_ITEM" or (it.pocket == "TM_HM" and Gd.isHm(id)) end
+    return it.keyItem == true or Gd.isHm(id)
   end
   local function isBadge(id) return type(id) == "string" and id:find("BADGE", 1, true) ~= nil end
 
@@ -73,6 +73,15 @@ return function(H, Gd)
       if not isBadge(r.id) and (gen == 1 or pocketOf(r.id) == pocket) then
         out[#out + 1] = rowFor(r.id, tonumber(r.count) or 0, r.slot)
       end
+    end
+    -- (Gold / Silver / Crystal's TM / HM pocket is in the game's order, whatever order they were picked up in:
+    -- TMs by number, HMs after them; its places can't be moved, so the indices stay the Items window's own)
+    if gen == 2 and pocket == "TM_CASE" then
+      table.sort(out, function(a, b)
+        local ka, kb = Gd.tmKey(a.id), Gd.tmKey(b.id)
+        if ka ~= kb then return ka < kb end
+        return tostring(a.id) < tostring(b.id)
+      end)
     end
     return out
   end

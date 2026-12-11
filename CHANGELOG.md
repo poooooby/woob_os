@@ -5,6 +5,16 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Fixed
+- **Item pictures in the Bag on Red / Blue / Yellow and Gold / Silver / Crystal.** The Bag and the party's
+  cards painted a grey tile with the item's first letter over each item's picture (a "?" for a name in
+  Japanese); the pictures show again.
+- **TMs and HMs named in another language** (a translated game or a language mod: わざマシン01, CT01) name the
+  move they teach on Gold / Silver / Crystal and Red / Blue / Yellow, as English ones always did, and an HM
+  named so can't be tossed or stored.
+- **Gold / Silver / Crystal's TM / HM pocket is in the game's order**, TMs by number and the HMs after them, not
+  the order they were picked up in.
+
 ## [0.35.0] - 2026-12-10
 
 ### Added

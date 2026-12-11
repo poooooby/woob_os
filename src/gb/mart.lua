@@ -35,8 +35,8 @@ return function(H, Gd, deps)
   local function important(id)
     local it = Gd.item(id)
     if not it then return true end
-    if Gd.gen == 2 then return it.pocket == "KEY_ITEM" or (it.pocket == "TM_HM" and tostring(it.name):match("^HM") ~= nil) end
-    return it.keyItem == true or tostring(id):match("^HM_") ~= nil
+    if Gd.gen == 2 then return it.pocket == "KEY_ITEM" or (it.pocket == "TM_HM" and Gd.isHm(id)) end
+    return it.keyItem == true or Gd.isHm(id)
   end
   local function descOf(id) return Gd.itemDesc(id) end
 

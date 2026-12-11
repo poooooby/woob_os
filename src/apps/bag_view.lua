@@ -64,7 +64,10 @@ return function(K, env, T, A, partyView)
 
   -- an item's picture, or (Ruby / Sapphire have none) one of ours: a Ball, a TM's disc in its move's
   -- type, a Berry, else a tile with its initial
-  local INITIAL = K.textCache(function(name) return tostring(name):match("[%w]") or "?" end)
+  -- (the name's first letter in any script: a kana or kanji is one UTF-8 character of up to four bytes)
+  local INITIAL = K.textCache(function(name)
+    return tostring(name):match("[%w\194-\244][\128-\191]*") or "?"
+  end)
   local BERRY_C, LEAF_C, TILE_C, BALL_C = { 120, 90, 200 }, { 80, 170, 80 }, { 140, 150, 170 }, { 230, 60, 60 }
   local function itemArt(r, pocket, x, y, s, a)
     if env.itemIcon and env.itemIcon(r.id, x, y, s, a) then return end

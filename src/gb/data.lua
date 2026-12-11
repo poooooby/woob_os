@@ -167,20 +167,30 @@ return function(H)
     local it = Gd.item(id)
     return clean(it and it.description)
   end
-  -- (TMs and HMs keep their numbers as the game writes them, and name the move they teach: "TM41 Ice Punch")
+  -- (TMs and HMs keep their numbers as the game writes them, and name the move they teach: "TM41 Ice Punch";
+  -- known by the move they teach, not by their name: a translated cart's or language mod's says わざマシン41, CT41)
   local tmNames = {}
   function Gd.itemName(id)
     local it = Gd.item(id)
-    local name = it and it.name or tostring(id or "?"):gsub("_", " ")
-    if name:match("^[TH]M%d") then
+    local name = tostring(it and it.name or tostring(id or "?"):gsub("_", " "))
+    local mv = Gd.tmMove(id)
+    if mv or name:match("^[TH]M%d") then
       local got = tmNames[id]
       if got then return got end
-      local mv = Gd.tmMove(id)
       got = mv and (name .. " " .. Gd.moveName(mv)) or name
       tmNames[id] = got
       return got
     end
     return Gd.title(name)
+  end
+  -- an HM, by its id (HM_CUT, HM_01) as the games' own bags tell one: its name is the cart's language's
+  function Gd.isHm(id) return tostring(id or ""):match("^HM_") ~= nil end
+  -- the TM / HM pocket's order, as the game's (engine/items/tmhm.asm:341): TMs by number, HMs after them
+  function Gd.tmKey(id)
+    local it = Gd.item(id)
+    local n = type(it) == "table" and tonumber(it.tmNumber)
+    if n then return n end
+    return 1000 + (type(it) == "table" and tonumber(it.index) or 0)
   end
 
   -- ------- money and Badges

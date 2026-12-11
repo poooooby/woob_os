@@ -286,7 +286,7 @@ return function(mod, loadSibling, optionsRow)
     -- (`a` is the whole alpha, the kit's fade already in it, as the Gen 3 icons take it; none: the fade)
     if Gi and t.gen3 ~= false then
       local drawn = Gi.draw(G, t.gb, Kit.X(x), Kit.Y(y), size * Kit.sc / 24, a or Kit.getFade())
-      if drawn then return end
+      if drawn then return true end
       t.gen3 = false
     end
     local b = Kit.R(x + size * 0.06, y + size * 0.06, size * 0.88, size * 0.88)
@@ -298,6 +298,8 @@ return function(mod, loadSibling, optionsRow)
     if Desktop and Desktop.glyph then
       pcall(Desktop.glyph, G, t.glyph, Kit.X(x + size / 2), Kit.Y(y + size / 2), size * Kit.sc * 0.62, al, t.colour)
     end
+    -- (drawn: the Bag and the party's cards paint nothing of their own over it, as with Gen 3's)
+    return true
   end
   env.inv = Gd and makeInv and makeInv(Host, Gd) or nil
   env.bx = Gd and makeBx and makeBx(Host, Gd, Art, { save = mod.save, find = mod.find }) or nil
