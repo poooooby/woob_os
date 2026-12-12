@@ -280,7 +280,7 @@ return function(engine, deps)
           local okC, errC = pcall(opts.onClose)
           if not okC then log("after the trainer card: %s", tostring(errC)) end
         end
-      end, nil, { menu = card, chrome = false, noHints = true })
+      end, nil, { menu = card, chrome = false, noHints = true, grow = true })
       if not (ok and opened) then
         if not ok then log("the trainer card failed to open: %s", tostring(opened)) end
         return slot.orig(opts)

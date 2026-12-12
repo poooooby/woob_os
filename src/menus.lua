@@ -166,7 +166,8 @@ return function(engine, deps)
     local s = opts.session or opts.playerState
     cur = c
     local ok, opened = pcall(Sh.openFull, "menus", s, function() summaryClosed(c) end, nil,
-      { menu = menu, chrome = false, gear = Mn.inBattle() and gearOn() })
+      -- (grow: out of a battle it comes in over the field as OPTIONS does, growing from the screen's middle)
+      { menu = menu, chrome = false, gear = Mn.inBattle() and gearOn(), grow = not Mn.inBattle() })
     if not (ok and opened) then
       cur = nil
       if not ok then log("the summary couldn't open: %s", tostring(opened)) end
@@ -376,7 +377,7 @@ return function(engine, deps)
       PM._order, PM._battle, PM._flyReturn = order, battle, nil
     end
     local ok, opened = pcall(Sh.openFull, "menus", s, function() partyClosed(c) end, nil,
-      { menu = m, chrome = false, gear = battle and gearOn() })
+      { menu = m, chrome = false, gear = battle and gearOn(), grow = not battle })
     if not (ok and opened) then
       cur = nil
       if PM then PM.open = false end
@@ -514,7 +515,7 @@ return function(engine, deps)
       BM.open, BM._bag, BM._session, BM._battle, BM._location = true, bag, s, m.battle, opts.location
     end
     local ok, opened = pcall(Sh.openFull, "menus", s, function() bagClosed(c) end, nil,
-      { menu = m, chrome = false, gear = m.battle and gearOn() })
+      { menu = m, chrome = false, gear = m.battle and gearOn(), grow = not m.battle })
     if not (ok and opened) then
       cur = nil
       if BM then BM.open = false end
@@ -641,7 +642,7 @@ return function(engine, deps)
     local PB = engine("src.ui.game3.rse.pyramid_bag")
     if PB then PB.open = true end
     local ok, opened = pcall(Sh.openFull, "menus", s, function() pyramidClosed(c) end, nil,
-      { menu = m, chrome = false, gear = m.battle and gearOn() })
+      { menu = m, chrome = false, gear = m.battle and gearOn(), grow = not m.battle })
     if not (ok and opened) then
       cur = nil
       if PB then PB.open = false end

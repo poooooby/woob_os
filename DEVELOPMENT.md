@@ -931,8 +931,13 @@ screenshots each. Settings changed by hand during it are the real ones.
   open the PC or the pad zero `FADE.IN` / `SLIDE.IN` / `SLIDE.OUT` at the top; desktop_test and pad_test check
   the two on their own. Drivers: scratchpad `padpc_driver.lua` (Gen 3), `gbpadpc_driver.lua` (Crystal), the
   numbers made 2 s so a picture catches each partway.
-- **OPTIONS' and MODS' way in** (2026-12-11; src/townmap.lua, `Sh.openFull(..., { grow = true })`: the game's
-  OPTIONS on every game, MODS). `Tm.GROW` `IN` 0.2 s: the window fades in over the field as it grows from `FROM`
+- **The START menu's screens' way in** (2026-12-11; src/townmap.lua, `Sh.openFull(..., { grow = true })`: the
+  game's OPTIONS on every game, MODS, and since the same day the modern menus out of a battle (`grow = not
+  battle` in src/menus.lua and src/gb/menus.lua's window: the Bag, the Pokémon menu, a summary -- so a script's
+  party list or a move to forget in the field too), the Pokédex (`Sh.openDex`, the Game Boy host's) and the
+  trainer card, which still plays its own card dropping away before the screen shrinks. In a battle they open
+  at once: the close's wait would sit between the battle and its menu. The Game Boy games' move choices opened
+  over the game's own screens, the shops (their veil) and the Pokémon Center (its own fade) are as they were. `Tm.GROW` `IN` 0.2 s: the window fades in over the field as it grows from `FROM`
   (0.88) of its size about the screen's middle; `Tm.shrink(after)` the same backwards over `OUT` 0.16 s, the
   shell's close waiting for it (as a veil's does), nothing answering on the way out; B partway in turns it back
   from where it is. The whole window is drawn into a canvas the size of what the hud is drawn onto and that laid

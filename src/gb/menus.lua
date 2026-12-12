@@ -113,7 +113,10 @@ return function(H, Gd, deps)
       c.done = true
       onClosed(m)
     end
-    if not Sh.openFull("menus", game.save, closed, nil, { menu = m, chrome = false }) then return false end
+    -- (grow: out of a battle it comes in over the field as OPTIONS does, growing from the screen's middle)
+    if not Sh.openFull("menus", game.save, closed, nil, { menu = m, chrome = false, grow = not m.battle }) then
+      return false
+    end
     cur = c
     c.m = m
     -- (the game popping "its" screen -- our state, on top: ours closes and the carrier goes with it)

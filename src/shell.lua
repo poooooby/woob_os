@@ -761,6 +761,8 @@ return function(mod, deps)
         if closed then return end
         closed = true
         Tm.close()
+        -- (asked for while it was still coming in over the field: the field's not shown under the game's own)
+        if o.fade or o.veil or o.grow then see(false) end
         pop(Sh.MAP_ID)
         o.classic()
       end
@@ -962,7 +964,7 @@ return function(mod, deps)
     if not s then return false end
     if deps.registerOwned then pcall(deps.registerOwned, s) end
     return Sh.openFull("pokedex", s, opts.onClose, nil,
-      { mode = "dex", backKey = "dex.toMenu", classic = function() original(dex, opts) end })
+      { mode = "dex", backKey = "dex.toMenu", grow = true, classic = function() original(dex, opts) end })
   end
   -- the Pokédex screens' show(dex, opts), wrapped once per process -- and again when another mod has
   -- put its own in since (WoobleDex re-makes them as the game starts)

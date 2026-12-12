@@ -17,8 +17,9 @@ All notable changes to this mod are documented here, in
   past its place and back; putting it away sends it back down. Turning on the PC fades the field to black, and
   the black lifts onto the PC as it boots. Coming back to either from one of the game's own screens is still at
   once.
-- **OPTIONS and MODS grow in.** Opened from the START menu, they fade in over the field while growing out from
-  the screen's middle, and close the same way backwards.
+- **The START menu's screens grow in.** The Bag, the Pokémon menu, the Pokédex, the trainer card, OPTIONS and
+  MODS fade in over the field while growing out from the screen's middle, and close the same way backwards. In
+  a battle they open at once, as before.
 - **Controls in glass.** OPTIONS > Controls opened the game's own screen; it's a page of OPTIONS on every game:
   each button with the key and the controller button it's on, A and then the one to use, SELECT (or the cross)
   to put one back, START to reset them all. The game's own rules are kept: a key another button had swaps with

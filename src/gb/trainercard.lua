@@ -420,7 +420,7 @@ return function(H, deps)
     if card then
       open = true
       ok, got = pcall(deps.Sh.openFull, "trainercard", self.game.save, function() self.finish() end, nil,
-        { menu = card, chrome = false, noHints = true })
+        { menu = card, chrome = false, noHints = true, grow = true })
       if not ok then log("the trainer card failed to open: %s", tostring(got)) end
     end
     if not (ok and got) then

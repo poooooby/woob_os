@@ -503,7 +503,7 @@ return function(mod, deps)
           self.done = true
           self.finish()
         end
-      end, nil, { mode = "dex", backKey = "dex.toMenu", classic = function()
+      end, nil, { mode = "dex", backKey = "dex.toMenu", grow = true, classic = function()
         self.done = true
         local stk = stack()
         if stk and stk:top() == self then pcall(stk.pop, stk) end
