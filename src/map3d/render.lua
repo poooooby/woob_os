@@ -1903,6 +1903,9 @@ return function(deps)
   -- here while the map is open: nil until they're done, the flat land meanwhile)
   local jobsOf = setmetatable({}, { __mode = "k" })
   local progOf = setmetatable({}, { __mode = "k" })
+  -- (each job's own bytes being kept, put back as it's resumed and taken away after: two regions' jobs --
+  -- the field's and the Map's -- each keep their own meshes)
+  local keepOf = setmetatable({}, { __mode = "k" })
   local function stepJob(G, region, budget)
     local job = jobsOf[region]
     if not job then
@@ -1934,14 +1937,16 @@ return function(deps)
     end
     rslice.start, rslice.budget = rclock(), budget
     rprog = progOf[region]
+    rkeep = keepOf[region] or nil
     local ok, err = coroutine.resume(job)
-    rprog = nil
+    keepOf[region] = rkeep or false
+    rkeep, rprog = nil, nil
     if not ok then
       problem = "the meshes: " .. tostring(err)
       if deps.log then deps.log("the map's meshes failed: %s", tostring(err)) end
       meshesOf[region] = false
     end
-    if coroutine.status(job) == "dead" then jobsOf[region] = nil end
+    if coroutine.status(job) == "dead" then jobsOf[region], keepOf[region] = nil, nil end
     return meshesOf[region] == nil
   end
   -- -> true while there's more to make

@@ -219,6 +219,15 @@ return function(mod, deps)
     -- (the desktop fading in over the field: the game's PC menu's carrier under it shows the field with it)
     local c = H.carrierNow
     if id == "woob_os" and type(c) == "table" and not c.done then c.isOpaque = yes and true or false end
+    -- (and the carrier of ours right under it -- the trainer card's, a modern menu's, OPTIONS', a scene's: it painted
+    -- black under a screen growing in over the field. Put back to what it was once opaque again)
+    local i = st and indexOf(st)
+    local stk = i and i > 1 and stack()
+    local b = stk and stk.states[i - 1]
+    if type(b) == "table" and b ~= c and getmetatable(b) == NO_ID and not b.done and not b.woobOsAbove then
+      if b.woobOsWas == nil then b.woobOsWas = b.isOpaque and true or false end
+      b.isOpaque = (yes and b.woobOsWas) and true or false
+    end
   end
   function H.has(id)
     local st = states[id]

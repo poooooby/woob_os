@@ -235,7 +235,10 @@ return function(deps)
       kit.exactFonts(exact)
       if battle and ts0 then kit.setTextScale(math.min(1.6, ts0 * BAT_TEXT)) end
     end
+    local d0 = kit and kit.depth and kit.depth(G)
     local ok, err = pcall(host.draw, G, VP)
+    -- (a draw that failed between its push and pop: back to our own level, so the pop below is ours)
+    if d0 and kit.unwind then kit.unwind(d0, G) end
     if kit then
       kit.exactFonts(false)
       if ts0 then kit.setTextScale(ts0) end

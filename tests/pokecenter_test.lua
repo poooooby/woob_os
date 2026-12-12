@@ -288,6 +288,21 @@ local ops = table.concat(log, " ")
 T.check(not ops:find("waitmessage", 1, true) and not ops:find("waitbuttonpress", 1, true), "her last words' box skipped (" .. ops .. ")")
 T.check(ops:find("release", 1, true) ~= nil, "her release, as hers")
 
+-- ------- a soft reset or a quick-load while she's up: her layer taken away, ours closed through its own close -- the
+-- nurse's held script let go, not left waiting on a window that's gone (AUDIT_TODO S3)
+do
+  local v2 = newVm()
+  runVm(v2)
+  frame(40)
+  T.check(Tm.isOpen() and not v2.ctx.nativePoll(), "open again, her script held")
+  Stack.clear()
+  -- (the shell's frame -- the HUD's draw -- is where a layer gone is noticed)
+  Sh.frame(nil, VP)
+  T.check(not Tm.isOpen() and v2.ctx.nativePoll(), "reset while she's up: ours gone, her script let go (open "
+    .. tostring(Tm.isOpen()) .. ", let go " .. tostring(v2.ctx.nativePoll()) .. ")")
+  T.check(not Stack.has(Sh.MAP_ID), "and no layer of ours left")
+end
+
 -- ------- the machine's draw, and the text at 130%
 hurt()
 v = newVm()
@@ -327,7 +342,10 @@ if GAME == "emerald" then
   FieldRse.countTrainerStars = function() return 4 end
   Flags.setFlag(store, nil, 345, false)
   local m = Pc.make(newVm(), s)
-  T.check(m.greet == "gold" and Flags.getFlag(store, nil, 345), "the Gold Card: her words the first time")
+  T.check(m.greet == "gold" and not Flags.getFlag(store, nil, 345) and m.goldSaid ~= nil,
+    "the Gold Card: her words the first time, the flag left until ours opens")
+  m.goldSaid()
+  T.check(Flags.getFlag(store, nil, 345), "said: FLAG_NURSE_MENTIONS_GOLD_CARD set")
   m = Pc.make(newVm(), s)
   T.eq(m.greet, "usual", "the usual, after")
   FieldRse.countTrainerStars = stars
@@ -355,5 +373,17 @@ log = {}
 got = runVm(v)
 T.check(got ~= "yield" and not Tm.isOpen() and table.concat(log, " "):find("callstd", 1, true) or
   table.concat(log, " "):find("message", 1, true), "her own script runs (" .. table.concat(log, " "):sub(1, 80) .. ")")
+
+-- (Emerald: ours not opening leaves her Gold Card words to her own script -- AUDIT_TODO S22)
+if GAME == "emerald" then
+  local FieldRse = require("src.core.game3.scripting.natives_field_rse")
+  local stars = FieldRse.countTrainerStars
+  FieldRse.countTrainerStars = function() return 4 end
+  Flags.setFlag(store, nil, 345, false)
+  v = newVm()
+  runVm(v)
+  T.check(not Tm.isOpen() and not Flags.getFlag(store, nil, 345), "ours couldn't open: her Gold Card words left for her")
+  FieldRse.countTrainerStars = stars
+end
 
 T.finish("woob_os pokecenter (" .. GAME .. ")")

@@ -23,6 +23,8 @@
 --       a row } x20, sym = { the line's symbol } x20, symbol (the best paid), scatters, free (a free
 --       spin), mult, freeAdded, pays, tickets, jackpot, freeTotal (the last free spin: what they won) }
 --   Sl.collect(s) -> pays, tickets (the held win, paid once; 0, 0 without one) ; Sl.result (the last)
+--   Sl.bank(s) -> pays   the held win paid and counted at once (the game saving: the Casino's Cs.settleAll);
+--       Sl.collect then returns the same and pays nothing again
 --   Sl.cheat() (the window's code: Sl.CHEAT_SPINS free spins on the next spin, for this run) ; Sl.cheatArmed()
 --   Sl.freeState() -> { left, level, lines, total } | nil
 --   Sl.speciesOf(symbol) -> the engine's species for a Pokémon symbol (kept)
@@ -271,9 +273,11 @@ return function(engine, deps)
     return type(f) == "table" and (tonumber(f.left) or 0) > 0 and f or nil
   end
 
-  function Sl.collect(s)
-    if not held then return 0, 0 end
-    held = false
+  -- (the held win paid and counted now, the reels still turning: the game saving. Collect hands back the same)
+  local banked = false
+  function Sl.bank(s)
+    if not held or banked then return 0 end
+    banked = true
     local pays, tickets = result.pays, result.tickets
     if pays > 0 and s then
       if Port then
@@ -295,7 +299,13 @@ return function(engine, deps)
       end
     end
     save(d)
-    return pays, tickets
+    return s and pays or 0
+  end
+  function Sl.collect(s)
+    if not held then return 0, 0 end
+    Sl.bank(s)
+    held, banked = false, false
+    return result.pays, result.tickets
   end
 
   -- how many Bonus show on the reels at these stops (at most one a reel)

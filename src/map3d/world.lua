@@ -104,10 +104,16 @@ return function(engine, deps)
   local Conn = engine("src.core.game3.connections")
   local Dataset = engine("src.core.game3.dataset")
 
-  -- (inside a coroutine: a yield now and then, opts.pace saying when)
-  local pace
+  -- (inside a coroutine: a yield now and then, opts.pace saying when. The build's own state -- its pacing,
+  -- its region (`cur`, below), its log -- put back as it's resumed: another region's build may have run in
+  -- between and set its own (the field's build of one region, the Map's of another))
+  local pace, cur, logf
   local function breathe()
-    if pace and pace() and coroutine.running() then coroutine.yield() end
+    if pace and pace() and coroutine.running() then
+      local p, c, l = pace, cur, logf
+      coroutine.yield()
+      pace, cur, logf = p, c, l
+    end
   end
 
   -- ------- which maps
@@ -171,7 +177,7 @@ return function(engine, deps)
     return ok and tonumber(r) or nil
   end
   -- (the region being built: Hoenn's, or one of FireRed / LeafGreen's pictures)
-  local cur = REGIONS.hoenn
+  cur = REGIONS.hoenn
 
   -- the Town Map section of a map: its rectangle on the Town Map (cells)
   local function sectionRect(sec)
@@ -292,7 +298,6 @@ return function(engine, deps)
   -- doors to meet (the median of every pair); none, then through a gatehouse (this map's door into an
   -- indoor map whose other door leads to a placed map: the gate's own width between them). A warp's
   -- destWarp is 1-based here (the engine's), the index into the other map's warps
-  local logf
   local function byDoors(grp, placedById, all, viaGate)
     local xs, ys = {}, {}
     local function add(x, y, why)
@@ -612,6 +617,7 @@ return function(engine, deps)
   end
 
   local artCache = {}
+  local function noArt() return nil end
   local function readArt(pair)
     if artCache[pair] ~= nil then return artCache[pair] or nil end
     artCache[pair] = false
@@ -1484,16 +1490,55 @@ return function(engine, deps)
     return t, S / MT
   end
 
+  -- a map's layout without making the engine keep it: the engine's own while it has it (or a mod's, made
+  -- from the map's definition), else the cart's read here and let go (as src/gps/read3.lua does: a
+  -- layout asked of the map's definition stays for the session, every outdoor map's some megabytes)
+  local manifest = nil
+  local function layoutNow(id, def)
+    local L = rawget(def, "midLayout")
+    if L then return L end
+    if rawget(def, "modLayout") then return def.midLayout end
+    local Ex, NP, LN = engine("src.import.gba.extract_island1"), engine("src.import.gba.native_pack"),
+      engine("src.core.game3.layout_native")
+    if not (Ex and NP and LN and Dataset and Dataset.cache) then return nil end
+    local okC, cache = pcall(Dataset.cache)
+    if not (okC and cache and cache.read) then return nil end
+    local root = Ex.NATIVE_ROOT or ((Ex.CACHE_ROOT or "") .. "/native")
+    if manifest == nil then
+      manifest = false
+      local okR, src = pcall(cache.read, cache, root .. "/manifest.lua")
+      local chunk = okR and type(src) == "string" and load(src, "@manifest", "t", {})
+      local okM, got = false, nil
+      if chunk then okM, got = pcall(chunk) end
+      if okM and type(got) == "table" then manifest = got.layouts or {} end
+    end
+    local info = manifest and manifest[id]
+    local okB, blob = pcall(cache.read, cache, root .. "/" .. ((info and info.file) or ("layouts/" .. id .. ".mid")))
+    if not (okB and type(blob) == "string" and #blob >= 4) then return nil end
+    if NP.MAGIC_MID and blob:sub(1, 4) ~= NP.MAGIC_MID then return nil end
+    local okD, decoded = pcall(NP.decodeMidLayout, blob)
+    if not (okD and decoded) then return nil end
+    local okL, own = pcall(LN.fromDecoded, decoded, id, (info and info.pair) or def.pair, blob)
+    return okL and own or nil
+  end
+  Wd._layoutNow = layoutNow
+
   -- what the regions are built from, as a short string: a hash of every outdoor map's name, size,
   -- section, tileset, connections, doors and tiles. A built map kept on disk is used again only while
-  -- it's the same (another cart, a mod changing the maps: built afresh). p: the pacing, as Wd.build's
+  -- it's the same (another cart, a mod changing the maps: built afresh). p: the pacing, as Wd.build's.
+  -- (Each layout read as layoutNow reads it: a region kept on disk loads none of them for good)
   function Wd.fingerprint(p)
     local all = maps()
     if type(all) ~= "table" then return nil end
     pace = p
     local ids, n = {}, 0
     for id, def in pairs(all) do
-      if type(id) == "string" and outdoor(id, def) then ids[#ids + 1] = id end
+      if type(id) == "string" and type(def) == "table" then
+        local skip = false
+        for _, s in ipairs(SKIP) do if id:find(s, 1, true) then skip = true break end end
+        local okT, out = pcall(Dataset and Dataset.isOutdoorMapType or error, def.mapType)
+        if not skip and okT and out then ids[#ids + 1] = id end
+      end
       n = n + 1
       if n % 4 == 0 then breathe() end
     end
@@ -1510,16 +1555,19 @@ return function(engine, deps)
       for i = 1, #s do add(sbyte(s, i)) end
       add(0)
     end
+    local counted = 0
     for _, id in ipairs(ids) do
       local def = all[id]
-      local L = def.midLayout
-      local w, h = sizeOf(def)
+      local L = layoutNow(id, def)
+      local w, h = 0, 0
+      if L then w, h = L.trueWidth or L.width or 0, L.trueHeight or L.height or 0 end
+      if w > 0 then counted = counted + 1 else h = 0 end
       addS(id)
       add(w)
       add(h)
       add(tonumber(def.regionMapSectionId) or 0)
       add(tonumber(def.mapType) or 0)
-      addS(def.pair or L.pair or "")
+      addS(def.pair or (L and L.pair) or "")
       for _, c in ipairs(type(def.connections) == "table" and def.connections or {}) do
         addS(c.dir or c.direction or "")
         addS(c.map or "")
@@ -1540,7 +1588,7 @@ return function(engine, deps)
       breathe()
     end
     pace = nil
-    return ("%d-%08x%08x"):format(#ids, A, B)
+    return ("%d-%08x%08x"):format(counted, A, B)
   end
 
   function Wd.build(opts)
@@ -1971,12 +2019,17 @@ return function(engine, deps)
     prog(0.97)
     breathe()
     -- (once its meshes are made: the per-tile arrays let go, the maps and doors kept)
+    -- (and the walkable areas and levels heights() worked out, the land grown past the edges, the tiles'
+    -- colours read for this build: kept per tileset for the session, they'd hold every tileset seen)
     function world.release()
       world.cls, world.mid, world.pix, world.elev, world.mapIx, world.filled, world.h = nil, nil, nil, nil, nil, nil, nil
       world.ws, world.deck, world.bkind = nil, nil, nil
+      world.region, world.levels, world.grown = nil, nil, nil
       world.pairs = {}
+      world.art, world.tile = noArt, noArt
       pixOf = {}
       cls, midA, pixA, elevA, mapA = nil, nil, nil, nil, nil
+      for k in pairs(artCache) do artCache[k] = nil end
       world.released = true
     end
     pace, logf = nil, nil

@@ -326,6 +326,26 @@ return function(engine, deps)
     return max(0, (tonumber(mon.level) or before) - before)
   end
 
+  -- the team home one by one (EXP first, when collected); one with nowhere to go stays out with the ones after
+  -- it -- the errand kept with them, its EXP already given not given twice -> true | false
+  local function sendHome(s, e, exp, gained)
+    for k, mon in ipairs(e.team) do
+      if exp then gained[k] = giveExp(s, mon, exp[k] or 0) end
+      if not place(s, mon) then
+        local rest, restExp = {}, {}
+        local had = e.reward and e.reward.exp or {}
+        for j = k, #e.team do
+          rest[#rest + 1] = e.team[j]
+          restExp[#rest] = (j == k and exp) and 0 or (had[j] or 0)
+        end
+        e.team = rest
+        if e.reward then e.reward.exp = restExp end
+        return false
+      end
+    end
+    return true
+  end
+
   function Er.collect(s, i)
     local d = data()
     local e = d.out[i]
@@ -341,9 +361,9 @@ return function(engine, deps)
       if not (okC and can) then return false, "bag_full" end
     end
     local gained = {}
-    for k, mon in ipairs(e.team) do
-      gained[k] = giveExp(s, mon, e.reward.exp[k] or 0)
-      place(s, mon)
+    if not sendHome(s, e, e.reward.exp, gained) then
+      save(d)
+      return false, "no_room"
     end
     if Port then
       Port.giveItem(s, e.reward.item, e.reward.n)
@@ -369,7 +389,10 @@ return function(engine, deps)
     if not e then return false, "gone" end
     if e.back then return Er.collect(s, i) end
     if not room(s, #e.team) then return false, "no_room" end
-    for _, mon in ipairs(e.team) do place(s, mon) end
+    if not sendHome(s, e, nil, nil) then
+      save(d)
+      return false, "no_room"
+    end
     table.remove(d.out, i)
     save(d)
     return true, e

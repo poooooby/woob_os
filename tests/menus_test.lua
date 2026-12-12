@@ -1560,6 +1560,28 @@ do
   Bt._st, Bt._active = st0, active0
 end
 
+-- ------- a Pokémon shown once (R-Bay's, the GTS's, a Hall of Fame team's) is let go: Boxes' preview and summary
+-- caches are weak by the Pokémon, and a page pointing back at its own key kept it for the session (AUDIT_TODO S6)
+do
+  local Bx, Tw = X._test.bx, X._test.i18n
+  local src = s.party and s.party[1]
+  if Bx and src then
+    local probe = setmetatable({}, { __mode = "k" })
+    local m = {}
+    for k, v in pairs(src) do m[k] = v end
+    probe[m] = true
+    local info = Bx.info(m, Tw)
+    local page = Bx.summary and Bx.summary(s, m, Tw)
+    T.check(info ~= nil and (page == nil or page.mon == m), "a page still knows its Pokémon while it's about")
+    m, info, page = nil, nil, nil
+    collectgarbage("collect")
+    collectgarbage("collect")
+    T.check(next(probe) == nil, "a Pokémon shown once is let go once nothing else holds it")
+  else
+    T.check(false, "a Pokémon to show (Boxes' model " .. tostring(Bx) .. ", party " .. tostring(src) .. ")")
+  end
+end
+
 -- ------- the trainer card (src/trainercard.lua): START's TRAINER CARD, ours full screen; its pages turn; B closes
 do
   local TC = require("src.ui.game3.trainer_card")
@@ -1578,6 +1600,13 @@ do
   T.check(recN >= 3, "the records: the game's own stats (" .. recN .. ")")
   frame(40)
   T.check(not Tm.state().winFailed, "it draws")
+  -- (the trainer fills its frame: whole steps only when they keep it near its size -- 1.9 drawn at 1 was half the
+  -- frame; AUDIT_TODO S30)
+  do
+    local Tc = X._test.env.trainerCard
+    T.check(Tc and Tc.fill and Tc.fill(1.9) == 1.9 and Tc.fill(2.1) == 2 and Tc.fill(4.4) == 4 and Tc.fill(0.7) == 0.7,
+      "the trainer's scale in its frame: never floored to half (1.9 -> " .. tostring(Tc and Tc.fill and Tc.fill(1.9)) .. ")")
+  end
   frame(1, "a")
   frame(40)
   T.eq(cs.page, 2, "A: the badges")

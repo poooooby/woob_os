@@ -376,6 +376,10 @@ return function(H, Gd, Art, deps)
 
   -- ------- the preview (made once per Pokémon, kept until it changes)
 
+  -- (a kept page's Pokémon, held weakly: these caches are weak by the Pokémon, and a value pointing back at its own key
+  -- is never let go -- LuaJIT has no ephemerons -- so every Pokémon ever shown stayed, pictures and all; AUDIT_TODO S6)
+  local monOf = setmetatable({}, { __mode = "kv" })
+  local WEAKMON = { __index = function(t, k) if k == "mon" then return monOf[t] end end }
   local infos = setmetatable({}, { __mode = "k" })
   local shinies = setmetatable({}, { __mode = "k" })
   function Bx.forget(mon) if mon then infos[mon], shinies[mon] = nil, nil end end
@@ -474,7 +478,7 @@ return function(H, Gd, Art, deps)
     if not mon then return nil end
     local got = infos[mon]
     if got then return got end
-    got = { mon = mon, moves = {}, types = {} }
+    got = { moves = {}, types = {} }
     local egg = isEgg(mon)
     got.egg = egg
     got.name = Gd.monName(mon)
@@ -570,10 +574,12 @@ return function(H, Gd, Art, deps)
     if got then return got end
     local info = Bx.info(mon, T)
     local sp = mon.species
-    got = { mon = mon, egg = info.egg, sp = sp, name = info.name, level = info.level, levelText = info.levelText,
+    got = { egg = info.egg, sp = sp, name = info.name, level = info.level, levelText = info.levelText,
             gender = info.gender, shiny = info.shiny, types = info.types, info = {}, rows = {}, radar = {},
             radarKeys = RADAR_KEYS, moves = {}, ivMax = 15, evMax = 65535, hp = info.hp, maxHp = info.maxHp,
             itemId = info.item, itemName = info.itemName, markings = 0 }
+    monOf[got] = mon
+    setmetatable(got, WEAKMON)
     got.speciesName = Gd.speciesName(sp)
     local nat = tonumber(Gd.dex(sp)) or 0
     got.dexText = nat > 0 and ("No. %03d"):format(nat) or "No. ---"

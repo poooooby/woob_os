@@ -78,23 +78,32 @@ return function(engine, deps, Gw)
 
   local manifest
   local private, privateOrder = {}, {}
-  local function readLayout(id, def)
-    local Ds, Ex = engine("src.core.game3.dataset"), engine("src.import.gba.extract_island1")
-    local NP, LN = engine("src.import.gba.native_pack"), engine("src.core.game3.layout_native")
-    if not (Ds and Ex and NP and LN and Ds.cache) then return nil end
-    local cache = Ds.cache()
+  -- (the cart's own bytes of a map's layout, as the engine keeps them -> the bytes, info | nil)
+  local function layoutBlob(id)
+    local Ds, Ex, NP = engine("src.core.game3.dataset"), engine("src.import.gba.extract_island1"),
+      engine("src.import.gba.native_pack")
+    if not (Ds and Ex and NP and Ds.cache) then return nil end
+    local okC, cache = pcall(Ds.cache)
+    if not (okC and cache and cache.read) then return nil end
     local root = Ex.NATIVE_ROOT or ((Ex.CACHE_ROOT or "") .. "/native")
     if manifest == nil then
       manifest = false
       local okR, src = pcall(cache.read, cache, root .. "/manifest.lua")
       local chunk = okR and type(src) == "string" and load(src, "@manifest", "t", {})
-      local okC, got = false, nil
-      if chunk then okC, got = pcall(chunk) end
-      if okC and type(got) == "table" then manifest = got.layouts or {} end
+      local okM, got = false, nil
+      if chunk then okM, got = pcall(chunk) end
+      if okM and type(got) == "table" then manifest = got.layouts or {} end
     end
     local info = manifest and manifest[id]
     local okB, blob = pcall(cache.read, cache, root .. "/" .. ((info and info.file) or ("layouts/" .. id .. ".mid")))
     if not (okB and type(blob) == "string" and #blob >= 16 and blob:sub(1, 4) == NP.MAGIC_MID) then return nil end
+    return blob, info
+  end
+  local function readLayout(id, def)
+    local NP, LN = engine("src.import.gba.native_pack"), engine("src.core.game3.layout_native")
+    if not (NP and LN) then return nil end
+    local blob, info = layoutBlob(id)
+    if not blob then return nil end
     local okD, decoded = pcall(NP.decodeMidLayout, blob)
     if not (okD and decoded) then return nil end
     local okL, L = pcall(LN.fromDecoded, decoded, id, (info and info.pair) or def.pair, blob)
@@ -278,17 +287,81 @@ return function(engine, deps, Gw)
     return out
   end
 
+  -- what the graph is read from, as a short string: every map's name, warps, connections, its layout (the
+  -- cart's bytes of it; a mod's layout, its tiles), its field moves' objects and its coordinate events (as the
+  -- game's scripts have them, not as a script may have moved them since). Read in the build's slices
   function R.fingerprint(all)
-    local n, warps, conns = 0, 0, 0
+    local ids = {}
     for id, def in pairs(all) do
-      if type(id) == "string" and type(def) == "table" then
-        n = n + 1
-        warps = warps + #(def.warps or {})
-        conns = conns + #(def.connections or {})
-      end
+      if type(id) == "string" and type(def) == "table" then ids[#ids + 1] = id end
     end
-    -- (g3b: the desert's Go-Goggles among the obstacles)
-    return ("g3b|%d:%d:%d"):format(n, warps, conns)
+    table.sort(ids)
+    local A, B = 0, 0
+    local function add(v)
+      A = (A * 31 + v) % 2147483629
+      B = (B * 37 + v) % 2147483587
+    end
+    local sbyte = string.byte
+    local function addS(s)
+      s = tostring(s)
+      for i = 1, #s do add(sbyte(s, i)) end
+      add(0)
+    end
+    local function addN(v) add(((tonumber(v) or -1) + 65536) % 2147483629) end
+    local FM = engine("src.core.game3.field_moves")
+    local gfx = FM and FM.GFX_IDS or {}
+    local moved = {}
+    for _, g in ipairs({ gfx.CUT_TREE, gfx.ROCK_SMASH_ROCK, gfx.PUSHABLE_BOULDER }) do moved[g] = true end
+    local Space = engine("src.core.game3.scripting.space")
+    local events = Space and Space.bundle and Space.bundle.events
+    local warps, conns, bytes = 0, 0, 0
+    for k, id in ipairs(ids) do
+      local def = all[id]
+      addS(id)
+      addS(def.pair or "")
+      for _, wp in ipairs(type(def.warps) == "table" and def.warps or {}) do
+        addN(wp.x) addN(wp.y) addS(wp.destMap or wp.map or "") addN(wp.destWarp) addN(wp.mapNum)
+        warps = warps + 1
+      end
+      for _, c in ipairs(type(def.connections) == "table" and def.connections or {}) do
+        addS(c.dir or c.direction or "") addS(c.map or "") addN(c.offset)
+        conns = conns + 1
+      end
+      local ev = type(events) == "table" and events[id] or nil
+      local objs = ev and (ev.objects or ev.objectEvents) or def.objects
+      for _, o in ipairs(type(objs) == "table" and objs or {}) do
+        local g = o.gfx or o.graphicsId
+        if g ~= nil and moved[g] then addN(g) addN(o.x) addN(o.y) end
+      end
+      local coords = ev and ev.coordEvents or def.coordEvents
+      for _, c in ipairs(type(coords) == "table" and coords or {}) do
+        addN(c.x) addN(c.y) addS(c.scriptKey or "")
+      end
+      -- (the tiles: the cart's bytes; a mod's layout, its own tiles; a map with neither (the tests), its own)
+      local blob = not rawget(def, "modLayout") and layoutBlob(id) or nil
+      if blob then
+        add(#blob)
+        for i = 1, #blob do
+          add(sbyte(blob, i))
+          if i % 16384 == 0 then breathe() end
+        end
+        bytes = bytes + #blob
+      else
+        local L = rawget(def, "midLayout") or (rawget(def, "modLayout") and def.midLayout) or nil
+        local w, h = L and tonumber(L.width) or 0, L and tonumber(L.height) or 0
+        add(w) add(h)
+        for y = 0, h - 1 do
+          for x = 0, w - 1 do
+            add((tonumber(L:midAt(x, y)) or 0) % 65536 * 4096 + (tonumber(L:collAt(x, y)) or 0) % 256 * 16
+              + (tonumber(L:elevAt(x, y)) or 0) % 16)
+          end
+          if y % 8 == 7 then breathe() end
+        end
+      end
+      if k % 8 == 0 then breathe() end
+    end
+    -- (g3c: what each map's tiles, objects and coordinate events are)
+    return ("g3c|%d:%d:%d:%d|%08x%08x"):format(#ids, warps, conns, bytes, A, B)
   end
 
   return R

@@ -271,7 +271,8 @@ return function(ctx, env)
     return ew
   end
 
-  local function drawRow(i, e, text, x, y, w, h, clock)
+  -- (clip: the list's room when it scrolls -- a Claim scrolled out of it isn't tapped through the strip above)
+  local function drawRow(i, e, text, x, y, w, h, clock, clip)
     local G = K.graphics()
     rowX[i], rowY[i], rowW[i], rowH[i] = x, y, w, h
     local look = LOOK[e.kind] or LOOK.catch
@@ -331,7 +332,7 @@ return function(ctx, env)
     elseif claimable then
       local cb = K.R(right - rw, cy - 4.5, rw, 9)
       claimButton(cb, 4.2, st.keys and st.cursor == i, clock)
-      K.addHit(cb, "win", CLAIM + i)
+      K.addHit(cb, "win", CLAIM + i, clip)
     else
       reward(e.reward, right, cy, true)
     end
@@ -569,7 +570,7 @@ return function(ctx, env)
       for j, e in ipairs(list) do
         local ej = K.stagger(since, j, 0.06, 0.32)
         K.rise(ej, 5)
-        drawRow(j, e, words[j], x + M, top + (j - 1) * (rh + 2) - mv.top, w - M * 2, rh, clock)
+        drawRow(j, e, words[j], x + M, top + (j - 1) * (rh + 2) - mv.top, w - M * 2, rh, clock, area)
         K.settle(ej)
       end
       if st.cursor > #list then K.scissor(body) end

@@ -24,10 +24,17 @@
 --   Cs.pmd -> the sprites' data (src/pmd_data.lua) or {}
 --   Cs.roulette / Cs.blackjack / Cs.holdem / Cs.race / Cs.fight   the models (nil when a file is missing)
 --   Cs.store (the save: a test swaps it)
+--   Cs.settleAll(s, save) -> paid   for a save being written (save.writing: the event's save): each table's
+--       decided round paid and counted now (its model's bank(s); the window's collect then pays nothing again),
+--       a void round's stake given back; on Gen 3 the save's wallet set again from the session
+--   Cs.hold(game, n) ; Cs.void(s, game) -> given back   a stake for a round still being played, kept in the save
+--       (nil / 0: none); given back by a model that finds it with no round of its own (a save loaded)
 --
 -- A model is `return function(Cs, deps) ... return M end`. Money is taken when a round starts and paid
 -- when it's settled; a model that shows its result later holds the win until the window collects it
--- (as Sl.collect), and settles by itself when the window closes mid-round.
+-- (as Sl.collect), and settles by itself when the window closes mid-round. Such a model has bank(s) -> paid too:
+-- the held win paid and counted at once, its collect later returning the same without paying it again
+-- (Cs.settleAll).
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -131,6 +138,51 @@ return function(engine, deps)
     return t
   end
   function Cs.tickets() return deps.slots and deps.slots.tickets and deps.slots.tickets() or 0 end
+
+  -- ------- a round open while the game saves
+  -- (a stake out of the wallet for a round the player is still playing, kept beside the counts: a save written
+  -- then and loaded has no round to finish, and the model that finds it there with no round of its own gives it
+  -- back -- the round void, not lost)
+  function Cs.hold(game, n)
+    local d = Cs.data()
+    if type(d.open) ~= "table" then
+      if not n or n <= 0 then return end
+      d.open = {}
+    end
+    d.open[game] = (n and n > 0) and n or nil
+    Cs.keep()
+  end
+  function Cs.void(s, game)
+    local d = Cs.data()
+    local o = type(d.open) == "table" and d.open or nil
+    if not o or o[game] == nil then return 0 end
+    local n = max(0, floor(tonumber(o[game]) or 0))
+    o[game] = nil
+    Cs.keep()
+    if n > 0 then Cs.pay(s, n) end
+    return n
+  end
+  -- every table's round settled for a save being written: a round already decided (a spin, a hand the dealer
+  -- has played, a race, a bout, Rocket Slots' reels) is paid and counted now -- the window still shows it as it
+  -- goes, and its collect hands back the same and pays nothing again; a stake held for a round the save had no
+  -- way to finish is given back. A hand still being played (Blackjack's, Hold'em's) isn't taken from the player:
+  -- its stake is in the save already (Cs.hold, Hold'em's `pot`), void when that save is loaded. `save`: the table
+  -- being written; on Gen 3 it was made from the session before the event, so its wallet is set again here.
+  -- -> what was paid. Safe at any time; nothing open, nothing done.
+  function Cs.settleAll(s, save)
+    if not s then return 0 end
+    local paid = 0
+    local function bank(m)
+      if type(m) ~= "table" or type(m.bank) ~= "function" then return end
+      local ok, n = pcall(m.bank, s)
+      if ok and type(n) == "number" then paid = paid + n
+      elseif not ok and deps.log then deps.log("casino: a round wasn't settled (%s)", tostring(n)) end
+    end
+    bank(deps.slots)
+    for i = 2, #GAMES do bank(Cs[GAMES[i]]) end
+    if not Port and type(save) == "table" and save ~= s and save.money ~= nil then save.money = Cs.money(s) end
+    return paid
+  end
 
   -- ------- Pokémon: the game's species for a National Dex number, its name as the game writes it
   local speciesFor, nameFor = {}, {}

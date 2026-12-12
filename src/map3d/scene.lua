@@ -284,7 +284,7 @@ return function(ctx, env, opts)
     if not d then return end
     st.ri = i
     local ok, region = pcall(Mdl.region, d.id)
-    if not ok then
+    if not (ok and region) then
       if env.log then env.log("the map's region %s failed: %s", d.id, tostring(region)) end
       return
     end
@@ -335,6 +335,8 @@ return function(ctx, env, opts)
   -- a few milliseconds a frame, then the map. st.loading = { id, after, shown, fresh }
   local function ready(id)
     if not (Mdl.toScale and Mdl.toScale() and Mdl.ready) then return true end
+    -- (a region whose build failed waits for nothing)
+    if Mdl.failed and Mdl.failed(id) then return true end
     if not Mdl.ready(id) then return false end
     local okR, r = pcall(Mdl.region, id)
     return not (okR and r) or Rd.ready(r)
@@ -353,7 +355,8 @@ return function(ctx, env, opts)
     end
     Mdl.prepare(L.id)
     if Mdl.building(L.id) then
-      Mdl.step(LOAD_SLICE)
+      -- (this region's build alone: another's in the background goes on at its own pace)
+      Mdl.step(LOAD_SLICE, L.id)
       return
     end
     local okR, r = pcall(Mdl.region, L.id)

@@ -3059,6 +3059,11 @@ do
   T.check(card and card.art and card.art.portrait and card.art.face, "its pictures: the portrait, the leaders' faces")
   frame(40)
   T.check(ws and not Tm.state().winFailed, "it draws")
+  -- (growing in over the field: the carrier under it shows the field too, and is opaque again after)
+  H.opaque(Sh.MAP_ID, false)
+  T.check(c.isOpaque == false, "the field through: its carrier not opaque")
+  H.opaque(Sh.MAP_ID, true)
+  T.check(c.isOpaque == true, "and opaque again after")
   local cs = ws and ws.win.state
   pressedNow = { a = true }
   frame(1)

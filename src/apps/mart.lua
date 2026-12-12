@@ -53,7 +53,7 @@ local SAY = {
   sell = { "mart.say.sell1", "mart.say.sell2" }, sellBig = "mart.say.sellBig", sellRare = "mart.say.sellRare",
   short = "mart.say.short", shortBank = "mart.say.shortBank", bag_full = "mart.say.bagFull", decor_full = "mart.say.decorFull",
   badges = "mart.say.badges", badgesOne = "mart.say.badgesOne", cant_sell = "mart.say.cantSell",
-  gone = "mart.say.gone", toSell = "mart.say.toSell", toBuy = "mart.say.toBuy",
+  gone = "mart.say.gone", sold = "mart.say.sold", toSell = "mart.say.toSell", toBuy = "mart.say.toBuy",
   tips = { "mart.say.tip1", "mart.say.tip2", "mart.say.tip3", "mart.say.tip4", "mart.say.tip5", "mart.say.tip6" },
   poke = { "mart.say.poke1", "mart.say.poke2", "mart.say.poke3" },
 }
@@ -93,6 +93,8 @@ return function(ctx, env)
 
   local function row() return st.rows[st.cursor] end
   local function locked(r) return st.mode == "buy" and r and (r.badges or 0) > st.badges end
+  -- (a real shop's row with none left -- a bargain stall's one of each bought: dimmed, tagged, no stepper)
+  local function soldOut(r) return st.mode == "buy" and r and r.soldOut == true end
   local function isNew(r) return st.mode == "buy" and r and r.badges > st.newFrom and r.badges <= st.badges end
   -- (keeps the chosen row in view, unless the list was scrolled by hand since the last press: a drag
   -- or the wheel would otherwise be pulled straight back to it on the next frame)
@@ -265,7 +267,7 @@ return function(ctx, env)
   local hold = K.newHold()
   local function stepping(d)
     local r = row()
-    if not r or locked(r) or (st.mode == "sell" and not r.price) then hold.d = nil return false end
+    if not r or locked(r) or soldOut(r) or (st.mode == "sell" and not r.price) then hold.d = nil return false end
     st.focus = "step"
     if d then stepBy(d) end
     return true
@@ -277,6 +279,10 @@ return function(ctx, env)
     if not r then return end
     local s = session()
     if locked(r) then return refuse("badges", r) end
+    if soldOut(r) then
+      st.focus = "list"
+      return refuse("sold", r)
+    end
     local qty = st.qty
     if st.mode == "buy" then
       local before = mart.money(s)
@@ -317,6 +323,7 @@ return function(ctx, env)
     local r = row()
     if not r then return end
     if locked(r) then return refuse("badges", r) end
+    if soldOut(r) then return refuse("sold", r) end
     if st.mode == "sell" and not r.price then return refuse("cant_sell", r) end
     st.focus = "step"
     se("SE_SELECT")
@@ -830,7 +837,8 @@ return function(ctx, env)
       local ry = y + (i - 1 - top) * ROW_H
       local rb = K.R(x + 1.5, ry + 0.4, w - 3, ROW_H - 0.8)
       local on = i == st.cursor
-      local off = locked(r) or (sell and not r.price)
+      local gone = soldOut(r)
+      local off = locked(r) or gone or (sell and not r.price)
       -- (rising in: an offset and a fade, no transform -- a push makes garbage in some stand-ins)
       local e = K.stagger(since, i - first, 0.035, 0.28)
       local f0 = K.getFade()
@@ -849,6 +857,14 @@ return function(ctx, env)
         K.box("fill", lb, 2.7)
         padlock(lb[1] + 1.4, lb[2] + 0.8, 3.6, SOFT)
         K.text(bt, lb[1] + 5, lb[2] + 1, 3.8, SOFT)
+      elseif gone then
+        -- (none left: a grey chip where the price was)
+        local word = T("mart.sold")
+        rw = K.width(word, 3.6) + 5
+        local lb = K.R(x + w - 4 - rw, ry + 2.3, rw, 5.4)
+        K.col(SHADE, 0.08)
+        K.box("fill", lb, 2.7)
+        K.bold(word, lb[1], lb[2] + 1.1, 3.6, SOFT, "center", rw)
       elseif r.price then
         rw = money(r.price, x + w - 4, ry + 2.7, 4.3, off and FAINT or GOLD_INK, true)
       end
@@ -1002,12 +1018,19 @@ return function(ctx, env)
       drawGo(go, T("mart.buy"), false, false, false, clock)
       return
     end
+    if soldOut(r) then
+      -- (none left: the words in place of the stepper, Buy unlit)
+      K.bold(T("mart.sold"), x + 4, y + h - 25.5, 3.8, SOFT, "left", w - 8)
+      drawGo(go, T("mart.buy"), false, false, false, clock)
+      return
+    end
     if sell and not r.price then
       K.text(T("reason.mart.cant_sell"), x + 4, y + h - 25.5, 3.8, SOFT, "left", w - 8)
       drawGo(go, T("mart.sell"), false, true, false, clock)
       return
     end
-    local total = (r.price or 0) * st.qty
+    -- (a sale's total as the game sums it -- Gold / Silver / Crystal halve the whole -- where the model says)
+    local total = sell and mart.sellTotal and mart.sellTotal(r.id, st.qty) or (r.price or 0) * st.qty
     local short = not sell and total > mart.money(session())
     drawStepper(x + 4, y + h - 26, w - 8, stepping, short, total)
     drawGo(go, T(sell and "mart.sell" or "mart.buy"), not short, sell, stepping, clock)

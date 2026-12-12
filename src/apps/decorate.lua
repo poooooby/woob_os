@@ -359,7 +359,10 @@ return function(ctx, env)
     if mv.top == nil or st.dragged then mv.top = st.top else mv.top = approach(mv.top, st.top, dt, 20) end
     st.dragged = nil
     local top = mv.top
-    K.scissor(K.R(x - 1, y - 1, w + 2, h + 2))
+    -- (the grid's own room: what's drawn and what's tapped kept to it -- a cell scrolled under the chips above
+    -- took their taps)
+    local area = K.R(x - 1, y - 1, w + 2, h + 2)
+    K.scissor(area)
     local tx, ty = (st.pick - 1) % cols * step, floor((st.pick - 1) / cols) * step
     if mv.gx == nil then mv.gx, mv.gy = tx, ty end
     mv.gx, mv.gy = approach(mv.gx, tx, dt, 26), approach(mv.gy, ty, dt, 26)
@@ -389,7 +392,7 @@ return function(ctx, env)
           G.circle("fill", K.X(cx + cs - 3.4 + ox), K.Y(cy + 3.4 + oy), 1.5 * K.sc)
         end
         unfade()
-        K.addHit(K.R(cx, cy, cs, cs), "win", CELL + i)
+        K.addHit(K.R(cx, cy, cs, cs), "win", CELL + i, area)
       end
     end
     local hb = K.R(x + mv.gx - 0.6, y + mv.gy - top - 0.6, cs + 1.2, cs + 1.2)

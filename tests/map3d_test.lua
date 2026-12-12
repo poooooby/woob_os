@@ -812,6 +812,116 @@ T.check(kb2 < 0.5, string.format("the Town Map's draw makes next to no garbage (
 press("b")
 RM.__woobOs.orig = realOrig
 
+-- ------- a region whose build throws: the Town Map's stand-in, else remembered (the field asks each frame)
+
+do
+  local Model = assert(loadfile("mods/woob_os/src/map3d/model.lua"))()
+  local function eng(name)
+    local ok, m = pcall(require, name)
+    return ok and m or nil
+  end
+  local n = { terrain = 0, titled = 0, build = {} }
+  local FakeWd = { MT = 16, C = {}, H = {},
+    build = function(o)
+      -- (a few steps, each a rest when the pace says so; then a world)
+      for _ = 1, 3 do
+        if o.pace and o.pace() and coroutine.running() then coroutine.yield() end
+        n.build[o.region] = (n.build[o.region] or 0) + 1
+      end
+      return { maps = {}, doors = {}, x0 = 0, y0 = 0, cols = 16, rows = 16 }
+    end,
+    terrain = function() n.terrain = n.terrain + 1; error("the terrain broke") end }
+  local function make(titled)
+    return Model(eng, { world = FakeWd, maps = function() return {} end, gameId = function() return GAME end,
+                        titled = titled, log = function() end })
+  end
+  local M1 = make(nil)
+  local id = M1.regions()[1].id
+  local okR, r = pcall(M1.region, id)
+  T.check(okR and type(r) == "table" and not r.world,
+       "a to-scale build that throws: the Town Map's region in its place (" .. tostring(r) .. ")")
+  T.check(okR and M1.region(id) == r and n.terrain == 1, "kept: not built again")
+  -- (the Town Map's stand-in throws too)
+  local M2 = make(function() n.titled = n.titled + 1; error("no words") end)
+  n.terrain = 0
+  local okF, f = pcall(M2.region, id)
+  T.check(okF and f == nil, "both throw: no region and no error (" .. tostring(f) .. ")")
+  T.check(M2.failed(id) ~= nil, "remembered as failed")
+  local t0, w0 = n.terrain, n.titled
+  for _ = 1, 3 do
+    pcall(M2.region, id)
+    M2.prepare(id)
+    M2.step(-1)
+  end
+  T.eq(n.terrain .. "/" .. n.titled, t0 .. "/" .. w0, "asked for again, prepared again: not built again")
+  T.check(not M2.building(id) and M2.progress(id) == 1, "no job made for it, its bar full")
+  M2.forget(id)
+  T.check(not M2.failed(id), "forgotten: may be built again")
+  -- (built in the background and failing: the same)
+  local M3b = make(function() error("no words") end)
+  M3b.prepare(id)
+  for _ = 1, 50 do if not M3b.step(-1) then break end end
+  T.check(M3b.failed(id) and not M3b.building(id), "a background build that fails is remembered too")
+  M3b.prepare(id)
+  T.check(not M3b.building(id), "and not started again")
+  -- (two regions in the background: a step for one is that one's alone)
+  local M4 = make(nil)
+  n.build = {}
+  M4.prepare("kanto")
+  M4.prepare("sevii123")
+  for _ = 1, 2 do M4.step(-1, "kanto") end
+  T.eq(tostring(n.build.sevii123), "nil", "a step for one region doesn't go on with the other's build")
+  T.check((n.build.kanto or 0) >= 1, "it goes on with its own (" .. tostring(n.build.kanto) .. ")")
+end
+
+-- ------- the Game Boy games' region (src/gb/map3d.lua): let go once drawn, a build that throws remembered
+
+do
+  local makeGb = assert(loadfile("mods/woob_os/src/gb/map3d.lua"))()
+  local Wd0 = assert(loadfile("mods/woob_os/src/map3d/world.lua"))()(function() return nil end, {})
+  local ROW = {}
+  for i = 1, 16 do ROW[i] = 0x2c end
+  local town = { tileset = "OVERWORLD", width = 4, height = 4, blocks = {},
+                 connections = { north = { mapId = "ROUTE_1", offset = 0 } },
+                 warps = { { x = 3, y = 3, destMap = "REDS_HOUSE_1F" } } }
+  local route = { tileset = "OVERWORLD", width = 4, height = 4, blocks = {}, connections = {} }
+  for i = 1, 16 do town.blocks[i], route.blocks[i] = 0, 0 end
+  local gbData = { maps = { PALLET_TOWN = town, ROUTE_1 = route },
+                   tilesets = { OVERWORLD = { blocks = { ROW }, walkable = { 0x2c }, doorTiles = {}, grassTile = 0x52 } } }
+  local throws = false
+  local Gd = { data = function()
+                 if throws then error("no maps") end
+                 return gbData
+               end,
+               title = function(s) return s end }
+  local H = { engine = function() return nil end, gen = 1, gameId = function() return "red" end, family = "gb1",
+              game = function() return nil end }
+  local Gm = makeGb(H, Gd, { world = Wd0, log = function() end })
+  local okR, r = pcall(Gm.region, "kanto")
+  T.check(okR and r and r.world and r.world.cls, "Red's Kanto built (" .. tostring(r) .. ")")
+  local w = okR and r and r.world or {}
+  T.check(type(w.release) == "function", "its world can be let go once its meshes are made")
+  if type(w.release) == "function" then
+    w.release()
+    T.check(w.cls == nil and w.mapIx == nil and w.h == nil and w.ws == nil and w.art(1, 0) == nil,
+         "let go: the squares, the heights and the colours")
+    T.check(w.byId and w.byId.PALLET_TOWN and #w.maps == 2 and #w.doors == 1, "the maps and the doors kept")
+  end
+  -- (a build that throws: no error, remembered, never built again)
+  local Gm2 = makeGb(H, Gd, { world = Wd0, log = function() end })
+  throws = true
+  local okF, f = pcall(Gm2.region, "kanto")
+  T.check(okF and f == nil, "a build that throws: no region and no error (" .. tostring(f) .. ")")
+  T.check(Gm2.failed("kanto") ~= nil, "remembered as failed")
+  throws = false
+  Gm2.prepare("kanto")
+  T.check(not Gm2.building("kanto") and Gm2.region("kanto") == nil, "not built again")
+  Gm2.forget("kanto")
+  T.check(not Gm2.failed("kanto"), "forgotten: may be built again")
+  local okA, again = pcall(Gm2.region, "kanto")
+  T.check(okA and again and again.world, "and is, once asked for")
+end
+
 -- ------- the words
 
 do

@@ -47,12 +47,17 @@
 --   Fi.card() -> { bout, bout, bout }   what's on: a close fight, one with a clear favourite, a long shot
 --   Fi.deal(slot)                       a new bout in that place (of its kind)
 --   Fi.pays(bout, side, stake) -> what a win pays (the stake × the odds, rounded down)
---   Fi.bet(s, slot, side, stake) -> result | nil, reason ("busy" | "bout" | "stake" | "money")
+--   Fi.least(bout, side) -> stake, its step in Fi.STAKES   the least a win there pays more than (×1.05 .. ×1.09:
+--                          ₽20; a stake a win would only hand back is refused)
+--   Fi.bet(s, slot, side, stake) -> result | nil, reason ("busy" | "bout" | "stake" (out of the steps' range, or
+--       under Fi.least) | "money")
 --       takes the stake and fights the bout out: result = { bout, slot, side, stake, pays, winner, won,
 --       events, seconds }, held until it's collected
 --   Fi.result() -> the held result | nil
 --   Fi.collect(s) -> paid, tickets | nil   pays a win, counts the round (Cs.record) and deals a new bout
 --   Fi.settle(s)                           the same, for a window closed mid-bout
+--   Fi.bank(s) -> paid                     the held win paid and counted at once (the game saving: Cs.settleAll);
+--                                          Fi.collect then returns the same and pays nothing again
 
 local floor, max, min, log = math.floor, math.max, math.min, math.log
 
@@ -383,6 +388,15 @@ return function(Cs, deps)
   function Fi.pays(bout, sideN, stake)
     return floor(stake * bout.odds[sideN] / 100)
   end
+  -- the least of the stakes a win on that side pays more than (a ₽10 win at ×1.05 rounds down to the ₽10 staked,
+  -- so a favourite that short is ₽20 at least: the odds stay what they are, and the house's edge with them) -> the
+  -- stake, its step
+  function Fi.least(bout, sideN)
+    for i = 1, #STAKES do
+      if Fi.pays(bout, sideN, STAKES[i]) > STAKES[i] then return STAKES[i], i end
+    end
+    return STAKES[#STAKES], #STAKES
+  end
 
   -- ------- the card: three bouts, one of each kind
   local card
@@ -457,21 +471,32 @@ return function(Cs, deps)
     if not bout or (sideN ~= 1 and sideN ~= 2) then return nil, "bout" end
     stake = floor(tonumber(stake) or 0)
     if stake < Fi.MIN or stake > Fi.MAX then return nil, "stake" end
+    -- (a win must pay more than the stake: none taken that would only come back as it went)
+    if Fi.pays(bout, sideN, stake) <= stake then return nil, "stake" end
     if not Cs.take(s, stake) then return nil, "money" end
     local winner, seconds, events = Fi.simulate(bout, true)
     held = { bout = bout, slot = slot, side = sideN, stake = stake, pays = Fi.pays(bout, sideN, stake),
              winner = winner, won = winner == sideN, events = events, seconds = seconds }
     return held
   end
+  -- (the held bout paid and counted now, still being fought on screen: the game saving. Collect hands back the
+  -- same, and deals the next bout then)
+  function Fi.bank(s)
+    local r = held
+    if not r or r.banked then return 0 end
+    r.banked = true
+    local paid = r.won and r.pays or 0
+    if paid > 0 then Cs.pay(s, paid) end
+    r.tickets = Cs.record("fight", r.stake, paid)
+    return paid
+  end
   function Fi.collect(s)
     local r = held
     if not r then return nil end
+    Fi.bank(s)
     held = nil
-    local paid = r.won and r.pays or 0
-    if paid > 0 then Cs.pay(s, paid) end
-    local tickets = Cs.record("fight", r.stake, paid)
     if card and card[r.slot] == r.bout then Fi.deal(r.slot) end
-    return paid, tickets
+    return r.won and r.pays or 0, r.tickets
   end
   function Fi.settle(s) return Fi.collect(s) end
 

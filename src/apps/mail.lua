@@ -504,6 +504,9 @@ return function(ctx, env)
     G = K.graphics()
     bodyNow = body
     st.portrait = portrait
+    -- (upright, the open mail is what's shown, so what A acts on: kept in step with the focus, a turn from
+    -- landscape included)
+    st.reading = portrait and st.focus == "reader"
     local dt = mv.lastT and max(0, min(0.1, clock - mv.lastT)) or 0
     mv.lastT = clock
     local x, y, w, h = body[1], body[2], body[3], body[4]

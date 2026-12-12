@@ -1148,5 +1148,27 @@ do
   Wt.state().ctx.done()
 end
 
+-- ------- Condition (Ruby / Sapphire / Emerald): the Pokéblock case open takes the taps -- one on the list under it
+-- chose the Pokémon the case's Feed then fed (AUDIT_TODO S14)
+do
+  local app = Apps.byId("condition")
+  if app and app.window then
+    local okO, CW = pcall(app.window, { session = s, mode = "pad", app = "condition", rows = {} }, X._test.env)
+    T.check(okO and CW and CW.state, "Condition's window opens (" .. tostring(not okO and CW or "") .. ")")
+    if okO and CW and CW.state then
+      local cs = CW.state
+      T.check(#cs.rows >= 2, "(Condition: the party's two)")
+      cs.cursor = 2
+      cs.sheet, cs.blocks, cs.blockCursor = true, { { slot = 0 } }, 1
+      CW.tap(1)
+      T.check(cs.cursor == 2 and cs.sheet, "the case open: a tap on the list under it changes nothing")
+      CW.tap(2006)   -- (the case's close button)
+      T.check(not cs.sheet, "its close button shuts it")
+      CW.tap(1)
+      T.eq(cs.cursor, 1, "shut: a row tapped is chosen")
+    end
+  end
+end
+
 run.release()
 T.finish("woob_os pad (" .. GAME .. ")")

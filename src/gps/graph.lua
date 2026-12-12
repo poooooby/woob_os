@@ -76,8 +76,11 @@ return function(engine, deps)
                DIR_NAME = DIR_NAME, LEAVE = LEAVE, ENTER = ENTER, bor = bor, band = band }
   local function log(...) if deps.log then deps.log(...) end end
 
-  -- (the build: a slice of the frame at a time; only ever inside its own coroutine)
-  local state = { ready = false, job = nil, progress = 0, failed = false }
+  -- (the build: a slice of the frame at a time; only ever inside its own coroutine. failed: when it may be
+  -- tried again (a build that failed waits RETRY seconds, not the rest of the session); readErrors: maps
+  -- the build couldn't read -- a graph short of them is used but not kept)
+  local RETRY = 60
+  local state = { ready = false, job = nil, progress = 0, failed = false, readErrors = 0 }
   local slice = { start = 0, budget = 0.004 }
   local function clock() return love and love.timer and love.timer.getTime() or os.clock() end
   local function breathe()
@@ -112,7 +115,10 @@ return function(engine, deps)
     if not def then return nil end
     local ok, made = pcall(R.build, id, def)
     if not (ok and made) then
-      if not ok then log("the GPS couldn't read %s: %s", tostring(id), tostring(made)) end
+      if not ok then
+        log("the GPS couldn't read %s: %s", tostring(id), tostring(made))
+        state.readErrors = state.readErrors + 1
+      end
       return nil
     end
     kept[id] = made
@@ -395,7 +401,8 @@ return function(engine, deps)
 
   -- ------- kept on disk: a line per map, node and edge
 
-  -- (Gw.cache: the tests' own disk in place of mod.cache)
+  -- (Gw.cache: the tests' own disk in place of mod.cache. The last line, END and the counts: a file cut
+  -- short -- a full disk, the game closed mid-write -- is told apart from a whole one)
   local function write(stamp)
     local cache = Gw.cache or deps.cache
     if not (cache and cache.write) then return end
@@ -405,8 +412,18 @@ return function(engine, deps)
     for e = 1, nEdges do
       out[#out + 1] = ("E %d %d %d %d %d %d %d %d"):format(EA[e], EB[e], EL[e], ES[e], EHL[e], EHS[e], EML[e], EMS[e])
     end
+    out[#out + 1] = ("END %d %d %d"):format(#Gw.ids, nNodes, nEdges)
     local ok, err = pcall(cache.write, cache, path(), table.concat(out, "\n"))
     if not ok then log("the GPS couldn't keep its graph: %s", tostring(err)) end
+  end
+  -- (a kept graph that doesn't read back whole: let go, built again and kept afresh)
+  local function drop(why)
+    log("the GPS's kept graph is damaged (%s): built again", tostring(why))
+    clear()
+    local cache = Gw.cache or deps.cache
+    if cache and cache.delete then pcall(cache.delete, cache, path())
+    elseif cache and cache.write then pcall(cache.write, cache, path(), "") end
+    return false
   end
   local function read(stamp)
     local cache = Gw.cache or deps.cache
@@ -415,6 +432,8 @@ return function(engine, deps)
     if not (ok and type(text) == "string") then return false end
     local head = text:match("^GPS ([^\n]*)")
     if head ~= stamp then return false end
+    local wm, wn, we = text:match("\nEND (%d+) (%d+) (%d+)%s*$")
+    if not wm then return drop("no end") end
     clear()
     local lines = 0
     for kind, rest in text:gmatch("\n(%u) ([^\n]*)") do
@@ -423,16 +442,26 @@ return function(engine, deps)
         Gw.ids[mi], Gw.mi[rest] = rest, mi
       elseif kind == "N" then
         local a, b, c, d = rest:match("^(%d+) (%d+) (%d+) (%d+)$")
+        if not a then return drop("a point") end
         newNode(tonumber(a), tonumber(b), tonumber(c), tonumber(d))
       elseif kind == "E" then
         local a, b, c, d, e, f, g, h = rest:match("^(%d+) (%d+) (%-?%d+) (%-?%d+) (%-?%d+) (%-?%d+) (%d+) (%d+)$")
-        if a then
-          addEdge(tonumber(a), tonumber(b), tonumber(c), tonumber(d), tonumber(e), tonumber(f), tonumber(g),
-            tonumber(h))
-        end
+        if not a then return drop("a way") end
+        addEdge(tonumber(a), tonumber(b), tonumber(c), tonumber(d), tonumber(e), tonumber(f), tonumber(g),
+          tonumber(h))
+      else
+        return drop("a line")
       end
       lines = lines + 1
       if lines % 2000 == 0 then breathe() end
+    end
+    if #Gw.ids ~= tonumber(wm) or nNodes ~= tonumber(wn) or nEdges ~= tonumber(we) then return drop("the counts") end
+    -- (every way between points that are there, every point on a map that is)
+    for e = 1, nEdges do
+      if EA[e] < 1 or EA[e] > nNodes or EB[e] < 1 or EB[e] > nNodes then return drop("a way's point") end
+    end
+    for n = 1, nNodes do
+      if not Gw.ids[NM[n]] then return drop("a point's map") end
     end
     return nNodes > 0
   end
@@ -503,8 +532,50 @@ return function(engine, deps)
     end
   end
 
+  -- (a map's tiles held between the build's two passes without its layout read again: its classes and
+  -- elevations a byte a tile in a string (class * 16 + elevation), the few tiles with more kept as they are)
+  local schar, sbyte, unpackT = string.char, string.byte, unpack or table.unpack
+  local packBuf = {}
+  local function packRec(rec)
+    local n = rec.w * rec.h
+    local cls, elev = rec.cls, rec.elev
+    local parts, o = {}, 0
+    for i = 0, n - 1 do
+      local c, e = cls[i] or 0, elev[i] or 0
+      if c < 0 or c > 15 or e < 0 or e > 15 or c % 1 ~= 0 or e % 1 ~= 0 then return nil end
+      o = o + 1
+      packBuf[o] = c * 16 + e
+      if o == 4096 then
+        parts[#parts + 1] = schar(unpackT(packBuf, 1, o))
+        o = 0
+      end
+    end
+    if o > 0 then parts[#parts + 1] = schar(unpackT(packBuf, 1, o)) end
+    local p = { bytes = table.concat(parts) }
+    for k, v in pairs(rec) do
+      if k ~= "cls" and k ~= "elev" then p[k] = v end
+    end
+    return p
+  end
+  local function unpackRec(p)
+    local rec, cls, elev = {}, {}, {}
+    for k, v in pairs(p) do
+      if k ~= "bytes" then rec[k] = v end
+    end
+    local s = p.bytes
+    for i = 0, #s - 1 do
+      local b = sbyte(s, i + 1)
+      local e = b % 16
+      cls[i], elev[i] = (b - e) / 16, e
+    end
+    rec.cls, rec.elev = cls, elev
+    return rec
+  end
+  Gw._packRec, Gw._unpackRec = packRec, unpackRec
+
   local function buildAll()
     state.progress = 0
+    state.readErrors = 0
     if not (R and R.ready()) then
       log("the GPS can't read the maps: the engine's modules aren't there")
       return false
@@ -531,11 +602,12 @@ return function(engine, deps)
     table.sort(ids)
     for mi, id in ipairs(ids) do Gw.ids[mi], Gw.mi[id] = id, mi end
     local n = #ids
-    -- (the points: each map's warps and connected edges)
-    local pending = {}
+    -- (the points: each map's warps and connected edges; each map's tiles held for the walks below)
+    local pending, held = {}, {}
     for mi, id in ipairs(ids) do
       local rec = Gw.tiles(id)
       if rec then
+        held[mi] = packRec(rec)
         for wi, wp in ipairs(rec.def.warps or {}) do
           local x, y = tonumber(wp.x), tonumber(wp.y)
           if x and y and x >= 0 and y >= 0 and x < rec.w and y < rec.h then
@@ -584,8 +656,13 @@ return function(engine, deps)
     local all = Gw.HM_ALL
     local len, hm = { {}, {}, {}, {} }, { {}, {}, {}, {} }
     for mi, id in ipairs(ids) do
-      local rec = Gw.tiles(id)
       local arr, exits = Gw.arrivals[mi], Gw.exits[mi]
+      -- (the tiles as held from the first pass: the layout not read a second time)
+      local rec = nil
+      if arr and exits then
+        rec = held[mi] and unpackRec(held[mi]) or Gw.tiles(id)
+      end
+      held[mi] = nil
       if rec and arr and exits then
         local exitAt = {}
         for _, x in ipairs(exits) do
@@ -624,13 +701,20 @@ return function(engine, deps)
     end
     Gw.forgetTiles()
     finish()
-    write(stamp)
+    -- (a map it couldn't read: the graph used, not kept -- built again, whole, next time)
+    if state.readErrors == 0 then
+      write(stamp)
+    else
+      log("the GPS's graph isn't kept: %d maps couldn't be read", state.readErrors)
+    end
     state.progress = 1
     return true
   end
 
   function Gw.prepare()
-    if state.ready or state.job or state.failed then return end
+    if state.ready or state.job then return end
+    if state.failed and clock() < state.failed then return end
+    state.failed = false
     state.job = coroutine.create(buildAll)
   end
   function Gw.step(budget)
@@ -640,17 +724,18 @@ return function(engine, deps)
     local ok, done = coroutine.resume(co)
     if not ok then
       log("the GPS's map failed: %s", tostring(done))
-      state.job, state.failed = nil, true
+      state.job, state.failed = nil, clock() + RETRY
       return false
     end
     if coroutine.status(co) == "dead" then
       state.job = nil
       state.ready = done == true
-      if not state.ready then state.failed = true end
+      if not state.ready then state.failed = clock() + RETRY end
       return false
     end
     return true
   end
+  Gw.RETRY = RETRY
   -- (tests: built at once)
   function Gw.buildNow()
     Gw.prepare()

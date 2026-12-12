@@ -42,6 +42,8 @@
 --               The arrays are the model's own, used again by the next recorded race.
 --   Rc.collect(s) -> pays, tickets   the held win paid (once) and the round counted (Cs.record) ; 0, 0 without
 --   Rc.settle(s) -> pays, tickets    the same, for a window closed mid-race
+--   Rc.bank(s) -> pays   the held win paid and counted at once (the game saving: Cs.settleAll); Rc.collect then
+--       returns the same and pays nothing again
 --   Rc.pending() -> a race's result is held ; Rc.race -> the last race run by Rc.bet
 --   reasons: lang "reason.race.<reason>" ("money" | "stake" | "busy" | "runner" | "odds": not made yet)
 --   kept in the save: Cs.data().race = { n = races run } (the next race's number)
@@ -502,14 +504,22 @@ return function(Cs, deps)
     return true, race
   end
 
+  -- (the held race paid and counted now, still being shown: the game saving. Collect hands back the same)
+  function Rc.bank(s)
+    local race = held
+    if not race or race.banked then return 0 end
+    race.banked = true
+    if race.pays > 0 then Cs.pay(s, race.pays) end
+    race.tickets = Cs.record("race", race.bet.stake, race.pays)
+    return race.pays
+  end
   function Rc.collect(s)
     local race = held
     if not race then return 0, 0 end
+    Rc.bank(s)
     held = nil
-    if race.pays > 0 then Cs.pay(s, race.pays) end
-    local tickets = Cs.record("race", race.bet.stake, race.pays)
-    race.tickets, race.paid = tickets, true
-    return race.pays, tickets
+    race.paid = true
+    return race.pays, race.tickets
   end
   Rc.settle = Rc.collect
 

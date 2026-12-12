@@ -165,6 +165,23 @@ return function(H)
   Ro.spin(s, { [Ro.RED_SPOT] = 4000 })
   Ro.settle(s)
   T.check(s.money == 10000 and Ro.pending() == nil, "roulette: settle doesn't give a lost stake back")
+  -- the game saving mid-spin (Cs.settleAll): the win paid and counted now, the ball still running; the landing
+  -- then tells the same and pays nothing again
+  s.money = 10000
+  local plays1 = Cs.stats("roulette").plays
+  H.rng({ 24 })
+  Ro.spin(s, { [Ro.NUMBER + 23 + 1] = 1000 })
+  local tickets1 = Cs.tickets()
+  local written = { money = s.money }
+  local banked = Cs.settleAll(s, written)
+  T.check(banked == 36000 and s.money == 45000 and written.money == 45000 and Ro.pending() ~= nil
+    and Cs.stats("roulette").plays == plays1 + 1 and Cs.tickets() == tickets1 + 2,
+    "roulette: the game saving mid-spin: the win paid and counted now (the save's wallet too), the spin still held to show")
+  paid, tickets = Ro.collect(s)
+  T.check(paid == 36000 and tickets == 2 and s.money == 45000 and Ro.pending() == nil and Ro.result.paid == 36000
+    and Ro.history[1] == 23 and Cs.stats("roulette").plays == plays1 + 1 and Cs.tickets() == tickets1 + 2,
+    "roulette: the ball lands: the same win told, nothing paid or counted twice")
+  T.check(Cs.settleAll(s, written) == 0 and s.money == 45000, "roulette: (nothing left to settle)")
   -- the history: the last twelve, the newest first
   for i = 1, 14 do
     H.rng({ i + 1 })

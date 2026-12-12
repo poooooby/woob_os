@@ -47,6 +47,8 @@ return function(spec)
   function Sp.inBag(s, id) return base.inBag(s, id) end
   function Sp.sell(s, id, qty) return base.sell(s, id, qty) end
   function Sp.sellRows(s, pocket) return base.sellRows(s, pocket) end
+  -- (what qty sell for, when the base sums it its own way: the Game Boy games')
+  if base.sellTotal then Sp.sellTotal = function(id, qty) return base.sellTotal(id, qty) end end
   function Sp.price(id)
     for _, r in ipairs(rows) do if r.id == id then return r.price end end
     return nil

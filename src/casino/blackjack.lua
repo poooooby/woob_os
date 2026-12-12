@@ -36,6 +36,10 @@
 --       stake (each hand's, before a double) ; staked, paid (the round's) ; tickets (Cs.record's)
 --   Bj.collect(s) -> paid, tickets   pays the decided round and counts it, once (0, 0 without one)
 --   Bj.settle(s) -> paid, tickets    a round still open: the hands stand, the dealer plays; then collect
+--   Bj.bank(s) -> paid   the game saving (Cs.settleAll): a decided round paid and counted at once (Bj.collect then
+--               returns the same, paying nothing again); a hand in play left as it is -- its stake is kept in
+--               the save (Cs.hold "blackjack" from the deal to the payment), and a model that finds it there with
+--               no round of its own (that save loaded) gives it back (Cs.void: here, at a deal and at settle)
 --   Bj.stacked  a test's seam: a list of cards put on top of the next shoe, in the order they are drawn
 --               (player, dealer, player, the hole card, then each card as it's asked for); cleared when used
 --   reasons: lang/*.lua "reason.blackjack.<reason>": "money" (the wallet can't cover it), "stake" (not a
@@ -143,9 +147,11 @@ return function(Cs, deps)
   function Bj.deal(s, stake)
     if S.phase == "player" then return false, "busy" end
     if S.phase == "dealer" then Bj.collect(s) end
+    Cs.void(s, "blackjack")
     stake = floor(tonumber(stake) or 0)
     if stake < MIN or stake > MAX then return false, "stake" end
     if not Cs.take(s, stake) then return false, "money" end
+    Cs.hold("blackjack", stake)
     Cs.shuffle(shoe, DECKS)
     local rig = Bj.stacked
     if rig then
@@ -222,6 +228,7 @@ return function(Cs, deps)
     local h = hand()
     if not Cs.take(s, S.stake) then return false, "money" end
     h.stake, h.doubled, S.staked = h.stake + S.stake, true, S.staked + S.stake
+    Cs.hold("blackjack", S.staked)
     h.cards[#h.cards + 1] = draw()
     if total(h.cards) > 21 then h.result = "bust" end
     h.done = true
@@ -234,6 +241,7 @@ return function(Cs, deps)
     if not Cs.take(s, S.stake) then return false, "money" end
     local aces = Cs.rankOf(H1.cards[1]) == 14
     S.staked = S.staked + S.stake
+    Cs.hold("blackjack", S.staked)
     S.hands[2], S.n = H2, 2
     H1.split, H2.split = true, true
     H2.cards[1] = H1.cards[2]
@@ -245,15 +253,28 @@ return function(Cs, deps)
     return true
   end
 
-  function Bj.collect(s)
-    if S.phase ~= "dealer" then return 0, 0 end
-    S.phase = "done"
+  -- (the game saving: a decided round paid and counted now -- collect then hands back the same --; a stake the
+  -- save kept for a hand it had no way to finish given back. A hand still in play is left to the player)
+  local banked = false
+  function Bj.bank(s)
+    if S.phase == "player" then return 0 end
+    if S.phase ~= "dealer" then return Cs.void(s, "blackjack") end
+    if banked then return 0 end
+    banked = true
+    Cs.hold("blackjack", nil)
     Cs.pay(s, S.paid)
     S.tickets = Cs.record("blackjack", S.staked, S.paid) or 0
+    return S.paid
+  end
+  function Bj.collect(s)
+    if S.phase ~= "dealer" then return 0, 0 end
+    Bj.bank(s)
+    S.phase, banked = "done", false
     return S.paid, S.tickets
   end
   function Bj.settle(s)
     if S.phase == "player" then finish() end
+    if S.phase ~= "dealer" then Cs.void(s, "blackjack") end
     return Bj.collect(s)
   end
 

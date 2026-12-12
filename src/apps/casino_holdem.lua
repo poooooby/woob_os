@@ -95,6 +95,9 @@ return function(ctx, env)
   if env.prewarm then
     for _, group in ipairs(SOUNDS) do pcall(env.prewarm, group[2], group[1]) end
   end
+  -- (a hand left on by a window that never closed -- a reset under the Kanto Gear's: settled before anything is
+  -- shown, as the other tables do; this window would never step it, and Carry on would sit at it for good)
+  if Hd.state().on then Hd.settle(session()) end
 
   local st = {
     screen = "tables", cursor = 1, focus = 1, amount = 0, mine = false, nextAt = nil, quiet = false,

@@ -268,13 +268,19 @@ return function(H, deps)
       inPalette(pal)
     end
 
+    -- (whole steps, pixel art sharp, only while that keeps the portrait near its frame's size: a scale of 1.9
+    -- floored to 1 drew it at half the frame -- AUDIT_TODO S30)
+    local function fillScale(px)
+      local f = floor(px)
+      if f >= 1 and f >= px * 0.85 then return f end
+      return px
+    end
     function art.portrait(cx, foot, w, h)
       if not (inst and K and G) then return false end
       if gen == 1 then
         if not (inst.pic and inst.picQuad) then return false end
         local pw, ph = inst.picW or 32, inst.picH or 48
-        local sc = min(w / pw, h / ph) * K.sc
-        if sc >= 1 then sc = floor(sc) end
+        local sc = fillScale(min(w / pw, h / ph) * K.sc)
         P.img, P.quad, P.s = inst.pic, inst.picQuad, sc
         P.x, P.y = K.X(cx) - pw * sc / 2, K.Y(foot) - ph * sc
         G.setColor(1, 1, 1, K.getFade())
@@ -288,8 +294,7 @@ return function(H, deps)
       local wide = gfx.portraitWide or 5
       local high = floor((gfx.portraitTiles or 35) / wide)
       local pw, ph = wide * 8, high * 8
-      local sc = min(w / pw, h / ph) * K.sc
-      if sc >= 1 then sc = floor(sc) end
+      local sc = fillScale(min(w / pw, h / ph) * K.sc)
       local x0, y0 = K.X(cx) - pw * sc / 2, K.Y(foot) - ph * sc
       G.setColor(1, 1, 1, K.getFade())
       local img = sheet:image()
@@ -402,7 +407,7 @@ return function(H, deps)
   -- ------- the takeover: a carrier in the game's screen's place
   local function carrierDraw(self)
     local G = love and love.graphics
-    if G then
+    if G and self.isOpaque then
       G.setColor(0, 0, 0, 1)
       G.rectangle("fill", 0, 0, 160, 144)
       G.setColor(1, 1, 1, 1)

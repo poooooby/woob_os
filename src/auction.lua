@@ -307,21 +307,23 @@ return function(engine, deps)
     return v % M
   end
   Au.seedOf = seedOf
-  local function typesText(sp)
-    if Port then return Port.typesText(sp) end
-    local P = Pokemon()
-    local Types = engine("src.core.game3.battle.types")
-    local ok, t = pcall(P and P.types or error, sp)
-    if not (ok and type(t) == "table") then return "" end
-    local a, b = tonumber(t[1]), tonumber(t[2])
-    local function nm(id)
-      local okN, n = pcall(Types and Types.name or error, id)
-      return okN and n and tostring(n) or ""
+  -- a species' types as the type numbers (Gen 3's; the Game Boy games' as them) -> t1, t2 | nil: the window
+  -- words them ("type.<id>") and colours them by these
+  local function typesOf(sp)
+    local ok, t
+    if Port then
+      ok, t = pcall(Port.types, sp)
+    else
+      local P = Pokemon()
+      ok, t = pcall(P and P.types or error, sp)
     end
-    if not a then return "" end
-    if b and b ~= a then return nm(a) .. " / " .. nm(b) end
-    return nm(a)
+    if not (ok and type(t) == "table") then return nil end
+    local a, b = tonumber(t[1]), tonumber(t[2])
+    if not a then return nil end
+    if b == a then b = nil end
+    return a, b
   end
+  Au.typesOf = typesOf
 
   local rng = { x = 1 }
   local shinyDice = { x = 1 }
@@ -389,7 +391,7 @@ return function(engine, deps)
     end
     table.sort(bidders, function(a, b) return a.at < b.at end)
     L.bidders = bidders
-    L.types = typesText(pick.sp)
+    L.t1, L.t2 = typesOf(pick.sp)
     return L
   end
   Au.generate = generate
@@ -700,15 +702,16 @@ return function(engine, deps)
 
   -- an ended auction, told again (made when it's opened, not per frame): the auction rebuilt from the
   -- seed and run to its end with the player's own bids (kept in the result) -> { sp, name, level,
-  -- tier, shiny, picMon, types, ivs, ivSum, won, where, price, max, at, nbids, nBidders, winner (0:
+  -- tier, shiny, picMon, t1, t2 (its types' numbers), ivs, ivSum, won, where, price, max, at, nbids, nBidders, winner (0:
   -- the player; a bidder's handle; nil: not known, an older result), histN, histWho (0 or a handle),
   -- histAmt (newest first, up to five) }
   function Au.recap(s, r)
     if type(r) ~= "table" then return nil end
     local out = { sp = r.sp, name = r.name, level = r.level or 1, tier = r.tier or "common", shiny = r.shiny,
                   won = r.won == true, where = r.where, price = r.price or 0, max = r.max or r.refund, at = r.at,
-                  types = r.sp and typesText(r.sp) or "", histN = 0, histWho = {}, histAmt = {},
+                  types = type(r.types) == "string" and r.types or nil, histN = 0, histWho = {}, histAmt = {},
                   winner = r.won and 0 or nil }
+    if r.sp then out.t1, out.t2 = typesOf(r.sp) end
     if r.shiny then out.picMon = { species = r.sp, isShiny = true } end
     local L
     if s and r.k and r.n then

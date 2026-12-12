@@ -94,6 +94,158 @@ do
   love.timer.getTime = function() return clock end
   T.check(bg.ready() and steps > 1, "built in the background a slice at a time (" .. steps .. " slices)")
 end
+-- (a reader of the cart's maps counting what's read; one map that throws; not ready)
+local function readerWith(o)
+  return function(eng, d, G)
+    local R = makeReader(eng, d, G)
+    local build, ready = R.build, R.ready
+    R.build = function(id, def)
+      if o.counts then o.counts[id] = (o.counts[id] or 0) + 1 end
+      if o.throw == id then error("a damaged map") end
+      return build(id, def)
+    end
+    R.ready = function()
+      if o.notReady then return false end
+      return ready()
+    end
+    return R
+  end
+end
+local function graphOn(dsk, o)
+  return makeGraph(engine, { reader = readerWith(o or {}), maps = function() return maps end,
+                             game = function() return game end, gameId = function() return GAME end, version = "test",
+                             log = function() end,
+                             cache = { read = function(_, k) return dsk[k] end,
+                                       write = function(_, k, v) dsk[k] = v; return true end,
+                                       delete = function(_, k) dsk[k] = nil; return true end } })
+end
+local FILE = "gps/" .. GAME .. ".txt"
+-- (each map's tiles read once: the points, then the ways, from what the first pass kept)
+local diskA = {}
+do
+  local counts = {}
+  local g = graphOn(diskA, { counts = counts })
+  T.check(g.buildNow(), "built with its reads counted")
+  local n2, e2 = g.count()
+  local most, twice, nMaps = 0, 0, 0
+  for _, c in pairs(counts) do
+    nMaps = nMaps + 1
+    most = math.max(most, c)
+    if c > 1 then twice = twice + 1 end
+  end
+  T.check(nMaps > 100 and most == 1, ("each map read once (%d maps, %d read twice or more)"):format(nMaps, twice))
+  T.check(n2 == nn and e2 == ne, "and the same points and ways")
+end
+-- (the kept file: a stamp of what the build reads, a file cut short or damaged built again)
+do
+  local text = diskA[FILE] or ""
+  T.check(text:match("\nEND %d+ %d+ %d+$") ~= nil, "the kept file ends with its counts")
+  local cut = {}
+  cut[FILE] = text:sub(1, math.floor(#text * 0.7))
+  local g = graphOn(cut)
+  T.check(g.buildNow(), "a kept file cut short: built all the same")
+  local n2, e2 = g.count()
+  T.check(n2 == nn and e2 == ne, ("whole, not what the cut file held (%d / %d, want %d / %d)"):format(n2, e2, nn, ne))
+  T.check(cut[FILE] == text, "and kept again, whole")
+  local bad = {}
+  bad[FILE] = text:gsub("\nE (%d+) ", "\nE x%1 ", 1)
+  local g2 = graphOn(bad)
+  g2.buildNow()
+  local n3, e3 = g2.count()
+  T.check(n3 == nn and e3 == ne and bad[FILE] == text, "a damaged line: built again and kept whole")
+end
+do
+  -- (the cart's layouts where the running game reads them: here the script bundle's load pointed the roots
+  -- under this test's own cache root, which the dataset's reader then can't find)
+  local Ex = engine("src.import.gba.extract_island1")
+  local wasRoot = Ex.NATIVE_ROOT
+  Ex.NATIVE_ROOT = "data/generated/gba/native"
+  local R0 = makeReader(engine, { maps = function() return maps end }, Gw)
+  local base = R0.fingerprint(maps)
+  T.check(base:match("^g3c|%d+:%d+:%d+:(%d+)|") ~= "0", "the stamp reads the layouts' bytes (" .. base .. ")")
+  T.check(base == R0.fingerprint(maps), "the stamp: the same maps, the same stamp")
+  local Space = engine("src.core.game3.scripting.space")
+  local events = Space and Space.bundle and Space.bundle.events or {}
+  -- (a coordinate event's script: the desert's Go-Goggles, a story gate)
+  local cEv, cId
+  for id, def in pairs(maps) do
+    local ev = events[id]
+    local list = ev and ev.coordEvents or def.coordEvents
+    if type(list) == "table" and list[1] then cEv, cId = list[1], id break end
+  end
+  if cEv then
+    local was = cEv.scriptKey
+    cEv.scriptKey = tostring(was) .. "_other"
+    T.check(R0.fingerprint(maps) ~= base, "a coordinate event's script changes the stamp (" .. cId .. ")")
+    cEv.scriptKey = was
+  else
+    T.check(false, "a map with a coordinate event")
+  end
+  -- (a cut tree, a rock, a boulder moved)
+  local FM = engine("src.core.game3.field_moves")
+  local gfx = FM and FM.GFX_IDS or {}
+  local hmObj
+  for id, def in pairs(maps) do
+    local ev = events[id]
+    local objs = ev and (ev.objects or ev.objectEvents) or def.objects
+    for _, o in ipairs(type(objs) == "table" and objs or {}) do
+      local g = o.gfx or o.graphicsId
+      if g ~= nil and (g == gfx.CUT_TREE or g == gfx.ROCK_SMASH_ROCK or g == gfx.PUSHABLE_BOULDER) then hmObj = o break end
+    end
+    if hmObj then break end
+  end
+  if hmObj then
+    local was = hmObj.x
+    hmObj.x = (tonumber(was) or 0) + 1
+    T.check(R0.fingerprint(maps) ~= base, "a cut tree / rock / boulder moved changes the stamp")
+    hmObj.x = was
+  else
+    T.check(false, "a map with a cut tree, a rock or a boulder")
+  end
+  -- (a layout's tiles: one byte of one map's layout on the disk)
+  local realCache = Dataset.cache
+  local target
+  Dataset.cache = function()
+    local c = realCache()
+    return { read = function(_, p)
+      local b = c:read(p)
+      if type(b) ~= "string" or p:find("manifest", 1, true) or #b < 64 then return b end
+      target = target or p
+      if p ~= target then return b end
+      local i = #b - 8
+      return b:sub(1, i - 1) .. string.char((b:byte(i) + 1) % 256) .. b:sub(i + 1)
+    end, exists = c.exists and function(_, p) return c:exists(p) end or nil }
+  end
+  local okF, changed = pcall(R0.fingerprint, maps)
+  Dataset.cache = realCache
+  T.check(okF and target ~= nil and changed ~= base, "a byte of a layout changes the stamp (" .. tostring(target) .. ")")
+  T.check(R0.fingerprint(maps) == base, "and back as it was")
+  Ex.NATIVE_ROOT = wasRoot
+end
+-- (a map that couldn't be read: the graph used, not kept)
+do
+  local fresh = {}
+  local bad = P .. (RSE and "ROUTE101" or "ROUTE_1")
+  local g = graphOn(fresh, { throw = maps[bad] and bad or nil })
+  T.check(maps[bad] ~= nil and g.buildNow(), "a map that throws: the graph built all the same")
+  T.check(fresh[FILE] == nil, "but not kept on the disk")
+end
+-- (a build that failed: tried again after a while, not never)
+do
+  local o = { notReady = true }
+  local g = graphOn({}, o)
+  g.prepare()
+  while g.step(math.huge) do end
+  T.check(not g.ready() and not g.building(), "a build that fails: not ready")
+  o.notReady = false
+  g.prepare()
+  T.check(not g.building(), "not tried again at once")
+  clock = clock + (g.RETRY or 60) + 1
+  g.prepare()
+  T.check(g.building(), "tried again a while later")
+  while g.step(math.huge) do end
+  T.check(g.ready(), "and built")
+end
 
 -- ------- routes
 

@@ -208,13 +208,19 @@ return function(ctx, env)
       end
     end
     if not back then
+      -- (the owner's Poké Ball from the atlas, faint, running off the card's right edge; the shapes without it)
       local er = min(w, h) * 0.36
       local ex, ey = x + w - er * 0.62, y + h * 0.6
-      K.col(tier.dark and C.white or C.black, 0.06)
-      G.setLineWidth(max(1, er * 0.1 * K.sc))
-      G.arc("line", "open", K.X(ex), K.Y(ey), er * K.sc, pi * 0.5, pi * 1.5, 24)
-      G.line(K.X(ex - er), K.Y(ey), K.X(ex - er * 0.28), K.Y(ey))
-      G.circle("line", K.X(ex), K.Y(ey), er * 0.26 * K.sc, 20)
+      K.clip(b)
+      local drawn = K.sprite("ball", ex, ey, er * 2, 0, tier.dark and C.white or C.black, 0.07)
+      K.unclip()
+      if not drawn then
+        K.col(tier.dark and C.white or C.black, 0.06)
+        G.setLineWidth(max(1, er * 0.1 * K.sc))
+        G.arc("line", "open", K.X(ex), K.Y(ey), er * K.sc, pi * 0.5, pi * 1.5, 24)
+        G.line(K.X(ex - er), K.Y(ey), K.X(ex - er * 0.28), K.Y(ey))
+        G.circle("line", K.X(ex), K.Y(ey), er * 0.26 * K.sc, 20)
+      end
     else
       -- (the back: a dark stripe along the top, as a card's)
       local sh = min(h * 0.13, 15)
@@ -273,11 +279,14 @@ return function(ctx, env)
     G.circle("fill", K.X(hx), K.Y(hy), hr * K.sc, 28)
     K.col(hc1, 0.75)
     G.circle("fill", K.X(hx + sin(clock * 1.7) * hr * 0.2), K.Y(hy - hr * 0.2), hr * 0.7 * K.sc, 24)
-    K.col(C.white, 0.95)
-    G.setLineWidth(max(1, hr * 0.1 * K.sc))
-    G.circle("line", K.X(hx), K.Y(hy), hr * 0.56 * K.sc, 20)
-    G.line(K.X(hx - hr * 0.56), K.Y(hy), K.X(hx + hr * 0.56), K.Y(hy))
-    G.circle("fill", K.X(hx), K.Y(hy), hr * 0.17 * K.sc, 12)
+    -- (the owner's Poké Ball from the atlas on it; the shapes without it)
+    if not K.sprite("ball", hx, hy, hr * 1.25, 0, C.white, 0.95) then
+      K.col(C.white, 0.95)
+      G.setLineWidth(max(1, hr * 0.1 * K.sc))
+      G.circle("line", K.X(hx), K.Y(hy), hr * 0.56 * K.sc, 20)
+      G.line(K.X(hx - hr * 0.56), K.Y(hy), K.X(hx + hr * 0.56), K.Y(hy))
+      G.circle("fill", K.X(hx), K.Y(hy), hr * 0.17 * K.sc, 12)
+    end
     -- (retro: the sticker stays round, without the ring a square would make)
     if not K.retro() then K.ring(K.R(hx - hr, hy - hr, hr * 2, hr * 2), hr, C.white, 0.7, 0.35) end
   end

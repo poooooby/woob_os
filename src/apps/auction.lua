@@ -511,9 +511,32 @@ return function(ctx, env)
     K.setFade(f * e)
     return f
   end
-  -- a type's colour from the game's words for it ("FIRE / FLYING": the first), kept per words
+  -- an auction's (or a recap's) types in WoobOS's words ("type.<id>", as Boxes and the Pokédex word them), kept on
+  -- it per language; one kept from before as the game's words ("ELECTR / FLYING") drawn as it is
+  local function typeWord(id)
+    if env.typeName then
+      local ok, n = pcall(env.typeName, id)
+      if ok and type(n) == "string" and n ~= "" then return n end
+    end
+    local key = "type." .. tostring(id)
+    return T.has and T.has(key) and T(key) or tostring(id)
+  end
+  local function typeLine(L)
+    if not L.t1 then return type(L.types) == "string" and L.types or "" end
+    local code = T.code and T.code() or ""
+    if L.typeLang ~= code or not L.typeLine then
+      L.typeLang = code
+      L.typeLine = L.t2 and (typeWord(L.t1) .. " / " .. typeWord(L.t2)) or typeWord(L.t1)
+    end
+    return L.typeLine
+  end
+  W.typeLine = typeLine
+  -- its first type's colour: by the type's number; one kept as words by their first letters ("FIRE / FLYING")
   local typeC = {}
-  local function typeColour(types)
+  local function typeColour(L)
+    if not L then return nil end
+    if L.t1 then return K.TYPE[L.t1] end
+    local types = L.types
     if type(types) ~= "string" or types == "" then return nil end
     local c = typeC[types]
     if c == nil then
@@ -522,6 +545,7 @@ return function(ctx, env)
     end
     return c or nil
   end
+  W.typeColour = typeColour
   -- the backdrop: the Rocket dark with soft lights drifting over it, two reds and the shown Pokémon's
   local function backdrop(b, clock)
     local x, y, w, h = b[1], b[2], b[3], b[4]
@@ -891,7 +915,8 @@ return function(ctx, env)
     local pw = pill(tier, tx, y + 10.3, 3.6 * k, tc)
     K.text(lv, tx + pw + 2, y + 10.4, 4 * k, C.soft)
     if L.shiny then shinyBadge(tx + pw + 4 + K.width(lv, 4 * k), y + 10.3, 3.6 * k, clock) end
-    if not compact and L.types ~= "" then K.text(L.types, tx, y + 16, 3.8, C.faint, "left", w - (tx - x) - 3) end
+    local tl = not compact and typeLine(L) or ""
+    if tl ~= "" then K.text(tl, tx, y + 16, 3.8, C.faint, "left", w - (tx - x) - 3) end
     local yy = y + ps + 6
     if not compact then
       drawIvs(L, x + 4, yy, w - 8, clock)
@@ -1089,7 +1114,8 @@ return function(ctx, env)
     local pw = pill(tier, tx, y + 10.3, 3.6 * k, tc)
     K.text(lv, tx + pw + 2, y + 10.4, 4 * k, C.soft)
     if R.shiny then shinyBadge(tx + pw + 4 + K.width(lv, 4 * k), y + 10.3, 3.6 * k, clock) end
-    if R.types ~= "" and ps >= 22 then K.text(R.types, tx, y + 16, 3.8, C.faint, "left", w - (tx - x) - 3) end
+    local tl = ps >= 22 and typeLine(R) or ""
+    if tl ~= "" then K.text(tl, tx, y + 16, 3.8, C.faint, "left", w - (tx - x) - 3) end
     if R.ivs and y + h - (y + ps + 6) >= 20 then drawIvs(R, x + 4, y + ps + 6, w - 8, clock) end
   end
   -- one line of the result: its label at the left, a hairline under it -> where its value goes
@@ -1266,14 +1292,14 @@ return function(ctx, env)
     -- (the backdrop's light: the shown Pokémon's type, else its tier's colour; eased)
     local shown, tier = nil, nil
     if st.tab == "browse" then
-      if L then shown, tier = typeColour(L.types), L.tier end
+      if L then shown, tier = typeColour(L), L.tier end
     elseif st.recap then
-      shown, tier = typeColour(st.recap.types), st.recap.tier
+      shown, tier = typeColour(st.recap), st.recap.tier
     else
       local r = st.mineRows[st.mineCursor]
       if r then
         local RL = st.mineCursor <= st.mineBids and listingOf(r.key) or nil
-        shown, tier = typeColour(RL and RL.types or r.types), r.tier
+        shown, tier = typeColour(RL or r), r.tier
       end
     end
     shown = shown or TIER_C[tier] or C.red

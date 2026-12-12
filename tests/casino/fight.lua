@@ -404,6 +404,56 @@ return function(H)
     T.check(Fi.result() == nil, "settled: nothing held")
   end
   T.check(settledWin and settledLoss, "settle pays a win that was decided and keeps a lost stake")
+  -- (the game saving mid-bout, Cs.settleAll: a win paid and counted now, the bout still to be shown; the knockout
+  -- then tells the same and pays nothing again)
+  local bankedWin = false
+  for _ = 1, 200 do
+    s.money = 50000
+    local res = Fi.bet(s, 1, 2, 1000)
+    if res and res.won then
+      local pp, tk = counts(), Cs.tickets()
+      local written = { money = s.money }
+      local banked = Cs.settleAll(s, written)
+      local now = s.money
+      local paid, tickets = Fi.collect(s)
+      bankedWin = banked == res.pays and now == 49000 + res.pays and written.money == now and counts() == pp + 1
+        and paid == res.pays and tickets == Cs.ticketsFor(1000, res.pays) and s.money == now and Cs.tickets() == tk + tickets
+      break
+    elseif res then
+      Fi.collect(s)
+    end
+  end
+  T.check(bankedWin, "the game saving mid-bout: the win paid and counted then, its collect telling the same without paying twice")
+  T.check(Cs.settleAll(s) == 0, "(nothing held: nothing settled)")
+
+  -- (a win always pays more than the stake: ×1.05 .. ×1.09 on ₽10 would round down to the ₽10 itself)
+  do
+    local bt = Fi.card()[1]
+    local o1, o2 = bt.odds[1], bt.odds[2]
+    local everyWin, leastOk = true, true
+    for o = 105, 2500 do
+      bt.odds[1] = o
+      local least, step = Fi.least(bt, 1)
+      if Fi.STAKES[step] ~= least or Fi.pays(bt, 1, least) <= least
+        or (step > 1 and Fi.pays(bt, 1, Fi.STAKES[step - 1]) > Fi.STAKES[step - 1]) then leastOk = false end
+      for _, stake in ipairs(Fi.STAKES) do
+        if stake >= least and Fi.pays(bt, 1, stake) <= stake then everyWin = false end
+      end
+    end
+    bt.odds[1] = 105
+    T.check(leastOk and select(1, Fi.least(bt, 1)) == 20, "the least stake a win pays more than: ₽20 at ×1.05 .. ×1.09, ₽10 from ×1.10")
+    T.check(everyWin, "from it up every stake's win gains at least ₽1, at every price from ×1.05 to ×25")
+    s.money = 50000
+    r, why = Fi.bet(s, 1, 1, 10)
+    T.check(r == nil and why == "stake" and s.money == 50000 and Fi.result() == nil, "₽10 on a ×1.05 favourite is refused: a win would only hand it back")
+    r, why = Fi.bet(s, 1, 1, 19)
+    T.check(r == nil and why == "stake" and s.money == 50000, "(so is ₽19 there: ₽19.95 rounds down to the ₽19)")
+    bt.odds[1] = 109
+    r = Fi.bet(s, 1, 1, 20)
+    T.check(r ~= nil and r.pays == 21 and s.money == 49980, "₽20 at ×1.09 is taken: a win pays ₽21")
+    Fi.collect(s)
+    bt.odds[1], bt.odds[2] = o1, o2
+  end
   -- (money conserved over many rounds: the wallet moves by exactly what was paid less what was staked)
   s.money = 500000
   local staked, paidAll = 0, 0
@@ -461,6 +511,22 @@ return function(H)
   H.go(W, "up")
   H.go(W, "left")
   T.check(st.bout == 2 and st.side == 1, "the pad picks a bout and a side")
+  -- (a pick at ×1.05: the stake never under the least a win there pays more than)
+  do
+    local bt = Fi.card()[st.bout]
+    local o, was = bt.odds[st.side], st.stake
+    bt.odds[st.side] = 105
+    st.stake = 1
+    H.draw(W, false, 2)
+    T.check(Fi.STAKES[st.stake] == 20, "a pick at ×1.05: the stake shown is ₽20 at least (a ₽10 win would only hand it back)")
+    st.focus = "stake"
+    H.go(W, "left")
+    H.draw(W, false, 1)
+    T.check(Fi.STAKES[st.stake] == 20, "(the stake's Left never takes it under)")
+    bt.odds[st.side] = o
+    st.stake, st.focus = was, "bout"
+    H.draw(W, false, 1)
+  end
   -- (B at the card: the lobby's)
   H.press(W, "b")
   T.check(W.state.sub == nil, "B on the card: back to the lobby")

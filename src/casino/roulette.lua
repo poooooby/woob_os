@@ -26,6 +26,8 @@
 --   Ro.collect(s) -> paid, tickets   the held win paid, the round counted (Cs.record: a long shot's Rocket
 --       Tickets), the number put in the history; 0, 0 without one
 --   Ro.settle(s)   the same, for a window closing mid-spin ; Ro.pending() -> the held round or nil
+--   Ro.bank(s) -> paid   the held round paid and counted at once (the game saving: Cs.settleAll); Ro.collect then
+--       returns the same and pays nothing again
 --   Ro.result   the last round collected: { n, color, index, staked, paid, tickets } (nil before one)
 --   Ro.history  the last Ro.HISTORY (12) numbers, the newest first
 --   reasons: lang/*.lua "reason.roulette.<reason>": "empty" (nothing on the table), "spot" (past the most
@@ -122,7 +124,7 @@ return function(Cs, deps)
   -- ------- a spin: decided here, shown by the window, paid when it has shown it
   local round = { n = 0, color = "green", index = 1, staked = 0, paid = 0 }
   local last = { n = 0, color = "green", index = 1, staked = 0, paid = 0, tickets = 0 }
-  local held = false
+  local held, banked, bankedTickets = false, false, 0
   function Ro.pending() return held and round or nil end
   function Ro.spin(s, bets)
     if held then return false, "busy" end
@@ -132,14 +134,22 @@ return function(Cs, deps)
     local n = Cs.rng(37) - 1
     round.n, round.color, round.index = n, Ro.colorOf(n), place[n]
     round.staked, round.paid = total, Ro.payout(bets, n)
-    held = true
+    held, banked = true, false
     return true, round
+  end
+  -- (the held round paid and counted now, the ball still running: the game saving. Collect hands back the same)
+  function Ro.bank(s)
+    if not held or banked then return 0 end
+    banked = true
+    if round.paid > 0 then Cs.pay(s, round.paid) end
+    bankedTickets = Cs.record("roulette", round.staked, round.paid) or 0
+    return round.paid
   end
   function Ro.collect(s)
     if not held then return 0, 0 end
-    held = false
-    if round.paid > 0 then Cs.pay(s, round.paid) end
-    local tickets = Cs.record("roulette", round.staked, round.paid) or 0
+    Ro.bank(s)
+    held, banked = false, false
+    local tickets = bankedTickets
     last.n, last.color, last.index = round.n, round.color, round.index
     last.staked, last.paid, last.tickets = round.staked, round.paid, tickets
     Ro.result = last

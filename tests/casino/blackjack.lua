@@ -205,6 +205,41 @@ return function(H)
   local again = Bj.settle(s)
   T.check(again == 0 and s.money == 8000 and counts() == p0 + 3, "settle: once (three rounds counted)")
 
+  -- ------- the game saving with a round open (Cs.settleAll, on save.writing)
+  local store = H.store
+  local function held()
+    local o = store.data.casino and store.data.casino.open
+    return o and o.blackjack
+  end
+  s.money = 10000
+  p0 = counts()
+  T.check(deal({ c(10), c(10, 2), c(QUEEN, 3), c(7, 4) }) and Bj.stand(s) and S.phase == "dealer" and s.money == 9000,
+    "(a win decided, the cards still turning over)")
+  local written = { money = s.money }
+  local banked = Cs.settleAll(s, written)
+  T.check(banked == 2000 and s.money == 11000 and written.money == 11000 and counts() == p0 + 1 and S.phase == "dealer" and held() == nil,
+    "the game saving: a decided round paid and counted now, the save's wallet with it; the window still to show it")
+  paid = Bj.collect(s)
+  T.check(paid == 2000 and s.money == 11000 and counts() == p0 + 1 and S.phase == "done", "then its collect: the same win, nothing paid or counted again")
+  T.check(Cs.settleAll(s, written) == 0 and s.money == 11000 and written.money == 11000, "nothing open: settleAll does nothing")
+  -- a hand in play isn't taken from the player: its stake is in the save, given back if that save is loaded
+  s.money = 10000
+  T.check(deal({ c(10), c(5, 2), c(6, 3), c(6, 4), c(2), c(KING) }) and S.phase == "player" and held() == 1000,
+    "a hand in play: its stake kept in the save")
+  written.money = s.money
+  T.check(Cs.settleAll(s, written) == 0 and S.phase == "player" and s.money == 9000 and written.money == 9000 and held() == 1000,
+    "the game saving: the hand left to the player, its stake kept")
+  Bj.hit(s)
+  Bj.settle(s)
+  T.check(s.money == 9000 and held() == nil and counts() == p0 + 2, "(played on: 18 against 21, lost; nothing held)")
+  store.data.casino.open = { blackjack = 1000 }
+  s.money = 9000
+  T.check(Cs.settleAll(s) == 1000 and s.money == 10000 and held() == nil, "that save loaded: the hand isn't there to finish, its stake given back")
+  T.check(Cs.settleAll(s) == 0 and s.money == 10000, "(once)")
+  store.data.casino.open = { blackjack = 2000 }
+  Bj.settle(s)
+  T.check(s.money == 12000 and held() == nil and counts() == p0 + 2, "(or as the table opens: given back, not counted as a round)")
+
   -- ------- money conserved: thousands of rounds played at random
   do
     local seed = 4242

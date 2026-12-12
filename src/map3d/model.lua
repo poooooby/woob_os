@@ -808,23 +808,42 @@ return function(engine, deps)
 
   -- built in the background: M.prepare(id) starts it, M.step(budget) goes on with it a few
   -- milliseconds at a time (each frame); asked for meanwhile, M.region finishes it there and then
-  local jobs, slice = {}, { start = 0, budget = 0.004, sync = false }
+  -- (a region whose build threw, and whose Town Map stand-in threw too: not built again every time it's
+  -- asked for -- the field asks each frame -- until M.forget)
+  local jobs, slice, failed = {}, { start = 0, budget = 0.004, sync = false }, {}
   local function clock() return love and love.timer and love.timer.getTime() or os.clock() end
   local function pace() return not slice.sync and clock() - slice.start > slice.budget end
   function M.prepare(id)
     local game = deps.gameId and deps.gameId() or ""
     local key = game .. ":" .. tostring(id)
-    if built[key] or jobs[key] then return end
+    if built[key] or jobs[key] or failed[key] then return end
     jobs[key] = coroutine.create(function() return M.region(id, true) end)
   end
-  -- -> true while there's more to build
-  function M.step(budget)
+  local function resume(key, co)
+    local ok, err = coroutine.resume(co)
+    if not ok then
+      if deps.log then deps.log("the map's build failed: %s", tostring(err)) end
+      if not built[key] then failed[key] = tostring(err) end
+    end
+    if coroutine.status(co) == "dead" then jobs[key] = nil end
+    return ok
+  end
+  -- -> true while there's more to build (id: that region's build alone; else each one going)
+  function M.step(budget, id)
     local more = false
+    if id ~= nil then
+      local game = deps.gameId and deps.gameId() or ""
+      local key = game .. ":" .. tostring(id)
+      local co = jobs[key]
+      if not co then return false end
+      slice.start, slice.budget, slice.sync = clock(), budget or 0.004, false
+      resume(key, co)
+      return jobs[key] ~= nil
+    end
     for key, co in pairs(jobs) do
       slice.start, slice.budget, slice.sync = clock(), budget or 0.004, false
-      local ok, err = coroutine.resume(co)
-      if not ok and deps.log then deps.log("the map's build failed: %s", tostring(err)) end
-      if coroutine.status(co) == "dead" then jobs[key] = nil else more = true end
+      resume(key, co)
+      if jobs[key] then more = true end
     end
     return more
   end
@@ -836,11 +855,17 @@ return function(engine, deps)
     local game = deps.gameId and deps.gameId() or ""
     return built[game .. ":" .. tostring(id)] ~= nil
   end
+  -- the region's build failed (M.region gives nil for it): why
+  function M.failed(id)
+    local game = deps.gameId and deps.gameId() or ""
+    return failed[game .. ":" .. tostring(id)]
+  end
   function M.progress(id)
     local game = deps.gameId and deps.gameId() or ""
     local key = game .. ":" .. tostring(id)
     local r = built[key]
     if r then return 1, r.cache and not r.cache.kept or nil end
+    if failed[key] then return 1 end
     local p = progressOf[key]
     if not p then return 0 end
     return p.m, p.fresh
@@ -849,38 +874,58 @@ return function(engine, deps)
   function M.forget(id)
     local game = deps.gameId and deps.gameId() or ""
     built[game .. ":" .. tostring(id)] = nil
+    failed[game .. ":" .. tostring(id)] = nil
   end
   function M.toScale()
     return deps.world ~= nil and type(deps.maps and deps.maps()) == "table"
   end
 
+  local townMapRegion
   function M.region(id, background)
     local game = deps.gameId and deps.gameId() or ""
     local key = game .. ":" .. tostring(id)
     if built[key] then return built[key] end
+    if failed[key] then return nil end
     -- (being built in the background: finished here, now)
     local job = jobs[key]
     if job and not background then
       slice.sync = true
       while coroutine.status(job) ~= "dead" do
-        local ok, err = coroutine.resume(job)
-        if not ok then
-          if deps.log then deps.log("the map's build failed: %s", tostring(err)) end
-          break
-        end
+        if not resume(key, job) then break end
       end
       slice.sync = false
       jobs[key] = nil
       if built[key] then return built[key] end
+      if failed[key] then return nil end
     end
     local desc, family = descOf(id)
     progressOf[key] = progressOf[key] or { m = 0 }
-    local region = worldRegion(desc, family, background and pace or nil, progressOf[key])
+    -- (whatever throws, here or in the Town Map's stand-in, the region is marked failed: never built again
+    -- each time it's asked for)
+    local okW, region = pcall(worldRegion, desc, family, background and pace or nil, progressOf[key])
     progressOf[key] = nil
-    if region then
-      built[key] = region
-      return region
+    if not okW then
+      if deps.log then deps.log("the to-scale map failed: %s", tostring(region)) end
+      region = nil
     end
+    if not region then
+      local okT, got = pcall(townMapRegion, desc, family)
+      if okT then
+        region = got
+      elseif deps.log then
+        deps.log("the map's region %s failed: %s", tostring(id), tostring(got))
+      end
+      if not region then
+        failed[key] = okT and "none" or tostring(got)
+        return nil
+      end
+    end
+    built[key] = region
+    return region
+  end
+
+  -- the region made from the Town Map's picture and grid (the maps to scale not there, or failed)
+  function townMapRegion(desc, family)
     local crop = CROP[family]
     local places = family == "frlg" and frlgPlaces(desc) or rsePlaces()
     finishPlaces(places)
@@ -913,7 +958,6 @@ return function(engine, deps)
     for _, p in ipairs(places) do
       if p.kind ~= "town" then p.y = M.heightAt(region, p.x, p.z) end
     end
-    built[key] = region
     return region
   end
 

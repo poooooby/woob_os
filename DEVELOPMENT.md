@@ -73,7 +73,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/party.lua`, `src/apps/party.lua`, `src/apps/party_view.lua` | The Pokémon menu: its rules, its state and input, its drawing |
 | `src/bag_rules.lua`, `src/apps/bag.lua`, `src/apps/bag_view.lua` | The Bag: its rules (use, give, toss, sell, the catch chance), its pages, its drawing |
 | `src/scenes.lua`, `src/evolve.lua`, `src/caught.lua`, `src/keyboard.lua`, `src/apps/evolution.lua`, `src/apps/caught.lua`, `src/apps/scene_fx.lua` | The staged scenes: an evolution, a first catch's page, the nickname keyboard; their windows and shared effects |
-| `src/trainercard.lua`, `src/apps/trainercard.lua` | The trainer card's takeover and its window (tiers, pages, the turn) |
+| `src/trainercard.lua`, `src/apps/trainercard.lua` | The trainer card's takeover and its window (tiers, pages, the turn; the trainer's picture trimmed to its drawn pixels once, `Tc._trimmed`, its scale floored only when that loses under 15%, `Tc.fill`) |
 | `src/options_row.lua`, `src/options_screen.lua`, `src/mods_screen.lua`, `src/controls_screen.lua`, `src/apps/options.lua` | OPTIONS > WOOBOS, the OPTIONS / MODS / CONTROLS screens over the engine's own, drawn by one window |
 | `src/notice.lua`, `src/apps/notice.lua` | An update's notice, asking once about what it brings |
 | `src/pokecenter.lua`, `src/apps/pokecenter.lua`, `src/apps/pokecenter_view.lua`, `src/lighting.lua`, `src/nurse_art.lua` | The Pokémon Center: catching the nurse's script, the counter's window and drawing, its light pass, the nurse's sprite |
@@ -270,6 +270,10 @@ once. Each drop saves.
   `canGigantamax` once per Pokémon: `info.dmax` (0-10; nil without WoobleDex or for a Pokémon that
   can't Dynamax) and `info.gmax`. The preview draws a ten-segment gauge row and a G-Max badge over
   the picture's foot. Nothing is written to the Pokémon.
+- **The caches hold no Pokémon:** `Bx.info` and `Bx.summary` are kept per Pokémon in weak-keyed tables, and LuaJIT
+  has no ephemerons -- a value that points back at its key keeps the entry for good (every throwaway Pokémon
+  shown, picture and all). So neither keeps the mon; the summary's page answers `page.mon` through a weak side
+  table (`monOf`, the `WEAKMON` metatable). menus_test frees one to check.
 - **Help:** FireRed/LeafGreen's Help opens on L/R and stops the game's update. The shell sets
   `help_system.enabled = false` while the desktop is up, the same way as the touch pad.
 - **The touch pad** (the engine's TouchControls: shown only on Android / iOS while no controller's in use; its
@@ -634,9 +638,13 @@ Store's removed list and Kanto Gear's `woob_slots` tile carry over; the words ca
   at a ticket's ₽290; the wheel keeps 2.7%), so no bet is worth making for the tickets alone.
 - **Money and time.** A stake is taken when a round starts; a result shown later than it's decided is held in
   the model and paid by its `collect(s)` when the window has shown it (as `Sl.collect`), so the head's balance
-  doesn't tell; `settle(s)` from the window's `close` pays a round closed midway. Nothing of a round is kept in
-  the save but Hold'em's stack (below): a game saved mid-round (the Kanto Gear panel leaves the game running)
-  has paid its stake and loses the round.
+  doesn't tell; `settle(s)` from the window's `close` pays a round closed midway. A game saved mid-round (the
+  Kanto Gear panel leaves the game running) calls `Cs.settleAll(s, save)` on `save.writing` (both mains): each
+  model's `bank(s)` pays a round already decided now, and its `collect` then hands back the same and pays nothing
+  again; a Blackjack hand still in play keeps its stake in the save (`Cs.hold`), given back when that save is
+  loaded with no hand in memory (`Cs.void`); Hold'em's save keeps the chips in the pot too (`pot`), given back on
+  such a load. On Gen 3 the save table is made from the session before the event, so `settleAll` sets its
+  `money` again. Never on `save.loaded`: a round still in memory then is the last session's.
 - **The shared drawing** (`src/apps/casino_kit.lua`, `Ck`, made once and kept as `env.ck`): the stage and its
   lights, glass, felt, chips by value, playing cards (suits are shapes: the fonts have none) turning over, the
   stake's stepper, buttons, the gold focus ring, the result's banner, a pool of coins, and the sprites.
@@ -1008,7 +1016,10 @@ screenshots each. Settings changed by hand during it are the real ones.
   over the field with one alpha (premultiplied), a black coming up behind it that at 1 is the black the window
   stands on: one fade for everything in it, panes over panes and pictures alike, and no text made at in-between
   sizes (scaling the kit's transform would make a font per size). The canvas is let go as soon as it stands or
-  is gone. The field shows under it through the same `see` as a veil (`seeField`, `H.opaque`). Where no canvas
+  is gone. The field shows under it through the same `see` as a veil (`seeField`, `H.opaque`; on the Game Boy games
+  `H.opaque` turns the carrier of ours right under the layer see-through with it -- the trainer card's, a modern
+  menu's, OPTIONS', a scene's -- and back to what it was after, so each carrier's draw paints black only while
+  `self.isOpaque`). Where no canvas
   can be made (`Tm.canGrow()`, asked once: the headless tests) it opens and closes at once, so nothing there
   changed; optscreen_test stands one in. A mod's page opened on the scene host is as it was. Driver: scratchpad
   `grow_driver.lua` (the numbers made 2 s).
@@ -1212,7 +1223,8 @@ the voxel diorama mod in the engine's checkout either (another author's).
       the shore.
     - **Water:** a lake up in the hills just under the land round it (`ws`, the water's surface; the
       sea's 0); bridges and logs have a `deck` over the water.
-  - **Built in the background**: `Mdl.prepare(id)` / `Mdl.step(budget)` and `Rd.prepare(G,
+  - **Built in the background**: `Mdl.prepare(id)` / `Mdl.step(budget, id)` (only that region's job: two regions
+    may be building at once, the field's and the Map's) and `Rd.prepare(G,
     region, budget)` run coroutines that yield whenever the slice is used (`pace` / `rbreathe`); main.lua's
     `frame` (the shell's `render.hud`, every frame) looks once a second which region the player is in
     (`Mdl.regionHere`: FireRed / LeafGreen by the picture the map's section is on), starts that one 4 s
@@ -1224,15 +1236,22 @@ the voxel diorama mod in the engine's checkout either (another author's).
     runs the frame after. `Mdl.toScale()` false (headless, no maps): no bar, built there and then. The
     per-tile arrays are let go once the meshes exist (`world.release`). Emerald: about 0.8 s of work
     (model 0.44, meshes 0.39 on a desktop), no slice over ~30 ms; FireRed's Kanto about 6 s of slices;
-    a Sevii picture a fifth of a second all told.
+    a Sevii picture a fifth of a second all told. Each build keeps its own state across a yield: `breathe`
+    puts back its `pace` / `cur` / `logf`, and render.lua's job swaps in its region's own `rkeep` (`keepOf`).
+    A region whose build throws falls back to the Town Map's; both throwing, `Mdl.region` returns nil and
+    remembers it (`Mdl.failed(id)`, cleared by `forget`): never built again every frame (main.lua's `frame`
+    also asks under `pcall`). `world.release()` lets go the walkable areas, levels, grown land and the tiles'
+    art too (the Game Boy worlds' as well, maps and doors kept).
   - **Kept on disk** (`src/map3d/cache.lua` Mc, `mod.cache`, `map3d/<game>-<region>/`): `world.lua` (the
     index, written last, deleted first: a half-written folder is never read), `terrain.bin` (the coarse
     terrain, seven bytes a sample, pure Lua), `meshes.bin` (every mesh's vertices and vertex map end to
     end as the GPU takes them: `FORMAT_W` 40 bytes a vertex, `FORMAT` 32, uint32 maps from 0; packed with
     `love.data.pack` 128 vertices a call, lz4), `picture.bin` / `atlas.bin` / `index.bin` (raw RGBA, lz4).
-    Its stamp: `Mc.FORMAT`, WoobOS's version, the engine's (`src.core.Version`) and `Wd.fingerprint`
-    (every outdoor map's name, size, section, tileset, connections, warps and tiles hashed, ~20 ms,
-    yielding every four maps). The model reads the outline back (`readWorld`: maps, byId, doors, the box)
+    Its stamp: `Mc.FORMAT` (4: the outline keeps the `standIn` aliases -- Saffron's `_CONNECTION` -- so a region
+    read back finds Saffron as one built does), WoobOS's version, the engine's (`src.core.Version`) and
+    `Wd.fingerprint` (every outdoor map's name, size, section, tileset, connections, warps and tiles hashed, ~20 ms,
+    yielding every four maps; each layout read as `layoutNow` reads it -- the engine's while it holds it, else the
+    cart's blob decoded and let go -- never `def.midLayout`, which would keep every outdoor layout for the session). The model reads the outline back (`readWorld`: maps, byId, doors, the box)
     and makes the places as from a build; the render job, `region.cache.kept`, makes the meshes from the
     bytes (`setVertices` / `setVertexMap` on `DataView`s) and the images (`newImageData(w, h, "rgba8")`);
     unreadable: `Mc.forget`, built afresh next launch. A build that isn't kept gathers its meshes' bytes as
@@ -1475,7 +1494,12 @@ Red / Blue / Yellow have none: no waypoint row).
   reader's `links` (rides a script makes: Mt. Chimney's cable car; Gen 2's S.S. Aqua, gated: a link's `gate`
   bit makes its ways `EHL` / `EHS` only). Built in the background (main.lua `frame`, once the 3D
   map's region is ready, 3 ms a frame; 0.4-0.8 s in all), kept on disk as `mod.cache` `gps/<game>.txt`
-  (lines M / N / E, stamped by `fingerprint`: FORMAT, versions, the reader's own counts). Not edges on Gen
+  (lines M / N / E and a closing `END <maps> <nodes> <edges>`; stamped by `fingerprint`: FORMAT, versions, and on Gen
+  3 `g3c|maps:warps:conns:bytes|hash` over warps, connections, the HM objects, coordinate events' places and
+  scripts and every layout's bytes). A file cut short or damaged is dropped and built again; a build with a map
+  that couldn't be read isn't written; a build that fails is tried again after `RETRY` (60 s). Each map's tiles
+  are read once (`packRec` / `unpackRec` keep them packed for the ways pass). `Rt.spotAt` turns a hit on a
+  stand-in map (`*_CONNECTION`) into the real map. Not edges on Gen
   3: boats and ferries, Emerald's cracked floors (`setholewarp`), Dive.
 - **Gen 2's reader** (`src/gps/read2.lua`; the engine's `src.world.gen2.Permissions` / `FieldMoves` / `Map`
   and `src.core.CollPermissions`, all open to a Gen 2 mod): every map and tileset are already tables
@@ -1672,7 +1696,8 @@ Red / Blue / Yellow have none: no waypoint row).
 
   The team and the legend by version (Ruby: Magma, Groudon; Sapphire: Aqua, Kyogre; Emerald: both).
   `Sy.check` runs on `flag.changed` for a watched flag, on `map.entered` (variables send no event)
-  and on `save.loaded`; never per frame. A beat seen for the first time gets `Sy.now()` and the newest
+  and on `save.loaded` (only when the loaded save is the session in play: FireRed / LeafGreen's quest log fires it
+  while the last save's flags are still the session's); never per frame. A beat seen for the first time gets `Sy.now()` and the newest
   of a check a "story" notification (its headline from `Nw.storyHead`); the save's first check keeps
   what it already had at 0, quietly (`mod.save` "story" `{ init, seen }`). `Sy.crisis` is
   `FLAG_SYS_WEATHER_CTRL` (set at the Seafloor Cavern, cleared by Rayquaza / the Cave of Origin's
@@ -2015,8 +2040,10 @@ our own, in phases (the plan: the Summary, then the Party, then the Bag); the mo
   ours is open those wrappers answer for it: `isOpen` true, `handleInput` to the host through `Sh.feedHost`
   (the host takes input once a frame: the field's layer and the battle's call in one frame, the first only),
   `update` / `draw` nothing, `close` ours as B (a battle's end).
-- **The shell**: `ctx.menu` passed to the window; a modern menu's layer taken away by the game closes it as B
-  (`opts.cancel`), so the caller hears back; a full-screen app window without a toolbar sits above its hints.
+- **The shell**: `ctx.menu` passed to the window; a layer taken away by the game (a reset, a quick-load) closes any
+  `Sh.openFull` screen (`ctx.full`: the modern menus, the Pokémon Center, the shops, the trainer card) as B
+  (`opts.cancel`, then its own close: the Pokémon Center's held script let go), so the caller hears back; `Tm.close`
+  then runs a veil's waiting `after` as well as the shrink's; a full-screen app window without a toolbar sits above its hints.
 - **The window** (`src/apps/menus.lua`): the summary's state and input are `src/apps/summary_ctl.lua`'s (also
   the Boxes' now: `Ctl.open / show / input / tap / hints`, `S.picked` the answer), drawn by
   `src/apps/boxes_summary.lua` (`S.back` the top's word; `S.learn` a fifth row marked New, the question above,
@@ -2237,7 +2264,8 @@ One picture for everything drawn from art rather than shapes: `assets/ui_atlas.p
   alpha its shape; `type09_unknown.png` the "???";
 - `type_badge.png`: the blank pill a type's name is written on (`typeBadge`, made white, tinted per type);
 - the pockets' pictures `pocket_items / key / tm / berries / pyramid.png`, `ball.png` (the Poké Balls pocket's and the
-  turning watermark), `star_full / star_blank.png` (the trainer card), `star4.png` (every sparkle), `star3.png`
+  turning watermark, and the trainer card's ball on its front and sticker: `K.sprite("ball")`, the shapes only without
+  the atlas), `star_full / star_blank.png` (the trainer card), `star4.png` (every sparkle), `star3.png`
   (packed, not used yet), `male / female.png`, `chip_atk / chip_def.png` (the matchup chips: a dark disc with a
   sword / shield on a white pill).
 
@@ -2562,7 +2590,8 @@ What the game's nurse does besides talking, done with the game's own pieces:
   Emerald through the adapters' `nurseHeal`, Ruby / Sapphire synchronous); game stat 15 + 1 (as
   `incrementgamestat`); FireRed / LeafGreen's quest log (`special 361`); Ruby / Sapphire / Emerald's
   Pokérus words once (flag 273, `Pokemon.checkPartyPokerus(party, 0x3F)`); Emerald's Gold Card
-  (`FieldRse.countTrainerStars` 4: flag 345 set with the first visit's words, "the usual" after). Flags by
+  (`FieldRse.countTrainerStars` 4: flag 345 set with the first visit's words -- by `m.goldSaid()` from `Pc.take` once ours has opened, so a counter
+  that stays the game's still says them -- "the usual" after). Flags by
   number on `vm.store` (the cart's scripts' own numbers). Sounds: `SE_BALL`, `Audio.playFanfare(role
   "heal")`, done at `isFanfareFinished` (headless nothing counts it down: the test stubs it).
 - **Gen 1**: `Pokemon.heal` each one after `Music.stop()`; `save.lastHeal` (SetLastBlackoutMap: the map,

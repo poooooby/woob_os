@@ -98,6 +98,55 @@ return function(engine, deps)
 
   -- ------- the cart's pictures
   local art = { tried = false }
+  -- a picture's drawn pixels (x, y, w, h): the trainers' front pictures are 64 x 64 with room round the trainer, so
+  -- the card fills its frame with the trainer and not the picture's empty border (AUDIT_TODO S30). Read once per
+  -- picture through a canvas, outside a draw (the card is made before it shows); nil where no canvas can be made
+  local boundsOf = setmetatable({}, { __mode = "k" })
+  local function trimmed(img)
+    if not img then return nil end
+    local got = boundsOf[img]
+    if got ~= nil then return got or nil end
+    boundsOf[img] = false
+    local G = love and love.graphics
+    if not (G and G.newCanvas and G.getCanvas and img.getDimensions) then return nil end
+    local iw, ih = img:getDimensions()
+    local okC, c = pcall(G.newCanvas, iw, ih)
+    if not (okC and c and c.newImageData) then return nil end
+    local outer = G.getCanvas()
+    G.push("all")
+    G.setCanvas(c)
+    G.origin()
+    G.setScissor()
+    G.setShader()
+    G.clear(0, 0, 0, 0)
+    G.setColor(1, 1, 1, 1)
+    G.setBlendMode("alpha")
+    pcall(G.draw, img, 0, 0)
+    G.setCanvas(outer)
+    G.pop()
+    local okD, d = pcall(c.newImageData, c)
+    pcall(c.release, c)
+    if not (okD and d) then return nil end
+    local x0, y0, x1, y1 = iw, ih, -1, -1
+    for y = 0, ih - 1 do
+      for x = 0, iw - 1 do
+        local _, _, _, al = d:getPixel(x, y)
+        if al > 0.05 then
+          if x < x0 then x0 = x end
+          if x > x1 then x1 = x end
+          if y < y0 then y0 = y end
+          if y > y1 then y1 = y end
+        end
+      end
+    end
+    pcall(d.release, d)
+    if x1 < x0 then return nil end
+    got = { x0, y0, x1 - x0 + 1, y1 - y0 + 1, quad = G.newQuad(x0, y0, x1 - x0 + 1, y1 - y0 + 1, iw, ih) }
+    boundsOf[img] = got
+    return got
+  end
+  Tc._trimmed = trimmed
+
   local function findArt()
     if art.tried then return art end
     art.tried = true
@@ -226,17 +275,22 @@ return function(engine, deps)
     local G = love and love.graphics
     local K = deps.kit
     card.art = {}
+    local portraitImg = card.female and (a.female or a.male) or (a.male or a.female)
+    local portraitBox = trimmed(portraitImg)
     function card.art.portrait(cx, foot, w, h)
-      local img = card.female and (a.female or a.male) or (a.male or a.female)
+      local img = portraitImg
       if not (img and K and G) then return false end
+      local tb = portraitBox
       local iw, ih = img:getDimensions()
-      local sc = min(w / iw, h / ih)
-      -- (whole steps when it can: pixel art stays sharp)
-      local px = sc * K.sc
-      if px >= 1 then px = floor(px) end
+      if tb then iw, ih = tb[3], tb[4] end
+      local px = Tc.fill(min(w / iw, h / ih) * K.sc)
       local dw, dh = iw * px, ih * px
       G.setColor(1, 1, 1, K.getFade())
-      G.draw(img, K.X(cx) - dw / 2, K.Y(foot) - dh, 0, px, px)
+      if tb then
+        G.draw(img, tb.quad, K.X(cx) - dw / 2, K.Y(foot) - dh, 0, px, px)
+      else
+        G.draw(img, K.X(cx) - dw / 2, K.Y(foot) - dh, 0, px, px)
+      end
       return true
     end
     function card.art.badge(_, i, cx, cy, size, _, have)
@@ -253,6 +307,14 @@ return function(engine, deps)
   end
 
   -- ------- the takeover
+  -- a picture's scale in its frame: whole steps (pixel art sharp) only when that keeps it near its size -- a scale
+  -- of 1.9 floored to 1 drew the trainer at half its frame (S30)
+  function Tc.fill(px)
+    local f = floor(px)
+    if f >= 1 and f >= px * 0.85 then return f end
+    return px
+  end
+
   function Tc.wrap()
     local TC = engine("src.ui.game3.trainer_card")
     if not (TC and TC.show) then return false end

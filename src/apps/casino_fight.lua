@@ -133,15 +133,22 @@ return function(ctx, env)
     se(bad and "SE_FAILURE" or "SE_SELECT")
   end
 
-  -- ------- the stake: a step the wallet covers
+  -- ------- the stake: a step the wallet covers, and one a win on the pick pays more than (Fi.least: a ₽10 win at
+  -- ×1.05 would only hand the stake back)
   local function stakeNow()
     local money, top = Cs.money(session()), 0
     for i = 1, #Fi.STAKES do
       if Fi.STAKES[i] <= money then top = i end
     end
-    if top == 0 then return 0 end
+    local bout = st.mode == "card" and Fi.card()[st.bout]
+    local low = 1
+    if bout then
+      local _, i = Fi.least(bout, st.side)
+      low = i
+    end
+    if top < low then return 0 end
     if st.stake > top then st.stake = top end
-    if st.stake < 1 then st.stake = 1 end
+    if st.stake < low then st.stake = low end
     return Fi.STAKES[st.stake]
   end
   local function step(d)

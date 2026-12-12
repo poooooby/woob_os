@@ -735,7 +735,9 @@ return function(mod)
     local probe = setmetatable({ map = mapId, mapName = "", regionMapSectionId = false, mapSec = false },
       { __index = s })
     local ok, n = pcall(SaveMenu and SaveMenu.locationName or error, probe)
-    if ok and type(n) == "string" and n ~= "" and n ~= "PALLET TOWN" then return titled(n) end
+    -- (PALLET TOWN is also what a map with no section reads as: believed only for Pallet's own maps)
+    if ok and type(n) == "string" and n ~= ""
+       and (n ~= "PALLET TOWN" or tostring(mapId):upper():find("PALLET", 1, true)) then return titled(n) end
     return titled((tostring(mapId or "?"):gsub("^%u%u_", ""):gsub("_", " ")))
   end
   -- the Mart's clerk: the game's own overworld sprite (FireRed / LeafGreen's clerk, Ruby / Sapphire /
@@ -1625,9 +1627,15 @@ return function(mod)
     if now < mapPrep.at then return end
     local rid = mapPrep.want
     m3.model.prepare(rid)
-    if m3.model.step(0.004) then return end
-    local region = m3.model.region(rid)
-    if region and region.world and m3.render.prepare(love.graphics, region, 0.004) then return end
+    if m3.model.step(0.004, rid) then return end
+    -- (a build that throws never leaves `want` set: it would be tried again every frame)
+    local okR, region = pcall(m3.model.region, rid)
+    if not okR then warn("the map's region failed: %s", tostring(region)) region = nil end
+    if region and region.world then
+      local okP, more = pcall(m3.render.prepare, love.graphics, region, 0.004)
+      if okP and more then return end
+      if not okP then warn("the map's meshes failed: %s", tostring(more)) end
+    end
     mapPrep.built[rid], mapPrep.want = true, nil
   end
   -- the PokéNav's Match Call / Trainer's Eyes and Condition: our apps instead (Settings: pokenavApps)
@@ -1983,9 +1991,20 @@ return function(mod)
   mod.events:on("checkpoint.restored", reloadSaved)
   -- (a new map or a loaded save: the next PC boots again)
   mod.events:on("map.entered", function() Sh.forget() end)
-  -- (the Kanto Gear panel closed while the save it was open on is still the session: the engine swaps the session in
-  -- before save.loaded, and a table's held win settled on close would be paid into the save just loaded)
+  -- (the Kanto Gear panel closed before the save changes: by save.loaded the engine has swapped the new session in, and
+  -- a table's held win settled on close would be paid into the save just loaded. On Gen 3 the field is already torn
+  -- down at save.loading -- no session -- and its windows settle into the session they were opened with, the one being
+  -- left)
   mod.events:on("save.loading", function() Sh.closeGear() end)
+  -- (a casino round open while the game saves -- on the Kanto Gear's screen, where the game runs on: a round already
+  -- decided paid into the save being written now, a hand in play kept as a stake in it; src/casino.lua settleAll)
+  mod.events:on("save.writing", function(ev)
+    local Cs = env.casino
+    if Cs and Cs.settleAll then
+      local ok, err = pcall(Cs.settleAll, session(), ev and ev.save)
+      if not ok then warn("the casino at a save: %s", tostring(err)) end
+    end
+  end)
   mod.events:on("save.loaded", function(ev)
     Sh.forget()
     Sh.closeGear()
@@ -1994,7 +2013,11 @@ return function(mod)
     if env.auction then pcall(env.auction.settle, ev and ev.save or session()) end
     if env.gts then pcall(env.gts.settle, ev and ev.save or session()) end
     if env.errands then pcall(env.errands.settle, ev and ev.save or session()) end
-    if env.story then pcall(env.story.check, ev and ev.save or session()) end
+    -- (the story reads the game's flags, which are the session's: FireRed / LeafGreen's quest log plays before the
+    -- loaded save's field starts, its flags not in yet -- the last save's or none; map.entered checks once they are,
+    -- AUDIT_TODO S4)
+    local loaded = ev and ev.save or session()
+    if env.story and loaded ~= nil and session() == loaded then pcall(env.story.check, loaded) end
   end)
 
   -- other mods add apps (DEVELOPMENT.md "Adding an app"): exports.apps.register{ id, label, glyph,

@@ -1010,10 +1010,14 @@ return function(mod, loadSibling, optionsRow, fontData)
     if now < mapPrep.at then return end
     local rid = mapPrep.want
     m3.model.prepare(rid)
-    if m3.model.step(0.004) then return end
-    local region = m3.model.region(rid)
-    if region and region.world and love and love.graphics and m3.render.prepare(love.graphics, region, 0.004) then
-      return
+    if m3.model.step(0.004, rid) then return end
+    -- (a build that throws never leaves `want` set: it would be tried again every frame)
+    local okR, region = pcall(m3.model.region, rid)
+    if not okR then warn("the map's region failed: %s", tostring(region)) region = nil end
+    if region and region.world and love and love.graphics then
+      local okP, more = pcall(m3.render.prepare, love.graphics, region, 0.004)
+      if okP and more then return end
+      if not okP then warn("the map's meshes failed: %s", tostring(more)) end
     end
     mapPrep.built[rid], mapPrep.want = true, nil
   end
@@ -1260,6 +1264,15 @@ return function(mod, loadSibling, optionsRow, fontData)
     end)
     mod.events:on("pokemon.caught", roomAhead)
   end
+  -- (a casino round open while the game saves -- on the Kanto Gear's screen, where the game runs on: a round already
+  -- decided paid into the save being written now, a hand in play kept as a stake in it; src/casino.lua settleAll)
+  mod.events:on("save.writing", function(ev)
+    local Cs = env.casino
+    if Cs and Cs.settleAll then
+      local ok, err = pcall(Cs.settleAll, session(), ev and ev.save)
+      if not ok then warn("the casino at a save: %s", tostring(err)) end
+    end
+  end)
   mod.events:on("save.loaded", function(ev)
     Sh.forget()
     if env.marks then pcall(env.marks.load) end

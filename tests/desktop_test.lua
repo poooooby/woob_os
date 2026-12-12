@@ -676,6 +676,14 @@ T.check(MW and MW.title == "Mail", "Mail over a session")
 T.eq(#MW.state.inbox, 1, "its inbox")
 press("a")
 T.eq(MW.state.focus, "reader", "A opens the mail")
+-- (opened beside the list, then turned upright: the open mail is the one shown, as A acts on it -- AUDIT_TODO S5)
+T.check(not MW.state.reading, "(landscape: the mail beside the list)")
+VP.width, VP.height = 320, 480
+draw(2)
+T.check(MW.state.reading, "turned upright: the open mail is shown, not the list")
+VP.width, VP.height = 480, 320
+draw(2)
+T.check(not MW.state.reading and MW.state.focus == "reader", "turned back: beside the list again, still open")
 draw(10)
 press("a")
 T.eq(MW.state.sheet, "bag", "Move to Bag asks first")
@@ -1228,6 +1236,33 @@ T.check(rs.hotKey ~= nil, "a Hot Auction picked")
 press("select")
 T.check(rs.key == rs.hotKey and rs.rows[rs.cursor].key == rs.hotKey, "SELECT: to the Hot Auction")
 draw(2)
+-- (the types in WoobOS's words in the language chosen, not the cart's "ELECTR / FLYING", and their colour by the
+-- type's number -- AUDIT_TODO S12; an older words string still drawn and coloured)
+do
+  local Ti, Kt = X._test.i18n, X._test.kit
+  local c0 = Ti.code()
+  local okW, okC, n, dual = true, true, 0, false
+  for _, L in ipairs(rs.rows) do
+    if L.t1 then
+      n = n + 1
+      Ti.set("en")
+      local want = Ti("type." .. L.t1) .. (L.t2 and (" / " .. Ti("type." .. L.t2)) or "")
+      local en = RW.typeLine(L)
+      Ti.set("fr")
+      local wantFr = Ti("type." .. L.t1) .. (L.t2 and (" / " .. Ti("type." .. L.t2)) or "")
+      local fr = RW.typeLine(L)
+      okW = okW and en == want and fr == wantFr
+      okC = okC and RW.typeColour(L) == Kt.TYPE[L.t1]
+      dual = dual or L.t2 ~= nil
+    end
+  end
+  Ti.set(c0)
+  T.check(n == #rs.rows and dual, "every auction's types by number (" .. n .. ", a dual type: " .. tostring(dual) .. ")")
+  T.check(okW, "the types' line in WoobOS's words, following the language")
+  T.check(okC, "the light by the first type's number")
+  T.check(RW.typeLine({ types = "FIRE / FLYING" }) == "FIRE / FLYING" and RW.typeColour({ types = "FIRE / FLYING" }) ~= nil,
+    "an older line of words: drawn and coloured as before")
+end
 -- a drag or the wheel moves the list and it stays there (it was pulled back to the chosen row each frame)
 do
   local RWin = D.window()
@@ -3296,6 +3331,24 @@ T.eq(Set.get("wallpaperFit"), "fill", "SELECT again: Fill")
 X._test.env.setWallpaper("ribbon")
 press("select")
 T.eq(Set.get("wallpaperFit"), "fill", "a drawn wallpaper: SELECT does nothing")
+-- (the wallpaper open beside the list, then turned upright: the open setting is the one shown, as A acts on it --
+-- AUDIT_TODO S5)
+T.check(SW.state.focus == "detail" and not SW.state.reading, "(landscape: the wallpapers beside the list)")
+VP.width, VP.height = 320, 480
+draw(2)
+T.check(SW.state.reading, "turned upright: the open setting is shown, not the list")
+VP.width, VP.height = 480, 320
+draw(2)
+-- (the minutes' words follow the language -- AUDIT_TODO S24)
+do
+  local c0 = I18n.code()
+  I18n.set("en")
+  local en5 = SW._choiceWords({}, 5)
+  I18n.set("de")
+  local de5 = SW._choiceWords({}, 5)
+  I18n.set(c0)
+  T.check(en5 == "5 min" and de5 == "5 Min.", "the minutes' words in the language chosen (" .. en5 .. ", " .. de5 .. ")")
+end
 for _, shape in ipairs({ { 480, 320 }, { 320, 480 } }) do
   VP.width, VP.height = shape[1], shape[2]
   draw(2)
@@ -3790,6 +3843,37 @@ if rse then (function()
   local back = D.window()
   T.check(back ~= nil and back.state.cat == Core.CAT.DOLL + 1 and back.state.pick == 2, "on the same decoration")
   Fade.begin = begin0
+  -- (upright, the grid scrolled half a row up under the category chips: a cell's taps kept to the grid -- one
+  -- there took the chips' taps -- AUDIT_TODO S17)
+  if back then
+    local bs = back.state
+    local n = 0
+    for d = 1, Core.NUM_DECORATIONS do
+      if Inv.categoryOf(d) == Core.CAT.DOLL and not Inv.has(d, sess) and Inv.add(d, sess) then n = n + 1 end
+    end
+    bs.list = Dc.list(sess)
+    VP.width, VP.height = 320, 480
+    draw(3)
+    back.scroll(-((bs.cell or 24) + 2) * 0.5)
+    draw(1)
+    local Kt = X._test.kit
+    local over, cells = 0, 0
+    for _, a in ipairs(Kt.hits) do
+      if a.kind == "win" and type(a.arg) == "number" and a.arg > 2000 and a.arg < 3000 then
+        cells = cells + 1
+        for _, b in ipairs(Kt.hits) do
+          if b.kind == "win" and type(b.arg) == "number" and b.arg > 1000 and b.arg < 2000
+             and a[1] < b[1] + b[3] and b[1] < a[1] + a[3] and a[2] < b[2] + b[4] and b[2] < a[2] + a[4] then
+            over = over + 1
+          end
+        end
+      end
+    end
+    T.check(n > 0 and bs.top > 0 and cells > 0, "(upright, many dolls, the grid scrolled: " .. n .. ", " .. tostring(bs.top) .. ")")
+    T.eq(over, 0, "a cell scrolled under the chips: its taps stay in the grid")
+    VP.width, VP.height = 480, 320
+    draw(2)
+  end
   press("b")
   draw(60)
   T.check(D.window() == nil, "B closes it")
@@ -3992,6 +4076,31 @@ do
   T.check(bonus == rse, rse and "a Premier Ball with them (Ruby / Sapphire / Emerald)" or "no Premier Ball (FireRed / LeafGreen, as the game)")
   for _ = 1, 30 do clock = clock + 1 / 60; Tm.draw(G, VP) end
   T.check(not Tm.state().winFailed, "the shop draws")
+  -- (a row with none left -- a bargain stall's one of each bought: no stepper, the clerk says so, nothing bought;
+  -- drawn dimmed with its tag -- AUDIT_TODO S16)
+  do
+    local ss = SW.state
+    local gone = ss.rows[2]
+    gone.soldOut = true
+    local money0, have0 = s.money, Bag.get(s.bag, gone.id) or 0
+    SW.tap(2)
+    SW.tap(2)
+    T.check(ss.cursor == 2 and ss.focus == "list" and ss.say and ss.say.key == "mart.say.sold",
+      "sold out: A on it opens no stepper, the clerk says it's gone (" .. tostring(ss.focus) .. ")")
+    SW.tap(2011)
+    SW.tap(2015)
+    T.eq(ss.focus, "list", "  nor do its - / + or the number")
+    SW.tap(2012)
+    T.check(s.money == money0 and (Bag.get(s.bag, gone.id) or 0) == have0, "  and Buy buys nothing")
+    local sold, Kt = 0, X._test.kit
+    local bold0 = Kt.bold
+    Kt.bold = function(w, ...) if w == X._test.i18n("mart.sold") then sold = sold + 1 end return bold0(w, ...) end
+    for _ = 1, 3 do clock = clock + 1 / 60; Tm.draw(G, VP) end
+    Kt.bold = bold0
+    T.check(not Tm.state().winFailed and sold >= 2, "  drawn tagged, in its row and on the stand (" .. sold .. ")")
+    gone.soldOut = nil
+    SW.tap(1)
+  end
   Tm.state().ctx.done()
   T.check(Tm.isOpen() and Tm.veiling() and closedN == 0, "closing: back through black first, the game waiting")
   unveil()
@@ -4312,6 +4421,132 @@ do
   T.check(not D.isOpen() and #results == told + 1 and last() == 127, "the black off the field: logged off, the game told")
   D.FADE.IN = 0
 end
+
+-- ------- Errands: a Pokémon with nowhere to go stays out with the ones after it (AUDIT_TODO S21); a call back asked
+-- for one team isn't asked for the one that slides into its place (S7); the picker follows the board's turn (S27)
+;(function()
+  local Er, Bx = X._test.errands, X._test.bx
+  local PkE = require("src.core.game3.pokemon")
+  local function spOf(nat) return PkE.speciesFromNational(nat) end
+  T.check(Er ~= nil and Bx ~= nil, "(Errands' model)")
+  if not (Er and Bx) then return end
+  local store0, now0 = Er.store, Er.now
+  local eSave = { data = {} }
+  function eSave.get(self, k) return self.data[k] end
+  function eSave.set(self, k, v) self.data[k] = v end
+  local enow = 1800000000
+  Er.store, Er.now = eSave, function() return enow end
+  local es = newSession()
+  es.meta = { playthroughId = "errands-run" }
+  es.money = 1000
+  local Rt = require("src.core.game3.runtime")
+  local gs0 = Rt.getSession
+  Rt.getSession = function() return es end
+  for _, n in ipairs({ 16, 19, 25, 41, 74, 92 }) do Party.giveMon(es, spOf(n), 10) end
+  local function boxed()
+    local n = 0
+    for b = 1, Bx.BOXES do for i = 1, Bx.SLOTS do if Bx.get(es, Bx.addr("box", i, b)) then n = n + 1 end end end
+    return n
+  end
+  -- (S21: two out, back; the party with one space; the PC refusing the second)
+  local post = Er.board(es)[1]
+  local a5, a6 = es.party[5], es.party[6]
+  local ok, e = Er.send(es, post.key, { Bx.addr("party", 5), Bx.addr("party", 6) })
+  T.check(ok and #es.party == 4, "(two out on an errand)")
+  Party.giveMon(es, spOf(1), 5)
+  e.back = true
+  local money0 = es.money
+  local send0 = Storage.sendMonToPC
+  Storage.sendMonToPC = function() return false end
+  local okC, why = Er.collect(es, 1)
+  Storage.sendMonToPC = send0
+  local out = Er.out()[1]
+  T.check(not okC and why == "no_room", "nowhere for the second: not collected (" .. tostring(why) .. ")")
+  T.check(#es.party == 6 and (es.party[6] == a5 or es.party[6] == a6) and out and #out.team == 1
+    and (out.team[1] == a5 or out.team[1] == a6) and out.team[1] ~= es.party[6],
+    "  the first home, the second still out with the errand -- not lost")
+  T.check(es.money == money0 and out.reward.exp[1] == 0, "  nothing paid yet, its EXP not given twice")
+  local okC2 = Er.collect(es, 1)
+  T.check(okC2 and #Er.out() == 0 and boxed() == 1 and es.money > money0, "room again: home to a box, the reward paid once")
+  -- (S7: three out, the first back; a call back asked for the second, the first collected: the team that slid into
+  -- the second's place isn't called back on the next tap)
+  enow = enow + 6 * 3600
+  for k, p in ipairs(Er.board(es)) do
+    local okS = Er.send(es, p.key, { Bx.addr("party", 7 - k) })
+    T.check(okS, "(team " .. k .. " out)")
+  end
+  T.eq(#Er.out(), 3, "(three teams out)")
+  Er.out()[1].back = true
+  local W = Apps.byId("errands").window({ session = es, mode = "pc", app = "errands", rows = {} }, X._test.env)
+  local third = Er.out()[3]
+  W.tap(5100 + 2)
+  T.check(W.state.recallKey == Er.out()[2].key, "Call Back on the second: asked, armed for that team")
+  W.tap(5000 + 1)
+  T.check(#Er.out() == 2 and Er.out()[2] == third, "(the first collected: the third in the second's place)")
+  W.tap(5100 + 2)
+  T.check(#Er.out() == 2 and Er.out()[2] == third, "  one tap on it: asked first, not called back at once")
+  -- (S27: the picker open as the board turns: its stars and grade for the job now shown, worked out once)
+  enow = enow + 6 * 3600
+  W.state.tab, W.state.job = "jobs", 1
+  W.tap(2003)
+  T.check(W.state.picking and W.state.pickKey == Er.board(es)[1].key, "the picker, for the job shown")
+  local cand0, built = Er.candidates, 0
+  Er.candidates = function(...) built = built + 1 return cand0(...) end
+  W.input(input({}, {}), {})
+  T.eq(built, 0, "  nothing made again while the board stands")
+  enow = enow + 6 * 3600
+  W.input(input({}, {}), {})
+  W.input(input({}, {}), {})
+  Er.candidates = cand0
+  local job = Er.job(Er.board(es)[1].job)
+  local fits = true
+  for _, r in ipairs(W.state.rows) do fits = fits and r.fit == Er.fit(job, r.mon) end
+  T.check(built == 1 and W.state.pickKey == Er.board(es)[1].key and fits,
+    "  the board turned: the rows' stars for the new job, made again once (" .. built .. ")")
+  Er.store, Er.now, Rt.getSession = store0, now0, gs0
+end)()
+
+-- ------- the Game Boy Mart (src/gb/mart.lua over src/gb/port.lua, stood up here): Gold / Silver / Crystal pay half
+-- the whole sale, Red / Blue / Yellow half each one; a sale the Bank took part of counted whole (AUDIT_TODO S26)
+;(function()
+  local makeMart, makePort = dofile(MOD .. "src/gb/mart.lua"), dofile(MOD .. "src/gb/port.lua")
+  local items = { ODD = { price = 101 }, NUGGET = { price = 10000 } }
+  local Bag1 = { remove = function(s1, id, qty) s1.inventory[id] = s1.inventory[id] - qty end }
+  local banked = 0
+  local Bk = { overflow = function(_, n) banked = banked + n return n end }
+  local function stood(gen)
+    local Gd = { gen = gen }
+    function Gd.item(id) return items[id] end
+    function Gd.isHm() return false end
+    function Gd.itemName(id) return id end
+    function Gd.itemDesc() return "" end
+    function Gd.data() return {} end
+    function Gd.money(s1) return s1.money end
+    function Gd.setMoney(s1, n) s1.money = n end
+    function Gd.addMoney(s1, n)
+      local took = math.min(n, 999999 - s1.money)
+      s1.money = s1.money + took
+      return took
+    end
+    local H = { gen = gen, engine = function(name) if name == "src.inventory.Bag" then return Bag1 end end }
+    local Pt = makePort(H, Gd, { bank = function() return Bk end })
+    return makeMart(H, Gd, { pay = Pt.pay })
+  end
+  local M2, M1 = stood(2), stood(1)
+  local g = { money = 0, inventory = { ODD = 3, NUGGET = 1 } }
+  local okS, got = M2.sell(g, "ODD", 3)
+  T.check(okS and got == 151 and g.money == 151, "three at ₽101 sold on Gold / Silver / Crystal: ₽151, as the game ("
+    .. tostring(got) .. ")")
+  local r = { money = 0, inventory = { ODD = 3 } }
+  local okR, gotR = M1.sell(r, "ODD", 3)
+  T.check(okR and gotR == 150 and r.money == 150, "  on Red / Blue / Yellow: ₽150, half of each (" .. tostring(gotR) .. ")")
+  T.check(M2.sellTotal ~= nil and M2.sellTotal("ODD", 3) == 151 and M1.sellTotal("ODD", 3) == 150,
+    "  the window's total the same sums")
+  g.money = 999999 - 100
+  local okN, gotN = M2.sell(g, "NUGGET", 1)
+  T.check(okN and g.money == 999999 and banked == 4900 and gotN == 5000,
+    "a full wallet: ₽100 to it, ₽4,900 to the Bank, the sale counted whole (" .. tostring(gotN) .. ")")
+end)()
 
 run.release()
 T.finish("woob_os desktop (" .. GAME .. ")")

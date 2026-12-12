@@ -5,8 +5,8 @@
 -- bonus ball. Gold / Silver / Crystal's sixteen Badges count to eight here (the shelves stop growing there).
 --
 --   Mt = mart(host, Gd, deps)   deps.save (mod.save: "mart", the Badges the clerk last saw) ;
---       pay(s, n) -> what went into the wallet (the rest to the Bank)
---   (the interface: src/mart.lua's header)
+--       pay(s, n) -> what the player got (the wallet's, and the rest the Bank took)
+--   (the interface: src/mart.lua's header) ; Mt.sellTotal(id, qty) -> what qty of it sell for (the game's sum)
 
 local floor, max, min = math.floor, math.max, math.min
 local MAX_QTY = 99
@@ -50,6 +50,18 @@ return function(H, Gd, deps)
     local it = Gd.item(id)
     local p = floor((tonumber(it and it.price) or 0) / 2)
     return p > 0 and p or nil
+  end
+  -- what qty of one sell for, as each game's own Mart pays: Gold / Silver / Crystal halve the whole (two of an
+  -- odd-priced item fetch a pokédollar more than twice the half), Red / Blue / Yellow each one -> n | nil
+  function Mt.sellTotal(id, qty)
+    local unit = Mt.sellPrice(id)
+    if not unit then return nil end
+    qty = max(1, floor(tonumber(qty) or 1))
+    if Gd.gen == 2 then
+      local it = Gd.item(id)
+      return floor(floor(tonumber(it and it.price) or 0) * qty / 2)
+    end
+    return unit * qty
   end
 
   local tabs
@@ -101,7 +113,8 @@ return function(H, Gd, deps)
     if not price then return false, "cant_sell" end
     if Mt.inBag(s, id) < qty then return false, "gone" end
     B.remove(s, id, qty, Gd.data())
-    local earned = price * qty
+    local earned = Mt.sellTotal(id, qty) or price * qty
+    -- (the sale's whole, the Bank's part of it too -- the till shows it as Gen 3's does)
     if deps.pay then earned = deps.pay(s, earned) else earned = Gd.addMoney(s, earned) end
     return true, earned
   end

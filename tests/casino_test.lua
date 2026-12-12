@@ -263,6 +263,32 @@ if not ONLY then
   end
   T.check(files >= 60, "a sheet for every sprite (" .. files .. ")")
 
+  -- the game saving with a round open (Cs.settleAll, on save.writing): Rocket Slots' reels here; each table's in
+  -- its part
+  do
+    s.money = 100000
+    local won
+    for _ = 1, 400 do
+      local ok, r = Sl.spin(s, 1, 20)
+      if ok and r.pays > 0 then won = r break end
+      Sl.collect(s)
+    end
+    T.check(won ~= nil, "(a winning spin)")
+    if won then
+      local m, tk = s.money, Sl.tickets()
+      local written = { money = m }
+      local banked = Cs.settleAll(s, written)
+      T.check(banked == won.pays and s.money == m + won.pays and written.money == s.money and Sl.tickets() == tk + won.tickets,
+        "the game saving with the reels turning: Rocket Slots' win paid now, the save's wallet with it")
+      local pays, tickets = Sl.collect(s)
+      T.check(pays == won.pays and tickets == won.tickets and s.money == m + won.pays and Sl.tickets() == tk + won.tickets,
+        "the reels stop: the same win told, nothing paid twice")
+    end
+    T.check(Cs.settleAll(s, { money = 1 }) == 0 and Cs.settleAll(nil) == 0, "nothing open: nothing settled")
+    if store.data.slots then store.data.slots.free = nil end
+    s.money = 50000
+  end
+
   -- ------- the lobby
   local W = H.open()
   T.check(W.title == "Casino" and W.state.sub == nil, "the Casino opens at its lobby")

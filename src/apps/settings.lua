@@ -837,7 +837,14 @@ return function(ctx, env)
     drawNote(note, x + 2, ny, 4, w - 4)
   end
 
-  local minutesText = K.textCache(function(m) return T.f("settings.minutes", m) end)
+  -- (kept per language: made again when the language changes)
+  local function makeMinutes(m) return T.f("settings.minutes", m) end
+  local minutesCache, minutesLang
+  local function minutesText(m)
+    local code = T.code and T.code() or ""
+    if code ~= minutesLang then minutesCache, minutesLang = K.textCache(makeMinutes), code end
+    return minutesCache(m)
+  end
   -- an on / off switch: the kit's (K.switch), its knob eased here; t keeps where its knob is
   local function switch(x, y, on, t, dt)
     local target = on and 1 or 0
@@ -984,6 +991,9 @@ return function(ctx, env)
 
   function W.draw(body, clock, portrait)
     st.portrait = portrait
+    -- (upright, the open setting is what's shown, so what A acts on: kept in step with the focus, a turn
+    -- from landscape included)
+    st.reading = portrait and st.focus == "detail"
     G = K.graphics()
     bodyNow = body
     local x, y, w, h = body[1], body[2], body[3], body[4]

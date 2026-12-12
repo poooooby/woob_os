@@ -6,10 +6,10 @@
 --
 --   Pt = port(host, Gd, deps)   deps: bank() -> the Bank (what doesn't fit the wallet), notify
 --   Pt.gen ; Pt.MAX_DEX (151 | 251) ; Pt.item(id) -> the game's item id for a Gen 3 number (or the id)
---   Pt.money(s) / Pt.setMoney(s, n) / Pt.pay(s, n) -> what the wallet took (the rest to the Bank)
+--   Pt.money(s) / Pt.setMoney(s, n) / Pt.pay(s, n) -> what the player got (the wallet's, and the rest the Bank took)
 --   Pt.canGive(s, id, n) / Pt.giveItem(s, id, n) -> true | false ; Pt.itemName(id) ; Pt.itemDesc(id)
 --   Pt.species(dex) -> id | nil ; Pt.dex(sp) ; Pt.name(sp) ; Pt.types(sp) -> { Gen 3 type numbers }
---   Pt.typesText(sp) ; Pt.evolutions(sp) -> { { into, level } } ; Pt.shinyOk (Gen 2 only)
+--   Pt.evolutions(sp) -> { { into, level } } ; Pt.shinyOk (Gen 2 only)
 --   Pt.make(sp, level, opts) -> mon   opts: ivs (Gen 3's six 0..31: made into DVs), shiny, ot, otId, traded
 --   Pt.give(s, mon) -> "party" | "pc" | nil (no room)  (the Pokédex marks it seen and caught)
 --   Pt.addExp(s, mon, n) -> levels gained ; Pt.hasMail(mon) ; Pt.isEgg(mon) ; Pt.usable(mon)
@@ -70,7 +70,11 @@ return function(H, Gd, deps)
     local took = Gd.addMoney(s, n)
     local rest = n - took
     local Bk = deps.bank and deps.bank()
-    if rest > 0 and Bk and Bk.overflow then pcall(Bk.overflow, s, rest) end
+    if rest > 0 and Bk and Bk.overflow then
+      -- (what the Bank took counts too: the player has it -- as Gen 3's Prize.apply answers, main.lua)
+      local ok, banked = pcall(Bk.overflow, s, rest)
+      if ok and tonumber(banked) then took = took + banked end
+    end
     return took
   end
 
@@ -114,12 +118,6 @@ return function(H, Gd, deps)
     local out = {}
     for i, t in ipairs(Gd.typesOf(sp)) do out[i] = t.id end
     return out
-  end
-  function Pt.typesText(sp)
-    local t = Gd.typesOf(sp)
-    if #t == 0 then return "" end
-    if t[2] then return t[1].name .. " / " .. t[2].name end
-    return t[1].name
   end
   -- (what it becomes by level: { into, level })
   function Pt.evolutions(sp)

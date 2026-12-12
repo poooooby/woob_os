@@ -391,6 +391,10 @@ return function(engine, deps)
 
   -- ------- the preview (made once per Pokémon, kept until it changes)
 
+  -- (a kept page's Pokémon, held weakly: these caches are weak by the Pokémon, and a value pointing back at its own key
+  -- is never let go -- LuaJIT has no ephemerons -- so every Pokémon ever shown stayed, pictures and all; AUDIT_TODO S6)
+  local monOf = setmetatable({}, { __mode = "kv" })
+  local WEAKMON = { __index = function(t, k) if k == "mon" then return monOf[t] end end }
   local infos = setmetatable({}, { __mode = "k" })
   local shinies = setmetatable({}, { __mode = "k" })
   function Bx.forget(mon) if mon then infos[mon], shinies[mon] = nil, nil end end
@@ -410,7 +414,7 @@ return function(engine, deps)
     local got = infos[mon]
     if got then return got end
     local P = Pokemon()
-    got = { mon = mon, moves = {}, types = {} }
+    got = { moves = {}, types = {} }
     local egg = isEgg(mon)
     got.egg = egg
     got.name = tostring(call(P and P.displayMonName, mon) or mon.nickname or mon.name or "?")
@@ -609,11 +613,13 @@ return function(engine, deps)
     local Types = engine("src.core.game3.battle.types")
     local info = Bx.info(mon, T)
     local sp = info.species
-    got = { mon = mon, egg = info.egg, sp = sp, name = info.name, level = info.level, levelText = info.levelText,
+    got = { egg = info.egg, sp = sp, name = info.name, level = info.level, levelText = info.levelText,
             gender = info.gender, shiny = info.shiny, types = info.types, info = {}, rows = {}, radar = {},
             moves = {}, ivMax = 31, evMax = 252, evTotalMax = tonumber(P and P.MAX_TOTAL_EVS) or 510,
             hp = info.hp, maxHp = info.maxHp, itemId = info.item, itemName = info.itemName,
             markings = tonumber(mon.markings) or 0 }
+    monOf[got] = mon
+    setmetatable(got, WEAKMON)
     local spName = call(P and P.name, sp)
     got.speciesName = titled(spName or info.name)
     -- (not nicknamed: the species' name, as the Pokédex writes it)

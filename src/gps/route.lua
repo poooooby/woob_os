@@ -578,15 +578,30 @@ return function(engine, deps)
     return out
   end
 
+  -- (a map that stands in for another along the connections -- FireRed / LeafGreen's Saffron City's
+  -- _CONNECTION map, the city's middle -- is the real map there: its id, the tile in it, as the world places it
+  -- (byId[real].standIn); and the real map's own tiles past the stand-in too)
+  local function realOf(W, m)
+    local real = m.id:match("^(.+)_CONNECTION$")
+    local r = real and W.byId and W.byId[real]
+    if r and r.standIn and r.w and r.h then return r end
+    return nil
+  end
   function Rt.spotAt(region, wx, wz)
     local W = region and region.world
     if not W then return nil end
     local MT = region.unit or 16
     local tx, ty = floor(wx * MT), floor(wz * MT)
     for _, m in ipairs(W.maps or {}) do
-      if tx >= m.x and ty >= m.y and tx < m.x + m.w and ty < m.y + m.h and not m.id:find("_CONNECTION$") then
-        return m.id, tx - m.x, ty - m.y
+      if tx >= m.x and ty >= m.y and tx < m.x + m.w and ty < m.y + m.h then
+        if not m.id:find("_CONNECTION$") then return m.id, tx - m.x, ty - m.y end
+        local r = realOf(W, m)
+        if r then return r.id, tx - r.x, ty - r.y end
       end
+    end
+    for _, m in ipairs(W.maps or {}) do
+      local r = m.id:find("_CONNECTION$") and realOf(W, m)
+      if r and tx >= r.x and ty >= r.y and tx < r.x + r.w and ty < r.y + r.h then return r.id, tx - r.x, ty - r.y end
     end
     return nil
   end

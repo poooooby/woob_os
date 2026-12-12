@@ -29,8 +29,8 @@
 
 local floor, max, min = math.floor, math.max, math.min
 
-local FORMAT = 3                 -- what's in the files; bumped when it changes (2: the lights at night;
-                                 -- 3: the rocket's spotlights)
+local FORMAT = 4                 -- what's in the files; bumped when it changes (2: the lights at night;
+                                 -- 3: the rocket's spotlights; 4: the outline's stand-ins' real maps)
 local WORDS_W = "ffffffBBBBfff"  -- render.lua's FORMAT_W: position, normal, colour (bytes), flag, uv
 local WORDS_V = "ffffffBBBBf"    -- its FORMAT: position, normal, colour (bytes), flag
 local BATCH = 128                -- vertices a pack call (well under the C stack's limit on values)
@@ -86,19 +86,35 @@ return function(deps)
 
   -- ------- the world's outline: what's needed of it once its meshes are made
 
+  -- (and the maps a stand-in stands for -- FireRed / LeafGreen's Saffron City under its _CONNECTION map --,
+  -- found by their own id, as the build has them: the player there, a waypoint set there)
   local function outline(world)
-    local maps, doors = {}, {}
+    local maps, doors, aliases = {}, {}, {}
     for i, m in ipairs(world.maps or {}) do
       maps[i] = { id = m.id, x = m.x, y = m.y, w = m.w, h = m.h, sec = m.sec, how = m.how }
     end
     for i, d in ipairs(world.doors or {}) do
       doors[i] = { x = d.x, y = d.y, sec = d.sec, map = d.map, kind = d.kind, dest = d.dest }
     end
-    return { x0 = world.x0, y0 = world.y0, cols = world.cols, rows = world.rows, maps = maps, doors = doors }
+    for id, m in pairs(world.byId or {}) do
+      if type(id) == "string" and type(m) == "table" and type(m.standIn) == "table" and m.standIn.id then
+        aliases[#aliases + 1] = { id = id, x = m.x, y = m.y, w = m.w, h = m.h, sec = m.sec, how = m.how,
+                                  standIn = m.standIn.id }
+      end
+    end
+    table.sort(aliases, function(a, b) return a.id < b.id end)
+    return { x0 = world.x0, y0 = world.y0, cols = world.cols, rows = world.rows, maps = maps, doors = doors,
+             aliases = aliases }
   end
   local function fromOutline(o)
     local byId = {}
     for _, m in ipairs(o.maps or {}) do byId[m.id] = m end
+    for _, a in ipairs(o.aliases or {}) do
+      local s = byId[a.standIn]
+      if s and not byId[a.id] then
+        byId[a.id] = { id = a.id, x = a.x, y = a.y, w = a.w, h = a.h, sec = a.sec, how = a.how, standIn = s }
+      end
+    end
     return { x0 = o.x0, y0 = o.y0, cols = o.cols, rows = o.rows, maps = o.maps or {}, doors = o.doors or {},
              byId = byId, released = true, cached = true }
   end

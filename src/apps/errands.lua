@@ -41,7 +41,7 @@ return function(ctx, env)
   local function now() return env.now and env.now() or 0 end
 
   local st = { tab = "jobs", job = 1, out = 1, picking = false, box = 0, rows = {}, cursor = 1, top = 0, visible = 6,
-               team = {}, grade = nil, score = 0, toast = nil, keys = false, recallAt = -10, recallI = nil, typeText = {} }
+               team = {}, grade = nil, score = 0, toast = nil, keys = false, recallAt = -10, recallKey = nil, typeText = {} }
   W.state = st
   local resume = ctx.resume
   if resume and resume.app == ctx.app and type(resume.state) == "table" and resume.state.tab == "out" then st.tab = "out" end
@@ -124,6 +124,7 @@ return function(ctx, env)
     if p.taken then se("SE_FAILURE") return toast(why("taken"), true) end
     if #Er.out() >= Er.MAX then se("SE_FAILURE") return toast(why("busy"), true) end
     st.picking, st.team, st.cursor, st.top, st.box = true, {}, 1, 0, 0
+    st.pickKey = p.key
     rebuild()
     regrade()
     se("SE_SELECT")
@@ -173,6 +174,8 @@ return function(ctx, env)
     if not e then return end
     if not e.back then se("SE_FAILURE") return toast(why("not_back"), true) end
     local ok, done, gained = Er.collect(session(), i)
+    -- (the teams below move up a place: a call back asked for one of them isn't asked for the next)
+    st.recallKey = nil
     if not ok then se("SE_FAILURE") return toast(why(done), true) end
     se("SE_SUCCESS")
     st.party = now()
@@ -186,12 +189,13 @@ return function(ctx, env)
   local function recall(i)
     local e = Er.out()[i]
     if not e or e.back then return collect(i) end
-    if st.recallI ~= i or now() - st.recallAt > 3 then
-      st.recallI, st.recallAt = i, now()
+    -- (asked twice for the same team: armed by its errand's key, not by its place in the list)
+    if st.recallKey ~= e.key or now() - st.recallAt > 3 then
+      st.recallKey, st.recallAt = e.key, now()
       se("SE_SELECT")
       return toast(T("errands.recallAsk"), false)
     end
-    st.recallI = nil
+    st.recallKey = nil
     local ok, reason = Er.recall(session(), i)
     if not ok then se("SE_FAILURE") return toast(why(reason), true) end
     se("SE_SELECT")
@@ -208,6 +212,14 @@ return function(ctx, env)
     local s = session()
     pcall(Er.settle, s)
     if st.picking then
+      -- (the board turned while picking -- six hours on: the stars and the grade for the job now shown, the
+      -- one Send sends to)
+      local p = post()
+      if p and p.key ~= st.pickKey then
+        st.pickKey = p.key
+        rebuild()
+        regrade()
+      end
       if pressed("b") then st.picking = false se("SE_SELECT") return true end
       if pressed("l") or pressed("r") then
         turnPage(pressed("r") and 1 or -1)
@@ -858,7 +870,7 @@ return function(ctx, env)
       if fe < 1 then K.text(mv.leftOld[i], right - 60, y + 3.6 - fe * 3, 3.6, C.soft, "right", 60, 1 - fe) end
       K.text(leftText(mins), right - 60, y + 3.6 + (1 - fe) * 3, 3.6, C.soft, "right", 60, fe)
       local rb = K.R(right - 26, y + h - 12, 26, 9)
-      local armed = st.recallI == i and now() - st.recallAt <= 3
+      local armed = st.recallKey == e.key and now() - st.recallAt <= 3
       button(rb, T("errands.recall"), armed, false, C.redTop, C.redFoot, clock)
       K.addHit(rb, "win", RECALL + i)
     end

@@ -228,6 +228,18 @@ return function(H)
   local pays, tickets = Rc.collect(s)
   T.check(pays == 60000 and tickets == Cs.ticketsFor(2000, 60000) and tickets == 4 and Cs.tickets() == tickets0 + 4,
     "a long shot's win gives Rocket Tickets (" .. tostring(tickets) .. ")")
+  -- the game saving mid-race (Cs.settleAll): the win paid and counted now, the race still to be shown; its end
+  -- then tells the same and pays nothing again
+  s.money = 50000
+  local race4 = replay(4242, winner, 300)
+  local plays4, tickets4 = Cs.stats("race").plays, Cs.tickets()
+  local written = { money = s.money }
+  local banked = Cs.settleAll(s, written)
+  T.check(banked == 60000 and s.money == 108000 and written.money == 108000 and Rc.pending() and Cs.stats("race").plays == plays4 + 1
+    and Cs.tickets() == tickets4 + 4, "the game saving mid-race: the win paid and counted now (the save's wallet too), the race still held")
+  pays, tickets = Rc.collect(s)
+  T.check(pays == 60000 and tickets == 4 and s.money == 108000 and not Rc.pending() and race4.paid and Cs.stats("race").plays == plays4 + 1
+    and Cs.tickets() == tickets4 + 4, "the race's end: the same win told, nothing paid or counted twice")
   H.rng(nil)
 
   -- ------- the window: a whole round by buttons

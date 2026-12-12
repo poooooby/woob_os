@@ -130,8 +130,10 @@ return function(engine, deps)
         if flag(FLAG_NURSE_MENTIONS_GOLD_CARD) then
           m.greet = "usual"
         else
+          -- (her words the first time: the flag set once ours is open -- not opening, her own script says them;
+          -- AUDIT_TODO S22)
           m.greet = "gold"
-          setFlag(FLAG_NURSE_MENTIONS_GOLD_CARD)
+          function m.goldSaid() setFlag(FLAG_NURSE_MENTIONS_GOLD_CARD) end
         end
       end
     end
@@ -193,6 +195,7 @@ return function(engine, deps)
       if release then release() else closedEarly = true end
     end, nil, { nurse = model, chrome = false, noHints = true, fade = true })
     if opened ~= true then return false end
+    if model.goldSaid then pcall(model.goldSaid) end
     nxt(ctx, "return", RETURN)
     hold[vm] = { tail = true }
     local Natives = engine("src.core.game3.scripting.natives")

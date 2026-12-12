@@ -311,11 +311,13 @@ return function(ctx, env, makeView)
     if kb.hit and kb.hit ~= st.sel then choose(kb.hit, true) end
     st.follow = true
   end
-  local function typeKey(k)
+  -- (keep: the cursor stays where it is -- B deleting presses DEL without taking the cursor there)
+  local function typeKey(k, keep)
     local kb = st.kb
     local key = KB.keys[k]
     if not (kb and key) then return end
-    kb.cur, kb.typedK, kb.typedAt = k, k, now()
+    if not keep then kb.cur = k end
+    kb.typedK, kb.typedAt = k, now()
     if key == "GO" then return closeSearch(true) end
     if key == "DEL" then
       if kb.text == "" then return se("SE_FAILURE") end
@@ -362,7 +364,7 @@ return function(ctx, env, makeView)
     if st.kb then
       if pressed("start") then closeSearch(true)
       elseif pressed("b") then
-        if st.kb.text == "" then closeSearch(false) else typeKey(KB.first[4] + KB.count[4] - 1) end
+        if st.kb.text == "" then closeSearch(false) else typeKey(KB.first[4] + KB.count[4] - 1, true) end
       elseif pressed("a") then typeKey(st.kb.cur)
       elseif nav.left then kbMove(0, -1)
       elseif nav.right then kbMove(0, 1)
@@ -450,6 +452,8 @@ return function(ctx, env, makeView)
 
   -- the wheel and drags: the pane under the pointer (the page from st.pageX on, else the grid)
   function W.scroll(dy, x)
+    -- (the keyboard up: the grid under it stays where the words put it)
+    if st.kb then return end
     local onPage = st.narrow and st.detail or (not st.narrow and x and st.pageX and x >= st.pageX)
     if onPage then
       st.detailTop = max(0, min(max(0, st.detailH - st.detailVis), st.detailTop - dy))

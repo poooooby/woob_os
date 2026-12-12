@@ -391,6 +391,29 @@ if okO and W then
   W.input(input({ "a" }), NONE)
   local kb2 = garbageOf(120, function() drawWin(W, false) end)
   T.check(kb2 < 0.5, string.format("a page: next to no garbage (%.3f KB/frame)", kb2))
+  -- (the page chosen wide, then turned upright: it's what's shown -- the buttons act on it -- and nothing tappable
+  -- trails its slide; once in place, its way back -- AUDIT_TODO S25)
+  do
+    T.check(st.focus == "detail" and not st.detail, "(wide: the page chosen beside the grid)")
+    clock = clock + 1 / 60
+    drawWin(W, true)
+    T.check(st.detail, "turned upright with the page chosen: the page shown")
+    local trailing = 0
+    for _, hh in ipairs(K.hits) do
+      if hh.kind == "win" and type(hh.arg) == "number" and (hh.arg > W.A.CELL or hh.arg == W.A.BACK) then
+        trailing = trailing + 1
+      end
+    end
+    T.eq(trailing, 0, "  sliding in: no hits trailing it")
+    for _ = 1, 60 do
+      clock = clock + 1 / 60
+      drawWin(W, true)
+    end
+    local back = false
+    for _, hh in ipairs(K.hits) do if hh.kind == "win" and hh.arg == W.A.BACK then back = true end end
+    T.check(back, "  in place: its way back tappable")
+    drawWin(W, false)
+  end
   -- (the search: Up from the top row, A its keyboard; a name's start, a number, a misspelling; an unseen
   -- one's name never found; Go leaves the grid on it, B deletes and with nothing typed puts it away)
   do
@@ -430,6 +453,14 @@ if okO and W then
     T.check(st.kb.hit ~= unseenAt, "an unseen one's name isn't found")
     clear()
     typeW(nm:sub(1, 4))
+    -- (the keyboard up: the wheel or a drag leaves the grid under it where the words put it -- AUDIT_TODO S25)
+    do
+      local gt = st.gridTop
+      W.scroll(-60, 10)
+      W.scroll(60, 10)
+      W.scroll(-30, 10)
+      T.check(st.gridTop == gt and st.follow, "the keyboard up: the grid under it doesn't scroll")
+    end
     local kbS = garbageOf(120, function() drawWin(W, false) end)
     T.check(kbS < 0.5, string.format("the keyboard: next to no garbage (%.3f KB/frame)", kbS))
     local okN = pcall(function() drawWin(W, true) end)
@@ -441,8 +472,11 @@ if okO and W then
     W.tap(W.A.SEARCH)
     local from = st.sel
     typeW("1")
+    -- (the cursor where the D-pad left it, not on DEL -- AUDIT_TODO S15)
+    st.kb.cur = keyOf("A")
     W.input(input({ "b" }), NONE)
     T.check(st.kb and st.kb.text == "", "B: deletes")
+    T.eq(st.kb and st.kb.cur, keyOf("A"), "  the keyboard's cursor left where it was")
     W.input(input({ "b" }), NONE)
     T.check(st.kb == nil and st.sel == from, "B with nothing typed: put away, the grid where it was")
   end

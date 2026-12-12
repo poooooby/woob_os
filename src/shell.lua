@@ -769,7 +769,7 @@ return function(mod, deps)
     if not (app and app.window) then return false end
     o = o or {}
     local ctx = { session = s, mode = o.mode or "pokenav", family = familyOf(gameId()), rows = {}, app = appId,
-                  shop = o.shop, nurse = o.nurse, menu = o.menu, notice = o.notice, pick = o.pick }
+                  shop = o.shop, nurse = o.nurse, menu = o.menu, notice = o.notice, pick = o.pick, full = true }
     if state then ctx.resume = { app = appId, state = state } end
     function ctx.row() return nil end
     local closed = false
@@ -1336,15 +1336,18 @@ return function(mod, deps)
     local gone
     if H then gone = h ~= nil and not H.has(id) else gone = h and Stack and Stack.has and not Stack.has(id) end
     if gone then
-      -- (a modern menu's: closed as B would, so the game hears back; anything else just closes)
+      -- (one Sh.openFull made -- a modern menu, the Pokémon Center, a shop, the update notice: closed through its own
+      -- close, so the game hears back (a shop's model, the nurse's held script) and the field stops showing through;
+      -- anything else just closes. AUDIT_TODO S3)
       local r = h == Tm and Tm.state and Tm.state() or nil
-      if r and r.ctx and r.ctx.menu and r.opts and r.opts.cancel then
+      if r and r.ctx and r.ctx.full and r.opts and r.opts.cancel then
         local okC, errC = pcall(r.opts.cancel)
-        if not okC and log then log:warn("the menu's close failed: %s", tostring(errC)) end
+        if not okC and log then log:warn("the screen's close failed: %s", tostring(errC)) end
         if Tm.isOpen() then Tm.close() end
       else
         h.close()
       end
+      seeField = false
       pad(false)
       h = nil
     end

@@ -412,8 +412,17 @@ return function(H, Gd, deps)
       local v = ((k * 7 + (q or 0) * 13) % 11 - 5) * 1.6
       return max(0, min(255, c[1] + v)), max(0, min(255, c[2] + v)), max(0, min(255, c[3] + v))
     end
-    return { maps = maps, byId = byId, x0 = x0, y0 = y0, cols = cols, rows = rows, cls = cls, mapIx = mapIx,
-             doors = doors, h = h, ws = ws, deck = deck, art = art }
+    local world = { maps = maps, byId = byId, x0 = x0, y0 = y0, cols = cols, rows = rows, cls = cls, mapIx = mapIx,
+                    doors = doors, h = h, ws = ws, deck = deck, art = art }
+    -- (once its meshes are made -- src/map3d/render.lua calls it -- the per-square arrays let go, Gen 2's
+    -- colours too (twelve numbers a square); the maps, doors and the box kept, as Gen 3's world does)
+    function world.release()
+      world.cls, world.mapIx, world.h, world.ws, world.deck = nil, nil, nil, nil, nil
+      world.art = function() return nil end
+      cls, mapIx, rgb, h, ws, deck = nil, nil, nil, nil, nil, nil
+      world.released = true
+    end
+    return world
   end
   M._build = function(id) return build(id) end
 
@@ -610,27 +619,38 @@ return function(H, Gd, deps)
     return region
   end
 
+  -- (a region whose build threw, or that has no maps: remembered, never built again each time it's asked for
+  -- -- the field asks each frame -- until M.forget)
+  local failed = {}
+  local function resume(k, co)
+    local ok, err = coroutine.resume(co)
+    if not ok then
+      if deps.log then deps.log("the map's build failed: %s", tostring(err)) end
+      if not built[k] then failed[k] = tostring(err) end
+    end
+    if coroutine.status(co) == "dead" then jobs[k] = nil end
+    return ok
+  end
   function M.region(id, background)
     local k = key(id)
     if built[k] then return built[k] end
+    if failed[k] then return nil end
     local job = jobs[k]
     if job and not background then
       slice.sync = true
       while coroutine.status(job) ~= "dead" do
-        local ok, err = coroutine.resume(job)
-        if not ok then
-          if deps.log then deps.log("the map's build failed: %s", tostring(err)) end
-          break
-        end
+        if not resume(k, job) then break end
       end
       slice.sync = false
       jobs[k] = nil
       if built[k] then return built[k] end
+      if failed[k] then return nil end
     end
     local ok, region = pcall(regionOf, id, background)
     progress[k] = nil
-    if not ok then
-      if deps.log then deps.log("the map's build failed: %s", tostring(region)) end
+    if not (ok and region) then
+      if deps.log and not ok then deps.log("the map's build failed: %s", tostring(region)) end
+      failed[k] = ok and "none" or tostring(region)
       return nil
     end
     built[k] = region
@@ -638,28 +658,38 @@ return function(H, Gd, deps)
   end
   function M.prepare(id)
     local k = key(id)
-    if built[k] or jobs[k] then return end
+    if built[k] or jobs[k] or failed[k] then return end
     jobs[k] = coroutine.create(function() return M.region(id, true) end)
   end
-  function M.step(budget)
+  -- -> true while there's more to build (id: that region's build alone; else each one going)
+  function M.step(budget, id)
+    if id ~= nil then
+      local k = key(id)
+      local co = jobs[k]
+      if not co then return false end
+      slice.start, slice.budget, slice.sync = clock(), budget or 0.004, false
+      resume(k, co)
+      return jobs[k] ~= nil
+    end
     local more = false
     for k, co in pairs(jobs) do
       slice.start, slice.budget, slice.sync = clock(), budget or 0.004, false
-      local ok, err = coroutine.resume(co)
-      if not ok and deps.log then deps.log("the map's build failed: %s", tostring(err)) end
-      if coroutine.status(co) == "dead" then jobs[k] = nil else more = true end
+      resume(k, co)
+      if jobs[k] then more = true end
     end
     return more
   end
   function M.building(id) return jobs[key(id)] ~= nil end
   function M.ready(id) return built[key(id)] ~= nil end
+  function M.failed(id) return failed[key(id)] end
   function M.progress(id)
     local r = built[key(id)]
     if r then return 1, nil end
+    if failed[key(id)] then return 1, nil end
     local p = progress[key(id)]
     return p and p.m or 0, true
   end
-  function M.forget(id) built[key(id)] = nil end
+  function M.forget(id) built[key(id)], failed[key(id)] = nil, nil end
 
   function M.heightAt(region, x, z)
     local t = region.terrain

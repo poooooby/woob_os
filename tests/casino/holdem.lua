@@ -542,6 +542,66 @@ return function(H)
   plays1 = counts()
   T.check(not kept() and not Hd.seated() and s.money == money0 and plays1 == plays0 + 1,
     "settle all-in and beaten: no chips left, the sitting ends and is counted (a close can't dodge it)")
+  -- settle after calling an all-in with chips to spare: nobody left to bet against, nothing to decide -- played out
+  -- as an all-in's is, never folded (the board running out when the window closed or the way back was taken)
+  local function calledAllin()
+    s.money = 50000
+    Hd.sit(s, 3)
+    S = Hd.state()
+    stacks(25000, 10000, 25000, 25000)
+    script({ [2] = { { "allin" } }, [3] = { { "fold" } }, [4] = { { "fold" } } })
+    deal(2, { [1] = { c(A, HE), c(A, DI) }, [2] = { c(KING, HE), c(KING, DI) }, board = { c(2, CL), c(7, SP), c(9, HE), c(JACK, DI), c(3, CL) } })
+    Hd.act("call")
+    run()
+    T.check(S.turn == 1 and S.toCall == 9500, "(an all-in of 10,000 to the player)")
+    Hd.act("call")
+    local e = Hd.step()
+    T.check(e and e.kind == "street" and S.on and S.turn == nil and not S.seats[1].allin and S.seats[1].stack == 15000,
+      "(called with 15,000 to spare; the board runs out, nobody to bet)")
+  end
+  calledAllin()
+  Hd.settle(s)
+  S = Hd.state()
+  T.check(not S.on and S.showdown and not S.seats[1].folded and S.winner == 1
+    and S.seats[1].stack == 15000 + 20750 - S.rake and kept() and kept().stack == S.seats[1].stack,
+    "settle mid run-out after calling an all-in: the hand played out, the Aces' win in the stack (not folded)")
+  Hd.leave(s)
+  calledAllin()
+  s.money = 0
+  cashed = Hd.leave(s)
+  S = Hd.state()
+  T.check(cashed == 15000 + 20750 - 1000 and s.money == cashed and not kept(),
+    "leaving mid run-out after calling an all-in: played out, the win cashed out with the stack (" .. tostring(cashed) .. ")")
+
+  -- a game saved mid-hand and loaded: no hand there to finish, so what the player had in it comes back (void, not lost)
+  s.money = 50000
+  Hd.sit(s, 3)
+  S = Hd.state()
+  stacks(25000, 25000, 25000, 25000)
+  script({})
+  deal(2)
+  T.check(S.turn == 1 and Hd.act("raise", 1500) and kept().stack == 23500 and kept().pot == 1500,
+    "a hand on: what the player has in it kept in the save beside the stack (1,500)")
+  local written = {}
+  for k, v in pairs(kept()) do written[k] = v end
+  for _ = 1, 3 do Hd.state() end
+  T.check(S.on and S.seats[1].stack == 23500 and S.seats[1].total == 1500, "(the hand goes on as long as the save is the one it was kept in)")
+  Hd.settle(s)
+  S = Hd.state()
+  T.check(not S.on and S.seats[1].folded and kept().stack == 23500 and kept().pot == nil, "(given up: the 1,500 lost, nothing in a hand)")
+  store.data.casino.holdem = written
+  S = Hd.state()
+  T.check(S.seated and not S.on and S.seats[1].stack == 25000 and kept().stack == 25000 and kept().pot == nil,
+    "that save loaded: the table set again, the 1,500 the player had in the hand given back")
+  S = Hd.state()
+  T.check(S.seats[1].stack == 25000 and kept().stack == 25000, "(once)")
+  deal(2)
+  T.check(S.turn == 1 and Hd.act("call") and kept().pot == 500, "(another hand: a call of 500 in it)")
+  run()
+  if S.on and S.turn == 1 then Hd.act("fold") end
+  T.check(kept().pot == nil, "a hand folded isn't kept as one the save could give back")
+  if S.on then run() end
+  Hd.leave(s)
 
   -- a long shot's tickets: a stack cashed out at ten times what was bought in
   s.money = 50000
@@ -977,6 +1037,22 @@ return function(H)
   H.draw(W, false, 20)
   W.close()
   T.check(not Hd.state().on and kept() and kept().stack == Hd.state().seats[1].stack, "closing mid-hand: settled, the seat kept")
+  -- a hand left on by a window that never closed (a reset under the Kanto Gear's): the next window settles it as it
+  -- opens, as the other tables do -- else Carry on sat at a hand that window never steps
+  script({})
+  S = Hd.state()
+  S.button = 4
+  T.check(Hd.deal() and S.on and S.turn == 4, "(a hand dealt by the model alone, an opponent to act)")
+  W, sub = H.open("holdem")
+  st = sub.state
+  S = Hd.state()
+  T.check(not S.on and S.phase == "over" and S.seats[1].folded and kept() and kept().stack == S.seats[1].stack,
+    "a new window settles a hand left on before anything is shown; the seat kept")
+  H.draw(W, false, 10)
+  W.tap(ARG.CARRY)
+  H.draw(W, false, 20)
+  T.check(st.screen == "table" and H.hasHit(ARG.DEAL) and H.hasHit(ARG.LEAVE), "Carry on: at the table between hands, Deal and Leave")
+  W.close()
   Hd._test.brain = nil
   Hd.leave(s)
 

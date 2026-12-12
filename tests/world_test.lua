@@ -911,6 +911,22 @@ if Sy and Nw and not RSE_GAME then
   Nt.reset()
   Sy.check(s)
   T.check(#Nt.list() == 0 and fakeSave.data.story.seen.pokedex == 0, "FireRed: the Pokédex the save had, kept quietly")
+  -- (a save loaded whose session isn't in yet -- FireRed / LeafGreen's quest log plays first: the flags are still the
+  -- last save's, so the story isn't checked until its field starts; AUDIT_TODO S4. The flag set quietly: setting it
+  -- sends flag.changed, which the story hears on its own)
+  do
+    local on0 = Sy.on
+    Sy.on = function() end
+    R.setFlag("FLAG_HIDE_SAFFRON_ROCKETS", true)
+    Sy.on = on0
+    ev:emit("save.loaded", { save = { name = "ANOTHER" } })
+    T.check(#Nt.list() == 0 and fakeSave.data.story.seen.silph == nil,
+      "a save loaded before its field starts: no story from the flags in the game until then (" .. #Nt.list()
+      .. " notifications)")
+    Sy.on = function() end
+    R.setFlag("FLAG_HIDE_SAFFRON_ROCKETS", false)
+    Sy.on = on0
+  end
   tnow = tnow + 50
   R.setFlag("FLAG_HIDE_SAFFRON_ROCKETS", true)
   ev:emit("flag.changed", { name = "FLAG_HIDE_SAFFRON_ROCKETS", value = true })

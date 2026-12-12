@@ -94,8 +94,10 @@ end
 local PIX = { under = string.rep("\1", 256) .. string.rep("\0", 256), uOff = 1, uSlot = { [GROUND] = 0, [WALL] = 1 },
               over = "\2" .. string.rep("\0", 255), oOff = 1, oSlot = { [GROUND] = 0 },
               LR = { [1] = 10, [2] = 200 }, LG = { [1] = 20, [2] = 100 }, LB = { [1] = 30, [2] = 50 } }
+local artReads = 0
 local Wd = assert(loadfile(MOD .. "/src/map3d/world.lua"))()(engine, {
-  maps = function() return maps end, art = function() return ART end, pixels = function() return PIX end })
+  maps = function() return maps end, art = function() artReads = artReads + 1 return ART end,
+  pixels = function() return PIX end })
 local C, H = Wd.C, Wd.H
 
 -- ------- placing the maps
@@ -176,6 +178,17 @@ T.check(seen, "the coarse terrain keeps the high ground")
 world.release()
 T.check(world.cls == nil and world.released and #world.doors > 0 and world.byId.EM_ROUTE101,
   "released: the tiles let go, the maps and doors kept")
+-- (and what heights() worked out, and the art read for it: nothing left of the tiles)
+T.check(world.levels == nil and world.region == nil and world.grown == nil,
+  "released: the walkable areas, the levels and the grown land let go too")
+T.check(world.art(1, 0) == nil and not world.tile(1, GROUND, {}), "released: its art asked for, nothing (no error)")
+do
+  local before = artReads
+  local again = Wd.build()
+  T.check(again and artReads == before + 1,
+    "the tiles' colours not kept for the session past a release: read again for the next build (" .. artReads .. ")")
+  again.release()
+end
 
 -- ------- the noise for the filled land's edge: smooth, 0..1
 local lo, hi, jump = 1, 0, 0
@@ -327,6 +340,185 @@ do
   T.check(Mc.readWorld(dir, Mc.stamp(fp3)) == nil, "another stamp (the maps changed): not read")
   Mc.forget(dir)
   T.check(Mc.readWorld(dir, stamp) == nil, "forgotten: not read")
+end
+
+-- ------- two regions built at once (the field's build of one, the Map's of another): each its own
+do
+  local function same(a, b)
+    if not (a and b and a.cols == b.cols and a.rows == b.rows and a.x0 == b.x0 and a.y0 == b.y0) then return false end
+    for q = 1, a.cols * a.rows do
+      if a.cls[q] ~= b.cls[q] or math.abs((a.h[q] or 0) - (b.h[q] or 0)) > 1e-9 then return false end
+    end
+    return #a.maps == #b.maps
+  end
+  -- ("hoenn" on FireRed's maps: a region with no Town Map picture, so its bridges and grown land aren't
+  -- Kanto's -- built beside Kanto, it must not take Kanto's region as its own)
+  local soloA, soloB = Fr.build({ region = "hoenn" }), Fr.build({ region = "kanto" })
+  local logs = { a = 0, b = 0 }
+  local always = function() return true end
+  local got = {}
+  local ca = coroutine.create(function()
+    got.a = Fr.build({ region = "hoenn", pace = always, log = function() logs.a = logs.a + 1 end })
+  end)
+  local cb = coroutine.create(function() got.b = Fr.build({ region = "kanto", pace = always }) end)
+  local turns = 0
+  while (coroutine.status(ca) ~= "dead" or coroutine.status(cb) ~= "dead") and turns < 100000 do
+    turns = turns + 1
+    for _, co in ipairs({ ca, cb }) do
+      if coroutine.status(co) ~= "dead" then
+        local ok, err = coroutine.resume(co)
+        if not ok then print(err) end
+      end
+    end
+  end
+  T.check(turns > 10, "the two builds took turns (" .. turns .. ")")
+  T.check(same(got.a, soloA), "the region built beside another the same as built alone")
+  T.check(same(got.b, soloB), "and the other the same as built alone")
+  local soloLogs = 0
+  Fr.build({ region = "hoenn", log = function() soloLogs = soloLogs + 1 end })
+  T.eq(logs.a, soloLogs, "its log its own all through")
+end
+
+-- ------- Saffron City (FireRed / LeafGreen): its stand-in's real map kept on disk, found by its own id
+do
+  local files = {}
+  local fakeCache = {
+    write = function(_, rel, bytes) files[rel] = bytes return true end,
+    read = function(_, rel) return files[rel] end,
+    delete = function(_, rel) files[rel] = nil return true end,
+  }
+  local function loadData(src) local chunk = loadstring(src) return chunk and chunk() or nil end
+  local Mc = assert(loadfile(MOD .. "/src/map3d/cache.lua"))()({ cache = fakeCache, loadData = loadData,
+    version = "9.9.9", engine = "1.0", data = { compress = function(_, _, b) return b end } })
+  local kw = Fr.build({ region = "kanto" })
+  local t, step = Fr.terrain(kw)
+  local stamp = Mc.stamp("fp")
+  local dir = Mc.dir("firered", "kanto")
+  T.check(Mc.write(dir, stamp, { world = kw, terrain = t, step = step, meshes = {}, images = {} }), "Kanto written")
+  local back = Mc.readWorld(dir, stamp)
+  local W = back and back.world
+  local sc, real = W and W.byId.FR_SAFFRON_CITY_CONNECTION, W and W.byId.FR_SAFFRON_CITY
+  T.check(real and real.standIn == sc and real.x == kw.byId.FR_SAFFRON_CITY.x and real.y == kw.byId.FR_SAFFRON_CITY.y
+    and real.w == 14 and real.h == 14, "read back: the real Saffron City by its own id, where the stand-in puts it")
+  T.check(W and #W.maps == #kw.maps, "and not a map of its own (the stand-in's place)")
+  T.check(Mc.FORMAT >= 4 and stamp:sub(1, #tostring(Mc.FORMAT) + 1) == Mc.FORMAT .. "|",
+    "the format in the stamp: maps kept before it are built again")
+  -- (a waypoint set on the stand-in: the real map and its tile, as the GPS's graph has it)
+  local Rt = assert(loadfile(MOD .. "/src/gps/route.lua"))()(engine, { graph = { bor = bit.bor, band = bit.band } })
+  local region = { unit = Fr.MT, world = W }
+  local id, x, y = Rt.spotAt(region, (sc.x + 5.5) / Fr.MT, (sc.y + 5.5) / Fr.MT)
+  T.check(id == "FR_SAFFRON_CITY" and x == 7 and y == 7,
+    "a spot on the stand-in: the real Saffron City, its tile (" .. tostring(id) .. " " .. tostring(x) .. ", " .. tostring(y) .. ")")
+  id, x, y = Rt.spotAt(region, (real.x + 13.5) / Fr.MT, (real.y + 7.5) / Fr.MT)
+  T.check(id == "FR_SAFFRON_CITY" and x == 13 and y == 7, "a spot on the real city past the stand-in: the city too")
+  id = Rt.spotAt(region, 5.5 / Fr.MT, -10.5 / Fr.MT)
+  T.eq(id, "FR_ROUTE_1", "a spot elsewhere: its own map")
+end
+
+-- ------- the maps' fingerprint without the engine keeping every layout (a kept map loads none)
+do
+  local loads = 0
+  local blobs, layoutOf = {}, {}
+  local lazy = {}
+  for id, def in pairs(maps) do
+    local copy = {}
+    for k, v in pairs(def) do if k ~= "midLayout" then copy[k] = v end end
+    if def.midLayout then
+      local blob = "LAYOUT:" .. id
+      blobs["native/layouts/" .. id .. ".mid"] = blob
+      layoutOf[blob] = def.midLayout
+      local L = def.midLayout
+      setmetatable(copy, { __index = function(_, k)
+        if k == "midLayout" then loads = loads + 1 return L end
+      end })
+    end
+    lazy[id] = copy
+  end
+  local Real = require("src.core.game3.dataset")
+  local Ds = setmetatable({ cache = function() return { read = function(_, rel) return blobs[rel] end } end },
+                          { __index = Real })
+  local function engine2(name)
+    if name == "src.core.game3.dataset" then return Ds end
+    if name == "src.import.gba.extract_island1" then return { NATIVE_ROOT = "native" } end
+    if name == "src.import.gba.native_pack" then return { decodeMidLayout = function(b) return layoutOf[b] end } end
+    if name == "src.core.game3.layout_native" then return { fromDecoded = function(d) return d end } end
+    return engine(name)
+  end
+  local Lz = assert(loadfile(MOD .. "/src/map3d/world.lua"))()(engine2, {
+    maps = function() return lazy end, art = function() return ART end, pixels = function() return PIX end })
+  local fp = Lz.fingerprint()
+  T.eq(loads, 0, "the fingerprint asks no map for its layout (the engine would keep each)")
+  T.eq(fp, Wd.fingerprint(), "and it's the same as from the layouts in hand")
+  local was = town.midAt
+  function town:midAt(x, y)
+    if x == 3 and y == 3 then return ROCK end
+    return was(self, x, y)
+  end
+  T.check(Lz.fingerprint() ~= fp, "a tile changed in a layout read so: another fingerprint")
+  town.midAt = was
+end
+
+-- ------- two regions' meshes made at once: each region's kept on disk with its own
+do
+  local noop2 = function() end
+  local function obj() return setmetatable({}, { __index = function() return noop2 end }) end
+  local function newImageData(w, h)
+    local d = obj()
+    d.getWidth = function() return w end
+    d.getHeight = function() return h end
+    d.getString = function() return "img" end
+    return d
+  end
+  local G2 = setmetatable({ newMesh = function() return obj() end, newImage = function() return obj() end,
+                            newShader = false }, { __index = function() return noop2 end })
+  local savedImage, savedData = love.image, love.data
+  love.image = { newImageData = newImageData }
+  love.data = { pack = function(_, _, ...) return ("v"):rep(select("#", ...)) end, compress = function(_, _, b) return b end }
+  local function run(interleave)
+    local files = {}
+    local fc = { write = function(_, rel, b) files[rel] = b return true end, read = function(_, rel) return files[rel] end,
+                 delete = function(_, rel) files[rel] = nil return true end }
+    local Mc = assert(loadfile(MOD .. "/src/map3d/cache.lua"))()({ cache = fc, data = love.data,
+      loadData = function(src) local c = loadstring(src) return c and c() end, version = "t", engine = "t" })
+    local R = assert(loadfile(MOD .. "/src/map3d/render.lua"))()({ mapCache = Mc })
+    local regions = {}
+    for _, rid in ipairs({ "kanto", "sevii123" }) do
+      local w = Fr.build({ region = rid })
+      local t, st = Fr.terrain(w)
+      regions[#regions + 1] = { id = rid, world = w, terrain = t, step = st, x0 = w.x0 / Fr.MT, z0 = w.y0 / Fr.MT,
+        w = w.cols / Fr.MT, h = w.rows / Fr.MT, unit = Fr.MT, classes = Fr.C, heights = Fr.H, places = {},
+        cache = { dir = Mc.dir("firered", rid), stamp = Mc.stamp("fp") } }
+    end
+    if interleave then
+      local more, turns = true, 0
+      while more and turns < 100000 do
+        more, turns = false, turns + 1
+        for _, r in ipairs(regions) do
+          if R.prepare(G2, r, -1) then more = true end
+        end
+      end
+    else
+      for _, r in ipairs(regions) do
+        while R.prepare(G2, r, -1) do end
+      end
+    end
+    local out = {}
+    for _, r in ipairs(regions) do
+      local src = files[r.cache.dir .. "/world.lua"]
+      local idx = src and loadstring(src)()
+      local slots = {}
+      for _, e in ipairs(idx and idx.meshes or {}) do slots[#slots + 1] = e.slot .. ":" .. e.n end
+      out[r.id] = idx and (#idx.world.maps .. "|" .. table.concat(slots, ",")) or "none"
+    end
+    return out, R.problem()
+  end
+  local solo, p1 = run(false)
+  local both, p2 = run(true)
+  love.image, love.data = savedImage, savedData
+  T.check(p1 == nil and p2 == nil, "the meshes made headless with stand-ins (" .. tostring(p1 or p2) .. ")")
+  T.check(solo.kanto ~= "none" and solo.sevii123 ~= "none", "each region kept, made alone")
+  T.eq(both.kanto, solo.kanto, "Kanto's meshes kept as its own, made beside another region")
+  T.eq(both.sevii123, solo.sevii123, "and the island's as its own")
 end
 
 T.finish("woob_os world3d (" .. GAME .. ")")

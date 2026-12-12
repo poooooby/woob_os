@@ -728,7 +728,7 @@ return function(K, env, T, st, A, KINDS)
       if tw > room and tw > 0 then cs = max(3.5 / K.textScale(), 3.5 * room / tw * 0.97) end
     end
     for i = 1, #KINDS do
-      local label = word("dex.moves." .. KINDS[i])
+      local label = word(KIND_KEY[i])
       CHX[i], CHW[i] = cx, K.width(label, cs) + 6
       K.col(C.track)
       K.box("fill", K.R(cx, ky, CHW[i], chipH), chipH / 2)
@@ -744,7 +744,7 @@ return function(K, env, T, st, A, KINDS)
     for i = 1, #KINDS do
       local on = abs(mv.kindX - i) < 0.5
       local cb = K.R(CHX[i], ky, CHW[i], chipH)
-      K.text(word("dex.moves." .. KINDS[i]), CHX[i], ky + (chipH - 4.2) / 2 + (3.5 - cs) * 0.6, cs, on and C.white or C.ink,
+      K.text(word(KIND_KEY[i]), CHX[i], ky + (chipH - 4.2) / 2 + (3.5 - cs) * 0.6, cs, on and C.white or C.ink,
         "center", CHW[i])
       K.addHit(cb, "win", A.KIND + i)
     end
@@ -1187,9 +1187,12 @@ return function(K, env, T, st, A, KINDS)
     end
     backdrop(body, clock)
     st.narrow = w < NARROW
-    if not st.narrow then st.detail = false end
+    -- (narrow, the page is shown while it has the focus -- a turn from wide with the page chosen included -- and
+    -- the buttons go where the eye is; wide, both are)
+    st.detail = st.narrow and st.focus == "detail"
     if st.narrow then
-      -- (the page slides in over the grid, the grid easing back under it)
+      -- (the page slides in over the grid, the grid easing back under it; while either moves its hits would
+      -- trail it -- the kit's hits aren't moved by the translate -- so none until it's still)
       mv.push = approach(mv.push, st.detail and 1 or 0, dt, 14)
       local p = outCubic(mv.push)
       if p < 0.999 then
@@ -1197,9 +1200,11 @@ return function(K, env, T, st, A, KINDS)
         if sh then
           G.push()
           G.translate(-w * 0.3 * p * K.sc, 0)
+          K.mute(true)
         end
         drawGrid(x + M, y + M, w - M * 2 - 2, h - M * 2, clock, dt)
         if sh then
+          K.mute(false)
           G.pop()
           K.col(C.black, 0.12 * p)
           K.box("fill", body)
@@ -1211,12 +1216,16 @@ return function(K, env, T, st, A, KINDS)
           G.push()
           G.translate(w * (1 - p) * K.sc, 0)
           K.shadow(body, 0, 0, 0.2)
+          K.mute(true)
         end
         backdrop(body, clock)
         backButton(x + M, y + M)
         st.pageX = x
         drawPage(x + M, y + M + 9, w - M * 2, h - M * 2 - 9, clock, dt)
-        if sh then G.pop() end
+        if sh then
+          K.mute(false)
+          G.pop()
+        end
       end
       drawSearch(body, clock)
       return

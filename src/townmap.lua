@@ -92,10 +92,15 @@ return function(deps)
     local g = r and r.grow
     local after = g and g.phase == "out" and g.after or nil
     if g then g.after = nil end
+    -- (the veil's too: a shop closed while fading through black still tells the game -- AUDIT_TODO S3)
+    local v = r and r.veil
+    local vAfter = v and v.after or nil
+    if v then v.after = nil end
     r = nil
     Tm.growDone()
     if w and w.close then pcall(w.close) end
     if after then after() end
+    if vAfter then vAfter() end
   end
 
   -- ------- growing in, shrinking out: `in` (the window from FROM of its size and clear to whole), nil while it

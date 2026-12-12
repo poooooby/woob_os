@@ -1,8 +1,10 @@
 -- Texas Hold'em, the Casino's poker table (Cs.holdem): no-limit, four seats -- the player (seat 1) and three
 -- computer opponents (2 left, 3 across, 4 right; play goes 1 -> 2 -> 3 -> 4). The player buys in from the
 -- wallet and plays from that stack; the stack is kept in the save while seated (Cs.data().holdem = { table,
--- stack, bought }), written every time the player's chips move, so it rewinds with the save and a game saved
--- at the table finds its chips again. Leaving pays the stack back and counts the sitting once
+-- stack, bought, pot }), written every time the player's chips move, so it rewinds with the save and a game saved
+-- at the table finds its chips again (`pot`: what the player has in a hand still on; a save written mid-hand and
+-- loaded has no hand to finish, so the table set from it gives those back -- the hand void). Leaving pays the
+-- stack back and counts the sitting once
 -- (Cs.record("holdem", bought, cashed out)).
 --
 -- A hand: the button moves on one seat, the small and big blind are posted, two cards each, a betting round
@@ -25,7 +27,7 @@
 --   Hd.seated() -> { table, stack, bought } (the save's) | nil
 --   Hd.sit(s, i) -> true | false, "money" | "seated" | "table"   (the buy-in taken)
 --   Hd.rebuy(s) -> true | false, "money" | "stack" | "hand" | "seat"   (another buy-in, busted, between hands)
---   Hd.leave(s) -> cashed out, tickets, bought | nil   (a hand on is folded and played out first)
+--   Hd.leave(s) -> cashed out, tickets, bought | nil   (a hand on is settled first, as Hd.settle)
 --   Hd.deal() -> true | false, "seat" | "hand" | "busted"   a new hand: blinds posted, cards dealt
 --   Hd.act(kind, amount) -> true | false, reason   the player's: "fold" | "check" | "call" | "raise" (amount:
 --       the bet it makes this round in all -- "raise to") | "allin"
@@ -49,8 +51,9 @@
 --       2 pair, 3 two pair, 4 three of a kind, 5 straight, 6 flush, 7 full house, 8 four of a kind, 9 straight
 --       flush, 10 royal flush. No garbage.
 --   Hd.best(cards, n, out) -> score, category   out[1..5]: the five cards that make it
---   Hd.settle(s)   the window closing: a hand on is folded if the player still has a say in it (all-in already:
---       nothing to dodge, it's played out and a win kept) and finished among the others, the stack stays in
+--   Hd.settle(s)   the window closing: a hand on is folded if the player still has a say in it (all-in already, or
+--       an all-in called with nobody left to bet against: nothing to dodge, it's played out and a win kept) and
+--       finished among the others, the stack stays in
 --       the save -- still seated, the next visit carries on or cashes out; no chips left: the sitting ends
 --       (counted)
 --   Hd.audit() -> brought, taken, raked   the table's chips since it was set: what was bought in, what left
@@ -268,10 +271,18 @@ return function(Cs, deps)
   local ev = { kind = nil, seat = 0, action = nil, amount = 0, street = nil, from = 0, to = 0 }
   local rig
 
+  -- (the save's stack; and while a hand is on, what the player has put in it (`pot`): a game saved mid-hand
+  -- and loaded finds no hand there, and setup gives those chips back -- the hand void, not lost)
+  local function inPot()
+    local me = seats[1]
+    return S.on and me.inHand and not me.folded and me.total or 0
+  end
   local function keepStack()
     local d = Cs.data().holdem
     if type(d) == "table" then
       d.stack = seats[1].stack
+      local n = inPot()
+      d.pot = n > 0 and n or nil
       Cs.keep()
     end
   end
@@ -318,6 +329,13 @@ return function(Cs, deps)
   -- a table set: the player's stack as kept, three opponents (a careful one, a caller, a wild one)
   local function setup(d)
     local t = TABLES[d.table]
+    -- (a hand the save was written in the middle of: what the player had put in comes back)
+    local void = tonumber(d.pot) or 0
+    if void > 0 then d.stack = d.stack + floor(void) end
+    if d.pot ~= nil then
+      d.pot = nil
+      Cs.keep()
+    end
     S.table, S.sb, S.bb, S.buy, S.hand = d.table, t.sb, t.bb, t.buy, 0
     clearHand()
     audit.brought, audit.taken, audit.raked = d.stack, 0, 0
@@ -345,7 +363,7 @@ return function(Cs, deps)
       end
       return nil
     end
-    if not mem.seated or mem.table ~= d.table or seats[1].stack ~= d.stack then setup(d) end
+    if not mem.seated or mem.table ~= d.table or seats[1].stack ~= d.stack or inPot() ~= (tonumber(d.pot) or 0) then setup(d) end
     return d
   end
   function Hd.seated() return sync() end
@@ -919,13 +937,16 @@ return function(Cs, deps)
     return e
   end
 
-  -- the player's hand given up if they've still a say in it, and the hand played to its end
+  -- the player's hand given up if they've still a say in it, and the hand played to its end. A say: a bet to
+  -- answer, or someone else with chips to bet against them. A call of an all-in with chips to spare leaves
+  -- nothing to decide however the board runs out: that hand is played out as an all-in's is
   local function playOut()
     if not S.on then return end
     local me = seats[1]
-    if me.inHand and not me.folded and not me.allin then
+    if me.inHand and not me.folded and not me.allin and (S.bet > me.bet or able() > 1) then
       me.folded, me.last, me.lastAmt = true, "fold", 0
       if live() <= 1 then S.turn = nil elseif S.turn == 1 or not S.turn or not needs(S.turn) then S.turn = nextTurn(1) end
+      keepStack()
     end
     local auto = test.auto
     test.auto = nil

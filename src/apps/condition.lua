@@ -196,20 +196,24 @@ return function(ctx, env)
   end
 
   function W.tap(arg)
+    -- (the Pokéblock case open: only its own hits -- a tap on the list under it chose another Pokémon to feed)
+    if st.sheet then
+      if arg == FEED then return feed() end
+      if arg == CLOSE then st.sheet = false; return se("SE_SELECT") end
+      if type(arg) == "number" and arg > BLOCK and st.blocks[arg - BLOCK] then
+        st.blockCursor = arg - BLOCK
+        return se("SE_SELECT")
+      end
+      return
+    end
     if arg == SEG_PARTY then return setMode("party") end
     if arg == SEG_SEARCH then return setMode("search") end
     if arg == COMPARE then return compare() end
     if arg == BLOCKS then return openBlocks() end
-    if arg == FEED then return feed() end
-    if arg == CLOSE then st.sheet = false; return se("SE_SELECT") end
     if type(arg) ~= "number" then return end
     if arg > CAT and arg <= CAT + 5 then
       st.cat = arg - CAT
       if st.mode == "search" then refresh() end
-      return se("SE_SELECT")
-    end
-    if arg > BLOCK and st.blocks[arg - BLOCK] then
-      st.blockCursor = arg - BLOCK
       return se("SE_SELECT")
     end
     if st.rows[arg] then
