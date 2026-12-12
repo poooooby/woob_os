@@ -3989,7 +3989,26 @@ do
   -- (back from an app's errand: no fade, no boot)
   st.ctx.over(function(reopen) reopen() end)
   T.check(D.isOpen() and D.state().fadeAt == nil, "back from one of the game's screens: at once")
-  D.state().ctx.done()
+  -- (logged off: to black first, then the black off the field, the game told only then)
+  st = D.state()
+  draw(40)
+  D.input(input({}, {}))
+  local told = #results
+  press("b")
+  T.eq(st.sheet, "logoff", "B asks to log off")
+  press("a")
+  T.check(D.isOpen() and st.outAt ~= nil and #results == told, "A: on its way out, the game not told yet")
+  press("b")
+  T.check(D.isOpen() and st.outAt ~= nil, "  nothing answers on the way")
+  local rects = 0
+  local wasR = G.rectangle
+  clock = clock + D.FADE.LEAVE + 0.01
+  G.rectangle = function() rects = rects + 1 end
+  D.draw(G, VP)
+  G.rectangle = wasR
+  T.check(D.isOpen() and st.outSee == true and rects == 1, "under black: the field shown under it, only the black drawn (" .. tostring(D.isOpen()) .. ", " .. tostring(st.outSee) .. ", " .. rects .. ")")
+  draw(20)
+  T.check(not D.isOpen() and #results == told + 1 and last() == 127, "the black off the field: logged off, the game told")
   D.FADE.IN = 0
 end
 

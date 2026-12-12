@@ -15,11 +15,14 @@ All notable changes to this mod are documented here, in
   dithers out, and the frame flashes as it lands.
 - **WoobPad slides in, the PC fades in.** Taking WoobPad out brings it up from under the screen's foot, a little
   past its place and back; putting it away sends it back down. Turning on the PC fades the field to black, and
-  the black lifts onto the PC as it boots. Coming back to either from one of the game's own screens is still at
+  the black lifts onto the PC as it boots; logging off fades it out the same way, back to the field. Coming back to either from one of the game's own screens is still at
   once.
-- **The START menu's screens grow in.** The Bag, the Pokémon menu, the Pokédex, the trainer card, OPTIONS and
-  MODS fade in over the field while growing out from the screen's middle, and close the same way backwards. In
-  a battle they open at once, as before.
+- **Screens grow in.** The Bag, the Pokémon menu, a summary, the Pokédex, the trainer card, OPTIONS and MODS
+  fade in while growing out from the screen's middle, and close the same way backwards -- from the START menu
+  and in a battle, where the battle shows behind them. So do the 3D Town Map and Fly map, the PokéNav's Phone
+  and Condition, the Radio, and a first catch's Pokédex page and nickname.
+- **An evolution comes in like a dream.** The scene fades in soft, bright and a little bigger than the screen,
+  then sharpens and settles to its own colours as it shrinks to its place; it leaves the same way.
 - **Controls in glass.** OPTIONS > Controls opened the game's own screen; it's a page of OPTIONS on every game:
   each button with the key and the controller button it's on, A and then the one to use, SELECT (or the cross)
   to put one back, START to reset them all. The game's own rules are kept: a key another button had swaps with

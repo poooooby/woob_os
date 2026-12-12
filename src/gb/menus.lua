@@ -113,8 +113,8 @@ return function(H, Gd, deps)
       c.done = true
       onClosed(m)
     end
-    -- (grow: out of a battle it comes in over the field as OPTIONS does, growing from the screen's middle)
-    if not Sh.openFull("menus", game.save, closed, nil, { menu = m, chrome = false, grow = not m.battle }) then
+    -- (grow: it comes in over the field or the battle as OPTIONS does, growing from the screen's middle)
+    if not Sh.openFull("menus", game.save, closed, nil, { menu = m, chrome = false, grow = true }) then
       return false
     end
     cur = c
@@ -501,7 +501,7 @@ return function(H, Gd, deps)
     return Sh.openFull("menus", game.save, function()
       local res = m.result or {}
       after(type(res.picked) == "number" and res.picked + 1 or nil)
-    end, nil, { menu = m, chrome = false }) == true
+    end, nil, { menu = m, chrome = false, grow = true }) == true
   end
 
   -- ------- a move chosen for something (a PP item's, the Move Deleter's): the summary's moves in the window that's up,
@@ -530,7 +530,7 @@ return function(H, Gd, deps)
     return Sh.openFull("menus", game.save, function()
       local res = m.result or {}
       after(type(res.picked) == "number" and res.picked + 1 or nil)
-    end, nil, { menu = m, chrome = false }) == true
+    end, nil, { menu = m, chrome = false, grow = true }) == true
   end
   local function pickState(game, mon, choose, answer)
     local s = H.noId({ isOpaque = false, woobOsAbove = true, woobOsPick = true, game = game, mon = mon,
@@ -684,7 +684,7 @@ return function(H, Gd, deps)
       self.phase = "resolving"
       self:pushFront(self.battle:takeEvents())
       self:advanceQueue()
-    end, nil, { menu = m, chrome = false })
+    end, nil, { menu = m, chrome = false, grow = true })
     if not opened then
       self.phase = was
       return nil

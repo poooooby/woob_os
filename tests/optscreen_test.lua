@@ -515,6 +515,39 @@ do
     frame(5)
     frame(1, "b")
     T.check(not Ts.isOpen(), "B: closed, back to the manager")
+    -- (with a canvas: a scene grows in and shrinks away too, what's under it shown meanwhile; one still on its
+    -- way out when the next is asked for is gone at once; an evolution's way is the dream)
+    rawset(G, "newCanvas", function() return { getDimensions = function() return 480, 320 end } end)
+    rawset(G, "getDimensions", function() return 480, 320 end)
+    Ts._canGrow = nil
+    ms:openOptions(entry)
+    T.check(Ts.isOpen() and Ts.growing() and Ts.state().grow.style == "grow", "a scene with a canvas: growing in")
+    frame(15)
+    T.check(Ts.isOpen() and not Ts.growing(), "  whole")
+    frame(1, "b")
+    T.check(Ts.isOpen() and Ts.leaving(), "B: shrinking away")
+    ms:openOptions(entry)
+    T.check(Ts.isOpen() and not Ts.leaving() and Ts.state().grow.phase == "in",
+            "the next asked for while it's still going: it's gone at once, the new one coming")
+    frame(15)
+    frame(1, "b")
+    frame(12)
+    T.check(not Ts.isOpen() and not Stack.has(Sh.SCENE_ID), "and away")
+    -- (the dream: its times its own, white first, the close waiting as long)
+    local okD = Sh.openScene("options", s, nil, { scene = Os.modPage and { page = Os.modPage("woob_os", game) } or nil, dream = true })
+    if okD then
+      local gd = Ts.state().grow
+      T.check(gd and gd.style == "dream" and gd.phase == "in", "an evolution's way in: the dream")
+      frame(math.ceil(Ts.DREAM.IN * 60) + 3)
+      T.check(Ts.isOpen() and not Ts.growing(), "  settled after its " .. Ts.DREAM.IN .. " s")
+      Ts.state().ctx.done()
+      T.check(Ts.isOpen() and Ts.leaving() and Ts.state().grow.style == "dream", "  closed: up into white first")
+      frame(math.ceil(Ts.DREAM.OUT * 60) + 3)
+      T.check(not Ts.isOpen(), "  then gone")
+    end
+    rawset(G, "newCanvas", nil)
+    rawset(G, "getDimensions", nil)
+    Ts._canGrow = nil
   end
 end
 

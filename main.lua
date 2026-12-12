@@ -1581,7 +1581,10 @@ return function(mod)
   end
   -- the PokéNav's Match Call / Trainer's Eyes and Condition: our apps instead (Settings: pokenavApps)
   local Pokenav = makePokenav and makePokenav(engine, {
-    open = function(appId, s, onClose, state) return Sh and Sh.openFull(appId, s, onClose, state) or false end,
+    -- (grow: the PokéNav's Phone / Condition / Ribbons come in over the field as the START menu's screens do)
+    open = function(appId, s, onClose, state)
+      return Sh and Sh.openFull(appId, s, onClose, state, { grow = true }) or false
+    end,
     enabled = function()
       return option("desktop", true) ~= false and env.padOption()
         and (not Settings or Settings.get("pokenavApps", true) ~= false)

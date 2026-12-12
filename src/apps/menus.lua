@@ -297,7 +297,8 @@ return function(ctx, env, makeSummary, makeParty, makeBag)
     -- (on the Kanto Gear's screen, a battle's: the Bag's compact look, the party's smaller title and names)
     if st.bag then st.bag.compact = ctx.gear == true end
     if st.party then st.party.compact = ctx.gear == true end
-    if not st.closed then
+    -- (ctx.frozen: drawn under a scene that's coming in or going out -- as it stands, nothing stepped)
+    if not st.closed and not ctx.frozen then
       if st.page == "party" and st.party then step(Pc.tick(st.party, clock))
       elseif st.page == "bag" and st.bag then step(Bc.tick(st.bag, clock)) end
     end

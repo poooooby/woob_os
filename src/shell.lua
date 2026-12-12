@@ -132,8 +132,10 @@ return function(mod, deps)
 
   local Layer = { isMenu = true }
   Sh.layer = Layer
-  -- (the PC fading in over the field: the field shown under it while `deskSee`)
+  -- (the PC fading in over the field: the field shown under it while `deskSee`; a scene coming in or going out
+  -- over what's under it: `sceneSee`)
   local deskSee = false
+  local sceneSee = false
   function Layer.handleInput(input) D.input(input) end
   function Layer.update() end
   function Layer.draw()
@@ -270,7 +272,9 @@ return function(mod, deps)
     feed(sceneInput(input), Ts)
   end
   function SceneLayer.update() end
-  function SceneLayer.draw() Layer.draw() end
+  function SceneLayer.draw()
+    if not sceneSee then Layer.draw() end
+  end
   -- (a battle's menu on the Kanto Gear's screen takes the buttons the battle hands its menus)
   function Sh.feedHost(input)
     if Gp and Gp.isBattle and Gp.isBattle() then feed(input, Gp)
@@ -284,6 +288,7 @@ return function(mod, deps)
   local seeField = false
   local SEE = { hideBelow = true, fullscreen = function() return not seeField end }
   local SEE_DESK = { hideBelow = true, fullscreen = function() return not deskSee end }
+  local SEE_SCENE = { hideBelow = true, fullscreen = function() return not sceneSee end }
   -- (the game's screen black under a full-screen window; nothing while the field shows through)
   function MapLayer.draw()
     if not seeField then Layer.draw() end
@@ -298,7 +303,8 @@ return function(mod, deps)
     local Stack = engine("src.ui.game3.stack")
     if not Stack then return false end
     local ok, err = pcall(Stack.push, id, layer,
-      (see and (layer == Layer and SEE_DESK or SEE)) or (layer == WatchLayer and OVER or FULL))
+      (see and (layer == Layer and SEE_DESK or (layer == SceneLayer and SEE_SCENE or SEE)))
+      or (layer == WatchLayer and OVER or FULL))
     if not ok then
       if log then log:warn("the desktop could not open: %s", tostring(err)) end
       return false
@@ -494,7 +500,7 @@ return function(mod, deps)
         ctx.warm, ctx.back, ctx.fade = true, back, nil
         ctx.resume = resume ~= nil and { app = back, state = resume } or nil
         D.open(ctx)
-        push()
+        push(nil, nil, true)
       end
       if H and H.hold then H.hold(reopen) end
       local ok, err = pcall(open, reopen)
@@ -522,7 +528,8 @@ return function(mod, deps)
     D.open(ctx)
     local fading = ctx.fade and D.state() and D.state().fadeAt ~= nil
     if fading then deskSee = true end
-    if not push(nil, nil, fading) then
+    -- (always the layer that can show the field: logged off, the black lifts off it)
+    if not push(nil, nil, true) then
       deskSee = false
       D.close()
       return false
@@ -586,6 +593,7 @@ return function(mod, deps)
   -- the 3D map in place of the game's region map (opts: show()'s own: session, mode, onPick, onClose);
   -- family "frlg" | "rse" (which module asked); false: let the game's map open
   function Sh.openTownMap(opts, orig, family)
+    if Tm and Tm.leaving and Tm.leaving() then Tm.finishOut() end
     if not Tm or Tm.isOpen() or D.isOpen() or (Wt and Wt.isOpen()) then return false end
     if Sh.enabled and not Sh.enabled() then return false end
     if deps.map3dOn and not deps.map3dOn() then return false end
@@ -594,12 +602,23 @@ return function(mod, deps)
     local ctx = { session = opts.session, mode = "townmap", family = family, rows = {} }
     function ctx.row() return nil end
     local closed = false
+    -- (it grows in over the field and shrinks away before the game hears: see, leave)
+    local function see(on)
+      seeField = on == true
+      if H and H.opaque then H.opaque(Sh.MAP_ID, not seeField) end
+    end
     local function close()
       if closed then return false end
       closed = true
       Tm.close()
+      see(false)
       pop(Sh.MAP_ID)
       return true
+    end
+    local function leave(after)
+      if closed then return end
+      local function gone() if close() then after() end end
+      if not (Tm.shrink and Tm.shrink(gone)) then gone() end
     end
     ctx.finish, ctx.done, ctx.logoff = close, close, close
     function ctx.over() end
@@ -609,38 +628,43 @@ return function(mod, deps)
     local so = { mode = fly and "fly" or "town" }
     -- (Fly: the game's own callback, as its map hands it: it flies)
     function so.pick(region, place)
-      if not close() then return end
-      local a, b = Model.pickArgs(region, place)
-      if family == "frlg" then
-        if opts.onPick then opts.onPick(a, b) elseif opts.onClose then opts.onClose(nil) end
-      else
-        if opts.onPick then opts.onPick(a, b) end
-        if opts.onClose then opts.onClose(true) end
-      end
+      leave(function()
+        local a, b = Model.pickArgs(region, place)
+        if family == "frlg" then
+          if opts.onPick then opts.onPick(a, b) elseif opts.onClose then opts.onClose(nil) end
+        else
+          if opts.onPick then opts.onPick(a, b) end
+          if opts.onClose then opts.onClose(true) end
+        end
+      end)
     end
     -- (B: closed as the game's own map closes; its Fly map goes back to the party menu)
     function so.cancel()
-      if not close() then return end
-      if family == "frlg" then
-        if opts.onClose then opts.onClose(nil) end
-        if fly then
-          local PartyMenu = engine("src.ui.game3.party_menu")
-          if PartyMenu and PartyMenu.returnFromFlyMap then pcall(PartyMenu.returnFromFlyMap) end
+      leave(function()
+        if family == "frlg" then
+          if opts.onClose then opts.onClose(nil) end
+          if fly then
+            local PartyMenu = engine("src.ui.game3.party_menu")
+            if PartyMenu and PartyMenu.returnFromFlyMap then pcall(PartyMenu.returnFromFlyMap) end
+          end
+        elseif opts.onClose then
+          opts.onClose(false)
         end
-      elseif opts.onClose then
-        opts.onClose(false)
-      end
+      end)
     end
     -- (START: the game's own map, as it would have opened)
     function so.classic()
       if not close() then return end
       orig(opts)
     end
+    so.grow = see
     if not Tm.open(ctx, so) then return false end
-    if not push(Sh.MAP_ID, MapLayer) then
+    if not push(Sh.MAP_ID, MapLayer, true) then
       Tm.close()
+      see(false)
       return false
     end
+    if seeField then see(true) end
     return true
   end
 
@@ -648,15 +672,22 @@ return function(mod, deps)
   -- walls' Town Map). o: { session, mode = "fly" | "town", onPick(region, place) (fly: the place chosen),
   -- onClose() (B; not after a pick) } -> true when it opened
   function Sh.openMapScreen(o)
+    if Tm and Tm.leaving and Tm.leaving() then Tm.finishOut() end
     if not Tm or Tm.isOpen() or D.isOpen() or (Wt and Wt.isOpen()) then return false end
     if deps.map3dOn and not deps.map3dOn() then return false end
     local ctx = { session = o.session, mode = "townmap", family = familyOf(gameId()), rows = {} }
     function ctx.row() return nil end
     local closed = false
+    -- (it grows in over the field and shrinks away before the game hears: see, leave)
+    local function see(on)
+      seeField = on == true
+      if H and H.opaque then H.opaque(Sh.MAP_ID, not seeField) end
+    end
     local function close()
       if closed then return false end
       closed = true
       Tm.close()
+      see(false)
       pop(Sh.MAP_ID)
       return true
     end
@@ -674,13 +705,16 @@ return function(mod, deps)
       return close0()
     end
     ctx.finish, ctx.done, ctx.logoff = close, close, close
+    local function leave(after)
+      if closed then return end
+      local function gone() if close() then after() end end
+      if not (Tm.shrink and Tm.shrink(gone)) then gone() end
+    end
     function so.pick(region, place)
-      if not close() then return end
-      if o.onPick then o.onPick(region, place) end
+      leave(function() if o.onPick then o.onPick(region, place) end end)
     end
     function so.cancel()
-      if not close() then return end
-      if o.onClose then o.onClose() end
+      leave(function() if o.onClose then o.onClose() end end)
     end
     -- (START: the game's own map, as it would have opened)
     if o.classic then
@@ -689,11 +723,14 @@ return function(mod, deps)
         o.classic()
       end
     end
+    so.grow = see
     if not Tm.open(ctx, so) then return false end
-    if not push(Sh.MAP_ID, MapLayer) then
+    if not push(Sh.MAP_ID, MapLayer, true) then
       Tm.close()
+      see(false)
       return false
     end
+    if seeField then see(true) end
     return true
   end
 
@@ -710,6 +747,8 @@ return function(mod, deps)
       if okG and opened then return true end
       if not okG and log then log:warn("the Kanto Gear's screen couldn't take the menu: %s", tostring(opened)) end
     end
+    -- (the last one still on its way out: gone at once, the game told, before this one comes)
+    if Tm and Tm.leaving and Tm.leaving() then Tm.finishOut() end
     if not Tm or Tm.isOpen() or D.isOpen() or (Wt and Wt.isOpen()) then return false end
     local app = A.byId(appId)
     if not (app and app.window) then return false end
@@ -798,8 +837,16 @@ return function(mod, deps)
     local r = Ts.state()
     return appId == nil or (r ~= nil and r.ctx ~= nil and r.ctx.app == appId)
   end
+  -- -> true when a scene can be opened: none up, or one only on its way out (Sh.openScene ends that one first --
+  -- an evolution right after another, after a catch's page). Who asks "may I open one" asks this, not sceneOpen
+  function Sh.sceneFree()
+    if not (Ts and Ts.isOpen()) then return true end
+    return Ts.leaving ~= nil and Ts.leaving() == true
+  end
   -- -> true when it opened; onClose after ctx.done()
   function Sh.openScene(appId, s, onClose, o)
+    -- (the last one still on its way out -- an evolution right after another, after a catch's page: gone at once)
+    if Ts and Ts.leaving and Ts.leaving() then Ts.finishOut() end
     if not Ts or Ts.isOpen() then return false end
     local app = A.byId(appId)
     if not (app and app.window) then return false end
@@ -808,23 +855,41 @@ return function(mod, deps)
                   scene = o.scene }
     function ctx.row() return nil end
     local closed = false
+    -- (o.grow / o.dream: the host brings it in over what's under it -- the field, a battle, a menu of ours -- and
+    -- takes it away the same way; what's under shows through meanwhile)
+    local moving = o.grow or o.dream
+    local function see(on)
+      sceneSee = on == true
+      if H and H.opaque then H.opaque(Sh.SCENE_ID, not sceneSee) end
+    end
     local function close()
       if closed then return end
       closed = true
       Ts.close()
+      if moving then see(false) end
       pop(Sh.SCENE_ID)
       if onClose then onClose() end
+    end
+    if moving then
+      local shut = close
+      close = function()
+        if closed then return end
+        if not (Ts.shrink and Ts.shrink(shut)) then shut() end
+      end
     end
     ctx.finish, ctx.done, ctx.logoff = close, close, close
     function ctx.over() end
     function ctx.original() end
     function ctx.sheet() end
-    local so = { maker = app.window, app = appId, chrome = false, cancel = function() end, noHints = true }
+    local so = { maker = app.window, app = appId, chrome = false, cancel = function() end, noHints = true,
+                 grow = o.grow and not o.dream and see or nil, dream = o.dream and see or nil }
     if not Ts.open(ctx, so) then return false end
-    if not push(Sh.SCENE_ID, SceneLayer) then
+    if not push(Sh.SCENE_ID, SceneLayer, moving) then
       Ts.close()
+      if moving then see(false) end
       return false
     end
+    if moving and sceneSee then see(true) end
     return true
   end
 
@@ -1125,6 +1190,16 @@ return function(mod, deps)
   -- each frame (render.hud): the once-a-second tick; the desktop or the pad drawn over the
   -- whole window, else a notification's banner over the field once the player is free
   local tickAt = -1
+  -- (a scene coming in or going out over a menu of ours -- an evolution from the Bag's Rare Candy: the menu drawn
+  -- under it, as it stood: ctx.frozen, nothing of it stepped)
+  local function underScene(G, viewport)
+    if not (Ts.growing and Ts.growing() and Tm and Tm.isOpen()) then return end
+    local st = Tm.state()
+    local c = st and st.ctx
+    if c then c.frozen = true end
+    pcall(Tm.draw, G, viewport)
+    if c then c.frozen = nil end
+  end
   function Sh.frame(game, viewport)
     frameN = frameN + 1
     local G = love and love.graphics
@@ -1164,6 +1239,7 @@ return function(mod, deps)
           G.setShader()
           G.setBlendMode("alpha")
           local area = not noPad and touchArea(viewport) or nil
+          underScene(G, viewport)
           local okS, errS = pcall(Ts.draw, G, area and withArea(viewport, area) or viewport)
           G.pop()
           if not okS and log then log:warn("the scene's draw failed: %s", tostring(errS)) end
@@ -1194,6 +1270,7 @@ return function(mod, deps)
           G.setShader()
           G.setBlendMode("alpha")
           local area = not noPad and touchArea(viewport) or nil
+          underScene(G, viewport)
           local okS, errS = pcall(Ts.draw, G, area and withArea(viewport, area) or viewport)
           G.pop()
           if not okS and log then log:warn("the scene's draw failed: %s", tostring(errS)) end

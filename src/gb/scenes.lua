@@ -38,7 +38,7 @@ return function(H, Gd, Art, deps)
   end
   local function on(kind) return deps.on == nil or deps.on(kind) == true end
   local function data() return Gd.data() end
-  local function free() return Sh and Sh.openScene and not Sh.sceneOpen() end
+  local function free() return Sh and Sh.openScene and Sh.sceneFree() end
 
   -- ------- the games' words, sounds and music
 
@@ -314,7 +314,7 @@ return function(H, Gd, Art, deps)
         if onDone then onDone() end
       end,
     })
-    return Sh.openScene("evolution", game.save, nil, { scene = job }) == true
+    return Sh.openScene("evolution", game.save, nil, { scene = job, dream = true }) == true
   end
 
   -- Gen 2: the "Gen2EvolutionAnim" screen's place -> a carrier, or nil (the game's own)
@@ -373,7 +373,7 @@ return function(H, Gd, Art, deps)
           popIfTop(game, c)
         end,
       })
-      return Sh.openScene("evolution", game.save, nil, { scene = job }) == true
+      return Sh.openScene("evolution", game.save, nil, { scene = job, dream = true }) == true
     end, function()
       game.stack:push(EA.new(game, opts))
     end)
@@ -433,7 +433,7 @@ return function(H, Gd, Art, deps)
     function job.abandon() if c then c.done = true end end
     c = carrier(game, function()
       if not free() then return false end
-      return Sh.openScene("caught", game.save, nil, { scene = job }) == true
+      return Sh.openScene("caught", game.save, nil, { scene = job, grow = true }) == true
     end, nil)
     function c.lost()
       c.done = true
@@ -522,7 +522,7 @@ return function(H, Gd, Art, deps)
     function job.abandon() if c then c.done = true end end
     c = carrier(game, function()
       if not free() then return false end
-      return Sh.openScene("caught", game.save, nil, { scene = job }) == true
+      return Sh.openScene("caught", game.save, nil, { scene = job, grow = true }) == true
     end, nil)
     function c.lost()
       c.done = true

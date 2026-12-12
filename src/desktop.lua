@@ -62,9 +62,10 @@ return function(deps)
   -- the end of LOGO), the desktop fading up
   D.BOOT = { BLACK = 0.25, LOGO = 1.1, FILL = 0.75, REVEAL = 0.45 }
   -- how they come and go (seconds; 0: at once). The PC: the field to black, then the black off the PC, its boot
-  -- starting from there (ctx.fade, ctx.seeField: the shell shows the field under the black). WoobPad: up from under
-  -- the screen's foot, a little past its place and back; put away, the same backwards (ctx.rise)
-  D.FADE = { IN = 0.16, OUT = 0.2 }
+  -- starting from there (ctx.fade, ctx.seeField: the shell shows the field under the black); logged off, the same
+  -- backwards -- the PC to black (LEAVE), then the black off the field (LIFT) and only then the game told. WoobPad:
+  -- up from under the screen's foot, a little past its place and back; put away, the same backwards (ctx.rise)
+  D.FADE = { IN = 0.16, OUT = 0.2, LEAVE = 0.16, LIFT = 0.2 }
   D.SLIDE = { IN = 0.28, OUT = 0.22, PAST = 1.15 }
   -- (0 -> 1, a little past 1 on the way: the bounce at the top)
   local function pastAndBack(t)
@@ -598,6 +599,11 @@ return function(deps)
       if not r.leaveAt then r.leaveAt, r.menuOpen = now(), false end
       return
     end
+    -- (the PC: to black first, the black lifting off the field; the draw logs it off once that's done)
+    if not PAD and D.FADE.IN > 0 and D.FADE.LEAVE > 0 then
+      if not r.outAt then r.outAt, r.menuOpen = now(), false end
+      return
+    end
     if r.ctx.logoff then r.ctx.logoff() end
   end
   local function menuChoose(i)
@@ -658,7 +664,7 @@ return function(deps)
     if not (r and input) then return end
     cur = input
     -- (on its way in through black, or on its way out: nothing answers)
-    if r.leaveAt or (r.fadeAt and not r.fadeOutAt) then return end
+    if r.leaveAt or r.outAt or (r.fadeAt and not r.fadeOutAt) then return end
     if r.waitRelease then
       local okD, down = pcall(input.isDown, input, "a")
       if input:wasPressed("a") or (okD and down) then return end
@@ -780,7 +786,7 @@ return function(deps)
 
   function D.wheel(dy)
     if not r then return false end
-    if r.leaveAt then return true end
+    if r.leaveAt or r.outAt then return true end
     if r.sheet == "notes" and Nd then
       Nd.wheel(dy)
       return true
@@ -862,7 +868,7 @@ return function(deps)
 
   function D.pointer(ev)
     if not (r and type(ev) == "table") then return false end
-    if r.leaveAt or (r.fadeAt and not r.fadeOutAt) then
+    if r.leaveAt or r.outAt or (r.fadeAt and not r.fadeOutAt) then
       r.press = nil
       return true
     end
@@ -2702,6 +2708,28 @@ return function(deps)
       r.t0 = r.booted and clock - bootLength() or clock
       if r.ctx.seeField then pcall(r.ctx.seeField, false) end
     end
+    -- (the PC logged off: once it's under black the field shows under that and the black lifts off it; then the
+    -- game is told)
+    if r.outAt then
+      local t = clock - r.outAt
+      if t >= D.FADE.LEAVE + D.FADE.LIFT then
+        local away = r.ctx.logoff
+        r.outAt = nil
+        if away then away() end
+        return
+      end
+      if t >= D.FADE.LEAVE then
+        if not r.outSee then
+          r.outSee = true
+          if r.ctx.seeField then pcall(r.ctx.seeField, true) end
+        end
+        K.frame(g, vp, D.PAGE, 0)
+        g.setColor(0, 0, 0, max(0, 1 - (t - D.FADE.LEAVE) / max(0.001, D.FADE.LIFT)))
+        g.rectangle("fill", 0, 0, K.ww, K.wh)
+        g.setColor(1, 1, 1, 1)
+        return
+      end
+    end
     -- (the pad put away: gone once it's back under the foot)
     if r.leaveAt and clock - r.leaveAt >= D.SLIDE.OUT then
       local away = r.ctx.logoff
@@ -2875,6 +2903,11 @@ return function(deps)
       local halves = halvesOf(hints)
       drawHints(halves[1], L.hints, C.bar, false, C.ink, C.ink)
       drawHints(halves[2], L.hints2, C.bar, false, C.ink, C.ink)
+    end
+    -- (the PC's way out: the black coming over it)
+    if r.outAt then
+      g.setColor(0, 0, 0, min(1, max(0, (clock - r.outAt) / max(0.001, D.FADE.LEAVE))))
+      g.rectangle("fill", 0, 0, K.ww, K.wh)
     end
     -- (the PC's way in: the black lifting off it)
     if r.fadeOutAt then

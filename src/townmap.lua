@@ -16,6 +16,12 @@
 --                        The whole window is drawn into a canvas of the window's size and that laid over the
 --                        field, smaller and fainter: one fade for everything in it, no text made at odd sizes.
 --                        Where canvases can't be made (headless) it opens and closes at once.
+--   opts.dream = see(on): an evolution's way in -- the scene fading in over what's there blurred, brightened (its
+--                        gamma lifted) and bigger than the screen, sharpening and settling to its own colours as
+--                        it shrinks to its place; out, the same backwards. One shader (a small copy of the
+--                        canvas, 25 taps, a power on the colours); without it, as grow. Tm.shrink as for grow.
+--                        Tm.leaving() / Tm.finishOut(): one still on its way out is ended at once (the next
+--                        screen is asked for before it's gone).
 --   opts.veil = see(on): a fade through black from the field and back to it, the host's own (a shop
 --                        counter): the field to black, then the window up from it; Tm.leave(after) the
 --                        same backwards, after() once the field is back. see(true) shows the field
@@ -59,9 +65,10 @@ return function(deps)
       r.veil = { phase = "in", t = now(), after = nil }
       pcall(opts.veil, true)
     end
-    if opts.grow and Tm.GROW.IN > 0 and Tm.canGrow() then
-      r.grow = { phase = "in", t = now(), after = nil }
-      pcall(opts.grow, true)
+    r.see = opts.dream or opts.grow
+    if r.see and (opts.dream and Tm.DREAM or Tm.GROW).IN > 0 and Tm.canGrow() then
+      r.grow = { phase = "in", t = now(), after = nil, style = opts.dream and "dream" or "grow" }
+      pcall(r.see, true)
     end
     return true
   end
@@ -86,47 +93,179 @@ return function(deps)
     end
     return Tm._canGrow
   end
-  -- (the canvas let go: it's the window's size, held only while something moves)
+  -- (the dream's small copy and its shader: a blur and the colours lifted. As src/frost.lua's: no precision
+  -- statement, constant loops, uniforms in the pixel stage only -- OpenGL ES takes it)
+  local growS, growSW, growSH = nil, 0, 0
+  local dreamSh, dreamTried = nil, false
+  local TEXEL = { 0, 0 }
+  local DREAM_GLSL = [[
+uniform vec2 uTexel;
+uniform float uGamma;
+uniform float uGain;
+vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
+  vec4 sum = vec4(0.0);
+  for (int i = -2; i <= 2; i++) {
+    for (int j = -2; j <= 2; j++) {
+      sum += Texel(tex, tc + vec2(float(i), float(j)) * uTexel);
+    }
+  }
+  vec4 c = sum / 25.0;
+  c.rgb = pow(max(c.rgb, vec3(0.0)), vec3(uGamma)) * uGain;
+  return c * color;
+}
+]]
+  local function dreamShader(G)
+    if not dreamTried then
+      dreamTried = true
+      local ok, sh = pcall(G.newShader, DREAM_GLSL)
+      dreamSh = ok and sh or nil
+      if not ok then log("the dream's shader couldn't be made: %s", tostring(sh)) end
+    end
+    return dreamSh
+  end
+  -- (the canvases let go: the window's size, held only while something moves)
   function Tm.growDone()
     if growC and type(growC) == "userdata" and growC.release then pcall(growC.release, growC) end
+    if growS and type(growS) == "userdata" and growS.release then pcall(growS.release, growS) end
     growC, growW, growH = nil, 0, 0
+    growS, growSW, growSH = nil, 0, 0
   end
-  -- -> true when it's shrinking away now (after() comes later), false: nothing to play, close at once
+  -- (an evolution's: from FROM of its size; GAMMA the power on its colours at its softest (under 1: brighter),
+  -- GAIN how much brighter still, BLUR the blur's step in the small copy's texels)
+  Tm.DREAM = { IN = 0.5, OUT = 0.3, FROM = 1.16, GAMMA = 0.55, GAIN = 1.25, BLUR = 1.5 }
+  local function timesOf(style) return style == "dream" and Tm.DREAM or Tm.GROW end
+  -- -> true when it's on its way out now (after() comes later), false: nothing to play, close at once
   function Tm.shrink(after)
-    if not (r and r.opts.grow and Tm.GROW.OUT > 0 and Tm.canGrow()) then return false end
+    if not (r and r.see and Tm.canGrow()) then return false end
+    local style = r.opts.dream and "dream" or "grow"
+    local T = timesOf(style)
+    if T.OUT <= 0 then return false end
     local g = r.grow
     if g and (g.phase == "out" or g.phase == "gone") then return true end
     -- (from partway in: back from where it is)
     local k = 1
-    if g and g.phase == "in" then k = min(1, max(0, (now() - g.t) / Tm.GROW.IN)) end
-    r.grow = { phase = "out", t = now() - (1 - k) * Tm.GROW.OUT, after = after }
-    pcall(r.opts.grow, true)
+    if g and g.phase == "in" and style == "grow" then k = min(1, max(0, (now() - g.t) / T.IN)) end
+    r.grow = { phase = "out", t = now() - (1 - k) * T.OUT, after = after, style = style }
+    pcall(r.see, true)
     return true
   end
   function Tm.growing() return r ~= nil and r.grow ~= nil and r.grow.phase ~= nil end
-  -- (stepped once a frame from the draw) -> how much of it is there, 0 .. 1 | nil while it stands
+  function Tm.leaving() return r ~= nil and r.grow ~= nil and r.grow.phase == "out" end
+  -- (still on its way out when the next screen is asked for: gone at once, the game told)
+  function Tm.finishOut()
+    local g = r and r.grow
+    if not (g and g.phase == "out") then return end
+    local after = g.after
+    g.phase, g.after = "gone", nil
+    Tm.growDone()
+    if after then after() end
+  end
+  -- (stepped once a frame from the draw) -> how far through its way in or out, 0 .. 1 | nil while it stands
   local function growStep(clock)
     local g = r.grow
     if not (g and g.phase) then return nil end
+    local T = timesOf(g.style)
     if g.phase == "in" then
-      local t = (clock - g.t) / Tm.GROW.IN
+      local t = (clock - g.t) / T.IN
       if t >= 1 then
         g.phase = nil
-        pcall(r.opts.grow, false)
+        pcall(r.see, false)
         Tm.growDone()
         return nil
       end
-      return K.outCubic(t)
+      return max(0, t)
     end
-    local t = (clock - g.t) / Tm.GROW.OUT
+    local t = (clock - g.t) / T.OUT
     if g.phase == "gone" or t >= 1 then
       local after = g.after
       g.phase, g.after = "gone", nil
       Tm.growDone()
       if after then after() end
-      return 0
+      return 1
     end
-    return K.outCubic(1 - t)
+    return max(0, t)
+  end
+  local function smooth(t)
+    t = t < 0 and 0 or (t > 1 and 1 or t)
+    return t * t * (3 - 2 * t)
+  end
+  -- (the canvas the window was drawn into, laid on the target: s its size, a how much of it)
+  local function lay(G, s, a, add)
+    G.setBlendMode(add and "add" or "alpha", "premultiplied")
+    G.setColor(a, a, a, a)
+    G.draw(growC, K.ww / 2, K.wh / 2, 0, s, s, growW / 2, growH / 2)
+    G.setBlendMode("alpha")
+  end
+  local function wash(G, v, a)
+    G.setColor(v, v, v, a)
+    G.rectangle("fill", 0, 0, K.ww, K.wh)
+  end
+  -- (the dream: the canvas laid sharp at `a`, its blurred small copy over that at `a * soft`, both with their
+  -- colours lifted by `soft` -- soft 1: all blur and brightest, 0: the scene as it is) -> false without the shader
+  local function dream(G, target, s, a, soft)
+    local sh = dreamShader(G)
+    if not sh then return false end
+    local D = Tm.DREAM
+    local sw, sh2 = max(1, floor(growW / 6)), max(1, floor(growH / 6))
+    if not (growS and growSW == sw and growSH == sh2) then
+      if growS and type(growS) == "userdata" and growS.release then pcall(growS.release, growS) end
+      local ok, c = pcall(G.newCanvas, sw, sh2)
+      growS, growSW, growSH = ok and c or nil, sw, sh2
+      if growS and growS.setFilter then pcall(growS.setFilter, growS, "linear", "linear") end
+    end
+    if not growS then return false end
+    G.setCanvas(growS)
+    G.clear(0, 0, 0, 0)
+    G.setBlendMode("alpha", "premultiplied")
+    G.setColor(1, 1, 1, 1)
+    G.draw(growC, 0, 0, 0, sw / growW, sh2 / growH)
+    G.setCanvas(target)
+    G.setShader(sh)
+    pcall(sh.send, sh, "uGamma", 1 + (D.GAMMA - 1) * soft)
+    pcall(sh.send, sh, "uGain", 1 + (D.GAIN - 1) * soft)
+    TEXEL[1], TEXEL[2] = 0, 0
+    pcall(sh.send, sh, "uTexel", TEXEL)
+    lay(G, s, a)
+    if soft > 0 then
+      TEXEL[1], TEXEL[2] = D.BLUR / sw, D.BLUR / sh2
+      pcall(sh.send, sh, "uTexel", TEXEL)
+      local b = a * soft
+      G.setBlendMode("alpha", "premultiplied")
+      G.setColor(b, b, b, b)
+      G.draw(growS, K.ww / 2, K.wh / 2, 0, s * growW / sw, s * growH / sh2, sw / 2, sh2 / 2)
+      G.setBlendMode("alpha")
+    end
+    G.setShader()
+    return true
+  end
+  -- (the window, drawn into the canvas, onto what's under it: p how far through its way in or out)
+  local function compose(G, p, target)
+    local g = r.grow
+    local coming = g.phase == "in"
+    if g.style == "dream" then
+      local D = Tm.DREAM
+      local done
+      if coming then
+        -- (in over what's there: quickly there but all blur, bright and big; then sharpening, its colours
+        -- settling, shrinking to its place. The black it stands on comes up behind it)
+        local k = K.outCubic(p)
+        local a = smooth(p * 2.2)
+        wash(G, 0, a)
+        done = dream(G, target, 1 + (D.FROM - 1) * (1 - k), a, 1 - smooth((p - 0.2) / 0.8))
+      else
+        -- (going: softening and brightening as it swells a little, then fading off what's under)
+        local a = 1 - smooth((p - 0.35) / 0.65)
+        wash(G, 0, a)
+        done = dream(G, target, 1 + (D.FROM - 1) * 0.5 * smooth(p), a, smooth(p * 1.6))
+      end
+      if done then return end
+      -- (no shader here: as any other screen comes and goes)
+    end
+    -- (a black coming up behind it -- whole, it's the black the window stands on -- then the window itself,
+    -- smaller and fainter the less of it there is)
+    local k = K.outCubic(coming and p or 1 - p)
+    wash(G, 0, k)
+    lay(G, Tm.GROW.FROM + (1 - Tm.GROW.FROM) * k, k)
   end
 
   -- ------- the veil: in (the field to black), up (the window from black), down (the window to black),
@@ -423,17 +562,9 @@ return function(deps)
       G.rectangle("fill", 0, 0, K.ww, K.wh)
     end
     if gk then
-      -- (onto the field: a black coming up behind it -- whole, it's the black the window stands on -- then the
-      -- window itself, smaller and fainter the less of it there is)
       G.setCanvas(target)
       G.setScissor()
-      G.setColor(0, 0, 0, gk)
-      G.rectangle("fill", 0, 0, K.ww, K.wh)
-      local s = Tm.GROW.FROM + (1 - Tm.GROW.FROM) * gk
-      G.setBlendMode("alpha", "premultiplied")
-      G.setColor(gk, gk, gk, gk)
-      G.draw(growC, K.ww / 2, K.wh / 2, 0, s, s, growW / 2, growH / 2)
-      G.setBlendMode("alpha")
+      compose(G, gk, target)
       G.setColor(1, 1, 1, 1)
     end
     if deps.keepHits then keepHits() end

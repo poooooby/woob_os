@@ -50,6 +50,7 @@ docs/screenshots/retro-dark-party.png
 docs/screenshots/retro-dark-slots.png
 wallpapers/blastoise-test-wallpaper.png
 tests/drivers/textaudit.lua
+tests/drivers/transitions.lua
 tools/build_atlas.py
 tools/build_fonts.py
 tools/atlas/ball.png

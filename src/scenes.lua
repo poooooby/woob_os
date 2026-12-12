@@ -25,10 +25,10 @@ return function(engine, deps)
   -- -> true when ours took it
   function Sc.evolution(mon, post, opts)
     opts = opts or {}
-    if not on("evolution") or opts.headless or not (Ev and Sh.openScene) or Sh.sceneOpen() then return false end
+    if not on("evolution") or opts.headless or not (Ev and Sh.openScene) or not Sh.sceneFree() then return false end
     local job = Ev.job(mon, post, opts)
     if not job then return false end
-    if not Sh.openScene("evolution", opts.session or session(), nil, { scene = job }) then
+    if not Sh.openScene("evolution", opts.session or session(), nil, { scene = job, dream = true }) then
       job.abandon()
       return false
     end
@@ -36,17 +36,17 @@ return function(engine, deps)
   end
 
   function Sc.dexPage(sp, opts, family)
-    if not on("catch") or not (Cg and Sh.openScene) or Sh.sceneOpen() then return false end
+    if not on("catch") or not (Cg and Sh.openScene) or not Sh.sceneFree() then return false end
     local job = Cg.dex(sp, opts, family)
     if not job then return false end
-    return Sh.openScene("caught", (opts and opts.session) or session(), nil, { scene = job }) == true
+    return Sh.openScene("caught", (opts and opts.session) or session(), nil, { scene = job, grow = true }) == true
   end
 
   local NICK = { CAUGHT_MON = true, NICKNAME = true }
   -- -> the stand-in state (as Naming.open returns its own), or nil: the game's
   function Sc.naming(opts)
     opts = opts or {}
-    if not NICK[opts.template] or opts.hold or not on("catch") or not (Cg and Sh.openScene) or Sh.sceneOpen() then
+    if not NICK[opts.template] or opts.hold or not on("catch") or not (Cg and Sh.openScene) or not Sh.sceneFree() then
       return nil
     end
     local Naming = engine("src.ui.game3.naming")
@@ -58,7 +58,7 @@ return function(engine, deps)
     local StayMessage = engine("src.ui.game3.message")
     if StayMessage and StayMessage.closeStay then pcall(StayMessage.closeStay) end
     Naming.openFlag, Naming._state = true, stand
-    if not Sh.openScene("caught", opts.session or session(), nil, { scene = job }) then
+    if not Sh.openScene("caught", opts.session or session(), nil, { scene = job, grow = true }) then
       Naming.openFlag, Naming._state = false, nil
       return nil
     end

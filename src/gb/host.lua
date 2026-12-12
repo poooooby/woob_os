@@ -670,7 +670,7 @@ return function(mod, deps)
       c.cancel = finish
       c.fallback = function(g, o) return M.new(g, o) end
       c.open = function()
-        return Sh.openFull("radio", game.save, finish, { station = mr.station }, { mode = "radio", backKey = "hint.close" })
+        return Sh.openFull("radio", game.save, finish, { station = mr.station }, { mode = "radio", backKey = "hint.close", grow = true })
       end
       return c
     end })

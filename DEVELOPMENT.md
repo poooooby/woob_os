@@ -927,7 +927,12 @@ screenshots each. Settings changed by hand during it are the real ones.
   under the foot along `pastAndBack` (a back-out curve, `PAST` how far over), the whole draw moved by
   `K.transform` and the field's dim with it (`r.dimK`); put away (`logoff()` on the pad): `r.leaveAt`, the same
   curve backwards over `OUT` 0.22 s, nothing answering, and the draw calls `ctx.logoff()` once it's down. An
-  app's own `ctx.done()` / `ctx.finish()` still closes at once. Tests move their own clock, so the five that
+  app's own `ctx.done()` / `ctx.finish()` still closes at once. The PC logged off (`logoff()` off the pad:
+  `r.outAt`) goes the same way backwards -- `LEAVE` 0.16 s of black coming over it, then `ctx.seeField(true)` and
+  `LIFT` 0.2 s of the black lifting off the field, the draw only that black; then `ctx.logoff()`, so the game's
+  script (and its SE_PC_OFF) hears once the field is back. The desktop's layer is always the one that can show
+  the field now (`push(nil, nil, true)`: `SEE_DESK`), full screen while `deskSee` is off. A row handed to the
+  game's script (`ctx.finish(row)`) still closes at once: the game's own screen follows it. Tests move their own clock, so the five that
   open the PC or the pad zero `FADE.IN` / `SLIDE.IN` / `SLIDE.OUT` at the top; desktop_test and pad_test check
   the two on their own. Drivers: scratchpad `padpc_driver.lua` (Gen 3), `gbpadpc_driver.lua` (Crystal), the
   numbers made 2 s so a picture catches each partway.
@@ -936,8 +941,28 @@ screenshots each. Settings changed by hand during it are the real ones.
   battle` in src/menus.lua and src/gb/menus.lua's window: the Bag, the Pokémon menu, a summary -- so a script's
   party list or a move to forget in the field too), the Pokédex (`Sh.openDex`, the Game Boy host's) and the
   trainer card, which still plays its own card dropping away before the screen shrinks. In a battle they open
-  at once: the close's wait would sit between the battle and its menu. The Game Boy games' move choices opened
-  over the game's own screens, the shops (their veil) and the Pokémon Center (its own fade) are as they were. `Tm.GROW` `IN` 0.2 s: the window fades in over the field as it grows from `FROM`
+  at once: the close's wait would sit between the battle and its menu. -- No longer (the owner, later that day):
+  in a battle too (`grow = true`; the engine draws the battle under a layer that isn't full screen, so it shows
+  behind), and the field's screens: the Town Map / Fly map (`Sh.openTownMap` / `openMapScreen`: `leave(after)`
+  shrinks before the game's callbacks run), the PokéNav's apps, the Radio, the Game Boy games' move choices, and
+  the scenes (`Sh.openScene`'s `grow`: a catch's page and nickname, a mod's page; the scene layer's own
+  `sceneSee` / `SEE_SCENE`). The shops (their veil) and the Pokémon Center (its own fade) are as they were, and
+  a battle's menus on the Kanto Gear's screen (another host).
+  An evolution's is the dream (`Sh.openScene(..., { dream = true })`, `Tm.DREAM`: IN 0.5 s, OUT 0.3 s -- the owner's half second): the
+  scene fades in over what's there blurred, with its gamma lifted (`GAMMA` 0.55 as a power on the colours, `GAIN`)
+  and `FROM` 1.16 of its size, sharpening and settling to its own colours as it shrinks to its place; out, the
+  same backwards. (First a white bloom the scene came out of; the owner asked for the blur and the gamma in its
+  place.) One shader, `DREAM_GLSL` -- 25 taps over a sixth-size copy of the window's canvas, then the power;
+  written as src/frost.lua's so OpenGL ES takes it (checked with `LOVE_GRAPHICS_USE_OPENGLES=1`) -- laid twice:
+  the canvas sharp, the blurred copy over it by how soft it still is. Without the shader it comes as any other
+  screen. Two things the waits made necessary: a screen asked for while the last is still on its way out ends
+  that one at once (`Tm.leaving()` / `Tm.finishOut()`, in `Sh.openFull` / `openScene` / the maps) -- and who
+  asks "may I open a scene" asks `Sh.sceneFree()`, not `not Sh.sceneOpen()`, or a second evolution right after
+  the first would be the game's own; and a scene moving over a menu of ours (an evolution from the Bag's Rare
+  Candy) has that menu drawn under it standing still (`underScene`, `ctx.frozen`: src/apps/menus.lua steps
+  nothing). Drivers: scratchpad `dream_driver.lua`, `battlebag_driver.lua`, `mapgrow_driver.lua`,
+  `growall_driver.lua`; the old party / evobattle drivers have checks of their own that fail with or without
+  this (written before the Bag was ours). `Tm.GROW` `IN` 0.2 s: the window fades in over the field as it grows from `FROM`
   (0.88) of its size about the screen's middle; `Tm.shrink(after)` the same backwards over `OUT` 0.16 s, the
   shell's close waiting for it (as a veil's does), nothing answering on the way out; B partway in turns it back
   from where it is. The whole window is drawn into a canvas the size of what the hud is drawn onto and that laid

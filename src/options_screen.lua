@@ -428,13 +428,13 @@ return function(engine, deps)
 
   -- a mod's options page where the mod manager would open it: ours, over whatever's up
   local function openModPage(ms, m)
-    if not on() or not (Sh and Sh.openScene) or Sh.sceneOpen() or not (m and m.id) then return false end
+    if not on() or not (Sh and Sh.openScene) or not Sh.sceneFree() or not (m and m.id) then return false end
     local page = Os.modPage(m.id, ms and ms.game)
     if not page then return false end
     local model = { kind = "mod", page = page, ctx = { game = ms and ms.game } }
     local Runtime = engine("src.core.game3.runtime")
     local s = Runtime and call(Runtime.getSession)
-    return Sh.openScene("options", s, nil, { scene = model }) == true
+    return Sh.openScene("options", s, nil, { scene = model, grow = true }) == true
   end
 
   local function wrapFn(M, fname, key, impl)
