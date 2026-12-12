@@ -294,6 +294,29 @@ return function(engine)
     end
   end
 
+  -- (the last resort, the window closing with one that couldn't go back: any open box place, mail or not, else the
+  -- party, so it's never lost; what's placed leaves the hand)
+  function Bx.forceBack(s, held)
+    if not (s and held) then return end
+    local St = Storage()
+    local stor = St and St.ensure and St.ensure(s)
+    for i = held.n, 1, -1 do
+      local mon = held.mons[i]
+      if mon then
+        local bi, si
+        if stor then bi, si = St.findOpenSlot(stor) end
+        if bi then
+          stor.boxes[bi].mons[si] = mon
+          held.mons[i] = nil
+        elseif #Bx.party(s) < Bx.PARTY then
+          local party = Bx.party(s)
+          party[#party + 1] = mon
+          held.mons[i] = nil
+        end
+      end
+    end
+  end
+
   -- ------- release, items
 
   local function needed(s, mon, addr)
@@ -553,7 +576,9 @@ return function(engine)
     local name = tostring(call(P and P.moveName, id) or ("#" .. id))
     local rec = {
       id = id, slot = slot, name = titled(name), typeId = t,
-      typeName = tostring(call(Types and Types.name, t) or ""), pp = pp, maxPp = maxPp,
+      -- (WoobOS's words for its type, "type.<id>", as the Pokémon's own on the same page: the game keeps six capitals)
+      typeName = (T and T.has and T.has("type." .. t) and T("type." .. t)) or tostring(call(Types and Types.name, t) or ""),
+      pp = pp, maxPp = maxPp,
       ppText = ("%d/%d"):format(pp, maxPp), powerText = power > 1 and tostring(power) or "—",
       accText = acc > 0 and (tostring(acc) .. "%") or "—", physical = call(Types and Types.isPhysical, t) == true,
       status = power == 0, desc = tostring(call(SD and SD.moveDescription, id, name) or ""):gsub("%s+", " "),

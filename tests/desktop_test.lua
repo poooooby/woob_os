@@ -17,7 +17,7 @@ local clock = 100
 local function noop() end
 local fontOf = {}
 local function newFont(px, size)
-  if type(px) == "string" then px = size or 12 end  -- (a face's file, then its size)
+  if type(px) ~= "number" then px = size or 12 end  -- (a face's file or its data, then its size)
   local f = fontOf[px]
   if not f then
     f = { getWidth = function(_, s) return #tostring(s) * px * 0.55 end, getHeight = function() return px * 1.2 end,
@@ -1067,8 +1067,18 @@ as.party = {}
 local before = as.money
 local won, lost = Au.settle(as, Lw.finish - 1)
 T.check(won == 0 and lost == 0, "not before it ends")
-won, lost = Au.settle(as, Lw.finish)
-T.check(won == 1 and lost == 0, "it ends: won")
+-- (it ended while the game was closed: save.loaded settles it into the save loaded, whatever the session reads)
+do
+  local GR = require("src.core.game3.runtime")
+  local get0, tnow0 = GR.getSession, tnow
+  local decoy = { party = {}, money = 0 }
+  GR.getSession = function() return decoy end
+  tnow = Lw.finish
+  run.loader.events:emit("save.loaded", { save = as, meta = as.meta })
+  GR.getSession, tnow = get0, tnow0
+  T.check(#as.party == 1 and #decoy.party == 0 and decoy.money == 0,
+    "it ends: won, settled by save.loaded into the save loaded")
+end
 local got = as.party[1]
 T.check(got and tonumber(got.species) == Lw.sp and got.level == Lw.level, "the Pokémon joins the party")
 local same = got ~= nil
@@ -2235,6 +2245,22 @@ do
   press("l")
   T.check(gw.box == 0 and only("party") and gw.cursor == 1, "L: back to Party")
 end
+-- (a long list scrolled by hand stays where it's put until the cursor moves -- AUDIT_TODO H6)
+do
+  local keepRows, padded = gw.rows, {}
+  for i = 1, 30 do padded[i] = keepRows[(i - 1) % #keepRows + 1] end
+  gw.rows, gw.cursor, gw.top = padded, 1, 0
+  draw(1)
+  GW.scroll(-10 * 8)
+  local put = gw.top
+  draw(2)
+  T.check(put > 1 and gw.top == put, "the GTS's list scrolled by hand: it stays (" .. tostring(put) .. ", " .. tostring(gw.top) .. ")")
+  press("down")
+  draw(1)
+  T.check(gw.top <= gw.cursor - 1 and gw.cursor <= gw.top + gw.visible, "  the cursor moved: back in view")
+  gw.rows, gw.cursor, gw.top = keepRows, 1, 0
+  draw(1)
+end
 press("down")
 press("a")
 T.check(gw.confirm and gw.confirm.kind == "wonder", "A: send it?")
@@ -2315,6 +2341,13 @@ end
 
 -- ------- the Pokémon model (src/boxes.lua, on the engine's Storage)
 local Bx = X._test.bx
+-- (a move's type in WoobOS's words, as the Pokémon's own beside it -- not the cart's six capitals: AUDIT_TODO H9)
+do
+  local Ti = X._test.i18n
+  local rec = Bx.moveRecord(85, Ti)
+  T.check(rec and rec.typeId == 13 and rec.typeName == Ti("type.13") and rec.typeName ~= "ELECTR",
+          "Thunderbolt's type on the summary: " .. tostring(rec and rec.typeName))
+end
 -- (the PC's box count: the engine's, raised to 40 by WoobleDex's Bigger PC)
 do
   local St = require("src.core.game3.storage")
@@ -2553,6 +2586,95 @@ do
   local b2 = Bx.boxMons(s, 2)
   T.check(bst.held == nil and b2[15] and b2[16] and b2[21] and b2[22], "A: down together, the same shape")
   T.check(b3[5] == nil, "and gone from box 3")
+end
+-- (AUDIT_TODO H1, H2: never a Pokémon lost from the hand)
+do
+  local function total()
+    local n = #s.party + (bst.held and bst.held.n or 0)
+    for b = 1, Bx.BOXES do n = n + Bx.count(s, b) end
+    return n
+  end
+  local boxWas = bst.box
+  -- (Drag: a tap on another Pokémon while a held A stretches a rectangle doesn't take a second hand)
+  bst.box = 3
+  Bx.setCurrent(s, 3)
+  -- (two Pokémon of its own, in empty cells: the rectangle's and the tap's)
+  local first, second, made = nil, nil, {}
+  for i = 1, Bx.SLOTS do
+    if not Bx.get(s, Bx.addr("box", i, 3)) then
+      local copy = {}
+      for k, v in pairs(s.party[1]) do copy[k] = v end
+      Bx.boxMons(s, 3)[i] = copy
+      made[#made + 1] = copy
+      if not first then first = i else second = i break end
+    end
+  end
+  local n0 = total()
+  T.check(first and second, "box 3 has two Pokémon to try it with")
+  local other = Bx.get(s, Bx.addr("box", second, 3))
+  bst.area, bst.bi = "box", first
+  D.input(input({ "a" }, { "a" }))
+  T.check(bst.rect and bst.rect.keys, "held A: a rectangle started")
+  BW.tap(BW.A.BOX + second)
+  D.input(input({}, {}))
+  T.eq(total(), n0, "a tap while A stretches a rectangle: no Pokémon lost (" .. n0 .. ")")
+  T.check(Bx.get(s, Bx.addr("box", second, 3)) == other or (bst.held and bst.held.mons[1] == other),
+          "  the tapped one where it was, or alone in the hand")
+  if bst.held then press("b") end
+  T.check(bst.held == nil and total() == n0, "  B: all back")
+  for b = 1, Bx.BOXES do
+    for i = 1, Bx.SLOTS do
+      local m = Bx.get(s, Bx.addr("box", i, b))
+      for _, c in ipairs(made) do if m == c then Bx.boxMons(s, b)[i] = nil end end
+    end
+  end
+  -- (one holding mail, the party filled while it's in the hand: it stays in the hand, then goes to a box on close)
+  local keepParty = {}
+  for i, m in ipairs(s.party) do keepParty[i] = m end
+  local mailMon = s.party[2]
+  local mailWas, itemWas = mailMon.heldItem, mailMon.item
+  mailMon.heldItem, mailMon.item = 121, 121
+  bst.area, bst.pi = "party", 2
+  D.input(input({ "a" }, { "a" }))
+  D.input(input({}, {}))
+  T.check(bst.held and bst.held.mons[1] == mailMon, "a party Pokémon holding mail in the hand")
+  -- (nothing that gives Pokémon is settled meanwhile)
+  local settles, settle0 = 0, Au.settle
+  Au.settle = function(...) settles = settles + 1 return 0 end
+  X._test.tick()
+  T.eq(settles, 0, "  the tick holds R-Bay's results back while one is carried")
+  local filler = {}
+  while #s.party < 6 do
+    local m = s.party[1]
+    local copy = {}
+    for k, v in pairs(m) do copy[k] = v end
+    copy.heldItem, copy.item = 0, 0
+    s.party[#s.party + 1] = copy
+    filler[#filler + 1] = copy
+  end
+  local n1 = total()
+  press("b")
+  T.check(bst.held and bst.held.mons[1] == mailMon and total() == n1, "B with nowhere to go: it stays in the hand, not lost")
+  BW.close()
+  local found = false
+  for b = 1, Bx.BOXES do
+    for i = 1, Bx.SLOTS do if Bx.get(s, Bx.addr("box", i, b)) == mailMon then found = true end end
+  end
+  T.check(found and bst.held == nil, "closed: it goes to a box rather than being dropped")
+  X._test.tick()
+  T.check(settles >= 1, "  and the tick settles again once nothing's carried")
+  Au.settle = settle0
+  -- (put things back as they were)
+  for b = 1, Bx.BOXES do
+    for i = 1, Bx.SLOTS do
+      if Bx.get(s, Bx.addr("box", i, b)) == mailMon then Bx.boxMons(s, b)[i] = nil end
+    end
+  end
+  for i = #s.party, 1, -1 do s.party[i] = nil end
+  for i, m in ipairs(keepParty) do s.party[i] = m end
+  mailMon.heldItem, mailMon.item = mailWas, itemWas
+  bst.box = boxWas
+  Bx.setCurrent(s, boxWas)
 end
 -- the pointer: Swap, drag one Pokémon onto an empty cell
 press("select")
@@ -2899,6 +3021,49 @@ T.check(type(cacheA.store["settings.lua"]) == "string", "and written")
 local Set2 = dofile(MOD .. "src/settings.lua")({ cache = cacheA, loadData = I18n.loadData })
 T.eq(Set2.get("wallpaper"), "hills", "and read back")
 Set.set("wallpaper", "classic")
+-- (a painted wallpaper while the window is resized: the one it has stretched, not a screen-sized canvas a frame; at
+-- most three kept per wallpaper)
+do
+  local live, made = 0, 0
+  local function anyObj() return setmetatable({}, { __index = function() return noop end }) end
+  local winW, winH = 800, 600
+  local meshWas = rawget(G, "newMesh")
+  rawset(G, "newCanvas", function(w, h)
+    live, made = live + 1, made + 1
+    local c = anyObj()
+    rawset(c, "getDimensions", function() return w, h end)
+    rawset(c, "release", function() live = live - 1 end)
+    return c
+  end)
+  rawset(G, "newMesh", function() return anyObj() end)
+  rawset(G, "getDimensions", function() return winW, winH end)
+  local drawnAt
+  rawset(G, "draw", function(_, _, _, _, sx, sy) drawnAt = sx and sx ~= 1 and "stretched" or "whole" end)
+  local function wall(w, h) return Wall.draw("hills", 0, 0, w, h, 4, nil, 1) end
+  T.check(wall(400, 300) and live == 1 and drawnAt == "whole", "a painted wallpaper: one canvas, drawn whole")
+  wall(400, 300)
+  T.eq(made, 1, "  kept: not painted again")
+  for i = 1, 20 do
+    winW, winH = 800 + i * 7, 600 + i * 3
+    clock = clock + 1 / 60
+    wall(400 + i * 7, 300 + i * 3)
+  end
+  T.check(made == 1 and drawnAt == "stretched", "the window being resized: the one it has stretched, nothing painted (" .. made .. ")")
+  clock = clock + 0.3
+  wall(540, 360)
+  T.check(made == 2 and drawnAt == "whole", "  the size settled: painted once at it")
+  clock = clock + 0.3
+  wall(100, 80)
+  clock = clock + 0.3
+  wall(560, 380)
+  clock = clock + 0.3
+  wall(580, 390)
+  T.check(live <= 3, "at most three kept for one wallpaper (" .. live .. " alive)")
+  rawset(G, "newCanvas", nil)
+  rawset(G, "newMesh", meshWas)
+  rawset(G, "getDimensions", nil)
+  rawset(G, "draw", nil)
+end
 T.eq(Wall.choices()[1].id, "classic", "the wallpapers: Classic first")
 -- (then the five drawn ones, then whatever pictures this installation keeps in wallpapers/)
 local nDrawn, nPics = 0, 0

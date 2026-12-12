@@ -16,7 +16,7 @@ local clock = 100
 local function noop() end
 local fontOf = {}
 local function newFont(px, size)
-  if type(px) == "string" then px = size or 12 end  -- (a face's file, then its size)
+  if type(px) ~= "number" then px = size or 12 end  -- (a face's file or its data, then its size)
   local f = fontOf[px]
   if not f then
     f = { getWidth = function(_, s) return #tostring(s) * px * 0.55 end, getHeight = function() return px * 1.2 end,
@@ -728,6 +728,29 @@ press("b")
 local wantClosed = nil
 if RSE then wantClosed = false end
 T.check(not Tm.isOpen() and picked == nil and closed == wantClosed, "B closes it, nothing picked")
+-- (with the transitions on, a canvas stood in: Fly handed back once, after the map has shrunk away -- AUDIT_TODO H16)
+do
+  rawset(G, "newCanvas", function() return { getDimensions = function() return 480, 320 end } end)
+  rawset(G, "getDimensions", function() return 480, 320 end)
+  Tm._canGrow = nil
+  local function tick(n) for _ = 1, n do clock = clock + 1 / 60 if Tm.isOpen() then Tm.draw(G, VP) end end end
+  showFly()
+  Tm.input(input({}, {}))
+  tick(30)
+  local tw2 = Tm.state().win
+  tw2.focus(firstTown)
+  press("a")
+  press("a")
+  T.check(Tm.isOpen() and Tm.leaving() and picked == nil, "with the transitions: Fly, the map shrinking away, nothing handed back yet")
+  tick(40)
+  T.check(not Tm.isOpen() and picked ~= nil and picked[2] ~= nil, "  gone: Fly handed back")
+  picked = nil
+  tick(5)
+  T.check(picked == nil, "  once")
+  rawset(G, "newCanvas", nil)
+  rawset(G, "getDimensions", nil)
+  Tm._canGrow = nil
+end
 -- (the Town Map item: START opens the game's own map with the same options)
 local opened
 RM.__woobOs.orig = function(o) origCalls, opened = origCalls + 1, o end

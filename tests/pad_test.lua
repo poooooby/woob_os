@@ -15,7 +15,7 @@ local clock = 100
 local function noop() end
 local fontOf = {}
 local function newFont(px, size)
-  if type(px) == "string" then px = size or 12 end  -- (a face's file, then its size)
+  if type(px) ~= "number" then px = size or 12 end  -- (a face's file or its data, then its size)
   local f = fontOf[px]
   if not f then
     f = { getWidth = function(_, s) return #tostring(s) * px * 0.55 end, getHeight = function() return px * 1.2 end,
@@ -428,6 +428,23 @@ do
     draw(2)
     Sh.frame({ phase = "field" }, FVP)
     T.check(not Sh.needsButtons(Wt) and TC.enabled == false, "its Map, made for touch (close, 3D, pinch, drag): put away too")
+    -- (a pinch whose first finger lifts first: the second isn't left down in the map, or a one-finger drag after
+    -- zooms against it)
+    local wa = Wt.state().winArea
+    local ms = Wt.window() and Wt.window().state
+    if wa and ms and ms.touch then
+      local px, py = (wa.x or wa[1]) + (wa.w or wa[3]) / 2, (wa.y or wa[2]) + (wa.h or wa[4]) / 2
+      Wt.pointer({ id = 11, phase = "pressed", x = px - 20, y = py })
+      Wt.pointer({ id = 12, phase = "pressed", x = px + 20, y = py })
+      Wt.pointer({ id = 12, phase = "moved", x = px + 40, y = py })
+      T.eq(ms.nTouch, 2, "the Map's pinch: two fingers down")
+      Wt.pointer({ id = 11, phase = "released", x = px - 20, y = py })
+      T.check(ms.nTouch == 0 and next(ms.touch) == nil, "the first finger lifted first: neither left down in the map")
+      Wt.pointer({ id = 12, phase = "released", x = px + 40, y = py })
+      T.eq(ms.nTouch, 0, "  the second's lift after: nothing more")
+    else
+      T.check(false, "the Map's window and its area")
+    end
     T.check(Sh.needsButtons({ state = function() return { winApp = { id = "pcgames" } } end }),
             "PC Games (another mod's game, on real buttons): the touch pad left out")
   end
@@ -915,6 +932,24 @@ st.ctx.done()
   T.check(Gp.pointer({ id = 4, phase = "pressed", x = 240, y = 190 }) == false, "and the panel starts under it")
   Sh.closeGear()
   T.check(not gts.shown(), "closed by a reset")
+
+  -- a save loaded with the Casino up on the Gear: closed (a held win settled) while the old save is still the session
+  -- -- the engine swaps the session in before save.loaded
+  do
+    local GR = require("src.core.game3.runtime")
+    local get0 = GR.getSession
+    T.check(slots.open() and Gp.isOpen(), "the Casino on the Gear")
+    frame()
+    local w = Gp.hostState().win
+    local close0, closedOn = w.close, nil
+    w.close = function(...) closedOn = GR.getSession() if close0 then return close0(...) end end
+    local loaded = { meta = {} }
+    run.loader.events:emit("save.loading", { raw = {} })
+    GR.getSession = function() return loaded end
+    run.loader.events:emit("save.loaded", { save = loaded, meta = loaded.meta })
+    GR.getSession = get0
+    T.check(not Gp.isOpen() and closedOn == s, "a save loaded: closed on the save it was open on, not the one loaded")
+  end
 
   -- a separate display: the game keeps the window, frames and taps go through the bridge
   frame()

@@ -32,7 +32,7 @@ local clock = 100
 local function noop() end
 local fontOf = {}
 local function newFont(px, size)
-  if type(px) == "string" then px = size or 12 end  -- (a face's file, then its size)
+  if type(px) ~= "number" then px = size or 12 end  -- (a face's file or its data, then its size)
   local f = fontOf[px]
   if not f then
     f = { getWidth = function(_, s) return #tostring(s) * px * 0.55 end, getHeight = function() return px * 1.2 end,

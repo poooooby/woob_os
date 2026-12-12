@@ -13,7 +13,7 @@ local clock = 100
 local function noop() end
 local fontOf = {}
 local function newFont(px, size)
-  if type(px) == "string" then px = size or 12 end  -- (a face's file, then its size)
+  if type(px) ~= "number" then px = size or 12 end  -- (a face's file or its data, then its size)
   local f = fontOf[px]
   if not f then
     f = { getWidth = function(_, s) return #tostring(s) * px * 0.55 end, getHeight = function() return px * 1.2 end,
@@ -537,6 +537,24 @@ if Er then
   end
   okW, err = pcall(function() for _ = 1, 2 do drawWin(W, false) drawWin(W, true) end end)
   T.check(okW, "draws the picker (" .. tostring(err) .. ")")
+  -- (a long list scrolled by hand stays where it's put until the cursor moves -- AUDIT_TODO H6)
+  do
+    local keepRows, padded = est.rows, {}
+    for i = 1, 30 do padded[i] = keepRows[(i - 1) % #keepRows + 1] end
+    est.rows, est.cursor, est.top = padded, 1, 0
+    pcall(drawWin, W, false)
+    W.scroll(-(est.rowH or 10) * 8)
+    local put = est.top
+    pcall(drawWin, W, false)
+    pcall(drawWin, W, false)
+    T.check(put > 1 and est.top == put, "Errands' picker scrolled by hand: it stays (" .. tostring(put) .. ", "
+            .. tostring(est.top) .. ")")
+    W.input(input({}), nav("down"))
+    pcall(drawWin, W, false)
+    T.check(est.top <= est.cursor - 1 and est.cursor <= est.top + est.visible, "  the cursor moved: back in view")
+    est.rows, est.cursor, est.top = keepRows, 1, 0
+    pcall(drawWin, W, false)
+  end
   W.input(input({ "a" }), NONE)
   T.eq(#est.team, 1, "A: one on the team")
   T.check(est.grade ~= nil, "the grade they'd earn")

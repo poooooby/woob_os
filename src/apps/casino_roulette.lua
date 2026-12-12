@@ -664,8 +664,17 @@ return function(ctx, env)
     local lw = K.width(label, ls) + 5 + lh * 0.36
     if mw + lw + 4 <= w then Ck.label(label, x + 1.2, y + 1.2, lh, LOOK.plateTop, LOOK.plate, ls) end
     if mw > w - 3 and mw > 0 then fs = fs * (w - 3) / mw end
-    fs = fs * (0.84 + 0.16 * K.outBack((mv.now - mv.betAt) / 0.22))
-    Ck.money(shown, x + w - 1.8, y + (h - fs) / 2 - fs * 0.08, fs, C.gold, "right")
+    -- (a new bet pulses it: grown by the transform round its right edge, laid out at one size -- a font made at
+    -- every size the pulse passes through was a hitch)
+    local k = 0.84 + 0.16 * K.outBack((mv.now - mv.betAt) / 0.22)
+    local ax, ay = x + w - 1.8, y + h / 2
+    local G = K.graphics()
+    G.push()
+    G.translate(K.X(ax), K.Y(ay))
+    G.scale(k, k)
+    G.translate(-K.X(ax), -K.Y(ay))
+    Ck.money(shown, ax, y + (h - fs) / 2 - fs * 0.08, fs, C.gold, "right")
+    G.pop()
   end
   local function drawInfo(t)
     local x, y, w, h = L.ix, L.iy, L.iw, L.ih

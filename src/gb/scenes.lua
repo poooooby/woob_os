@@ -38,7 +38,12 @@ return function(H, Gd, Art, deps)
   end
   local function on(kind) return deps.on == nil or deps.on(kind) == true end
   local function data() return Gd.data() end
-  local function free() return Sh and Sh.openScene and Sh.sceneFree() end
+  -- (free for a scene of ours; one still on its way out ended now, before the next one's job touches the game's state)
+  local function free()
+    if not (Sh and Sh.openScene and Sh.sceneFree()) then return false end
+    if Sh.sceneClear then Sh.sceneClear() end
+    return true
+  end
 
   -- ------- the games' words, sounds and music
 

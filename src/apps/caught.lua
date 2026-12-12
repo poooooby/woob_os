@@ -353,13 +353,15 @@ return function(ctx, env)
     local k = min(1, (clock - st.stampAt) / 0.28)
     local s = 1.6 - 0.6 * K.outBack(k)
     local label = T("caught.stamp")
-    local fs = 4.4 * s
-    local sw = K.width(label, fs) + 8 * s
-    local sh = 8.5 * s
+    -- (laid out at one size and grown by the transform: a font made at every size it passes through was a stutter)
+    local fs = 4.4
+    local sw = K.width(label, fs) + 8
+    local sh = 8.5
     local G = K.graphics()
     G.push()
     G.translate(K.X(x), K.Y(y))
     G.rotate(-0.16)
+    G.scale(s, s)
     G.translate(-K.X(x), -K.Y(y))
     local r = K.R(x - sw / 2, y - sh / 2, sw, sh)
     K.col(C.stamp, 0.92 * min(1, k * 2))

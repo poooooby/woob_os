@@ -191,13 +191,29 @@ return function(deps)
 
   -- ------- what a face lacks: Inter (of the same weight), then the engine's Plain Pixel (kana for Inter)
   local made, missing = {}, {}
+  -- (a font file's bytes, read once and shared by every size made from it: a path read the whole face from disk for
+  -- each size, and each font kept its own copy -- Plain Pixel alone is 1.7 MB)
+  local datas = {}
+  local function dataOf(path)
+    local d = datas[path]
+    if d == nil then
+      d = false
+      if deps.fontData then
+        local ok, got = pcall(deps.fontData, path)
+        if ok and got then d = got end
+      end
+      datas[path] = d
+    end
+    return d or nil
+  end
   local function fontAt(path, size, exact)
     local key = path .. "|" .. (exact and -size or size)
     local f = made[key]
     if f == nil then
       local ok, got
-      if exact then ok, got = pcall(love.graphics.newFont, path, size, "normal", 1)
-      else ok, got = pcall(love.graphics.newFont, path, size) end
+      local src = dataOf(path) or path
+      if exact then ok, got = pcall(love.graphics.newFont, src, size, "normal", 1)
+      else ok, got = pcall(love.graphics.newFont, src, size) end
       f = ok and got or false
       made[key] = f
       if not f and not missing[path] then

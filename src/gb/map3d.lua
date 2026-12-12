@@ -572,9 +572,24 @@ return function(H, Gd, deps)
     end
     local g = H.game()
     local w = g and g.world
-    if not (place and place.spawn and type(w) == "table" and w.flyTo) then return false end
+    if not M.canFlyTo(place) then return false end
+    -- (what's over the field -- the START menu WoobPad came from -- closed first, as the party menu's Fly does: the
+    -- world doesn't step under a menu, so its flight would wait for a B)
+    local stk = g.stack
+    if stk and stk.clear then stk:clear() end
     local ok, done = pcall(w.flyTo, w, place.spawn, mon)
     return ok and done ~= false
+  end
+  -- (Gold / Silver / Crystal: is there a place to land -> asked before anything closes, so a refused flight leaves
+  -- the map open with its reason)
+  function M.canFlyTo(place)
+    if not (place and place.spawn) then return false end
+    if gen == 1 then return true end
+    local g = H.game()
+    local w = g and g.world
+    if not (type(w) == "table" and w.flyTo) then return false end
+    local spawns = w.landmarks and w.landmarks.spawns
+    return spawns == nil or spawns[place.spawn] ~= nil
   end
 
   local function regionOf(id, background)

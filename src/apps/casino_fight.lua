@@ -878,7 +878,15 @@ return function(ctx, env)
     if f.out == "nap" then
       for j = 0, 2 do
         local u = ((ft - f.out0) * 0.55 + j / 3) % 1
-        K.bold("Z", x - dir * (2 + u * 7) - 2, f.head + 3 - u * 10, 3 + u * 3.4, CL.zzz, nil, nil, sin(pi * u))
+        -- (each Z grows by the transform, laid out at one size: no font made at every size it passes through)
+        local zx, zy = x - dir * (2 + u * 7) - 2, f.head + 3 - u * 10
+        local zk = (3 + u * 3.4) / 6.4
+        g.push()
+        g.translate(K.X(zx), K.Y(zy))
+        g.scale(zk, zk)
+        g.translate(-K.X(zx), -K.Y(zy))
+        K.bold("Z", zx, zy, 6.4, CL.zzz, nil, nil, sin(pi * u))
+        g.pop()
       end
     elseif f.out == "idle" then
       for j = 0, 2 do

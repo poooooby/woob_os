@@ -612,8 +612,11 @@ return function(ctx, env)
     if st.sheet == "species" then
       st.stop = max(0, min(max(0, #st.species - 8), st.stop - dy / ROW_H))
     elseif st.tab == "wonder" or st.picking then
+      -- (scrolled by hand: the list stays where it's put until the cursor moves -- the draw won't pull it back)
+      st.free = true
       st.top = max(0, min(max(0, #st.rows - st.visible), st.top - dy / ROW_H))
     elseif st.tab == "browse" then
+      st.lfree = true
       st.ltop = max(0, min(max(0, #st.listings - st.visible), st.ltop - dy / st.lrowH))
     end
   end
@@ -901,8 +904,11 @@ return function(ctx, env)
     end
     local lh = y + h - 1 - top
     st.visible = max(1, floor(lh / ROW_H))
-    if st.cursor > st.top + st.visible then st.top = st.cursor - st.visible end
-    if st.cursor <= st.top then st.top = st.cursor - 1 end
+    if st.cursor ~= st.followed then st.followed, st.free = st.cursor, false end
+    if not st.free then
+      if st.cursor > st.top + st.visible then st.top = st.cursor - st.visible end
+      if st.cursor <= st.top then st.top = st.cursor - 1 end
+    end
     st.top = max(0, min(st.top, max(0, #st.rows - st.visible)))
     mv.top = K.approach(mv.top, st.top, dt, 18)
     local clip = K.R(x, top, w, lh)
@@ -1021,8 +1027,11 @@ return function(ctx, env)
     K.glass(K.R(x, y, w, h), 4)
     local lh = h - 2
     st.visible = max(1, floor(lh / st.lrowH))
-    if st.lcursor > st.ltop + st.visible then st.ltop = st.lcursor - st.visible end
-    if st.lcursor <= st.ltop then st.ltop = st.lcursor - 1 end
+    if st.lcursor ~= st.lfollowed then st.lfollowed, st.lfree = st.lcursor, false end
+    if not st.lfree then
+      if st.lcursor > st.ltop + st.visible then st.ltop = st.lcursor - st.visible end
+      if st.lcursor <= st.ltop then st.ltop = st.lcursor - 1 end
+    end
     st.ltop = max(0, min(st.ltop, max(0, #st.listings - st.visible)))
     mv.ltop = K.approach(mv.ltop, st.ltop, dt, 18)
     local top = y + 1

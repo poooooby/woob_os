@@ -15,7 +15,7 @@ local clock = 100
 local function noop() end
 local fontOf = {}
 local function newFont(px, size)
-  if type(px) == "string" then px = size or 12 end  -- (a face's file, then its size)
+  if type(px) ~= "number" then px = size or 12 end  -- (a face's file or its data, then its size)
   local f = fontOf[px]
   if not f then
     f = { getWidth = function(_, s) return #tostring(s) * px * 0.55 end, getHeight = function() return px * 1.2 end,
@@ -657,6 +657,21 @@ T.check(hasOak and hasHall, "the PC's rows: Oak's and the Hall's once there")
 local Mt, Bk, Au, Sl, Gx, Er, Ch, Jr, Sw, Nw, Pt = X._test.mart, X._test.bank, X._test.auction, X._test.slots,
   X._test.gts, X._test.errands, X._test.challenges, X._test.journal, X._test.swarm, X._test.news, X._test.port
 T.check(Mt and Bk and Au and Sl and Gx and Er and Ch and Jr and Sw and Nw and Pt, "the play apps' models are made")
+-- (the GTS's listings: a Shiny only where the game has them -- AUDIT_TODO H5)
+do
+  local shinies, seen = 0, 0
+  for k = 0, 40 do
+    for _, L in ipairs(Gx.offers(save, 1800000000 + k * 1800) or {}) do
+      seen = seen + 1
+      if L.shiny then shinies = shinies + 1 end
+    end
+  end
+  if GEN == 1 then
+    T.check(seen > 100 and shinies == 0, "Red / Blue / Yellow: no Shiny among " .. seen .. " listings")
+  else
+    T.check(seen > 100 and shinies > 0, "Gold / Silver / Crystal: Shinies among the listings (" .. shinies .. " of " .. seen .. ")")
+  end
+end
 local function money() return Gd.money(save) end
 Gd.setMoney(save, 5000)
 local potions = save.inventory.POTION or 0
@@ -1120,6 +1135,32 @@ if M3 then
       local World = require("src.world.gen2.World")
       T.check(rawget(World, "__woobOsGps") ~= nil, "World:flyTo wrapped (clears the waypoint)")
       Rt.clear()
+      -- (a restored checkpoint reads the save's waypoint back, as a loaded save does -- AUDIT_TODO H7)
+      -- (Fly from the Map app: what's over the field closed first, then the world's flight -- AUDIT_TODO H4)
+      do
+        local spawns0, fly0 = world.landmarks, rawget(world, "flyTo")
+        local flewTo
+        world.landmarks = { spawns = { VIOLET_CITY = { map = "VIOLET_CITY", x = 1, y = 1 } } }
+        world.flyTo = function(_, id) flewTo = id return true end
+        local kept = {}
+        for i, st in ipairs(stack.states) do kept[i] = st end
+        local startMenu = { update = function() end, draw = function() end }
+        stack:push(startMenu)
+        local place = { spawn = "VIOLET_CITY" }
+        T.check(Mdl.canFlyTo(place) and not Mdl.canFlyTo({ spawn = "NOWHERE" }), "a place to land: known before anything closes")
+        T.check(Mdl.flyTo(place, {}) and flewTo == "VIOLET_CITY", "the flight: the world's flyTo")
+        local still = false
+        for _, st in ipairs(stack.states) do if st == startMenu then still = true end end
+        T.check(not still, "the START menu closed first, so the world steps")
+        for i = #stack.states, 1, -1 do stack.states[i] = nil end
+        for i, st in ipairs(kept) do stack.states[i] = st end
+        world.landmarks, world.flyTo = spawns0, fly0
+      end
+      local loads, load0 = 0, Rt.load
+      Rt.load = function(...) loads = loads + 1 return load0(...) end
+      run.loader.events:emit("checkpoint.restored", {})
+      Rt.load = load0
+      T.eq(loads, 1, "a restored checkpoint: the waypoint read back from the save")
       world.events, save.party, save.player.badges = events0, party0, {}
       world.map, world.player = nil, nil
     end

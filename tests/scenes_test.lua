@@ -18,7 +18,7 @@ local clock = 100
 local function noop() end
 local fontOf = {}
 local function newFont(px, size)
-  if type(px) == "string" then px = size or 12 end  -- (a face's file, then its size)
+  if type(px) ~= "number" then px = size or 12 end  -- (a face's file or its data, then its size)
   local f = fontOf[px]
   if not f then
     f = { getWidth = function(_, s) return #tostring(s) * px * 0.55 end, getHeight = function() return px * 1.2 end,
@@ -218,6 +218,34 @@ do
   T.check(pressUntil(function() return not Sh.sceneOpen() end), "A: closed")
   T.eq(got, "stopped", "the game's onDone: stopped")
   T.eq(P.speciesOf(mon), from, "unchanged")
+end
+
+-- ------- with the transitions on (a canvas stood in): the game hears once the scene is gone, and a second evolution
+-- asked for while the first is still on its way out is ours too (AUDIT_TODO H16)
+do
+  rawset(G, "newCanvas", function() return { getDimensions = function() return 480, 320 end } end)
+  rawset(G, "getDimensions", function() return 480, 320 end)
+  Ts._canGrow = nil
+  local mon = s.party[3]
+  local got = {}
+  ES.start(mon, P.speciesFromNational(130), { session = s, onDone = function(r) got[#got + 1] = "1:" .. r end })
+  T.check(waitFor(function() return wst() and wst().phase == "cycle" end, 400), "with the transitions: the swap")
+  frame(1, "b")
+  T.check(pressUntil(function() return Ts.leaving() end), "B, then A: on its way out")
+  T.eq(#got, 0, "  the game not told yet")
+  local second
+  ES.start(s.party[2], P.speciesFromNational(26), { session = s, onDone = function(r) second = r end })
+  T.check(Sh.sceneOpen("evolution") and ES.isOpen() and not Ts.leaving(),
+    "a second evolution asked for meanwhile: ours, the first ended at once")
+  T.check(#got == 1 and got[1] == "1:stopped", "  the first's answer given, once (" .. table.concat(got, ",") .. ")")
+  frame(1)
+  T.check(Stack.has(Sh.SCENE_ID) and second == nil, "  the second up")
+  Stack.pop(Sh.SCENE_ID)
+  frame(2)
+  T.check(not Sh.sceneOpen() and #got == 1, "  gone; the first never answered twice")
+  rawset(G, "newCanvas", nil)
+  rawset(G, "getDimensions", nil)
+  Ts._canGrow = nil
 end
 
 -- ------- a reset under it: closed quietly, the game told it's shut

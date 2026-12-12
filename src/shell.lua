@@ -48,6 +48,25 @@
 --   has), sounds, the free test, the PC takeover (host.ready(Sh) calls Sh.openDesktop), the START row.
 --   Without it, everything is the Gen 3 code here.
 
+-- the graphics stack's depth (nil where it can't be told: the headless stand-in) and a pop back to it: a draw that
+-- errored between its own push and pop would otherwise leave its canvas, shader or scissor in force and grow the stack
+-- a level a frame
+local Gs = {}
+function Gs.depth(g)
+  local f = g and g.getStackDepth
+  if type(f) ~= "function" then return nil end
+  local ok, d = pcall(f)
+  return ok and tonumber(d) or nil
+end
+function Gs.unwind(d, g)
+  if not d then return end
+  for _ = 1, 64 do
+    local now = Gs.depth(g)
+    if not now or now <= d then return end
+    g.pop()
+  end
+end
+
 return function(mod, deps)
   local req = deps.require or require
   local log = deps.log
@@ -843,6 +862,11 @@ return function(mod, deps)
     if not (Ts and Ts.isOpen()) then return true end
     return Ts.leaving ~= nil and Ts.leaving() == true
   end
+  -- (a scene still on its way out ended now: the next one's job is made after the last one's answer -- that answer
+  -- clears the game's own state, which the next job has just set)
+  function Sh.sceneClear()
+    if Ts and Ts.leaving and Ts.leaving() then Ts.finishOut() end
+  end
   -- -> true when it opened; onClose after ctx.done()
   function Sh.openScene(appId, s, onClose, o)
     -- (the last one still on its way out -- an evolution right after another, after a catch's page: gone at once)
@@ -1249,6 +1273,7 @@ return function(mod, deps)
         local noPad = scenePadless()
         pad(true, not noPad)
         if G and type(viewport) == "table" then
+          local d0 = Gs.depth(G)
           G.push("all")
           G.origin()
           G.setScissor()
@@ -1257,6 +1282,7 @@ return function(mod, deps)
           local area = not noPad and touchArea(viewport) or nil
           underScene(G, viewport)
           local okS, errS = pcall(Ts.draw, G, area and withArea(viewport, area) or viewport)
+          Gs.unwind(d0 and d0 + 1, G)
           G.pop()
           if not okS and log then log:warn("the scene's draw failed: %s", tostring(errS)) end
         end
@@ -1280,6 +1306,7 @@ return function(mod, deps)
           feed(sceneInput(game.input), Ts)
         end
         if G and type(viewport) == "table" then
+          local d0 = Gs.depth(G)
           G.push("all")
           G.origin()
           G.setScissor()
@@ -1288,6 +1315,7 @@ return function(mod, deps)
           local area = not noPad and touchArea(viewport) or nil
           underScene(G, viewport)
           local okS, errS = pcall(Ts.draw, G, area and withArea(viewport, area) or viewport)
+          Gs.unwind(d0 and d0 + 1, G)
           G.pop()
           if not okS and log then log:warn("the scene's draw failed: %s", tostring(errS)) end
         end
@@ -1342,18 +1370,21 @@ return function(mod, deps)
     end
     -- (over the field, nothing of ours open: the GPS's arrow, the WoobPad option or not)
     if not h and deps.fieldDraw and G and type(viewport) == "table" then
+      local d0 = Gs.depth(G)
       G.push("all")
       G.origin()
       G.setScissor()
       G.setShader()
       G.setBlendMode("alpha")
       local okF, errF = pcall(deps.fieldDraw, G, viewport, Sh.free(game), t)
+      Gs.unwind(d0 and d0 + 1, G)
       G.pop()
       if not okF and log then log:warn("the GPS's arrow failed: %s", tostring(errF)) end
     end
     -- (the WoobPad option off: no banner over the field; the PC's desktop still shows them)
     if not h and deps.padOn and not deps.padOn() then return end
     if not (G and type(viewport) == "table" and (h or Nt)) then return end
+    local d0 = Gs.depth(G)
     G.push("all")
     G.origin()
     G.setScissor()
@@ -1368,6 +1399,7 @@ return function(mod, deps)
     else
       ok, err = pcall(Nt.drawField, G, viewport, Sh.free(game), t)
     end
+    Gs.unwind(d0 and d0 + 1, G)
     G.pop()
     if not ok and log then log:warn("the desktop's draw failed: %s", tostring(err)) end
   end

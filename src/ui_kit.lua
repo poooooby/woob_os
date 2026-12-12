@@ -468,12 +468,26 @@ return function(deps)
   local hits, hitPool, nHitRec = {}, {}, 0
   -- (moving between screens, below: hits not taken while `mute`, the clips' stack in window pixels, a slide's
   -- origins kept, the timings' turn. One table: the factory is short of locals)
-  local MV = { mute = 0, clipN = 0, cx = {}, cy = {}, cw = {}, ch = {}, slideN = 0, sx = {}, sy = {}, paceI = 0, DITHER_OFF = 0.25,
+  local MV = { fd = {}, mute = 0, clipN = 0, cx = {}, cy = {}, cw = {}, ch = {}, slideN = 0, sx = {}, sy = {}, paceI = 0, DITHER_OFF = 0.25,
                -- (a hint's label: the buttons it names -- K.hints)
                HINT_IDS = { A = { "a" }, B = { "b" }, L = { "l" }, R = { "r" }, ["L R"] = { "l", "r" },
                             ["^"] = { "up" }, v = { "down" }, ["<"] = { "left" }, [">"] = { "right" },
                             ["^ v"] = { "up", "down" }, ["< >"] = { "left", "right" },
                             ["+"] = { "up", "down", "left", "right" }, START = { "start" }, SELECT = { "select" } } }
+  -- (a font file's bytes, read once and kept: every size made from it shares them -> FileData from deps.fontData, or
+  -- nil (headless, the engine's own fonts: the path is used as before))
+  function MV.fileData(path)
+    local d = MV.fd[path]
+    if d == nil then
+      d = false
+      if deps.fontData then
+        local ok, got = pcall(deps.fontData, path)
+        if ok and got then d = got end
+      end
+      MV.fd[path] = d
+    end
+    return d or nil
+  end
   local rects, nRect = {}, 0
   K.hits = hits
   K.sc = 1
@@ -544,7 +558,9 @@ return function(deps)
       local face = faceOf(heavy)
       local ok, made
       if face then
-        if exact then ok, made = pcall(G.newFont, face, px, "normal", 1) else ok, made = pcall(G.newFont, face, px) end
+        -- (the file read once and shared by every size: a path read the whole face from disk again for each one)
+        local src = MV.fileData(face) or face
+        if exact then ok, made = pcall(G.newFont, src, px, "normal", 1) else ok, made = pcall(G.newFont, src, px) end
         if not ok then faces[heavy and 2 or 1] = false end
       end
       if not (ok and made) then
@@ -1515,6 +1531,25 @@ return function(deps)
     return psc, pox, poy
   end
   function K.graphics() return G end
+  -- the graphics stack's depth now (nil where it can't be told: headless) ; K.unwind(d): popped back to it -- after a
+  -- draw that errored between a push and its pop, so its canvas, shader or scissor don't stay in force for the rest
+  -- of the frame and the stack doesn't grow a level a frame
+  function K.depth(g)
+    g = g or G
+    local f = g and g.getStackDepth
+    if type(f) ~= "function" then return nil end
+    local ok, d = pcall(f)
+    return ok and tonumber(d) or nil
+  end
+  function K.unwind(d, g)
+    g = g or G
+    if not d then return end
+    for _ = 1, 64 do
+      local now = K.depth(g)
+      if not now or now <= d then return end
+      g.pop()
+    end
+  end
 
   -- ------- moving between screens (DEVELOPMENT.md "Moving between screens"): a screen opened over another comes
   -- in as a drawer from the side while the one under it darkens and gives a little; backing out is the same

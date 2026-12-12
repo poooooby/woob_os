@@ -13,28 +13,11 @@
 
 local floor, max, min, abs, exp, sin, pi = math.floor, math.max, math.min, math.abs, math.exp, math.sin, math.pi
 
-local function clamp01(t) return t < 0 and 0 or (t > 1 and 1 or t) end
-local function outCubic(t)
-  t = clamp01(t)
-  local u = 1 - t
-  return 1 - u * u * u
-end
-local function outBack(t)
-  t = clamp01(t)
-  local u = t - 1
-  return 1 + 2.70158 * u * u * u + 1.70158 * u * u
-end
 -- (the modes' switch: the k-th segment's left, the one in use `onW` wide, the others `offW`)
 local function segX(x, m, onW, offW, k)
   local sx = x
   for j = 1, k - 1 do sx = sx + (j == m and onW or offW) end
   return sx
-end
--- (a value followed smoothly, the same speed whatever the frame rate)
-local function approach(cur, target, dt, rate)
-  local v = cur + (target - cur) * (1 - exp(-dt * rate))
-  if abs(target - v) < 0.002 then return target end
-  return v
 end
 
 -- the sparkle's star, radius 1 round 0, 0: four points, the sides curving in between them
@@ -87,6 +70,8 @@ local GAP = 3
 
 return function(K, env, T, Bx, st, A)
   local V = { C = C, modeColor = { C.red, C.blue, C.green } }
+  -- (the kit's motion: its rise lands on whole pixels in the Retro themes)
+  local outCubic, outBack, approach, rise, settle, stagger = K.outCubic, K.outBack, K.approach, K.rise, K.settle, K.stagger
   local countText = K.textCache(function(n) return tostring(n) .. "/" .. Bx.SLOTS end)
   local function session() return env.session and env.session() end
   -- (a size keeping s inside `room` at the player's text size, never drawn under its 100% size; at 100%
@@ -104,25 +89,6 @@ return function(K, env, T, Bx, st, A)
     r = 0.6, g = 0.6, b = 0.6, r2 = 0.6, g2 = 0.6, b2 = 0.6, coloured = false,
   }
   V.motion = mv
-  -- something settling in: `(1 - e) * dy` lower (`dx` across) and at `e` of itself; settle(e) after
-  local FADES, depth = {}, 0
-  local function rise(e, dy, dx)
-    if e >= 1 then return end
-    local G = K.graphics()
-    depth = depth + 1
-    FADES[depth] = K.getFade()
-    K.setFade(FADES[depth] * e)
-    G.push()
-    G.translate((1 - e) * (dx or 0) * K.sc, (1 - e) * dy * K.sc)
-  end
-  local function settle(e)
-    if e >= 1 then return end
-    K.setFade(FADES[depth])
-    depth = depth - 1
-    K.graphics().pop()
-  end
-  -- (the i-th of a group rising in, `since` seconds after it started)
-  local function stagger(since, i, each, dur) return since < 2 and outCubic((since - i * each) / dur) or 1 end
 
   local sparkle
   -- a Pokémon's icon, `size` units square

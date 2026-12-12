@@ -146,6 +146,8 @@ return function(ctx, env, makeView, makeSummary)
   -- ------- carrying
 
   local function pick(addrs)
+    -- (one hand: a second take -- a tap while a held A stretched a rectangle -- would drop the first from it)
+    if st.held then return end
     local held, reason = Bx.take(session(), addrs)
     if not held then return toast(why(reason), true) end
     st.held = held
@@ -184,10 +186,25 @@ return function(ctx, env, makeView, makeSummary)
     end
     se("SE_SELECT")
   end
+  -- (what's still in the hand after a put-back, closed up -> the hand, or nil when it's empty)
+  local function remaining(held)
+    local k = 0
+    for i = 1, held.n do
+      if held.mons[i] then
+        k = k + 1
+        held.mons[k], held.origins[k], held.dx[k], held.dy[k] = held.mons[i], held.origins[i], held.dx[i], held.dy[i]
+      end
+    end
+    for i = k + 1, held.n do held.mons[i], held.origins[i], held.dx[i], held.dy[i] = nil, nil, nil, nil end
+    held.n = k
+    return k > 0 and held or nil
+  end
+  -- (one that can't go back -- holding mail with the party full, everything full -- stays in the hand: never dropped)
   local function putBack()
     if not st.held then return end
     Bx.putBack(session(), st.held)
-    st.held = nil
+    st.held = remaining(st.held)
+    if st.held then return toast(why("no_room"), true) end
     se("SE_SELECT")
   end
   W.putBack = putBack
@@ -217,7 +234,7 @@ return function(ctx, env, makeView, makeSummary)
   local function finishRect()
     local rect = st.rect
     st.rect = nil
-    if not rect then return end
+    if not rect or st.held then return end
     local addrs = rectAddrs(rect)
     if #addrs > 0 then pick(addrs) end
   end
@@ -664,6 +681,8 @@ return function(ctx, env, makeView, makeSummary)
   function W.tap(arg)
     if type(arg) ~= "number" then return end
     if st.sum then return sumTap(arg) end
+    -- (a held A is stretching a rectangle: a tap waits for it)
+    if st.rect and st.rect.keys then return end
     local sh = st.sheet
     if sh then
       if arg >= A.ROW and arg < A.ROW + 100 then return choose(arg - A.ROW + 1) end
@@ -714,7 +733,15 @@ return function(ctx, env, makeView, makeSummary)
     if st.sum and Ctl then Ctl.stop() end
     st.sum = nil
     st.rect = nil
-    if st.held then Bx.putBack(session(), st.held) end
+    if st.held then
+      -- (closing can't keep a hand: what can't go back where it came from goes to any open place, mail or not)
+      local s = session()
+      Bx.putBack(s, st.held)
+      if remaining(st.held) and Bx.forceBack then Bx.forceBack(s, st.held) end
+      if remaining(st.held) and env.log then
+        pcall(env.log, "Boxes: %d Pokémon had nowhere to go when the window closed", st.held.n)
+      end
+    end
     st.held = nil
     Bx.sendBox(session())
   end

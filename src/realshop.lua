@@ -165,15 +165,16 @@ return function(engine, deps)
       end
       if #history < 3 then history[#history + 1] = { itemId = id, quantity = qty } end
     end
-    local function money() return math.max(0, math.floor(tonumber(s.money) or 0)) end
+    -- (the wallet of the session the counter is handed: the one it then writes to)
+    local function money(x) return math.max(0, math.floor(tonumber((x or s).money) or 0)) end
 
     local buy
     if decor then
       buy = function(s2, row)
-        if row.price > money() then return false, "money" end
+        if row.price > money(s2) then return false, "money" end
         local ok, added = pcall(Dec.add, row.id, s2)
         if not (ok and added) then return false, "decor_full" end
-        s2.money = money() - row.price
+        s2.money = money(s2) - row.price
         shopped()
         return true, false
       end
@@ -181,12 +182,12 @@ return function(engine, deps)
       local BALL, PREMIER = const(s, "items", "ITEM_POKE_BALL"), const(s, "items", "ITEM_PREMIER_BALL")
       buy = function(s2, row, qty)
         local cost = row.price * qty
-        if cost > money() then return false, "money" end
+        if cost > money(s2) then return false, "money" end
         local okC, can = pcall(Bag.canAdd, s2.bag, row.id, qty)
         if not (okC and can) then return false, "bag_full" end
         local okA, added = pcall(Bag.add, s2.bag, row.id, qty)
         if not (okA and added) then return false, "bag_full" end
-        s2.money = money() - cost
+        s2.money = money(s2) - cost
         local bonus = false
         if rse then
           remember(row.id, qty)

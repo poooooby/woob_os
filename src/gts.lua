@@ -459,7 +459,9 @@ return function(engine, deps)
           L.ask = pickSpecies(s, droll(3) == 1 and "uncommon" or "common")
         end
         L.levels = droll(3) == 1 and (droll(5) + 1) or 1
-        L.shiny = droll(Gx.SHINY) == 1
+        -- (the dice rolled either way, so the listings stay the same; Red / Blue / Yellow have no Shinies)
+        local sh = droll(Gx.SHINY) == 1
+        L.shiny = sh and not (Port and not Port.shinyOk)
         if L.shiny and L.sp then L.picMon = { species = L.sp, isShiny = true } end
         if L.sp and L.ask and L.ask ~= L.sp then list[#list + 1] = L end
       end

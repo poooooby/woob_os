@@ -268,7 +268,11 @@ return function(ctx, env)
   end
 
   function W.scroll(dy)
-    if st.picking then st.top = max(0, min(max(0, #st.rows - st.visible), st.top - dy / (st.rowH or ROW_H))) end
+    if st.picking then
+      -- (scrolled by hand: the list stays where it's put until the cursor moves -- the draw won't pull it back)
+      st.free = true
+      st.top = max(0, min(max(0, #st.rows - st.visible), st.top - dy / (st.rowH or ROW_H)))
+    end
   end
 
   function W.hints()
@@ -643,8 +647,12 @@ return function(ctx, env)
     local rh = ROW_H + g * 6
     st.rowH = rh
     st.visible = max(1, floor(lh / rh))
-    if st.cursor > st.top + st.visible then st.top = st.cursor - st.visible end
-    if st.cursor <= st.top then st.top = st.cursor - 1 end
+    -- (the cursor kept in view, unless the list was scrolled by hand since it last moved)
+    if st.cursor ~= st.followed then st.followed, st.free = st.cursor, false end
+    if not st.free then
+      if st.cursor > st.top + st.visible then st.top = st.cursor - st.visible end
+      if st.cursor <= st.top then st.top = st.cursor - 1 end
+    end
     st.top = max(0, min(st.top, max(0, #st.rows - st.visible)))
     mv.top = K.approach(mv.top, st.top, mv.dt, 18)
     local clip = K.R(x, top, w, lh)

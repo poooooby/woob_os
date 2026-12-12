@@ -261,6 +261,32 @@ return function(deps)
     return canvas
   end
 
+  -- (while the window is being resized -- its size changed in the last RESIZE_SETTLE s -- a wallpaper this id already
+  -- has is drawn stretched rather than a new screen-sized canvas painted every frame; each id keeps KEEP at most, the
+  -- oldest let go)
+  local RESIZE_SETTLE, KEEP = 0.15, 3
+  local seqOf, seq = {}, 0
+  local dimW, dimH, dimAt = nil, nil, -1
+  local function now() return love and love.timer and love.timer.getTime and love.timer.getTime() or 0 end
+  -- (the window's size, followed on every draw: when it last changed)
+  local function watchSize(g)
+    if not g.getDimensions then return end
+    local w, h = g.getDimensions()
+    if w ~= dimW or h ~= dimH then
+      if dimW then dimAt = now() end
+      dimW, dimH = w, h
+    end
+  end
+  local function resizing() return dimAt >= 0 and now() - dimAt < RESIZE_SETTLE end
+  local function reset()
+    for _, ids in pairs(canvases) do
+      for _, sizes in pairs(ids) do
+        for _, cv in pairs(sizes) do if cv then pcall(cv.release, cv) end end
+      end
+    end
+    canvases, count, seqOf = {}, 0, {}
+  end
+
   local function canvasFor(id, w, h, radius, fit)
     local game = deps.gameId and deps.gameId() or ""
     local byId = canvases[game]
@@ -277,16 +303,33 @@ return function(deps)
     local key = w * 100000000 + h * 10000 + floor(radius * 10) + (fit == "stretch" and 0.5 or 0)
     local c = bySize[key]
     if c == nil then
-      if count >= 32 then
-        for _, ids in pairs(canvases) do
-          for _, sizes in pairs(ids) do
-            for _, cv in pairs(sizes) do if cv then pcall(cv.release, cv) end end
-          end
+      local held, oldest, oldestK, biggest, area = 0, nil, nil, nil, 0
+      for k, cv in pairs(bySize) do
+        held = held + 1
+        if cv then
+          local sq = seqOf[cv] or 0
+          if not oldest or sq < oldest then oldest, oldestK = sq, k end
+          local okD, cw, ch = pcall(cv.getDimensions, cv)
+          if okD and cw * ch > area then biggest, area = cv, cw * ch end
+        elseif not oldest then
+          oldest, oldestK = -1, k
         end
-        canvases, count = {}, 0
+      end
+      if biggest and resizing() then return biggest end
+      if count >= 32 then
+        reset()
         return canvasFor(id, w, h, radius, fit)
       end
+      if held >= KEEP and oldestK ~= nil then
+        local cv = bySize[oldestK]
+        if cv then pcall(cv.release, cv) seqOf[cv] = nil end
+        bySize[oldestK], count = nil, count - 1
+      end
       c = paint(id, w, h, radius, fit) or false
+      if c then
+        seq = seq + 1
+        seqOf[c] = seq
+      end
       bySize[key], count = c, count + 1
     end
     return c or nil
@@ -296,10 +339,18 @@ return function(deps)
     if not id or id == "classic" then return false end
     local g = love and love.graphics
     if not g then return false end
-    local c = canvasFor(id, floor(w + 0.5), floor(h + 0.5), radius or 0, Wall.isPicture(id) and fit or nil)
+    watchSize(g)
+    local pw, ph = floor(w + 0.5), floor(h + 0.5)
+    local c = canvasFor(id, pw, ph, radius or 0, Wall.isPicture(id) and fit or nil)
     if not c then return false end
     g.setColor(1, 1, 1, a or 1)
-    g.draw(c, x, y)
+    -- (one of another size while the window's being resized: stretched to fit)
+    local okD, cw, ch = pcall(c.getDimensions, c)
+    if okD and cw and ch and cw > 0 and ch > 0 and (cw ~= pw or ch ~= ph) then
+      g.draw(c, x, y, 0, pw / cw, ph / ch)
+    else
+      g.draw(c, x, y)
+    end
     return true
   end
 

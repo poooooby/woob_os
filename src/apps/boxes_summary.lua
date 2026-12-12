@@ -56,7 +56,8 @@ local function clamp01(t) return t < 0 and 0 or (t > 1 and 1 or t) end
 
 return function(K, env, T, st, A, TABS)
   local V = {}
-  local outCubic, outBack, approach = K.outCubic, K.outBack, K.approach
+  -- (the kit's motion: its rise lands on whole pixels in the Retro themes)
+  local outCubic, outBack, approach, rise, settle = K.outCubic, K.outBack, K.approach, K.rise, K.settle
   local G = nil
   local num = K.textCache(function(n) return tostring(n) end)
   local posText = K.textCache(function(k) return tostring(k % 1000) .. " / " .. tostring(floor(k / 1000)) end)
@@ -113,22 +114,6 @@ return function(K, env, T, st, A, TABS)
     return max(size / ts, K.fit(s, size, room))
   end
 
-  -- something settling in: `(1 - e) * dy` lower and at `e` of itself; settle(e) after, with the same e
-  local FADES, depth = {}, 0
-  local function rise(e, dy)
-    if e >= 1 then return end
-    depth = depth + 1
-    FADES[depth] = K.getFade()
-    K.setFade(FADES[depth] * e)
-    G.push()
-    G.translate(0, (1 - e) * dy * K.sc)
-  end
-  local function settle(e)
-    if e >= 1 then return end
-    K.setFade(FADES[depth])
-    depth = depth - 1
-    G.pop()
-  end
   local function enter(clock, delay, dur) return outCubic((clock - mv.pageAt - delay) / (dur or 0.4)) end
   local function rowIn(clock, i) return outCubic((clock - mv.tabAt - min(i, 24) * 0.02) / 0.26) end
 

@@ -51,6 +51,29 @@ local function loadSibling(mod, name)
   return result
 end
 
+-- a font file of this mod's (a path from mod.assets:path) as FileData, read once through mod:read and shared by every
+-- size made from it; nil for anything else (the engine's own fonts: their path, as before). The one-argument
+-- love.filesystem.newFileData is a call the mod sandbox has removed: it would log and land in the mod's report
+local fontDatas = {}
+local function fontData(mod, path)
+  if type(path) ~= "string" then return nil end
+  local d = fontDatas[path]
+  if d == nil then
+    d = false
+    local rel = path:match("(assets/fonts/.+)$")
+    local LF = love and love.filesystem
+    if rel and LF and LF.newFileData and mod.assets and mod.assets:path(rel) == path then
+      local okR, body = pcall(mod.read, mod, rel)
+      if okR and type(body) == "string" then
+        local ok, got = pcall(LF.newFileData, body, rel)
+        if ok and got then d = got end
+      end
+    end
+    fontDatas[path] = d
+  end
+  return d or nil
+end
+
 return function(mod)
   -- (every game: a WOOBOS row in the OPTIONS menu, straight to this mod's options)
   local optionsRow = loadSibling(mod, "src/options_row.lua")
@@ -64,7 +87,7 @@ return function(mod)
   -- same kit, desktop and windows over their own models and host)
   if mod.generation == 1 or mod.generation == 2 then
     local gb = loadSibling(mod, "src/gb/main.lua")
-    if gb then return gb(mod, loadSibling, optionsRow) end
+    if gb then return gb(mod, loadSibling, optionsRow, fontData) end
     return
   end
   if mod.generation ~= nil and mod.generation ~= 3 then return end
@@ -190,6 +213,7 @@ return function(mod)
   local Tf = loadSibling(mod, "src/typefaces.lua")
   Tf = type(Tf) == "function" and Tf({
     path = function(rel) return mod.assets:path(rel) end,
+    fontData = function(path) return fontData(mod, path) end,
     setting = function(key, default) if Settings then return Settings.get(key, default) end return default end,
     save = function(key, v) if Settings then Settings.set(key, v) end end,
     code = function() return T and T.code() or "en" end,
@@ -197,6 +221,7 @@ return function(mod)
     log = warn,
   }) or nil
   local Kit = makeKit({
+    fontData = function(path) return fontData(mod, path) end,
     -- (the face: Inter's Regular and SemiBold, else the chosen one's (assets/fonts, SIL Open Font License, credited in
     -- the README); its ascent and height, to sit and step as Inter's text does)
     fontFile = function(bold)
@@ -1511,19 +1536,31 @@ return function(mod)
   applyTextSize()
   -- once a second, wherever the player is: R-Bay's auctions and the GTS settle (their
   -- notifications come from it); a win's Poké Ball onto the desktop's pad
+  -- (is a window of ours carrying a Pokémon: Boxes' hand, on the PC, WoobPad or full screen for another mod)
+  -- (in SC: this function is at Lua's 200 locals)
+  function SC.carrying()
+    local function on(w) return type(w) == "table" and type(w.moving) == "function" and w.moving() == true end
+    if Desktop.isOpen() and on(Desktop.window()) then return true end
+    if Watch and Watch.isOpen() and on(Watch.window()) then return true end
+    local st = TownMap and TownMap.isOpen() and TownMap.state()
+    return st ~= nil and st ~= false and on(st.win)
+  end
   local function tick()
     applyTextSize()
     -- (the open desktop's or pad's session first: the one the PC was opened with)
     local open = Desktop.isOpen() and Desktop.state() or (Watch and Watch.isOpen() and Watch.state())
     local s = open and open.ctx and open.ctx.session or session()
     if not s then return end
-    if env.auction then
-      local won, _, sp = env.auction.settle(s)
-      if won > 0 and sp and Desktop.isOpen() then Desktop.padTransfer(sp, "in", "ball") end
+    -- (a Pokémon being carried in Boxes: nothing that gives Pokémon lands meanwhile -- a party or box changed
+    -- under the hand could leave it nowhere to go back to)
+    local held = SC.carrying()
+    if env.auction and not held then
+      local okA, won, _, sp = pcall(env.auction.settle, s)
+      if okA and won and won > 0 and sp and Desktop.isOpen() then Desktop.padTransfer(sp, "in", "ball") end
     end
-    if env.gts then pcall(env.gts.settle, s) end
+    if env.gts and not held then pcall(env.gts.settle, s) end
     if env.challenges then pcall(env.challenges.check, s) end
-    if env.errands then pcall(env.errands.settle, s) end
+    if env.errands and not held then pcall(env.errands.settle, s) end
     if env.news then pcall(env.news.tick, s) end
   end
   -- each frame: the region the player is in (Hoenn; Kanto or one of the Sevii Islands' pictures) built
@@ -1929,6 +1966,9 @@ return function(mod)
   mod.events:on("checkpoint.restored", reloadSaved)
   -- (a new map or a loaded save: the next PC boots again)
   mod.events:on("map.entered", function() Sh.forget() end)
+  -- (the Kanto Gear panel closed while the save it was open on is still the session: the engine swaps the session in
+  -- before save.loaded, and a table's held win settled on close would be paid into the save just loaded)
+  mod.events:on("save.loading", function() Sh.closeGear() end)
   mod.events:on("save.loaded", function(ev)
     Sh.forget()
     Sh.closeGear()

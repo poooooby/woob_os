@@ -143,11 +143,9 @@ return function(engine, deps)
         local mid = Pk and call(Pk.moveFromTmItem, r.id)
         if mid and deps.moveRecord then r.tm = call(deps.moveRecord, mid, T) end
         if r.tm then
-          -- (its move by name beside the number -- the item model names it so already, src/inventory.lua -- and its
-          -- type in WoobOS's words: the game keeps six capitals)
+          -- (its move by name beside the number -- the item model names it so already, src/inventory.lua; its type's
+          -- in WoobOS's words from the move record)
           if not tostring(r.name):find(tostring(r.tm.name), 1, true) then r.name = tostring(r.name) .. " " .. tostring(r.tm.name) end
-          local key = "type." .. tostring(r.tm.typeId)
-          if T.has and T.has(key) then r.tm.typeName = T(key) end
         end
       end
     end
@@ -334,9 +332,15 @@ return function(engine, deps)
       if not yes then return end
       se("SE_SHOP")
       if call(B().remove, c.bag, row.id, qty) then
-        s.money = math.max(0, math.floor(tonumber(s.money) or 0)) + earn
+        -- (paid as every gain is, through Prize.apply: what a full wallet can't hold goes to the Bank, as the Mart
+        -- app's sale does; the game's own sell flow adds to the wallet and caps it)
         local ns = nativeShop(s)
-        if ns and ns.saleMoney then s.money = ns.saleMoney(s.money) end
+        local Prize = engine("src.core.game3.battle.prize")
+        local okP = Prize and Prize.apply and pcall(Prize.apply, s, earn)
+        if not okP then
+          s.money = math.max(0, math.floor(tonumber(s.money) or 0)) + earn
+          if ns and ns.saleMoney then s.money = ns.saleMoney(s.money) end
+        end
         if not ns or ns.questLog ~= false then
           local Q = engine("src.core.game3.quest_log_recorder")
           local rt = engine("src.core.game3.runtime")

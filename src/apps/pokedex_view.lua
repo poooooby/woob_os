@@ -61,27 +61,10 @@ local function niceStep(list, top, most)
   return list[#list]
 end
 
--- ------- easing (t: 0 .. 1)
-local function clamp01(t) return t < 0 and 0 or (t > 1 and 1 or t) end
-local function outCubic(t)
-  t = clamp01(t)
-  local u = 1 - t
-  return 1 - u * u * u
-end
-local function outBack(t)
-  t = clamp01(t)
-  local u = t - 1
-  return 1 + 2.70158 * u * u * u + 1.70158 * u * u
-end
--- (a value followed smoothly: the same speed whatever the frame rate)
-local function approach(cur, target, dt, rate)
-  local v = cur + (target - cur) * (1 - exp(-dt * rate))
-  if abs(target - v) < 0.002 then return target end
-  return v
-end
-
 return function(K, env, T, st, A, KINDS)
   local V = {}
+  -- (the kit's motion: its rise lands on whole pixels in the Retro themes)
+  local outCubic, outBack, approach, rise, settle = K.outCubic, K.outBack, K.approach, K.rise, K.settle
   local G = nil               -- (the host's graphics, taken each frame)
   local bodyNow, pageArea = nil, nil
   local AB = { "ab1", "ab2", "ab3", "ab4", "ab5", "ab6" }
@@ -163,24 +146,6 @@ return function(K, env, T, st, A, KINDS)
     local ts = K.textScale()
     if ts == 1 then return size end
     return max(size / ts, K.fit(s, size, room))
-  end
-
-  -- something settling in: drawn `(1 - e) * dy` units lower and at `e` of itself (the kit's fade, so
-  -- the glass and the backdrop show through it); `settle(e)` after it, always with the same `e`
-  local FADES, depth = {}, 0
-  local function rise(e, dy)
-    if e >= 1 then return end
-    depth = depth + 1
-    FADES[depth] = K.getFade()
-    K.setFade(FADES[depth] * e)
-    G.push()
-    G.translate(0, (1 - e) * dy * K.sc)
-  end
-  local function settle(e)
-    if e >= 1 then return end
-    K.setFade(FADES[depth])
-    depth = depth - 1
-    G.pop()
   end
 
   local glass = K.glass

@@ -14,7 +14,7 @@ local clock = 100
 local function noop() end
 local fontOf = {}
 local function newFont(px, size)
-  if type(px) == "string" then px = size or 12 end  -- (a face's file, then its size)
+  if type(px) ~= "number" then px = size or 12 end  -- (a face's file or its data, then its size)
   local f = fontOf[px]
   if not f then
     f = { getWidth = function(_, s) return #tostring(s) * px * 0.55 end, getHeight = function() return px * 1.2 end,
@@ -379,6 +379,31 @@ do
   rawset(G, "newCanvas", nil)
   rawset(G, "getDimensions", nil)
   Tm._canGrow = nil
+  -- (a window whose draw errors between its own push and pop: the graphics stack popped back to where it was,
+  -- not a level more each frame)
+  do
+    local depth = 0
+    rawset(G, "push", function() depth = depth + 1 end)
+    rawset(G, "pop", function() depth = math.max(0, depth - 1) end)
+    rawset(G, "getStackDepth", function() return depth end)
+    Screens.get("option", s).show({ session = s, game = game, onClose = function() closed = closed + 1 end })
+    frame(2)
+    local w = win()
+    local draw = w.draw
+    w.draw = function(...)
+      G.push("all")
+      G.push("all")
+      error("a window's draw failing halfway")
+    end
+    frame(5)
+    T.check(depth == 0, "a window's draw failing halfway: the graphics stack back where it was (" .. depth .. ")")
+    w.draw = draw
+    frame(1, "b")
+    frame(3)
+    rawset(G, "push", nil)
+    rawset(G, "pop", nil)
+    rawset(G, "getStackDepth", nil)
+  end
   -- (the rest as before: OPTIONS up again, at once)
   Screens.get("option", s).show({ session = s, game = game, onClose = function() closed = closed + 1 end })
   frame(3)

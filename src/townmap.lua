@@ -532,7 +532,9 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
       b[1], b[2], b[3], b[4] = 0, 0, pw, ph - ((r.opts.noHints or not r.opts.maker) and 0 or Tm.FOOT)
     end
     local app = r.ctx.app
+    local d0 = K.depth(G)
     local ok, err = pcall(w.draw, b, clock, pw < ph)
+    K.unwind(d0, G)
     if not ok then log("the full-screen %s's draw failed: %s", tostring(app), tostring(err)) end
     if r and K.accentNow then r.acc = K.accentNow() end
     K.scissor()

@@ -26,6 +26,8 @@ return function(engine, deps)
   function Sc.evolution(mon, post, opts)
     opts = opts or {}
     if not on("evolution") or opts.headless or not (Ev and Sh.openScene) or not Sh.sceneFree() then return false end
+    -- (the last one still on its way out answered first: its answer clears the game's state this job sets)
+    Sh.sceneClear()
     local job = Ev.job(mon, post, opts)
     if not job then return false end
     if not Sh.openScene("evolution", opts.session or session(), nil, { scene = job, dream = true }) then
@@ -37,6 +39,7 @@ return function(engine, deps)
 
   function Sc.dexPage(sp, opts, family)
     if not on("catch") or not (Cg and Sh.openScene) or not Sh.sceneFree() then return false end
+    Sh.sceneClear()
     local job = Cg.dex(sp, opts, family)
     if not job then return false end
     return Sh.openScene("caught", (opts and opts.session) or session(), nil, { scene = job, grow = true }) == true
@@ -49,6 +52,7 @@ return function(engine, deps)
     if not NICK[opts.template] or opts.hold or not on("catch") or not (Cg and Sh.openScene) or not Sh.sceneFree() then
       return nil
     end
+    Sh.sceneClear()
     local Naming = engine("src.ui.game3.naming")
     if not Naming then return nil end
     -- (the game's way of being open: its flag up, a state of its own that its callers compare against)

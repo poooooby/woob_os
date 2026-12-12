@@ -927,6 +927,14 @@ return function(deps)
     if press and press.own and ev.id ~= press.id and r.win and r.win.pointer then
       if ev.phase == "pressed" or ev.phase == "moved" or ev.phase == "released" or ev.phase == "cancelled" then
         press.drag = true
+        -- (kept while down: the first finger lifted first cancels it for the window, or it stays down there)
+        local o = press.others
+        if ev.phase == "pressed" then
+          if not o then o = {} press.others = o end
+          o[ev.id] = true
+        elseif (ev.phase == "released" or ev.phase == "cancelled") and o then
+          o[ev.id] = nil
+        end
         winPointer(ev.phase, x, y, ev.id)
       end
       return true
@@ -1007,6 +1015,7 @@ return function(deps)
         drop()
       elseif press and press.id == ev.id and press.own then
         r.press = nil
+        if press.others then for id in pairs(press.others) do winPointer("cancelled", x, y, id) end end
         -- (a release the window didn't use is a tap)
         if not winPointer("released", x, y, ev.id) and not press.drag then tap(x, y) end
       elseif press and press.id == ev.id then
@@ -1023,7 +1032,10 @@ return function(deps)
       end
     elseif ev.phase == "cancelled" then
       if press and press.id == ev.id then
-        if press.own then winPointer("cancelled", x, y, ev.id) end
+        if press.own then
+          if press.others then for id in pairs(press.others) do winPointer("cancelled", x, y, id) end end
+          winPointer("cancelled", x, y, ev.id)
+        end
         if press.carry then drop() end
         r.press, r.dragX = nil, nil
       end
@@ -2265,7 +2277,9 @@ return function(deps)
       r.winArea = wa
       wa[1], wa[2], wa[3], wa[4] = K.X(body[1]), K.Y(body[2]), body[3] * K.sc, body[4] * K.sc
       K.scissor(body)
+      local d0 = K.depth()
       local ok, err = pcall(r.win.draw, body, clock, portrait)
+      K.unwind(d0)
       K.scissor(nil)
       K.graphics().setColor(1, 1, 1, 1)
       if not ok and not r.winFailed then
@@ -2316,7 +2330,9 @@ return function(deps)
     r.winArea = wa
     wa[1], wa[2], wa[3], wa[4] = K.X(body[1]), K.Y(body[2]), body[3] * K.sc, body[4] * K.sc
     K.scissor(body)
+    local d0 = K.depth()
     local ok, err = pcall(r.win.draw, body, clock, portrait)
+    K.unwind(d0)
     K.scissor(nil)
     G.setColor(1, 1, 1, 1)
     if not ok and not r.winFailed then

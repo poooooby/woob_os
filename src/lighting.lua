@@ -104,7 +104,11 @@ return function(deps)
   end
 
   function Lt.begin(G)
-    if catching then return false end
+    if catching then
+      -- (the last frame's draw errored before its finish: start over rather than stay unlit for good)
+      catching = false
+      if G.getCanvas and G.getCanvas() == full then G.setCanvas(target) end
+    end
     if not (G.newCanvas and G.newShader and G.getCanvas and G.setCanvas) then return false end
     if not tried then
       tried = true

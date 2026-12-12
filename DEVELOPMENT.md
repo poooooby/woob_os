@@ -205,7 +205,8 @@ takes touch and the mouse. While `shown` is true the Gear stands down and hands 
 - Otherwise it sits in the window through `render.viewport` / `render.window`, where the Gear's combined layout
   was, or under the game in the bottom half.
 
-It opens only when `Sh.free(game)`, and locks (`opts.locked`: the toolbar's way back still works) whenever
+A save loaded closes it on `save.loading`, before the engine swaps the session in (a table's held win settles into
+the session on close: on `save.loaded` that would be the save just loaded). It opens only when `Sh.free(game)`, and locks (`opts.locked`: the toolbar's way back still works) whenever
 the game above stops being free, because these apps change the party and the money. A GTS evolution runs on
 the game's screen through `ctx.over`, locked, and the window is made again after.
 
@@ -966,8 +967,12 @@ screenshots each. Settings changed by hand during it are the real ones.
   off the stack (`ctx.done(after)` on the scene host: the evolution and catch windows pass `job.finish` as
   `after`), since a Game Boy battle pops blindly; and `Tm.close()` on a host that's on its way out runs what the
   shrink was waiting for (the layer taken away by a reset or a quick-load: the menu still answers the game, so its
-  wrapped `isOpen()` goes false and the field gets its input back). Tests: gb_test's "with the transitions on"
-  block and menus_test's reset block stand a canvas in so the transitions really run. Drivers: scratchpad
+  wrapped `isOpen()` goes false and the field gets its input back). A fourth (AUDIT_TODO H16): a scene asked for
+  while the last is on its way out calls `Sh.sceneClear()` BEFORE making its job (src/scenes.lua's three openers,
+  src/gb/scenes.lua's `free()`): the last one's answer clears the game's own state (EvolutionScene's `open` /
+  `_onDone`, Naming's flag), which the new job has just set. Tests: gb_test's "with the transitions on" block,
+  menus_test's reset and Bag blocks (B on the Bag and a battle's: the game told once, after the shrink),
+  scenes_test's hand-over and map3d_test's Fly stand a canvas in so the transitions really run. Drivers: scratchpad
   `c12_driver.lua` (a battle's SHIFT and an evolution, Red via `mods_run.sh red <tag> c12_driver.lua woob_os`,
   and Crystal), `dream_driver.lua`, `battlebag_driver.lua`, `mapgrow_driver.lua`,
   `growall_driver.lua`; the old party / evobattle drivers have checks of their own that fail with or without
@@ -2166,7 +2171,10 @@ credited in the README): `Inter-Regular.ttf` for words, `Inter-SemiBold.ttf` for
 the face, twice a hair apart as before). Both mains' `makeKit` pass `deps.fontFile(bold)` (inline: main.lua's
 function is at 200 locals); the kit's `font(px)` loads the face at each size, cached per size and weight (and per
 `K.exactFonts`), and falls back to LÖVE's own if the file won't load; the Plain Pixel fallback for kana / CJK
-attaches as it did. Against LÖVE's own: the same line height within a pixel, the baseline a pixel lower, words
+attaches as it did. Every size made from one of our files shares one FileData (`deps.fontData`: main.lua's
+`fontData`, read through `mod:read` and made with the TWO-argument `love.filesystem.newFileData(bytes, name)` -- the
+one-argument form is a call the mod sandbox has removed: it logs and lands in the mod's compat report); the engine's
+own fonts (Plain Pixel) still go by path. The tests' stand-in `newFont` takes any non-number as the file. Against LÖVE's own: the same line height within a pixel, the baseline a pixel lower, words
 about 5% narrower, the SemiBold about as wide as the Regular, so nothing laid out for the old face overflows
 (SHOWCASE_TEXT=130: the same two R-Bay clips with either face, nothing new). The tests' stand-in `newFont` takes
 both `(size)` and `(file, size, ...)`; desktop_test checks the files and what the kit asks for. Only WoobOS's own
@@ -2814,13 +2822,20 @@ language setting and `mod.options` can't be set from code, so the Settings app's
 
 `classic` is the desktop's own gradient. The others are painted once into a canvas the size
 they're shown at (a stencil rounds the corners) and drawn with one `draw` a frame; a new canvas
-only when the choice, the size or the game changes (at most 32 kept). Each drawn wallpaper is a
+only when the choice, the size or the game changes (at most 32 kept, three per wallpaper: the oldest let go). While
+the window is being resized (its size changed in the last 0.15 s, followed on every draw) a wallpaper that already
+has a canvas draws its biggest one stretched instead of painting a new one a frame. Each drawn wallpaper is a
 painter in `src/wallpaper.lua` (`PAINT.<id>`, window pixels, the game's two colours) plus a
 `wall.<id>` word. Pictures in `wallpapers/` are loaded with `mod.assets:image` and placed by
 `Wall.place(iw, ih, w, h, fit)`: `fill` (one scale, cropped from the centre) or `stretch` (each side
 to the screen's), the `wallpaperFit` setting; the fit is part of a picture's canvas key.
 
 ## Garbage
+
+(A draw that can error is pcall'd by its host, which also pops the graphics stack back to where it was before it --
+`K.depth()` / `K.unwind(d)` in the kit, `Gs` in src/shell.lua -- so a window failing between its own push and pop
+leaves no canvas, shader or scissor in force and the stack doesn't grow a level a frame. `Lt.begin` starts over after
+a frame that never reached `Lt.finish`.)
 
 The desktop draws every frame. Its draw makes about 0.17 KB a frame in the engine; keep it there:
 no table literals or closures in a draw, rectangles from `K.R`, colours from constants or the

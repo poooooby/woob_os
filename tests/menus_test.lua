@@ -18,7 +18,7 @@ local clock = 100
 local function noop() end
 local fontOf = {}
 local function newFont(px, size)
-  if type(px) == "string" then px = size or 12 end  -- (a face's file, then its size)
+  if type(px) ~= "number" then px = size or 12 end  -- (a face's file or its data, then its size)
   local f = fontOf[px]
   if not f then
     f = { getWidth = function(_, s) return #tostring(s) * px * 0.55 end, getHeight = function() return px * 1.2 end,
@@ -1254,6 +1254,32 @@ T.check(s.money == money0 + 150 and count(POTION) == potions - 1, "sold: 150 (" 
 for _ = 1, 4 do if bag() and bag().prompt then bframe(1, "a") end end
 bframe(1, "b")
 T.check(not Tm.isOpen(), "and away")
+-- (a sale at a full wallet: what the wallet can't hold goes to the Bank, as the Mart app's does -- AUDIT_TODO H3)
+do
+  local Bk = X._test.bank
+  if Bk then
+    local data = {}
+    local kept, keptNow = Bk.store, Bk.now
+    Bk.store = { get = function(_, k) return data[k] end, set = function(_, k, v) data[k] = v end }
+    local bank0 = Bk.balance()
+    local money1, potions1 = s.money, count(POTION)
+    s.money = 999950
+    BM.show(s.bag, { session = s, location = "shop", onClose = noop })
+    B = bag()
+    bframe(1)
+    toRow(B, POTION)
+    bframe(1, "a")
+    if B.view == "qty" then bframe(1, "a") end
+    bframe(1, "a")
+    T.check(s.money == 999999 and Bk.balance() - bank0 == 101 and count(POTION) == potions1 - 1,
+            "a sale at a full wallet: the wallet full, the other 101 in the Bank (" .. tostring(s.money) .. ", "
+            .. tostring(Bk.balance() - bank0) .. ")")
+    for _ = 1, 4 do if bag() and bag().prompt then bframe(1, "a") end end
+    bframe(1, "b")
+    s.money = money1
+    Bk.store, Bk.now = kept, keptNow
+  end
+end
 
 -- ------- the Battle Pyramid's bag (Emerald): its own list in ours; USE on a Pokémon, TOSS, SELECT
 if GAME == "emerald" then
@@ -1682,6 +1708,27 @@ do
   frame(1, "b")
   frame(20)
   T.check(not Tm.isOpen(), "  and B closes it")
+  -- (B on the Bag: the game told only once it has shrunk away, and once -- AUDIT_TODO H16)
+  closed = 0
+  BM.show(s.bag, { session = s, onClose = function() closed = closed + 1 end })
+  frame(20)
+  frame(1, "b")
+  T.check(Tm.isOpen() and Tm.leaving() and closed == 0, "B on the Bag: shrinking away, the game not told yet")
+  frame(3)
+  T.check(Tm.isOpen() and closed == 0, "  partway: still not")
+  frame(20)
+  T.check(not Tm.isOpen() and closed == 1 and BM.isOpen() == false, "  gone: told once")
+  -- (the same over a battle)
+  battleBag()
+  bframe(20, nil, true)
+  T.check(Tm.isOpen() and not Tm.growing(), "a battle's BAG with the transitions: grown in")
+  bframe(1, "b", true)
+  T.check(Tm.isOpen() and #used == 0, "  B: on its way out, the battle not told yet")
+  -- (fed only while ours is up: a battle told its bag closed stops feeding it)
+  for _ = 1, 25 do if Tm.isOpen() then bframe(1, nil, true) end end
+  -- (as the game's: onClose(), then onBattleUse(nil))
+  T.check(not Tm.isOpen() and #used == 2 and used[1] == "close" and used[2] == "use:nil:nil",
+    "  gone: the battle told it closed, once (" .. table.concat(used, ",") .. ")")
   G.newCanvas, G.getDimensions = nil, nil
   Tm._canGrow = nil
 end

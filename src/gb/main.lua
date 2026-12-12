@@ -6,7 +6,7 @@
 --   gb(mod, loadSibling, optionsRow)   called from main.lua when mod.generation is 1 or 2 (optionsRow: the WOOBOS
 --                                      row's api, src/options_row.lua)
 
-return function(mod, loadSibling, optionsRow)
+return function(mod, loadSibling, optionsRow, fontData)
   local gen = mod.generation == 1 and 1 or 2
   local makeKit, makeApps = loadSibling(mod, "src/ui_kit.lua"), loadSibling(mod, "src/apps.lua")
   local makeDesktop, makeShell = loadSibling(mod, "src/desktop.lua"), loadSibling(mod, "src/shell.lua")
@@ -118,6 +118,7 @@ return function(mod, loadSibling, optionsRow)
   local Tf = loadSibling(mod, "src/typefaces.lua")
   Tf = type(Tf) == "function" and Tf({
     path = function(rel) return mod.assets:path(rel) end,
+    fontData = fontData and function(path) return fontData(mod, path) end or nil,
     setting = function(key, default) if Settings then return Settings.get(key, default) end return default end,
     save = function(key, v) if Settings then Settings.set(key, v) end end,
     code = function() return T and T.code() or "en" end,
@@ -125,6 +126,7 @@ return function(mod, loadSibling, optionsRow)
     log = warn,
   }) or nil
   local Kit = makeKit({
+    fontData = fontData and function(path) return fontData(mod, path) end or nil,
     -- (the face: Inter's Regular and SemiBold, else the chosen one's (assets/fonts, SIL Open Font License, credited in
     -- the README); its ascent and height, to sit and step as Inter's text does)
     fontFile = function(bold)
@@ -363,6 +365,7 @@ return function(mod, loadSibling, optionsRow)
         local mon, why = Model.flyCheck(s)
         if not mon then return false, why end
         if not (place and place.spawn) then return false, "none" end
+        if Model.canFlyTo and not Model.canFlyTo(place) then return false, "none" end
         ctx.done()
         return Model.flyTo(place, mon), "none"
       end,
@@ -920,18 +923,29 @@ return function(mod, loadSibling, optionsRow)
   end
   applyTextSize()
   -- once a second: R-Bay's auctions and the GTS settle, challenges and errands, the News's day, a Badge
+  -- (is a window of ours carrying a Pokémon: Boxes' hand, on the PC, WoobPad or full screen for another mod)
+  local function carrying()
+    local function on(w) return type(w) == "table" and type(w.moving) == "function" and w.moving() == true end
+    if Desktop.isOpen() and on(Desktop.window()) then return true end
+    if Watch and Watch.isOpen() and on(Watch.window()) then return true end
+    local st = TownMap and TownMap.isOpen() and TownMap.state()
+    return st ~= nil and st ~= false and on(st.win)
+  end
   local function tick()
     applyTextSize()
     local open = Desktop.isOpen() and Desktop.state() or (Watch and Watch.isOpen() and Watch.state())
     local s = open and open.ctx and open.ctx.session or session()
     if not s then return end
-    if env.auction then
+    -- (a Pokémon being carried in Boxes: nothing that gives Pokémon lands meanwhile -- a party or box changed
+    -- under the hand could leave it nowhere to go back to)
+    local held = carrying()
+    if env.auction and not held then
       local okA, won, _, sp = pcall(env.auction.settle, s)
       if okA and won and won > 0 and sp and Desktop.isOpen() then Desktop.padTransfer(sp, "in", "ball") end
     end
-    if env.gts then pcall(env.gts.settle, s) end
+    if env.gts and not held then pcall(env.gts.settle, s) end
     if env.challenges then pcall(env.challenges.check, s) end
-    if env.errands then pcall(env.errands.settle, s) end
+    if env.errands and not held then pcall(env.errands.settle, s) end
     if env.news then pcall(env.news.tick, s) end
     if Play then pcall(Play.tick, s) end
   end
@@ -1217,7 +1231,11 @@ return function(mod, loadSibling, optionsRow)
   end
   -- (a sprite set chosen or turned off in another mod: the clerk made again)
   mod.events:on("mod.options_changed", function() clerkSpr = nil end)
-  mod.events:on("checkpoint.restored", function() if env.marks then pcall(env.marks.load) end end)
+  -- (a restored checkpoint: its own markers and waypoint, as a loaded save's -- Gen 3 does both for both)
+  mod.events:on("checkpoint.restored", function()
+    if env.marks then pcall(env.marks.load) end
+    if Gps and Gps.route and Gps.route.load then pcall(Gps.route.load) end
+  end)
   -- a wild battle with the party and the current box full, and after a catch that filled it: the next box
   -- with room becomes the current one (Bx.roomAhead)
   if env.bx then
