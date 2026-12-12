@@ -3,7 +3,7 @@
 All notable changes to this mod are documented here, in
 [keep a changelog](https://keepachangelog.com/en/1.1.0/) format.
 
-## [Unreleased]
+## [0.36.0] - 2026-12-11
 
 ### Added
 - **Screens move instead of switching.** In OPTIONS and MODS a page you open glides in as a drawer from the
@@ -36,6 +36,43 @@ All notable changes to this mod are documented here, in
 - **A choice's words swipe.** Changing an option with Left / Right (or its arrows) swipes the old words out and
   the new ones in, the way you turned it. The chosen row's ring glides from row to row, and a row flashes as it
   answers.
+
+### Fixed
+- **Boxes never loses a Pokémon.** In Drag mode a tap while A was held could drop the Pokémon in your hand, and a
+  Pokémon that couldn't be put back when Boxes closed was let go; both stay in your boxes.
+- **The trainer card** shows the Poké Ball picture behind its front and on its sticker, and your trainer fills
+  the picture's frame instead of half of it (every game). On Red / Blue / Yellow and Gold / Silver / Crystal it
+  grows in over the field, as the other screens do, not over black.
+- **Selling with a full wallet** sends what doesn't fit to the Bank from every shop, and the Game Boy games' Mart
+  shows the whole sale. Gold / Silver / Crystal pay for an odd number of an item as the game does.
+- **Sold-out items** in the shops are greyed out with a "Sold out" tag and can't be bought.
+- **Gold / Silver / Crystal:** Fly from the Map app closes the START menu behind it, and loading a checkpoint
+  clears the GPS waypoint you had set after it.
+- **Red / Blue / Yellow:** the GTS no longer lists Shiny Pokémon (those games have none), and Errands no longer
+  name Steel or Dark types.
+- **Notifications on the Game Boy games** no longer stop with an error.
+- **Lists stay where you scroll them.** Errands and the GTS snapped back to the chosen row.
+- **Saffron City on FireRed / LeafGreen's 3D map** takes waypoints and markers.
+- **The Casino on the Kanto Gear panel:** saving while a round is still being shown keeps your win in the save, and
+  a Blackjack or Hold'em hand still in play keeps its stake in the save, given back if that save is loaded. Auto and
+  free spins stop while the panel is locked. Hold'em no longer folds you when you're all in and the cards are still
+  coming, and a hand left over when you come back is settled. Live Fights asks at least ₽20 on a big favourite,
+  where a ₽10 win would only pay your ₽10 back.
+- **R-Bay** names types in WoobOS's words and in your language, and colours them by type.
+- **Settings and Mail** turned upright act on what's on screen, and Settings' "minutes" follow a change of
+  language.
+- **The Pokédex:** turning upright with a page open shows the page; B in the search deletes without moving the
+  cursor; the list doesn't scroll under the keyboard.
+- **Condition:** taps on the list under the open Pokéblock case no longer reach it.
+- **Errands:** a Pokémon with no room in the PC stays on its errand instead of vanishing, Call Back stays on the
+  team you armed it on, and the picker's stars follow the board when it changes.
+- **GTS:** closing the window during a search or a trade no longer skips a trade evolution.
+- **Two-finger pinches** on the desktop and WoobPad no longer leave a ghost finger behind; a window closed while a
+  finger is down no longer taps what was under it.
+- **The summary's move types** are in your language on FireRed / LeafGreen / Ruby / Sapphire / Emerald.
+- **Smoother:** font sizes share their files instead of loading them again, a resized window no longer makes a
+  wallpaper every frame, the 3D map lets go of its pictures when it closes, and a kept 3D map or GPS route that's
+  damaged or out of date is built again.
 
 ## [0.35.1] - 2026-12-11
 
