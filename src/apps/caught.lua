@@ -116,8 +116,8 @@ return function(ctx, env)
     if clock - t0 >= 1.1 then begin(clock) end
     if st.outAt and not st.finished and clock - st.outAt >= OUT then
       st.finished = true
-      if ctx.done then ctx.done() end
-      job.finish(st.answer)
+      local answer = st.answer
+      if ctx.done then ctx.done(function() job.finish(answer) end) else job.finish(answer) end
     end
   end
 

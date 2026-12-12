@@ -2399,6 +2399,167 @@ do
   save.party = keep
 end
 
+-- ------- with the transitions on (a canvas stood in: headless there's none, so everything above closed at once):
+-- a close the game asks for is still at once -- its next step pops whatever is on top -- and a scene's answer comes
+-- only once the scene is off the stack (AUDIT_TODO C1, C2)
+do
+  local Tm, Ts = X._test.townmap, X._test.sceneHost
+  G.newCanvas = function() return { getDimensions = function() return 480, 432 end } end
+  G.getDimensions = function() return 480, 432 end
+  Tm._canGrow, Ts._canGrow = nil, nil
+  T.check(Tm.canGrow() and Ts.canGrow(), "a canvas stood in: the transitions run")
+  local function win() return Tm.isOpen() and Tm.state() and Tm.state().win end
+  local function party() local w = win() return w and w.state and w.state.party end
+  local function press1(k) pressedNow = { [k] = true } frame(1) frame(1) end
+  local keep = save.party
+  save.party = { newMon(GEN == 2 and "CYNDAQUIL" or "CHARMANDER", 12), newMon("PIDGEY", 9), newMon("RATTATA", 7) }
+  local pty = save.party
+  local base0 = #stack.states
+
+  -- (a battle's switch: the game closes ours itself, then its next step)
+  local foe = newMon("STARYU", 10)
+  local fake
+  if GEN == 2 then
+    fake = { screenId = "Gen2BattleState", isBattle = true, update = function() end, draw = function() end,
+             battle = { enemy = foe, player = pty[1], party = pty, battlerTypes = function(_, m) return m.types end } }
+  else
+    fake = { isBattleState = true, kind = "wild", update = function() end, draw = function() end,
+             enemy = { mon = foe, curTypes = { "WATER" } }, player = { mon = pty[1], curTypes = { "FIRE" } } }
+  end
+  table.insert(stack.states, fake)
+  local base1 = #stack.states
+  local chosen, topAtAnswer = nil, nil
+  if GEN == 2 then
+    Screens.push(game, "Gen2PartyMenu", { prompt = "choose", battle = true, battleSubmenu = true, party = pty,
+      save = save, onCancel = function() stack:pop() end,
+      onChoose = function(index)
+        stack:pop()
+        chosen, topAtAnswer = index, stack:top()
+      end })
+  else
+    Screens.push(game, "PartyMenu", { battle = fake, party = pty, keepOpen = true, onSwitch = function(mon, menu)
+      menu:close()
+      chosen, topAtAnswer = mon, stack:top()
+    end })
+  end
+  frame(20)
+  local P = party()
+  T.check(P ~= nil and not Tm.growing(), "a battle's party menu with the transitions: ours, grown in")
+  P.cur = 2
+  press1("a")
+  P.menu.sel = 1
+  press1("a")
+  T.check(chosen ~= nil and not Tm.isOpen(), "the game closes it: gone at once, not after the shrink")
+  T.check(topAtAnswer == fake, "the game's next step finds its battle on top, not ours")
+  frame(2)
+  T.eq(#stack.states, base1, "the battle on top again: no carrier left behind")
+  for i = #stack.states, 1, -1 do if stack.states[i] == fake then table.remove(stack.states, i) end end
+
+  -- (Gen 1: a script's own party list -- the Day Care, the Name Rater)
+  if GEN == 1 then
+    local picked
+    stack:push(require("src.ui.PartyMenu").new(game, { pickOnly = true, onSwitch = function(mon) picked = mon end,
+                                                        onCancel = function() end }))
+    frame(20)
+    local Pl = win() and win().state.party
+    Pl.cur = 2
+    press1("a")
+    frame(2)
+    T.check(picked == save.party[2] and not Tm.isOpen(), "a script's party list: chosen, ours gone at once")
+    T.eq(#stack.states, base0, "the stack as it was: no carrier left behind")
+  end
+
+  -- (an evolution: the game hears back only once the scene is off the stack)
+  local function drive(done, limit)
+    for i = 1, limit or 4000 do
+      if done() then return true end
+      if i % 12 == 0 then pressedNow = { a = true } end
+      frame(1)
+    end
+    return done()
+  end
+  local evoMon = newMon("PIDGEY", 18)
+  local evolved, sceneAtAnswer = 0, nil
+  if GEN == 1 then
+    require("src.pokemon.Evolution").evolve(game, evoMon, "PIDGEOTTO", function()
+      evolved, sceneAtAnswer = evolved + 1, Ts.isOpen()
+    end, "LEVEL", false)
+  else
+    save.party[3] = evoMon
+    Screens.push(game, "Gen2EvolutionAnim", { mon = evoMon, entry = { into = "PIDGEOTTO", method = "EVOLVE_LEVEL" },
+      index = 3, party = save.party, save = save, onDone = function()
+        evolved, sceneAtAnswer = evolved + 1, Ts.isOpen()
+        stack:pop()
+      end })
+    frame(2)
+  end
+  T.check(Sh.sceneOpen("evolution") and Ts.state().grow ~= nil and Ts.state().grow.style == "dream",
+          "an evolution with the transitions: it comes in as the dream")
+  T.check(drive(function() return evolved > 0 and not Ts.isOpen() end), "it plays through, the game told once")
+  T.check(sceneAtAnswer == false, "the game heard back once the scene was gone, not during its exit")
+  T.eq(#stack.states, base0, "the stack as it was")
+  if GEN == 2 then save.party[3] = nil end
+
+  -- (a first catch's page, then a nickname: the same)
+  local caught = newMon("RATTATA", 4)
+  local fakeBattle
+  if GEN == 1 then
+    fakeBattle = setmetatable({ isBattleState = true, enemy = { mon = caught }, game = game },
+                              { __index = require("src.battle.BattleState") })
+  else
+    fakeBattle = setmetatable({ screenId = "Gen2BattleState", isBattle = true, battle = { enemy = caught }, game = game,
+                                advanceQueue = function() end }, { __index = require("src.ui.gen2.BattleState") })
+  end
+  table.insert(stack.states, fakeBattle)
+  local base2 = #stack.states
+  local pageDone, topAtPage = 0, nil
+  if GEN == 1 then
+    Screens.push(game, "DexEntryMenu", "RATTATA", function() pageDone, topAtPage = pageDone + 1, stack:top() end)
+  else
+    Screens.push(game, "Gen2PokedexMenu", { entrySpecies = "RATTATA", newEntry = true, onClose = function()
+      pageDone = pageDone + 1
+      stack:pop()
+      topAtPage = stack:top()
+    end })
+  end
+  frame(2)
+  T.check(Sh.sceneOpen("caught"), "a first catch's page with the transitions: ours")
+  local s0
+  T.check(drive(function() s0 = Ts.isOpen() and Ts.state().win and Ts.state().win.state return s0 ~= nil and s0.kb ~= nil end, 1500),
+          "its question: yes, the keyboard")
+  s0.kb.text = "RATS"
+  pressedNow = { start = true } frame(1)
+  pressedNow = { a = true } frame(1)
+  T.check(drive(function() return pageDone > 0 and not Ts.isOpen() end, 600), "the page closes, the game told once")
+  T.check(topAtPage == fakeBattle, "the battle back on top when it hears, no carrier over it")
+  T.eq(#stack.states, base2, "the battle on top again")
+  while #stack.states >= base2 do stack:pop() end
+
+  local named = 0
+  local gift = newMon("EEVEE", 5)
+  if GEN == 1 then
+    Screens.push(game, "NamingScreen", { mon = gift, maxLen = 10, onDone = function() named = named + 1 end })
+  else
+    Screens.push(game, "Gen2NamingScreen", { type = "nickname", mon = gift, onDone = function()
+      named = named + 1
+      stack:pop()
+    end, onCancel = function() named = named + 1 stack:pop() end })
+  end
+  frame(2)
+  T.check(drive(function() s0 = Ts.isOpen() and Ts.state().win and Ts.state().win.state return s0 ~= nil and s0.kb ~= nil end, 1500),
+          "a nickname with the transitions: the keyboard")
+  s0.kb.text = "Vee"
+  pressedNow = { start = true } frame(1)
+  pressedNow = { a = true } frame(1)
+  T.check(drive(function() return named > 0 and not Ts.isOpen() end, 600), "closed, the game told once")
+  T.eq(#stack.states, base0, "the stack as it was")
+
+  save.party = keep
+  G.newCanvas = function() error("no canvases headless") end
+  G.getDimensions = nil
+  Tm._canGrow, Ts._canGrow = nil, nil
+end
+
 -- ------- the Bag (src/gb/bag.lua, src/gb/menus.lua): in the game's place, USE the game's own
 do
   local Tm = X._test.townmap

@@ -969,7 +969,12 @@ return function(engine, deps)
     local Tm = h
     if Tm and Tm.isOpen and Tm.isOpen() and Tm.state then
       local r = Tm.state()
-      if r and r.ctx and r.ctx.menu == c.menu and r.ctx.done then return r.ctx.done() end
+      if r and r.ctx and r.ctx.menu == c.menu and r.ctx.done then
+        -- (at once, not after the shrink: the game may open its next screen straight after)
+        r.ctx.done()
+        if Tm.leaving and Tm.leaving() and Tm.finishOut then Tm.finishOut() end
+        return
+      end
     end
     if c.kind == "party" then partyClosed(c) elseif c.kind == "bag" then bagClosed(c)
     elseif c.kind == "pyramid" then pyramidClosed(c) else summaryClosed(c) end

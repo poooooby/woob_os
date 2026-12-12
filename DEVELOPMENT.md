@@ -960,7 +960,16 @@ screenshots each. Settings changed by hand during it are the real ones.
   asks "may I open a scene" asks `Sh.sceneFree()`, not `not Sh.sceneOpen()`, or a second evolution right after
   the first would be the game's own; and a scene moving over a menu of ours (an evolution from the Bag's Rare
   Candy) has that menu drawn under it standing still (`underScene`, `ctx.frozen`: src/apps/menus.lua steps
-  nothing). Drivers: scratchpad `dream_driver.lua`, `battlebag_driver.lua`, `mapgrow_driver.lua`,
+  nothing). Three rules the waits made necessary (each was a black screen or a dead field before it; AUDIT_TODO
+  C1-C3): a close the GAME asks for is at once (src/gb/menus.lua's `shut`, `Mn.closeOurs`: `ctx.done()` then
+  `finishOut()`), since its next step pops whatever is on top; a scene hands the game its answer only once it is
+  off the stack (`ctx.done(after)` on the scene host: the evolution and catch windows pass `job.finish` as
+  `after`), since a Game Boy battle pops blindly; and `Tm.close()` on a host that's on its way out runs what the
+  shrink was waiting for (the layer taken away by a reset or a quick-load: the menu still answers the game, so its
+  wrapped `isOpen()` goes false and the field gets its input back). Tests: gb_test's "with the transitions on"
+  block and menus_test's reset block stand a canvas in so the transitions really run. Drivers: scratchpad
+  `c12_driver.lua` (a battle's SHIFT and an evolution, Red via `mods_run.sh red <tag> c12_driver.lua woob_os`,
+  and Crystal), `dream_driver.lua`, `battlebag_driver.lua`, `mapgrow_driver.lua`,
   `growall_driver.lua`; the old party / evobattle drivers have checks of their own that fail with or without
   this (written before the Bag was ours). `Tm.GROW` `IN` 0.2 s: the window fades in over the field as it grows from `FROM`
   (0.88) of its size about the screen's middle; `Tm.shrink(after)` the same backwards over `OUT` 0.16 s, the

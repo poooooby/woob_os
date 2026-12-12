@@ -96,13 +96,15 @@ return function(H, Gd, deps)
     return c
   end
 
-  -- (closing ours from the game's side: the window shut, nothing answered back)
+  -- (closing ours from the game's side: the window shut, nothing answered back. At once, not after the shrink: the
+  -- game's next step pops whatever is on top -- the carrier -- and ours mustn't still be over it)
   local function shut(c)
     c.done = true
     if cur == c then cur = nil end
     local h = Sh.host and Sh.host()
     local st = h and h.state and h.state()
     if st and st.ctx and st.ctx.done then pcall(st.ctx.done) end
+    if h and h.leaving and h.leaving() and h.finishOut then pcall(h.finishOut) end
   end
   -- (the window: open over the carrier, our state answering for it)
   local function openWindow(c, m, onClosed)

@@ -862,6 +862,9 @@ return function(mod, deps)
       sceneSee = on == true
       if H and H.opaque then H.opaque(Sh.SCENE_ID, not sceneSee) end
     end
+    -- (what the window asked to run once it's gone: the game's answer -- a Game Boy battle pops whatever is on top,
+    -- so it must not hear back while the scene is still there)
+    local pending = nil
     local function close()
       if closed then return end
       closed = true
@@ -869,15 +872,28 @@ return function(mod, deps)
       if moving then see(false) end
       pop(Sh.SCENE_ID)
       if onClose then onClose() end
+      local a = pending
+      pending = nil
+      if a then a() end
     end
+    local leave = close
     if moving then
       local shut = close
-      close = function()
+      leave = function()
         if closed then return end
         if not (Ts.shrink and Ts.shrink(shut)) then shut() end
       end
     end
-    ctx.finish, ctx.done, ctx.logoff = close, close, close
+    -- ctx.done(after): closes; after() once the scene is off the stack (at once when it already is)
+    local function done(after)
+      if type(after) == "function" then
+        if closed then return after() end
+        local prev = pending
+        pending = prev and function() prev() after() end or after
+      end
+      return leave()
+    end
+    ctx.finish, ctx.done, ctx.logoff = done, done, done
     function ctx.over() end
     function ctx.original() end
     function ctx.sheet() end

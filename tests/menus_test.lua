@@ -1646,4 +1646,44 @@ do
   st0.boxes[1].mons[1] = keep1
 end
 
+-- ------- a soft reset or a quick-load with a modern menu open, the transitions on (a canvas stood in): the layer
+-- taken away, ours closes and the game hears back, so its isOpen() lets the field have its input again (AUDIT_TODO C3)
+do
+  local SMm, PMm = require("src.ui.game3.summary_menu"), require("src.ui.game3.party_menu")
+  G.newCanvas = function() return { getDimensions = function() return 480, 320 end } end
+  G.getDimensions = function() return 480, 320 end
+  Tm._canGrow = nil
+  T.check(Tm.canGrow(), "a canvas stood in: the menus grow in")
+  -- (reset while it stands)
+  local closed = 0
+  BM.show(s.bag, { session = s, onClose = function() closed = closed + 1 end })
+  frame(20)
+  T.check(Tm.isOpen() and not Tm.growing() and BM.isOpen() == true, "the Bag with the transitions: ours, grown in")
+  Stack.clear()
+  frame(2)
+  T.check(not Tm.isOpen() and BM.isOpen() == false, "reset with the Bag open: ours gone, the game's isOpen false again")
+  T.eq(closed, 1, "  and the game told it closed, once")
+  T.check(not (Mn.isOpen and Mn.isOpen()), "  nothing of ours left open")
+  -- (reset while it's on its way out)
+  closed = 0
+  PMm.show(s.party, s.move_overlay, { session = s, onClose = function() closed = closed + 1 end })
+  frame(20)
+  frame(1, "b")
+  T.check(Tm.isOpen() and Tm.leaving(), "the Pokémon menu: B, on its way out")
+  Stack.clear()
+  frame(2)
+  T.check(not Tm.isOpen() and PMm.isOpen() == false and SMm.isOpen() == false,
+          "reset during its exit: gone, the game's isOpen false again")
+  T.check(closed <= 1, "  the game told at most once (" .. closed .. ")")
+  -- (and the next one still opens)
+  BM.show(s.bag, { session = s, onClose = function() closed = closed + 1 end })
+  T.check(Tm.isOpen() and BM.isOpen() == true, "the Bag again afterwards: ours")
+  frame(20)
+  frame(1, "b")
+  frame(20)
+  T.check(not Tm.isOpen(), "  and B closes it")
+  G.newCanvas, G.getDimensions = nil, nil
+  Tm._canGrow = nil
+end
+
 T.finish("woob_os menus (" .. GAME .. ")")

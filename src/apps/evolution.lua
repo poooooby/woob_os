@@ -210,8 +210,8 @@ return function(ctx, env)
     -- (the end: down to black, then the game hears back, after the host's gone)
     if st.outAt and not st.finished and clock - st.outAt >= OUT then
       st.finished = true
-      if ctx.done then ctx.done() end
-      job.finish(st.result or "evolved")
+      local result = st.result or "evolved"
+      if ctx.done then ctx.done(function() job.finish(result) end) else job.finish(result) end
     end
   end
 

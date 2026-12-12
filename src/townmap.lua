@@ -74,9 +74,15 @@ return function(deps)
   end
   function Tm.close()
     local w = r and r.win
+    -- (closed while on its way out -- its layer taken away by a reset, a quick-load, a battle's end: what the shrink
+    -- was waiting to do runs now, as a close did before it waited; a closed modern menu still answers the game)
+    local g = r and r.grow
+    local after = g and g.phase == "out" and g.after or nil
+    if g then g.after = nil end
     r = nil
     Tm.growDone()
     if w and w.close then pcall(w.close) end
+    if after then after() end
   end
 
   -- ------- growing in, shrinking out: `in` (the window from FROM of its size and clear to whole), nil while it
