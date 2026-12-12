@@ -32,11 +32,7 @@ return function(H, Gd, deps)
   local Pc = {}
   local function log(fmt, ...) if deps.log then deps.log(fmt, ...) end end
   local function on() return not deps.on or deps.on() end
-  local function nice(name)
-    name = tostring(name or "")
-    if name:find("%l") then return name end
-    return (name:lower():gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end))
-  end
+  local nice = deps.titled or tostring
   local function deviceTime()
     local ok, d = pcall(os.date, "*t")
     local h = ok and type(d) == "table" and d.hour or 12

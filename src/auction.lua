@@ -449,10 +449,13 @@ return function(engine, deps)
 
   -- ------- the running auctions
 
-  local cur, sorted, sortedKey = {}, {}, ""
+  local cur, sorted = {}, {}
   local refreshedAt = -1
   local function byFinish(a, b) return a.finish < b.finish end
-  local pay, refund
+  local pay, refund, dropStale
+  -- (a bid made on another listing than the one its slot makes now: the pools changed under it -- WoobleDex's species
+  -- added, removed or updated -- so it can't be run on)
+  local function stale(L, b) return b ~= nil and (b.sp ~= L.sp or (b.tier ~= nil and b.tier ~= L.tier)) end
   function Au.listings(s, now)
     now = now or Au.now()
     local d = data()
@@ -478,6 +481,10 @@ return function(engine, deps)
       for i = 1, SLOTS do
         local L = sorted[i]
         local mine = d.bids[L.key]
+        if stale(L, mine) then
+          dropStale(s, L.key, mine, d)
+          mine = nil
+        end
         L.mine = mine
         L.price, L.leader = sim(L, now, mine)
         if mine and L.leader ~= 0 then refund(s, mine, d) end
@@ -520,6 +527,18 @@ return function(engine, deps)
       pcall(deps.notify, kind, { name = b.name, sp = b.sp, key = b.key, where = b.where, minutes = minutes }, quiet)
     end
   end
+  -- (given back whole, kept as a lost auction with all of it refunded)
+  function dropStale(s, key, b, d)
+    if s then pay(s, heldOf(b)) end
+    b.held = 0
+    table.insert(d.results, 1, { sp = b.sp, name = b.name, level = b.level, price = 0, won = false,
+                                 refund = b.max, at = b.finish, tier = b.tier, shiny = b.shiny,
+                                 k = b.k, n = b.n, max = b.max, ivs = b.ivs })
+    d.bids[key] = nil
+    d.unread = (d.unread or 0) + 1
+    save(d)
+    notify("lost", b)
+  end
   function refund(s, b, d, quiet)
     local h = heldOf(b)
     if h <= 0 or not s then return end
@@ -536,6 +555,10 @@ return function(engine, deps)
     if now >= L.finish - CLOSE then return false, "ended" end
     local d = data()
     local mine = d.bids[L.key]
+    if stale(L, mine) then
+      dropStale(s, L.key, mine, d)
+      mine = nil
+    end
     L.price, L.leader = sim(L, now, mine)
     L.mine = mine
     if amount < Au.minBid(L) then return false, "too_low" end
@@ -627,13 +650,21 @@ return function(engine, deps)
       if now >= (b.finish or 0) then
         any = true
         local price, leader = b.price, b.won
+        local gone = false
         if leader == nil then
           local L = generate(s, b.k, b.n, 0)
-          local p, who = sim(L, b.finish, b)
-          price, leader = p, who == 0
-          b.price, b.won = price, leader
+          if stale(L, b) then
+            gone = true
+          else
+            local p, who = sim(L, b.finish, b)
+            price, leader = p, who == 0
+            b.price, b.won = price, leader
+          end
         end
-        if leader then
+        if gone then
+          dropStale(s, key, b, d)
+          lost = lost + 1
+        elseif leader then
           local where = deliver(s, b)
           if where then
             pay(s, heldOf(b) - price)

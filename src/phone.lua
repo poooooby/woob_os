@@ -137,7 +137,7 @@ return function(engine, deps)
   -- "LITTLEROOT TOWN" -> "Littleroot Town" ; "{PKMN} PROF." -> "Pokémon Prof." (the game's codes out)
   local function titled(s)
     s = tostring(s or ""):gsub("{PKMN}", "POKéMON"):gsub("{PK}{MN}", "POKéMON"):gsub("{[^}]*}", "")
-    return (s:gsub("(%a)([%w'é]*)", function(a, rest) return a:upper() .. rest:lower() end))
+    return deps.titled and deps.titled(s) or s
   end
   Ph.titled = titled
 

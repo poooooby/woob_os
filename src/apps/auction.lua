@@ -127,23 +127,7 @@ return function(ctx, env)
     end
   end
   -- sounds a moment apart (the engine plays one at a time)
-  local seName, seAt = {}, {}
-  local function seLater(name, delay)
-    for i = 1, 3 do
-      if not seName[i] then
-        seName[i], seAt[i] = name, now() + delay
-        return
-      end
-    end
-  end
-  local function seTick(t)
-    for i = 1, 3 do
-      if seName[i] and t >= seAt[i] then
-        se(seName[i])
-        seName[i] = nil
-      end
-    end
-  end
+  local seLater, seTick = K.soundQueue(3, now, se)
   W.state.particles = P
 
   -- how long ago an auction ended: by the minute, the hour, the day
@@ -270,7 +254,7 @@ return function(ctx, env)
 
   local function affordable(L)
     local s = session()
-    local have = (env.money and env.money(s) or max(0, floor(tonumber(s and s.money) or 0)))
+    local have = env.money(s)
     return have + (L.mine and Au.heldOf(L.mine) or 0)
   end
   -- an ended auction's recap (a result row of My Bids), and back
@@ -496,13 +480,7 @@ return function(ctx, env)
   -- (the text size past 100%: 0 at Normal, 0.3 at Larger; set each frame. Room that grows with it is
   -- this times so many units: nothing moves at 100%)
   local gx = 0
-  local function money(n, x, y, size, c, right)
-    if not env.amount then return 0 end
-    local ok, w = pcall(env.amount, n, 0, 0, size, c, true)
-    w = ok and tonumber(w) or 0
-    pcall(env.amount, n, right and x - w or x, y, size, c)
-    return w
-  end
+  local money = env.drawMoney
   local function moneyW(n, size)
     if not env.amount then return 0 end
     local ok, w = pcall(env.amount, n, 0, 0, size, C.text, true)
@@ -1263,7 +1241,7 @@ return function(ctx, env)
       K.text(numText(unread), bx - 3, by - 1.6, 3.2, C.white, "center", 6)
     end
     local s = session()
-    money((env.money and env.money(s) or max(0, floor(tonumber(s and s.money) or 0))), x + w - 1, y + 2.4, 5, C.text, true)
+    money(env.money(s), x + w - 1, y + 2.4, 5, C.text, true)
   end
 
   function W.draw(body, clock, portrait)

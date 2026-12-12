@@ -65,7 +65,7 @@ local HIDDEN = {
 }
 -- FireRed / LeafGreen's map types: 2 visited, 3 not yet (a town); Ruby / Sapphire / Emerald's: 2 can fly,
 -- 3 can't (a town), 4 the Battle Frontier, 0 not shown
-local FR_VISITED, FR_NOT_VISITED = 2, 3
+local FR_VISITED = 2
 local RS_NONE, RS_CANFLY, RS_CANTFLY, RS_FRONTIER = 0, 2, 3, 4
 
 return function(engine, deps)
@@ -82,10 +82,7 @@ return function(engine, deps)
   M.family = familyOf
 
   -- "PEWTER CITY" -> "Pewter City" ; "POKéMON TOWER" -> "Pokémon Tower" ; "S.S. ANNE" kept dotted
-  local function titled(s)
-    s = tostring(s or "")
-    return (s:gsub("(%a)([%w'é]*)", function(a, rest) return a:upper() .. rest:lower() end))
-  end
+  local titled = deps.titled or tostring
   M.titled = titled
   -- "MAPSEC_PEWTER_CITY" or "PEWTER CITY" -> "PewterCity" (the game's map names)
   local function camel(s)

@@ -104,7 +104,7 @@ return function(ctx, env)
     set.haveN = have
     setWords[i] = string.format("%d / %d", have, #(set.badges or {}))
   end
-  for _, p in ipairs(card.party or {}) do p.levelText = p.level and ("Lv. " .. tostring(p.level)) or "" end
+  for _, p in ipairs(card.party or {}) do p.levelText = p.level and (T and T.f("boxes.level", p.level) or ("Lv. " .. tostring(p.level))) or "" end
   -- (the ID as a barcode on the back's stripe: bars from its digits, made once)
   local BAR = {}
   do
@@ -140,10 +140,9 @@ return function(ctx, env)
 
   function W.input(input, nav)
     if st.outAt then return true end
-    local function p(k) return input:wasPressed(k) end
-    if p("b") or p("start") then leave()
-    elseif p("a") or p("r") or (nav and nav.right) then turn(1)
-    elseif p("l") or (nav and nav.left) then turn(-1) end
+    if input:wasPressed("b") or input:wasPressed("start") then leave()
+    elseif input:wasPressed("a") or input:wasPressed("r") or (nav and nav.right) then turn(1)
+    elseif input:wasPressed("l") or (nav and nav.left) then turn(-1) end
     return true
   end
   function W.tap(arg)
@@ -328,20 +327,21 @@ return function(ctx, env)
     return y2
   end
 
+  -- (a fact's name, at the left of its row)
+  local function factLabel(s, rx, yy, rw, soft) K.text(s, rx, yy, 3.1, soft, "left", rw * 0.5) end
   -- money, the Pokédex (its bar: seen, caught), play time (the colon blinking) in rows from y to foot
   local function facts(rx, y, rw, foot, clock)
     local ink, soft = tier.ink, tier.soft
     local rowH = (foot - y) / 3
-    local function label(s, yy) K.text(s, rx, yy, 3.1, soft, "left", rw * 0.5) end
     local vy = 0.9
-    label(wd.money, y + vy)
+    factLabel(wd.money, rx, y + vy, rw, soft)
     if env.amount then
       local mw = env.amount(card.money or 0, 0, 0, 4.6, ink, true)
       env.amount(card.money or 0, rx + rw - mw, y, 4.6, ink)
     end
     K.hairline(rx, y + rowH - 1.6, rw, ink, 0.12)
     local dy = y + rowH
-    label(wd.dex, dy + vy)
+    factLabel(wd.dex, rx, dy + vy, rw, soft)
     if card.dex then
       local cw2 = K.width(wd.dexCaught, 4.6)
       local ow = K.width(wd.dexOf, 3.2)
@@ -360,7 +360,7 @@ return function(ctx, env)
     end
     K.hairline(rx, dy + rowH - 1.6, rw, ink, 0.12)
     local ty = dy + rowH
-    label(wd.time, ty + vy)
+    factLabel(wd.time, rx, ty + vy, rw, soft)
     local mw2 = K.width(wd.minutes, 4.6)
     local cwid = K.width(":", 4.6)
     local hw = K.width(wd.hours, 4.6)
@@ -609,6 +609,14 @@ return function(ctx, env)
     return true
   end
   -- (theta: the turn, -pi/2 .. pi/2 (0 face on); the card's rect in units)
+  -- (an arrow beside the card, turning it)
+  local function cardArrow(ax, cy, dir, arg)
+    local ar = 5
+    local b = K.R(ax - ar, cy - ar, ar * 2, ar * 2)
+    K.glass(b, ar, 0.16, C.white, 0.5, 0.5)
+    K.chevron(ax + (dir > 0 and 0.4 or -0.4), cy, 2.4, C.white, dir, 0.9)
+    K.addHit(b, "win", arg)
+  end
   local function drawTurned(pg, bx, by, cw, ch, clock, theta, fade)
     local prev = G.getCanvas()
     G.setCanvas(flip.canvas)
@@ -694,16 +702,9 @@ return function(ctx, env)
     K.setFade(fade)
     K.addHit(K.R(bx, by, cw, ch), "win", A.CARD)
     -- (the arrows beside it)
-    local ar = 5
-    local function arrow(ax, dir, arg)
-      local b = K.R(ax - ar, cy - ar, ar * 2, ar * 2)
-      K.glass(b, ar, 0.16, C.white, 0.5, 0.5)
-      K.chevron(ax + (dir > 0 and 0.4 or -0.4), cy, 2.4, C.white, dir, 0.9)
-      K.addHit(b, "win", arg)
-    end
     if not tall and w - cw > 26 then
-      arrow(bx - 9, -1, A.PREV)
-      arrow(bx + cw + 9, 1, A.NEXT)
+      cardArrow(bx - 9, cy, -1, A.PREV)
+      cardArrow(bx + cw + 9, cy, 1, A.NEXT)
     end
     -- (the close button)
     local cb = K.R(x + 4, y + 3.5, 9, 9)

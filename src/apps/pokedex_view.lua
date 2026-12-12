@@ -37,13 +37,8 @@ local C = {
 -- (a backdrop's light from the top and shade at the foot, over its colour)
 local SHADE_TOP, SHADE_FOOT = { 255, 255, 255, 0.28 }, { 0, 0, 0, 0.16 }
 -- the types' colours (the game's ids; 18 WoobleDex's Fairy)
-local TYPE = {
-  [0] = { 168, 168, 120 }, [1] = { 192, 48, 40 }, [2] = { 168, 144, 240 }, [3] = { 160, 64, 160 },
-  [4] = { 224, 192, 104 }, [5] = { 184, 160, 56 }, [6] = { 168, 184, 32 }, [7] = { 112, 88, 152 },
-  [8] = { 184, 184, 208 }, [9] = { 104, 160, 144 }, [10] = { 240, 128, 48 }, [11] = { 104, 144, 240 },
-  [12] = { 120, 200, 80 }, [13] = { 248, 208, 48 }, [14] = { 248, 88, 136 }, [15] = { 152, 216, 216 },
-  [16] = { 112, 56, 248 }, [17] = { 112, 88, 72 }, [18] = { 238, 153, 172 },
-}
+-- (each type's colour: the kit's K.TYPE, set when the window is made)
+local TYPE
 -- (each stat's colour: the radar's corners and the bars)
 local STAT_C = { { 255, 89, 89 }, { 245, 152, 90 }, { 240, 205, 80 }, { 120, 160, 245 }, { 120, 200, 110 },
                  { 245, 120, 165 } }
@@ -62,6 +57,7 @@ local function niceStep(list, top, most)
 end
 
 return function(K, env, T, st, A, KINDS)
+  TYPE = K.TYPE
   local V = {}
   -- (the kit's motion: its rise lands on whole pixels in the Retro themes)
   local outCubic, outBack, approach, rise, settle = K.outCubic, K.outBack, K.approach, K.rise, K.settle

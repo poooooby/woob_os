@@ -376,6 +376,39 @@ do
   T.check(Tm.isOpen() and Tm.state().grow.phase == "out", "B partway in: back out from there")
   frame(12)
   T.check(not Tm.isOpen(), "  and gone")
+  -- (the next screen opened from the last one's close, as the game does: drawn from its own start -- growing in, in
+  -- the canvas -- not whole for a frame -- AUDIT_TODO M2)
+  do
+    local bound = nil
+    rawset(G, "setCanvas", function(c) bound = type(c) == "table" and c or nil end)
+    rawset(G, "getCanvas", function() return bound end)
+    local firstInto = "never"
+    local function watchNext()
+      local w = Tm.state() and Tm.state().win
+      local d0 = w and w.draw
+      if not d0 then return end
+      w.draw = function(...)
+        if firstInto == "never" then firstInto = bound and "canvas" or "screen" end
+        return d0(...)
+      end
+    end
+    Screens.get("option", s).show({ session = s, game = game, onClose = function()
+      closed = closed + 1
+      Screens.get("option", s).show({ session = s, game = game, onClose = function() closed = closed + 1 end })
+      watchNext()
+    end })
+    frame(15)
+    frame(1, "b")
+    frame(12)
+    T.check(Tm.isOpen() and firstInto == "canvas", "the next screen opened from the last one's close: grows in from its start ("
+      .. firstInto .. ")")
+    frame(15)
+    frame(1, "b")
+    frame(12)
+    T.check(not Tm.isOpen(), "  and goes")
+    rawset(G, "setCanvas", nil)
+    rawset(G, "getCanvas", nil)
+  end
   rawset(G, "newCanvas", nil)
   rawset(G, "getDimensions", nil)
   Tm._canGrow = nil
@@ -439,9 +472,29 @@ do
   Hk.set("pad")
   dev, N = Hk.now()
   T.check(dev == "pad" and N.kind.a == "face" and N.pad.a == "A" and N.kind.l == "face" and N.pad.l == "X"
-          and N.kind.r == "shoulder" and N.pad.r == "R" and N.kind.up == "dpad" and N.arm.up == "up"
-          and N.kind.start == "pill" and N.pad.select == "SELECT",
-          "on a controller: each button's own shape, a button the player chose by its letter")
+          and N.kind.r == "shoulder" and N.pad.r == "RB" and N.kind.up == "dpad" and N.arm.up == "up"
+          and N.kind.start == "pill" and N.pad.start == "Start" and N.pad.select == "Back",
+          "on a controller: each button's own shape, named as the controller names it (R: " .. tostring(N.pad.r)
+          .. ", SELECT: " .. tostring(N.pad.select) .. ")")
+  -- (the Controls page and the hints name a button the same, from one table; a Nintendo pad's chosen face button by
+  -- what's printed on it, on both -- AUDIT_TODO M38)
+  do
+    local Ct = X._test.env.controlsScreen
+    T.check(Ct and Ct.padWords("rightshoulder") == N.pad.r and Ct.padWords("back") == N.pad.select
+            and Ct.padWords("x", true) == N.pad.l, "the Controls page's names are the hints'")
+    local GM = require("src.core.GamepadMap")
+    if GM.gamepadBindings and GM.NX_GAMEPAD_BINDINGS then
+      local was = GM.gamepadBindings
+      GM.gamepadBindings = function() return GM.NX_GAMEPAD_BINDINGS end
+      Hk.set("pad")
+      local _, N2 = Hk.now()
+      T.check(Ct.padWords("x", true) == "Y" and Ct.padWords("x") == "X" and N2.pad.l == "Y",
+        "a Nintendo pad: a chosen face button by its printed letter, on the page and the hints alike")
+      GM.gamepadBindings = was
+      Hk.set("pad")
+      Hk.now()
+    end
+  end
   T.check(K.hintsWidth(dirs) < wD and K.hintsWidth(plain) < wA, "one cross for the four ways, a round button for A")
   -- (what's held says which: a key, a controller's button, the touch pad -- the plain caps there)
   local src = Input.sources

@@ -300,7 +300,6 @@ return function(engine, deps)
     if not surf and bestFrom(m, px, py, surfing, solve(true, Gw.HM_ALL)) then return nil, "surf" end
     return nil, "none"
   end
-  local function current() return solve(mode.surf, mode.hms) end
 
   -- (the arrow's mark: the tile, and for an edge the way over it)
   local function aim(mapId, rec)

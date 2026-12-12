@@ -390,6 +390,7 @@ return function(ctx, env, makeSummary, makeParty, makeBag)
   end
   function W.close()
     Ctl.stop()
+    if K.glassRelease then K.glassRelease() end
     if not st.closed then
       st.closed = true
       if m.kind == "party" then m.result = m.result or { chosen = nil }

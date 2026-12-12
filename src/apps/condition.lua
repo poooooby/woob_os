@@ -112,7 +112,8 @@ return function(ctx, env)
     st.top = max(0, min(st.top, max(0, #st.rows - st.visible)))
   end
   local function row() return st.rows[st.cursor] end
-  local function toast(text, bad) st.toast = { text = text, bad = bad ~= false, t = now() } end
+  -- (bad only when said: every window's toast reads a missing `bad` as good news)
+  local function toast(text, bad) st.toast = { text = text, bad = bad == true, t = now() } end
 
   local function setMode(m)
     if m == st.mode then return end
@@ -131,7 +132,7 @@ return function(ctx, env)
     elseif r then
       -- (the next one along is the other side; the chosen one moves on from there)
       st.compare = r
-      toast(T("cond.comparePick"), false)
+      toast(T("cond.comparePick"))
     end
     se("SE_SELECT")
   end
@@ -139,7 +140,7 @@ return function(ctx, env)
     st.blocks = Cd.blocks(session())
     if #st.blocks == 0 then
       se("SE_FAILURE")
-      return toast(T("cond.noBlocks"))
+      return toast(T("cond.noBlocks"), true)
     end
     st.sheet = true
     se("SE_SELECT")
@@ -159,13 +160,13 @@ return function(ctx, env)
     local ok, why = Cd.feed(session(), b.slot, r.mon)
     if not ok then
       se("SE_FAILURE")
-      return toast(T("cond.why." .. tostring(why)))
+      return toast(T("cond.why." .. tostring(why)), true)
     end
     se("SE_SUCCESS")
     local fresh = Cd.row(r.mon, r.where)
     r.conds, r.sheen, r.sparkles = fresh.conds, fresh.sheen, fresh.sparkles
     st.grow = now()
-    toast(gains(before, r.conds), false)
+    toast(gains(before, r.conds))
     st.blocks = Cd.blocks(session())
     if #st.blocks == 0 then st.sheet = false end
     st.blockCursor = max(1, min(st.blockCursor, #st.blocks))

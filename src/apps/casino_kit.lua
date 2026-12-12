@@ -23,7 +23,7 @@
 --   Ck.pane(b, rad, a, edge) ; Ck.glaze(b, rad) ; Ck.well(b, rad)   glass, a sheen over a colour, a sunk readout
 --   Ck.focus(b, rad)                       a controller's focus: a gold ring round b
 --   Ck.felt(b, rad, c)                     a table's felt in a wooden rim (c: Ck.C.felt / feltBlue / feltRed)
---   Ck.chip(cx, cy, r, value, a)           a chip in its value's colour ; Ck.chipColor(value)
+--   Ck.chip(cx, cy, r, value, a)           a chip in its value's colour
 --   Ck.chips(cx, foot, r, amount, most)    a stack for an amount (at most `most` chips, 6)
 --   Ck.suit(suit, cx, cy, size, a)         1 spade, 2 heart, 3 diamond, 4 club (shapes: the fonts have none)
 --   Ck.card(x, y, w, h, card, face, a)     a playing card (1..52, Cs.rankOf / suitOf); face 1 up, 0 its back,
@@ -186,7 +186,6 @@ return function(env)
     for i = 1, #CHIP do if value >= CHIP[i][1] then return CHIP[i] end end
     return CHIP[#CHIP]
   end
-  function Ck.chipColor(value) return chipRow(value)[2] end
   function Ck.chip(cx, cy, r, value, a)
     local row = chipRow(tonumber(value) or 0)
     local g = G()

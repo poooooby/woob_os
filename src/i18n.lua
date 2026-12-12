@@ -9,6 +9,34 @@
 --       button hints) -> { cap, word }; kept per spec and language, so a draw may call it
 --   T.languages() -> { { code, name } }, English first ; T.set(code) -> true | false ; T.code()
 --   T.has(key) (English has it)
+--   T.titled(name) -> a name in the game's capitals in a name's case (the one way every model does it)
+--   T.commas(n) -> a whole number with its thousands grouped, "1,234,567"
+
+-- (a word of a name: an abbreviation -- HP, PP, TM, HM -- or one with a digit -- TM24, HM01 -- kept as it is)
+local TITLE_KEEP = { HP = true, PP = true, TM = true, HM = true }
+local function titleWord(a, rest)
+  local w = a .. rest
+  if TITLE_KEEP[w] or w:find("%d") then return w end
+  return a:upper() .. rest:lower()
+end
+-- "PEWTER CITY" -> "Pewter City", "POKéMON LEAGUE" -> "Pokémon League" (é inside a word: a byte past 127 is part of
+-- it), "TM24 THUNDERBOLT" -> "TM24 Thunderbolt", "HO-OH" -> "Ho-Oh", "MR. MIME" -> "Mr. Mime", "PROF.ELM" ->
+-- "Prof.Elm", "FARFETCH'D" -> "Farfetch'd"; a name with small letters already (a language mod's) left as it is
+local function titled(s)
+  s = tostring(s or "")
+  if s:find("%l") then return s end
+  return (s:gsub("(%a)([%w'\128-\255]*)", titleWord))
+end
+
+-- 1234567 -> "1,234,567" (a whole number, its thousands grouped)
+local function commas(n)
+  local s = tostring(math.floor(tonumber(n) or 0))
+  repeat
+    local k
+    s, k = s:gsub("^(%-?%d+)(%d%d%d)", "%1,%2")
+  until k == 0
+  return s
+end
 
 return function(deps)
   local langs, cur, en = {}, nil, nil
@@ -71,6 +99,8 @@ return function(deps)
   end
 
   function T.has(key) return en.strings[key] ~= nil end
+  T.titled = titled
+  T.commas = commas
   function T.code() return cur.code end
 
   function T.set(code)

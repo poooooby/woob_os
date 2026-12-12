@@ -47,7 +47,8 @@ return function(mod, req)
     local okR, src = pcall(mod.read, mod, "options.lua")
     if okR and type(src) == "string" then
       local n = 0
-      for _ in src:gmatch("key%s*=%s*[\"']") do n = n + 1 end
+      -- (an option's own key, at the start of its line: not visible_if's `{ key = ... }`)
+      for _ in src:gmatch("\n%s*key%s*=%s*[\"']") do n = n + 1 end
       if n > 0 then fromFile = n .. " " .. VALUE end
     end
   end

@@ -60,7 +60,7 @@ local FORMAT = {
 -- haze (its anchor in the normal); the world built to scale (FORMAT_W): 10 the ground, 11 a forest's
 -- top, 12 a building's front; 13 a light at night (its anchor in the normal, its corner and size in the
 -- position; 13.5 one that pulses), turned to face the eye and added on
-local F_SEA, F_WINDOW, F_CLOUD = 1, 2, 3
+local F_SEA, F_CLOUD = 1, 3
 local F_RAIN, F_PUFF, F_GRAIN = 5, 6, 7
 local F_WX, F_WXPUFF = 8, 9
 local F_GLOW, F_GLOW_PULSE = 13, 13.5
@@ -547,8 +547,7 @@ return function(deps)
   -- the warm hour (an orange sky) at both ends of the day
   function R.dusk(hour, minute)
     local h = (tonumber(hour) or 12) + (tonumber(minute) or 0) / 60
-    local function bump(c, wd) return max(0, 1 - abs(h - c) / wd) end
-    return max(bump(18.6, 1.6), bump(6, 1.2))
+    return max(max(0, 1 - abs(h - 18.6) / 1.6), max(0, 1 - abs(h - 6) / 1.2))
   end
 
   -- ------- building the meshes (once per region)
@@ -1765,10 +1764,14 @@ return function(deps)
   end
   local CLOUD_VERTS = #CLUSTER * LOBE_ROWS * LOBE_SEGS * 6
 
-  local wxMeshes = {}
+  -- (by kind, made as each is first seen -- at most one a frame, `budget` set as the frame's weather starts: a region
+  -- with several kinds no longer makes them all in one frame; one not made yet waits a frame or two, fading in anyway)
+  local wxMeshes = { budget = 1 }
   local function wxMeshOf(G, kind)
     local m = wxMeshes[kind]
     if m ~= nil then return m or nil end
+    if wxMeshes.budget <= 0 then return nil end
+    wxMeshes.budget = wxMeshes.budget - 1
     local look = WX_LOOK[kind]
     m = false
     if look then
@@ -1829,6 +1832,7 @@ return function(deps)
   -- each weather's clouds (solid: they hide what's behind them; or a haze, seen through), then its bits
   local function drawWeather(G, sh, weather, t, solid, bits)
     if not weather then return end
+    if solid then wxMeshes.budget = 1 end
     for i = 1, #weather do
       local a = weather[i]
       local look = WX_LOOK[a.kind]
@@ -2000,6 +2004,15 @@ return function(deps)
       small, smallW, smallH = c, w, h
     end
     return small
+  end
+  -- the window's canvases let go (the map closed: a window-sized multisampled one and its blurred copy -- made again
+  -- on the next frame drawn)
+  function R.release()
+    if canvas and canvas.release then pcall(canvas.release, canvas) end
+    if small and small.release then pcall(small.release, small) end
+    canvas, canvasW, canvasH = nil, 0, 0
+    small, smallW, smallH = nil, 0, 0
+    frosted = false
   end
   -- frosted glass over the last 3D frame in a rounded rect (window pixels) -> false when it can't
   function R.frost(G, x, y, w, h, rad)
@@ -2273,6 +2286,8 @@ return function(deps)
       drawFlat(G, region, rect)
       return false
     end
+    -- (the target it was drawing to, set again before the pop: the pop puts the scissor back for whatever is bound)
+    local outer = G.getCanvas and G.getCanvas() or nil
     G.push("all")
     G.origin()
     G.setScissor()
@@ -2374,7 +2389,7 @@ return function(deps)
       G.draw(c, 0, 0, 0, smallW / w, smallH / h)
       frosted = true
     end
-    G.setCanvas()
+    G.setCanvas(outer)
     G.pop()
     G.setColor(1, 1, 1, 1)
     G.draw(c, rect.x, rect.y)

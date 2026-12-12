@@ -30,7 +30,8 @@
 --   reasons: "last_usable" | "mail" | "party_full" | "no_room" | "egg" | "gone" | "bag_full" | "holding" |
 --       "cant_hold" | "no_item" | "needed" ; the words are lang/*.lua's "reason.box.<reason>"
 
-return function(engine)
+return function(engine, deps)
+  deps = deps or {}
   local Bx = { SLOTS = 30, COLS = 6, ROWS = 5, PARTY = 6 }
   local floor, max = math.floor, math.max
 
@@ -444,8 +445,9 @@ return function(engine)
       got.ability = ability and call(P and P.abilityName, ability) or nil
       if got.ability then got.ability = tostring(got.ability) end
       got.hidden = got.ability and Bx.hiddenAbility and call(Bx.hiddenAbility, mon) == true or nil
-      -- (Dynamax: WoobleDex's, kept on the Pokémon; Max Raids' dens hand out the levels and factors)
-      local Dx = Bx.dynamax and call(Bx.dynamax)
+      -- (Dynamax: WoobleDex's, kept on the Pokémon; Max Raids' dens hand out the levels and factors -- shown only with
+      -- Galar Rising on, as the summary's row)
+      local Dx = Bx.galar and call(Bx.galar) and Bx.dynamax and call(Bx.dynamax)
       if type(Dx) == "table" and call(Dx.canDynamax, mon) == true then
         got.dmax = tonumber(call(Dx.level, mon)) or 0
         got.gmax = call(Dx.canGigantamax, mon) == true
@@ -504,11 +506,7 @@ return function(engine)
     if mon then sums[mon] = nil end
   end
   -- (a name the game keeps in capitals, as the Pokédex writes it: "Route 101", "Bold")
-  local function titled(s)
-    s = tostring(s or "")
-    if s:find("%l") then return s end
-    return (s:lower():gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end))
-  end
+  local titled = deps.titled or tostring
   Bx.titled = titled
   local function word(T, key, ...)
     if not T then return key end

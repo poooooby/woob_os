@@ -213,7 +213,6 @@ return function(deps)
     if ts > 1 then K.setTextScale(ts) end
   end
   local ANY_KEY = { "a", "b", "start", "select", "l", "r", "up", "down", "left", "right" }
-  local DIRS = { "up", "down", "left", "right" }
 
   local function now() return deps.now and deps.now() or 0 end
   local function se(name) if deps.se then pcall(deps.se, name) end end
@@ -287,6 +286,8 @@ return function(deps)
     if w and w.close then pcall(w.close) end
   end
   function D.isOpen() return r ~= nil end
+  -- (the transitions driver: the drawer's frosted glass made -- nil before it was first asked for)
+  function D.frostMade() return Fr and Fr.made and Fr.made() or nil end
   function D.state() return r end
 
   -- ------- the boot
@@ -356,9 +357,21 @@ return function(deps)
     end
     r.win, r.winApp, r.winFailed, r.winT0 = w, app, false, nil
   end
+  -- (a window going while a finger is still down on it: let go for it, and the release that follows taps nothing --
+  -- it isn't a tap on whatever is under it now)
+  local function dropTouch(w)
+    local p = r.press
+    if not p then return end
+    if p.own and w and w.pointer then
+      if p.others then for id in pairs(p.others) do pcall(w.pointer, "cancelled", 0, 0, id) end end
+      pcall(w.pointer, "cancelled", 0, 0, p.id)
+    end
+    r.press = nil
+  end
   local function closeWindow()
     local w, app = r.win, r.winApp
     if not w then return end
+    dropTouch(w)
     r.win, r.winApp = nil, nil
     if w.close then pcall(w.close) end
     r.zoom = { id = app.id, t = now(), back = true }
@@ -372,6 +385,7 @@ return function(deps)
     if not (app and app.window) then return false end
     if r.win then
       local w = r.win
+      dropTouch(w)
       r.win, r.winApp = nil, nil
       if w.close then pcall(w.close) end
     end
@@ -869,11 +883,18 @@ return function(deps)
   function D.pointer(ev)
     if not (r and type(ev) == "table") then return false end
     if r.leaveAt or r.outAt or (r.fadeAt and not r.fadeOutAt) then
+      -- (a banner held as it goes: let go, back where it was)
+      if r.press and r.press.banner and deps.notify then deps.notify.pullTo(0) deps.notify.letGo() end
       r.press = nil
       return true
     end
     local x, y = tonumber(ev.x) or 0, tonumber(ev.y) or 0
     local press = r.press
+    -- (another finger pressing while one is already down -- and not a window's pinch, below: that one stays the press;
+    -- the other is nobody's, so a held banner or a carried icon isn't dropped by it)
+    if ev.phase == "pressed" and press and press.id ~= ev.id and not (press.own and r.win and r.win.pointer) then
+      return true
+    end
     if r.sheet == "notes" and Nd and not (press and press.pulling) then
       if ev.phase == "pressed" or ev.phase == "moved" or ev.phase == "released" or ev.phase == "cancelled" then
         notesDid(Nd.pointer(ev.phase, (x - K.ox) / K.sc, (y - K.oy) / K.sc))
@@ -2117,6 +2138,8 @@ return function(deps)
     if id ~= "classic" and deps.wall then
       local fit = deps.wallpaperFit and deps.wallpaperFit() or "fill"
       local ok, drawn = pcall(deps.wall.draw, id, K.X(sb[1]), K.Y(sb[2]), sb[3] * K.sc, sb[4] * K.sc, D.SCREEN_RADIUS * K.sc, fit)
+      -- (a wallpaper painted just now went through its own canvas: the scissor set again for ours)
+      K.rescissor()
       if ok and drawn then return end
     end
     if not r.wall then
@@ -2350,7 +2373,9 @@ return function(deps)
     local h = from[3] + (sb[4] - from[3]) * e
     local b = K.R(x, y, w, h)
     local rad = from[3] * 0.24 * (1 - e) + 3 * e
-    K.grad(b, rad, light(app.color, 0.2), dark(app.color, 0.12))
+    -- (flat: a shaded one would be a new mesh for every size it passes through, filling the kit's cache)
+    K.col(light(app.color, 0.04))
+    K.box("fill", b, rad)
     glyph(K.graphics(), app.glyph, K.X(x + w / 2), K.Y(y + h / 2), from[3] * K.sc * (1 + e * 1.4), 1 - e * 0.4, app.color)
   end
 

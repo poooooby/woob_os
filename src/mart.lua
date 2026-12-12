@@ -14,7 +14,8 @@
 --   Mt.nameOf(id [, info]) -> an item's name as the Bag shows it (a TM / HM with its move: "TM01 Focus Punch"):
 --                            src/inventory.lua's Inv.nameOf, which main.lua puts here; the game's name without it
 --   Mt.seen() -> the Badges at the last visit (nil: never visited) ; Mt.see(n)
---   reasons: "badges" | "money" | "bag_full" | "cant_sell" | "gone" (lang/*.lua "reason.mart.<reason>")
+--   reasons: "badges" | "money" | "bag_full" | "cant_sell" | "gone" (the Mart's clerk says each: mart.say.*;
+--   "cant_sell" also lang/*.lua "reason.mart.cant_sell")
 
 local floor, max = math.floor, math.max
 

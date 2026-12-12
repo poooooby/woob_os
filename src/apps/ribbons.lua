@@ -28,13 +28,8 @@ local SHADE_TOP, SHADE_FOOT = { 255, 255, 255, 0.28 }, { 0, 0, 0, 0.16 }
 local CAT = { { 240, 80, 60 }, { 70, 140, 255 }, { 255, 120, 190 }, { 70, 200, 110 }, { 255, 196, 40 } }
 local CAT_NAME = { "cond.cool", "cond.beauty", "cond.cute", "cond.smart", "cond.tough" }
 -- the types' colours (the game's ids; 18 WoobleDex's Fairy)
-local TYPE = {
-  [0] = { 168, 168, 120 }, [1] = { 192, 48, 40 }, [2] = { 168, 144, 240 }, [3] = { 160, 64, 160 },
-  [4] = { 224, 192, 104 }, [5] = { 184, 160, 56 }, [6] = { 168, 184, 32 }, [7] = { 112, 88, 152 },
-  [8] = { 184, 184, 208 }, [9] = { 104, 160, 144 }, [10] = { 240, 128, 48 }, [11] = { 104, 144, 240 },
-  [12] = { 120, 200, 80 }, [13] = { 248, 208, 48 }, [14] = { 248, 88, 136 }, [15] = { 152, 216, 216 },
-  [16] = { 112, 56, 248 }, [17] = { 112, 88, 72 }, [18] = { 238, 153, 172 },
-}
+-- (each type's colour: the kit's K.TYPE, set when the window is made)
+local TYPE
 local HINTS = {
   list = { { "^ v", "cond.hint.mon" }, { "A", "app.ribbons" }, { "B", "hint.close" } },
   grid = { { "+", "ribbons.hint.choose" }, { "B", "hint.back" } },
@@ -48,6 +43,7 @@ local function colorOf(id)
 end
 
 return function(ctx, env)
+  TYPE = env.K.TYPE
   local K, Rb, Bx, T = env.K, env.ribbons, env.bx, env.T or NO_T
   local W = { title = T("app.ribbons") }
   local function session() return ctx.session or (env.session and env.session()) end

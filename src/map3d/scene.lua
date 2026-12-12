@@ -633,38 +633,38 @@ return function(ctx, env, opts)
     local onPlace = p and p.kind ~= "route"
     local x, z = m.x, m.z
     if onPlace then x, z = p.x, p.z end
-    local made, why = env.marks.add(regionId(), x, z, kind, onPlace and p.id or nil)
+    -- (the one way it fails: the list is full)
+    local made = env.marks.add(regionId(), x, z, kind, onPlace and p.id or nil)
     closeMenu()
     if not made then
       se("SE_FAILURE")
-      return toastOf(why == "full" and "map.mark.full" or "map.mark.full")
+      return toastOf("map.mark.full")
     end
     se("SE_SUCCESS")
   end
   -- (the menu open: the D-pad picks a row (or a marker), A takes it, B goes back)
   local function menuInput(input)
     local m = st.menu
-    local p = function(k) return input:wasPressed(k) end
     if m.pick then
-      local d = (p("right") or p("down")) and 1 or ((p("left") or p("up")) and -1 or 0)
+      local d = (input:wasPressed("right") or input:wasPressed("down")) and 1 or ((input:wasPressed("left") or input:wasPressed("up")) and -1 or 0)
       if d ~= 0 then
         m.pickSel = (m.pickSel - 1 + d) % #MARK_KINDS + 1
         se("SE_SELECT")
-      elseif p("a") then
+      elseif input:wasPressed("a") then
         placeMark(m, MARK_KINDS[m.pickSel])
-      elseif p("b") then
+      elseif input:wasPressed("b") then
         m.pick = false
         se("SE_SELECT")
       end
       return true
     end
-    local d = p("down") and 1 or (p("up") and -1 or 0)
+    local d = input:wasPressed("down") and 1 or (input:wasPressed("up") and -1 or 0)
     if d ~= 0 and m.n > 1 then
       m.sel = (m.sel - 1 + d) % m.n + 1
       se("SE_SELECT")
-    elseif p("a") then
+    elseif input:wasPressed("a") then
       takeRow(m, m.rows[m.sel])
-    elseif p("b") then
+    elseif input:wasPressed("b") then
       closeMenu()
       se("SE_SELECT")
     end
@@ -875,6 +875,7 @@ return function(ctx, env, opts)
   function W.close()
     st.touch, st.nTouch = {}, 0
     st.menu, st.finding = nil, nil
+    if Rd.release then pcall(Rd.release) end
   end
   -- (for ctx.resume: the region and the place)
   function W.save()
@@ -1644,6 +1645,16 @@ return function(ctx, env, opts)
     end
   end
 
+  -- (two objectives lists with the same rows, ticked the same)
+  local function sameObjectives(a, b)
+    if a == b then return true end
+    if not (a and b) or #a ~= #b then return false end
+    for i = 1, #a do
+      local x, y = a[i], b[i]
+      if x.kind ~= y.kind or x.label ~= y.label or x.done ~= y.done or x.hidden ~= y.hidden then return false end
+    end
+    return true
+  end
   -- the place's objectives (env.objectives, the mod option Map Objectives): its story, gyms, key items, people and
   -- shops (asked again on another place, and every two seconds: a box ticked meanwhile)
   local function objectivesList(clock)
@@ -1657,7 +1668,9 @@ return function(ctx, env, opts)
       if st.objOf ~= p then st.objOpen, st.objMore = false, 0 end
       st.objOf, st.objMode, st.objAt = p, mode, clock
       local ok, list = pcall(O.at, p.id, session(), mode == "spoilers")
-      st.objList = ok and list or nil
+      list = ok and list or nil
+      -- (the same rows as before: the old list kept, so its wrapped lines are too)
+      if not sameObjectives(st.objList, list) then st.objList = list end
     end
     return st.objList
   end
@@ -1899,6 +1912,8 @@ return function(ctx, env, opts)
       st.three = Rd.draw(G, st.region, rect, clock, Rd.night(st.hour, st.minute), Rd.dusk(st.hour, st.minute),
         st.storm.grow > 0 and st.storm or nil, st.wx, st.sky)
     end
+    -- (its own canvas came and went: the scissor set again for the target we're on)
+    K.rescissor()
     -- (a tap on the land anywhere: under every other hit)
     K.addHit(K.R(body[1], body[2], body[3], body[4]), "win", A_GROUND)
     drawStorm(clock)

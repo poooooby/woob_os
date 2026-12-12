@@ -72,6 +72,19 @@ return function(deps)
     end
     return true
   end
+  -- (set aside whole -- its window kept as it is, not closed -- while another screen uses this host; put back after)
+  function Tm.park()
+    local was = r
+    r = nil
+    return was
+  end
+  function Tm.unpark(was)
+    if r or not was then return false end
+    r = was
+    for k in pairs(r.touch) do r.touch[k] = nil end
+    r.waitRelease = true
+    return true
+  end
   function Tm.close()
     local w = r and r.win
     -- (closed while on its way out -- its layer taken away by a reset, a quick-load, a battle's end: what the shrink
@@ -128,6 +141,11 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
       if not ok then log("the dream's shader couldn't be made: %s", tostring(sh)) end
     end
     return dreamSh
+  end
+  -- (the transitions driver: was the dream's shader made -- nil before one has played)
+  function Tm.dreamMade()
+    if not dreamTried then return nil end
+    return dreamSh ~= nil
   end
   -- (the canvases let go: the window's size, held only while something moves)
   function Tm.growDone()
@@ -418,7 +436,11 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
       local t = r.touch[id]
       r.touch[id] = nil
       local ok, used = false, false
-      if w.pointer and not stop then ok, used = pcall(w.pointer, ev.phase, ux, uy, id) end
+      if w.pointer then
+        -- (locked meanwhile: still let go for the window, as a cancel -- a held button stops stepping)
+        if stop then pcall(w.pointer, "cancelled", ux, uy, id)
+        else ok, used = pcall(w.pointer, ev.phase, ux, uy, id) end
+      end
       if ev.phase == "released" and t and not t.drag and not (ok and used) then
         local h = hitAt(x, y)
         if h and h.kind == "back" then
@@ -443,8 +465,13 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
     if not r then return end
     local clock = now()
     -- (growing in or shrinking out: the window drawn whole into a canvas, laid over the field after)
+    local r0 = r
     local gk = growStep(clock)
-    if not r then return end
+    -- (gone, or its close opened the next screen: that one drawn from its own start)
+    if r ~= r0 then
+      if r then return Tm.draw(G, vp) end
+      return
+    end
     local target = nil
     if gk then
       -- (as big as what it's drawn onto: the window, or the canvas the engine handed the hud)
@@ -469,12 +496,18 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
     local w = r.win
     -- (the host's veil: only the black over the field while it's under it)
     local black, under = veilStep()
-    if not r then return end
+    if r ~= r0 then
+      if gk then G.setCanvas(target) end
+      if r then return Tm.draw(G, vp) end
+      return
+    end
     if under then
       if black > 0 then
         G.setColor(0, 0, 0, black)
         G.rectangle("fill", 0, 0, K.ww, K.wh)
       end
+      -- (never the grow's canvas left bound: the veil and the grow together)
+      if gk then G.setCanvas(target) end
       return
     end
     -- (a window fading over the field shows it through: win.see() true)

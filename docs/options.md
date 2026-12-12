@@ -11,7 +11,7 @@ whichever place you changed last is the one that counts.
 
 | Option | Choices | Default | What it does |
 |---|---|---|---|
-| Desktop | On / Off | On | Off: every PC opens the game's own menu. |
+| Desktop | On / Off | On | Off: every PC opens the game's own menu, and WoobPad, the 3D Town Map, the Pokédex, the field's banners and the daily swarm are off too. |
 | Boot Screen | On / Off | On | The W boot screen before the desktop. |
 | 24-Hour Clock | On / Off | Off | The clock as 15:30 instead of 3:30 PM, on the PC and WoobPad. |
 | Theme | Light / Dark / OLED / Retro / Retro Dark | Light | The look of every WoobOS screen. Light, Dark and OLED are glass, each screen in a colour of its own (the Pokémon's type, the Bag's pocket, the app's) with slanted title plates and tabs; OLED's backgrounds are true black. Retro and Retro Dark are after the GBA games' own menus: flat cream or navy panels with hard frames, square corners and striped backgrounds, in a pixel typeface (Settings > Display > Typeface changes it), with a retro-futuristic PC and an item lift in place of the pad's beam. The Pokémon Center keeps its own look, and the market stalls keep their scene for the time of day. |
@@ -22,7 +22,7 @@ whichever place you changed last is the one that counts.
 | Pokémon Center | On / Off | On | Off: the nurse's counter is the game's own. |
 | Modern Menus | On / Off | On | WoobOS's look for the game's menus, each with its own switch below (shown while it's on). Off: the game's own, every one. |
 | - Pokédex | On / Off | On | Off: the game's own Pokédex, and no Pokédex app. Shown while Modern Menus is on. |
-| - Bag | On / Off | On | The Bag, and choosing from it (planting a Berry, the Berry Blender, the PC's items, selling, the Battle Pyramid). Off: the game's own Bag. Shown while Modern Menus is on. |
+| - Bag | On / Off | On | The Bag, from the START menu and in battle; on FireRed, LeafGreen, Ruby, Sapphire and Emerald also choosing from it (planting a Berry, the Berry Blender, the PC's items, selling, the Battle Pyramid). Off: the game's own Bag. Shown while Modern Menus is on. |
 | - Pokémon Menu | On / Off | On | The Pokémon menu, and choosing from it (giving and using items, a team, the Move Tutor). Off: the game's own. Shown while Modern Menus is on. |
 | - Options | On / Off | On | OPTIONS in glass: whole names, switches and arrows, the rows other mods add tagged and set apart, and each mod's options page with its options as a tree and their descriptions. Off: the game's own. Shown while Modern Menus is on. |
 | - Mods | On / Off | On | MODS in glass: the installed mods in a section for each kind, each with its switch and where it stands, and a page of its own with its options, load order and what it may touch. Off: the game's own. Shown while Modern Menus is on. |

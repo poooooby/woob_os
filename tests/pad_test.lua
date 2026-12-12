@@ -219,6 +219,21 @@ do
     env.padOption = was
     Sh.frame({ phase = "field" }, { width = 480, height = 320, gameX = 0, gameY = 0, gameWidth = 480, gameHeight = 320, scale = 2 })
     T.eq(drawn, 1, "back on: the field's banner again")
+    -- (the Desktop option off: no banner over the field either -- its tap would open a WoobPad that's off -- and
+    -- no swarm -- AUDIT_TODO M9)
+    local en0 = Sh.enabled
+    Sh.enabled = function() return false end
+    drawn = 0
+    Sh.frame({ phase = "field" }, { width = 480, height = 320, gameX = 0, gameY = 0, gameWidth = 480, gameHeight = 320, scale = 2 })
+    T.eq(drawn, 0, "Desktop off: no banner over the field")
+    Sh.enabled = en0
+    local L = run.loader
+    L.modOptions = L.modOptions or {}
+    local mo0 = L.modOptions.woob_os
+    L.modOptions.woob_os = { desktop = false }
+    T.check(env.swarm == nil or not env.swarm.on(), "Desktop off: no swarm")
+    L.modOptions.woob_os = mo0
+    T.check(env.swarm == nil or env.swarm.on(), "  on again: the swarm back")
     Nt.drawField = was0
     Nt.remove(Nt.list()[1])
   end
@@ -228,6 +243,15 @@ do
   local nav = Runtime.call("ui.start_menu.items", vanilla, {}, withNav)
   T.check(nav[3].id == "woob_watch" and not ids(nav):find("pokenav", 1, true) and #nav == #withNav,
     "in the PokéNav's place (" .. ids(nav) .. ")")
+  -- (Settings' Phone and Condition apps off: the game's own PokéNav, so its row stays, WoobPad under BAG --
+  -- AUDIT_TODO M16)
+  Settings.set("pokenavApps", false)
+  local keepNav = startList(true)
+  table.insert(keepNav, 3, { id = "pokenav", label = "POKéNAV" })
+  local kept = Runtime.call("ui.start_menu.items", vanilla, {}, keepNav)
+  T.check(ids(kept):find("pokenav", 1, true) ~= nil and ids(kept):find("woob_watch", 1, true) ~= nil,
+    "its apps off: the PokéNav's row kept, WoobPad beside it (" .. ids(kept) .. ")")
+  Settings.set("pokenavApps", true)
   -- (Emerald's PokéNav tutorial: the Devon scientist's script waits for POKéNAV's row by its place)
   local SM = require("src.ui.game3.start_menu")
   local was = SM._tutorial
@@ -442,6 +466,34 @@ do
       T.check(ms.nTouch == 0 and next(ms.touch) == nil, "the first finger lifted first: neither left down in the map")
       Wt.pointer({ id = 12, phase = "released", x = px + 40, y = py })
       T.eq(ms.nTouch, 0, "  the second's lift after: nothing more")
+      -- (the window closed while a finger is down on it: let go for it, and the release taps nothing under it --
+      -- AUDIT_TODO M7)
+      Wt.pointer({ id = 13, phase = "pressed", x = px, y = py })
+      T.eq(ms.nTouch, 1, "a finger down on the Map")
+      Wt.closeWindow()
+      T.eq(ms.nTouch, 0, "  the Map closed under it: let go for it")
+      draw(40)
+      local ic = hitOf("grid")
+      local opened = false
+      if ic then
+        local ix, iy = ic[1] + ic[3] / 2, ic[2] + ic[4] / 2
+        Wt.pointer({ id = 13, phase = "released", x = ix, y = iy })
+        draw(40)
+        opened = Wt.window() ~= nil or (Wt.state().zoom ~= nil and not Wt.state().zoom.back)
+      end
+      T.check(ic ~= nil and not opened, "  its release over an icon: nothing opened")
+      -- (a second finger pressing while one is down isn't the press: the first's release is still its own -- M8)
+      if ic then
+        local ix, iy = ic[1] + ic[3] / 2, ic[2] + ic[4] / 2
+        Wt.pointer({ id = 14, phase = "pressed", x = ix, y = iy })
+        Wt.pointer({ id = 15, phase = "pressed", x = 2, y = 2 })
+        T.check(Wt.state().press and Wt.state().press.id == 14, "a second finger's press: the first's still the press")
+        Wt.pointer({ id = 15, phase = "released", x = 2, y = 2 })
+        Wt.pointer({ id = 14, phase = "cancelled", x = ix, y = iy })
+        T.check(Wt.state().press == nil, "  the first's own end ends it")
+      end
+      Wt.openApp("map")
+      draw(2)
     else
       T.check(false, "the Map's window and its area")
     end
@@ -907,6 +959,21 @@ st.ctx.done()
   frame()
   tap(240, 240)
   T.eq(tapped, 99, "free again: it works")
+  -- (a finger let go while it's locked: the window still hears it, as a cancel -- a held "+" stops -- AUDIT_TODO M6)
+  do
+    local hw = Gp.hostState().win
+    local p0, heard = hw.pointer, {}
+    hw.pointer = function(phase) heard[#heard + 1] = phase return false end
+    Gp.pointer({ id = 7, phase = "pressed", x = 240, y = 240 })
+    Sh.free = function() return false end
+    frame()
+    Gp.pointer({ id = 7, phase = "released", x = 240, y = 240 })
+    Sh.free = function() return true end
+    frame()
+    T.check(heard[1] == "pressed" and heard[#heard] == "cancelled",
+      "let go while locked: the window hears it, as a cancel (" .. table.concat(heard, " ") .. ")")
+    hw.pointer = p0
+  end
 
   -- a traded Pokémon's evolution: on the game's screen, this one locked, then made again
   local finished

@@ -14,7 +14,8 @@
 --   Inv.sortPocket(s, pocket, how) -> true | false, reason  how: "name" | "type" (a stable reorder of a
 --       Bag pocket; "fixed": the game keeps that pocket in its own order, the TM Case, the Berries)
 
-return function(engine)
+return function(engine, deps)
+  deps = deps or {}
   local Inv = {}
 
   -- (pockets whose quantities the game doesn't show)
@@ -61,11 +62,7 @@ return function(engine)
   -- an item's name as the Bag shows it: a TM / HM with its move ("TM01 Focus Punch"; the move's name as the summary
   -- has it, the game keeps capitals), kept per item. The Items window's rows, the Mart's sell list and a shop
   -- counter's goods name it so (main.lua hands it to the Mart)
-  local function titled(s)
-    s = tostring(s or "")
-    if s:find("%l") then return s end
-    return (s:lower():gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end))
-  end
+  local titled = deps.titled or tostring
   local tmNames = {}
   function Inv.nameOf(id, info)
     local ItemsData = engine("src.core.game3.items_data")

@@ -7,7 +7,7 @@ return {
     label = "Desktop",
     type = "toggle",
     default = true,
-    description = "The PC opens the WoobOS desktop. Off: the game's own PC menu.",
+    description = "The PC opens the WoobOS desktop. Off: the game's own PC menu, and WoobPad, the 3D Town Map, the Pokédex, field banners and the daily swarm are off too.",
   },
   {
     key = "boot",
@@ -73,7 +73,7 @@ return {
     label = "Modern Menus",
     type = "toggle",
     default = true,
-    description = "WoobOS's glass for the game's menus: the Pokédex (every game), and on FireRed, LeafGreen, Ruby, Sapphire and Emerald the Bag, the Pokémon menu and a Pokémon's summary, from the START menu and in battle. Each has its own switch below. Off: the game's own, every one.",
+    description = "WoobOS's glass for the game's menus: the Pokédex, the Bag, the Pokémon menu and a Pokémon's summary, from the START menu and in battle, on every game. Each has its own switch below. Off: the game's own, every one.",
   },
   {
     key = "pokedex",
@@ -89,7 +89,7 @@ return {
     type = "toggle",
     default = true,
     visible_if = { key = "modernMenus", equals = true },
-    description = "The Bag in glass: from the START menu, planting a Berry, the Berry Blender, the PC's items, selling at a shop, the Battle Pyramid's bag. Off: the game's own Bag.",
+    description = "The Bag in glass: from the START menu and in battle; on FireRed, LeafGreen, Ruby, Sapphire and Emerald also planting a Berry, the Berry Blender, the PC's items, selling at a shop and the Battle Pyramid's bag. Off: the game's own Bag.",
   },
   {
     key = "menuParty",

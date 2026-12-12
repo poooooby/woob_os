@@ -411,7 +411,10 @@ return function(ctx, env)
     if p then p.top = max(0, min((p.contentH or 0) - (p.viewH or 0), p.top - dy)) p.dragged = true end
   end
   function W.hints() return nil end
-  function W.close() leftAll() end
+  function W.close()
+    leftAll()
+    if K.glassRelease then K.glassRelease() end
+  end
 
   -- ------- drawing
 
@@ -421,25 +424,6 @@ return function(ctx, env)
     return TAGS[h % #TAGS + 1]
   end
   local G
-  -- (a switch: green with its knob right when on)
-  local function switch(x, y, on, k)
-    local w, h = 13, 7.4
-    K.col(on and C.green or C.track)
-    K.box("fill", K.R(x, y, w, h), h / 2)
-    local kx = x + h / 2 + (w - h) * k
-    if K.retro() then
-      -- (retro: a square knob in its square track)
-      local kb = K.R(kx - h / 2 + 0.8, y + 0.8, h - 1.6, h - 1.6)
-      K.col(C.white)
-      K.box("fill", kb)
-      K.ring(kb, 0, C.black, 0.45, 0.3)
-      return
-    end
-    K.col(C.black, 0.12)
-    G.circle("fill", K.X(kx), K.Y(y + h / 2 + 0.3), (h / 2 - 0.6) * K.sc)
-    K.col(C.white)
-    G.circle("fill", K.X(kx), K.Y(y + h / 2), (h / 2 - 0.7) * K.sc)
-  end
 
   -- (a sheet's button: the chosen one ringed)
   local function sheetButton(sh, i, bx, by, bw, bh, word, strong)
@@ -495,9 +479,9 @@ return function(ctx, env)
     local kind = r.kind
     local vt = r.valueText
     if kind == "toggle" then
-      cw = 13
+      cw = 14
       r.knob = K.approach(r.knob or (r.isOn and 1 or 0), r.isOn and 1 or 0, 1 / 60, 14)
-      switch(right - 13, y + (h - 7.4) / 2, r.isOn, r.knob)
+      K.switch(right - 14, y + (h - 8) / 2, r.knob)
       K.addHit(K.R(right - 15, y, 17, h), "win", A.INC + i)
     elseif kind == "bind" then
       -- (CONTROLS: the controller's button on a chip at the right, the key on one before it; one the player

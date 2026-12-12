@@ -29,7 +29,7 @@ local DAY = {
   night = { sky = rgb(14, 22, 58), skyFoot = rgb(46, 64, 120), sea = rgb(30, 50, 100), seaNear = rgb(14, 26, 66),
             sand = rgb(120, 116, 136), sandNear = rgb(92, 88, 112), sun = rgb(230, 236, 255) },
 }
-local WHITE, SHADE, INK = rgb(255, 255, 255), rgb(0, 0, 0), rgb(28, 28, 30)
+local WHITE, SHADE = rgb(255, 255, 255), rgb(0, 0, 0)
 local TENT, TENT_DEEP, TENT_WHITE, POLE = rgb(150, 190, 240), rgb(96, 140, 210), rgb(250, 252, 255), rgb(206, 210, 222)
 local WOOD, WOOD_DEEP, WOOD_TOP, PLANK = rgb(196, 140, 88), rgb(136, 88, 50), rgb(226, 182, 128), rgb(110, 70, 40)
 local CLOTH, CLOTH_DEEP = rgb(240, 244, 252), rgb(200, 210, 230)

@@ -83,11 +83,7 @@ return function(engine, deps)
     if not ok then return nil end
     return a, b
   end
-  local function titled(s)
-    s = tostring(s or "")
-    if s:find("%l") then return s end
-    return (s:lower():gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end))
-  end
+  local titled = T and T.titled or tostring
 
   local index, indexOf = nil, nil
 

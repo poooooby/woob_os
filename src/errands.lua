@@ -56,11 +56,23 @@ end
 
 return function(engine, deps)
   deps = deps or {}
-  local Er = { store = deps.save, now = deps.now or os.time, rng = deps.rng, JOBS = JOBS, HOURS = HOURS, MAX = MAX,
+  -- (Red / Blue / Yellow have no Steel (8) or Dark (17): a job's types without them there)
+  local jobs = JOBS
+  if deps.gen == 1 then
+    jobs = {}
+    for i, j in ipairs(JOBS) do
+      local c = {}
+      for k, v in pairs(j) do c[k] = v end
+      c.types = {}
+      for _, t in ipairs(j.types) do if t ~= 8 and t ~= 17 then c.types[#c.types + 1] = t end end
+      jobs[i] = c
+    end
+  end
+  local Er = { store = deps.save, now = deps.now or os.time, rng = deps.rng, JOBS = jobs, HOURS = HOURS, MAX = MAX,
                GRADE = GRADE }
   local Bx = deps.bx
   local BY_ID = {}
-  for _, j in ipairs(JOBS) do BY_ID[j.id] = j end
+  for _, j in ipairs(jobs) do BY_ID[j.id] = j end
   Er.job = function(id) return BY_ID[id] end
 
   local function P() return engine("src.core.game3.pokemon") end
@@ -103,7 +115,7 @@ return function(engine, deps)
       if dice.x == 0 then dice.x = 1 end
       for _ = 1, 3 do nextRand(dice) end
       local pool = {}
-      for i = 1, #JOBS do pool[i] = JOBS[i] end
+      for i = 1, #jobs do pool[i] = jobs[i] end
       local list = {}
       for i = 1, 3 do
         local j = table.remove(pool, nextRand(dice) % #pool + 1)

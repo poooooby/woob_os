@@ -63,9 +63,30 @@ return function(ctx, env)
   local lobby = env.casinoLobby(env, Ck, Cs, st, games, nameKey, tagKey)
 
   local open
+  -- (the game's pointer, followed: a finger still down as the game changes is let go for it, and its release taps
+  -- nothing -- not whatever is under it now)
+  local function subPointer(phase, x, y, pid)
+    if phase == "pressed" then st.down = pid or 1
+    elseif phase == "released" or phase == "cancelled" then st.down = nil end
+    return st.sub and st.sub.pointer and st.sub.pointer(phase, x, y, pid)
+  end
+  local function eat(phase)
+    if phase == "released" or phase == "cancelled" then
+      st.down = nil
+      W.pointer = st.sub and st.sub.pointer and subPointer or nil
+    end
+    return true
+  end
+  local function letGo(sub)
+    if not st.down then return false end
+    if sub and sub.pointer then pcall(sub.pointer, "cancelled", 0, 0, st.down) end
+    return true
+  end
   local function leave()
     local sub, back = st.sub, st.back
+    local held = letGo(sub)
     st.sub, st.id, st.back, W.pointer = nil, nil, nil, nil
+    if held then W.pointer = eat end
     if sub and sub.close then pcall(sub.close) end
     -- (the Prize Center opened from a game: back to that game)
     if back and makers[back] then return open(back) end
@@ -78,6 +99,7 @@ return function(ctx, env)
     local make = makers[id]
     if not make then return end
     local was = st.sub
+    local held = letGo(was)
     if was then
       st.sub, st.id, W.pointer = nil, nil, nil
       if was.close then pcall(was.close) end
@@ -86,12 +108,14 @@ return function(ctx, env)
     if not ok or type(sub) ~= "table" then
       if env.log then pcall(env.log, "casino: %s didn't open (%s)", id, tostring(sub)) end
       se("SE_FAILURE")
+      if held then W.pointer = eat end
       if was then lobby.refresh() end
       return
     end
     st.sub, st.id, st.back = sub, id, back
     st.openedAt = env.now and env.now() or 0
-    if sub.pointer then W.pointer = function(phase, x, y, pid) return st.sub and st.sub.pointer and st.sub.pointer(phase, x, y, pid) end end
+    if sub.pointer then W.pointer = subPointer end
+    if held then W.pointer = eat end
     se("SE_SELECT")
   end
   W.open, W.leave = open, leave

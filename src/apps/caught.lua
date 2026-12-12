@@ -14,19 +14,15 @@ local floor, max, min, sin, cos, abs, pi = math.floor, math.max, math.min, math.
 local A = { WORDS = 2101, YES = 2102, NO = 2103, KEY = 2200 }
 local OUT = 0.35
 local NSP = 18
-local TYPE = {
-  [0] = { 168, 168, 120 }, [1] = { 192, 48, 40 }, [2] = { 168, 144, 240 }, [3] = { 160, 64, 160 },
-  [4] = { 224, 192, 104 }, [5] = { 184, 160, 56 }, [6] = { 168, 184, 32 }, [7] = { 112, 88, 152 },
-  [8] = { 184, 184, 208 }, [9] = { 104, 160, 144 }, [10] = { 240, 128, 48 }, [11] = { 104, 144, 240 },
-  [12] = { 120, 200, 80 }, [13] = { 248, 208, 48 }, [14] = { 248, 88, 136 }, [15] = { 152, 216, 216 },
-  [16] = { 112, 56, 248 }, [17] = { 112, 88, 72 }, [18] = { 238, 153, 172 },
-}
+-- (each type's colour: the kit's K.TYPE, set when the window is made)
+local TYPE
 local C = { ink = { 28, 28, 30 }, soft = { 112, 112, 120 }, faint = { 160, 160, 170 }, white = { 255, 255, 255 },
             black = { 0, 0, 0 }, accent = { 10, 132, 255 }, red = { 230, 52, 64 }, gold = { 232, 170, 28 },
             stamp = { 214, 40, 56 } }
 local SOUNDS = { "SE_SELECT", "SE_FAILURE" }
 
 return function(ctx, env)
+  TYPE = env.K.TYPE
   local K, T = env.K, env.T
   local Fx, Kb = env.sceneFx, env.keyboard
   local job = ctx.scene

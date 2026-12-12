@@ -124,6 +124,11 @@ return function(deps)
     return true
   end
 
+  -- (the transitions driver: was its shader made -- nil before it was first asked for)
+  function Fr.made()
+    if not tried then return nil end
+    return shader ~= nil
+  end
   function Fr.release()
     if full and full.release then pcall(full.release, full) end
     if small and small.release then pcall(small.release, small) end

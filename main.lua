@@ -483,7 +483,7 @@ return function(mod)
     K = Kit, session = session, now = function() return love and love.timer and love.timer.getTime() or 0 end,
     se = function(name) if Sh then Sh.se(name) end end, itemIcon = itemIcon, monIcon = monIcon,
     prewarm = function(names, priority) if Sh then Sh.prewarm(names, priority) end end,
-    inv = makeInv and makeInv(engine), mb = makeMb and makeMb(engine), bx = makeBx and makeBx(engine),
+    inv = makeInv and makeInv(engine, { titled = T and T.titled }), mb = makeMb and makeMb(engine), bx = makeBx and makeBx(engine, { titled = T and T.titled }),
     mart = makeMart and makeMart(engine, { save = mod.save }),
     monIconOf = monIconOf, monPic = monPic, forgetMon = forgetMon, log = warn, boxWall = boxWall, boxWallCount = boxWallCount, itemName = itemName,
     T = T, wall = Wall, gameId = gameId, wallpaper = wallpaper,
@@ -615,7 +615,7 @@ return function(mod)
     env.casinoLobby = loadSibling(mod, "src/apps/casino_lobby.lua")
     env.casino = (loadSibling(mod, "src/casino.lua") or function() end)(engine, {
       save = mod.save, slots = env.slots, pmd = env.pmdData, load = function(path) return loadSibling(mod, path) end,
-      log = function(...) mod.log:warn(...) end,
+      log = function(...) mod.log:warn(...) end, titled = T and T.titled,
     })
     env.casinoGames = { slots = slotsWindow }
     for _, id in ipairs({ "roulette", "blackjack", "holdem", "race", "fight", "prizes" }) do
@@ -636,7 +636,7 @@ return function(mod)
   -- the Bank: money kept beside the wallet; what the wallet can't hold goes there (the engine's
   -- Prize.apply, which every gain goes through, wrapped once per process: impl swapped per instance)
   if makeBank then
-    env.bank = makeBank(engine, { save = mod.save, now = os.time, notify = notify })
+    env.bank = makeBank(engine, { save = mod.save, now = os.time, notify = notify, commas = T and T.commas })
     local Prize = engine("src.core.game3.battle.prize")
     if Prize and Prize.apply then
       local w = rawget(Prize, "__woobOs")
@@ -669,7 +669,8 @@ return function(mod)
       seed = function(s) return env.auction and env.auction.seedOf and env.auction.seedOf(s) or 1 end,
       day = function(t) return env.journal and env.journal.day(t) or math.floor(t / 86400) end,
       badges = function(s) return env.mart and env.mart.badges(s) or 0 end,
-      on = function() return not Settings or Settings.get("swarms", true) ~= false end,
+      -- (the Desktop off: no swarm either -- the News that tells of it is one of its apps)
+      on = function() return option("desktop", true) ~= false and (not Settings or Settings.get("swarms", true) ~= false) end,
     })
   end
   if makeJournal then
@@ -726,9 +727,7 @@ return function(mod)
     })
   end
   -- the News: the day's stories, the WoobOS News anchor reading them
-  local function titled(text)
-    return (tostring(text):lower():gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end))
-  end
+  local titled = T and T.titled or tostring
   -- (a map's name, the save menu's way: a session that's only that map)
   local function placeName(mapId)
     local SaveMenu = engine("src.ui.game3.save_menu")
@@ -966,6 +965,7 @@ return function(mod)
       cache = mod.cache, loadData = T and T.loadData, version = version, engine = Version and Version.engine,
       data = love and love.data, log = warn }) or nil
     local Model = makeMapModel(engine, { pixels = pixels, gameId = gameId, maps = mapDefs, world = World, log = warn,
+      titled = T and T.titled,
                                          mapCache = MapCache })
     -- (the places' objectives, the mod option Map Objectives: the story's beats, gyms, key items, people, shops)
     if SC.objectives and SC.objectivesView then
@@ -1108,10 +1108,10 @@ return function(mod)
   -- the PokéNav's apps: the Phone (its contacts, the game's calls, recents and favourites in the
   -- save) and Condition (the contest conditions, the Pokéblock case)
   if makePhone then
-    env.phone = makePhone(engine, { save = mod.save, now = os.time, notify = notify,
+    env.phone = makePhone(engine, { save = mod.save, now = os.time, notify = notify, titled = T and T.titled,
                                     image = function(path) return mod.assets:image(path) end })
   end
-  if makeCondition and env.bx then env.condition = makeCondition(engine, { bx = env.bx }) end
+  if makeCondition and env.bx then env.condition = makeCondition(engine, { bx = env.bx, titled = T and T.titled }) end
   if makeHall then env.hall = makeHall(engine) end
   if makeOak then env.oak = makeOak(engine) end
   -- the Pokédex: the model (WoobleDex's Pokémon, forms and Gigantamax when it's on), the picture
@@ -1515,6 +1515,20 @@ return function(mod)
   env.glyph = Desktop.glyph
   -- (money in a window, with the game's sign: the Mart)
   env.amount = function(n, x, y, size, c, measure) return Desktop.amount(n, x, y, size, c, measure) end
+  -- (an amount drawn at x, y -- x its right edge for align "right" / true, its middle for "center" -- or only
+  -- measured with `measureOnly`; -> its width. The one way every window draws money)
+  env.drawMoney = function(n, x, y, size, c, align, measureOnly)
+    if not env.amount then return 0 end
+    local ok, w = pcall(env.amount, n, 0, 0, size, c, true)
+    w = ok and tonumber(w) or 0
+    if not measureOnly then
+      local dx = (align == true or align == "right") and x - w or (align == "center" and x - w / 2 or x)
+      pcall(env.amount, n, dx, y, size, c)
+    end
+    return w
+  end
+  -- (the wallet, as the Game Boy games' env.money reads theirs)
+  env.money = function(s) return math.max(0, math.floor(tonumber(s and s.money) or 0)) end
   -- (one of the desktop's pictures, white, centred on cx, cy in units; tile: the colour its holes show)
   env.icon = function(name, cx, cy, s, a, tile)
     if Icons then pcall(Icons.draw, Kit.graphics(), name, Kit.X(cx), Kit.Y(cy), s * Kit.sc, a, tile) end
@@ -1656,6 +1670,7 @@ return function(mod)
                         end or nil,
                         registerOwned = registerOwned,
                         padOn = function() return env.padOption() end,
+                        pokenavOn = function() return not Settings or Settings.get("pokenavApps", true) ~= false end,
                         fieldDraw = Gps and Gps.arrow and function(G, vp, free, t) Gps.arrow.draw(G, vp, free, t) end or nil,
                         watchRow = function() return not Settings or Settings.get("watchRow", true) ~= false end,
                         watchLabel = function() return T and T("watch.start") or "WATCH" end })
@@ -1670,6 +1685,8 @@ return function(mod)
     glyph = Desktop.glyph,
     log = function(fmt, ...) mod.log:warn(fmt, ...) end,
   }) or nil
+  -- (Kanto Gear on and its hook taken: Settings' Kanto Gear Battle Menus row only then)
+  env.gearBound = function() return Gear ~= nil and #Gear.specs > 0 end
 
   local okI, errI = pcall(Sh.install)
   if not okI then mod.log:warn("the desktop's hooks failed: %s", tostring(errI)) end
@@ -1692,7 +1709,7 @@ return function(mod)
                     color = { 236, 80, 110 }, order = 99, pad = false, available = function() return false end,
                     window = function(ctx, e) return pokecenterWindow(ctx, e, pokecenterView) end })
     env.pokecenter = makePokecenter(engine, {
-      Sh = Sh, on = function() return option("pokecenter", true) ~= false end,
+      Sh = Sh, on = function() return option("pokecenter", true) ~= false end, titled = T and T.titled,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end,
     })
     mod.hooks:wrap("script.command", function(nxt, ctx, op, row, ...)

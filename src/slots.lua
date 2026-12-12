@@ -391,14 +391,7 @@ return function(engine, deps)
   -- (a name in the game's capitals, as the list shows them: "PP MAX" -> "PP Max", "TM24 THUNDERBOLT" ->
   -- "TM24 Thunderbolt", "HO-OH" -> "Ho-Oh", "MR. MIME" -> "Mr. Mime"; an abbreviation or a word with a
   -- digit kept)
-  local KEEP = { PP = true, TM = true, HM = true, X = true }
-  local function part(w)
-    if w:find("%d") or KEEP[w] then return w end
-    return w:sub(1, 1):upper() .. w:sub(2):lower()
-  end
-  local function titled(name)
-    return (tostring(name):gsub("[^%s%-]+", part))
-  end
+  local titled = deps.titled or (deps.T and deps.T.titled) or tostring
   Sl.titled = titled
 
   local prizes

@@ -134,11 +134,7 @@ return function(engine, deps)
 
   -- ------- Pokémon: the game's species for a National Dex number, its name as the game writes it
   local speciesFor, nameFor = {}, {}
-  local KEEP = { PP = true, TM = true, HM = true }
-  local function part(w)
-    if w:find("%d") or KEEP[w] then return w end
-    return w:sub(1, 1):upper() .. w:sub(2):lower()
-  end
+  local titled = deps.titled or tostring
   function Cs.speciesOf(dex)
     local sp = speciesFor[dex]
     if sp == nil then
@@ -171,7 +167,7 @@ return function(engine, deps)
           local P = engine and engine("src.core.game3.pokemon")
           ok, got = pcall(P and P.name or error, sp)
         end
-        if ok and type(got) == "string" and got ~= "" then name = (got:gsub("[^%s%-]+", part)) end
+        if ok and type(got) == "string" and got ~= "" then name = titled(got) end
       end
       nameFor[dex] = name
     end

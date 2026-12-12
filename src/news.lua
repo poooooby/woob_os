@@ -115,23 +115,14 @@ return function(engine, deps)
     end
     return tostring(mapId or "?")
   end
-  local function commas(n)
-    local s = tostring(floor(n))
-    repeat
-      local k
-      s, k = s:gsub("^(%d+)(%d%d%d)", "%1,%2")
-    until k == 0
-    return s
-  end
+  local commas = T and T.commas or tostring
   -- (Gen 3 keeps it on the session, the Game Boy games on its player)
   local function playerOf(s)
     local p = type(s) == "table" and type(s.player) == "table" and s.player or nil
     return tostring(s and (s.name or s.playerName or (p and p.name)) or "?")
   end
   -- (the game's capitals, as the species are written: "Youngster Joey")
-  local function titled(text)
-    return (tostring(text):lower():gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end))
-  end
+  local titled = T and T.titled or tostring
   local function moveName(num)
     if not (num and deps.moveName) then return nil end
     local ok, n = pcall(deps.moveName, num)

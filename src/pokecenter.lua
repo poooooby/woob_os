@@ -88,11 +88,7 @@ return function(engine, deps)
   end
 
   -- ------- the model: the team as it came in, her greeting, the heal and its side effects, the sounds
-  local function nice(name)
-    name = tostring(name or "")
-    if name:find("%l") then return name end
-    return (name:lower():gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end))
-  end
+  local nice = deps.titled or tostring
   local function timeOfDay()
     local ok, d = pcall(os.date, "*t")
     local h = ok and type(d) == "table" and d.hour or 12

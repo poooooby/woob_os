@@ -38,7 +38,7 @@ return function(engine, deps)
   -- "CELADON CITY" -> "Celadon City" (the game's capitals as a name)
   local function titled(s)
     s = tostring(s or ""):gsub("{[^}]*}", "")
-    return (s:gsub("(%a)([%w'é]*)", function(a, rest) return a:upper() .. rest:lower() end))
+    return deps.T and deps.T.titled and deps.T.titled(s) or s
   end
 
   -- where the counter is: the map's id, its place's name, the floor

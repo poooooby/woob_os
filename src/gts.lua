@@ -574,6 +574,14 @@ return function(engine, deps)
     return ok and target or nil
   end
 
+  -- evolved at once, no scene (the window closed before its reveal could show one)
+  function Gx.evolveNow(s, mon, target)
+    if not (mon and target) then return end
+    if Port then return Port.evolve(s, mon, target) end
+    local Evo = engine("src.core.game3.evolution")
+    pcall(Evo and Evo.apply or error, mon, target, s, s and s.bag, "trade")
+  end
+
   -- the game's evolution scene for it (headless: evolved at once), onDone after
   function Gx.openEvolution(s, mon, target, onDone)
     if Port then

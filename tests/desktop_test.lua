@@ -1108,6 +1108,27 @@ T.check(outbidLater and Au.bid(as, Ll, lowMax, tnow) and as.money == (Ll.leader 
 won, lost = Au.settle(as, Ll.finish)
 T.check(won == 0 and lost == 1 and as.money == 500000, "outbid at the end: all of it back")
 T.eq(Au.results()[1].won, false, "a result: lost")
+-- (a bid whose listing comes out differently now -- WoobleDex's species changed under it: given back whole, a lost
+-- auction, never run on against another Pokémon -- AUDIT_TODO M10)
+do
+  local Ls
+  for _, L in ipairs(Au.listings(as, Ll.finish)) do
+    if not Ls and L.start <= Ll.finish and Ll.finish < L.finish - 600 then Ls = L end
+  end
+  T.check(Ls ~= nil, "an auction running to bid on")
+  if Ls then
+    as.money = 500000
+    local amt = Au.minBid(Ls) + 100000
+    T.check(Au.bid(as, Ls, amt, Ll.finish), "a bid")
+    local b = fakeSave.data.auction.bids[Ls.key]
+    local held = Au.heldOf(b)
+    b.sp = (Ls.sp % 300) + 1
+    local w2, l2 = Au.settle(as, Ls.finish)
+    T.check(w2 == 0 and l2 == 1 and as.money == 500000 - amt + held and fakeSave.data.auction.bids[Ls.key] == nil,
+      "its listing changed under it: all of it back, a lost auction (" .. as.money .. ")")
+    T.check(#as.party == 1, "  and no Pokémon delivered")
+  end
+end
 -- outbid the moment you bid: the money back at once, the leader's answer the new top bid
 do
   local Lo, tt
@@ -1830,6 +1851,17 @@ do
   local m0 = s.money
   press("select")
   T.check(sws.auto, "SELECT: Auto")
+  -- (locked -- the Kanto Gear's panel while the game above isn't free: nothing staked by itself -- AUDIT_TODO M4)
+  do
+    local cx = D.state().ctx
+    cx.locked = function() return true end
+    for _ = 1, 600 do
+      queue = { 1, 2, 3, 4, 5 }
+      draw(1)
+    end
+    T.check(not sws.spinning and s.money == m0, "locked: Auto waits, nothing staked")
+    cx.locked = nil
+  end
   for _ = 1, 3000 do
     if sws.spinning then break end
     queue = { 1, 2, 3, 4, 5 }
@@ -2281,6 +2313,19 @@ end
 T.check(gw.reveal and gw.reveal.mon == s.party[2], "the newcomer revealed, in your party")
 press("a")
 T.check(not gw.reveal, "A: done")
+-- (closed during a reveal with a trade evolution waiting: it still evolves, without its scene -- AUDIT_TODO M3)
+do
+  local now0, got = Gx.evolveNow, nil
+  Gx.evolveNow = function(_, mon, target) got = { mon, target } end
+  local m = s.party[2]
+  gw.reveal = { mon = m, evolve = 65 }
+  GW.close()
+  T.check(got and got[1] == m and got[2] == 65 and not gw.reveal, "closed mid-reveal: the trade evolution still happens")
+  got = nil
+  GW.close()
+  T.eq(got, nil, "  once")
+  Gx.evolveNow = now0
+end
 local FrlgFont4 = require("src.ui.game3.frlg_font")
 local realGlyph4 = FrlgFont4.drawGlyph
 FrlgFont4.drawGlyph = function() return 7 end
@@ -2448,6 +2493,10 @@ do
   local Dx = { canDynamax = function() return true end, level = function() return 7 end,
                canGigantamax = function(mon) return mon == m end }
   Bx.dynamax = function() return Dx end
+  Bx.galar = function() return false end
+  Bx.forget(m)
+  T.check(Bx.info(m, X._test.env.T).dmax == nil, "WoobleDex without Galar Rising: no Dynamax row (AUDIT_TODO M11)")
+  Bx.galar = function() return true end
   Bx.forget(m)
   info = Bx.info(m, X._test.env.T)
   T.check(info.dmax == 7 and info.gmax == true, "the Dynamax Level and the G-Max Factor in the preview")
@@ -2754,6 +2803,8 @@ do
   local first = Bx.get(s, Bx.addr("box", fi, fb))
   first.ivs = { hp = 31, atk = 20, def = 10, spa = 5, spd = 0, spe = 31 }
   first.evs = { hp = 252, atk = 0, def = 6, spa = 0, spd = 0, spe = 252 }
+  -- (Galar Rising off again: the preview's checks above turned it on)
+  Bx.galar = function() return false end
   Bx.forget(first)
   press("a")
   bst.sheet.cursor = 2
@@ -2898,33 +2949,59 @@ local function readFile(path)
 end
 local en = I18n.raw("en")
 T.check(en and en["app.items"] == "Items", "English loads (lang/en.lua)")
--- every key the code names is in English
+-- every key the code names is in English: every .lua under src/ and main.lua, every first segment English has
 local missing, named = {}, 0
-local NOT_WORDS = { ["game.ready"] = true }   -- (an engine event's name)
-local PREFIX = { hint = 1, menu = 1, logoff = 1, button = 1, about = 1, nav = 1, game = 1, app = 1, items = 1,
-                 pocket = 1, reason = 1, mail = 1, settings = 1, wall = 1, failed = 1, mart = 1, auction = 1, slots = 1, gts = 1,
-                 notes = 1, bank = 1, challenges = 1, errands = 1, news = 1, dex = 1, nurse = 1, menus = 1,
-                 sum = 1, party = 1, bag = 1 }
-for _, file in ipairs({ "main.lua", "src/desktop.lua", "src/apps.lua", "src/apps/items.lua", "src/apps/mail.lua",
-                        "src/apps/settings.lua", "src/apps/mart.lua", "src/mart.lua",
-                        "src/apps/auction.lua", "src/auction.lua",
-                        "src/apps/slots.lua", "src/slots.lua",
-                        "src/apps/gts.lua", "src/gts.lua", "src/notes.lua",
-                        "src/bank.lua", "src/apps/bank.lua", "src/challenges.lua", "src/apps/challenges.lua",
-                        "src/errands.lua", "src/apps/errands.lua", "src/news.lua", "src/apps/news.lua",
-                        "src/dex.lua", "src/apps/pokedex.lua", "src/apps/pokedex_view.lua",
-                        "src/pokecenter.lua", "src/apps/pokecenter.lua", "src/apps/pokecenter_view.lua",
-                        "src/gb/pokecenter.lua", "src/menus.lua", "src/apps/menus.lua", "src/apps/summary_ctl.lua",
-                        "src/apps/boxes_summary.lua", "src/apps/boxes.lua", "src/boxes.lua",
-                        "src/party.lua", "src/apps/party.lua", "src/apps/party_view.lua", "src/bag_rules.lua",
-                        "src/apps/bag.lua", "src/apps/bag_view.lua", "src/apps/type_art.lua" }) do
+do
+local NOT_WORDS = { ["game.ready"] = true, ["map.entered"] = true }   -- (engine events' names)
+local function codeFiles()
+  local out = { "main.lua" }
+  local win = package.config:sub(1, 1) == "\\"
+  local p = io.popen(win and ('dir /s /b /a-d "' .. (MOD .. "src"):gsub("/", "\\") .. '\\*.lua"')
+    or ('find "' .. MOD .. 'src" -name "*.lua"'))
+  if p then
+    for line in p:lines() do
+      local rel = line:gsub("\\", "/"):match("(src/.+%.lua)%s*$")
+      if rel then out[#out + 1] = rel end
+    end
+    p:close()
+  end
+  return out
+end
+local PREFIX = {}
+for k in pairs(en) do PREFIX[k:match("^([^%.]+)")] = true end
+local FILES = codeFiles()
+T.check(#FILES > 150, "the word check reads every file of the code (" .. #FILES .. ")")
+local code = {}
+for _, file in ipairs(FILES) do
   local src = readFile(file) or ""
+  code[#code + 1] = src
   for key in src:gmatch('"([%a][%w_]*%.[%w_%.]+)"') do
     if PREFIX[key:match("^(%a+)")] and not key:match("%.$") and not key:match("%.lua$") and not NOT_WORDS[key] then
       named = named + 1
       if not en[key] then missing[#missing + 1] = key end
     end
   end
+end
+-- and every English key is used: named whole, or made from its own prefix ("casino.game." .. id), or one of the
+-- families made with a part in the middle
+local BUILT = { "news.story.", "news.crisis.", "news.storm." }
+do
+  local all = table.concat(code, "\n")
+  local unused = {}
+  for k in pairs(en) do
+    local used = all:find('"' .. k .. '"', 1, true) ~= nil
+    if not used then
+      local pre = k:match("^(.*)%.[^%.]*$")
+      used = pre ~= nil and (all:find('"' .. pre .. '."', 1, true) or all:find('"' .. pre .. '.%', 1, true)) ~= nil
+    end
+    if not used then
+      for _, b in ipairs(BUILT) do if k:sub(1, #b) == b then used = true break end end
+    end
+    if not used then unused[#unused + 1] = k end
+  end
+  table.sort(unused)
+  T.check(#unused == 0, "every English word is used (unused: " .. table.concat(unused, ", ") .. ")")
+end
 end
 -- (and the keys made from codes)
 for _, k in ipairs({ "bag_full", "pc_full", "stack_full", "important", "gone" }) do
@@ -2948,13 +3025,14 @@ end
 for _, k in ipairs({ "common", "uncommon", "rare", "prized", "legendary", "mythical" }) do
   if not en["auction.tier." .. k] then missing[#missing + 1] = "auction.tier." .. k end
 end
-for _, k in ipairs({ "badges", "money", "bag_full", "cant_sell", "gone" }) do
+for _, k in ipairs({ "cant_sell" }) do
   if not en["reason.mart." .. k] then missing[#missing + 1] = "reason.mart." .. k end
 end
 for _, k in ipairs({ "ITEMS", "KEY_ITEMS", "POKE_BALLS", "TM_CASE", "BERRY_POUCH" }) do
   if not en["pocket." .. k] then missing[#missing + 1] = "pocket." .. k end
 end
-for _, k in ipairs({ "firered", "leafgreen", "ruby", "sapphire", "emerald" }) do
+for _, k in ipairs({ "firered", "leafgreen", "ruby", "sapphire", "emerald", "red", "blue", "yellow", "gold",
+                     "silver", "crystal" }) do
   if not en["game." .. k] then missing[#missing + 1] = "game." .. k end
 end
 for _, k in ipairs({ "morning", "day", "night" }) do
@@ -2969,20 +3047,48 @@ T.check(named > 60 and #missing == 0, "every key the code names is in English ("
 local langs = I18n.languages()
 T.eq(#langs, 8, "eight languages (" .. #langs .. ")")
 T.eq(langs[1].code, "en", "English first")
+-- (a word's format specifiers in order: %s, %d, %.1f ... -- string.format takes them by place)
+local function specs(v)
+  local t = {}
+  for c in v:gsub("%%%%", ""):gmatch("%%[%-%+ #0]*%d*%.?%d*(%a)") do t[#t + 1] = c end
+  return table.concat(t)
+end
 for _, l in ipairs(langs) do
   local words = I18n.raw(l.code)
   local gaps, bad = 0, {}
   for k, v in pairs(en) do
     local w = words[k]
     if not w then gaps = gaps + 1
-    else
-      local _, a = v:gsub("%%s", "")
-      local _, b = w:gsub("%%s", "")
-      if a ~= b then bad[#bad + 1] = k end
+    elseif specs(v) ~= specs(w) then
+      bad[#bad + 1] = k
     end
   end
-  T.check(l.name ~= l.code and gaps == 0 and #bad == 0, l.code .. ": " .. l.name .. ", every word, the same %s ("
+  T.check(l.name ~= l.code and gaps == 0 and #bad == 0, l.code .. ": " .. l.name .. ", every word, the same %s / %d ("
     .. gaps .. " missing" .. (#bad > 0 and ("; %s off: " .. table.concat(bad, ", ")) or "") .. ")")
+end
+-- the shared helpers every model and window uses: a name's case, a number's thousands, a stepper, a sound queue
+do
+  local tt = I18n.titled
+  T.eq(tt("POK\195\169MON LEAGUE"), "Pok\195\169mon League", "titled: POKéMON LEAGUE -> Pokémon League (not PokéMon)")
+  T.eq(tt("TM24 THUNDERBOLT") .. "|" .. tt("HO-OH") .. "|" .. tt("MR. MIME") .. "|" .. tt("PROF.ELM") .. "|"
+       .. tt("HP UP") .. "|" .. tt("Mr. Mime"), "TM24 Thunderbolt|Ho-Oh|Mr. Mime|Prof.Elm|HP Up|Mr. Mime",
+       "titled: digits and HP / PP / TM / HM kept, hyphens and dots split words, a cased name left alone")
+  T.eq(I18n.commas(1234567) .. " " .. I18n.commas(999) .. " " .. I18n.commas(-1000), "1,234,567 999 -1,000",
+       "commas: thousands grouped")
+  local Kt = X._test.kit
+  T.eq(Kt.stepQty(1, -1, 5) .. Kt.stepQty(5, 1, 5) .. Kt.stepQty(1, -1, 5, true) .. Kt.stepQty(5, 1, 5, true)
+       .. Kt.stepQty(3, 10, 5, true), "15515", "stepQty: held at the ends; wrap: one step comes round, ten stops")
+  local played, clockQ = {}, 0
+  local later, tick = Kt.soundQueue(2, function() return clockQ end, function(n) played[#played + 1] = n end)
+  later("A", 0.5)
+  later("B", 0.2)
+  later("C", 0.4)
+  T.eq(table.concat(played, ","), "B", "a full sound queue plays the soonest at once (it was dropped)")
+  clockQ = 1
+  tick(clockQ)
+  T.eq(table.concat(played, ","), "B,A,C", "then the rest when due")
+  local okS = pcall(Kt.switch, 0, 0, 0.5)
+  T.check(okS, "K.switch draws (Settings and OPTIONS share it)")
 end
 -- a missing word: English; an unknown key: itself; a file with code in it can't reach anything
 do
@@ -3322,8 +3428,17 @@ do
     -- Features
     local fi, feat = sectionOf("features")
     T.check(fi ~= nil, "a Features section")
+    -- (Kanto Gear Battle Menus only with Kanto Gear's hook taken -- AUDIT_TODO M13)
+    local envS = X._test.env
+    local gb0 = envS.gearBound
+    envS.gearBound = function() return false end
     SW.featureRows()
     local keys = {}
+    for _, t in ipairs(feat.toggles) do keys[#keys + 1] = t.key end
+    T.check(not table.concat(keys, ","):find("gearMenus", 1, true), "no Kanto Gear: no Kanto Gear Battle Menus row")
+    envS.gearBound = function() return true end
+    SW.featureRows()
+    keys = {}
     for _, t in ipairs(feat.toggles) do keys[#keys + 1] = t.key end
     local list = table.concat(keys, ",")
     T.eq(list, "desktop,woobpad,realShops,pokecenter,modernMenus,pokedex,menuBag,menuParty,menuSummary,menuBattle,"
@@ -3340,6 +3455,7 @@ do
     T.check(ok and not D.state().winFailed, "Features draws")
     press("a")
     T.check(opts.modernMenus == true and #feat.toggles == 16, "A: on, its switches back")
+    envS.gearBound = gb0
     go("features", 16)
     press("a")
     T.check(opts.menuTrainerCard == false, "A on the last: the Trainer Card off")
@@ -3882,6 +3998,26 @@ do
   T.check(not Tm.isOpen() and closedN == 1, "closed: the game's onClose, once")
   Tm.close()
   T.eq(closedN, 1, "(not twice)")
+  -- (the option off: the game's own shop screen, ours never opening)
+  do
+    local SM = require("src.ui.game3.shop_menu")
+    local w = rawget(SM, "__woobOs")
+    T.check(w ~= nil, "the game's shop screen is wrapped")
+    if w then
+      local orig, origN = w.orig, 0
+      w.orig = function() origN = origN + 1 end
+      local o = run.loader.modOptions.woob_os or {}
+      run.loader.modOptions.woob_os = o
+      o.realShops = false
+      SM.show({ items = { 4, POTION }, session = s, onClose = function() end })
+      T.check(origN == 1 and not Tm.isOpen(), "Real Shops off: the game's own shop, ours closed")
+      o.realShops = nil
+      SM.show({ items = { 4, POTION }, session = s, onClose = function() end })
+      T.check(origN == 1 and Tm.isOpen(), "on again: ours")
+      if Tm.isOpen() then Tm.close() end
+      w.orig = orig
+    end
+  end
   -- (out in the open, a town's own map: a market stall -- the tent, the table, the sea behind; a Mart
   -- indoors stays a Mart)
   local Map = require("src.core.game3.map")

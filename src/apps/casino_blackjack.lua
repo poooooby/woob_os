@@ -134,15 +134,7 @@ return function(ctx, env)
   end)
 
   -- sounds a moment later (the engine plays one at a time): a few kept
-  local seName, seAt = { false, false, false }, { 0, 0, 0 }
-  local function seLater(name, delay)
-    for i = 1, 3 do
-      if not seName[i] then
-        seName[i], seAt[i] = name, now() + delay
-        return
-      end
-    end
-  end
+  local seLater, seTick = K.soundQueue(3, now, se)
 
   local toastRec = { text = "", bad = true, t = 0 }
   local function refuse(why)
@@ -237,12 +229,7 @@ return function(ctx, env)
   end
 
   local function advance(t)
-    for i = 1, 3 do
-      if seName[i] and t >= seAt[i] then
-        se(seName[i])
-        seName[i] = false
-      end
-    end
+    seTick(t)
     for o = 0, 2 do
       for i = 1, cur.n[o] do
         local r = cur[o][i]

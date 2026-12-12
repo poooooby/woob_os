@@ -333,6 +333,20 @@ if GAME == "emerald" then
   FieldRse.countTrainerStars = stars
 end
 
+-- ------- the option off: her own script, ours never opens
+do
+  local o = run.loader.modOptions.woob_os or {}
+  run.loader.modOptions.woob_os = o
+  o.pokecenter = false
+  v = newVm()
+  log = {}
+  got = runVm(v)
+  T.check(got ~= "yield" and not Tm.isOpen(), "Pokémon Center off: ours stays closed")
+  T.check(table.concat(log, " "):find("callstd", 1, true) or table.concat(log, " "):find("message", 1, true),
+          "and her own script runs (" .. table.concat(log, " "):sub(1, 80) .. ")")
+  o.pokecenter = nil
+end
+
 -- ------- ours can't open (the desktop's up): her own script
 require("src.ui.game3.pc_menu").show({ session = s, startMode = "select", onClose = noop })
 T.check(D.isOpen(), "the desktop open")

@@ -55,10 +55,7 @@ return function(H, deps)
   function Ph.picture() return nil end
 
   -- "PROF.ELM" -> "Prof.Elm", "COOLTRAINER" -> "Cooltrainer" (the game's words, in a sentence's case)
-  local function titled(s)
-    s = tostring(s or "")
-    return (s:gsub("(%a)([%w'é]*)", function(a, rest) return a:upper() .. rest:lower() end))
-  end
+  local titled = deps.titled or tostring
   Ph.titled = titled
 
   -- ------- the contacts: the phone book's ten slots, the filled ones

@@ -131,23 +131,7 @@ return function(ctx, env)
   end)
 
   -- sounds a moment apart (the engine plays one at a time): a few kept, in order
-  local seName, seAt = {}, {}
-  local function seLater(name, delay)
-    for i = 1, 4 do
-      if not seName[i] then
-        seName[i], seAt[i] = name, now() + delay
-        return
-      end
-    end
-  end
-  local function seTick(t)
-    for i = 1, 4 do
-      if seName[i] and t >= seAt[i] then
-        se(seName[i])
-        seName[i] = nil
-      end
-    end
-  end
+  local seLater, seTick = K.soundQueue(4, now, se)
   local function toast(text, bad)
     st.toast.text, st.toast.bad, st.toast.t = text, bad, now()
     st.toastOn = true

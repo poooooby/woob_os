@@ -27,18 +27,14 @@ local T_CRY2, T_CONGRATS = 0.6, 1.35
 local OUT = 0.4
 -- (the particles: swirling, the burst's, the twinkles round the new one, the night's lights)
 local NS, NB, NT, NL = 150, 72, 26, 22
-local TYPE = {
-  [0] = { 168, 168, 120 }, [1] = { 192, 48, 40 }, [2] = { 168, 144, 240 }, [3] = { 160, 64, 160 },
-  [4] = { 224, 192, 104 }, [5] = { 184, 160, 56 }, [6] = { 168, 184, 32 }, [7] = { 112, 88, 152 },
-  [8] = { 184, 184, 208 }, [9] = { 104, 160, 144 }, [10] = { 240, 128, 48 }, [11] = { 104, 144, 240 },
-  [12] = { 120, 200, 80 }, [13] = { 248, 208, 48 }, [14] = { 248, 88, 136 }, [15] = { 152, 216, 216 },
-  [16] = { 112, 56, 248 }, [17] = { 112, 88, 72 }, [18] = { 238, 153, 172 },
-}
+-- (each type's colour: the kit's K.TYPE, set when the window is made)
+local TYPE
 local C = { white = { 255, 255, 255 }, black = { 0, 0, 0 }, night = { 10, 12, 28 }, nightFoot = { 4, 4, 12 },
             ice = { 214, 236, 255 }, gold = { 255, 220, 120 }, ink = { 28, 28, 30 }, accent = { 10, 132, 255 },
             soft = { 112, 112, 120 } }
 
 return function(ctx, env)
+  TYPE = env.K.TYPE
   local K, T = env.K, env.T
   local Fx = env.sceneFx
   local job = ctx.scene
@@ -62,7 +58,6 @@ return function(ctx, env)
     hop = -10, spawnAcc = 0,
   }
   W.state = st
-  local c1 = TYPE[(job.types("from"))] or TYPE[0]
   local t1, t2 = job.types("to")
   local n1, n2 = TYPE[t1] or TYPE[0], TYPE[t2 or t1] or TYPE[t1] or TYPE[0]
 
@@ -371,39 +366,45 @@ return function(ctx, env)
     K.setFade(f0)
   end
 
+  -- (in two runs: every light first, under one blend mode, then the sparks over them)
   local function swirl(cx, cy, rad, clock, front, cyc)
-    for i = 1, NS do
-      if S.on[i] then
-        local age = (clock - S.t[i]) / S.life[i]
-        if age >= 1 then
-          S.on[i] = false
-        else
-          local th = S.a[i] + S.w[i] * (clock - S.t[i])
-          local depth = sin(th)
-          if (depth >= 0) == front then
-            local rr = rad * S.r[i] * (1 - age) ^ 1.25
-            local x = cx + cos(th) * rr
-            local y = cy + depth * rr * 0.36 + S.y[i] * rad * (1 - age)
-            local a = sin(pi * age) * (0.55 + 0.45 * (depth + 1) / 2)
-            local s = S.size[i] * (0.75 + 0.35 * depth) * (0.8 + cyc * 0.5)
-            local c = S.hue[i] < 0.4 and C.white or (S.hue[i] < 0.7 and n1 or n2)
-            -- (a short tail along its way)
-            for k = 3, 1, -1 do
-              local tk = th - k * 0.11
-              local tx = cx + cos(tk) * rr * (1 + k * 0.02)
-              local ty = cy + sin(tk) * rr * 0.36 + S.y[i] * rad * (1 - age)
-              K.glow(tx, ty, s * (1 - k * 0.2), s * (1 - k * 0.2), c, a * 0.22 / k)
-            end
-            K.glow(x, y, s * 2.6, s * 2.6, c, a * 0.62)
-            if S.star[i] then
-              Fx.star(x, y, s * 1.3, C.white, a, clock * 3 + i)
-            else
-              K.col(C.white, a)
-              K.graphics().circle("fill", K.X(x), K.Y(y), max(0.6, s * 0.45 * K.sc))
+    for pass = 1, 2 do
+      if pass == 1 then K.glowBegin() end
+      for i = 1, NS do
+        if S.on[i] then
+          local age = (clock - S.t[i]) / S.life[i]
+          if age >= 1 then
+            S.on[i] = false
+          else
+            local th = S.a[i] + S.w[i] * (clock - S.t[i])
+            local depth = sin(th)
+            if (depth >= 0) == front then
+              local rr = rad * S.r[i] * (1 - age) ^ 1.25
+              local x = cx + cos(th) * rr
+              local y = cy + depth * rr * 0.36 + S.y[i] * rad * (1 - age)
+              local a = sin(pi * age) * (0.55 + 0.45 * (depth + 1) / 2)
+              local s = S.size[i] * (0.75 + 0.35 * depth) * (0.8 + cyc * 0.5)
+              if pass == 1 then
+                local c = S.hue[i] < 0.4 and C.white or (S.hue[i] < 0.7 and n1 or n2)
+                -- (a short tail along its way)
+                for k = 3, 1, -1 do
+                  local tk = th - k * 0.11
+                  local tx = cx + cos(tk) * rr * (1 + k * 0.02)
+                  local ty = cy + sin(tk) * rr * 0.36 + S.y[i] * rad * (1 - age)
+                  K.glow(tx, ty, s * (1 - k * 0.2), s * (1 - k * 0.2), c, a * 0.22 / k)
+                end
+                K.glow(x, y, s * 2.6, s * 2.6, c, a * 0.62)
+              elseif S.star[i] then
+                Fx.star(x, y, s * 1.3, C.white, a, clock * 3 + i)
+              else
+                K.col(C.white, a)
+                K.graphics().circle("fill", K.X(x), K.Y(y), max(0.6, s * 0.45 * K.sc))
+              end
             end
           end
         end
       end
+      if pass == 1 then K.glowEnd() end
     end
   end
 

@@ -47,14 +47,7 @@ return function(ctx, env)
   if resume and resume.app == ctx.app and type(resume.state) == "table" and resume.state.tab == "out" then st.tab = "out" end
   ctx.resume = nil
 
-  local function commas(n)
-    local s = tostring(floor(n))
-    repeat
-      local k
-      s, k = s:gsub("^(%d+)(%d%d%d)", "%1,%2")
-    until k == 0
-    return s
-  end
+  local commas = T and T.commas or tostring
   local levelText = K.textCache(function(n) return T.f("boxes.level", n) end)
   local hoursText = K.textCache(function(h) return T.f("errands.hours", h) end)
   local bestText = K.textCache(function(n) return T.f("errands.best", n) end)
@@ -295,13 +288,7 @@ return function(ctx, env)
   local GLOSS_TOP, GLOSS_FOOT = { 255, 255, 255, 0.38 }, { 255, 255, 255, 0 }
   local MEDAL = { great = { 240, 178, 28 }, good = { 158, 168, 188 }, ok = { 206, 132, 76 } }
   -- the types' colours (the game's ids; 18 WoobleDex's Fairy)
-  local TYPE = {
-    [0] = { 168, 168, 120 }, [1] = { 192, 48, 40 }, [2] = { 168, 144, 240 }, [3] = { 160, 64, 160 },
-    [4] = { 224, 192, 104 }, [5] = { 184, 160, 56 }, [6] = { 168, 184, 32 }, [7] = { 112, 88, 152 },
-    [8] = { 184, 184, 208 }, [9] = { 104, 160, 144 }, [10] = { 240, 128, 48 }, [11] = { 104, 144, 240 },
-    [12] = { 120, 200, 80 }, [13] = { 248, 208, 48 }, [14] = { 248, 88, 136 }, [15] = { 152, 216, 216 },
-    [16] = { 112, 56, 248 }, [17] = { 112, 88, 72 }, [18] = { 238, 153, 172 },
-  }
+  local TYPE = K.TYPE
   local NOBODY = { color = C.orange, glyph = "send" }
   -- (the backdrop's eased colour, 0..255: for K.col / K.glow / K.ring only, never K.grad or K.mix, which
   -- keep what they make by the table)
@@ -348,13 +335,7 @@ return function(ctx, env)
     return n
   end
 
-  local function money(n, x, y, size, c, right)
-    if not env.amount then return 0 end
-    local ok, w = pcall(env.amount, n, 0, 0, size, c, true)
-    w = ok and tonumber(w) or 0
-    pcall(env.amount, n, right and x - w or x, y, size, c)
-    return w
-  end
+  local money = env.drawMoney
   -- a paragraph's size for K.text so that, at the text size, its lines fit `room` tall: smaller when
   -- they must, never drawn under its 100% size (worked out when the words, the room or the size change)
   local fitMemo = {}

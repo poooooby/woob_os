@@ -279,7 +279,7 @@ return function(ctx, env)
     K.hairline(x + 5, hy + hh + 1, w - 10, nil, 0.6)
     local top, foot = hy + hh + 2.5, y + h - 3
     local area = K.R(x + 1, top, w - 2, foot - top)
-    local ax, ay, aw, ah = area[1], area[2], area[3], area[4]
+    local ay, ah = area[2], area[4]
     if not station then
       -- (static: a word, and bars flickering under it)
       local word = T("radio.static")

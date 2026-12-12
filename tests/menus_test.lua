@@ -1107,6 +1107,25 @@ do
   BM.show(s.bag, { session = s, battle = true, onBattleUse = function() end, onClose = function() end })
   BM.close()
   T.check(not Gp.isOpen() and not BM.isOpen(), "BagMenu.close() (the battle's end): closed there too")
+  -- (a Gear app open under a battle's menu: set aside whole and put back as it was, never closed and made again --
+  -- AUDIT_TODO M5)
+  do
+    local free0 = Sh.free
+    Sh.free = function() return true end
+    T.check(Sh.openFromGear("auction"), "R-Bay on the Gear")
+    local w0 = Gp.hostState().win
+    local closes, c0 = 0, w0.close
+    w0.close = function(...) closes = closes + 1 if c0 then return c0(...) end end
+    BM.show(s.bag, { session = s, battle = true, onBattleUse = function() end, onClose = function() end })
+    T.check(Gp.isBattle(), "  a battle's Bag over it, on the Gear's screen")
+    gframe(2)
+    gframe(1, "b")
+    T.check(Gp.isOpen() and not Gp.isBattle() and Gp.hostState().win == w0 and closes == 0,
+      "  the Bag closed: R-Bay back as it was, never closed (" .. closes .. ")")
+    Sh.closeGear()
+    T.check(not Gp.isOpen() and closes == 1, "  closed after, once")
+    Sh.free = free0
+  end
   -- (no screen of the Gear's own: the game's screen, as ever)
   Gp.bridge = function() return nil end
   BM.show(s.bag, { session = s, battle = true, onBattleUse = function() end, onClose = function() end })
@@ -1164,6 +1183,13 @@ do
     sframe(1, "b")
   end
   Bt._active = active0
+  -- (the option off: the battle's Bag full screen as ever, the Gear's screen left alone)
+  Mn.gear = false
+  BM.show(s.bag, { session = s, battle = true, onBattleUse = function() end, onClose = function() end })
+  T.check(Tm.isOpen() and not Gp.isBattle(), "Kanto Gear Battle Menus off: the battle's Bag full screen, not on the Gear")
+  bframe(1, "b", true)
+  bframe(10, nil, true)
+  T.check(not Tm.isOpen(), "and B closes it")
   Mn.gear = nil
   Gp.bridge = bridge0
   Bt._st = st0
@@ -1479,8 +1505,10 @@ do
   for _, r in ipairs(okR and rows or {}) do if r.id == "woob_os" then row = r end end
   T.check(okR and rows[1].id == "mods" and row ~= nil and row.label == "WOOBOS", "OPTIONS: a WOOBOS row after the rest")
   local fake = { mods = { optionSchemas = { woob_os = { { key = "a" }, { key = "b" }, { key = "c" } } } } }
-  T.check(row and tostring(row.value({})):match("^%d+ OPTIONS$") ~= nil,
-          "before the mod manager has loaded the list: counted from options.lua (" .. tostring(row and row.value({})) .. ")")
+  -- (as many as options.lua has: visible_if's own `key =` not counted -- AUDIT_TODO M12)
+  local nOpts = #dofile("mods/woob_os/options.lua")
+  T.eq(row and tostring(row.value({})), nOpts .. " OPTIONS",
+       "before the mod manager has loaded the list: counted from options.lua")
   T.eq(row and row.value(fake), "3 OPTIONS", "its value: how many options")
 end
 

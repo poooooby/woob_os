@@ -157,6 +157,8 @@ return function(mod, loadSibling, optionsRow, fontData)
   local session = Host.session
   -- the game's facts and its Pokémon's pictures (src/gb/data.lua, src/gb/art.lua)
   local Gd = makeData and makeData(Host) or nil
+  -- (the game's capitals as names, the one way every model does it: the words' T.titled)
+  if Gd and Gd.setTitler and T then Gd.setTitler(T.titled) end
   -- (WoobleSpritePack, g9-battle-sprites-gen3, while it's active: its party icons)
   local function spritePack()
     local m = mod.find("g9-battle-sprites-gen3")
@@ -231,6 +233,7 @@ return function(mod, loadSibling, optionsRow, fontData)
       end
       return Gd.typeName(t)
     end
+    Gd.eggName = function() return T and T("sum.egg") or "Egg" end
     -- a TM's move where the game has no words for it (Red / Blue / Yellow): "Fighting · Power 75 · Acc. 100% · PP 15"
     Gd.moveLine = function(_, m)
       if type(m) ~= "table" or not T then return nil end
@@ -254,13 +257,8 @@ return function(mod, loadSibling, optionsRow, fontData)
   local POCKET_TILE = { ITEM = { { 88, 140, 220 }, "bag" }, BALL = { { 226, 70, 72 }, "pokeball" },
                         KEY_ITEM = { { 232, 168, 32 }, "medal" }, TM_HM = { { 140, 120, 200 }, "cube" },
                         MAIL = { { 64, 178, 236 }, "send" } }
-  local TYPE_TILE = {
-    [0] = { 168, 168, 120 }, [1] = { 192, 48, 40 }, [2] = { 168, 144, 240 }, [3] = { 160, 64, 160 },
-    [4] = { 224, 192, 104 }, [5] = { 184, 160, 56 }, [6] = { 168, 184, 32 }, [7] = { 112, 88, 152 },
-    [8] = { 184, 184, 208 }, [10] = { 240, 128, 48 }, [11] = { 104, 144, 240 }, [12] = { 120, 200, 80 },
-    [13] = { 248, 208, 48 }, [14] = { 248, 88, 136 }, [15] = { 152, 216, 216 }, [16] = { 112, 56, 248 },
-    [17] = { 112, 88, 72 },
-  }
+  -- (a TM's tile in its move's type's colour: the kit's)
+  local TYPE_TILE = Kit and Kit.TYPE or {}
   -- (each Ball its own colour: the Slots' reels show four)
   local BALL_TILE = { POKE_BALL = { 226, 70, 72 }, GREAT_BALL = { 64, 120, 220 }, ULTRA_BALL = { 214, 168, 32 },
                       MASTER_BALL = { 150, 70, 200 }, RARE_CANDY = { 120, 140, 240 } }
@@ -321,7 +319,9 @@ return function(mod, loadSibling, optionsRow, fontData)
     local w = Desktop0 and Desktop0.isOpen() and Desktop0.state()
     if w and w.winApp and w.winApp.id == id then return true end
     local ws = Watch0 and Watch0.isOpen() and Watch0.state()
-    return ws ~= nil and ws.winApp ~= nil and ws.winApp.id == id
+    -- (`ws` is false, not nil, while the pad is put away: every notification here raised an error -- AUDIT_TODO M52)
+    if ws and ws.winApp and ws.winApp.id == id then return true end
+    return Sh ~= nil and Sh.showing ~= nil and Sh.showing(id) or false
   end
   local function notify(kind, data, quiet)
     if not Nt then return end
@@ -515,7 +515,8 @@ return function(mod, loadSibling, optionsRow, fontData)
   local function badges(s) return env.mart and env.mart.badges(s) or (Gd and math.min(8, Gd.badges(s)) or 0) end
   if Port then
     env.mart = makeMart and makeMart(Host, Gd, { save = mod.save, pay = Port.pay }) or nil
-    env.bank = makeBank and makeBank(noEngine, { save = mod.save, now = os.time, notify = notify, wallet = wallet }) or nil
+    env.bank = makeBank and makeBank(noEngine, { save = mod.save, now = os.time, notify = notify, wallet = wallet,
+      commas = T and T.commas }) or nil
     env.auction = makeAuction and makeAuction(noEngine, {
       save = mod.save, now = os.time, seed = seed, badges = badges, notify = notify, port = Port,
       soon = function() return (tonumber(Settings and Settings.get("soonMinutes", 10)) or 10) * 60 end,
@@ -555,7 +556,7 @@ return function(mod, loadSibling, optionsRow, fontData)
       env.casinoLobby = loadSibling(mod, "src/apps/casino_lobby.lua")
       env.casino = (loadSibling(mod, "src/casino.lua") or function() end)(noEngine, {
         save = mod.save, slots = env.slots, pmd = env.pmdData, load = function(path) return loadSibling(mod, path) end,
-        log = function(...) mod.log:warn(...) end,
+        log = function(...) mod.log:warn(...) end, titled = T and T.titled,
         port = Port, maxDex = Port.MAX_DEX,
       })
       env.casinoGames = { slots = slotsWindow }
@@ -575,7 +576,8 @@ return function(mod, loadSibling, optionsRow, fontData)
     env.swarm = makeSwarm and Play and makeSwarm(noEngine, {
       now = os.time, session = session, seed = seed, routes = Play.routes,
       day = function(t) return env.journal and env.journal.day(t) or math.floor(t / 86400) end,
-      badges = badges, on = function() return not Settings or Settings.get("swarms", true) ~= false end,
+      badges = badges,
+      on = function() return option("desktop", true) ~= false and (not Settings or Settings.get("swarms", true) ~= false) end,
     }) or nil
     env.journal = makeJournal and makeJournal(noEngine, {
       save = mod.save, now = os.time, session = session, badges = badges, port = Port,
@@ -598,6 +600,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     end
     if makeErrands and env.bx then
       env.errands = makeErrands(noEngine, { save = mod.save, now = os.time, bx = env.bx, T = T, notify = notify, port = Port,
+        gen = gen,
                                        seed = seed, badges = badges })
     end
     if makeNews then
@@ -793,7 +796,7 @@ return function(mod, loadSibling, optionsRow, fontData)
 
   -- (Gold / Silver / Crystal: the Pokégear's phone book; a tap stands in for A in a call's boxes)
   if gen == 2 and makePhone then
-    env.phone = makePhone(Host, { save = mod.save, now = os.time, place = Play and Play.place or nil,
+    env.phone = makePhone(Host, { save = mod.save, now = os.time, place = Play and Play.place or nil, titled = T and T.titled,
                                   tap = function(btn)
                                     local g = Host.game()
                                     if g and mod.input and mod.input.tap then mod.input:tap(g, btn) end
@@ -904,6 +907,18 @@ return function(mod, loadSibling, optionsRow, fontData)
   env.appIcon = function(app, x, y, size, a) Desktop.appIcon(app, x, y, size, nil, a) end
   env.glyph = Desktop.glyph
   env.amount = function(n, x, y, size, c, measure) return Desktop.amount(n, x, y, size, c, measure) end
+  -- (an amount drawn at x, y -- x its right edge for align "right" / true, its middle for "center" -- or only
+  -- measured with `measureOnly`; -> its width. The one way every window draws money)
+  env.drawMoney = function(n, x, y, size, c, align, measureOnly)
+    if not env.amount then return 0 end
+    local ok, w = pcall(env.amount, n, 0, 0, size, c, true)
+    w = ok and tonumber(w) or 0
+    if not measureOnly then
+      local dx = (align == true or align == "right") and x - w or (align == "center" and x - w / 2 or x)
+      pcall(env.amount, n, dx, y, size, c)
+    end
+    return w
+  end
   -- (one of the desktop's pictures, white, centred on cx, cy in units; tile: the colour its holes show)
   env.icon = function(name, cx, cy, s, a, tile)
     if Icons then pcall(Icons.draw, Kit.graphics(), name, Kit.X(cx), Kit.Y(cy), s * Kit.sc, a, tile) end
@@ -1032,7 +1047,7 @@ return function(mod, loadSibling, optionsRow, fontData)
                     color = { 236, 80, 110 }, order = 99, pad = false, available = function() return false end,
                     window = function(ctx, e) return pokecenterWindow(ctx, e, pokecenterView) end })
     env.pokecenter = makePokecenter(Host, Gd, {
-      Sh = Sh, hooks = mod.hooks, on = function() return option("pokecenter", true) ~= false end,
+      Sh = Sh, hooks = mod.hooks, on = function() return option("pokecenter", true) ~= false end, titled = T and T.titled,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end,
     })
     -- (Gold / Silver / Crystal: the nurse's script, caught as it starts; Red / Blue / Yellow: at game.ready)

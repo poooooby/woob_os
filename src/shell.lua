@@ -77,7 +77,6 @@ return function(mod, deps)
   local Sh = { LAYER_ID = "woob_os", WATCH_ID = "woob_pad", MAP_ID = "woob_map", SCENE_ID = "woob_scene" }
   Sh.PAD_ID = Sh.WATCH_ID
   local H = deps.host
-  Sh.hostGb = H
 
   local engineMods = {}
   local function engine(name)
@@ -168,7 +167,6 @@ return function(mod, deps)
 
   -- (the pad's: the field stays drawn under it, the pad dims it itself)
   local WatchLayer = { isMenu = true }
-  Sh.watchLayer = WatchLayer
   function WatchLayer.handleInput(input) if Wt then Wt.input(input) end end
   function WatchLayer.update() end
   function WatchLayer.draw() end
@@ -285,7 +283,6 @@ return function(mod, deps)
     PadInput.src = input
     return PadInput
   end
-  Sh.sceneInput = sceneInput
   function SceneLayer.handleInput(input)
     sceneFedAt = frameN
     feed(sceneInput(input), Ts)
@@ -607,7 +604,6 @@ return function(mod, deps)
     end
     return true
   end
-  Sh.openPad = Sh.openWatch
 
   -- the 3D map in place of the game's region map (opts: show()'s own: session, mode, onPick, onClose);
   -- family "frlg" | "rse" (which module asked); false: let the game's map open
@@ -954,10 +950,22 @@ return function(mod, deps)
   function openOnGear(appId, s, onClose, o)
     if not (Gp and Gp.openBattle and Gp.battleReady()) then return false end
     if Tm and Tm.isOpen() or D.isOpen() or (Wt and Wt.isOpen()) then return false end
-    local parked = nil
+    local parked, kept = nil, nil
     if Gp.isOpen() then
       if Gp.isBattle() or not gearApp then return false end
       parked = gearApp
+    end
+    -- (the parked app back as it was -- a Hold'em hand, R-Bay's page -- else made again; closed meanwhile (a reset):
+    -- its window told, so what it holds settles)
+    local function unpark()
+      if not parked then return end
+      local was = kept
+      kept = nil
+      if gearApp == parked then
+        if not (was and Gp.unpark(was)) then Gp.reopen(parked.ctx, parked.so) end
+      elseif was and was.win and was.win.close then
+        pcall(was.win.close)
+      end
     end
     local app = A.byId(appId)
     if not (app and app.window) then return false end
@@ -970,7 +978,7 @@ return function(mod, deps)
       closed = true
       Gp.closeBattle()
       help(false)
-      if parked and gearApp == parked then Gp.reopen(parked.ctx, parked.so) end
+      unpark()
       if onClose then onClose() end
     end
     ctx.finish, ctx.done, ctx.logoff = close, close, close
@@ -978,9 +986,9 @@ return function(mod, deps)
     function ctx.original() end
     function ctx.sheet() end
     local so = { maker = app.window, app = appId, chrome = false, cancel = close, noHints = true }
-    if parked then Gp.close() end
+    if parked then kept = Gp.park() end
     if not Gp.openBattle(ctx, so) then
-      if parked then Gp.reopen(parked.ctx, parked.so) end
+      unpark()
       return false
     end
     -- (FireRed / LeafGreen's Help off while it's up: L / R are the summary's tabs, not the Help's)
@@ -1031,6 +1039,8 @@ return function(mod, deps)
     function ctx.sheet() end
     so = { maker = app.window, app = appId, chrome = true, backKey = "gear.back", cancel = close, noHints = true,
            locked = function() return over or not Sh.free(curGame) end }
+    -- (the app asks too: what goes on by itself -- Slots' Auto and free spins -- waits while it's locked)
+    ctx.locked = so.locked
     if not Gp.open(ctx, so) then return false end
     closeGear, gearApp = close, { ctx = ctx, so = so }
     return true
@@ -1058,7 +1068,6 @@ return function(mod, deps)
     w.impl = function(opts, original) return Sh.openTownMap(opts, original, family) end
     return true
   end
-  Sh.wrapMap = wrapMap
 
   -- the START menu's Pokédex: ours full screen (the game's own still a START away), when it's on;
   -- WoobleDex's Register Owned run first, as before its own
@@ -1096,7 +1105,6 @@ return function(mod, deps)
     w.impl = function(dex, opts, original) return Sh.openDex(dex, opts, original) end
     return true
   end
-  Sh.wrapDex = wrapDex
 
   -- the field's Match Calls (Emerald): the call window's message caught when it's chosen, handed to
   -- deps.onCall(session, trainerId, msg) when the call ends; once per process
@@ -1381,8 +1389,9 @@ return function(mod, deps)
       G.pop()
       if not okF and log then log:warn("the GPS's arrow failed: %s", tostring(errF)) end
     end
-    -- (the WoobPad option off: no banner over the field; the PC's desktop still shows them)
-    if not h and deps.padOn and not deps.padOn() then return end
+    -- (the WoobPad option off, or the Desktop's: no banner over the field -- its tap would open WoobPad; the PC's
+    -- desktop still shows them)
+    if not h and ((deps.padOn and not deps.padOn()) or (Sh.enabled and not Sh.enabled())) then return end
     if not (G and type(viewport) == "table" and (h or Nt)) then return end
     local d0 = Gs.depth(G)
     G.push("all")
@@ -1408,6 +1417,12 @@ return function(mod, deps)
   -- pad on that notification's app, a swipe up puts it away (still in the drawer's list); nil: not ours
   function Sh.pointer(ev)
     if Gp and Gp.pointer(ev) then return true end
+    -- (a banner held when something of ours opened over the field: let go, back where it was)
+    if fieldSw.press and (sceneTop() or host()) then
+      fieldSw.press = nil
+      Nt.pullTo(0)
+      Nt.letGo()
+    end
     if sceneTop() then return Ts.pointer(ev) end
     local h = host()
     -- (a game screen over ours: its taps aren't for the one waiting under it)
@@ -1415,7 +1430,7 @@ return function(mod, deps)
     if h then return h.pointer(ev) end
     -- (a finger on the banner: up, it follows and may go; let go where it was, WoobPad opens on its app. Not
     -- with the WoobPad option off: no banner then, the tap the game's)
-    if Nt and type(ev) == "table" and not (deps.padOn and not deps.padOn()) then
+    if Nt and type(ev) == "table" and not (deps.padOn and not deps.padOn()) and not (Sh.enabled and not Sh.enabled()) then
       local x, y = tonumber(ev.x) or 0, tonumber(ev.y) or 0
       local fp = fieldSw.press
       if ev.phase == "pressed" and not fp and Nt.onField(x, y) and Nt.grab() then
@@ -1473,7 +1488,9 @@ return function(mod, deps)
     if not normal then return list end
     local label = deps.watchLabel and deps.watchLabel() or "WATCH"
     local row = { id = "woob_watch", label = label, onSelect = function(_, s) Sh.openWatch(s) end }
-    -- (Ruby / Sapphire / Emerald: in the PokéNav's place, which WoobPad has as an app)
+    -- (Ruby / Sapphire / Emerald: in the PokéNav's place, whose Phone, Condition and Ribbons WoobPad has as apps --
+    -- unless Settings' Phone and Condition apps is off: the game's own PokéNav then, its row kept)
+    if nav and deps.pokenavOn and not deps.pokenavOn() then nav = nil end
     if nav then list[nav] = row else table.insert(list, at, row) end
     return list
   end

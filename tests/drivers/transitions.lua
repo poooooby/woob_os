@@ -12,7 +12,11 @@
 --   POKEPORT_DRIVER=mods/woob_os/tests/drivers/transitions.lua "/c/Program Files/LOVE/lovec.exe" .
 --
 -- FireRed, LeafGreen, Ruby, Sapphire and Emerald (the Game Boy games' screens are opened another way).
--- TRANSITIONS_AUTO=1: each in turn by itself, closed again, then it quits (a check that every key still works).
+-- TRANSITIONS_AUTO=1: each in turn by itself, closed again, then it quits, with SHOT_DIR/driver.log saying ok / FAIL:
+-- each screen whole within its way in (+ a margin), gone within its way out of when it started leaving, and each of
+-- our hosts' draws (wrapped here: the shell's push / pop would hide it at the frame's end) and every frame ending
+-- with no canvas, scissor or shader left set (the field first, alone: the game's own frames); the dream's, the drawer's frosted glass's and the Pokemon Center's
+-- lighting shaders made (run once more with LOVE_GRAPHICS_USE_OPENGLES=1: Android's). AUDIT_TODO M54.
 -- TRANSITIONS_SLOW=<times>: every one of them that many times slower (4: an evolution's way in takes 2 s).
 
 local NOOP = function() end
@@ -150,25 +154,216 @@ local function body(game, log, auto)
 
   if auto then
     shown = false
+    local G = love.graphics
     local fails = 0
-    for _, key in ipairs(KEYS) do
-      waitFor(function() return not busy() end, 900)
-      local opened = run(key) == true
-      settle(0.25)
-      local up = Tm.isOpen() or Ts.isOpen() or D.isOpen() or Wt.isOpen()
-      settle(1.6 * slow)
-      for _ = 1, 30 do
-        if not busy() then break end
-        if key == "f8" and D.isOpen() and not D.booting() then D.state().ctx.done() else U.tap(game, "b") end
-        settle(0.35)
-      end
-      local closed = waitFor(function() return not busy() end, 600)
-      if not (opened and up and closed) then fails = fails + 1 end
-      log(((opened and up and closed) and "ok   " or "FAIL ") .. NAMES[key] .. (opened and "" or " (didn't open)")
-          .. (up and "" or " (nothing of ours came up)") .. (closed and "" or " (never closed)"))
+    local function check(ok, what)
+      if not ok then fails = fails + 1 end
+      log((ok and "ok   " or "FAIL ") .. what)
     end
+    -- (what's still set as each of our hosts' draws returns -- the shell pops its own push after, which would hide it
+    -- at the frame's end, but everything drawn between is under it -- and at the frame's end; counted per stretch,
+    -- the first kind named)
+    local frames, dirty, dirtyWhat = 0, 0, nil
+    local function left(c0)
+      return (G.getCanvas() ~= c0 and "a canvas") or (G.getScissor() and "a scissor") or (G.getShader() and "a shader")
+    end
+    local function mark(what, where)
+      dirty = dirty + 1
+      dirtyWhat = dirtyWhat or (what .. " (" .. where .. ")")
+    end
+    local drawAuto = love.draw
+    love.draw = function(...)
+      drawAuto(...)
+      frames = frames + 1
+      local what = left(nil)
+      if what then mark(what, "the frame's end") end
+    end
+    local hostDraws = {}
+    for _, h in ipairs({ { Tm, "the full-screen host" }, { Ts, "the scene host" }, { D, "the PC" }, { Wt, "WoobPad" } }) do
+      local host, where, was = h[1], h[2], h[1].draw
+      hostDraws[#hostDraws + 1] = { host, was }
+      host.draw = function(g, vp)
+        local c0 = G.getCanvas()
+        local a, b = was(g, vp)
+        local what = left(c0)
+        if what then mark(what, where) end
+        return a, b
+      end
+    end
+    local function stretch() dirty, dirtyWhat = 0, nil end
+    local function clean(name)
+      check(dirty == 0, ("%s: every draw of ours and every frame ends with nothing set (%d left %s)"):format(name, dirty,
+        tostring(dirtyWhat or "nothing")))
+      stretch()
+    end
+    local function ours() return Tm.isOpen() or Ts.isOpen() or D.isOpen() or Wt.isOpen() end
+    -- (its way in and out, as each host times it; and when it's whole)
+    local function lengths(key)
+      if key == "f1" then return Ts.DREAM.IN, Ts.DREAM.OUT end
+      if key == "f2" then return Ts.GROW.IN, Ts.GROW.OUT end
+      if key == "f7" then return Wt.SLIDE.IN, Wt.SLIDE.OUT end
+      if key == "f8" then return D.FADE.IN + D.FADE.OUT, D.FADE.LEAVE + D.FADE.LIFT end
+      return Tm.GROW.IN, Tm.GROW.OUT
+    end
+    local pcFaded = false
+    local function whole(key)
+      if key == "f1" or key == "f2" then return Ts.isOpen() and not Ts.growing() end
+      if key == "f7" then return Wt.isOpen() and not Wt.state().riseAt end
+      if key == "f8" then
+        -- (the black lifted: the desktop clears both marks on the frame it's done, so seen once, then gone)
+        local r = D.state()
+        if not r then return false end
+        if r.fadeAt then pcFaded = true end
+        if r.fadeOutAt and love.timer.getTime() - r.fadeOutAt >= D.FADE.OUT then return true end
+        return pcFaded and r.fadeAt == nil and r.fadeOutAt == nil
+      end
+      return Tm.isOpen() and not Tm.growing() and not Tm.veiling()
+    end
+    local function leaving(key)
+      if key == "f1" or key == "f2" then return Ts.isOpen() and Ts.leaving() end
+      if key == "f7" then return Wt.isOpen() and Wt.state().leaveAt ~= nil end
+      if key == "f8" then return D.isOpen() and D.state().outAt ~= nil end
+      return Tm.isOpen() and Tm.leaving()
+    end
+    local MARGIN = 0.25
+    do
+      local okR, rName, rVersion = pcall(G.getRendererInfo)
+      log("renderer: " .. (okR and (tostring(rName) .. " " .. tostring(rVersion)) or "?"))
+    end
+
+    -- (the field alone first: the game's own frames)
+    waitFor(function() return not busy() end, 900)
+    stretch()
+    settle(0.5)
+    clean("the field before anything")
+
+    for _, key in ipairs(KEYS) do
+      local name = NAMES[key]
+      waitFor(function() return not busy() end, 900)
+      stretch()
+      local inT, outT = lengths(key)
+      local t0, f0 = love.timer.getTime(), frames
+      pcFaded = false
+      local opened = run(key) == true
+      local wholeAt, wholeF
+      waitFor(function()
+        if whole(key) then wholeAt, wholeF = love.timer.getTime(), frames return true end
+      end, math.floor((inT * slow + 2) * 60))
+      local why = ""
+      if not wholeAt then
+        local r = key == "f8" and D.state()
+        why = r and (" [fadeAt %s, fadeOutAt %s, warm %s, fade %s, now %.2f]"):format(tostring(r.fadeAt),
+          tostring(r.fadeOutAt), tostring(r.ctx and r.ctx.warm), tostring(r.ctx and r.ctx.fade), love.timer.getTime())
+          or (" [ours open: %s]"):format(tostring(ours()))
+      end
+      check(opened and wholeAt ~= nil and wholeAt - t0 <= inT * slow + MARGIN,
+        ("%s: whole in %s s, %s frames (its way in %.2f s)%s"):format(name,
+          wholeAt and ("%.2f"):format(wholeAt - t0) or "never", wholeF and (wholeF - f0) or "-", inT * slow, why))
+      settle(key == "f8" and 1.6 * slow or 0.6)
+      -- (B until it starts leaving -- an evolution stopped, a boot over, a sheet put away take a few -- then the
+      -- way out timed from that start)
+      local leftAt, goneAt, leftF, goneF
+      local function watch()
+        local t = love.timer.getTime()
+        if not leftAt and leaving(key) then leftAt, leftF = t, frames end
+        if not goneAt and not ours() then
+          goneAt, goneF = t, frames
+          leftAt, leftF = leftAt or t, leftF or frames
+        end
+        return goneAt ~= nil
+      end
+      for _ = 1, 30 do
+        if watch() or leftAt then break end
+        -- (the PC: B asks to log off, yes and A as the player does -- its fade out is the way being timed)
+        local r = key == "f8" and D.state()
+        if r and r.sheet == "logoff" then
+          r.sheetYes = true
+          U.tap(game, "a")
+        else
+          U.tap(game, "b")
+        end
+        waitFor(watch, 21)
+      end
+      waitFor(watch, math.floor((outT * slow + 2) * 60))
+      check(goneAt ~= nil and goneAt - leftAt <= outT * slow + MARGIN,
+        ("%s: gone in %s s, %s frames of starting to leave (its way out %.2f s)"):format(name,
+          goneAt and ("%.2f"):format(goneAt - leftAt) or "never", goneF and (goneF - leftF) or "-", outT * slow))
+      settle(0.3)
+      clean(name)
+      if key == "f1" or key == "f2" then
+        local made = Ts.dreamMade and Ts.dreamMade()
+        if key == "f1" then check(made == true, "the dream's shader made (" .. tostring(made) .. ")") end
+      end
+    end
+
+    -- (the notifications drawer on WoobPad: its frosted glass)
+    waitFor(function() return not busy() end, 900)
+    stretch()
+    if run("f7") == true then
+      waitFor(function() return whole("f7") end, 300)
+      Wt.sheet("notes")
+      settle(0.8)
+      local made = Wt.frostMade()
+      check(made == true, "the drawer's frosted glass made (" .. tostring(made) .. ")")
+      Wt.sheet(nil)
+      settle(0.6)
+      for _ = 1, 10 do
+        if not Wt.isOpen() then break end
+        U.tap(game, "b")
+        settle(0.4)
+      end
+      waitFor(function() return not Wt.isOpen() end, 300)
+      clean("the drawer")
+    end
+
+    -- (the Pokemon Center: its lighting pass, the nurse's own script started as talking to her does)
+    local okW, errW = pcall(function()
+      local Warp, Map, Profile = require("src.core.game3.warp"), require("src.core.game3.map"),
+        require("src.core.game3.profile")
+      local Objects, Space, Constants = require("src.core.game3.objects"), require("src.core.game3.scripting.space"),
+        require("src.core.game3.constants")
+      local mapId = Profile.forSession(s).map.enginePrefix .. (rse and "OLDALE_TOWN_POKEMON_CENTER_1F"
+        or "VIRIDIAN_CITY_POKEMON_CENTER_1F")
+      waitFor(function() return not busy() end, 900)
+      Warp.request(nil, game, mapId, 7, 6, "up", {})
+      if not waitFor(function() return Map.current == mapId and not Warp.isBusy() end, 600) then
+        return check(false, "the Pokemon Center: got there")
+      end
+      U.wait(30)
+      local gfx = Constants.of(gid):id("event_objects", "OBJ_EVENT_GFX_NURSE")
+      local nurse
+      for _, lid in ipairs(Objects.listActive()) do
+        local eo = Objects.find(lid)
+        if eo and eo.def and tonumber(eo.def.graphicsId) == gfx then nurse = eo end
+      end
+      if not nurse then return check(false, "the Pokemon Center: the nurse found") end
+      stretch()
+      Space.startScript(nurse.def.scriptKey, nurse.localId or nurse.def.localId, 2)
+      local up = waitFor(function() return Tm.isOpen() and Tm.state().ctx.app == "pokecenter" end, 180)
+      settle(1.2)
+      local Lt = X._test.env and X._test.env.lighting
+      local made = Lt and Lt.made and Lt.made()
+      check(up and made == true, "the Pokemon Center's lighting made (" .. tostring(made) .. ")")
+      local st = up and Tm.state().win.state or {}
+      waitFor(function() return st.menu end, 400)
+      U.tap(game, "down")
+      settle(0.3)
+      U.tap(game, "a")
+      for _ = 1, 20 do
+        if not Tm.isOpen() then break end
+        settle(0.5)
+        U.tap(game, "a")
+      end
+      check(waitFor(function() return not Tm.isOpen() end, 300) and waitFor(function() return Sh.free(game) end, 300),
+        "the Pokemon Center: closed, the field free")
+      settle(0.3)
+      clean("the Pokemon Center")
+    end)
+    if not okW then check(false, "the Pokemon Center: " .. tostring(errW)) end
+
     log(fails .. " failures")
     love.keypressed, love.draw = keyWas, drawWas
+    for _, h in ipairs(hostDraws) do h[1].draw = h[2] end
     return
   end
 

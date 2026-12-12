@@ -43,13 +43,8 @@ local C = {
 }
 local SHADE_TOP, SHADE_FOOT = { 255, 255, 255, 0.28 }, { 0, 0, 0, 0.16 }
 -- the types' colours (the game's ids; 18 WoobleDex's Fairy)
-local TYPE = {
-  [0] = { 168, 168, 120 }, [1] = { 192, 48, 40 }, [2] = { 168, 144, 240 }, [3] = { 160, 64, 160 },
-  [4] = { 224, 192, 104 }, [5] = { 184, 160, 56 }, [6] = { 168, 184, 32 }, [7] = { 112, 88, 152 },
-  [8] = { 184, 184, 208 }, [9] = { 104, 160, 144 }, [10] = { 240, 128, 48 }, [11] = { 104, 144, 240 },
-  [12] = { 120, 200, 80 }, [13] = { 248, 208, 48 }, [14] = { 248, 88, 136 }, [15] = { 152, 216, 216 },
-  [16] = { 112, 56, 248 }, [17] = { 112, 88, 72 }, [18] = { 238, 153, 172 },
-}
+-- (each type's colour: the kit's K.TYPE, set when the window is made)
+local TYPE
 local TIER_C = {
   common = { 128, 128, 140 }, uncommon = { 52, 178, 92 }, rare = { 44, 124, 232 }, prized = { 152, 84, 224 },
   legendary = { 232, 170, 28 }, mythical = { 232, 82, 164 },
@@ -78,6 +73,7 @@ local HINTS = {
 local NO_T = setmetatable({ list = function(l) return l end, f = string.format }, { __call = function(_, k) return k end })
 
 return function(ctx, env)
+  TYPE = env.K.TYPE
   local K, Gx, Bx, T = env.K, env.gts, env.bx, env.T or NO_T
   local W = { title = "GTS", pad = true }
   local function session() return ctx.session or (env.session and env.session()) end
@@ -633,7 +629,20 @@ return function(ctx, env)
     return T.list(HINTS.deposit)
   end
 
-  function W.close() if env.dexSprite then pcall(env.dexSprite.stop) end end
+  function W.close()
+    if env.dexSprite then pcall(env.dexSprite.stop) end
+    -- (closed during the search or the reveal -- the close button, a banner, "< Gear": the trade is done, so a
+    -- trade evolution still happens, without its scene)
+    local rv, sh = st.reveal, st.search
+    st.reveal, st.search = nil, nil
+    local mon = (rv and rv.mon) or (sh and sh.recv)
+    if mon then
+      local s = session()
+      local target = rv and rv.evolve
+      if not rv then target = Gx.evolveTarget(s, mon) end
+      if target then Gx.evolveNow(s, mon, target) end
+    end
+  end
 
   -- ------- drawing (no tables made here)
 

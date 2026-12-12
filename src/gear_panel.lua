@@ -78,6 +78,16 @@ return function(deps)
     end
     return true
   end
+  -- (the app set aside whole under a battle's menu, and put back: its window as it was)
+  function Gp.park()
+    local was = host.park and host.park() or nil
+    reset()
+    return was
+  end
+  function Gp.unpark(was)
+    reset()
+    return host.unpark ~= nil and host.unpark(was) == true
+  end
   function Gp.close()
     battle = false
     host.close()

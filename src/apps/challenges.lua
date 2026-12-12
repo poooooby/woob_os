@@ -39,14 +39,7 @@ return function(ctx, env)
   W.state = st
   ctx.resume = nil
 
-  local function commas(n)
-    local s = tostring(floor(n))
-    repeat
-      local k
-      s, k = s:gsub("^(%d+)(%d%d%d)", "%1,%2")
-    until k == 0
-    return s
-  end
+  local commas = T and T.commas or tostring
   local countText = K.textCache(function(key) return floor(key / 100000) .. " / " .. key % 100000 end)
   local endsText = K.textCache(function(mins)
     if mins >= 1440 then return T.f("challenges.endsDays", floor(mins / 1440), floor(mins % 1440 / 60)) end
@@ -167,13 +160,7 @@ return function(ctx, env)
   for i = 1, 8 do rowX[i], rowY[i], rowW[i], rowH[i] = 0, 0, 0, 0 end
 
   -- (measure: its width only)
-  local function money(n, x, y, size, c, right, measure)
-    if not env.amount then return 0 end
-    local ok, w = pcall(env.amount, n, 0, 0, size, c, true)
-    w = ok and tonumber(w) or 0
-    if not measure then pcall(env.amount, n, right and x - w or x, y, size, c) end
-    return w
-  end
+  local money = env.drawMoney
   local function check(cx, cy, r, c, a)
     if r <= 0.05 then return end
     local G = K.graphics()

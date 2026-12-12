@@ -101,7 +101,7 @@ return function(engine, deps)
       if b and num(b.color) ~= 0 then
         local okN, name = pcall(Pb.name, b)
         local nm = okN and tostring(name) or "?"
-        nm = nm:gsub("(%a)([%w'é]*)", function(a, rest) return a:upper() .. rest:lower() end)
+        nm = deps.titled and deps.titled(nm) or nm
         out[#out + 1] = { slot = i - 1, block = b, name = nm,
                           flavors = { num(b.spicy), num(b.dry), num(b.sweet), num(b.bitter), num(b.sour) },
                           feel = num(b.feel), color = num(b.color) }

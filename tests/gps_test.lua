@@ -296,7 +296,12 @@ end
 
 -- ------- the map's objectives (src/map3d/objectives.lua), from the same maps and scripts
 do
-  local Words = setmetatable({ f = function(k, ...) return k .. ":" .. table.concat({ ... }, ",") end },
+  -- (the names titled as the mod's words do it: src/i18n.lua's T.titled)
+  local realWords = dofile(MOD .. "i18n.lua")({
+    read = function(p) if p == "lang/en.lua" then return 'return { name = "English", strings = {} }' end end,
+    list = function() return { "en.lua" } end })
+  local Words = setmetatable({ f = function(k, ...) return k .. ":" .. table.concat({ ... }, ",") end,
+                               titled = realWords.titled },
                              { __call = function(_, k) return k end })
   local flags, items, beats = {}, {}, {}
   -- (the shops' stocks, as the game loads them)

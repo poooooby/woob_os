@@ -181,7 +181,7 @@ return function(ctx, env)
   end
   local function stepBy(d)
     local sp = st.step
-    local q = max(1, min(sp.max, sp.qty + d))
+    local q = K.stepQty(sp.qty, d, sp.max)
     if q ~= sp.qty then
       sp.qty = q
       se("SE_SELECT")

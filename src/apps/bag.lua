@@ -331,8 +331,7 @@ return function(env, T, A, Pc)
 
   local function qtyStep(B, d)
     local q = B.qty
-    local n = q.n + d
-    if d == 1 or d == -1 then n = (n - 1) % q.max + 1 else n = max(1, min(q.max, n)) end
+    local n = env.K.stepQty(q.n, d, q.max, true)
     if n ~= q.n then
       q.n = n
       se("SE_SELECT")

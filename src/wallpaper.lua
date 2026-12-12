@@ -238,6 +238,8 @@ return function(deps)
     if not ok or not canvas then ok, canvas = pcall(G.newCanvas, w, h) end
     if not ok or not canvas then return nil end
     local top, foot = Wall.tint(deps.gameId and deps.gameId() or "")
+    -- (the target it was drawing to, set again before the pop: the pop puts the scissor back for whatever is bound)
+    local outer = G.getCanvas and G.getCanvas() or nil
     local painted, err = pcall(function()
       G.push("all")
       G.setCanvas({ canvas, stencil = true })
@@ -249,11 +251,11 @@ return function(deps)
       G.setStencilTest("greater", 0)
       if img then paintImage(img, w, h, fit) else PAINT[id](w, h, top, foot) end
       G.setStencilTest()
-      G.setCanvas()
+      G.setCanvas(outer)
       G.pop()
     end)
     if not painted then
-      pcall(G.setCanvas)
+      pcall(G.setCanvas, outer)
       pcall(G.pop)
       if deps.log then deps.log("the %s wallpaper couldn't be painted: %s", id, tostring(err)) end
       return nil

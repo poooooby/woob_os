@@ -115,7 +115,7 @@ return function(ctx, env)
     se("SE_SELECT")
   end
   local function toast(key, bad)
-    st.toast = { text = T(key), bad = bad ~= false, t = now() }
+    st.toast = { text = T(key), bad = bad == true, t = now() }
   end
 
   -- a call under way: cl.idx the bubble showing, cl.at when it began ("..." first), cl.full once A
@@ -159,12 +159,12 @@ return function(ctx, env)
     if not c then return end
     if not c.canCall then
       se("SE_FAILURE")
-      return toast("phone.noCalls")
+      return toast("phone.noCalls", true)
     end
     local text, ok, live = Ph.call(session(), c)
     if not ok then
       se("SE_FAILURE")
-      return toast("phone.failed")
+      return toast("phone.failed", true)
     end
     -- (Gold / Silver / Crystal: the game rang already; a live call is the game's own script, its words
     -- followed as they come)
@@ -178,7 +178,7 @@ return function(ctx, env)
     if not c then return end
     local on = Ph.toggleFav(session(), c.key)
     se("SE_SELECT")
-    toast(on and "phone.favOn" or "phone.favOff", false)
+    toast(on and "phone.favOn" or "phone.favOff")
     if st.tab == 1 then refresh() end
   end
   local function endCall()

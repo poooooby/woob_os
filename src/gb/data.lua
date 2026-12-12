@@ -30,14 +30,17 @@ return function(H)
     return def and tonumber(def.dex) or 0
   end
 
-  -- "MR.MIME" -> "Mr.Mime", "NIDORAN_M" handled by the game's own name
-  local titled = {}
+  -- "MR.MIME" -> "Mr.Mime", "NIDORAN_M" handled by the game's own name: the words' T.titled (Gd.setTitler, from
+  -- src/gb/main.lua), kept per text
+  local titled, titler = {}, tostring
+  function Gd.setTitler(fn)
+    titler, titled = fn or tostring, {}
+  end
   function Gd.title(text)
     text = tostring(text or "")
     local got = titled[text]
     if got then return got end
-    got = text:lower():gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end)
-    got = got:gsub("é", "é")
+    got = titler(text)
     titled[text] = got
     return got
   end
@@ -48,7 +51,7 @@ return function(H)
   end
   function Gd.monName(mon)
     if type(mon) ~= "table" then return "?" end
-    if Gd.isEgg(mon) then return "Egg" end
+    if Gd.isEgg(mon) then return Gd.eggName and Gd.eggName() or "Egg" end
     local nick = mon.nickname
     if type(nick) == "string" and nick ~= "" then
       local def = Gd.def(mon.species)
@@ -146,6 +149,8 @@ return function(H)
   end
   -- a move's line where the game has none (Gen 1): set by main.lua with the words ("Normal · Power 40 ...")
   Gd.moveLine = nil
+  -- (an Egg's name in the player's language: set by src/gb/main.lua)
+  Gd.eggName = nil
   local function clean(d)
     d = tostring(d or ""):gsub("%-%s*<NEXT>%s*", ""):gsub("%-\n", ""):gsub("<NEXT>", " "):gsub("[\n\f]", " "):gsub("%s+", " ")
     return (d:gsub("^%s+", ""):gsub("%s+$", ""))

@@ -218,6 +218,11 @@ return function(deps)
     return true
   end
 
+  -- (the transitions driver: were its shaders made -- nil before it was first asked for)
+  function Lt.made()
+    if not tried then return nil end
+    return bright ~= nil and grade ~= nil and blur ~= nil
+  end
   function Lt.release()
     if full and full.release then pcall(full.release, full) end
     if small and small.release then pcall(small.release, small) end

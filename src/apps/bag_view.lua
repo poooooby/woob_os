@@ -21,17 +21,13 @@ local POCKET_C = {
   POKE_BALLS = { { 240, 90, 90 }, { 255, 160, 140 } }, TM_CASE = { { 90, 150, 240 }, { 120, 210, 230 } },
   BERRY_POUCH = { { 110, 200, 110 }, { 200, 230, 120 } }, PYRAMID = { { 230, 190, 110 }, { 240, 220, 160 } },
 }
-local TYPE = {
-  [0] = { 168, 168, 120 }, [1] = { 192, 48, 40 }, [2] = { 168, 144, 240 }, [3] = { 160, 64, 160 },
-  [4] = { 224, 192, 104 }, [5] = { 184, 160, 56 }, [6] = { 168, 184, 32 }, [7] = { 112, 88, 152 },
-  [8] = { 184, 184, 208 }, [9] = { 104, 160, 144 }, [10] = { 240, 128, 48 }, [11] = { 104, 144, 240 },
-  [12] = { 120, 200, 80 }, [13] = { 248, 208, 48 }, [14] = { 248, 88, 136 }, [15] = { 152, 216, 216 },
-  [16] = { 112, 56, 248 }, [17] = { 112, 88, 72 }, [18] = { 238, 153, 172 },
-}
+-- (each type's colour: the kit's K.TYPE, set when the window is made)
+local TYPE
 local POCKET_KEY = { ITEMS = "pocket.ITEMS", KEY_ITEMS = "pocket.KEY_ITEMS", POKE_BALLS = "pocket.POKE_BALLS",
                      TM_CASE = "pocket.TM_CASE", BERRY_POUCH = "pocket.BERRY_POUCH", PYRAMID = "bag.pyramid" }
 
 return function(K, env, T, A, partyView)
+  TYPE = K.TYPE
   local V = {}
   local G = nil
   local outCubic, outBack, approach = K.outCubic, K.outBack, K.approach
@@ -423,12 +419,9 @@ return function(K, env, T, A, partyView)
   -- selling: a card of its own -- the item, the shop's words, the price each, how many, the total, the money
   -- before and after, Cancel / Sell
   local SELL_BAND = { 52, 199, 89 }
+  -- (an amount in the room x .. x + w, placed by align)
   local function money(n, x, y, size, c, align, w)
-    if not env.amount then return end
-    local aw = env.amount(n, 0, 0, size, c, true)
-    local ax = align == "right" and (x + w - aw) or (align == "center" and (x + (w - aw) / 2) or x)
-    env.amount(n, ax, y, size, c)
-    return aw
+    return env.drawMoney(n, align == "right" and x + w or (align == "center" and x + w / 2 or x), y, size, c, align)
   end
   function drawSell(B, clock, body)
     local p = B.prompt

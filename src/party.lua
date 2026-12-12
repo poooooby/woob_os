@@ -128,8 +128,7 @@ return function(engine, deps)
   local function titledName(s)
     s = tostring(s or "")
     if s == "" then return nil end
-    if s:find("%l") then return s end
-    return (s:lower():gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end))
+    return deps.T and deps.T.titled and deps.T.titled(s) or s
   end
 
   local STATUS = { [1] = "sum.status.psn", [2] = "sum.status.par", [3] = "sum.status.slp", [4] = "sum.status.frz",

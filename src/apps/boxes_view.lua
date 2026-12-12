@@ -50,13 +50,8 @@ local C = {
 -- the box's corners (units)
 local BOX_R = 3.5
 -- the type pills (the game's type ids)
-local TYPE = {
-  [0] = { 168, 168, 120 }, [1] = { 192, 48, 40 }, [2] = { 168, 144, 240 }, [3] = { 160, 64, 160 },
-  [4] = { 224, 192, 104 }, [5] = { 184, 160, 56 }, [6] = { 168, 184, 32 }, [7] = { 112, 88, 152 },
-  [8] = { 184, 184, 208 }, [9] = { 104, 160, 144 }, [10] = { 240, 128, 48 }, [11] = { 104, 144, 240 },
-  [12] = { 120, 200, 80 }, [13] = { 248, 208, 48 }, [14] = { 248, 88, 136 }, [15] = { 152, 216, 216 },
-  [16] = { 112, 56, 248 }, [17] = { 112, 88, 72 }, [18] = { 238, 153, 172 },
-}
+-- (each type's colour: the kit's K.TYPE, set when the window is made)
+local TYPE
 -- a wallpaper the game's pictures can't show: tints
 local WALL_TINT = {
   { { 120, 196, 120 }, { 70, 140, 90 } }, { { 140, 170, 220 }, { 90, 110, 170 } },
@@ -69,6 +64,7 @@ local HEAD_H = 10
 local GAP = 3
 
 return function(K, env, T, Bx, st, A)
+  TYPE = K.TYPE
   local V = { C = C, modeColor = { C.red, C.blue, C.green } }
   -- (the kit's motion: its rise lands on whole pixels in the Retro themes)
   local outCubic, outBack, approach, rise, settle, stagger = K.outCubic, K.outBack, K.approach, K.rise, K.settle, K.stagger

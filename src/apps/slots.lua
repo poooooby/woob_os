@@ -32,7 +32,7 @@ local SOUNDS = {
   { 4, { "SE_SELECT", "SE_FAILURE", "SE_VEND", "SE_BAG_CURSOR" } },
 }
 
-local ROW_H, HEAD_H, M = 12, 10, 3
+local HEAD_H, M = 10, 3
 local NREELS = 5
 local SPEED = 26                     -- reel stops a second, spinning
 local STOP1, STOP_GAP = 0.75, 0.22   -- the first reel stops by itself after this, the rest after it
@@ -112,7 +112,7 @@ return function(ctx, env)
   end
 
   local st = {
-    tab = "slots", bet = 3, lines = 2, spinning = false, t0 = 0, stopAt = { 0, 0, 0, 0, 0 }, stopped = { true, true, true, true, true },
+    bet = 3, lines = 2, spinning = false, t0 = 0, stopAt = { 0, 0, 0, 0, 0 }, stopped = { true, true, true, true, true },
     landT = { -10, -10, -10, -10, -10 }, pos = { 1, 1, 1, 1, 1 }, final = { 1, 1, 1, 1, 1 }, teaseFrom = nil, win = nil, table = false,
     toast = nil, pressT = -10, shownTickets = nil, ticketPop = -10,
     noteAt = 0, note = 0, auto = false, nextAt = nil, intro = nil, outro = nil,
@@ -151,28 +151,10 @@ return function(ctx, env)
   local numText = K.textCache(function(n) return tostring(n) end)
   local plusTickets = K.textCache(function(n) return T.f("slots.plusTickets", n) end)
   local timesText = K.textCache(function(n) return "×" .. tostring(n) end)
-  local levelText = K.textCache(function(n) return T.f("boxes.level", n) end)
-  local progressText = K.textCache(function(k) return tostring(floor(k / 100000)) .. " / " .. tostring(k % 100000) end)
   local bonusNote = K.textCache(function() return T.f("slots.bonusNote", Sl.FREE[3], Sl.FREE[4], Sl.FREE[5], Sl.FREE_MULT) end)
 
   -- sounds a moment apart (the engine plays one at a time): a few kept, in order
-  local seName, seAt = {}, {}
-  local function seLater(name, delay)
-    for i = 1, 4 do
-      if not seName[i] then
-        seName[i], seAt[i] = name, now() + delay
-        return
-      end
-    end
-  end
-  local function seTick(t)
-    for i = 1, 4 do
-      if seName[i] and t >= seAt[i] then
-        se(seName[i])
-        seName[i] = nil
-      end
-    end
-  end
+  local seLater, seTick = K.soundQueue(4, now, se)
 
   local function toast(text, bad, sound)
     st.toast = { text = text, bad = bad, t = now() }
@@ -326,7 +308,9 @@ return function(ctx, env)
     seTick(t)
     if not st.spinning then
       -- (free spins and Auto go on by themselves, on the machine's own tab)
-      if st.nextAt and t >= st.nextAt and st.tab == "slots" and not st.table and (st.auto or Sl.freeState()) then
+      -- (never while the Kanto Gear's panel is locked: the game above isn't free)
+      if st.nextAt and t >= st.nextAt and not st.table and (st.auto or Sl.freeState())
+          and not (ctx.locked and ctx.locked()) then
         st.nextAt = nil
         spin()
       end
@@ -462,7 +446,7 @@ return function(ctx, env)
       end
       return true
     end
-    if st.tab == "slots" and enterCode() then return true end
+    if enterCode() then return true end
     if pressed("b") then
       if st.spinning then return true end
       return false
@@ -532,14 +516,7 @@ return function(ctx, env)
     if w <= room then return size end
     return size * max(1 / (1 + gx), room / w)
   end
-  local function money(n, x, y, size, c, align)
-    if not env.amount then return 0 end
-    local ok, w = pcall(env.amount, n, 0, 0, size, c, true)
-    w = ok and tonumber(w) or 0
-    local dx = align == "right" and x - w or (align == "center" and x - w / 2 or x)
-    pcall(env.amount, n, dx, y, size, c)
-    return w
-  end
+  local money = env.drawMoney
   -- scale what's drawn next about cx, cy (units; ky: taller or shorter than wide)
   local function scaleAbout(cx, cy, k, ky)
     local g = G()
@@ -1259,7 +1236,7 @@ return function(ctx, env)
     local pending = st.win and (st.win.pays - amount) or 0
     local bal = T("slots.balance")
     K.text(bal, x, y + 2, K.fit(bal, 3.2, third - 4), C.soft, "center", third)
-    local bal = max(0, (env.money and env.money(s) or floor(tonumber(s and s.money) or 0)) - pending)
+    local bal = max(0, env.money(s) - pending)
     -- (each number in a lit well, rolling to its value)
     mv.bal = roll(mv.bal, bal)
     bal = floor(mv.bal + 0.5)

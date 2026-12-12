@@ -8,7 +8,7 @@
 --                                  bindings read as the game's CONTROLS reads them, its key words)
 --   Hk.now() -> device, N         device "keys" | "pad" | nil (touch: the plain caps)
 --        N.key[id]   the key's words ("Enter", "Bksp", "Z")      N.arrow[id]  "up" .. when it's an arrow key
---        N.kind[id]  "face" | "shoulder" | "dpad" | "pill"       N.pad[id]    the words on it ("A", "L", "START")
+--        N.kind[id]  "face" | "shoulder" | "dpad" | "pill"       N.pad[id]    the words on it ("A", "LB", "Start")
 --        N.arm[id]   the D-pad's arm ("up" ..)
 --        id: up down left right a b start select l r. The same tables every call, filled again twice a second.
 --   The device is whatever pressed the button held now (the engine's Input keeps each press's source: key:,
@@ -20,15 +20,10 @@ local IDS = { "up", "down", "left", "right", "a", "b", "start", "select", "l", "
 local FALLBACK = { l = { id = "l", key = "q", pad = "leftshoulder" }, r = { id = "r", key = "e", pad = "rightshoulder" } }
 local ARROW = { up = "up", down = "down", left = "left", right = "right" }
 local ARM = { dpup = "up", dpdown = "down", dpleft = "left", dpright = "right" }
-local SHOULDER = { leftshoulder = "L", rightshoulder = "R", triggerleft = "LT", triggerright = "RT",
-                   lefttrigger = "LT", righttrigger = "RT" }
-local PILL = { start = "START", back = "SELECT", guide = "HOME" }
-local FACE = { a = "A", b = "B", x = "X", y = "Y" }
--- (Nintendo's pads: a button the player chose is named by SDL's place for it, a letter away from what's printed)
-local NX_FACE = { a = "B", b = "A", x = "Y", y = "X" }
--- (a hint's cap is small: the long names short)
-local SHORT = { Backspace = "Bksp", ["L Shift"] = "Shift", ["R Shift"] = "Shift", ["L Ctrl"] = "Ctrl",
-                ["R Ctrl"] = "Ctrl", ["L Alt"] = "Alt", ["R Alt"] = "Alt" }
+-- (the shape each is drawn as; the words on it are the Controls page's: Ct.padWords, the controller's own names)
+local SHOULDER = { leftshoulder = true, rightshoulder = true, triggerleft = true, triggerright = true,
+                   lefttrigger = true, righttrigger = true }
+local FACE = { a = true, b = true, x = true, y = true }
 
 return function(engine, deps)
   local Hk = {}
@@ -36,7 +31,7 @@ return function(engine, deps)
   local N = { key = {}, arrow = {}, pad = {}, kind = {}, arm = {} }
   local device, at = nil, -10
   local defs = nil
-  local words = {}
+  local words, wordsLang = {}, nil
 
   local function now() return love and love.timer and love.timer.getTime() or os.clock() end
   local function gameOf()
@@ -58,11 +53,13 @@ return function(engine, deps)
     for id, d in pairs(FALLBACK) do defs[id] = defs[id] or d end
     return defs
   end
+  -- (a key's words, short, as a cap holds them: kept, asked again in another language)
   local function keyWords(k)
+    local lang = Ct.lang and Ct.lang() or nil
+    if lang ~= wordsLang then words, wordsLang = {}, lang end
     local w = words[k]
     if w == nil then
-      w = Ct.keyWords(k) or false
-      if w then w = SHORT[w] or w end
+      w = Ct.keyWords(k, true) or false
       words[k] = w
     end
     return w or nil
@@ -72,9 +69,6 @@ return function(engine, deps)
     local D = defsOf()
     if not (D and Ct and Ct.raw) then return end
     local options = optionsOf(gameOf())
-    local GM = engine("src.core.GamepadMap")
-    local nx = type(GM) == "table" and GM.gamepadBindings and GM.NX_GAMEPAD_BINDINGS ~= nil
-      and GM.gamepadBindings() == GM.NX_GAMEPAD_BINDINGS
     for _, id in ipairs(IDS) do
       local def = D[id]
       local key, pad, _, own = nil, nil, nil, false
@@ -84,9 +78,10 @@ return function(engine, deps)
       local kind, label, arm = nil, nil, nil
       if pad then
         if ARM[pad] then kind, arm = "dpad", ARM[pad]
-        elseif SHOULDER[pad] then kind, label = "shoulder", SHOULDER[pad]
-        elseif FACE[pad] then kind, label = "face", (nx and own and NX_FACE[pad]) or FACE[pad]
-        else kind, label = "pill", PILL[pad] or Ct.padWords(pad) end
+        else
+          kind = (SHOULDER[pad] and "shoulder") or (FACE[pad] and "face") or "pill"
+          label = Ct.padWords(pad, own)
+        end
       end
       N.kind[id], N.pad[id], N.arm[id] = kind, label, arm
     end

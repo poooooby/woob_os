@@ -281,6 +281,17 @@ if GEN == 2 then
     T.check(not Sh.openWatch(save) and not Wt.isOpen(), "no WoobPad at all")
     env.padOption = was
   end
+  -- (the Pokégear option off: the game's own Pokégear, its Fly map too)
+  do
+    local o = run.loader.modOptions.woob_os or {}
+    run.loader.modOptions.woob_os = o
+    o.pokegear = false
+    local own = Screens.build(game, "Gen2Pokegear", { save = save, fly = { { spawn = "SPAWN_NEW_BARK" } }, onClose = noop })
+    T.check(type(own) == "table" and own.cancel == nil and own.opts == nil, "Pokégear off: the game's own, Fly's map too")
+    o.pokegear = nil
+    local ours = Screens.build(game, "Gen2Pokegear", { save = save, fly = { { spawn = "SPAWN_NEW_BARK" } }, onClose = noop })
+    T.check(type(ours) == "table" and ours.cancel ~= nil, "on again: Fly's map ours")
+  end
   -- (the Radio: the Pokégear's card, its stations and shows the game's own)
   local Rd = X._test.env.radio
   local radioApp = X._test.apps.byId("radio")
@@ -657,6 +668,14 @@ T.check(hasOak and hasHall, "the PC's rows: Oak's and the Hall's once there")
 local Mt, Bk, Au, Sl, Gx, Er, Ch, Jr, Sw, Nw, Pt = X._test.mart, X._test.bank, X._test.auction, X._test.slots,
   X._test.gts, X._test.errands, X._test.challenges, X._test.journal, X._test.swarm, X._test.news, X._test.port
 T.check(Mt and Bk and Au and Sl and Gx and Er and Ch and Jr and Sw and Nw and Pt, "the play apps' models are made")
+-- (Errands' jobs name no Steel or Dark on Red / Blue / Yellow: the game has neither -- AUDIT_TODO M14)
+do
+  local has = false
+  for _, j in ipairs(Er.JOBS) do
+    for _, t in ipairs(j.types) do if t == 8 or t == 17 then has = true end end
+  end
+  T.check(has == (GEN ~= 1), GEN == 1 and "Errands: no Steel or Dark jobs' types" or "Errands: Steel and Dark there")
+end
 -- (the GTS's listings: a Shiny only where the game has them -- AUDIT_TODO H5)
 do
   local shinies, seen = 0, 0
@@ -1405,9 +1424,52 @@ do
       end
     end
   end
+  -- (the themes here too -- AUDIT_TODO M52: Settings > Display's theme reaches the kit within a second, a window
+  -- draws in each, nothing made per frame; a Retro theme brings the pixel typeface and leaving it puts Inter back)
+  local Kt, Tf = X._test.kit, X._test.typefaces
+  if Settings and Kt and Settings.set then
+    -- (headless there's no love.font to ask a face's letters: every face covers them here)
+    if Tf then Tf.coverWith(function() return true end); Tf.forget(); Tf.refresh() end
+    local th0, face0 = Settings.get and Settings.get("theme"), Tf and Tf.id()
+    local okT = D.openApp("settings")
+    frame(30)
+    for _, th in ipairs({ "dark", "oled", "retro", "retroDark", "light" }) do
+      Settings.set("theme", th)
+      local okD, errD = pcall(function() frame(70) end)
+      T.check(okT and okD and Kt.themeName() == th and not D.state().winFailed,
+        th .. ": the theme reaches the kit and Settings draws in it (" .. tostring(errD) .. ")")
+      if th == "retro" and Tf and Settings.get then
+        T.check(Tf.id() ~= face0 and Settings.get("typefaceAuto") == Tf.id(),
+          "a Retro theme brings the pixel typeface (" .. tostring(Tf.id()) .. ")")
+      end
+      if th ~= "light" then
+        local kbT = garbageOf(30, function() frame() end)
+        T.check(kbT < 0.5, ("%s: next to no garbage (%.3f KB/frame)"):format(th, kbT))
+      end
+    end
+    if Tf then T.eq(Tf.id(), face0, "back to Light: the typeface as it was") end
+    Settings.set("theme", th0)
+    if Tf then Tf.coverWith(function() return false end); Tf.forget() end
+    frame(70)
+  end
   logOff()
 end
 T.check(closedAll and #stack.states == base, "logged off after the apps")
+-- ------- a notification over the field (AUDIT_TODO M52): kept for the desktop, its banner drawn while free
+do
+  local Nt = X._test.notify
+  local before = #Nt.list()
+  X._test.post("outbid", { name = "Pikachu", key = "gbx" })
+  T.eq(#Nt.list(), before + 1, "a notification kept on the Game Boy games")
+  local drawn = 0
+  local was = Nt.drawField
+  Nt.drawField = function() drawn = drawn + 1 end
+  frame(3)
+  Nt.drawField = was
+  T.check(drawn > 0, "its banner drawn over the field (" .. drawn .. ")")
+  local okN, errN = pcall(function() frame(400) end)
+  T.check(okN, "the banner's own draw, through to its end (" .. tostring(errN) .. ")")
+end
 
 -- ------- WoobPad's START row
 local rows
@@ -1752,6 +1814,17 @@ end
 do
   local O = X._test.env.objectives
   T.check(O ~= nil, "the map's objectives: made")
+  -- (the option: on / spoilers / off, as the map reads it; off, no card at all)
+  do
+    local o = run.loader.modOptions.woob_os or {}
+    run.loader.modOptions.woob_os = o
+    T.eq(O and O.mode(), "on", "Map Objectives: on by default")
+    o.mapObjectives = "spoilers"
+    T.eq(O and O.mode(), "spoilers", "spoilers")
+    o.mapObjectives = "off"
+    T.eq(O and O.mode(), "off", "off")
+    o.mapObjectives = nil
+  end
   local idx = O and O.index()
   T.check(type(idx) == "table" and next(idx) ~= nil, "read from the cart")
   local function find(kind, word)

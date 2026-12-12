@@ -64,15 +64,10 @@ local TAB_SAY = { ["mart.balls"] = "mart.say.balls", ["mart.medicine"] = "mart.s
 local NO_SELL = { KEY_ITEMS = true }
 local NO_T = setmetatable({ list = function(l) return l end, f = string.format }, { __call = function(_, k) return k end })
 
--- an item's name for a sentence: the game's capitals made into words ("POKé BALL" -> "Poké Ball")
-local function nice(name)
-  name = tostring(name or "")
-  if name:find("%l") then return name end
-  return (name:lower():gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end))
-end
-
 return function(ctx, env)
   local K, T = env.K, env.T or NO_T
+  -- an item's name for a sentence: the game's capitals made into words ("POKé BALL" -> "Poké Ball")
+  local nice = T.titled or tostring
   -- (a real shop counter's model, or the app's Mart)
   local shop = ctx.shop
   local mart = shop or env.mart
@@ -248,7 +243,7 @@ return function(ctx, env)
     say(mode == "sell" and SAY.toSell or SAY.toBuy, "turn")
   end
   local function stepBy(d)
-    local q = max(1, min(qtyMax(), st.qty + d))
+    local q = K.stepQty(st.qty, d, qtyMax())
     if q ~= st.qty then
       st.qty = q
       se("SE_SELECT")
@@ -459,13 +454,7 @@ return function(ctx, env)
                itemAt = -10 }
 
   local ease = K.outCubic
-  local function money(n, x, y, size, c, right)
-    if not env.amount then return 0 end
-    local ok, w = pcall(env.amount, n, 0, 0, size, c, true)
-    w = ok and tonumber(w) or 0
-    pcall(env.amount, n, right and x - w or x, y, size, c)
-    return w
-  end
+  local money = env.drawMoney
   local function tabColor(i)
     if st.mode == "buy" and shop then
       -- (a real shop's: a pocket's colour, else its awning's)

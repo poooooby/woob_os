@@ -18,7 +18,7 @@
 --   K.glow(cx, cy, rx, ry, c, a) ; K.ring(b, rad, c, a, w) ; K.addHit(b, kind, arg, clip) ; K.hits (this frame's, last on top)
 --   K.font(px) ; K.width(s, size) ; K.text(s, x, y, size, c, align, w, a) ; K.label(...) (shadowed)
 --   K.fit(s, size, w) ; K.scissor(b | nil) ; K.pulse() ; K.textCache(make) ; K.inside(rect, x, y)
---   K.mix / light / dark / fade ; K.WHITE / BLACK ; K.drawPlate(title, x, y, maxW, accent, body, outline)
+--   K.mix / light / dark / fade ; K.WHITE / BLACK
 --   K.sprite(name, cx, cy, size, turn, c, a) -> false without the atlas (assets/ui_atlas.png) ;
 --   K.ballMark(cx, cy, r, turn, c, a): a Poké Ball's outline, the atlas's or drawn
 --   K.drawLogo(cx, cy, size, accent, a, soft) (window pixels: the W)
@@ -932,26 +932,62 @@ return function(deps)
   end
   K.grad = grad
   -- a soft light (additive), rx x ry units round cx, cy; nothing without meshes
-  local glowMesh
+  -- (an image where one can be made: LÖVE batches a run of them, which a mesh never is; the mesh else.
+  -- K.glowBegin() / K.glowEnd() round a run set the blend mode once for all of it: a particle effect's
+  -- hundreds of lights were as many blend switches and as many draws)
+  local GLOW = { mesh = nil, img = nil, half = 1, on = 0 }
+  local function glowArt()
+    local li = love and love.image
+    if li and li.newImageData and G.newImage then
+      local ok, img = pcall(function()
+        local n = 64
+        local d = li.newImageData(n, n)
+        local h = n / 2
+        for j = 0, n - 1 do
+          for i = 0, n - 1 do
+            local dx, dy = (i + 0.5 - h) / h, (j + 0.5 - h) / h
+            d:setPixel(i, j, 1, 1, 1, max(0, 1 - math.sqrt(dx * dx + dy * dy)))
+          end
+        end
+        return G.newImage(d)
+      end)
+      if ok and img then
+        GLOW.img, GLOW.half = img, 32
+        return
+      end
+    end
+    local v = { { 0, 0, 0, 0, 1, 1, 1, 1 } }
+    for i = 0, 28 do
+      local t = i / 28 * 2 * math.pi
+      v[#v + 1] = { math.cos(t), math.sin(t), 0, 0, 1, 1, 1, 0 }
+    end
+    local ok, m = pcall(G.newMesh, v, "fan", "static")
+    GLOW.mesh = ok and m or false
+    GLOW.img = false
+  end
+  function K.glowBegin()
+    if GLOW.on == 0 and not retroOn then G.setBlendMode("add") end
+    GLOW.on = GLOW.on + 1
+  end
+  function K.glowEnd()
+    if GLOW.on <= 0 then return end
+    GLOW.on = GLOW.on - 1
+    if GLOW.on == 0 and not retroOn then G.setBlendMode("alpha") end
+  end
   function K.glow(cx, cy, rx, ry, c, a)
     -- (retro: no soft lights)
     if retroOn then return end
-    if glowMesh == nil then
-      local v = { { 0, 0, 0, 0, 1, 1, 1, 1 } }
-      for i = 0, 28 do
-        local t = i / 28 * 2 * math.pi
-        v[#v + 1] = { math.cos(t), math.sin(t), 0, 0, 1, 1, 1, 0 }
-      end
-      local ok, m = pcall(G.newMesh, v, "fan", "static")
-      glowMesh = ok and m or false
-    end
-    if not glowMesh then return end
-    G.setBlendMode("add")
+    if GLOW.img == nil then glowArt() end
+    local art = GLOW.img or GLOW.mesh
+    if not art then return end
+    local run = GLOW.on > 0
+    if not run then G.setBlendMode("add") end
     c = c or WHITE
     if accCur then c = accOf(c) end
     G.setColor(c[1] / 255, c[2] / 255, c[3] / 255, (a or 1) * (c[4] or 1) * fade)
-    G.draw(glowMesh, X(cx), Y(cy), 0, rx * sc, ry * sc)
-    G.setBlendMode("alpha")
+    local s = sc / GLOW.half
+    G.draw(art, X(cx), Y(cy), 0, rx * s, ry * s, GLOW.img and GLOW.half or 0, GLOW.img and GLOW.half or 0)
+    if not run then G.setBlendMode("alpha") end
   end
   -- a soft shadow under b, `lift` units down
   function K.shadow(b, rad, lift, a)
@@ -1141,15 +1177,39 @@ return function(deps)
   -- (a line's height at a size: a stacked line's step, as big as its text is drawn)
   function K.lineH(size) return size * TS end
 
+  -- (a string's width in a font, kept: a screen of text measured the same words hundreds of times a frame. By
+  -- the font -- weak, so fonts let go by K.resetFaces go with theirs -- then the string; 4000 at most, all
+  -- forgotten past that)
+  local WID = setmetatable({}, { __mode = "k" })
+  local widN = 0
+  local function fontWidth(f, s)
+    local byF = WID[f]
+    if not byF then
+      byF = {}
+      WID[f] = byF
+    end
+    local w = byF[s]
+    if w == nil then
+      w = f:getWidth(s)
+      if widN >= 4000 then
+        for k in pairs(WID) do WID[k] = nil end
+        widN = 0
+        byF = {}
+        WID[f] = byF
+      end
+      byF[s], widN = w, widN + 1
+    end
+    return w
+  end
   -- (a text's width at exactly `size`)
   local function measure(s, size)
     local p = signed(s)
     if p then
       local f, n = font(size * sc), 0
-      for i = 1, #p.runs do n = n + f:getWidth(p.runs[i]) end
+      for i = 1, #p.runs do n = n + fontWidth(f, p.runs[i]) end
       return n / sc + marksW(p, size)
     end
-    return font(size * sc):getWidth(s) / sc
+    return fontWidth(font(size * sc), s) / sc
   end
   local function width(s, size) return measure(s, size * TS) end
   K.width = width
@@ -1314,6 +1374,14 @@ return function(deps)
     heavy = false
     return max(h * 1.8, tw + h * BADGE_PAD * 2)
   end
+  -- each type's colour by its id (0 Normal .. 17 Dark, 9 the ???, 18 Fairy): the one table every window reads
+  K.TYPE = {
+    [0] = { 168, 168, 120 }, [1] = { 192, 48, 40 }, [2] = { 168, 144, 240 }, [3] = { 160, 64, 160 },
+    [4] = { 224, 192, 104 }, [5] = { 184, 160, 56 }, [6] = { 168, 184, 32 }, [7] = { 112, 88, 152 },
+    [8] = { 184, 184, 208 }, [9] = { 104, 160, 144 }, [10] = { 240, 128, 48 }, [11] = { 104, 144, 240 },
+    [12] = { 120, 200, 80 }, [13] = { 248, 208, 48 }, [14] = { 248, 88, 136 }, [15] = { 152, 216, 216 },
+    [16] = { 112, 56, 248 }, [17] = { 112, 88, 72 }, [18] = { 238, 153, 172 },
+  }
   function K.typeBadgeW(name, h)
     if not K.spriteAspect("typeBadge") then return nil end
     return badgeW(name, h)
@@ -1430,6 +1498,7 @@ return function(deps)
     G = g
     nRect, nHitRec, fade, riseDepth, hold, sHold = 0, 0, 1, 0, 0, 0
     MV.mute, MV.clipN, MV.slideN, MV.glassK, MV.caught = 0, 0, 0, nil, false
+    MV.hkOn = false
     retroOn, accCur = retroTheme, nil
     for i = #hits, 1, -1 do hits[i] = nil end
     local ww = tonumber(vp.width) or (tonumber(vp.gameX) or 0) * 2 + (tonumber(vp.gameWidth) or 240)
@@ -1624,6 +1693,11 @@ return function(deps)
     MV.caught = pcall(MV.fr.finish, G) == true
   end
   function K.glassOver(k) MV.glassK = k end
+  -- (the glass's window-sized canvases let go: a window that turns pages, closed -- made again on the next turn)
+  function K.glassRelease()
+    MV.caught, MV.catching = false, false
+    if MV.fr and MV.fr.release then pcall(MV.fr.release) end
+  end
   function K.clip(b)
     local x, y, w, h = X(b[1]), Y(b[2]), max(0, b[3] * sc), max(0, b[4] * sc)
     local n = MV.clipN
@@ -1759,84 +1833,6 @@ return function(deps)
   end
 
   -- ------- pieces
-
-  -- the name on a metal plate: brushed silver, a bevel, a screw at each end; the letters italic
-  -- and outlined, the first word in `accent`, the rest in `body`; x, y its top left, maxW its room
-  local PLATE = { top = { 242, 244, 248 }, foot = { 146, 152, 166 }, clear = { 255, 255, 255, 0 },
-                  shine = { 255, 255, 255, 0.4 }, screwTop = { 250, 250, 252 }, screwFoot = { 120, 124, 136 } }
-  local OUTLINE_AT = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }
-  local titleChars = {}
-  local function charsOf(title)
-    local cs = titleChars[title]
-    if not cs then
-      cs = {}
-      for ch in title:gmatch(".") do cs[#cs + 1] = ch end
-      cs.split = #(title:match("^(%S+)") or title)
-      titleChars[title] = cs
-    end
-    return cs
-  end
-  local function plateLetters(chars, split, size, spacing, x, y, c, c2, alpha)
-    G.push()
-    G.translate(X(x), Y(y))
-    G.shear(-0.2, 0)
-    local cx = 0
-    for i, ch in ipairs(chars) do
-      col(c2 and i > split and c2 or c, alpha)
-      G.print(ch, cx * sc, 0)
-      cx = cx + width(ch, size) + spacing
-    end
-    G.pop()
-  end
-  function K.drawPlate(title, x, y, maxW, accent, body, outline, height)
-    local chars = charsOf(title)
-    local split = chars.split
-    local SPACING, PAD, SCREW = 0.55, 8.5, 3.6
-    local ph2 = height or 15
-    local size = 7.5 * ph2 / 15
-    local tw
-    for pass = 1, 2 do
-      tw = -SPACING
-      for _, ch in ipairs(chars) do tw = tw + width(ch, size) + SPACING end
-      if pass == 2 or tw + PAD * 2 <= maxW then break end
-      size = max(4, size * (maxW - PAD * 2) / tw)
-    end
-    local plate = R(x, y, min(maxW, tw + PAD * 2), ph2)
-    local px, py, pw2 = plate[1], plate[2], plate[3]
-    K.shadow(plate, 3.5, 0.9, 0.35)
-    grad(plate, 3.5, PLATE.top, PLATE.foot)
-    grad(R(px + 2.5, py + ph2 * 0.52, pw2 - 5, ph2 * 0.4), 0, PLATE.clear, PLATE.shine)
-    for i = 1, 4 do
-      col(WHITE, 0.12)
-      box("fill", R(px + 3, py + 2 + i * 2.4 * ph2 / 15, pw2 - 6, 0.35))
-    end
-    col(WHITE, 0.85)
-    box("fill", R(px + 2.5, py + 0.7, pw2 - 5, 0.6), 0.3)
-    ring(R(px + 0.6, py + 0.6, pw2 - 1.2, ph2 - 1.2), 3, WHITE, 0.45, 0.6)
-    ring(plate, 3.5, dark(outline, 0.3), 1, 0.8)
-    for k = 0, 1 do
-      local sx, sy = px + SCREW + k * (pw2 - SCREW * 2), py + ph2 / 2
-      gradient(G, X(sx - 1.5), Y(sy - 1.5), 3 * sc, 3 * sc, 1.5 * sc, PLATE.screwTop, PLATE.screwFoot)
-      col(dark(outline, 0.2), 0.8)
-      G.setLineWidth(max(1, 0.45 * sc))
-      G.line(X(sx - 1), Y(sy + 0.7), X(sx + 1), Y(sy - 0.7))
-    end
-    local f = font(size * sc)
-    G.setFont(f)
-    local lineH = f:getHeight() / sc
-    local tx = px + (pw2 - tw) / 2 + 0.6
-    local ty = py + (ph2 - lineH) / 2 - 0.2 + liftMid * size
-    local firstColor, restColor, edge = dark(accent, 0.12), dark(body, 0.15), dark(outline, 0.45)
-    for _, d in ipairs(OUTLINE_AT) do
-      plateLetters(chars, split, size, SPACING, tx + d[1] * 0.5, ty + d[2] * 0.5 + 0.2, edge, nil, 1)
-    end
-    plateLetters(chars, split, size, SPACING, tx, ty, firstColor, restColor, 1)
-    plateLetters(chars, split, size, SPACING, tx + 0.3, ty, firstColor, restColor, 1)
-    G.setScissor(X(px), Y(py), pw2 * sc, (ty - py + lineH * 0.48) * sc)
-    plateLetters(chars, split, size, SPACING, tx + 0.15, ty, WHITE, nil, 0.3)
-    G.setScissor()
-    return plate
-  end
 
   -- the W: four slanted strokes folded like a ribbon (the outer two in `accent`, the inner two
   -- lighter, under them), over a soft glow; centred on cx, cy (window pixels), `size` wide
@@ -1992,7 +1988,9 @@ return function(deps)
   function HN.key(label, x, y, keyInk, keyFill, draw)
     local ids = MV.HINT_IDS[label]
     local dev, N
-    if ids and MV.hk then dev, N = MV.hk() end
+    if ids and MV.hk then
+      if MV.hkOn then dev, N = MV.hkDev, MV.hkN else dev, N = MV.hk() end
+    end
     -- (every button of it must be known on this device: else the plain cap)
     if dev then
       for i = 1, #ids do
@@ -2060,15 +2058,26 @@ return function(deps)
     return w
   end
   -- (a list's width on one line, as K.hints lays it out)
+  -- (the device and its names asked once for a whole row of hints: each key asked again was the engine's inputs
+  -- looked through again, twice a key. -> whether this call asked, to let go after)
+  local function hkHold()
+    if MV.hkOn or not MV.hk then return false end
+    MV.hkDev, MV.hkN = MV.hk()
+    MV.hkOn = true
+    return true
+  end
   function K.hintsWidth(list)
+    local own = hkHold()
     local n = 0
     for i = 1, #list do
       local h = list[i]
       n = n + HN.key(h[1], 0, 0, nil, nil, false) + 2 + width(h[2], 5) + 6
     end
+    if own then MV.hkOn = false end
     return n - 6
   end
   function K.hints(list, hb, keyInk, center, wordColor, keyFill)
+    local own = hkHold()
     local hx, hy = hb[1], hb[2]
     if center then hx = hb[1] + max(0, (hb[3] - K.hintsWidth(list)) / 2) end
     for _, h in ipairs(list) do
@@ -2085,6 +2094,7 @@ return function(deps)
       end
       hx = hx + kw + 2 + tw + 6
     end
+    if own then MV.hkOn = false end
   end
 
   -- a toast pill near the foot of `area` (units): state = { text, bad, t }; -> false once gone
@@ -2397,13 +2407,6 @@ return function(deps)
     stripeLayer(b, clock, c[1] / 255, c[2] / 255, c[3] / 255, a or 0.12)
     return true
   end
-  -- K.pattern(b, clock, r, g, bl, r2, g2, b2) -> true: the retro backdrop drawn in b (no scissor set); false
-  -- outside the retro style (a screen with a backdrop of its own)
-  function K.pattern(b, clock, r, g, bl, r2, g2, b2)
-    if not retroOn then return false end
-    retroBackdrop(b, clock, r, g, bl, r2 or r, g2 or g, b2 or bl)
-    return true
-  end
   -- (the glass themes' pattern over the lights: two wide slanted bands of light crossing slowly, and a field of
   -- dots in the window's colour thinning out from the top right corner, drifting. The dots: one small repeating
   -- picture through one kept four-corner mesh, its corners set each frame (numbers only); none where pictures
@@ -2570,6 +2573,65 @@ return function(deps)
       end
       K.addHit(sb, kind, i == 1 and a1 or (i == 2 and a2 or (i == 3 and a3 or (i == 4 and a4 or a5))))
     end
+  end
+  -- sounds a moment apart (the engine plays one at a time): K.soundQueue(n, now, play) -> later(name, delay), tick(t),
+  -- made once with the window. n waiting at most; one more asked for plays the soonest at once to make room (it was
+  -- dropped before)
+  function K.soundQueue(n, now, play)
+    local name, at = {}, {}
+    local function later(s, delay)
+      local soon
+      for i = 1, n do
+        if not name[i] then
+          name[i], at[i] = s, now() + (delay or 0)
+          return
+        end
+        if not soon or at[i] < at[soon] then soon = i end
+      end
+      pcall(play, name[soon])
+      name[soon], at[soon] = s, now() + (delay or 0)
+    end
+    local function tick(t)
+      for i = 1, n do
+        if name[i] and t >= at[i] then
+          local s = name[i]
+          name[i] = nil
+          pcall(play, s)
+        end
+      end
+    end
+    return later, tick
+  end
+  -- a quantity stepped by d between 1 and top: held at the ends, or -- wrap, the game's own Bag -- a single step past
+  -- one end coming round to the other (tens still stop at the end)
+  function K.stepQty(n, d, top, wrap)
+    top = max(1, top or 1)
+    if wrap and (d == 1 or d == -1) then return (n - 1 + d) % top + 1 end
+    return max(1, min(top, n + d))
+  end
+  -- an on / off switch (iOS's), 14 x 8 units with its top left at x, y: k is where its knob is (0 off .. 1 on, eased
+  -- by the caller), the track easing from grey glass to green, the knob stretching as it slides; retro, a square
+  -- knob in a square track. Settings and OPTIONS both: one switch for the same option
+  function K.switch(x, y, k)
+    k = max(0, min(1, k or 0))
+    local b = R(x, y, 14, 8)
+    G.setColor((120 + (52 - 120) * k) / 255, (120 + (199 - 120) * k) / 255, (128 + (89 - 128) * k) / 255,
+      (0.3 + 0.7 * k) * fade)
+    box("fill", b, 4)
+    if retroOn then
+      local kb = R(x + 0.8 + (14 - 1.6 - 6.4) * k, y + 0.8, 6.4, 6.4)
+      col(WHITE)
+      box("fill", kb)
+      ring(kb, 0, BLACK, 0.45, 0.3)
+      return
+    end
+    ring(b, 4, WHITE, 0.75 - 0.45 * k, 0.3)
+    local kw = 6.6 + 1.8 * math.sin(math.pi * k)
+    local kx = x + 0.7 + (14 - 1.4 - kw) * k
+    col(BLACK, 0.14)
+    box("fill", R(kx, y + 1.1, kw, 6.6), 3.3)
+    col(WHITE)
+    box("fill", R(kx, y + 0.7, kw, 6.6), 3.3)
   end
   -- a sheet or popover over a dimmed window: the dim, then the card with its shadow
   function K.dim(b, a)

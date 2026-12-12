@@ -17,14 +17,6 @@
 local floor, max, min = math.floor, math.max, math.min
 
 local MAX = 999999999
-local function commas(n)
-  local s = tostring(floor(n))
-  repeat
-    local k
-    s, k = s:gsub("^(%d+)(%d%d%d)", "%1,%2")
-  until k == 0
-  return s
-end
 local KEEP = 30
 local RATE, DAILY, DAYS = 0.001, 5000, 7
 
@@ -108,7 +100,7 @@ return function(engine, deps)
     d.balance = d.balance + n
     note(d, "over", n)
     save(d)
-    if deps.notify then pcall(deps.notify, "bank", { name = commas(n), amount = n }) end
+    if deps.notify then pcall(deps.notify, "bank", { name = deps.commas and deps.commas(n) or tostring(n), amount = n }) end
     return n
   end
 

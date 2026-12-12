@@ -36,9 +36,6 @@ local C = { langTile = { 10, 132, 255 }, wallTile = { 175, 82, 222 }, watchTile 
             mapTile = { 46, 170, 120 }, navTile = { 255, 92, 160 }, gameTile = { 255, 149, 0 },
             notifyTile = { 255, 59, 48 }, displayTile = { 88, 86, 214 }, featureTile = { 142, 142, 147 },
             white = { 255, 255, 255 }, black = { 0, 0, 0 } }
--- (a switch's track: off, a grey glass; on, green; eased between)
-local OFF_R, OFF_G, OFF_B, OFF_A = 120 / 255, 120 / 255, 128 / 255, 0.3
-local ON_R, ON_G, ON_B = 52 / 255, 199 / 255, 89 / 255
 -- the WoobPad, Map and PokéNav sections' rows: switches (the kept setting, its words, on by default) and a
 -- choice (the values A / a tap / Left / Right step through)
 local SOON_CHOICES = { 5, 10, 15, 30 }
@@ -195,7 +192,12 @@ return function(ctx, env)
       if not t.family or t.family == fam then FEATURE_TOGGLES[#FEATURE_TOGGLES + 1] = t end
     end
     if not env.option or env.option("modernMenus", true) ~= false then
-      for _, t in ipairs(MENU_ROWS) do FEATURE_TOGGLES[#FEATURE_TOGGLES + 1] = t end
+      for _, t in ipairs(MENU_ROWS) do
+        -- (Kanto Gear Battle Menus: only with Kanto Gear there to put them on)
+        if t.key ~= "gearMenus" or (env.gearBound and env.gearBound()) then
+          FEATURE_TOGGLES[#FEATURE_TOGGLES + 1] = t
+        end
+      end
     end
   end
   W.featureRows = featureRows
@@ -836,24 +838,13 @@ return function(ctx, env)
   end
 
   local minutesText = K.textCache(function(m) return T.f("settings.minutes", m) end)
-  -- an on / off switch (iOS's) in glass: its knob sliding (stretching as it goes) and the track easing
-  -- from grey glass to green; t keeps where its knob is
+  -- an on / off switch: the kit's (K.switch), its knob eased here; t keeps where its knob is
   local function switch(x, y, on, t, dt)
     local target = on and 1 or 0
     local k = t.knob
     if k == nil then k = target else k = approach(k, target, dt, 16) end
     t.knob = k
-    local b = K.R(x, y, 14, 8)
-    G.setColor(OFF_R + (ON_R - OFF_R) * k, OFF_G + (ON_G - OFF_G) * k, OFF_B + (ON_B - OFF_B) * k,
-      (OFF_A + (1 - OFF_A) * k) * K.getFade())
-    K.box("fill", b, 4)
-    K.ring(b, 4, C.white, 0.75 - 0.45 * k, 0.3)
-    local kw = 6.6 + 1.8 * sin(pi * k)
-    local kx = x + 0.7 + (14 - 1.4 - kw) * k
-    K.col(C.black, 0.14)
-    K.box("fill", K.R(kx, y + 1.1, kw, 6.6), 3.3)
-    K.col(C.white)
-    K.box("fill", K.R(kx, y + 0.7, kw, 6.6), 3.3)
+    K.switch(x, y, k)
   end
   -- one row of switches: its words (an app's after its icon, popping in; a row under another set in
   -- line with its words), then its switch or its value between < > in a capsule

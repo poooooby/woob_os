@@ -845,10 +845,6 @@ return function(engine, deps)
                       [C.SOIL] = true, [C.PUDDLE] = true, [C.MOUNT] = true, [C.DOOR] = true, [C.BRIDGE] = true,
                       [C.LOG] = true }
   local STEP_CAP = 24
-  -- (where the player walks, for the walkable areas; a lake's water counts as one of its own)
-  local WALK = { [C.GROUND] = true, [C.TALL] = true, [C.LONG] = true, [C.SAND] = true, [C.ASH] = true,
-                 [C.SOIL] = true, [C.PUDDLE] = true, [C.MOUNT] = true, [C.DOOR] = true, [C.BRIDGE] = true,
-                 [C.LOG] = true, [C.POND] = true, [C.SHALLOW] = true }
   Wd.WATER = WATER
   local function heights(world)
     local cls, cols, rows = world.cls, world.cols, world.rows

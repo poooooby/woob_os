@@ -119,9 +119,9 @@ return function(ctx, env)
   }
   local toastRec = { text = "", bad = true, t = 0 }
   local function toast(key, bad)
-    toastRec.text, toastRec.bad, toastRec.t = T(key), bad ~= false, now()
+    toastRec.text, toastRec.bad, toastRec.t = T(key), bad == true, now()
     st.toast = toastRec
-    se(bad ~= false and "SE_FAILURE" or "SE_SELECT")
+    se(bad == true and "SE_FAILURE" or "SE_SELECT")
   end
   local ticketsText = K.textCache(function(n) return T.f("holdem.tickets", n) end)
 
@@ -198,7 +198,7 @@ return function(ctx, env)
   local function deal()
     if not settled() then return end
     local ok = Hd.deal()
-    if not ok then return toast(REASON.other) end
+    if not ok then return toast(REASON.other, true) end
     local S = Hd.state()
     local t = now()
     st.dealT, st.nextAt, st.overT, st.showT, st.resT, st.resDone, st.mine = t, t + PACE.deal, nil, nil, nil, true, false
@@ -220,7 +220,7 @@ return function(ctx, env)
   end
   local function sit(i)
     local ok, why = Hd.sit(session(), i)
-    if not ok then return toast(REASON[why] or REASON.other) end
+    if not ok then return toast(REASON[why] or REASON.other, true) end
     st.screen, st.focus, st.cashT, st.note = "table", 1, nil, nil
     st.overT, st.showT, st.resT, st.nextAt, st.mine = nil, nil, nil, nil, false
     for k = 1, SEATS do mv.stack[k], mv.betSeen[k], mv.flyT[k], st.bubT[k] = false, 0, -100, -100 end
@@ -237,12 +237,12 @@ return function(ctx, env)
   end
   local function rebuy()
     local ok, why = Hd.rebuy(session())
-    if not ok then return toast(REASON[why] or REASON.other) end
+    if not ok then return toast(REASON[why] or REASON.other, true) end
     st.focus = 1
     se("SE_VEND")
   end
   local function acted(ok, why)
-    if not ok then return toast(REASON[why] or REASON.other) end
+    if not ok then return toast(REASON[why] or REASON.other, true) end
     local S = Hd.state()
     local t = now()
     st.bubT[1], st.mine = t, false
@@ -253,7 +253,7 @@ return function(ctx, env)
   local function call() acted(Hd.act("call")) end
   local function raise()
     local S = Hd.state()
-    if not S.canRaise then return toast(REASON.closed) end
+    if not S.canRaise then return toast(REASON.closed, true) end
     acted(Hd.act("raise", st.amount))
   end
   -- the raise's steps: a big blind at a time, bigger ones as it grows

@@ -35,9 +35,8 @@ local FISH = { { "old", 70 }, { "old", 30 }, { "good", 60 }, { "good", 20 }, { "
                { "super", 40 }, { "super", 40 }, { "super", 15 }, { "super", 4 }, { "super", 1 } }
 local METHOD_ORDER = { grass = 1, surf = 2, rock = 3, old = 4, good = 5, super = 6 }
 
-local function titled(text)
-  return (tostring(text):lower():gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end))
-end
+-- (a name in a name's case: the words' T.titled, set when the model is made)
+local titled = tostring
 -- (a ROM name in WoobOS's words: titled, the gender signs the fonts don't have taken off to a mark)
 local function nameOf(raw)
   raw = tostring(raw or "?")
@@ -64,6 +63,7 @@ end
 return function(engine, deps)
   deps = deps or {}
   local T = deps.T
+  titled = T and T.titled or titled
   -- (Dx.wooble: WoobleDex's exports; Dx.spawnArea / speciesId / mapGroupNum: WoobleSpawns' places; the tests
   -- swap them)
   local Dx = { wooble = deps.wooble, spawnArea = deps.spawnArea, speciesId = deps.speciesId,

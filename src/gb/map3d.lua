@@ -478,7 +478,8 @@ return function(H, Gd, deps)
       local badge = GYM_BADGE[p.sym]
       if p.hasGym and badge then
         p.badge = badge
-        p.badgeName = Gd.title(badge) .. " Badge"
+        -- (its name alone, as Gen 3's: the scene words it, "Gym · %s Badge")
+        p.badgeName = Gd.title(badge)
       end
     end
     table.sort(list, function(a, b)

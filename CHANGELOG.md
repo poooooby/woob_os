@@ -30,8 +30,9 @@ All notable changes to this mod are documented here, in
 - **Hints show your own buttons.** The hints along a screen's foot were always the same round A, B, L R and
   arrows. They show what you're playing with: on a keyboard, the key each button is bound to as a keycap
   (Enter, Bksp, Esc, the arrow keys...); on a controller, that controller's buttons (a round A and B, the D-pad
-  with its arms lit, flat L and R, START and SELECT pills); on the touch pad, the pad's letters as before. They
-  follow your bindings in OPTIONS > Controls and change the moment you pick up the other.
+  with its arms lit, flat LB and RB, Start and Back pills, named as on OPTIONS > Controls); on the touch pad,
+  the pad's letters as before. They follow your bindings in OPTIONS > Controls and change the moment you pick
+  up the other.
 - **A choice's words swipe.** Changing an option with Left / Right (or its arrows) swipes the old words out and
   the new ones in, the way you turned it. The chosen row's ring glides from row to row, and a row flashes as it
   answers.

@@ -7,7 +7,7 @@ For people working on the mod. Players want [README.md](README.md).
 | File | What it is |
 |---|---|
 | `main.lua` | Wiring: loads the modules below, the engine reads they need (session, clock, the Pokédollar glyph), options, `mod.exports` |
-| `src/ui_kit.lua` | The drawing kit: page layout on the window's safe area, rect / hit pools, memoised colours, cached gradient meshes, text, the metal plate, the W logo, hints, toast |
+| `src/ui_kit.lua` | The drawing kit: page layout on the window's safe area, rect / hit pools, memoised colours, cached gradient meshes, text, the W logo, hints, toast, the switch, the stepper's rule, a sound queue |
 | `src/apps.lua` | The app registry and the built-in apps |
 | `src/kanto_gear.lua` | Slots, R-Bay and the GTS as Kanto Gear apps, through its public hook |
 | `src/icons.lua` | The pictures an app's icon can use: other mods choose one by name |
@@ -63,6 +63,31 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/gb/boxes.lua`, `items.lua`, `mail.lua`, `hall.lua`, `mart.lua`, `dex.lua` | Their models, each with its Gen 3 counterpart's interface |
 | `src/gb/port.lua`, `src/gb/play.lua` | What the shared models (Bank, R-Bay, Slots, GTS, Errands, Challenges, the journal, the swarm, the News) ask of a game there; the swarm's routes and the events as the journal reads them |
 | `src/gb/map3d.lua` | The 3D map's model there: the outdoor maps built to scale |
+| `src/arrange.lua` | Arranging the home grid and the dock: the long press, carrying an app, `dockApps` / `homeApps` |
+| `src/gear_panel.lua` | The Kanto Gear's own host: Slots, R-Bay and the GTS on its screen, a battle's menus there (`gearMenus`) |
+| `src/hint_keys.lua` | The hints' buttons as the player's own: keycaps for the bound keys, the controller's shapes, the plain caps on touch |
+| `src/typefaces.lua`, `src/ui_atlas.lua` | The typefaces offered by the language's letters; the atlas's pictures (types, badges, pockets, the ball, ♀ / ♂) |
+| `src/light_colors.lua` | The PC's light strips' palettes |
+| `src/apps/type_art.lua` | Each type's and pocket's picture, painted once into a canvas |
+| `src/menus.lua`, `src/apps/menus.lua`, `src/apps/summary_ctl.lua`, `src/apps/boxes_summary.lua` | The modern menus' takeover (Summary, Party, Bag) and their host window; the summary's controller and drawing, shared with Boxes |
+| `src/party.lua`, `src/apps/party.lua`, `src/apps/party_view.lua` | The Pokémon menu: its rules, its state and input, its drawing |
+| `src/bag_rules.lua`, `src/apps/bag.lua`, `src/apps/bag_view.lua` | The Bag: its rules (use, give, toss, sell, the catch chance), its pages, its drawing |
+| `src/scenes.lua`, `src/evolve.lua`, `src/caught.lua`, `src/keyboard.lua`, `src/apps/evolution.lua`, `src/apps/caught.lua`, `src/apps/scene_fx.lua` | The staged scenes: an evolution, a first catch's page, the nickname keyboard; their windows and shared effects |
+| `src/trainercard.lua`, `src/apps/trainercard.lua` | The trainer card's takeover and its window (tiers, pages, the turn) |
+| `src/options_row.lua`, `src/options_screen.lua`, `src/mods_screen.lua`, `src/controls_screen.lua`, `src/apps/options.lua` | OPTIONS > WOOBOS, the OPTIONS / MODS / CONTROLS screens over the engine's own, drawn by one window |
+| `src/notice.lua`, `src/apps/notice.lua` | An update's notice, asking once about what it brings |
+| `src/pokecenter.lua`, `src/apps/pokecenter.lua`, `src/apps/pokecenter_view.lua`, `src/lighting.lua`, `src/nurse_art.lua` | The Pokémon Center: catching the nurse's script, the counter's window and drawing, its light pass, the nurse's sprite |
+| `src/realshop.lua`, `src/shop.lua`, `src/shop_themes.lua`, `src/apps/stall_view.lua` | The real shops: the counter's takeover, its model, each shop's look, the stalls out in the open |
+| `src/decorate.lua`, `src/apps/decorate.lua` | Decorate (Ruby / Sapphire / Emerald's bedroom and secret base): the game's decorations, placing with its cursor |
+| `src/apps/radio.lua` | The Radio window (Gold / Silver / Crystal's Pokégear) |
+| `src/story.lua`, `src/spawn_area.lua`, `src/size_art.lua` | The story's beats for the News; WoobleSpawns' places for the Pokédex's Where tab; the Size tab's trainer |
+| `src/marks.lua`, `src/map3d/objectives.lua`, `src/map3d/objectives_view.lua`, `src/map3d/shop_kind.lua` | The map's markers; Map Objectives (read from the cart), their card, what a shop sells |
+| `src/gps/graph.lua`, `src/gps/read2.lua`, `src/gps/read3.lua`, `src/gps/route.lua`, `src/gps/arrow.lua` | The GPS: the walk graph over each generation's maps, the route, the field's arrow |
+| `src/casino.lua`, `src/casino/*.lua` | The Casino's wallet, dice, cards and records; each table's model (roulette, blackjack, Hold'em, the race, the fights and their fighters) |
+| `src/apps/casino.lua`, `src/apps/casino_lobby.lua`, `src/apps/casino_prizes.lua`, `src/apps/casino_kit.lua`, `src/apps/casino_<table>.lua` | The Casino window: the lobby, the Prize Center, the shared pieces, each table's window |
+| `src/pmd_art.lua`, `src/pmd_data.lua` | PMD SpriteCollab's sprites for the Casino (`assets/pmd/`) and their frames |
+| `src/gb/menus.lua`, `party.lua`, `bag.lua`, `scenes.lua`, `options.lua`, `trainercard.lua`, `pokecenter.lua`, `realshop.lua`, `radio.lua`, `objectives.lua` | The Game Boy games' versions of the modern menus, the scenes, OPTIONS, the trainer card, the Pokémon Center, the shops, the Radio and Map Objectives |
+| `src/gb/gen3_icons.lua`, `src/gb/parcel.lua` | Gen 3's item pictures on the Game Boy games; Oak's parcel with Poké Balls in the Bag (Red / Blue / Yellow) |
 
 ## How the PC is taken over
 
@@ -991,7 +1016,9 @@ screenshots each. Settings changed by hand during it are the real ones.
   playing with. `src/hint_keys.lua` (Hk, `env.hintKeys`, handed to the kit by `K.setHintKeys(Hk.now)`):
   `Hk.now()` -> device (`"keys"` | `"pad"` | nil for touch), `N` (the same tables every call, filled twice a
   second: `N.key[id]` the key's words, `N.arrow[id]` when it's an arrow key; `N.kind[id]` face / shoulder / dpad /
-  pill, `N.pad[id]` the words on it, `N.arm[id]`). The device is whatever pressed the button held now -- the
+  pill, `N.pad[id]` the words on it, `N.arm[id]`). The words are the Controls page's, one table: `Ct.padWords(pad,
+  own)` -- the controller's own names (LB, RB, Start, Back: the owner's choice), a Nintendo pad's chosen face button
+  by the letter printed on it -- so the page and the hint under it never disagree. The device is whatever pressed the button held now -- the
   engine's `Input.sources[btn]` keeps each press's source (`key:`, `pad:` / `joy:` / `hat:`, `touch:`) -- kept
   until another kind presses; before any: a controller if one is plugged in, touch on a phone, else the keyboard.
   The bindings are read as CONTROLS reads them (`Ct.raw(options, def)` over the engine's `BindingsMenu` button
@@ -2804,9 +2831,14 @@ constant list passed through `T.list(...)` (the hints, the menus), which keeps o
 per language so a draw makes no tables. Built-in apps name themselves with `labelKey`; another
 mod's app keeps its plain `label`. `T.f(key, ...)` formats (toasts: an action, not a draw). The
 models (`inventory.lua`, `mailbox.lua`, `mart.lua`, `auction.lua`) return reason codes; the windows
-show `reason.item.<code>` / `reason.mail.<code>` / `reason.mart.<code>` / `reason.auction.<code>`. A new word: add it to `lang/en.lua` and the other
-four. The test checks every key the code names is in English and every language has every key
-with the same `%s`.
+show `reason.item.<code>` / `reason.mail.<code>` / `reason.auction.<code>` (the Mart's clerk says its own, `mart.say.*`).
+A new word: add it to `lang/en.lua` and the other seven. desktop_test reads every `.lua` under `src/` and `main.lua`:
+every key the code names (by any first segment English has) is in English, every English key is used -- named whole,
+made from its own prefix (`"casino.game." .. id`), or one of the families made with a part in the middle (`BUILT`:
+the News's stories) -- and every language has every key with the same format specifiers in the same order (`%s`,
+`%d` ...). A name in the game's capitals goes through `T.titled` ("POKéMON LEAGUE" -> "Pokémon League"; HP / PP /
+TM / HM and words with digits kept; a cased name left alone), a number's thousands through `T.commas`: never a copy
+of either.
 
 Every font the kit makes gets the engine's Plain Pixel face (`assets/fonts/plainpixel`, CC-BY 4.0,
 bundled with the engine for translations) as its fallback, at the font's own size: Latin keeps
@@ -2829,6 +2861,42 @@ painter in `src/wallpaper.lua` (`PAINT.<id>`, window pixels, the game's two colo
 `wall.<id>` word. Pictures in `wallpapers/` are loaded with `mod.assets:image` and placed by
 `Wall.place(iw, ih, w, h, fit)`: `fill` (one scale, cropped from the centre) or `stretch` (each side
 to the screen's), the `wallpaperFit` setting; the fit is part of a picture's canvas key.
+
+## Shared pieces, and the rules they keep (the audit's Medium round, 2026-12-11)
+
+One of each; a window that needs one asks for it rather than keeping a copy:
+
+- **Words** (`src/i18n.lua`): `T.titled(s)` for a name in the game's capitals, `T.commas(n)` for thousands (negatives
+  too). Models get them as `deps.titled` / `deps.commas` from both mains; the Game Boy data's `Gd.title` goes through
+  `Gd.setTitler(T.titled)`.
+- **Money** (both mains): `env.drawMoney(n, x, y, size, c, align, measureOnly)` -- `align` true / "right": x is the
+  right edge, "center": its middle; `env.money(s)` the wallet (set on every game). A window's `money` is
+  `local money = env.drawMoney`.
+- **The kit:** `K.TYPE` (the type colours; windows take `TYPE = K.TYPE` in their constructor), `K.switch(x, y, k)`
+  (the one on / off switch, 14 x 8, `k` 0..1 eased by the caller), `K.stepQty(n, d, top, wrap)` (a quantity
+  stepper's rule: clamps, or wraps with `wrap`), `K.soundQueue(n, now, play)` -> `later, tick` (a sound after a
+  delay; a full queue plays its soonest at once rather than dropping one), `K.glowBegin()` / `K.glowEnd()` around a
+  run of `K.glow`s (one blend switch; `K.glow` draws a kept radial image LÖVE batches).
+- **Toasts:** a window's `toast(text, bad)` reads a missing `bad` as good; a bad one passes `true`.
+
+Rules that came with them:
+
+- **A window going while a finger is down** gets `"cancelled"` for every finger it owns and the release taps
+  nothing (`dropTouch` in src/desktop.lua; the casino's host does the same for a game it leaves).
+- **A host set aside under another screen** is parked whole and put back, never closed and reopened:
+  `Tm.park()` / `Tm.unpark(was)` (the touches cleared, a release waited for), `Gp.park` / `Gp.unpark` (the Kanto
+  Gear's app under a battle's menu).
+- **Big canvases are let go when their screen closes:** `R.release()` (the 3D map's buffers, from the scene's
+  close), `K.glassRelease()` (the page turn's frost, from the OPTIONS and modern menus' close).
+- **A draw into a canvas restores the canvas it found** (`G.getCanvas()` before the push, `G.setCanvas(outer)`
+  before the pop) and only the drawing itself is in a pcall; the caller follows with `K.rescissor()`.
+- **No closures or per-call tables in a draw** (the 3D map's `R.dusk`, the trainer card's helpers moved to factory
+  level). Text widths are memoised per font and string (the kit's `fontWidth`, 4000 at most); the hints' button
+  device is read once per `K.hints` call.
+- **Options gate what they name:** Settings shows "Kanto Gear Battle Menus" only while `env.gearBound()`; WoobPad takes
+  the PokéNav's START row only while `pokenavOn()`; R-Bay settles a bid whose listing can't be rebuilt as a lost
+  auction refunded whole (`dropStale`); a GTS trade's evolution is applied on close (`Gx.evolveNow`) when its scene
+  never played.
 
 ## Garbage
 
@@ -2857,17 +2925,37 @@ luajit mods/woob_os/tests/gps_test.lua [emerald|firered|...]
 luajit mods/woob_os/tests/pokenav_test.lua [firered|leafgreen|ruby|sapphire|emerald]
 luajit mods/woob_os/tests/gb_test.lua [red|blue|yellow|gold|silver|crystal]
 luajit mods/woob_os/tests/pokecenter_test.lua [firered|leafgreen|ruby|sapphire|emerald]
+luajit mods/woob_os/tests/world_test.lua [firered|leafgreen|ruby|sapphire|emerald]
+luajit mods/woob_os/tests/world3d_test.lua [firered|leafgreen|ruby|sapphire|emerald]
+luajit mods/woob_os/tests/menus_test.lua [firered|leafgreen|ruby|sapphire|emerald]
+luajit mods/woob_os/tests/scenes_test.lua [emerald|firered]
+luajit mods/woob_os/tests/pokedex_test.lua [emerald|firered]
+luajit mods/woob_os/tests/optscreen_test.lua
+luajit mods/woob_os/tests/casino_test.lua [firered|...] [roulette|blackjack|holdem|race|fight]
+luajit mods/woob_os/tests/run_all.lua            # every file on every cart it covers, a line each
 SHOT_DIR=<dir> POKEPORT_GAME=firered POKEPORT_VERSION=firered \
   POKEPORT_DRIVER=mods/woob_os/tests/drivers/desktop_probe.lua love .
+# the transitions in the running game (Gen 3), checked: add LOVE_GRAPHICS_USE_OPENGLES=1 for Android's GL
+SHOT_DIR=<dir> POKEPORT_GAME=emerald POKEPORT_VERSION=emerald POKEPORT_DRIVER_PACED=1 TRANSITIONS_AUTO=1 \
+  POKEPORT_DRIVER=mods/woob_os/tests/drivers/transitions.lua love .
 python tools/modkit.py lint mods/woob_os
 ```
+
+What the headless tests can't see (real canvases and shaders) the transitions driver checks in the game
+(`TRANSITIONS_AUTO=1`, `SHOT_DIR/driver.log`, 31 checks, about three minutes): each of its eight screens whole
+within its way in (+0.25 s), gone within its way out of starting to leave, nothing (canvas, scissor, shader)
+left set as each of our hosts' draws returns -- the driver wraps `Tm.draw`, `Ts.draw`, `D.draw` and WoobPad's,
+since the shell's push / pop hides a leak by the frame's end -- nor at a frame's end; the dream's shader
+(`Tm.dreamMade`), the drawer's frosted glass (`D.frostMade` -> `Fr.made`) and the Pokémon Center's lighting
+(`Lt.made`, the nurse's own script in Oldale / Viridian) made. It logs the renderer, so an ES run shows
+"OpenGL ES". Back up the saves, options.lua and settings.lua around it (a new game, never saved).
 
 The headless test draws through a stand-in for `love.graphics` and checks the rows, the boot, the
 warm return, logging off, the bedroom, the options, every window shape and the garbage. The probe
 walks to a real Pokémon Center PC, runs Boxes and Items through the game's own scripts and takes
 shots (`d*.png`); then START, the watch's row, every app on the watch, a banner over the field and
 a tap on it (`w*.png`); then the Town Map and the Fly map in 3D (`t*.png`); on Ruby / Sapphire /
-Emerald the PokéNav's Phone and Condition (`n*.png`). `watch_test.lua` covers the START row, the watch's screens and apps,
+Emerald the PokéNav's Phone and Condition (`n*.png`). `pad_test.lua` covers the START row, WoobPad's screens and apps,
 `ctx.over`, every notification's source, the banners and their setting, and the garbage.
 `map3d_test.lua` covers every region's model, the towns' facts and badges, the player's cell, the
 D-pad reaching every town, the takeover's hand-backs (Fly, B, START, the setting, the other

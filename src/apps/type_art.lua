@@ -183,26 +183,29 @@ return function(K)
     local cv = canvases[fn]
     if cv ~= nil then return cv or nil end
     G = K.graphics()
-    local ok, made = pcall(function()
-      -- (smoothed edges where the graphics allow it: it's drawn large in a corner)
-      local okM, c = pcall(love.graphics.newCanvas, PX, PX, { msaa = 4 })
-      if not (okM and c) then c = love.graphics.newCanvas(PX, PX) end
-      c:setFilter("linear", "linear")
-      local prev = G.getCanvas()
-      G.push("all")
-      G.setCanvas(c)
-      G.clear(0, 0, 0, 0)
-      G.origin()
-      G.setScissor()
-      G.setColor(1, 1, 1, 1)
-      G.translate(PX / 2, PX / 2)
-      G.scale(PX * 0.44)
-      fn()
-      G.setCanvas(prev)
-      G.pop()
-      return c
-    end)
-    cv = ok and made or false
+    -- (smoothed edges where the graphics allow it: it's drawn large in a corner)
+    local okM, c = pcall(love.graphics.newCanvas, PX, PX, { msaa = 4 })
+    if not (okM and c) then okM, c = pcall(love.graphics.newCanvas, PX, PX) end
+    if not (okM and c) then
+      canvases[fn] = false
+      return nil
+    end
+    c:setFilter("linear", "linear")
+    -- (the push and the pop outside the painting's pcall: a picture that fails still leaves our target and the
+    -- stack as they were)
+    local prev = G.getCanvas()
+    G.push("all")
+    G.setCanvas(c)
+    G.clear(0, 0, 0, 0)
+    G.origin()
+    G.setScissor()
+    G.setColor(1, 1, 1, 1)
+    G.translate(PX / 2, PX / 2)
+    G.scale(PX * 0.44)
+    local ok = pcall(fn)
+    G.setCanvas(prev)
+    G.pop()
+    cv = ok and c or false
     canvases[fn] = cv
     K.rescissor()
     return cv or nil

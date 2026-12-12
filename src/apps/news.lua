@@ -31,7 +31,6 @@ local HOLD = 1.6
 
 return function(ctx, env)
   local K, Nw, T = env.K, env.news, env.T or NO_T
-  local UI = K.UI
   local W = { title = T("app.news") }
   local function session() return ctx.session or (env.session and env.session()) end
   local function se(name) if env.se then pcall(env.se, name) end end
@@ -51,8 +50,6 @@ return function(ctx, env)
     for i, story in ipairs(cast.stories) do if story.key == resume.state.story then st.i = i end end
   end
   ctx.resume = nil
-
-  local countText = K.textCache(function(k) return floor(k / 100) .. " / " .. k % 100 end)
 
   -- the story's words as lines that fit, each with its typed-out beginnings (made when the story or
   -- the width changes, never in a draw): the body, then each beat of a play-by-play on lines of its
@@ -153,7 +150,7 @@ return function(ctx, env)
   -- colour: World blue, Your Story orange, breaking red), the camera's shot framed in glass, the story on a
   -- frosted card, the ticker a strip of glass
   local RED, RED_DEEP, WHITE = { 236, 44, 56 }, { 150, 16, 28 }, { 255, 255, 255 }
-  local INK, BODY, SOFT = { 28, 28, 30 }, { 58, 58, 68 }, { 112, 112, 120 }
+  local INK, BODY = { 28, 28, 30 }, { 58, 58, 68 }
   local SHADE = { 0, 0, 0 }
   local TAG_WORLD, TAG_YOU = { 40, 150, 255 }, { 255, 156, 40 }
   local SCREEN_TOP, SCREEN_FOOT = { 30, 80, 170 }, { 10, 26, 70 }

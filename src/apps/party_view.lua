@@ -26,17 +26,13 @@ local C = {
 local STATUS_C = { [1] = { 160, 64, 160 }, [2] = { 216, 176, 32 }, [3] = { 140, 140, 150 }, [4] = { 96, 176, 216 },
                    [5] = { 232, 104, 56 }, [7] = { 220, 64, 64 } }
 local SHEEN_TOP, SHEEN_FOOT = { 255, 255, 255, 0.45 }, { 255, 255, 255, 0 }
-local TYPE = {
-  [0] = { 168, 168, 120 }, [1] = { 192, 48, 40 }, [2] = { 168, 144, 240 }, [3] = { 160, 64, 160 },
-  [4] = { 224, 192, 104 }, [5] = { 184, 160, 56 }, [6] = { 168, 184, 32 }, [7] = { 112, 88, 152 },
-  [8] = { 184, 184, 208 }, [9] = { 104, 160, 144 }, [10] = { 240, 128, 48 }, [11] = { 104, 144, 240 },
-  [12] = { 120, 200, 80 }, [13] = { 248, 208, 48 }, [14] = { 248, 88, 136 }, [15] = { 152, 216, 216 },
-  [16] = { 112, 56, 248 }, [17] = { 112, 88, 72 }, [18] = { 238, 153, 172 },
-}
+-- (each type's colour: the kit's K.TYPE, set when the window is made)
+local TYPE
 local STAT_KEYS = { "dex.stat.hp", "dex.stat.atk", "dex.stat.def", "dex.stat.spa", "dex.stat.spd", "dex.stat.spe" }
 local STAT_FIELDS = { "maxHp", "atk", "def", "spa", "spd", "spe" }
 
 return function(K, env, T, A, sumView)
+  TYPE = K.TYPE
   local V = {}
   local G = nil
   local outCubic, outBack, approach = K.outCubic, K.outBack, K.approach
