@@ -64,6 +64,7 @@ return function(ctx, env, makeView, makeSummary)
   end
   local function session() return ctx.session or (env.session and env.session()) end
   local function se(name) if env.se then pcall(env.se, name) end end
+  local function haptic(kind) if env.haptic then env.haptic(kind) end end
   local function now() return env.now and env.now() or 0 end
   local cur
   local function pressed(k) return cur:wasPressed(k) end
@@ -140,6 +141,7 @@ return function(ctx, env, makeView, makeSummary)
       Bx.setCurrent(session(), b)
       st.rect = nil
       se("SE_SELECT")
+      haptic("tick")
     end
   end
 
@@ -152,6 +154,7 @@ return function(ctx, env, makeView, makeSummary)
     if not held then return toast(why(reason), true) end
     st.held = held
     se("SE_SELECT")
+    haptic("select")
   end
   local function drop(addr)
     local held = st.held
@@ -185,6 +188,7 @@ return function(ctx, env, makeView, makeSummary)
       end
     end
     se("SE_SELECT")
+    haptic("land")
   end
   -- (what's still in the hand after a put-back, closed up -> the hand, or nil when it's empty)
   local function remaining(held)

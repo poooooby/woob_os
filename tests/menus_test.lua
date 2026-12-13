@@ -395,6 +395,133 @@ pframe(1, "up")
 pframe(1, "up")
 pframe(1, "a")
 T.check(s.party[1] == third and s.party[3] == first and P.view == "pick", "the two traded places")
+-- (and they're seen to: the old pictures shrink away, the new ones pop in past their size and settle)
+do
+  local env = X._test.env
+  local pic0, icon0 = env.monPic, env.monIconOf
+  local seen = {}
+  -- (the third place is a row, its picture an icon; the lead's, a full one, left out)
+  env.monPic = function() end
+  env.monIconOf = function(mon, _, _, size) seen[#seen + 1] = { mon = mon, size = size } end
+  local sw = P.swap
+  T.check(sw ~= nil and sw.a == 3 and sw.b == 1 and sw.oldA.mon == third and sw.oldB.mon == first, "the trade is being played")
+  -- (what's drawn of `mon` at `t` seconds into it: its size, 0 when it isn't there)
+  local function at(t, mon)
+    if sw then sw.at, sw.landed = clock - t, true end
+    P.swap = sw
+    for i = #seen, 1, -1 do seen[i] = nil end
+    Sh.frame(nil, VP)
+    for _, e in ipairs(seen) do if e.mon == mon then return e.size, #seen end end
+    return 0, #seen
+  end
+  local T_ = sw and sw.T or { OUT = 0.15, GROW = 0.34, EACH = 0.05, ALL = 0.54 }
+  -- (the third place, the first of the two to go: the old one there, then the old lead come to it)
+  local full = at(0, third)
+  local going = at(T_.OUT * 0.8, third)
+  T.check(full > 0 and going > 0 and going < full * 0.7, "the old one shrinks where it was (" .. full .. " -> " .. going .. ")")
+  local out = at(T_.OUT * 0.999, third) + at(T_.OUT + 0.001, first)
+  T.check(out < full * 0.2, "gone before the new one grows (" .. out .. ")")
+  local peak = 0
+  for k = 1, 20 do peak = math.max(peak, (at(T_.OUT + T_.GROW * k / 20, first))) end
+  local rest = at(T_.ALL - 0.0001, first)
+  T.check(rest > 0 and peak > rest * 1.04, "the new one pops past its size, then settles (" .. peak .. " / " .. rest .. ")")
+  local K = X._test.kit
+  T.eq(K.getFade(), 1, "nothing left faded")
+  if sw then sw.at = clock - T_.ALL end
+  Sh.frame(nil, VP)
+  T.check(P.swap == nil, "and it's over")
+  -- (SWITCH on itself: nothing to play)
+  env.monPic, env.monIconOf = pic0, icon0
+  pframe(1, "a")
+  pickRow(P, "SWITCH")
+  pframe(1, "a")
+  T.check(P.view == "pick" and P.swap == nil, "switched with itself: no trade played")
+end
+-- (the chosen card's border glides to the next card and takes its size)
+do
+  local K = X._test.kit
+  local ring0, rings = K.ring, {}
+  K.ring = function(b, rad, c, a, w)
+    if c == K.UI.accent or (c and c[1] == 10 and c[2] == 132 and c[3] == 255) then
+      rings[#rings + 1] = { b[1], b[2], b[3], b[4] }
+    end
+    return ring0(b, rad, c, a, w)
+  end
+  local function border(dt)
+    clock = clock + dt
+    for i = #rings, 1, -1 do rings[i] = nil end
+    Sh.frame(nil, VP)
+    return rings[#rings]
+  end
+  P.cur = 1
+  for _ = 1, 40 do border(0.05) end
+  local lead = border(0.05)
+  P.cur = 2
+  local mid = border(0.03)
+  for _ = 1, 40 do border(0.05) end
+  local row = border(0.05)
+  T.check(lead and mid and row and lead[4] > row[4] * 2, "the lead's border is the big card's, a row's a row's")
+  if lead and mid and row then
+    T.check(mid[1] > lead[1] and mid[1] < row[1] and mid[4] < lead[4] and mid[4] > row[4],
+      "between them it's on its way, its size too (" .. table.concat({ lead[1], mid[1], row[1] }, " ") .. ")")
+  end
+  K.ring = ring0
+  P.cur = 1
+end
+-- (haptics: a controller's motors for what matters, nothing for the rest)
+do
+  local env = X._test.env
+  local Hp, Hk = env.haptics, env.hintKeys
+  local love_ = rawget(_G, "love")
+  local js0 = love_.joystick
+  local pulses = {}
+  local padJ = { isVibrationSupported = function() return true end,
+                 setVibration = function(_, l, h, d) pulses[#pulses + 1] = { l, h, d } return true end,
+                 isGamepadDown = function() return false end }
+  love_.joystick = { getJoystickCount = function() return 1 end, getJoysticks = function() return { padJ } end }
+  local n
+  local function felt(f, wait)
+    clock = clock + (wait or 1)
+    n = #pulses
+    f()
+    return #pulses - n
+  end
+  Hk.set("pad")
+  -- (the module keeps the env's clock it was given: a fresh one over the test's)
+  local H2 = assert(loadfile((X._test.root or "mods/woob_os") .. "/src/haptics.lua"))()(function() return nil end, {
+    gen = 3, now = function() return clock end, device = function() return (Hk.now()) end, game = function() return nil end })
+  T.eq(felt(function() H2.play("tick") end), 1, "the next card: felt")
+  T.eq(felt(function() H2.play("tick") end, 0.07), 0, "running along: only the first")
+  T.eq(felt(function() H2.play("tick") end, 0.07), 0, "still held: still nothing")
+  T.eq(felt(function() H2.play("land") end, 0.02), 1, "something put down: felt whatever came before")
+  T.eq(felt(function() H2.sound("SE_SELECT") end), 0, "the cursor's own sound: nothing")
+  T.eq(felt(function() H2.sound("SE_FAILURE") clock = clock + 0.12 H2.step() H2.step() end), 2, "can't: two short ones")
+  for kind, k in pairs(H2.KINDS) do
+    T.check(k.low <= 0.5 and k.high <= 0.5 and k.pad <= 0.2, kind .. ": light")
+  end
+  Hk.set("keys")
+  T.eq(felt(function() H2.play("land") end), 0, "on a keyboard: nothing")
+  -- (through the window: the party's next card, and the option off)
+  clock = clock + 1
+  Hk.set("pad")
+  local play0, kinds = Hp.play, {}
+  Hp.play = function(kind) kinds[#kinds + 1] = kind return play0(kind) end
+  pframe(1, "down")
+  T.eq(table.concat(kinds, " "), "tick", "the party's next card: a tick")
+  pframe(1, "a")
+  T.eq(table.concat(kinds, " "), "tick select", "its menu: a select")
+  pframe(1, "b")
+  pframe(1, "up")
+  Hp.play = play0
+  local opts0 = run.loader.modOptions.woob_os
+  run.loader.modOptions.woob_os = { haptics = false }
+  n = #pulses
+  Hp.play("big")
+  T.eq(#pulses - n, 0, "Haptics off: nothing")
+  run.loader.modOptions.woob_os = opts0
+  love_.joystick = js0
+  Hk.set(nil)
+end
 -- (an item held: TAKE puts it in the Bag, the game's words)
 s.party[1].item, s.party[1].heldItem = ORAN, ORAN
 P.cur = 1

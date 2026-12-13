@@ -176,6 +176,7 @@ return function(ctx, env)
           job.silence()
           job.apply()
           job.burst()
+          if env.haptic then env.haptic("big") end
           spawnBurst(clock)
         end
       end

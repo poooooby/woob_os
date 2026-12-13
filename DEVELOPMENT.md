@@ -66,6 +66,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/arrange.lua` | Arranging the home grid and the dock: the long press, carrying an app, `dockApps` / `homeApps` |
 | `src/gear_panel.lua` | The Kanto Gear's own host: Slots, R-Bay and the GTS on its screen, a battle's menus there (`gearMenus`) |
 | `src/hint_keys.lua` | The hints' buttons as the player's own: keycaps for the bound keys, the controller's shapes, the plain caps on touch |
+| `src/haptics.lua` | Haptics: a controller's motors or a phone's, for the moments that matter |
 | `src/typefaces.lua`, `src/ui_atlas.lua` | The typefaces offered by the language's letters; the atlas's pictures (types, badges, pockets, the ball, ♀ / ♂) |
 | `src/light_colors.lua` | The PC's light strips' palettes |
 | `src/apps/type_art.lua` | Each type's and pocket's picture, painted once into a canvas |
@@ -811,13 +812,12 @@ is up.
 
 ## Notifications
 
-- **Each app's switch:** `Nt.SETTING[app]` (`notifyAuction`, `notifyGts`, `notifyPhone`, `notifyBank`,
+- **Each app's switch:** `Nt.SETTING[app]` (`notifyAuction`, `notifyGts`, `notifyBank`,
   `notifyErrands`, `notifyChallenges`, `notifyNews`; on unless set false) is read in `Nt.push` through
   `deps.setting`: off, the push returns nil and nothing is kept (no banner, no list entry, no sound),
   whichever path it came by. `Nt.APPS` is Settings' order; main.lua hands both to the windows as
   `env.notifications`. Settings > Notifications (`src/apps/settings.lua`, section `notify`) makes its
-  rows when it opens: Banners (`notifications`), then each app that's installed (the Phone only on
-  Emerald, where calls come) with its icon, R-Bay's `soonMinutes` under R-Bay. A switch list taller
+  rows when it opens: Banners (`notifications`), then each app that's installed with its icon, R-Bay's `soonMinutes` under R-Bay. A switch list taller
   than the window scrolls (`st.toggleTop`: the cursor's row kept in view on a press, the wheel free).
 
 `src/notify.lua` (Nt), made in `main.lua` and handed to the models as `deps.notify(kind, data,
@@ -1040,6 +1040,19 @@ screenshots each. Settings changed by hand during it are the real ones.
   flat bar, a pill -- never alike (the owner asked). A label that names no button, or a button the device has
   nothing for, keeps the plain cap. Nothing made per frame (key words memoised). Tests: optscreen_test. Driver:
   scratchpad `hints_driver.lua` (`Hk.set(device)`).
+- **Haptics** (2026-12-12): `src/haptics.lua` (Hp, `env.haptics`; the option `haptics`, also Settings >
+  Gameplay). The owner asked for light and few: a list's every step stays quiet. `env.haptic(kind)` from an action:
+  `tick` (the party's next card, a Pocket, a summary's page or Pokémon, a box, a home page, the trainer card
+  turned), `select` (an app opened, a Pokémon's menu, one picked up, a switch flipped), `land` (two trading places,
+  one set in a box, an item across the pad, an icon dropped), `good`, `deny` (two short ones), `big` (an evolution, a
+  jackpot). The sounds that already mean one (`SOUNDS`: `SE_FAILURE` -> deny, `SE_SHOP` -> good ...) come through
+  `env.se`; `SE_SELECT` never does; a notification's own sound doesn't go that way, so nothing is felt in the field.
+  A weaker one within `GAP` of another is left out; a `tick` within `TICK_GAP` of the last try too, so a held D-pad
+  is felt once. The device is `Hk.now()`'s: `"pad"` every controller with motors (`setVibration`), else (touch, or a
+  handheld's built-in controls with none) `love.system.vibrate` on Android / iOS, reached through the engine's
+  compat shim; `"keys"` nothing. The strength is the game's own VIBRATION (`options.haptics`), off with it; a press
+  of the engine's touch pad has buzzed already, so no `tick` / `select` on top. New windows: call `env.haptic` from
+  the action, never a draw, and only for something big. Test: menus_test.
 - **Moving between screens** (2026-12-11): a screen opened over another comes in as a drawer from the right,
   frosted glass over the one under it (the owner asked for Apple's material in place of a vignette), its own
   backdrop easing in over the glass from a third of the way through and on past its landing: one move. (Glass
@@ -1734,7 +1747,7 @@ Red / Blue / Yellow have none: no waypoint row).
   answered. The hang-up handset is `env.glyph` (the desktop's `phone` glyph, turned).
 - **Field calls:** `Sh.wrapCalls` wraps `MatchCall.startCall` (not a script's) and keeps the
   chosen message (`selectMessage` wrapped); when the call window ends, `main.lua`'s `onCall` logs it
-  (`Ph.incoming`) and pushes a "call" notification (opens the Phone on Recents).
+  (`Ph.incoming`: the Phone's Recents). No notification: the game has just shown the call itself.
 - **Condition** (`src/condition.lua`): `mon.contest` read directly (the engine's
   `Pokeblock.contest` writes a table when it's missing); the search is our own sort over the party
   and `Bx.boxMons`; `feed` is `Pokeblock.feed` then `tryClear`, refused at sheen 255 (as
@@ -2368,6 +2381,18 @@ on its types -- the battler's own when it's the one out (Color Change, Conversio
 by the owner's choice: no abilities, weather or items. The view's `matchChips` (row: beside the type badges, the HP
 10 units shorter to make room; the lead's big card: centred under its type chips); the multiple's words a constant
 table by 4 x the multiple. Tests: tests/menus_test.lua's last block.
+
+### The party's border and two trading places
+
+`party_view.lua`'s `drawRing`: the chosen card's border, eased to its place and size (`mv.rx .. rh`, rate 22 as the
+Bag's) and drawn over the cards; another party (`mv.ringP`) starts at its own card, and it's out while Confirm has
+the focus. SWITCH (`party.lua`'s `swap`): the model trades at once, and `P.swap = { a, b, oldA, oldB, at, T }` keeps
+the two cards as they were for the view to play (only when the two really traded). `swapping(P, i, card, clock)`
+gives each of the two slots the card to draw and sets `mv.pop` (the picture's size: out over `OUT`, in over `GROW`
+with `K.outBack`) and `mv.words` (everything else on the card), the second slot `EACH` later, the pane's colour
+crossing from the old type's to the new. `Pc.tick` plays the `land` haptic at `LAND` and drops it at `ALL`; input
+isn't held up meanwhile. The Game Boy games have it too (the same window). Tests: menus_test, gb_test. Driver:
+scratchpad `swap_driver.lua`.
 
 ### The party's look (round two)
 

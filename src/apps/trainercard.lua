@@ -126,6 +126,7 @@ return function(ctx, env)
     if to == st.page then return end
     st.from, st.page, st.flipAt, st.dir = st.page, to, now(), d
     se(card.sounds and card.sounds.flip or "SE_SELECT")
+    if env.haptic then env.haptic("tick") end
   end
   local function goTo(i)
     if i == st.page or st.outAt then return end

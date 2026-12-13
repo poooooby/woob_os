@@ -523,13 +523,13 @@ do
   draw(2)
   T.check(not st.winFailed, "the Notifications section draws")
   Settings.set("soonMinutes", 10)
-  -- each app that tells the player things: its own switch (the Phone only where calls come)
+  -- each app that tells the player things: its own switch (the Phone has none: a call comes through by itself)
   local rows, keys, at = SW.SECTIONS[si].toggles, {}, {}
   for i, t in ipairs(rows) do keys[#keys + 1] = t.key; at[t.key] = i end
   T.eq(rows[1].key, "notifications", "the banners first")
   T.check(at.notifyAuction and at.notifyGts and at.notifyBank and at.notifyErrands and at.notifyChallenges
     and at.notifyNews and rows[at.notifyAuction].app ~= nil, "an app's switch each, with its icon (" .. table.concat(keys, " ") .. ")")
-  T.eq(at.notifyPhone ~= nil, Sh.gameId() == "emerald", "the Phone's only where calls come")
+  T.check(at.notifyPhone == nil, "none for the Phone")
   -- R-Bay off: A on its row; nothing from it, the GTS's still come
   ss.toggleCursor = at.notifyAuction
   press("a")

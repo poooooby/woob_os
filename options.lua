@@ -32,6 +32,13 @@ return {
     description = "Bigger text in every WoobOS app. Words that don't fit get a little smaller to stay in place. Also in Settings > Display.",
   },
   {
+    key = "haptics",
+    label = "Haptics",
+    type = "toggle",
+    default = true,
+    description = "A light rumble for the moments that matter in WoobOS's screens (a Pokémon put down, a Pocket turned, something that can't be done), on a controller, or a phone's own. As strong as the game's VIBRATION setting. Also in Settings > Gameplay.",
+  },
+  {
     key = "woobpad",
     label = "WoobPad",
     type = "toggle",

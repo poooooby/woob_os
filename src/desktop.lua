@@ -216,6 +216,10 @@ return function(deps)
 
   local function now() return deps.now and deps.now() or 0 end
   local function se(name) if deps.se then pcall(deps.se, name) end end
+  local function haptic(kind)
+    local e = deps.env
+    if e and e.haptic then e.haptic(kind) end
+  end
   local function options()
     local ok, o = pcall(deps.options or function() return nil end)
     return ok and type(o) == "table" and o or {}
@@ -318,7 +322,10 @@ return function(deps)
     p = max(1, min(pages(), p))
     if p ~= r.page then
       r.page = p
-      if sound ~= false then se("SE_SELECT") end
+      if sound ~= false then
+        se("SE_SELECT")
+        haptic("tick")
+      end
     end
     -- (the cursor follows onto the page)
     local first = (p - 1) * r.perPage + 1
@@ -338,6 +345,7 @@ return function(deps)
     local app = appAt(which, i)
     if not app then return end
     se("SE_SELECT")
+    haptic("select")
     if app.id == "about" or app.id == "logoff" then
       r.zoom = nil
       return app.open(r.ctx)
@@ -493,12 +501,14 @@ return function(deps)
     r.focus = list
     if list == "dock" then r.dockCursor = i else r.cursor = i end
     se("SE_SELECT")
+    haptic("select")
   end
   local function drop()
     if not r.carry then return end
     r.carry = nil
     saveLayout()
     se("SE_SELECT")
+    haptic("land")
   end
   local function exitEdit()
     if r.carry then

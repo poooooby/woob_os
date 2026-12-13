@@ -3,6 +3,22 @@
 All notable changes to this mod are documented here, in
 [keep a changelog](https://keepachangelog.com/en/1.1.0/) format.
 
+## [Unreleased]
+
+### Added
+- **Pokémon trade places.** SWITCH in the Pokémon menu shows it: the two pictures shrink away as their words
+  fade, then each one pops in at its new place with a bounce and its words follow.
+- **The Pokémon menu's border glides.** The chosen card has a border that slides to the next one and grows or
+  shrinks to it, as the Bag's does.
+- **Haptics.** A light rumble on a controller, or a phone's own vibration, for what matters in WoobOS's
+  screens: a Pokémon or an item put down, the next Pokémon, Pocket or page, something opened or switched,
+  something that can't be done, a win, an evolution. Moving through a list stays quiet. As strong as the
+  game's VIBRATION setting, and off with it or with the Haptics option (Settings > Gameplay).
+
+### Removed
+- **No notification for a phone call.** On Emerald a call comes through by itself, so the banner after it
+  said the same thing twice. The call is still in the Phone's Recents.
+
 ## [0.36.0] - 2026-12-11
 
 ### Added

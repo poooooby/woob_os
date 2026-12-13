@@ -11,7 +11,7 @@
 --                      setting(key, default) -> an app's own switch (Settings > Notifications)
 --   Nt.APPS: the apps that tell the player things, in Settings' order ; Nt.SETTING[app]: its switch's key
 --       (on unless turned off; off: nothing from it at all, no banner and nothing in the list)
---   Nt.push(kind, data, quiet) kind "outbid" | "won" | "lost" | "soon" | "gts" | "call" | "gps" (the
+--   Nt.push(kind, data, quiet) kind "outbid" | "won" | "lost" | "soon" | "gts" | "gps" (the
 --       waypoint reached) ...; data { name, sp, key,
 --       where }; quiet: into the list only (the app the player is looking at said so itself)
 --   Nt.list() -> the records, newest first: { kind, app, title, text, sp, at, state }
@@ -35,20 +35,20 @@ local KEEP, WAITING = 20, 3
 local IN, HOLD, OUT, STALE = 0.3, 4, 0.35, 600
 -- swiped up: past FLICK units it goes, sliding AWAY units more over AWAY_T seconds; short of it, back over BACK_T
 local FLICK, AWAY, AWAY_T, BACK_T = 6, 30, 0.2, 0.22
-local APP = { outbid = "auction", won = "auction", lost = "auction", soon = "auction", gts = "gts", call = "phone",
+local APP = { outbid = "auction", won = "auction", lost = "auction", soon = "auction", gts = "gts",
               bank = "bank", challenge = "challenges", errand = "errands", swarm = "news", story = "news", gps = "map" }
 local SOUND = { outbid = "SE_FAILURE", won = "SE_SUCCESS", lost = "SE_SELECT", soon = "SE_SELECT", gts = "SE_PC_LOGIN",
-                call = "SE_POKENAV_CALL", bank = "SE_M_PAY_DAY", challenge = "SE_SUCCESS",
+                bank = "SE_M_PAY_DAY", challenge = "SE_SUCCESS",
                 errand = "SE_BALL_TRAY_BALL", swarm = "SE_PIN", story = "SE_PIN", gps = "SE_SUCCESS" }
 local TEXT = { outbid = "notify.outbid", won = "notify.won", lost = "notify.lost", soon = "notify.soon", gts = "notify.gts",
-               call = "notify.call", bank = "notify.bank", challenge = "notify.challenge",
+               bank = "notify.bank", challenge = "notify.challenge",
                errand = "notify.errand", swarm = "notify.swarm", story = "notify.story", gps = "notify.gps" }
-local TITLE = { auction = "app.auction", gts = "app.gts", phone = "app.phone", bank = "app.bank",
+local TITLE = { auction = "app.auction", gts = "app.gts", bank = "app.bank",
                 challenges = "app.challenges", errands = "app.errands", news = "app.news", map = "app.map" }
 -- each app's own switch (Settings > Notifications), and the order Settings lists them in
-local SETTING = { auction = "notifyAuction", gts = "notifyGts", phone = "notifyPhone", bank = "notifyBank",
+local SETTING = { auction = "notifyAuction", gts = "notifyGts", bank = "notifyBank",
                   errands = "notifyErrands", challenges = "notifyChallenges", news = "notifyNews" }
-local APPS = { "auction", "gts", "phone", "bank", "errands", "challenges", "news" }
+local APPS = { "auction", "gts", "bank", "errands", "challenges", "news" }
 -- the field's banner in the game's own pixels (240 x 160)
 local FIELD = { x = 36, y = 4, w = 168, h = 22 }
 
@@ -85,7 +85,7 @@ return function(deps)
     local okT, text = pcall(T.f, key, name, data.minutes or tostring(data.who or ""))
     local rec = { kind = kind, app = app, title = TITLE[app],
                   text = okT and text or name, sp = tonumber(data.sp) or data.sp, at = epoch(), t = now(),
-                  state = data.state or app == "gts" and { tab = "deposit" } or (app == "phone" and { tab = "recents" })
+                  state = data.state or app == "gts" and { tab = "deposit" }
                     or { tab = (kind == "won" or kind == "lost") and "mine" or "browse", key = data.key } }
     table.insert(recs, 1, rec)
     while #recs > KEEP do recs[#recs] = nil end

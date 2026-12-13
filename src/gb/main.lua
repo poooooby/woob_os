@@ -69,7 +69,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   local SC = { optScreen = loadSibling(mod, "src/options_screen.lua"), optWindow = loadSibling(mod, "src/apps/options.lua"),
                modsScreen = loadSibling(mod, "src/mods_screen.lua"),
                controlsScreen = loadSibling(mod, "src/controls_screen.lua"),
-               hintKeys = loadSibling(mod, "src/hint_keys.lua"),
+               hintKeys = loadSibling(mod, "src/hint_keys.lua"), haptics = loadSibling(mod, "src/haptics.lua"),
                gbOptions = loadSibling(mod, "src/gb/options.lua"), keyboard = loadSibling(mod, "src/keyboard.lua"),
                trainerCard = loadSibling(mod, "src/gb/trainercard.lua"),
                trainerCardWindow = loadSibling(mod, "src/apps/trainercard.lua"),
@@ -178,7 +178,13 @@ return function(mod, loadSibling, optionsRow, fontData)
   local function wallpaperFit() return Settings and Settings.get("wallpaperFit", "fill") or "fill" end
   env = {
     K = Kit, session = session, now = function() return love and love.timer and love.timer.getTime() or 0 end,
-    se = function(name) Host.se(name) end, gen = gen, host = Host,
+    -- (a sound that means something is felt too: src/haptics.lua; haptic(kind) is the rest)
+    se = function(name)
+      Host.se(name)
+      if SC.hp then SC.hp.sound(name) end
+    end,
+    haptic = function(kind) if SC.hp then SC.hp.play(kind) end end,
+    gen = gen, host = Host,
     prewarm = function() end,
     T = T, wall = Wall, gameId = gameId, wallpaper = wallpaper,
     language = function() return T and T.code() or "en" end,
@@ -218,6 +224,15 @@ return function(mod, loadSibling, optionsRow, fontData)
       return ok
     end,
   }
+  if SC.haptics then
+    SC.hp = SC.haptics(engine, { gen = gen, now = env.now, on = function() return option("haptics", true) ~= false end,
+      device = function()
+        if env.hintKeys then return (env.hintKeys.now()) end
+        return "keys"
+      end,
+      game = function() return Host.game() end })
+    env.haptics = SC.hp
+  end
   if Gd then
     env.gd = Gd
     env.money = Gd.money
@@ -854,7 +869,9 @@ return function(mod, loadSibling, optionsRow, fontData)
                     open = function(ctx) ctx.over(function(back) Host.decorate(back) end) end })
   end
   Nt = makeNotify and makeNotify({
-    K = Kit, T = T, now = env.now, epoch = os.time, se = env.se, apps = Apps, monIcon = env.monIcon,
+    K = Kit, T = T, now = env.now, epoch = os.time, apps = Apps, monIcon = env.monIcon,
+    -- (a banner's sound alone: nothing felt in the hand while walking about)
+    se = function(name) Host.se(name) end,
     glyph = function(...) if Desktop then return Desktop.glyph(...) end end,
     enabled = function() return not Settings or Settings.get("notifications", true) ~= false end,
     setting = function(key, default)
@@ -985,6 +1002,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   end
   local function frame(game)
     gfx.gfxCheck()
+    if SC.hp then SC.hp.step() end
     local m3 = env.map3d
     if not m3 then return end
     local g = gameId()

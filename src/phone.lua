@@ -5,13 +5,14 @@
 -- and Gym Leaders fought, their profiles, who's ready for a rematch; those games have no calls).
 -- The recent calls (30) and the favourites are kept in the save ("phone"): they rewind with it.
 --
---   Ph = Phone(engine, deps)   deps: save (mod.save) ; now() -> the device's seconds ; notify(kind, data) ;
+--   Ph = Phone(engine, deps)   deps: save (mod.save) ; now() -> the device's seconds ;
 --                              image(path) -> one of the mod's own pictures
 --   Ph.family(s) -> "emerald" | "rs" | nil        Ph.available(s) -> the game has given it
 --   Ph.contacts(s) -> { contact }   contact = { key, name, desc, pic, place, rematch, nearby, canCall,
 --                                                check = { lines } }
 --   Ph.call(s, contact) -> text, ok (logged)      Ph.recents(s) ; Ph.isFav(s, key) ; Ph.toggleFav(s, key)
---   Ph.incoming(s, name, text, pic) (the field's calls: logged, and a notification)
+--   Ph.incoming(s, name, text, pic) (the field's calls: into Recents, nothing more -- the game's own call
+--                                           window has just shown it)
 --   Ph.picture(pic) -> a love Image or nil (kept): a number is the game's trainer picture; "mom",
 --                      "scott", "stone" (the mod's assets/*.png, Wooble's) and "birch" (the Professor of
 --                      the game's new-game speech) stand in for the Emerald contacts the game has none for
@@ -238,7 +239,6 @@ return function(engine, deps)
   -- a call the game made in the field (src/shell.lua wraps MatchCall.startCall)
   function Ph.incoming(s, name, text, pic)
     log(name, nil, text, pic, true)
-    if deps.notify then deps.notify("call", { name = name, text = text, pic = pic }) end
   end
 
   -- the words of a call window's message (the field's calls)

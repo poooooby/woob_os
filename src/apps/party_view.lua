@@ -4,6 +4,9 @@
 -- HP bar filling and emptying, its status, the item it holds; while an item's used, whether it can (a TM's
 -- able / learned). Over them: the chosen one's menu by its card, the game's words in a bubble along the
 -- foot (yes / no beside them), a list to pick from, a level's stats. The summary is the Boxes' view.
+-- The chosen card's border glides from card to card, growing and shrinking to each (the lead's is the big
+-- one). Two trading places (SWITCH): their pictures shrink and their words fade, then each place's new one
+-- pops in with a bounce and its words after it (P.swap, its seconds in P.swap.T: src/apps/party.lua).
 -- Nothing made while drawing but a wrapped text's lines when the text or the width changes.
 --
 --   View(K, env, T, A, sumView) -> { draw(body, clock, portrait, P) }
@@ -133,7 +136,12 @@ return function(K, env, T, A, sumView)
   local BALL_BG = { 255, 255, 255 }
   -- the motion's numbers
   local mv = { r = 0.6, g = 0.6, b = 0.6, r2 = 0.6, g2 = 0.6, b2 = 0.6, coloured = false, lastT = nil,
-               selX = nil, selY = nil, menuAt = 0, menu = nil, prompt = nil, promptAt = 0 }
+               menuAt = 0, menu = nil, prompt = nil, promptAt = 0,
+               -- (the border's place and size, and the party it's on: another one starts at its own card)
+               rx = 0, ry = 0, rw = 0, rh = 0, ringP = nil,
+               -- (the card being drawn: its picture's size and its words' opacity, 1 but while two trade places;
+               -- the colour its pane is easing from)
+               pop = 1, words = 1, was = nil, wasK = 1 }
   V.motion = mv
   -- each slot's place (units), filled by the layout
   local GX, GY, GW, GH = { 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0 }
@@ -340,7 +348,13 @@ return function(K, env, T, A, sumView)
     end
     K.shadow(b, rad, sel and 1.8 or 1.1, sel and 0.12 or 0.07)
     if sel then
-      if t then K.col(t, 0.72) else K.col(C.slate, 0.7) end
+      -- (two trading places: the old one's colour going as the new one's comes)
+      if mv.was and mv.wasK < 1 then
+        K.col(mv.was, 0.72 * (1 - mv.wasK))
+        K.box("fill", b, rad)
+      end
+      local k = mv.was and mv.wasK or 1
+      if t then K.col(t, 0.72 * k) else K.col(C.slate, 0.7 * k) end
     else
       K.col(C.white, 0.5)
     end
@@ -407,16 +421,23 @@ return function(K, env, T, A, sumView)
     local bob = sel and sin(clock * 5) * 0.8 or 0
     local pcx, pcy = x + w / 2, y + 4 + ps / 2 + (card.active and 5 or 0)
     K.glow(pcx, pcy, ps * 0.6, ps * 0.5, C.white, sel and 0.32 or 0.2)
-    K.col(C.black, 0.16)
-    G.ellipse("fill", K.X(pcx), K.Y(pcy + ps * 0.44), ps * 0.26 * K.sc, ps * 0.055 * K.sc)
-    if env.monPic then env.monPic(card.sp, pcx - ps / 2, pcy - ps / 2 + bob, ps, 1, card.mon) end
-    K.rescissor()
+    -- (while two trade places: shrunk towards its feet, its shadow with it)
+    local pop = mv.pop
+    if pop > 0.02 then
+      K.col(C.black, 0.16)
+      G.ellipse("fill", K.X(pcx), K.Y(pcy + ps * 0.44), ps * 0.26 * pop * K.sc, ps * 0.055 * pop * K.sc)
+      local s = ps * pop
+      if env.monPic then env.monPic(card.sp, pcx - s / 2, pcy + ps * 0.44 - s * 0.94 + bob, s, 1, card.mon) end
+      K.rescissor()
+    end
     -- (the lead's medal, unless a team's number takes its corner)
     local cx0 = x + 3
     if i == 1 and not card.orderN then
       leadBadge(x + 2.5, y + 2.5, 5.2)
       cx0 = x + 15
     end
+    local f0 = K.getFade()
+    K.setFade(f0 * mv.words)
     if card.active then cx0 = cx0 + chip(T("party.inBattle"), cx0, y + 3, 7.4, 4.4, C.accent, "dot") + 1 end
     if card.ally then chip(card.ally, cx0, y + 3, 7.4, 4.4, C.slate2, nil) end
     if card.item then heldMark(card, x + w - 11, y + 3, 8) end
@@ -468,6 +489,7 @@ return function(K, env, T, A, sumView)
       if ty + lineH(fsz) <= foot then ty = fact(T("sum.nature"), card.nature, x + 5, ty, w - 10, fsz, ink, soft) end
       if ty + lineH(fsz) <= foot then fact(T("sum.item"), card.itemTitle or card.itemName, x + 5, ty, w - 10, fsz, ink, soft) end
     end
+    K.setFade(f0)
     orderBadge(card, x + 2, y + 2)
     K.addHit(b, "win", A.CARD + i)
   end
@@ -488,8 +510,14 @@ return function(K, env, T, A, sumView)
     local ix = x + 1 + is / 2
     local isz = mh > 0 and max(14, min(is, h + 1 - mh)) or is
     local iy = mh > 0 and max(y - 1, y + (h - isz - mh + 1) / 2) or y + (h - is) / 2
-    if env.monIconOf then env.monIconOf(card.mon, ix - isz / 2, iy - hop, isz, frame, 1) end
+    local pop = mv.pop
+    if env.monIconOf and pop > 0.02 then
+      local s = isz * pop
+      env.monIconOf(card.mon, ix - s / 2, iy + (isz - s) / 2 - hop, s, frame, 1)
+    end
     K.rescissor()
+    local f0 = K.getFade()
+    K.setFade(f0 * mv.words)
     if mh > 0 then env.gmaxMark(ix, min(y + h - 0.3, iy + isz - 1 + mh), mh) end
     if card.item then heldMark(card, x + is - 6, y + h - 7.5, 6.5) end
     local tx = x + is + 2
@@ -525,9 +553,45 @@ return function(K, env, T, A, sumView)
     end
     if card.active then lx = lx + fitChip(T("party.inBattle"), lx, ly - 0.8, 6.2, 3.8, C.accent, "dot", hpX - lx) + 1 end
     vitals(P, i, card, x + w - right - 3, y + h / 2 - 2.2, right, 3.8, clock, dt, onDark)
+    K.setFade(f0)
     if i == 1 and not card.orderN then leadBadge(x + 0.5, y + 0.5, 3.4) end
     orderBadge(card, x + 2, y + 2)
     K.addHit(b, "win", A.CARD + i)
+  end
+
+  -- two trading places: how far slot i's along -> the card to draw there now (the old one first), mv's pop,
+  -- words and pane colour set for it
+  local function swapping(P, i, card, clock)
+    mv.pop, mv.words, mv.was = 1, 1, nil
+    local s = P.swap
+    if not s or (i ~= s.a and i ~= s.b) then return card end
+    local old, SWAP = i == s.a and s.oldA or s.oldB, s.T
+    local t = clock - s.at - (i == s.b and SWAP.EACH or 0)
+    if t < SWAP.OUT then
+      local k = max(0, t / SWAP.OUT)
+      mv.pop, mv.words = 1 - k * k * k, 1 - outCubic(k)
+      return old
+    end
+    t = t - SWAP.OUT
+    mv.pop, mv.words = max(0, outBack(t / SWAP.GROW)), outCubic((t - SWAP.GROW * 0.25) / SWAP.WORDS)
+    mv.was, mv.wasK = not old.egg and old.t1 and TYPE[old.t1] or C.slate, outCubic(t / SWAP.WORDS)
+    return card
+  end
+
+  -- the chosen card's border, gliding from card to card and to each one's size (as the Bag's does)
+  local function drawRing(P, dt, e)
+    local i = P.cur
+    local gx, gy, gw, gh = GX[i], GY[i], GW[i], GH[i]
+    if mv.ringP ~= P then
+      mv.ringP = P
+      mv.rx, mv.ry, mv.rw, mv.rh = gx, gy, gw, gh
+    else
+      mv.rx, mv.ry = approach(mv.rx, gx, dt, 22), approach(mv.ry, gy, dt, 22)
+      mv.rw, mv.rh = approach(mv.rw, gw, dt, 22), approach(mv.rh, gh, dt, 22)
+    end
+    if not P.cards[i] or P.confirmFocus then return end
+    K.ring(K.R(mv.rx - 0.9, mv.ry - 0.9, mv.rw + 1.8, mv.rh + 1.8), (i == 1 and not P.narrow) and 6.9 or 5.9,
+      C.accent, e, 1)
   end
 
   -- an empty place: faint glass
@@ -772,7 +836,7 @@ return function(K, env, T, A, sumView)
     layout(P, x + M, top, w - M * 2, y + h - M - top)
     local picking = P.view == "switch" or P.view == "softboiled"
     for i = 1, 6 do
-      local c = P.cards[i]
+      local c = swapping(P, i, P.cards[i], clock)
       -- (the cards settling in one after another as it opens)
       local e = outCubic((clock - P.openAt - (i - 1) * 0.04) / 0.32)
       K.rise(e, 6)
@@ -790,6 +854,8 @@ return function(K, env, T, A, sumView)
       end
       K.settle(e)
     end
+    mv.pop, mv.words, mv.was = 1, 1, nil
+    drawRing(P, dt, outCubic((clock - P.openAt - (P.cur - 1) * 0.04 - 0.12) / 0.25))
     if P.view == "menu" and P.menu then drawMenu(P, clock, body) else mv.menu = nil end
     if P.prompt then drawPrompt(P, clock, body) else mv.prompt = nil end
     K.scissor(bodyNow)

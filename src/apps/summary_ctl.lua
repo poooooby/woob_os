@@ -32,6 +32,7 @@ return function(env, T, A, TABS)
   local Bx = env.bx
   local Ctl = {}
   local function se(name) if env.se then pcall(env.se, name) end end
+  local function haptic(kind) if env.haptic then env.haptic(kind) end end
   local function now() return env.now and env.now() or 0 end
 
   local function cry(S)
@@ -52,7 +53,10 @@ return function(env, T, A, TABS)
     S.move = (S.learn or S.choose) and 1 or nil
     S.rec = Bx.summary(S.session(), S.list[i], T)
     S.at = now()
-    if not quiet then se("SE_SELECT") end
+    if not quiet then
+      se("SE_SELECT")
+      haptic("tick")
+    end
     cry(S)
   end
 
@@ -87,6 +91,7 @@ return function(env, T, A, TABS)
     if t == S.tab then return end
     S.tab, S.move, S.swap, S.top = t, nil, nil, 0
     se("SE_SELECT")
+    haptic("tick")
   end
 
   -- a move chosen to forget (k: the row; the one past the four is the new move: none forgotten)

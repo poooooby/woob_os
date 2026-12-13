@@ -184,14 +184,14 @@ if EMERALD then
     T.check(#Ph.recents(s) == 0 and not Ph.isFav(s, rox.key), "another save: its own (none)")
     saveData.phone = mine
   end
-  -- (the field's calls: logged, and a notification)
+  -- (the field's calls: logged, and nothing more: the call itself has just been on the screen)
   T.check(rawget(require("src.core.game3.rse.match_call"), "__woobOs") ~= nil, "the field's calls are caught")
   Nt.reset()
   X._test.onCall(s, rox and rox.entry and require("src.core.game3.rse.rematch").trainerIds(
     require("src.core.game3.rse.match_call").entryRematchIdx(rox.entry))[1] or 265, { key = "gText_CallCantBeMadeHere",
     ctx = {} })
-  T.check(Ph.recents(s)[1].incoming and Nt.list()[1] and Nt.list()[1].kind == "call" and Nt.list()[1].app == "phone",
-    "a field call: in Recents, and a notification that opens the Phone")
+  T.check(Ph.recents(s)[1].incoming, "a field call: in Recents")
+  T.eq(#Nt.list(), 0, "and no notification")
 else
   T.check(true, "Ruby / Sapphire: Trainer's Eyes' contacts (no calls)")
   local text, ok = Ph.call(s, { canCall = false })
@@ -534,7 +534,7 @@ do
     for k, v in pairs(en) do
       if k:match("^phone%.") or k:match("^cond%.") or k:match("^pokenav%.") or k:match("^ribbons%.") or k == "app.phone"
           or k == "app.condition" or k == "app.ribbons"
-          or k:match("^settings%.pokenav") or k == "notify.call" then
+          or k:match("^settings%.pokenav") then
         if not t[k] then gaps[#gaps + 1] = k
         else
           for _, pat in ipairs({ "%%s", "%%d" }) do

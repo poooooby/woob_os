@@ -413,7 +413,7 @@ local function body(game, log, auto)
       Sh.openWatch(s0)
       waitFor(function() return Wt.isOpen() end, 120)
     end },
-    { title = "Notifications", words = "The list on WoobPad: outbids, trades, calls.", enter = function()
+    { title = "Notifications", words = "The list on WoobPad: outbids, trades, teams back.", enter = function()
       field()
       Nt.push("outbid", { name = "PIKACHU", sp = nat(25) }, true)
       Nt.push("gts", { name = "EEVEE", sp = nat(133), who = "KAI" }, true)

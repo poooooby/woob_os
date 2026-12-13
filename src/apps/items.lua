@@ -161,6 +161,7 @@ return function(ctx, env)
         pcall(env.pad.transfer, row.id, st.focus == "pc" and "in" or "out")
       end
       local what = row.name .. (row.showQty and (" ×" .. qty) or "")
+      if env.haptic then env.haptic("land") end
       toast(T.f(toss and "items.tossed" or (st.focus == "pc" and "items.toBag" or "items.toPc"), what))
     else
       toast(T(why and ("reason.item." .. why) or "failed"), true)

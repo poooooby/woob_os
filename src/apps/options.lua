@@ -209,6 +209,7 @@ return function(ctx, env)
     local ok, res = pcall(r.step, ectx, dir)
     if not ok then return false end
     se("SE_SELECT")
+    if r.kind == "toggle" and env.haptic then env.haptic("select") end
     changed(p, r, res == true)
     -- (its words changed: the old ones swiped out the way it was turned, the new ones in after them)
     local nr = p.rows[p.cur]

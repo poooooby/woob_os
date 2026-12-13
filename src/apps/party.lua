@@ -11,6 +11,9 @@
 --                                     the state the view draws (st.party)
 --   Pc.input(P, input, nav) / Pc.tap(P, arg) -> "close" when the menu's done (m.result says how) ;
 --   Pc.hints(P) ; Pc.tick(P, clock) (once a frame: an HP bar's fill, LearnMove's turn) ;
+--   P.swap = { a, b, oldA, oldB, at, T }: two that have just traded places (SWITCH) and the cards they were;
+--                                     the view plays it (T = Pc.SWAP, its seconds), the party already in its new
+--                                     order ; nil again once it's over
 --   Pc.giveFromBag(P, item, source, after) (the game's bag gave one while ours waited)
 
 local max, min, floor = math.max, math.min, math.floor
@@ -32,6 +35,7 @@ return function(env, T, A, Ctl)
   local Pt = env.party
   local Pc = {}
   local function se(name) if env.se then pcall(env.se, name) end end
+  local function haptic(kind) if env.haptic then env.haptic(kind) end end
   local function now() return env.now and env.now() or 0 end
 
   -- ------- the cards
@@ -121,6 +125,7 @@ return function(env, T, A, Ctl)
     P.cur = i
     P.m.cursor = i
     se("SE_SELECT")
+    haptic("tick")
   end
 
   -- ------- the flows' way in (src/party.lua's `ui`)
@@ -245,6 +250,7 @@ return function(env, T, A, Ctl)
     P.menu = { rows = rows, sel = 1, kind = kind, at = now(), i = P.cur }
     P.view = "menu"
     se("SE_SELECT")
+    if kind == "main" then haptic("select") end
   end
 
   -- a battle's choice: the game's validate first (its words, back to picking), else the menu closes with it
@@ -379,6 +385,25 @@ return function(env, T, A, Ctl)
     end
   end
 
+  -- the trade, in seconds: the old ones out, then the new ones in (GROW the picture's pop, WORDS its text), the
+  -- second place EACH after the first; LAND: when the first is at its biggest
+  local SWAP = { OUT = 0.15, GROW = 0.34, WORDS = 0.2, EACH = 0.05 }
+  SWAP.LAND, SWAP.ALL = SWAP.OUT + SWAP.GROW * 0.5, SWAP.OUT + SWAP.GROW + SWAP.EACH
+  Pc.SWAP = SWAP
+
+  -- SWITCH's second one chosen: the two trade places, the view shrinking the old ones away and popping the new in
+  -- (only once they really have: a model that refused, or stopped on an error, leaves the cards as they are)
+  local function swap(P, a, b)
+    local oldA, oldB = P.cards[a], P.cards[b]
+    run(P, Pt.swap, P.c, a, b)
+    P.view, P.from = "pick", nil
+    refresh(P)
+    local newA, newB = P.cards[a], P.cards[b]
+    if oldA and oldB and newA and newB and newA.mon == oldB.mon and newB.mon == oldA.mon then
+      P.swap = { a = a, b = b, oldA = oldA, oldB = oldB, at = now(), T = SWAP, landed = false }
+    end
+  end
+
   -- A on a card, by what the menu is for
   local function act(P, i)
     local c = P.c
@@ -386,7 +411,7 @@ return function(env, T, A, Ctl)
     if not card then return end
     if P.view == "switch" then
       se("SE_SELECT")
-      if i ~= P.from then run(P, Pt.swap, c, P.from, i) end
+      if i ~= P.from then return swap(P, P.from, i) end
       P.view, P.from = "pick", nil
       refresh(P)
       return
@@ -713,6 +738,15 @@ return function(env, T, A, Ctl)
     end
     local a = P.anim
     if a and clock - a.t0 >= a.dur then finishAnim(P) end
+    local s = P.swap
+    if s then
+      local t = clock - s.at
+      if not s.landed and t >= SWAP.LAND then
+        s.landed = true
+        haptic("land")
+      end
+      if t >= SWAP.ALL then P.swap = nil end
+    end
     if P.pd and not P.done and not P.prompt then pdStep(P) end
     -- (the tutor's script naming the one already: straight to it)
     if P.autoSlot and P.base == "move_tutor" and not P.prompt then

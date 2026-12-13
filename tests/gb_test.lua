@@ -2415,6 +2415,7 @@ do
   P.cur = 2
   press1("a")
   T.check(pty[1].species == "PIDGEY" and P.view == "pick", "the two traded places")
+  T.check(P.swap ~= nil and P.swap.oldA.mon == pty[2] and P.swap.oldB.mon == pty[1], "seen to: the old cards going, the new coming")
   Pt.swap(P.c, 1, 2)
   -- (STATS: the summary inside)
   press1("a")

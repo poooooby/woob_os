@@ -118,7 +118,7 @@ return function(mod)
                optScreen = loadSibling(mod, "src/options_screen.lua"), optWindow = loadSibling(mod, "src/apps/options.lua"),
                modsScreen = loadSibling(mod, "src/mods_screen.lua"),
                controlsScreen = loadSibling(mod, "src/controls_screen.lua"),
-               hintKeys = loadSibling(mod, "src/hint_keys.lua"),
+               hintKeys = loadSibling(mod, "src/hint_keys.lua"), haptics = loadSibling(mod, "src/haptics.lua"),
                objectives = loadSibling(mod, "src/map3d/objectives.lua"),
                objectivesView = loadSibling(mod, "src/map3d/objectives_view.lua"),
                shopKind = loadSibling(mod, "src/map3d/shop_kind.lua"),
@@ -481,7 +481,13 @@ return function(mod)
   local function wallpaperFit() return Settings and Settings.get("wallpaperFit", "fill") or "fill" end
   local env = {
     K = Kit, session = session, now = function() return love and love.timer and love.timer.getTime() or 0 end,
-    se = function(name) if Sh then Sh.se(name) end end, itemIcon = itemIcon, monIcon = monIcon,
+    -- (a sound that means something is felt too: src/haptics.lua; haptic(kind) is the rest)
+    se = function(name)
+      if Sh then Sh.se(name) end
+      if SC.hp then SC.hp.sound(name) end
+    end,
+    haptic = function(kind) if SC.hp then SC.hp.play(kind) end end,
+    itemIcon = itemIcon, monIcon = monIcon,
     prewarm = function(names, priority) if Sh then Sh.prewarm(names, priority) end end,
     inv = makeInv and makeInv(engine, { titled = T and T.titled }), mb = makeMb and makeMb(engine), bx = makeBx and makeBx(engine, { titled = T and T.titled }),
     mart = makeMart and makeMart(engine, { save = mod.save }),
@@ -529,6 +535,15 @@ return function(mod)
   }
   -- (the Mart names a TM with its move as the Bag and the Items window do: the item model's name)
   if env.mart and env.inv then env.mart.nameOf = env.inv.nameOf end
+  if SC.haptics then
+    SC.hp = SC.haptics(engine, { gen = 3, now = env.now, on = function() return option("haptics", true) ~= false end,
+      device = function()
+        if env.hintKeys then return (env.hintKeys.now()) end
+        return "keys"
+      end,
+      game = function() return Sh and Sh.game and Sh.game() or nil end })
+    env.haptics = SC.hp
+  end
   -- the notifications: pushed by the models below, made once the apps are (Nt set further down);
   -- quiet (the list only) while the player is looking at that app already
   local Nt, Desktop, Watch
@@ -540,7 +555,7 @@ return function(mod)
     return Sh ~= nil and Sh.showing(id)
   end
   -- (which app a kind of notification belongs to; R-Bay's are the rest)
-  local NOTIFY_APP = { gts = "gts", call = "phone", bank = "bank", challenge = "challenges", errand = "errands",
+  local NOTIFY_APP = { gts = "gts", bank = "bank", challenge = "challenges", errand = "errands",
                        swarm = "news", story = "news", gps = "map" }
   local function notify(kind, data, quiet)
     if not Nt then return end
@@ -1110,7 +1125,7 @@ return function(mod)
   -- the PokéNav's apps: the Phone (its contacts, the game's calls, recents and favourites in the
   -- save) and Condition (the contest conditions, the Pokéblock case)
   if makePhone then
-    env.phone = makePhone(engine, { save = mod.save, now = os.time, notify = notify, titled = T and T.titled,
+    env.phone = makePhone(engine, { save = mod.save, now = os.time, titled = T and T.titled,
                                     image = function(path) return mod.assets:image(path) end })
   end
   if makeCondition and env.bx then env.condition = makeCondition(engine, { bx = env.bx, titled = T and T.titled }) end
@@ -1415,7 +1430,9 @@ return function(mod)
   local CURRENCY_GLYPH, CURRENCY_EM, CURRENCY_DROP, CURRENCY_BOLD = 0xB7, 11, -0.04, 0.6
   local signAdvance, signAdvanceFor
   Nt = makeNotify and makeNotify({
-    K = Kit, T = T, now = env.now, epoch = os.time, se = env.se, monIcon = monIcon, apps = Apps,
+    K = Kit, T = T, now = env.now, epoch = os.time, monIcon = monIcon, apps = Apps,
+    -- (a banner's sound alone: nothing felt in the hand while walking about)
+    se = function(name) if Sh then Sh.se(name) end end,
     glyph = function(...) if Desktop then return Desktop.glyph(...) end end,
     enabled = function() return not Settings or Settings.get("notifications", true) ~= false end,
     setting = function(key, default)
@@ -1600,6 +1617,7 @@ return function(mod)
   end
   local function frame(game)
     SC.gfxCheck()
+    if SC.hp then SC.hp.step() end
     if env.notice then env.notice.step(game) end
     local m3 = env.map3d
     if not m3 then return end
@@ -1650,7 +1668,7 @@ return function(mod)
     end,
     log = function(fmt, ...) mod.log:warn(fmt, ...) end,
   }) or nil
-  -- (a call in the field: who, and their words, into the Phone's recents and a notification)
+  -- (a call in the field: who, and their words, into the Phone's recents)
   local function onCall(s, trainerId, msg)
     if not env.phone then return end
     local MC, Trainers = engine("src.core.game3.rse.match_call"), engine("src.core.game3.scripting.trainers")

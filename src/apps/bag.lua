@@ -44,6 +44,7 @@ return function(env, T, A, Pc)
   local Bg = env.bagRules
   local Bc = {}
   local function se(name) if env.se then pcall(env.se, name) end end
+  local function haptic(kind) if env.haptic then env.haptic(kind) end end
   local function now() return env.now and env.now() or 0 end
 
   local function rowsOf(B)
@@ -232,6 +233,7 @@ return function(env, T, A, Pc)
     B.dir, B.pageAt = dir, now()
     clamp(B)
     se("SE_SELECT")
+    haptic("tick")
   end
   Bc.turn = turn
   local function toPocket(B, i)

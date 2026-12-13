@@ -3,8 +3,7 @@
 --   Wallpaper  the classic colours, five drawn wallpapers, the pictures in wallpapers/ (a picture
 --              shows Fill | Stretch by the title: SELECT or a tap switches)
 --   Notifications  the banners over the field and in the screens, then each app that tells the player
---              things, on or off (with its icon; only the apps installed; the Phone only where calls
---              come: Emerald), R-Bay's ending-soon alert under R-Bay
+--              things, on or off (with its icon; only the apps installed), R-Bay's ending-soon alert under R-Bay
 --   Display    the theme, the text size: Normal, Large, Larger (the kit's K.setTextScale, through main.lua), the
 --              typeface (src/typefaces.lua: only those with the language's letters, env.typefaces())
 --   WoobPad    its row in the START menu
@@ -94,7 +93,9 @@ local NAV_TOGGLES = {
 -- (Gameplay: the Pokédex's row only while the mod's Pokédex option is on; made when the window opens)
 local DEX_TOGGLE, SWARM_TOGGLE = { key = "pokedexApp", label = "settings.pokedexApp" },
   { key = "swarms", label = "settings.swarms" }
-local GAME_TOGGLES = { DEX_TOGGLE, SWARM_TOGGLE }
+-- (a light touch in the hand for what matters: the mod's own option)
+local HAPTIC_TOGGLE = { key = "haptics", label = "settings.opt.haptics", opt = true }
+local GAME_TOGGLES = { DEX_TOGGLE, SWARM_TOGGLE, HAPTIC_TOGGLE }
 local ALL_SECTIONS = {
   { id = "language", key = "settings.language", tile = C.langTile },
   { id = "wallpaper", key = "settings.wallpaper", tile = C.wallTile },
@@ -165,8 +166,8 @@ return function(ctx, env)
   W.state = st
   W.SECTIONS = SECTIONS
 
-  -- the Notifications rows: the banners, then each app that tells the player things (installed; the
-  -- Phone only where calls come), R-Bay's ending-soon alert under R-Bay
+  -- the Notifications rows: the banners, then each app that tells the player things (installed),
+  -- R-Bay's ending-soon alert under R-Bay
   local function notifyRows()
     for i = #NOTIFY_TOGGLES, 1, -1 do NOTIFY_TOGGLES[i] = nil end
     NOTIFY_TOGGLES[1] = { key = "notifications", label = "settings.banners" }
@@ -174,7 +175,6 @@ return function(ctx, env)
     for _, id in ipairs(N and N.apps or {}) do
       local app = A and A.byId and A.byId(id)
       local shown = app ~= nil and (not A.isInstalled or A.isInstalled(id))
-      if id == "phone" and env.gameId and env.gameId() ~= "emerald" then shown = false end
       if shown and N.setting[id] then
         NOTIFY_TOGGLES[#NOTIFY_TOGGLES + 1] = { key = N.setting[id], label = app.labelKey or ("app." .. id), app = app }
         if id == "auction" then
@@ -206,6 +206,7 @@ return function(ctx, env)
     for i = #GAME_TOGGLES, 1, -1 do GAME_TOGGLES[i] = nil end
     if not env.dexOption or env.dexOption() then GAME_TOGGLES[#GAME_TOGGLES + 1] = DEX_TOGGLE end
     GAME_TOGGLES[#GAME_TOGGLES + 1] = SWARM_TOGGLE
+    GAME_TOGGLES[#GAME_TOGGLES + 1] = HAPTIC_TOGGLE
   end
 
   -- Display's rows: the five above, then the PC's Light Strip (Default / Single Colour / Multicolour) and, under it,
@@ -341,7 +342,10 @@ return function(ctx, env)
     if toggles() then
       local t = toggles()[st.toggleCursor]
       if t and t.choices then return stepChoice(st.toggleCursor, 1) end
-      if t and (env.setSetting or t.opt) then setValue(t, not toggled(st.toggleCursor)) end
+      if t and (env.setSetting or t.opt) then
+        setValue(t, not toggled(st.toggleCursor))
+        if env.haptic then env.haptic("select") end
+      end
       -- (Modern Menus: its own switches come or go under it)
       if t and t.key == "modernMenus" then featureRows() end
     elseif section() == "language" then

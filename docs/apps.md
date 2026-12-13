@@ -118,8 +118,8 @@ The fighters and racers are drawn by the artists of PMD SpriteCollab: [who drew 
 ## Settings
 
 ⚙️ **Settings** holds the language, wallpaper, theme, text size, typeface, the 24-hour clock, the boot screen,
-notifications for each app, and switches for WoobPad, the 3D map, Overworld GPS, Map Objectives, the PokéNav apps
-and daily swarms. Its Features page has what WoobOS takes over: the PC desktop, WoobPad, the Pokégear (Gold, Silver,
+notifications for each app, and switches for WoobPad, the 3D map, Overworld GPS, Map Objectives, the PokéNav apps,
+daily swarms and haptics. Its Features page has what WoobOS takes over: the PC desktop, WoobPad, the Pokégear (Gold, Silver,
 Crystal), Real Shops, the Pokémon Center and Modern Menus, each menu with its own switch. Every one of
 [WoobOS's options](options.md) is here, the same switch as in OPTIONS.
 
