@@ -149,6 +149,7 @@ return {
     ["settings.opt.menuCatch"] = "Catch & Name",
     ["settings.opt.menuTrainerCard"] = "Trainer Card",
     ["settings.opt.haptics"] = "Haptics",
+    ["settings.opt.uiSounds"] = "Menu Sounds",
     ["settings.opt.mapObjectives"] = "Map Objectives",
     ["settings.opt.objOn"] = "On",
     ["settings.opt.objSpoilers"] = "Spoilers",

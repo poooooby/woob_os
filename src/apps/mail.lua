@@ -74,23 +74,23 @@ return function(ctx, env)
 
   local function toast(text, bad)
     st.toast = { text = text, bad = bad, t = now() }
-    se(bad and "SE_FAILURE" or "SE_SELECT")
+    se(bad and "ui.deny" or "ui.confirm")
   end
   local function setFolder(f)
     if st.folder == f then return end
     st.folder, st.cursor, st.top, st.focus, st.reading, st.action = f, 1, 0, "list", false, 1
     clamp(true)
-    se("SE_SELECT")
+    se("ui.page")
   end
   local function open()
     if not rows()[st.cursor] then return end
     st.focus, st.action = "reader", 1
     if st.portrait then st.reading = true end
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function back()
     st.focus, st.reading = "list", false
-    se("SE_SELECT")
+    se("ui.back")
   end
 
   local function doAction(i)
@@ -105,7 +105,7 @@ return function(ctx, env)
     end
     if i == 1 then
       st.sheet, st.yes = "bag", false
-      se("SE_SELECT")
+      se("ui.click")
     else
       st.party = mb.party(s)
       if #st.party == 0 then return toast(T("mail.noParty"), true) end
@@ -117,7 +117,7 @@ return function(ctx, env)
         end
       end
       st.sheet = "give"
-      se("SE_SELECT")
+      se("ui.click")
     end
   end
   local function answer(yes)
@@ -125,7 +125,7 @@ return function(ctx, env)
     local s = session()
     if st.sheet == "bag" then
       st.sheet = nil
-      if not yes then return se("SE_SELECT") end
+      if not yes then return se("ui.back") end
       local ok, why = mb.toBag(s, row)
       refresh()
       back()
@@ -137,7 +137,7 @@ return function(ctx, env)
     elseif st.sheet == "give" then
       if not yes then
         st.sheet = nil
-        return se("SE_SELECT")
+        return se("ui.back")
       end
       local p = st.party[st.partyCursor]
       if not p then return end
@@ -163,7 +163,7 @@ return function(ctx, env)
     if st.sheet == "bag" then
       if nav.left or nav.right then
         st.yes = not st.yes
-        se("SE_SELECT")
+        se("ui.move")
       elseif pressed("a") then answer(st.yes)
       elseif pressed("b") then answer(false)
       end
@@ -176,7 +176,7 @@ return function(ctx, env)
         local c = st.partyCursor + d
         if c >= 1 and c <= n then
           st.partyCursor = c
-          se("SE_SELECT")
+          se("ui.move")
         end
       elseif pressed("a") then answer(true)
       elseif pressed("b") then answer(false)
@@ -197,7 +197,7 @@ return function(ctx, env)
         local a = max(1, min(#acts, st.action + (nav.right and 1 or -1)))
         if a ~= st.action then
           st.action = a
-          se("SE_SELECT")
+          se("ui.move")
         end
       elseif pressed("a") then doAction(st.action)
       elseif pressed("b") or (nav.up and not st.portrait) then back()
@@ -211,7 +211,7 @@ return function(ctx, env)
       if c ~= st.cursor and n > 0 then
         st.cursor = c
         clamp(true)
-        se("SE_SELECT")
+        se("ui.move")
       end
     elseif pressed("a") or (nav.right and not st.portrait) then open()
     end
@@ -242,7 +242,7 @@ return function(ctx, env)
       clamp(true)
       if st.portrait then return open() end
       st.focus = "list"
-      se("SE_SELECT")
+      se("ui.move")
     end
   end
 

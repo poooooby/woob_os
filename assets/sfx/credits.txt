@@ -1,0 +1,16 @@
+WoobOS's menu sounds. Each was cut to its sound, evened out in loudness and saved as OGG.
+
+MODERN UI VOL.1 - Free UI sounds for video games by Romain Raynal (Open Sounds, romainraynal.fr/opensounds)
+  confirm, click, deny, outbid, pc_log_on, pc_log_off, page_turn, pick_up, put_down
+
+Arcade UI Forge (arcadeuiforge.itch.io)
+  pad_open, pad_close, purchase
+
+Interface Sounds by Kenney (www.kenney.nl)
+  cursor_move, maximize, minimize, scroll, scratch, switch
+
+Essential UI SFX by Willosuna
+  success, cancel, keypress, toggle_on
+
+Sound effects by Universfield from Pixabay
+  notification, notification_bad

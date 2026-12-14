@@ -112,7 +112,7 @@ return function(ctx, env)
     local n = #cast.stories
     st.i = (st.i - 1 + d) % n + 1
     st.at, st.full, st.lines, st.top, st.settled, st.doneAt = now(), false, nil, 0, false, nil
-    se("SE_SELECT")
+    se("ui.page")
   end
   -- (words taller than the card: scrolled once they're all there)
   local function scrollBy(d)

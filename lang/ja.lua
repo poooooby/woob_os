@@ -138,6 +138,7 @@ return {
     ["settings.opt.menuCatch"] = "ゲットと ニックネーム",
     ["settings.opt.menuTrainerCard"] = "トレーナーカード",
     ["settings.opt.haptics"] = "しんどう",
+    ["settings.opt.uiSounds"] = "メニューの効果音",
     ["settings.opt.mapObjectives"] = "マップの もくひょう",
     ["settings.opt.objOn"] = "オン",
     ["settings.opt.objSpoilers"] = "ネタバレ",

@@ -1469,6 +1469,35 @@ do
   T.check(drawn > 0, "its banner drawn over the field (" .. drawn .. ")")
   local okN, errN = pcall(function() frame(400) end)
   T.check(okN, "the banner's own draw, through to its end (" .. tostring(errN) .. ")")
+  -- (a long line -- a swarm, its route, where to read of it -- and the narrower picture: the banner inside the
+  -- picture, the words inside the banner)
+  local K = X._test.kit
+  Nt.reset()
+  local rec = X._test.post("swarm", { name = "Smeargle", who = "Ruins of Alph Outside" }) or Nt.list()[1]
+  local t = X._test.env.now()
+  Nt.drawField(G, VP, true, t)
+  Nt.drawField(G, VP, true, t + 1)
+  local r = Nt.fieldRect()
+  T.check(r and r[1] >= VP.gameX and r[1] + r[3] <= VP.gameX + VP.gameWidth,
+    "the banner inside the Game Boy's picture (" .. tostring(r and r[1]) .. " .. " .. tostring(r and r[1] + r[3]) .. ")")
+  T.check(r and math.abs((r[1] + r[3] / 2) - (VP.gameX + VP.gameWidth / 2)) < 1, "  in its middle")
+  rec = Nt.list()[1]
+  for _, big in ipairs({ 1, 1.3 }) do
+    K.setTextScale(big)
+    for _, w in ipairs({ 118, 92, 78 }) do
+      for _, s in ipairs({ rec.text, "ドーブルが アルフのいせきで たいりょうはっせい！タップで ニュースへ", "Smeargle", ("long words "):rep(20) }) do
+        local f = Nt._lineFit({ text = s }, w)
+        T.check(K.width(f.one, f.size) <= w + 0.01 and (not f.two or K.width(f.two, f.size) <= w + 0.01) and f.one ~= "",
+          ("its words inside it: %d wide at %d%%, %q"):format(w, big * 100, s:sub(1, 12)))
+      end
+    end
+  end
+  K.setTextScale(1)
+  local short = Nt._lineFit({ text = "Smeargle" }, 92)
+  T.check(short.one == "Smeargle" and short.two == nil and short.size == 5, "a short line: one row, as big as ever")
+  local whole = Nt._lineFit(rec, 100)
+  T.eq((whole.one .. " " .. tostring(whole.two)), rec.text, "the swarm's: whole, on two rows")
+  Nt.reset()
 end
 
 -- ------- WoobPad's START row

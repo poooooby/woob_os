@@ -70,6 +70,7 @@ return function(mod, loadSibling, optionsRow, fontData)
                modsScreen = loadSibling(mod, "src/mods_screen.lua"),
                controlsScreen = loadSibling(mod, "src/controls_screen.lua"),
                hintKeys = loadSibling(mod, "src/hint_keys.lua"), haptics = loadSibling(mod, "src/haptics.lua"),
+               sfx = loadSibling(mod, "src/sfx.lua"),
                gbOptions = loadSibling(mod, "src/gb/options.lua"), keyboard = loadSibling(mod, "src/keyboard.lua"),
                trainerCard = loadSibling(mod, "src/gb/trainercard.lua"),
                trainerCardWindow = loadSibling(mod, "src/apps/trainercard.lua"),
@@ -109,7 +110,16 @@ return function(mod, loadSibling, optionsRow, fontData)
       and (not Settings or Settings.get("pokedexApp", true) ~= false)
   end
   local env
-  local Host = makeHost(mod, { gen = gen, require = require, log = mod.log, dexOn = dexOn,
+  -- (the menus' own sounds, as loud as the game's SFX VOL)
+  SC.ui = SC.sfx and SC.sfx({ now = function() return love and love.timer and love.timer.getTime() or 0 end,
+    on = function() return option("uiSounds", true) ~= false end,
+    read = function(path) return mod:read(path) end,
+    volume = function()
+      local g = env and env.host and env.host.game() or nil
+      local o = g and type(g.save) == "table" and g.save.options
+      return (type(o) == "table" and tonumber(o.sfxVol) or 7) / 7
+    end }) or nil
+  local Host = makeHost(mod, { gen = gen, ui = SC.ui, require = require, log = mod.log, dexOn = dexOn,
                                gearOn = function() return option("pokegear", true) ~= false end,
                                padOn = function() return not env or env.padOption() end,
                                enabled = function() return option("desktop", true) ~= false end })
@@ -179,8 +189,8 @@ return function(mod, loadSibling, optionsRow, fontData)
   env = {
     K = Kit, session = session, now = function() return love and love.timer and love.timer.getTime() or 0 end,
     -- (a sound that means something is felt too: src/haptics.lua; haptic(kind) is the rest)
-    se = function(name)
-      Host.se(name)
+    se = function(name, alt)
+      Host.se(name, alt)
       if SC.hp then SC.hp.sound(name) end
     end,
     haptic = function(kind) if SC.hp then SC.hp.play(kind) end end,
@@ -232,6 +242,7 @@ return function(mod, loadSibling, optionsRow, fontData)
       end,
       game = function() return Host.game() end })
     env.haptics = SC.hp
+    env.sfx = SC.ui
   end
   if Gd then
     env.gd = Gd
@@ -871,7 +882,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   Nt = makeNotify and makeNotify({
     K = Kit, T = T, now = env.now, epoch = os.time, apps = Apps, monIcon = env.monIcon,
     -- (a banner's sound alone: nothing felt in the hand while walking about)
-    se = function(name) Host.se(name) end,
+    se = function(name, alt) Host.se(name, alt) end,
     glyph = function(...) if Desktop then return Desktop.glyph(...) end end,
     enabled = function() return not Settings or Settings.get("notifications", true) ~= false end,
     setting = function(key, default)
@@ -1003,6 +1014,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   local function frame(game)
     gfx.gfxCheck()
     if SC.hp then SC.hp.step() end
+    if SC.ui then SC.ui.step() end
     local m3 = env.map3d
     if not m3 then return end
     local g = gameId()

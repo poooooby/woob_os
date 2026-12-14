@@ -145,6 +145,7 @@ return {
     ["settings.opt.menuCatch"] = "Fangst og navn",
     ["settings.opt.menuTrainerCard"] = "Trenerkort",
     ["settings.opt.haptics"] = "Haptikk",
+    ["settings.opt.uiSounds"] = "Menylyder",
     ["settings.opt.mapObjectives"] = "Kartmål",
     ["settings.opt.objOn"] = "På",
     ["settings.opt.objSpoilers"] = "Spoilere",

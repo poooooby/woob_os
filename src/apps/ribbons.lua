@@ -109,7 +109,7 @@ return function(ctx, env)
       st.cursor = c
       setPick(1)
       clamp(true)
-      se("SE_SELECT")
+      se("ui.move")
     end
   end
 
@@ -134,7 +134,7 @@ return function(ctx, env)
     end
     if best then
       setPick(best)
-      se("SE_SELECT")
+      se("ui.move")
     end
   end
 
@@ -143,7 +143,7 @@ return function(ctx, env)
   function W.input(input, nav)
     cur = input
     if st.focus == "grid" then
-      if pressed("b") then st.focus = "list"; se("SE_SELECT")
+      if pressed("b") then st.focus = "list"; se("ui.back")
       elseif nav.left then moveGrid(-1, 0)
       elseif nav.right then moveGrid(1, 0)
       elseif nav.up then moveGrid(0, -1)
@@ -156,7 +156,7 @@ return function(ctx, env)
     elseif nav.down then moveCursor(1)
     elseif (pressed("a") or nav.right) and current() and #current().items > 0 then
       st.focus = "grid"
-      se("SE_SELECT")
+      se("ui.click")
     end
     return true
   end
@@ -168,7 +168,7 @@ return function(ctx, env)
       if r and r.items[arg - RIBBON] then
         setPick(arg - RIBBON)
         st.focus = "grid"
-        se("SE_SELECT")
+        se("ui.move")
       end
       return
     end
@@ -176,7 +176,7 @@ return function(ctx, env)
       if st.cursor ~= arg then setPick(1) end
       st.cursor, st.focus = arg, "list"
       clamp(true)
-      se("SE_SELECT")
+      se("ui.move")
     end
   end
 

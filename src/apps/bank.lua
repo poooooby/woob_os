@@ -70,7 +70,7 @@ return function(ctx, env)
   local function setMode(m)
     if st.mode == m then return end
     st.mode, st.amount, st.place = m, 0, 0
-    se("SE_SELECT")
+    se("ui.page")
   end
   local function toast(text, bad)
     st.toast = { text = text, bad = bad, t = now() }
@@ -78,16 +78,16 @@ return function(ctx, env)
   local function go()
     local s = session()
     if st.amount <= 0 then
-      se("SE_FAILURE")
+      se("ui.deny")
       return toast(T("reason.bank.none"), true)
     end
     local ok, moved
     if st.mode == "in" then ok, moved = Bk.deposit(s, st.amount) else ok, moved = Bk.withdraw(s, st.amount) end
     if not ok then
-      se("SE_FAILURE")
+      se("ui.deny")
       return toast(T("reason.bank." .. tostring(moved)), true)
     end
-    se("SE_SHOP")
+    se("ui.money")
     st.amount, st.flash, st.burst = 0, now(), { t = now(), out = st.mode == "out" }
     toast(T.f(st.mode == "in" and "bank.didIn" or "bank.didOut", commas(moved)), false)
   end
@@ -113,7 +113,7 @@ return function(ctx, env)
     if nav.left or nav.right or nav.up or nav.down then
       if not st.keys then
         st.keys = true
-        se("SE_SELECT")
+        se("ui.move")
         return true
       end
       local digits = #tostring(max(1, most()))
@@ -121,10 +121,10 @@ return function(ctx, env)
       elseif nav.right then st.place = max(0, st.place - 1)
       elseif nav.up then setAmount(st.amount + 10 ^ st.place)
       elseif nav.down then setAmount(st.amount - 10 ^ st.place) end
-      se("SE_SELECT")
+      se((nav.left or nav.right) and "ui.move" or "ui.option")
     elseif pressed("select") then
       setAmount(most())
-      se("SE_SELECT")
+      se("ui.option")
     elseif pressed("a") then
       go()
     end
@@ -138,12 +138,12 @@ return function(ctx, env)
     if arg == GO then return go() end
     if arg == CLEAR then
       st.amount = 0
-      return se("SE_SELECT")
+      return se("ui.option")
     end
     if type(arg) == "number" and arg > CHIP and arg <= CHIP + #CHIPS + 1 then
       local i = arg - CHIP
       if i > #CHIPS then setAmount(most()) else setAmount(st.amount + CHIPS[i]) end
-      se("SE_SELECT")
+      se("ui.option")
     end
   end
 

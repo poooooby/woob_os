@@ -119,12 +119,12 @@ return function(ctx, env)
     if m == st.mode then return end
     st.mode, st.top, st.sheet = m, 0, false
     refresh()
-    se("SE_SELECT")
+    se("ui.page")
   end
   local function setCat(c)
     st.cat = (c - 1) % 5 + 1
     if st.mode == "search" then refresh() end
-    se("SE_SELECT")
+    se("ui.page")
   end
   local function compare()
     local r = row()
@@ -134,16 +134,16 @@ return function(ctx, env)
       st.compare = r
       toast(T("cond.comparePick"))
     end
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function openBlocks()
     st.blocks = Cd.blocks(session())
     if #st.blocks == 0 then
-      se("SE_FAILURE")
+      se("ui.deny")
       return toast(T("cond.noBlocks"), true)
     end
     st.sheet = true
-    se("SE_SELECT")
+    se("ui.click")
   end
   -- (the gains in words: "Cool +12, Beauty +3", or the game's nothing)
   local function gains(before, after)
@@ -159,10 +159,10 @@ return function(ctx, env)
     local before = { r.conds[1], r.conds[2], r.conds[3], r.conds[4], r.conds[5] }
     local ok, why = Cd.feed(session(), b.slot, r.mon)
     if not ok then
-      se("SE_FAILURE")
+      se("ui.deny")
       return toast(T("cond.why." .. tostring(why)), true)
     end
-    se("SE_SUCCESS")
+    se("ui.success")
     local fresh = Cd.row(r.mon, r.where)
     r.conds, r.sheen, r.sparkles = fresh.conds, fresh.sheen, fresh.sparkles
     st.grow = now()
@@ -177,15 +177,15 @@ return function(ctx, env)
   function W.input(input, nav)
     cur = input
     if st.sheet then
-      if pressed("b") then st.sheet = false; se("SE_SELECT")
-      elseif nav.up and st.blockCursor > 1 then st.blockCursor = st.blockCursor - 1; se("SE_SELECT")
-      elseif nav.down and st.blockCursor < #st.blocks then st.blockCursor = st.blockCursor + 1; se("SE_SELECT")
+      if pressed("b") then st.sheet = false; se("ui.back")
+      elseif nav.up and st.blockCursor > 1 then st.blockCursor = st.blockCursor - 1; se("ui.move")
+      elseif nav.down and st.blockCursor < #st.blocks then st.blockCursor = st.blockCursor + 1; se("ui.move")
       elseif pressed("a") then feed() end
       return true
     end
     if pressed("b") then return false end
-    if nav.up then st.cursor = st.cursor - 1; clamp(true); se("SE_SELECT")
-    elseif nav.down then st.cursor = st.cursor + 1; clamp(true); se("SE_SELECT")
+    if nav.up then st.cursor = st.cursor - 1; clamp(true); se("ui.move")
+    elseif nav.down then st.cursor = st.cursor + 1; clamp(true); se("ui.move")
     elseif pressed("l") then setCat(st.cat - 1)
     elseif pressed("r") then setCat(st.cat + 1)
     elseif pressed("start") then setMode(st.mode == "party" and "search" or "party")
@@ -199,10 +199,10 @@ return function(ctx, env)
     -- (the Pokéblock case open: only its own hits -- a tap on the list under it chose another Pokémon to feed)
     if st.sheet then
       if arg == FEED then return feed() end
-      if arg == CLOSE then st.sheet = false; return se("SE_SELECT") end
+      if arg == CLOSE then st.sheet = false; return se("ui.back") end
       if type(arg) == "number" and arg > BLOCK and st.blocks[arg - BLOCK] then
         st.blockCursor = arg - BLOCK
-        return se("SE_SELECT")
+        return se("ui.move")
       end
       return
     end
@@ -214,12 +214,12 @@ return function(ctx, env)
     if arg > CAT and arg <= CAT + 5 then
       st.cat = arg - CAT
       if st.mode == "search" then refresh() end
-      return se("SE_SELECT")
+      return se("ui.page")
     end
     if st.rows[arg] then
       st.cursor = arg
       clamp(true)
-      se("SE_SELECT")
+      se("ui.move")
     end
   end
 

@@ -73,15 +73,15 @@ return function(ctx, env)
     local ok, r
     if i > #Ch.list(s) then ok, r = Ch.claimBonus(s) else ok, r = Ch.claim(s, i) end
     if not ok then
-      se("SE_FAILURE")
+      se("ui.deny")
       return toast(T("reason.challenges." .. tostring(r)), true)
     end
     st.flash[i] = now()
     if r.money then
-      se("SE_SHOP")
+      se("ui.money")
       toast(T.f("challenges.gotMoney", commas(r.money)), false)
     else
-      se("SE_SUCCESS")
+      se("ui.success")
       local name = env.itemName and env.itemName(r.item) or tostring(r.item)
       toast(T.f("challenges.gotItem", name, r.n), false)
       if env.pad and env.pad.transfer then pcall(env.pad.transfer, r.item, "in") end
@@ -99,7 +99,7 @@ return function(ctx, env)
       else
         st.cursor = max(1, min(n, st.cursor + (nav.down and 1 or -1)))
       end
-      se("SE_SELECT")
+      se("ui.move")
     elseif input:wasPressed("a") then
       st.keys = true
       claim(st.cursor)

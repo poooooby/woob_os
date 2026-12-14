@@ -66,6 +66,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/arrange.lua` | Arranging the home grid and the dock: the long press, carrying an app, `dockApps` / `homeApps` |
 | `src/gear_panel.lua` | The Kanto Gear's own host: Slots, R-Bay and the GTS on its screen, a battle's menus there (`gearMenus`) |
 | `src/hint_keys.lua` | The hints' buttons as the player's own: keycaps for the bound keys, the controller's shapes, the plain caps on touch |
+| `src/sfx.lua` | The menus' own sounds, by part (`ui.move`, `ui.back` ...), or the game's in their place |
 | `src/haptics.lua` | Haptics: a controller's motors or a phone's, for the moments that matter |
 | `src/typefaces.lua`, `src/ui_atlas.lua` | The typefaces offered by the language's letters; the atlas's pictures (types, badges, pockets, the ball, ♀ / ♂) |
 | `src/light_colors.lua` | The PC's light strips' palettes |
@@ -1053,6 +1054,25 @@ screenshots each. Settings changed by hand during it are the real ones.
   compat shim; `"keys"` nothing. The strength is the game's own VIBRATION (`options.haptics`), off with it; a press
   of the engine's touch pad has buzzed already, so no `tick` / `select` on top. New windows: call `env.haptic` from
   the action, never a draw, and only for something big. Test: menus_test.
+- **The banner's room** (2026-12-14): `Nt.drawField` centres it in the game's picture and the window, no wider than
+  either less 8 units (a Game Boy's picture is 160 wide: `FIELD`'s numbers are the 240-wide one's). Its line
+  (`lineFit`): one row down to `LINE1`, else two rows as big as fit, else two with the end cut; kept on the record
+  until the room or the letters' width change. Test: gb_test. Driver: scratchpad `notefit_driver.lua`.
+- **The menus' sounds** (2026-12-14): `src/sfx.lua` (Sx, `env.sfx`; the option `uiSounds`, also Settings >
+  Gameplay). A screen asks for a part, never a file: `se("ui.move")` a cursor, `ui.option` a value stepped, `ui.page`
+  a tab or page, `ui.click` something opened, `ui.confirm`, `ui.back`, `ui.toggle`, `ui.key` an on-screen keyboard's
+  key, `ui.pick` / `ui.put` / `ui.swap`, `ui.deny`, `ui.success`, `ui.money`, `ui.appOpen` / `ui.appClose`,
+  `ui.pcOn` / `ui.pcOff`, `ui.padOpen` / `ui.padClose`, `ui.notify` / `ui.outbid` / `ui.lost`. `Sx.play` answers
+  nil once ours has sounded, else the game's sound to play: the part's stand-in, or the caller's own
+  (`se("ui.deny", "SE_SELECT")`: what the game plays there), with the option off or where a file can't be had. It
+  sits in `Sh.se` / `H.se`, so every `env.se` reaches it; `src/party.lua` and `src/bag_rules.lua` through `deps.ui`.
+  A game's name (`SE_...`) goes straight through: the Casino's play, cries, items, evolutions, calls, the trainer
+  card's flip on FireRed / LeafGreen / Emerald, the pad and its ball. A button held down runs one looped ticking
+  (`scroll.ogg`) from the third step on (`QUICK`), ended by `Sx.step`. The volume is read at each play
+  (`Audio._sfxVolume`, or `options.sfxVol` on the Game Boy games). The game's script plays its own PC off after our
+  log off: `Sx.shut()` leaves that one out (Gen 3 `Audio.playSe` wrapped once, `__woobOsSfx`; the Game Boy host's
+  `shutDown`). The files come from `tools/build_sfx.py` over the originals in `tools/sfx` (not in git): silence cut
+  from both ends, one loudness; a new one goes in its table, `ROLES` and `assets/sfx/credits.txt`. Test: sfx_test.
 - **Moving between screens** (2026-12-11): a screen opened over another comes in as a drawer from the right,
   frosted glass over the one under it (the owner asked for Apple's material in place of a vignette), its own
   backdrop easing in over the glass from a third of the way through and on past its landing: one move. (Glass

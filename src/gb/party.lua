@@ -46,7 +46,7 @@ return function(H, Gd, deps)
   end
   local function game() return H.game() end
   local function data() return Gd.data() end
-  function Pt.se(name) H.se(name) end
+  function Pt.se(name, alt) H.se(name, alt) end
 
   -- ------- the games' words
 
@@ -597,7 +597,7 @@ return function(H, Gd, deps)
       end
     end
     if not before then
-      H.se("SE_FAILURE")
+      H.se("ui.deny")
       return ui.say(rom(gen == 2 and "_ItemCantUseOnMonText" or "_ItemUseNoEffectText"), function()
         ui.back("softboiled", from)
       end)

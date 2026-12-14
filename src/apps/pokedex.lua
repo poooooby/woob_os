@@ -198,7 +198,7 @@ return function(ctx, env, makeView)
       st.detailTop = 0
       st.chosenAt = now()
       if env.dexSprite and st.entry.seen then env.dexSprite.start(st.entry.sp) end
-      if not quiet then se("SE_SELECT") end
+      if not quiet then se("ui.move") end
     end
   end
   local function cry()
@@ -220,12 +220,12 @@ return function(ctx, env, makeView)
       if e.sp == sp then st.sel = j break end
     end
     choose(st.sel, true)
-    se("SE_SELECT")
+    se("ui.page")
   end
   -- (a page to open: seen, or where to look for one not seen yet)
   local function hasPage() return st.entry ~= nil and (st.entry.seen or st.hint ~= nil) end
   local function openPage()
-    if not hasPage() then return se("SE_FAILURE") end
+    if not hasPage() then return se("ui.deny") end
     if st.narrow then st.detail = true end
     st.focus = "detail"
     cry()
@@ -233,7 +233,7 @@ return function(ctx, env, makeView)
   local function back()
     st.focus = "grid"
     st.detail = false
-    se("SE_SELECT")
+    se("ui.back")
   end
   local function setTab(t)
     local n = #st.tabs
@@ -241,7 +241,7 @@ return function(ctx, env, makeView)
     st.tab = (t - 1) % n + 1
     st.tabId = st.tabs[st.tab]
     st.detailTop = min(st.detailTop, max(0, st.detailH - st.detailVis))
-    se("SE_SELECT")
+    se("ui.page")
   end
   -- one of the forms opened in the base's place (1: the base again): its own page by the same rules; one
   -- not seen yet, where to look for it (nowhere known: nothing to open)
@@ -251,11 +251,11 @@ return function(ctx, env, makeView)
     st.formSel = k
     if k == st.formAt then return cry() end
     local e = Dx.formEntry and Dx.formEntry(st.base, f) or nil
-    if not e then return se("SE_FAILURE") end
+    if not e then return se("ui.deny") end
     local hint = nil
     if not e.seen then
       local rows = Dx.where and Dx.where(e)
-      if not (rows and #rows > 0) then return se("SE_FAILURE") end
+      if not (rows and #rows > 0) then return se("ui.deny") end
       hint = { where = rows }
     end
     st.formAt, st.entry, st.hint = k, e, hint
@@ -269,26 +269,26 @@ return function(ctx, env, makeView)
       if env.dexSprite then env.dexSprite.start(e.sp) end
       if env.cry then pcall(env.cry, e.sp) end
     end
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function moveForm(d)
     local n = #st.forms
     if n < 2 then return end
     st.formSel = (st.formSel - 1 + d) % n + 1
-    se("SE_SELECT")
+    se("ui.move")
   end
 
   local function setKind(k)
     st.kind = (k - 1) % #KINDS + 1
-    se("SE_SELECT")
+    se("ui.option")
   end
 
   -- ------- the search: a keyboard on a glass sheet; the grid follows the words as they're typed
   local function openSearch()
-    if #st.list == 0 then return se("SE_FAILURE") end
+    if #st.list == 0 then return se("ui.deny") end
     st.kb = { text = "", cur = KB.first[2], from = st.sel, hit = nil, at = now(), typedK = nil, typedAt = -1 }
     st.focus = "grid"
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function closeSearch(go)
     local kb = st.kb
@@ -297,12 +297,12 @@ return function(ctx, env, makeView)
     if go and kb.hit then
       choose(kb.hit, true)
       st.follow = true
-      se("SE_SELECT")
+      se("ui.confirm")
       if st.narrow and hasPage() then openPage() end
     else
       if kb.from ~= st.sel then choose(kb.from, true) end
       st.follow = true
-      se("SE_SELECT")
+      se("ui.back")
     end
   end
   local function refind()
@@ -320,16 +320,16 @@ return function(ctx, env, makeView)
     kb.typedK, kb.typedAt = k, now()
     if key == "GO" then return closeSearch(true) end
     if key == "DEL" then
-      if kb.text == "" then return se("SE_FAILURE") end
+      if kb.text == "" then return se("ui.deny") end
       kb.text = kb.text:sub(1, -2)
     elseif key == "SPACE" then
-      if kb.text == "" or kb.text:sub(-1) == " " or #kb.text >= KB_MAX then return se("SE_FAILURE") end
+      if kb.text == "" or kb.text:sub(-1) == " " or #kb.text >= KB_MAX then return se("ui.deny") end
       kb.text = kb.text .. " "
     else
-      if #kb.text >= KB_MAX then return se("SE_FAILURE") end
+      if #kb.text >= KB_MAX then return se("ui.deny") end
       kb.text = kb.text .. key
     end
-    se("SE_SELECT")
+    se("ui.key")
     refind()
   end
   -- (the D-pad on the keyboard: along a row, wrapping; up or down to the key nearest above or below)
@@ -408,7 +408,7 @@ return function(ctx, env, makeView)
     elseif nav.up then
       if st.sel - cols < 1 then
         st.focus = "searchBtn"
-        se("SE_SELECT")
+        se("ui.move")
       else
         choose(st.sel - cols)
       end

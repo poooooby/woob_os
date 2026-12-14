@@ -370,7 +370,7 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
     if not ok then log("the 3D map's input failed: %s", tostring(used)) end
     if ok and not used and input:wasPressed("b") and r then
       local opts = r.opts
-      if deps.se then deps.se("SE_SELECT") end
+      if deps.se then deps.se("ui.back") end
       if opts.cancel then opts.cancel() end
     end
   end
@@ -449,7 +449,7 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
       if ev.phase == "released" and t and not t.drag and not (ok and used) then
         local h = hitAt(x, y)
         if h and h.kind == "back" then
-          if deps.se then deps.se("SE_SELECT") end
+          if deps.se then deps.se("ui.back") end
           if r.opts.cancel then r.opts.cancel() end
         elseif h and h.kind == "win" and w.tap and not stop then
           local okT, err = pcall(w.tap, h.arg, x, y)

@@ -6,6 +6,13 @@ All notable changes to this mod are documented here, in
 ## [Unreleased]
 
 ### Added
+- **Menu sounds of WoobOS's own.** Each kind of press has its own sound in every WoobOS menu and app: moving,
+  choosing, confirming, backing out, turning a page, changing an option, a switch, a keyboard key, picking up,
+  putting down, trading places, paying, and what can't be done. Opening and closing an app, the PC logging on and
+  off, WoobPad coming out and going back, and notifications have theirs too, with their own for being outbid and
+  for an auction lost. Holding a direction through a list ticks steadily. They are as loud as the game's SFX VOL.
+  Menu Sounds (OPTIONS > WOOBOS, or Settings > Gameplay) turns the game's sounds back on. The Casino's tables,
+  battles, cries and items keep the game's.
 - **Pokémon trade places.** SWITCH in the Pokémon menu shows it: the two pictures shrink away as their words
   fade, then each one pops in at its new place with a bounce and its words follow.
 - **The Pokémon menu's border glides.** The chosen card has a border that slides to the next one and grows or
@@ -15,11 +22,20 @@ All notable changes to this mod are documented here, in
   something that can't be done, a win, an evolution. Moving through a list stays quiet. As strong as the
   game's VIBRATION setting, and off with it or with the Haptics option (Settings > Gameplay).
 
+### Changed
+- **Decorate's categories are along the top**, as the Bag's Pockets are, where L and R turn them. On an
+  upright screen they are a strip that slides sideways, by a finger or the arrow at each end. A category with
+  nothing in it no longer offers Choose.
+
 ### Removed
 - **No notification for a phone call.** On Emerald a call comes through by itself, so the banner after it
   said the same thing twice. The call is still in the Phone's Recents.
 
 ### Fixed
+- **Notifications on the Game Boy games.** The banner over the field ran off the right of their narrower picture.
+  It sits in the middle of it, all of it showing.
+- **A long notification stays in its box.** A Pokémon, its route and where to read about it could run on past the
+  banner's edge, most of all on WoobPad. It goes onto a second line instead.
 - **The trainer card's picture on Android.** A phone or handheld's dense screen left only a piece of the
   trainer in the frame, a hand with its Poké Ball, or nothing. The whole trainer is there again.
 - **Pictures on dense screens.** Items from other mods, the Decorate app's pictures and the Game Boy games'

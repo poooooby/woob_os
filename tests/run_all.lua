@@ -11,7 +11,7 @@ local RUNS = {
   { "desktop", GEN3 }, { "pad", GEN3 }, { "map3d", GEN3 }, { "pokenav", GEN3 }, { "world", GEN3 },
   { "world3d", GEN3 }, { "menus", GEN3 }, { "pokecenter", GEN3 }, { "gb", GB },
   { "scenes", { "emerald", "firered" } }, { "pokedex", { "emerald", "firered" } }, { "gps", { "emerald", "firered" } },
-  { "optscreen", { "" } }, { "casino", { "firered" } },
+  { "optscreen", { "" } }, { "casino", { "firered" } }, { "sfx", { "" } },
 }
 
 local only = {}

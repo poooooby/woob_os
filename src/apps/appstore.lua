@@ -97,7 +97,7 @@ return function(ctx, env)
     if st.job or row.installed then return end
     Apps.setInstalled(row.id, true)
     st.job = { id = row.id, name = row.name, t = now() }
-    se("SE_SELECT")
+    se("ui.confirm")
     changed()
     st.act = 1
   end
@@ -117,7 +117,7 @@ return function(ctx, env)
     if id == "get" then get(row)
     elseif id == "open" then open(row)
     elseif id == "remove" then
-      se("SE_SELECT")
+      se("ui.click")
       st.confirm = { row = row, cursor = 2, title = T.f("store.removeTitle", row.name) }
     end
   end
@@ -125,7 +125,7 @@ return function(ctx, env)
   local function answer(yes)
     local c = st.confirm
     st.confirm = nil
-    se("SE_SELECT")
+    se(yes and "ui.confirm" or "ui.back")
     if not (c and yes) then return end
     Apps.setInstalled(c.row.id, false)
     changed()
@@ -137,12 +137,12 @@ return function(ctx, env)
   local function showPage(row)
     if not row then return end
     st.page, st.act = row, 1
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function move(to)
     if to < (st.hero and 0 or 1) or to > #st.rows then return end
     st.pick, st.follow = to, true
-    se("SE_SELECT")
+    se("ui.move")
   end
 
   function W.input(input, nav)
@@ -153,16 +153,16 @@ return function(ctx, env)
       elseif pressed("a") then answer(c.cursor == 1)
       elseif (nav.left and c.cursor == 2) or (nav.right and c.cursor == 1) then
         c.cursor = 3 - c.cursor
-        se("SE_SELECT")
+        se("ui.move")
       end
       return true
     end
     if st.page then
       local list = acts()
-      if pressed("b") then st.page = nil; se("SE_SELECT")
+      if pressed("b") then st.page = nil; se("ui.back")
       elseif pressed("a") then perform(list[st.act])
-      elseif nav.left and st.act > 1 then st.act = st.act - 1; se("SE_SELECT")
-      elseif nav.right and st.act < #list then st.act = st.act + 1; se("SE_SELECT")
+      elseif nav.left and st.act > 1 then st.act = st.act - 1; se("ui.move")
+      elseif nav.right and st.act < #list then st.act = st.act + 1; se("ui.move")
       end
       return true
     end
@@ -180,7 +180,7 @@ return function(ctx, env)
       if arg == YES then answer(true) elseif arg == NO or arg == DIM then answer(false) end
       return
     end
-    if arg == BACK then st.page = nil; se("SE_SELECT")
+    if arg == BACK then st.page = nil; se("ui.back")
     elseif arg == HERO then st.pick = 0; showPage(st.hero)
     elseif arg == HERO_PILL then if st.hero then primary(st.hero) end
     elseif arg > ACT then
@@ -543,7 +543,7 @@ return function(ctx, env)
     local job = st.job
     if job and clock - job.t >= INSTALL then
       st.job = nil
-      se("SE_SUCCESS")
+      se("ui.success")
       flipped(job.id)
       toast(T.f("store.added", job.name))
     end

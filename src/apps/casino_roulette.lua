@@ -135,7 +135,7 @@ return function(ctx, env)
   local function toast(text, bad)
     st.toast.text, st.toast.bad, st.toast.t = text, bad, now()
     st.toastOn = true
-    se(bad and "SE_FAILURE" or "SE_SELECT")
+    se(bad and "ui.deny" or "ui.confirm")
   end
 
   -- ------- the table's chips
@@ -174,7 +174,7 @@ return function(ctx, env)
     local had = st.total > 0
     dismiss()
     if st.undoN > 0 then return unput(st.undoN) end
-    se(had and "SE_BAG_CURSOR" or "SE_FAILURE")   -- (bets the wallet couldn't cover went with the result)
+    se(had and "SE_BAG_CURSOR" or "ui.deny")   -- (bets the wallet couldn't cover went with the result)
   end
   -- B on a spot: the last chip that went on it
   local function takeBack(id)
@@ -185,7 +185,7 @@ return function(ctx, env)
     se("SE_BAG_CURSOR")
   end
   local function clear()
-    if st.total <= 0 then return se("SE_FAILURE") end
+    if st.total <= 0 then return se("ui.deny") end
     dismiss()
     wipe()
     st.lit = nil
@@ -195,7 +195,7 @@ return function(ctx, env)
     i = max(1, min(#CHIPS, i))
     if i ~= st.chip then
       st.chip = i
-      se("SE_SELECT")
+      se("ui.option")
     end
   end
 
@@ -296,7 +296,7 @@ return function(ctx, env)
     end
     if best then
       st.cursor = best
-      se("SE_SELECT")
+      se("ui.move")
     end
   end
   local function activate(item)

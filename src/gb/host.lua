@@ -112,9 +112,19 @@ return function(mod, deps)
     local Sound = engine("src.core.Sound")
     if g and g.data and Sound and Sound.play then pcall(Sound.play, g.data, name) end
   end
-  function H.se(name)
+  -- (the menus' own sounds, "ui.move" and the rest: src/sfx.lua; `alt` the game's one for that moment)
+  function H.se(name, alt)
+    if deps.ui then
+      name = deps.ui.play(name, alt)
+      if not name then return end
+    end
     local mapped = H.SFX[name] or name
     H.sfx(mapped)
+  end
+
+  -- the PC switching off, left out right after our own log off
+  local function shutDown(name)
+    if not (deps.ui and deps.ui.shut()) then H.sfx(name) end
   end
 
   -- ------- the stack: one state of ours per layer id
@@ -457,7 +467,7 @@ return function(mod, deps)
       opts = opts or {}
       if not (Sh and (not deps.enabled or deps.enabled())) then return builtin("src.ui.gen2.CenterPcMenu", game, opts) end
       return carrier(game, "select", function(changed)
-        H.sfx("Sfx_ShutDownPc")
+        shutDown("Sfx_ShutDownPc")
         if opts.onClose then opts.onClose(changed) end
       end, function() game.stack:push(builtin("src.ui.gen2.CenterPcMenu", game, opts)) end)
     end })
@@ -468,7 +478,7 @@ return function(mod, deps)
       end
       return carrier(game, "bedroom", function(changed)
         -- (as the game's: no shutdown sound when the room is about to reload)
-        if not changed then H.sfx("Sfx_ShutDownPc") end
+        if not changed then shutDown("Sfx_ShutDownPc") end
         if opts.onClose then opts.onClose(changed) end
       end, function() game.stack:push(builtin("src.ui.gen2.ItemPcMenu", game, opts)) end)
     end })
@@ -484,7 +494,7 @@ return function(mod, deps)
       if not (opts.direct and Sh and (not deps.enabled or deps.enabled())) then return M.new(game, opts) end
       local c
       c = carrier(game, "bedroom", function()
-        H.sfx("Turn_Off_PC")
+        shutDown("Turn_Off_PC")
         local stk = stack()
         if stk and stk:top() == c then pcall(stk.pop, stk) end
         if opts.onClose then pcall(opts.onClose) end
@@ -787,7 +797,7 @@ return function(mod, deps)
       H.sfx("Turn_On_PC")
       local done = onDone or function() end
       return Sh.openDesktop({ session = game.save, onClose = function()
-        H.sfx("Turn_Off_PC")
+        shutDown("Turn_Off_PC")
         done()
       end }, "select", nil)
     end

@@ -124,7 +124,7 @@ return function(ctx, env)
   local function toast(key, bad)
     toastRec.text, toastRec.bad, toastRec.t = T(key), bad == true, now()
     st.toast = toastRec
-    se(bad == true and "SE_FAILURE" or "SE_SELECT")
+    se(bad == true and "ui.deny" or "ui.confirm")
   end
   local ticketsText = K.textCache(function(n) return T.f("holdem.tickets", n) end)
 
@@ -219,7 +219,7 @@ return function(ctx, env)
     st.cashTone = cashed > bought and "win" or (cashed == bought and "push" or "lose")
     st.note = tickets and tickets > 0 and ticketsText(tickets) or nil
     if cashed > bought then Ck.burst(L.cx, L.y + L.h * 0.5, 20) end
-    se(cashed > 0 and "SE_M_PAY_DAY" or "SE_SELECT")
+    se(cashed > 0 and "SE_M_PAY_DAY" or "ui.back")
   end
   local function sit(i)
     local ok, why = Hd.sit(session(), i)
@@ -236,7 +236,7 @@ return function(ctx, env)
     st.overT, st.showT, st.resT, st.nextAt, st.mine = nil, nil, nil, nil, false
     for k = 1, SEATS do mv.stack[k], mv.betSeen[k], mv.flyT[k], st.bubT[k] = false, 0, -100, -100 end
     mv.pot = nil
-    se("SE_SELECT")
+    se("ui.confirm")
   end
   local function rebuy()
     local ok, why = Hd.rebuy(session())
@@ -272,7 +272,7 @@ return function(ctx, env)
     if d > 0 then n = floor(n / s) * s + s else n = math.ceil(n / s) * s - s end
     st.amount = max(S.minRaise, min(S.maxRaise, n))
     st.focus = 3
-    if st.amount ~= was then se("SE_SELECT") end
+    if st.amount ~= was then se("ui.option") end
   end
   -- least, half the pot, the pot, everything ("the pot": the call, and the pot after it again)
   local function presetOf(S, k)
@@ -287,7 +287,7 @@ return function(ctx, env)
     local S = Hd.state()
     if not (st.mine and S.canRaise) then return end
     st.amount, st.focus = presetOf(S, k), 3
-    se("SE_SELECT")
+    se("ui.option")
   end
   local function nextPreset()
     local S = Hd.state()
@@ -304,7 +304,7 @@ return function(ctx, env)
     n = max(1, min(3, n))
     if n ~= st.focus then
       st.focus = n
-      se("SE_SELECT")
+      se("ui.move")
     end
   end
   local function hurry()
@@ -323,7 +323,7 @@ return function(ctx, env)
       afterStep(S, ev, t)
     end
     st.quiet = false
-    se("SE_SELECT")
+    se("ui.click")
   end
 
   local cur
@@ -339,7 +339,7 @@ return function(ctx, env)
         local c = max(1, min(n, st.cursor + d))
         if c ~= st.cursor then
           st.cursor = c
-          se("SE_SELECT")
+          se("ui.move")
         end
       elseif pressed("a") then
         if not seated then sit(st.cursor) elseif st.cursor == 1 then carryOn() else leave() end
@@ -367,7 +367,7 @@ return function(ctx, env)
       leave()
     elseif nav.left or nav.right then
       st.focus = st.focus == 1 and 2 or 1
-      se("SE_SELECT")
+      se("ui.move")
     elseif pressed("a") or pressed("start") then
       if st.focus == 2 then leave() elseif S.busted then rebuy() else deal() end
     end

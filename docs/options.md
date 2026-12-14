@@ -3,7 +3,7 @@
 In the game's OPTIONS menu, WOOBOS opens these directly. They're also under MODS > WoobOS.
 
 They're in WoobOS's own Settings app too, on the PC and WoobPad: the takeovers and Modern Menus under Features,
-the 24-hour clock and the boot screen under Display, Haptics under Gameplay, Map Objectives and Invert X / Y under Map. Those are the
+the 24-hour clock and the boot screen under Display, Menu Sounds and Haptics under Gameplay, Map Objectives and Invert X / Y under Map. Those are the
 same switches in both places. The theme, the text size and Overworld GPS are kept by Settings as well: for those,
 whichever place you changed last is the one that counts.
 
@@ -17,6 +17,7 @@ whichever place you changed last is the one that counts.
 | Theme | Light / Dark / OLED / Retro / Retro Dark | Light | The look of every WoobOS screen. Light, Dark and OLED are glass, each screen in a colour of its own (the Pokémon's type, the Bag's pocket, the app's) with slanted title plates and tabs; OLED's backgrounds are true black. Retro and Retro Dark are after the GBA games' own menus: flat cream or navy panels with hard frames, square corners and striped backgrounds, in a pixel typeface (Settings > Display > Typeface changes it), with a retro-futuristic PC and an item lift in place of the pad's beam. The Pokémon Center keeps its own look, and the market stalls keep their scene for the time of day. |
 | Text Size | Normal / Large / Larger | Normal | Bigger text in every app. |
 | Haptics | On / Off | On | A light rumble on a controller, or a phone's own vibration, for what matters in WoobOS's screens: something put down, opened or switched, the next Pokémon, Pocket or page, something that can't be done, a win. As strong as the game's VIBRATION setting, and off with it. |
+| Menu Sounds | On / Off | On | WoobOS's own sounds in its menus and apps, as loud as the game's SFX VOL. Off, they use the game's. Also in Settings > Gameplay. |
 | WoobPad | On / Off | On | Off: no WoobPad and no notification banners over the field (the PC still shows them), and the START menu's PokéNav (Ruby, Sapphire, Emerald) and Pokégear (Gold, Silver, Crystal) are the game's own. |
 | Pokégear | On / Off | On | Gold, Silver and Crystal. Off: the game's own Pokégear. |
 | Real Shops | On / Off | On | Off: every shop counter opens the game's own shop menu. |

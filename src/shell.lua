@@ -90,8 +90,13 @@ return function(mod, deps)
   end
   Sh.engine = engine
 
-  local function se(name)
-    if H then return H.se(name) end
+  -- (the menus' own sounds, "ui.move" and the rest: src/sfx.lua; `alt` the game's one for that moment)
+  local function se(name, alt)
+    if H then return H.se(name, alt) end
+    if deps.sfx then
+      name = deps.sfx.play(name, alt)
+      if not name then return end
+    end
     local Ids, Audio = engine("src.core.game3.se_ids"), engine("src.core.game3.audio")
     local id = Ids and Ids[name]
     if id and Audio and Audio.playSe then pcall(Audio.playSe, id) end

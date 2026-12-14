@@ -119,6 +119,7 @@ return function(mod)
                modsScreen = loadSibling(mod, "src/mods_screen.lua"),
                controlsScreen = loadSibling(mod, "src/controls_screen.lua"),
                hintKeys = loadSibling(mod, "src/hint_keys.lua"), haptics = loadSibling(mod, "src/haptics.lua"),
+               sfx = loadSibling(mod, "src/sfx.lua"),
                objectives = loadSibling(mod, "src/map3d/objectives.lua"),
                objectivesView = loadSibling(mod, "src/map3d/objectives_view.lua"),
                shopKind = loadSibling(mod, "src/map3d/shop_kind.lua"),
@@ -482,8 +483,8 @@ return function(mod)
   local env = {
     K = Kit, session = session, now = function() return love and love.timer and love.timer.getTime() or 0 end,
     -- (a sound that means something is felt too: src/haptics.lua; haptic(kind) is the rest)
-    se = function(name)
-      if Sh then Sh.se(name) end
+    se = function(name, alt)
+      if Sh then Sh.se(name, alt) end
       if SC.hp then SC.hp.sound(name) end
     end,
     haptic = function(kind) if SC.hp then SC.hp.play(kind) end end,
@@ -543,6 +544,16 @@ return function(mod)
       end,
       game = function() return Sh and Sh.game and Sh.game() or nil end })
     env.haptics = SC.hp
+  end
+  -- (the menus' own sounds, as loud as the game's SFX VOL)
+  if SC.sfx then
+    SC.ui = SC.sfx({ engine = engine, now = env.now, on = function() return option("uiSounds", true) ~= false end,
+      read = function(path) return mod:read(path) end,
+      volume = function()
+        local A = engine("src.core.game3.audio")
+        return A and A._sfxVolume or 1
+      end })
+    env.sfx = SC.ui
   end
   -- the notifications: pushed by the models below, made once the apps are (Nt set further down);
   -- quiet (the list only) while the player is looking at that app already
@@ -1432,7 +1443,7 @@ return function(mod)
   Nt = makeNotify and makeNotify({
     K = Kit, T = T, now = env.now, epoch = os.time, monIcon = monIcon, apps = Apps,
     -- (a banner's sound alone: nothing felt in the hand while walking about)
-    se = function(name) if Sh then Sh.se(name) end end,
+    se = function(name, alt) if Sh then Sh.se(name, alt) end end,
     glyph = function(...) if Desktop then return Desktop.glyph(...) end end,
     enabled = function() return not Settings or Settings.get("notifications", true) ~= false end,
     setting = function(key, default)
@@ -1618,6 +1629,7 @@ return function(mod)
   local function frame(game)
     SC.gfxCheck()
     if SC.hp then SC.hp.step() end
+    if SC.ui then SC.ui.step() end
     if env.notice then env.notice.step(game) end
     local m3 = env.map3d
     if not m3 then return end
@@ -1685,7 +1697,7 @@ return function(mod)
     bridge = function() return engine("src.render.SecondScreen") end,
     log = function(fmt, ...) mod.log:warn(fmt, ...) end,
   }) or nil
-  Sh = makeShell(mod, { require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+  Sh = makeShell(mod, { sfx = SC.ui, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         gearPanel = GearPanel,
                         notify = Nt, tick = tick, frame = frame, session = session,
                         townmap = TownMap, scenes = SC.host, map3d = env.map3d, pokenav = Pokenav,
@@ -1748,7 +1760,7 @@ return function(mod)
   local Menus = nil
   if makeMenus and menusWindow and boxesSummary and summaryCtl then
     if makeParty and partyCtl then
-      env.party = makeParty(engine, { T = T, log = function(fmt, ...) mod.log:warn(fmt, ...) end,
+      env.party = makeParty(engine, { T = T, ui = function(name, alt) Sh.se(name, alt) end, log = function(fmt, ...) mod.log:warn(fmt, ...) end,
         -- (the G-Max Factor, as the summary shows it: WoobleDex's, while Galar Rising is on)
         gmax = function(mon)
           local Dx = env.bx and env.bx.galar and env.bx.galar() and env.bx.dynamax and env.bx.dynamax()
@@ -1758,7 +1770,7 @@ return function(mod)
         hidden = function(mon) return env.bx and env.bx.hiddenAbility and env.bx.hiddenAbility(mon) == true end })
       env.partyCtl = partyCtl
       if makeBagRules and bagCtl and env.inv then
-        env.bagRules = makeBagRules(engine, { T = T, inv = env.inv, moveRecord = env.bx and env.bx.moveRecord,
+        env.bagRules = makeBagRules(engine, { T = T, ui = function(name, alt) Sh.se(name, alt) end, inv = env.inv, moveRecord = env.bx and env.bx.moveRecord,
                                               log = function(fmt, ...) mod.log:warn(fmt, ...) end })
         env.bagCtl = bagCtl
       end

@@ -14,6 +14,7 @@ tests/menus_test.lua
 tests/scenes_test.lua
 tests/optscreen_test.lua
 tests/run_all.lua
+tests/sfx_test.lua
 tests/world_test.lua
 tests/world3d_test.lua
 tests/gps_test.lua
@@ -52,6 +53,7 @@ docs/screenshots/retro-dark-slots.png
 wallpapers/blastoise-test-wallpaper.png
 tests/drivers/textaudit.lua
 tests/drivers/transitions.lua
+tools/build_sfx.py
 tools/build_atlas.py
 tools/build_fonts.py
 tools/atlas/ball.png

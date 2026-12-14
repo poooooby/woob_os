@@ -242,12 +242,12 @@ return function(ctx, env)
     for i, R in ipairs(st.rows) do if R == L then st.cursor = i end end
     st.key = L.key
     clampList(true)
-    se("SE_SELECT")
+    se("ui.move")
   end
 
   local function toast(text, bad, sound)
     st.toast = { text = text, bad = bad, t = now() }
-    se(sound or (bad and "SE_FAILURE" or "SE_SELECT"))
+    se(sound or (bad and "ui.deny" or "ui.confirm"))
   end
 
   -- ------- bidding
@@ -265,13 +265,13 @@ return function(ctx, env)
     st.recap = Au.recap and Au.recap(session(), r) or nil
     if not st.recap then return false end
     st.recapBurst = st.recap.won
-    se(st.recap.won and "SE_SHOP" or "SE_SELECT")
+    se(st.recap.won and "ui.success" or "ui.click")
     if st.recap.won then seLater("SE_SHINY", 0.3) end
     return true
   end
   local function closeRecap()
     st.recap = nil
-    se("SE_SELECT")
+    se("ui.back")
   end
   local function setTab(tab)
     if st.tab == tab then return end
@@ -280,7 +280,7 @@ return function(ctx, env)
       rebuildMine(true)
       Au.seen()
     end
-    se("SE_SELECT")
+    se("ui.page")
   end
   local function begin()
     local L = current()
@@ -289,7 +289,7 @@ return function(ctx, env)
     local least = Au.minBid(L)
     if least > affordable(L) then return toast(T("reason.auction.money"), true) end
     st.focus, st.amount = "step", least
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function stepBy(n)
     local L = current()
@@ -301,7 +301,7 @@ return function(ctx, env)
     a = max(Au.minBid(L), min(max(Au.minBid(L), affordable(L)), a))
     if a ~= st.amount then
       st.amount = a
-      se("SE_SELECT")
+      se("ui.option")
     end
   end
   -- (by touch: - / + held repeat it, tens after a moment; the amount tapped is the most you can bid, as SELECT)
@@ -318,7 +318,7 @@ return function(ctx, env)
     local L = current()
     if not L then return end
     st.amount = max(Au.minBid(L), affordable(L))
-    se("SE_SELECT")
+    se("ui.option")
   end
 
   local function place()
@@ -331,7 +331,7 @@ return function(ctx, env)
       -- (the lead: confetti from the button, a sparkle after the till)
       L.wasLead = true
       confetti(goAt.x, goAt.y, 40)
-      toast(T("auction.leading"), false, "SE_SHOP")
+      toast(T("auction.leading"), false, "ui.money")
       seLater("SE_SHINY", 0.35)
     else
       toast(T("auction.outbidNow"), true)
@@ -354,7 +354,7 @@ return function(ctx, env)
       elseif pressed("a") then place()
       elseif pressed("b") then
         st.focus = "list"
-        se("SE_SELECT")
+        se("ui.back")
       end
       return true
     end
@@ -376,7 +376,7 @@ return function(ctx, env)
           st.cursor = c
           st.key = st.rows[c].key
           clampList(true)
-          se("SE_SELECT")
+          se("ui.move")
         end
       elseif pressed("select") then toHot()
       elseif pressed("a") then begin()
@@ -388,7 +388,7 @@ return function(ctx, env)
         if c ~= st.mineCursor then
           st.mineCursor = c
           clampList(true)
-          se("SE_SELECT")
+          se("ui.move")
         end
       elseif pressed("a") then
         -- (a running bid: to it in Browse, to raise it; an ended one: its recap)
@@ -397,7 +397,7 @@ return function(ctx, env)
           st.key, st.tab = r.key, "browse"
           current()
           clampList(true)
-          se("SE_SELECT")
+          se("ui.click")
         elseif r then
           openRecap(st.mineCursor)
         end
@@ -444,7 +444,7 @@ return function(ctx, env)
         else
           st.mineCursor = i
         end
-        se("SE_SELECT")
+        se("ui.move")
       end
       return
     end
@@ -453,7 +453,7 @@ return function(ctx, env)
       if st.cursor == arg then return begin() end
       st.cursor, st.key = arg, st.rows[arg].key
       clampList(true)
-      se("SE_SELECT")
+      se("ui.move")
     end
   end
 
@@ -653,7 +653,7 @@ return function(ctx, env)
     local lead = L.mine ~= nil and L.leader == 0
     if L.wasLead and L.mine and not lead then
       st.toast = { text = T("auction.outbidNow"), bad = true, t = now() }
-      se("SE_FAILURE")
+      se("ui.outbid")
     end
     L.wasLead = lead
   end

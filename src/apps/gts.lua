@@ -134,7 +134,7 @@ return function(ctx, env)
 
   local function toast(text, bad, sound)
     st.toast = { text = text, bad = bad, t = now() }
-    se(sound or (bad and "SE_FAILURE" or "SE_SELECT"))
+    se(sound or (bad and "ui.deny" or "ui.confirm"))
   end
   local function why(reason) return T(reason and ("reason.gts." .. reason) or "failed") end
 
@@ -357,12 +357,12 @@ return function(ctx, env)
 
   local function ask(kind, text)
     st.confirm, st.yes = { kind = kind, text = text }, true
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function answer(yes)
     local c = st.confirm
     st.confirm = nil
-    if not (c and yes) then return se("SE_SELECT") end
+    if not (c and yes) then return se("ui.back") end
     if c.kind == "wonder" then doWonder(c.addr)
     elseif c.kind == "accept" then doAccept(c.addr)
     elseif c.kind == "deposit" then doDeposit()
@@ -388,7 +388,7 @@ return function(ctx, env)
       local list = Gx.seenSpecies(session())
       st.species, st.scursor, st.stop = list, 1, 0
       st.sheet = "species"
-      se("SE_SELECT")
+      se("ui.click")
     end
   end
   local function setTab(tab)
@@ -396,7 +396,7 @@ return function(ctx, env)
     st.tab, st.picking, st.sheet, st.confirm = tab, nil, nil, nil
     st.cursor, st.top = 1, 0
     if tab == "wonder" then rebuildRows() elseif tab == "browse" then rebuildListings() end
-    se("SE_SELECT")
+    se("ui.page")
   end
   local function nextTab(d)
     for i, t in ipairs(TABS) do
@@ -407,7 +407,7 @@ return function(ctx, env)
     st.box = (st.box + d) % ((Bx.BOXES or 14) + 1)
     st.cursor, st.top = 1, 0
     rebuildRows()
-    se("SE_SELECT")
+    se("ui.page")
   end
   local function pickFor(purpose, listing)
     st.picking = { purpose = purpose, listing = listing }
@@ -417,7 +417,7 @@ return function(ctx, env)
       st.picking = nil
       return toast(T("gts.noMatch"), true)
     end
-    se("SE_SELECT")
+    se("ui.click")
   end
   -- A on a listing / the deposit card
   local function listingA(i)
@@ -448,7 +448,7 @@ return function(ctx, env)
           while i > 1 and Gx.name(list[i - 1]):sub(1, 1) == first do i = i - 1 end
         end
         st.scursor = i
-        se("SE_SELECT")
+        se("ui.page")
         return
       end
     end
@@ -461,7 +461,7 @@ return function(ctx, env)
   local function moveIn(n, c, d)
     if n == 0 then return c end
     local nc = max(1, min(n, c + d))
-    if nc ~= c then se("SE_SELECT") end
+    if nc ~= c then se("ui.move") end
     return nc
   end
   function W.input(input, nav)
@@ -479,7 +479,7 @@ return function(ctx, env)
     if st.confirm then
       if nav.left or nav.right then
         st.yes = not st.yes
-        se("SE_SELECT")
+        se("ui.move")
       elseif pressed("a") then answer(st.yes)
       elseif pressed("b") then answer(false) end
       return true
@@ -491,10 +491,10 @@ return function(ctx, env)
       elseif pressed("a") and st.species[st.scursor] then
         st.request.species = st.species[st.scursor]
         st.sheet, st.levels = "levels", 1
-        se("SE_SELECT")
+        se("ui.click")
       elseif pressed("b") then
         st.sheet, st.request = nil, nil
-        se("SE_SELECT")
+        se("ui.back")
       end
       return true
     end
@@ -506,7 +506,7 @@ return function(ctx, env)
         ask("deposit", T.f("gts.confirmDeposit", st.request.name, Gx.name(st.request.species), rangeText(st.levels)))
       elseif pressed("b") then
         st.sheet = "species"
-        se("SE_SELECT")
+        se("ui.back")
       end
       return true
     end
@@ -519,7 +519,7 @@ return function(ctx, env)
         if st.picking then
           st.picking = nil
           if st.tab ~= "wonder" then st.cursor = 1 end
-          se("SE_SELECT")
+          se("ui.back")
           return true
         end
         return false
@@ -559,7 +559,7 @@ return function(ctx, env)
         else
           st.scursor = i
         end
-        se("SE_SELECT")
+        se("ui.click")
       elseif arg == NO then
         st.sheet, st.request = nil, nil
       end
@@ -568,7 +568,7 @@ return function(ctx, env)
     if st.sheet == "levels" then
       if arg > LEVEL and arg <= LEVEL + #Gx.LEVELS then
         st.levels = arg - LEVEL
-        se("SE_SELECT")
+        se("ui.move")
       elseif arg == GO then
         st.sheet = nil
         ask("deposit", T.f("gts.confirmDeposit", st.request.name, Gx.name(st.request.species), rangeText(st.levels)))
@@ -580,7 +580,7 @@ return function(ctx, env)
     if arg == PICK_BACK and st.picking then
       st.picking = nil
       if st.tab ~= "wonder" then st.cursor = 1 end
-      se("SE_SELECT")
+      se("ui.back")
       return
     end
     if arg > TAB and arg <= TAB + #TABS then return setTab(TABS[arg - TAB]) end
@@ -600,7 +600,7 @@ return function(ctx, env)
         if st.lcursor == i then return listingA(i) end
         st.lcursor = i
       end
-      se("SE_SELECT")
+      se("ui.move")
     end
   end
 

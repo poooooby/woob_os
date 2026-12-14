@@ -140,7 +140,7 @@ return function(ctx, env)
   local function refuse(why)
     toastRec.text, toastRec.bad, toastRec.t = T(REASON[why] or REASON.phase), true, now()
     st.toast = toastRec
-    se("SE_FAILURE")
+    se("ui.deny")
   end
 
   -- ------- the cards' way
@@ -281,7 +281,7 @@ return function(ctx, env)
       st.phase = "bet"
     end
     st.chipAt = t
-    se("SE_SELECT")
+    se("ui.option")
   end
 
   local function deal()
@@ -327,7 +327,7 @@ return function(ctx, env)
       st.dblAt[h], st.cardAt = t, t + 0.16
       se("SE_VEND")
     elseif i == 2 then
-      se("SE_SELECT")
+      se("ui.confirm")
     end
     sync(t)
     st.phase = "wait"
@@ -346,7 +346,7 @@ return function(ctx, env)
       if ok or money then
         if i ~= st.focus then
           st.focus = i
-          se("SE_SELECT")
+          se("ui.move")
         end
         return
       end

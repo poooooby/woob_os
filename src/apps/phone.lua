@@ -112,7 +112,7 @@ return function(ctx, env)
     if t == st.tab then return end
     st.tab, st.cursor, st.top, st.view = t, 1, 0, "list"
     refresh()
-    se("SE_SELECT")
+    se("ui.page")
   end
   local function toast(key, bad)
     st.toast = { text = T(key), bad = bad == true, t = now() }
@@ -150,7 +150,7 @@ return function(ctx, env)
       startCall({ contact = nil, recent = r.recent, text = r.recent.text, t0 = now() - DIAL - SHRINK, name = r.recent.name,
                   pic = r.recent.pic })
     end
-    se("SE_SELECT")
+    se("ui.click")
   end
 
   local function call()
@@ -158,12 +158,12 @@ return function(ctx, env)
     local c = r and r.contact
     if not c then return end
     if not c.canCall then
-      se("SE_FAILURE")
+      se("ui.deny")
       return toast("phone.noCalls", true)
     end
     local text, ok, live = Ph.call(session(), c)
     if not ok then
-      se("SE_FAILURE")
+      se("ui.deny")
       return toast("phone.failed", true)
     end
     -- (Gold / Silver / Crystal: the game rang already; a live call is the game's own script, its words
@@ -177,7 +177,7 @@ return function(ctx, env)
     local c = r and r.contact
     if not c then return end
     local on = Ph.toggleFav(session(), c.key)
-    se("SE_SELECT")
+    se("ui.toggle")
     toast(on and "phone.favOn" or "phone.favOff")
     if st.tab == 1 then refresh() end
   end
@@ -206,7 +206,7 @@ return function(ctx, env)
     end
     if cl.idx < #st.bubbles then
       cl.idx, cl.at, cl.full = cl.idx + 1, t, false
-      se("SE_SELECT")
+      se("ui.click")
     else
       endCall()
     end
@@ -223,24 +223,24 @@ return function(ctx, env)
     if st.view == "card" then
       if pressed("b") then
         st.view = "list"
-        se("SE_SELECT")
+        se("ui.back")
       elseif nav.left or nav.right then
         st.button = st.button == 1 and 2 or 1
-        se("SE_SELECT")
+        se("ui.move")
       elseif pressed("a") then
         if st.button == 1 then call() else fav() end
       end
       return true
     end
     if pressed("b") then return false end
-    if nav.up then st.cursor = st.cursor - 1; clamp(true); se("SE_SELECT")
-    elseif nav.down then st.cursor = st.cursor + 1; clamp(true); se("SE_SELECT")
+    if nav.up then st.cursor = st.cursor - 1; clamp(true); se("ui.move")
+    elseif nav.down then st.cursor = st.cursor + 1; clamp(true); se("ui.move")
     elseif pressed("l") then setTab(st.tab - 1)
     elseif pressed("r") then setTab(st.tab + 1)
     elseif pressed("select") and st.tab == 3 then
       st.rematchOnly = not st.rematchOnly
       refresh()
-      se("SE_SELECT")
+      se("ui.toggle")
     elseif pressed("a") then openRow()
     end
     return true
@@ -253,7 +253,7 @@ return function(ctx, env)
     if arg == FILTER then
       st.rematchOnly = not st.rematchOnly
       refresh()
-      return se("SE_SELECT")
+      return se("ui.toggle")
     end
     if arg == CALL then return call() end
     if arg == FAV then return fav() end
@@ -268,7 +268,7 @@ return function(ctx, env)
     if arg == BACK then
       if st.view == "card" then
         st.view = "list"
-        se("SE_SELECT")
+        se("ui.back")
       end
       return
     end

@@ -303,7 +303,7 @@ return function(engine, deps)
     end
     local g = gid()
     card.sounds = g == "emerald" and { flip = "SE_RG_CARD_FLIP", close = "SE_RG_CARD_FLIPPING" }
-      or (rs() and { flip = "SE_SELECT", close = "SE_SELECT" })
+      or (rs() and { flip = "ui.page", close = "ui.back" })
       or { flip = "SE_CARD_FLIP", close = "SE_CARD_FLIPPING" }
     return card
   end

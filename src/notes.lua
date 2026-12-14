@@ -78,7 +78,7 @@ return function(deps)
     if #l == 0 or clearing then return end
     for i, rec in ipairs(l) do fling(rec, 1, (i - 1) * STAGGER, true) end
     clearing = true
-    se("SE_SELECT")
+    se("ui.confirm")
   end
 
   local function keepInView()
@@ -99,20 +99,20 @@ return function(deps)
     -- (the first press of the D-pad only shows which card is chosen)
     if not keys and (up or down or left or right) then
       keys = true
-      se("SE_SELECT")
+      se("ui.move")
       return nil
     end
     if up and cursor > 1 then
       cursor = cursor - 1
       keepInView()
-      se("SE_SELECT")
+      se("ui.move")
     elseif down and cursor < n then
       cursor = cursor + 1
       keepInView()
-      se("SE_SELECT")
+      se("ui.move")
     elseif (left or right) and l[cursor] then
       fling(l[cursor], left and -1 or 1)
-      se("SE_SELECT")
+      se("ui.back")
     elseif input:wasPressed("select") then
       clearAll()
     elseif input:wasPressed("a") then
@@ -179,7 +179,7 @@ return function(deps)
     if p.axis == "card" then
       if abs(x - p.x) > geo.cw * 0.3 then
         fling(p.rec, x > p.x and 1 or -1)
-        se("SE_SELECT")
+        se("ui.back")
       end
       return nil
     elseif p.axis == "drawer" then

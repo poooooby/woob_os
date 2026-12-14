@@ -97,7 +97,7 @@ return function(ctx, env)
   end
   local function openPage(title, rows)
     push({ title = Os.sentence(title), rows = Os.pageRows(ectx, rows) })
-    se("SE_SELECT")
+    se("ui.click")
   end
   -- (a page made again -- MODS' after a change -- the cursor kept on the same row)
   local function rebuild(p)
@@ -112,7 +112,7 @@ return function(ctx, env)
   local ui = {}
   function ui.push(p)
     push(p)
-    se("SE_SELECT")
+    se("ui.click")
   end
   function ui.ok(text) st.sheet = { text = tostring(text or ""), at = now(), sel = 1 } end
   function ui.confirm(text, yes) st.sheet = { text = tostring(text or ""), yes = yes, at = now(), sel = 2 } end
@@ -128,7 +128,7 @@ return function(ctx, env)
     local p = Os.modPage(modId, model.game or ectx.game)
     if not p then return false end
     push(p)
-    se("SE_SELECT")
+    se("ui.click")
     return true
   end
   -- (MODS asked for from OPTIONS: its pages here)
@@ -138,7 +138,7 @@ return function(ctx, env)
     if not (ok and p) then return false end
     st.mods = mm
     push(p)
-    se("SE_SELECT")
+    se("ui.click")
     return true
   end
   -- (CONTROLS asked for from OPTIONS: src/controls_screen.lua's page here)
@@ -146,7 +146,7 @@ return function(ctx, env)
     if type(p) ~= "table" or type(p.rows) ~= "table" then return false end
     p.ui = ui
     push(p)
-    se("SE_SELECT")
+    se("ui.click")
     return true
   end
   if model.kind == "options" then
@@ -176,7 +176,7 @@ return function(ctx, env)
     if ctx.done then ctx.done() end
   end
   local function back()
-    se("SE_SELECT")
+    se("ui.back")
     if #st.pages > 1 then
       local leaving = page()
       st.pages[#st.pages] = nil
@@ -208,7 +208,7 @@ return function(ctx, env)
     local was, key = r.valueText, keyOf(r)
     local ok, res = pcall(r.step, ectx, dir)
     if not ok then return false end
-    se("SE_SELECT")
+    se(r.kind == "toggle" and "ui.toggle" or "ui.option")
     if r.kind == "toggle" and env.haptic then env.haptic("select") end
     changed(p, r, res == true)
     -- (its words changed: the old ones swiped out the way it was turned, the new ones in after them)
@@ -226,20 +226,20 @@ return function(ctx, env)
       pcall(r.activate)
       changed(p, r, false)
       st.toast, st.toastAt = T("opt.restored"), now()
-      se("SE_SELECT")
+      se("ui.confirm")
       return
     end
     -- (CONTROLS: the next key or button pressed is this one's)
     if r.kind == "bind" and r.capture then
       flash(p, r)
-      se("SE_SELECT")
+      se("ui.click")
       r.capture()
       return
     end
     if r.kind == "text" and Kb then
       st.kb = Kb.new(r.valueText or "", r.maxLen or 7)
       st.kbRow, st.kbAt = r, now()
-      se("SE_SELECT")
+      se("ui.click")
       return
     end
     -- (a mod: its own page)
@@ -251,7 +251,7 @@ return function(ctx, env)
     end
     if r.activate then
       flash(p, r)
-      se("SE_SELECT")
+      se("ui.confirm")
       local ok, err = pcall(r.activate, ectx)
       if not ok and env.log then pcall(env.log, "an OPTIONS row: %s", tostring(err)) end
       Os.lendShaderLayer()
@@ -266,7 +266,7 @@ return function(ctx, env)
   local function sheetAnswer(yes)
     local sh = st.sheet
     st.sheet = nil
-    se("SE_SELECT")
+    se(yes and "ui.confirm" or "ui.back")
     if yes and sh and sh.yes then
       local ok, err = pcall(sh.yes)
       if not ok and env.log then pcall(env.log, "a MODS answer: %s", tostring(err)) end
@@ -292,11 +292,11 @@ return function(ctx, env)
     end
     if input:wasPressed("a") then
       local res = Kb.type(kb, kb.cur, now())
-      if res == "ok" then se("SE_SELECT") return done(kb.text) end
-      se(res == "full" and "SE_FAILURE" or "SE_SELECT")
+      if res == "ok" then se("ui.confirm") return done(kb.text) end
+      se(res == "full" and "ui.deny" or "ui.key")
     elseif input:wasPressed("b") then
       if Kb.back(kb, now()) == "empty" then st.kb, st.kbRow = nil, nil end
-      se("SE_SELECT")
+      se("ui.key")
     elseif input:wasPressed("start") then Kb.toOk(kb)
     elseif input:wasPressed("select") then Kb.toggle(kb) end
   end
@@ -310,7 +310,7 @@ return function(ctx, env)
       local sh = st.sheet
       if nav and (nav.left or nav.right) and sh.yes then
         sh.sel = nav.left and 1 or 2
-        se("SE_SELECT")
+        se("ui.move")
       elseif input:wasPressed("a") then
         sheetAnswer(sh.yes == nil or sh.sel == 2)
       elseif input:wasPressed("b") then
@@ -333,10 +333,10 @@ return function(ctx, env)
     local n = #p.rows
     if nav and nav.up and n > 0 then
       p.cur = p.cur > 1 and p.cur - 1 or n
-      se("SE_SELECT")
+      se("ui.move")
     elseif nav and nav.down and n > 0 then
       p.cur = p.cur < n and p.cur + 1 or 1
-      se("SE_SELECT")
+      se("ui.move")
     elseif nav and (nav.left or nav.right) then
       step(p, p.rows[p.cur], nav.left and -1 or 1)
     elseif input:wasPressed("a") then
@@ -345,10 +345,10 @@ return function(ctx, env)
       -- (CONTROLS: this one back as it came)
       pcall(p.rows[p.cur].select)
       flash(p, p.rows[p.cur])
-      se("SE_SELECT")
+      se("ui.confirm")
       refresh(p)
     elseif input:wasPressed("start") and p.start then
-      se("SE_SELECT")
+      se("ui.confirm")
       p.start(ui)
     elseif input:wasPressed("b") or input:wasPressed("start") then
       back()
@@ -367,7 +367,7 @@ return function(ctx, env)
           st.kb, st.kbRow = nil, nil
           if r and r.setText then pcall(r.setText, text) changed(p, r, false) end
         end
-        se("SE_SELECT")
+        se("ui.key")
       end
       return
     end
@@ -388,7 +388,7 @@ return function(ctx, env)
       local r = p.rows[p.cur]
       if r and r.select then
         pcall(r.select)
-        se("SE_SELECT")
+        se("ui.confirm")
         refresh(p)
       end
       return

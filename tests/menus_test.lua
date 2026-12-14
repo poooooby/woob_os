@@ -388,6 +388,11 @@ do
 end
 -- (switching places)
 local first, third = s.party[1], s.party[3]
+-- (what each step asks the menus' own sounds for: src/sfx.lua)
+local asked = {}
+local Sfx = X._test.env.sfx
+local play0 = Sfx.play
+Sfx.play = function(name, alt) asked[#asked + 1] = name return play0(name, alt) end
 pframe(1, "a")
 pickRow(P, "SWITCH")
 T.check(P.view == "switch" and P.from == 3, "SWITCH: pick where to")
@@ -395,6 +400,12 @@ pframe(1, "up")
 pframe(1, "up")
 pframe(1, "a")
 T.check(s.party[1] == third and s.party[3] == first and P.view == "pick", "the two traded places")
+Sfx.play = play0
+do
+  local list = table.concat(asked, " ")
+  T.check(list:find("^ui%.click") and list:find("ui.pick ui.move ui.move ui.swap", 1, true) and not list:find("SE_"),
+    "its sounds: the menu's click, picked up, two steps, the trade (" .. list .. ")")
+end
 -- (and they're seen to: the old pictures shrink away, the new ones pop in past their size and settle)
 do
   local env = X._test.env

@@ -3338,6 +3338,8 @@ do
   px, py, sx, sy = Wall.place(200, 100, 100, 100, "stretch")
   T.check(px == 0 and py == 0 and sx == 0.5 and sy == 1, "Stretch: each side to the screen's")
 end
+-- (the cache headless may be the player's own: start from Fill whatever theirs says)
+Set.set("wallpaperFit", "fill")
 X._test.env.setWallpaper("user:picture.png")
 T.eq(SW.hints()[2][1], "SELECT", "a picture: SELECT in the hints")
 press("select")
@@ -3834,6 +3836,29 @@ if rse then (function()
   VP.width, VP.height = 320, 480
   draw(3)
   T.check(not D.state().winFailed, "draws in portrait")
+  -- (the categories' strip: slid by its arrows or a finger without choosing one, the chosen one brought back by L / R)
+  do
+    T.check(ds.tabMost > 0 and ds.tabX > 0, "upright: the tabs a strip slid to the Dolls, the seventh")
+    ds.tabTo = false
+    for _ = 1, 5 do DW.tap(4005) end
+    T.check(ds.tabX == 0 and ds.cat == Core.CAT.DOLL + 1, "its arrow: back to the first ones, the Dolls still chosen")
+    DW.tap(4006)
+    T.check(ds.tabX > 0, "  and the other way")
+    local sx, sy = ds.strip[1] + ds.strip[3] / 2, ds.strip[2] + ds.strip[4] / 2
+    local x0, top0 = ds.tabX, ds.top
+    DW.pointer("pressed", sx, sy)
+    DW.pointer("moved", sx + 20, sy)
+    T.check(DW.pointer("released", sx + 20, sy) == true and ds.tabX < x0 and ds.top == top0, "a finger along it slides it, no tap")
+    DW.pointer("pressed", sx, sy)
+    T.check(DW.pointer("released", sx, sy) == false, "a tap stays a tap")
+    press("r")
+    press("l")
+    draw(2)
+    T.check(ds.cat == Core.CAT.DOLL + 1 and ds.tabX > ds.tabMost * 0.5, "L / R: the chosen one in view again")
+    ds.pick = 2
+    ds.follow = true
+    draw(2)
+  end
   VP.width, VP.height = 480, 320
   draw(2)
   -- placing: the game's cursor with this doll in hand, and back here after it
@@ -3870,7 +3895,7 @@ if rse then (function()
       if Inv.categoryOf(d) == Core.CAT.DOLL and not Inv.has(d, sess) and Inv.add(d, sess) then n = n + 1 end
     end
     bs.list = Dc.list(sess)
-    VP.width, VP.height = 320, 480
+    VP.width, VP.height = 270, 440   -- (narrow enough that they don't all fit)
     draw(3)
     back.scroll(-((bs.cell or 24) + 2) * 0.5)
     draw(1)

@@ -106,7 +106,7 @@ return function(ctx, env)
 
   local function toast(text, bad)
     st.toast = { text = text, bad = bad, t = now() }
-    se(bad and "SE_FAILURE" or "SE_SELECT")
+    se(bad and "ui.deny" or "ui.confirm")
   end
 
   local function moveCursor(p, d)
@@ -115,13 +115,13 @@ return function(ctx, env)
     if c ~= p.cursor then
       p.cursor = c
       clampPane(p, true)
-      se("SE_SELECT")
+      se("ui.move")
     end
   end
   local function setFocus(name)
     if st.focus ~= name then
       st.focus = name
-      se("SE_SELECT")
+      se("ui.move")
     end
   end
   local function setPocket(i)
@@ -135,7 +135,7 @@ return function(ctx, env)
       -- (its rows rise in again, from the side it turned to)
       st.bag.at, st.bag.dir = nil, dir
       refresh()
-      se("SE_SELECT")
+      se("ui.page")
     end
   end
 
@@ -178,20 +178,20 @@ return function(ctx, env)
     if row.important and (toss or (st.focus == "bag" and not row.storable)) then return toast(T("reason.item.important"), true) end
     if row.qty <= 1 then return act(1, toss) end
     st.step = { qty = row.qty, max = row.qty, toss = toss }
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function stepBy(d)
     local sp = st.step
     local q = K.stepQty(sp.qty, d, sp.max)
     if q ~= sp.qty then
       sp.qty = q
-      se("SE_SELECT")
+      se("ui.option")
     end
   end
   local function openMenu(name)
     st.focus = name
     st.menu = { cursor = 1, pane = name, list = MENU[name] }
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function menuChoose(i)
     local m = st.menu
@@ -227,11 +227,11 @@ return function(ctx, env)
     if st.menu then
       if nav.up or nav.down then
         st.menu.cursor = (st.menu.cursor - 1 + (nav.down and 1 or -1)) % #st.menu.list + 1
-        se("SE_SELECT")
+        se("ui.move")
       elseif pressed("a") then menuChoose(st.menu.cursor)
       elseif pressed("b") or pressed("start") then
         st.menu = nil
-        se("SE_SELECT")
+        se("ui.back")
       end
       return true
     end
@@ -244,7 +244,7 @@ return function(ctx, env)
       elseif pressed("a") then act(st.step.qty, st.step.toss)
       elseif pressed("b") then
         st.step = nil
-        se("SE_SELECT")
+        se("ui.back")
       end
       return true
     end
@@ -311,7 +311,7 @@ return function(ctx, env)
     if st.focus == name and p.cursor == i then return begin(false) end
     st.focus, p.cursor = name, i
     clampPane(p, true)
-    se("SE_SELECT")
+    se("ui.move")
   end
 
   -- a drag or the wheel: the list under it (or the focused one)

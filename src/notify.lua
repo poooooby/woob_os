@@ -40,6 +40,8 @@ local APP = { outbid = "auction", won = "auction", lost = "auction", soon = "auc
 local SOUND = { outbid = "SE_FAILURE", won = "SE_SUCCESS", lost = "SE_SELECT", soon = "SE_SELECT", gts = "SE_PC_LOGIN",
                 bank = "SE_M_PAY_DAY", challenge = "SE_SUCCESS",
                 errand = "SE_BALL_TRAY_BALL", swarm = "SE_PIN", story = "SE_PIN", gps = "SE_SUCCESS" }
+-- (our own sounds: src/sfx.lua; the game's above with the option off)
+local UI = { outbid = "ui.outbid", lost = "ui.lost" }
 local TEXT = { outbid = "notify.outbid", won = "notify.won", lost = "notify.lost", soon = "notify.soon", gts = "notify.gts",
                bank = "notify.bank", challenge = "notify.challenge",
                errand = "notify.errand", swarm = "notify.swarm", story = "notify.story", gps = "notify.gps" }
@@ -49,7 +51,7 @@ local TITLE = { auction = "app.auction", gts = "app.gts", bank = "app.bank",
 local SETTING = { auction = "notifyAuction", gts = "notifyGts", bank = "notifyBank",
                   errands = "notifyErrands", challenges = "notifyChallenges", news = "notifyNews" }
 local APPS = { "auction", "gts", "bank", "errands", "challenges", "news" }
--- the field's banner in the game's own pixels (240 x 160)
+-- the field's banner in the game's own pixels, on a 240 x 160 picture (a narrower one: Nt.drawField)
 local FIELD = { x = 36, y = 4, w = 168, h = 22 }
 
 local NO_T = setmetatable({ f = string.format }, { __call = function(_, k) return k end })
@@ -70,7 +72,7 @@ return function(deps)
 
   local function now() return deps.now and deps.now() or 0 end
   local function epoch() return deps.epoch and deps.epoch() or os.time() end
-  local function se(name) if deps.se then pcall(deps.se, name) end end
+  local function se(name, alt) if deps.se then pcall(deps.se, name, alt) end end
 
   function Nt.push(kind, data, quiet)
     local app = APP[kind]
@@ -221,12 +223,75 @@ return function(deps)
     -- (its sound once: not again when it comes back after waiting)
     if not rec.sounded then
       rec.sounded = true
-      se(SOUND[rec.kind])
+      se(UI[rec.kind] or "ui.notify", SOUND[rec.kind])
     end
     return rec, 0
   end
   function Nt.showing() return showing end
   function Nt.waiting() return nQueue end
+
+  -- a notification's line in the room it has: one row, a little smaller if need be; else two rows, as big as two can
+  -- be; else two with the end cut. Kept on the record (one for the banner, one for the drawer's card) until the room
+  -- or the letters change -> { one = row | nil, two = row | nil, size }
+  local UTF8 = "[%z\1-\127\194-\244][\128-\191]*"
+  local LINE, LINE1, LINE2, LEAST = 5, 4.2, 4.4, 3.3      -- (one row's size and its smallest, two rows' and theirs)
+  local function cutTo(s, size, w)
+    while s ~= "" and K.width(s .. "...", size) > w do s = s:gsub("[%z\1-\127\194-\244][\128-\191]*$", "", 1) end
+    return (s:gsub("%s+$", "")) .. "..."
+  end
+  -- (two rows at `size` -> them, and whether it all went in)
+  local function twoRows(s, size, w)
+    local one, two, at = "", "", 1
+    -- (words; one wider than the row -- Japanese has no spaces -- by its letters)
+    for gap, word in s:gmatch("(%s*)(%S+)") do
+      local row = at == 1 and one or two
+      local try = row == "" and word or row .. gap .. word
+      if K.width(try, size) <= w then
+        row = try
+      elseif K.width(word, size) <= w and at == 1 then
+        at, row = 2, word
+      else
+        local first = true
+        for ch in word:gmatch(UTF8) do
+          try = row .. ((first and row ~= "") and gap or "") .. ch
+          first = false
+          if K.width(try, size) > w then
+            if at == 2 then return one, row, false end
+            one, at, try = row, 2, ch
+          end
+          row = try
+        end
+      end
+      if at == 1 then one = row else two = row end
+    end
+    return one, two, true
+  end
+  local function lineFit(rec, w, glass)
+    local slot = glass and "fitCard" or "fitBanner"
+    local f = rec[slot]
+    local full = K.width(rec.text, LINE)
+    if f and f.text == rec.text and f.full == full and math.abs(f.w - w) < 0.01 then return f end
+    f = { text = rec.text, full = full, w = w }
+    rec[slot] = f
+    local big = K.textScale()
+    f.size = K.fit(rec.text, LINE, w)
+    if f.size * big >= LINE1 and K.width(rec.text, f.size) <= w then
+      f.one = rec.text
+      return f
+    end
+    local size, least = LINE2 / max(1, big * 0.92), LEAST / big
+    while true do
+      local one, two, all = twoRows(rec.text, size, w)
+      f.one, f.two, f.size = one, two ~= "" and two or nil, size
+      if all then return f end
+      if size <= least then
+        f.two = cutTo(two, size, w)
+        return f
+      end
+      size = max(least, size * 0.94)
+    end
+  end
+  Nt._lineFit = lineFit                 -- (tests)
 
   -- a notification's card (units, in the frame the kit has): the app's round icon, its name and
   -- "now", the line, the Pokémon's icon at the right
@@ -281,8 +346,16 @@ return function(deps)
     local ns = K.textScale() > 1 and K.fit(T(rec.title), ts, right - tx - K.width(whenS, ts) - 2) or ts
     K.bold(T(rec.title), tx, b[2] + 3 + (ts - ns) * 0.5, ns, soft, nil, nil, a)
     K.text(whenS, tx, b[2] + 3, ts, soft, "right", right - tx, a)
-    local fs = K.fit(rec.text, min(5, b[4] * 0.24), right - tx)
-    K.text(rec.text, tx, b[2] + b[4] - fs * 1.25 - 3, fs, INK, nil, nil, a)
+    local f = lineFit(rec, right - tx, glass)
+    local fs = f.size
+    if f.two then
+      local lh = fs * K.textScale() * 1.2
+      local y = b[2] + b[4] - fs * 1.25 - 1.6
+      K.text(f.one, tx, y - lh, fs, INK, nil, nil, a)
+      K.text(f.two, tx, y, fs, INK, nil, nil, a)
+    else
+      K.text(f.one, tx, b[2] + b[4] - fs * 1.25 - 3, fs, INK, nil, nil, a)
+    end
     if rec.sp and deps.monIcon then deps.monIcon(rec.sp, b[1] + b[3] - b[4] + 1, b[2] + 1, b[4] - 2) end
   end
 
@@ -293,9 +366,16 @@ return function(deps)
     if not rec then return false end
     local scale = tonumber(vp.scale) or ((tonumber(vp.gameWidth) or 240) / 240)
     K.place(G, tonumber(vp.gameX) or 0, tonumber(vp.gameY) or 0, scale, clock)
+    -- (in the middle of the picture, inside it: a Game Boy's is 160 wide, not 240)
+    local pw = (tonumber(vp.gameWidth) or 0) / scale
+    if pw <= 0 then pw = 240 end
+    -- (and inside the window, where the picture is bigger than it)
+    local x1, x2 = 0, pw
+    if tonumber(vp.width) then x1, x2 = max(0, -K.ox / scale), min(pw, (vp.width - K.ox) / scale) end
+    local w = min(FIELD.w, x2 - x1 - 8)
     local lift, fade = Nt.offset(clock)
     local y = FIELD.y - (1 - k) * (FIELD.h + FIELD.y + 2) + lift
-    local b = K.R(FIELD.x, y, FIELD.w, FIELD.h)
+    local b = K.R((x1 + x2 - w) / 2, y, w, FIELD.h)
     Nt.drawCard(rec, b, min(1, k * 1.5) * fade)
     fieldHit[1], fieldHit[2], fieldHit[3], fieldHit[4] = K.X(b[1]), K.Y(b[2]), b[3] * K.sc, b[4] * K.sc
     fieldOn = true

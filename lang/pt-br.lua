@@ -137,6 +137,7 @@ return {
     ["settings.opt.menuCatch"] = "Captura e apelido",
     ["settings.opt.menuTrainerCard"] = "Cartão de Treinador",
     ["settings.opt.haptics"] = "Resposta tátil",
+    ["settings.opt.uiSounds"] = "Sons dos menus",
     ["settings.opt.mapObjectives"] = "Objetivos do mapa",
     ["settings.opt.objOn"] = "Ligado",
     ["settings.opt.objSpoilers"] = "Spoilers",

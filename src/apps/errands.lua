@@ -121,13 +121,13 @@ return function(ctx, env)
   local function openPicker()
     local p = post()
     if not p then return end
-    if p.taken then se("SE_FAILURE") return toast(why("taken"), true) end
-    if #Er.out() >= Er.MAX then se("SE_FAILURE") return toast(why("busy"), true) end
+    if p.taken then se("ui.deny") return toast(why("taken"), true) end
+    if #Er.out() >= Er.MAX then se("ui.deny") return toast(why("busy"), true) end
     st.picking, st.team, st.cursor, st.top, st.box = true, {}, 1, 0, 0
     st.pickKey = p.key
     rebuild()
     regrade()
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function toggle(i)
     local r = st.rows[i]
@@ -136,32 +136,32 @@ return function(ctx, env)
     if at then
       table.remove(st.team, at)
     elseif not r.ok then
-      se("SE_FAILURE")
+      se("ui.deny")
       return toast(r.why, true)
     elseif #st.team >= 3 then
-      se("SE_FAILURE")
+      se("ui.deny")
       return toast(why("team"), true)
     else
       st.team[#st.team + 1] = r.addr
     end
     regrade()
-    se("SE_SELECT")
+    se("ui.toggle")
   end
   -- (the picker's pages: 0 the party, then 1 .. Bx.BOXES; the team kept across them)
   local function turnPage(d)
     st.box = (st.box + d) % ((Bx.BOXES or 14) + 1)
     st.cursor, st.top = 1, 0
     rebuild()
-    se("SE_SELECT")
+    se("ui.page")
   end
   local function send()
-    if #st.team == 0 then se("SE_FAILURE") return toast(why("team"), true) end
+    if #st.team == 0 then se("ui.deny") return toast(why("team"), true) end
     local p = post()
     -- (addresses are shared records: copied, as the party shifts while they go)
     local addrs = {}
     for i, a in ipairs(st.team) do addrs[i] = Bx.addr(a.loc, a.slot, a.boxId) end
     local ok, e = Er.send(session(), p.key, addrs)
-    if not ok then se("SE_FAILURE") return toast(why(e), true) end
+    if not ok then se("ui.deny") return toast(why(e), true) end
     se("SE_BALL_TRAY_BALL")
     if env.pad and env.pad.transfer then
       pcall(env.pad.transfer, tonumber(e.team[1].species or e.team[1].speciesId), "out", "ball")
@@ -172,12 +172,12 @@ return function(ctx, env)
   local function collect(i)
     local e = Er.out()[i]
     if not e then return end
-    if not e.back then se("SE_FAILURE") return toast(why("not_back"), true) end
+    if not e.back then se("ui.deny") return toast(why("not_back"), true) end
     local ok, done, gained = Er.collect(session(), i)
     -- (the teams below move up a place: a call back asked for one of them isn't asked for the next)
     st.recallKey = nil
-    if not ok then se("SE_FAILURE") return toast(why(done), true) end
-    se("SE_SUCCESS")
+    if not ok then se("ui.deny") return toast(why(done), true) end
+    se("ui.success")
     st.party = now()
     local lv = 0
     for _, g in ipairs(gained or {}) do lv = lv + g end
@@ -192,13 +192,13 @@ return function(ctx, env)
     -- (asked twice for the same team: armed by its errand's key, not by its place in the list)
     if st.recallKey ~= e.key or now() - st.recallAt > 3 then
       st.recallKey, st.recallAt = e.key, now()
-      se("SE_SELECT")
+      se("ui.click")
       return toast(T("errands.recallAsk"), false)
     end
     st.recallKey = nil
     local ok, reason = Er.recall(session(), i)
-    if not ok then se("SE_FAILURE") return toast(why(reason), true) end
-    se("SE_SELECT")
+    if not ok then se("ui.deny") return toast(why(reason), true) end
+    se("ui.confirm")
     toast(T("errands.recalled"), false)
     st.out = max(1, min(st.out, #Er.out()))
   end
@@ -220,28 +220,28 @@ return function(ctx, env)
         rebuild()
         regrade()
       end
-      if pressed("b") then st.picking = false se("SE_SELECT") return true end
+      if pressed("b") then st.picking = false se("ui.back") return true end
       if pressed("l") or pressed("r") then
         turnPage(pressed("r") and 1 or -1)
       elseif pressed("start") then send()
       elseif pressed("a") then toggle(st.cursor)
       elseif nav.up or nav.down then
         st.cursor = max(1, min(#st.rows, st.cursor + (nav.down and 1 or -1)))
-        se("SE_SELECT")
+        se("ui.move")
       end
       return true
     end
     if pressed("b") then return false end
     if pressed("l") or pressed("r") or pressed("start") then
       st.tab = st.tab == "jobs" and "out" or "jobs"
-      se("SE_SELECT")
+      se("ui.page")
       return true
     end
     if nav.up or nav.down then
       st.keys = true
       local d = nav.down and 1 or -1
       if st.tab == "jobs" then st.job = max(1, min(3, st.job + d)) else st.out = max(1, min(max(1, #Er.out()), st.out + d)) end
-      se("SE_SELECT")
+      se("ui.move")
     elseif pressed("a") then
       st.keys = true
       if st.tab == "jobs" then openPicker() else collect(st.out) end
@@ -253,8 +253,8 @@ return function(ctx, env)
 
   function W.tap(arg)
     st.keys = false
-    if arg == TAB_JOBS then st.tab, st.picking = "jobs", false return se("SE_SELECT") end
-    if arg == TAB_OUT then st.tab, st.picking = "out", false return se("SE_SELECT") end
+    if arg == TAB_JOBS then st.tab, st.picking = "jobs", false return se("ui.page") end
+    if arg == TAB_OUT then st.tab, st.picking = "out", false return se("ui.page") end
     if arg == GO then return openPicker() end
     if arg == SEND then return send() end
     if arg == BOX_PREV or arg == BOX_NEXT then return turnPage(arg == BOX_NEXT and 1 or -1) end
@@ -264,7 +264,7 @@ return function(ctx, env)
     if arg > JOB and arg <= JOB + 3 then
       if st.job == arg - JOB then return openPicker() end
       st.job = arg - JOB
-      return se("SE_SELECT")
+      return se("ui.move")
     end
     if arg > ROW and arg < JOB then
       st.cursor = arg - ROW

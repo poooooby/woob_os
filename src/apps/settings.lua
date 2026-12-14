@@ -95,7 +95,9 @@ local DEX_TOGGLE, SWARM_TOGGLE = { key = "pokedexApp", label = "settings.pokedex
   { key = "swarms", label = "settings.swarms" }
 -- (a light touch in the hand for what matters: the mod's own option)
 local HAPTIC_TOGGLE = { key = "haptics", label = "settings.opt.haptics", opt = true }
-local GAME_TOGGLES = { DEX_TOGGLE, SWARM_TOGGLE, HAPTIC_TOGGLE }
+-- (our menus' own sounds, or the game's: src/sfx.lua)
+local SOUND_TOGGLE = { key = "uiSounds", label = "settings.opt.uiSounds", opt = true }
+local GAME_TOGGLES = { DEX_TOGGLE, SWARM_TOGGLE, SOUND_TOGGLE, HAPTIC_TOGGLE }
 local ALL_SECTIONS = {
   { id = "language", key = "settings.language", tile = C.langTile },
   { id = "wallpaper", key = "settings.wallpaper", tile = C.wallTile },
@@ -206,6 +208,7 @@ return function(ctx, env)
     for i = #GAME_TOGGLES, 1, -1 do GAME_TOGGLES[i] = nil end
     if not env.dexOption or env.dexOption() then GAME_TOGGLES[#GAME_TOGGLES + 1] = DEX_TOGGLE end
     GAME_TOGGLES[#GAME_TOGGLES + 1] = SWARM_TOGGLE
+    GAME_TOGGLES[#GAME_TOGGLES + 1] = SOUND_TOGGLE
     GAME_TOGGLES[#GAME_TOGGLES + 1] = HAPTIC_TOGGLE
   end
 
@@ -256,7 +259,7 @@ return function(ctx, env)
   local function fit() return env.wallpaperFit and env.wallpaperFit() or "fill" end
   local function setFit(f)
     if env.setWallpaperFit then env.setWallpaperFit(f) end
-    se("SE_SELECT")
+    se("ui.option")
   end
   local function count()
     local s = section()
@@ -327,7 +330,7 @@ return function(ctx, env)
     t.dir = d > 0 and 1 or -1
     -- (the Light Strip's mode: its colour or theme row comes or goes under it)
     if t.key == "lightMode" then displayRows() end
-    se("SE_SELECT")
+    se("ui.option")
     return true
   end
   -- (the wallpaper grid's row kept in view)
@@ -355,16 +358,16 @@ return function(ctx, env)
       local w = st.walls[st.wallCursor]
       if w and env.setWallpaper then env.setWallpaper(w.id) end
     end
-    se("SE_SELECT")
+    se(toggles() and "ui.toggle" or "ui.confirm")
   end
   local function open()
     st.focus = "detail"
     if st.portrait then st.reading = true end
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function back()
     st.focus, st.reading = "side", false
-    se("SE_SELECT")
+    se("ui.back")
   end
 
   -- ------- buttons
@@ -379,7 +382,7 @@ return function(ctx, env)
         local s = max(1, min(#SECTIONS, st.section + (nav.down and 1 or -1)))
         if s ~= st.section then
           st.section, st.toggleCursor, st.toggleTop = s, 1, 0
-          se("SE_SELECT")
+          se("ui.move")
         end
       elseif pressed("a") or (nav.right and not st.portrait) then open()
       end
@@ -422,7 +425,7 @@ return function(ctx, env)
       return true
     end
     if section() == "wallpaper" then showWall() end
-    se("SE_SELECT")
+    se("ui.move")
     return true
   end
 

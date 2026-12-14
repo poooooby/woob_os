@@ -137,6 +137,7 @@ return {
     ["settings.opt.menuCatch"] = "Captura y mote",
     ["settings.opt.menuTrainerCard"] = "Ficha de Entrenador",
     ["settings.opt.haptics"] = "Respuesta háptica",
+    ["settings.opt.uiSounds"] = "Sonidos de menú",
     ["settings.opt.mapObjectives"] = "Objetivos del mapa",
     ["settings.opt.objOn"] = "Sí",
     ["settings.opt.objSpoilers"] = "Spoilers",

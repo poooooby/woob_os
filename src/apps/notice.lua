@@ -55,14 +55,14 @@ return function(ctx, env)
 
   local function choose(yes)
     if st.page ~= "ask" then return end
-    se("SE_SELECT")
+    se(yes and "ui.confirm" or "ui.back")
     st.yes = yes
     if env.notice then pcall(env.notice.answer, n, yes) end
     st.page, st.pageAt, st.focus = "after", now(), A_OK
   end
   local function finish()
     if st.page ~= "after" then return end
-    se("SE_SELECT")
+    se("ui.confirm")
     if ctx.done then ctx.done() end
   end
 
@@ -70,7 +70,7 @@ return function(ctx, env)
     if st.page == "ask" then
       if nav.left or nav.right then
         st.focus = st.focus == A_YES and A_NO or A_YES
-        se("SE_SELECT")
+        se("ui.move")
       end
       if input:wasPressed("a") then choose(st.focus == A_YES)
       elseif input:wasPressed("b") then choose(false) end

@@ -77,7 +77,7 @@ return function(ctx, env)
   local function trimmed(s) return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
   local function confirm()
     local name = trimmed(st.kb and st.kb.text)
-    se("SE_SELECT")
+    se("ui.confirm")
     if job.kind == "dex" then
       st.kb = nil
       return out(name ~= "" and name or false)
@@ -94,7 +94,7 @@ return function(ctx, env)
   local function key(k)
     local res = Kb.type(st.kb, k, now())
     if res == "ok" then return confirm() end
-    if res == "full" or res == "empty" then se("SE_FAILURE") else se("SE_SELECT") end
+    if res == "full" or res == "empty" then se("ui.deny") else se("ui.key") end
   end
 
   local function step(clock)
@@ -131,19 +131,19 @@ return function(ctx, env)
       end
       if input:wasPressed("a") then key(kb.cur)
       elseif input:wasPressed("b") then
-        if Kb.back(kb, clock) == "empty" then se("SE_FAILURE") else se("SE_SELECT") end
-      elseif input:wasPressed("start") then Kb.toOk(kb) se("SE_SELECT")
-      elseif input:wasPressed("select") then Kb.toggle(kb) se("SE_SELECT") end
+        if Kb.back(kb, clock) == "empty" then se("ui.deny") else se("ui.key") end
+      elseif input:wasPressed("start") then Kb.toOk(kb) se("ui.move")
+      elseif input:wasPressed("select") then Kb.toggle(kb) se("ui.key") end
       return true
     end
     local w = st.words
     if w.pages and w.ask and Fx.waiting(w, clock) then
       if nav and (nav.up or nav.down) then
         w.sel = w.sel == 1 and 2 or 1
-        se("SE_SELECT")
+        se("ui.move")
       end
-      if input:wasPressed("a") then se("SE_SELECT") Fx.choice(w, w.sel == 1)
-      elseif input:wasPressed("b") then se("SE_SELECT") Fx.choice(w, false) end
+      if input:wasPressed("a") then se(w.sel == 1 and "ui.confirm" or "ui.back") Fx.choice(w, w.sel == 1)
+      elseif input:wasPressed("b") then se("ui.back") Fx.choice(w, false) end
       return true
     end
     if input:wasPressed("a") or input:wasPressed("b") then
@@ -159,8 +159,8 @@ return function(ctx, env)
       if type(arg) == "number" and arg > A.KEY and arg <= A.KEY + Kb.keys(st.kb) then key(arg - A.KEY) end
       return
     end
-    if arg == A.YES then se("SE_SELECT") return Fx.choice(st.words, true) end
-    if arg == A.NO then se("SE_SELECT") return Fx.choice(st.words, false) end
+    if arg == A.YES then se("ui.confirm") return Fx.choice(st.words, true) end
+    if arg == A.NO then se("ui.back") return Fx.choice(st.words, false) end
     if arg == A.WORDS then
       if not st.begun then begin(clock) end
       Fx.press(st.words, clock)

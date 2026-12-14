@@ -158,7 +158,7 @@ return function(ctx, env)
 
   local function toast(text, bad, sound)
     st.toast = { text = text, bad = bad, t = now() }
-    se(sound or (bad and "SE_FAILURE" or "SE_SELECT"))
+    se(sound or (bad and "ui.deny" or "ui.confirm"))
   end
 
   -- ------- particles: coins, confetti, flying tickets (a fixed pool, no tables made after this)
@@ -366,7 +366,7 @@ return function(ctx, env)
     i = max(1, min(#Sl.BETS, i))
     if i ~= st.bet then
       st.bet = i
-      se("SE_SELECT")
+      se("ui.option")
     end
   end
   -- 1, 5, 10 or 20 lines (wrap: true goes round from 20 to 1, for the touch button)
@@ -376,7 +376,7 @@ return function(ctx, env)
     if wrap then i = (i - 1) % n + 1 else i = max(1, min(n, i)) end
     if i ~= st.lines then
       st.lines, st.linesT = i, now()
-      se(i > 1 and "SE_BALL_TRAY_BALL" or "SE_SELECT")
+      se(i > 1 and "SE_BALL_TRAY_BALL" or "ui.option")
     end
   end
 
@@ -401,7 +401,7 @@ return function(ctx, env)
   local function setAuto(on)
     st.auto = on
     st.nextAt = on and not st.spinning and now() + 0.3 or st.nextAt
-    se("SE_SELECT")
+    se("ui.toggle")
   end
 
   -- ------- buttons
@@ -442,7 +442,7 @@ return function(ctx, env)
     if st.table then
       if pressed("b") or pressed("start") or pressed("a") then
         st.table = false
-        se("SE_SELECT")
+        se("ui.back")
       end
       return true
     end
@@ -464,7 +464,7 @@ return function(ctx, env)
       elseif nav.down then setLines(st.lines - 1)
       elseif pressed("start") and not st.spinning then
         st.table = true
-        se("SE_SELECT")
+        se("ui.click")
       end
     end
     return true
@@ -484,7 +484,7 @@ return function(ctx, env)
     if arg == SPIN or (arg > REEL and arg <= REEL + NREELS) then return spin() end
     if arg == PAYTABLE and not st.spinning then
       st.table = true
-      return se("SE_SELECT")
+      return se("ui.click")
     end
   end
 

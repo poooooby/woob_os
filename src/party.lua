@@ -43,7 +43,9 @@ return function(engine, deps)
   local function IU() return engine("src.core.game3.item_use") end
   local function RomText() return engine("src.core.game3.rom_text") end
   local function Bag() return engine("src.core.game3.bag") end
-  local function se(id)
+  -- (a part of the menus' own sounds, "ui.deny": src/sfx.lua's, through the shell; a name or a number: the game's)
+  local function se(id, alt)
+    if deps.ui and type(id) == "string" and id:sub(1, 3) == "ui." then return deps.ui(id, alt) end
     local Audio, SeIds = engine("src.core.game3.audio"), engine("src.core.game3.se_ids")
     pcall(function() Audio.playSe(type(id) == "number" and id or SeIds.resolve(id)) end)
   end
@@ -465,10 +467,10 @@ return function(engine, deps)
       local maxHp = mon and (mon.maxHp or (mon.stats and mon.stats.hp)) or 0
       local cost = floor(maxHp / 5)
       if (mon and mon.hp or 0) <= cost or cost <= 0 then
-        se("SE_SELECT")
+        se("ui.deny", "SE_SELECT")
         return ui.say(box("gText_NotEnoughHp"), function() ui.back("list") end)
       end
-      se("SE_SELECT")
+      se("ui.confirm")
       return ui.back("softboiled", i)
     end
     local Pl = engine("src.core.game3.player")
@@ -507,7 +509,7 @@ return function(engine, deps)
       log("the field move %s: %s", tostring(act), tostring(res))
       res = nil
     end
-    se("SE_SELECT")
+    se("ui.confirm")
     if not res or not res.ok then
       return ui.say((res and res.text) or plainKey("gText_CantUseHere"), function() ui.back("list") end)
     end
@@ -546,7 +548,7 @@ return function(engine, deps)
     local h0 = tonumber(target and target.hp) or 0
     local ok, a = pcall(FieldMoves.softboiledTransfer, user, target)
     if not (ok and a) then
-      se("SE_SELECT")
+      se("ui.deny", "SE_SELECT")
       return ui.say(box("gText_WontHaveEffect"), function() ui.back("softboiled") end)
     end
     se("SE_BIKE_BELL")
@@ -608,7 +610,7 @@ return function(engine, deps)
     local slot = c.order and c.order[i] or i
     local f = p and p.takeItem or (IU() and IU().takeFromMon)
     local ok, _, _, text = pcall(f, c.session, c.bag, slot)
-    se("SE_SELECT")
+    se("ui.confirm")
     ui.refresh()
     ui.say(ok and text or "", function() ui.back("list") end)
   end
@@ -640,7 +642,7 @@ return function(engine, deps)
   function Pt.takeMail(c, i, ui)
     local s, mon = c.session, c.party[i]
     local p = partyUi(s)
-    se("SE_SELECT")
+    se("ui.confirm")
     if p and p.takeMail then
       local ok, err = pcall(p.takeMail, standIn(c, i, ui))
       if not ok then log("the mail: %s", tostring(err)) ui.back("list") end
@@ -674,7 +676,7 @@ return function(engine, deps)
   function Pt.readMail(c, i, ui)
     local s, mon = c.session, c.party[i]
     local p = partyUi(s)
-    se("SE_SELECT")
+    se("ui.click")
     if p and p.readMail then
       local ok, err = pcall(p.readMail, standIn(c, i, ui))
       if not ok then log("the mail: %s", tostring(err)) end
@@ -704,12 +706,12 @@ return function(engine, deps)
     end
     if kind == "give" then
       text = IUm.giveHeld(s, c.bag, item, slot, source)
-      se("SE_SELECT")
+      se("ui.confirm")
       ui.refresh()
       return ui.say(text, finish)
     end
     if kind == "switch" then
-      se("SE_SELECT")
+      se("ui.confirm")
       return ui.ask(text, function(yes)
         if not yes then return finish() end
         local _, switched = IUm.switchHeld(s, c.bag, item, slot, source)
@@ -717,7 +719,7 @@ return function(engine, deps)
         ui.say(switched, finish)
       end)
     end
-    se("SE_SELECT")
+    se("ui.confirm")
     ui.say(text or "", finish)
   end
 
@@ -769,7 +771,7 @@ return function(engine, deps)
   local function tm(c, i, ui, mon)
     local IUm, p, I = IU(), P(), Items()
     local status, msg, moveId, moveName = IUm.checkTmPreflight(mon, c.item)
-    se("SE_SELECT")
+    se("ui.confirm")
     if status ~= "ok" then return ui.say(msg or "", function() ui.back("use") end) end
     local hm = call(I.isHm, c.item) == true
     local name = tostring(call(p.displayMonName, mon) or "")
@@ -811,7 +813,7 @@ return function(engine, deps)
     local enigma = (num(c.item) == 175) and call(engine("src.core.game3.rs.enigma").matches, c.session) == true
     local lvl, hp = tonumber(mon.level) or 1, tonumber(mon.hp) or 0
     if lvl >= 100 or (hp <= 0 and not enigma) then
-      se("SE_SELECT")
+      se("ui.deny", "SE_SELECT")
       return ui.say(box("gText_WontHaveEffect"), function() ui.back("use") end)
     end
     se("SE_USE_ITEM")
@@ -869,7 +871,7 @@ return function(engine, deps)
     local Evolution = engine("src.core.game3.evolution")
     local to = Evolution and call(Evolution.itemTarget, mon, c.item, c.session)
     if not to then
-      se("SE_SELECT")
+      se("ui.deny", "SE_SELECT")
       return ui.say(box("gText_WontHaveEffect"), function() ui.back("use") end)
     end
     call(Bag().remove, c.bag, c.item, 1)
@@ -883,7 +885,7 @@ return function(engine, deps)
     local ok, _, text = IUm.useField(c.session, c.bag, c.item, slot, moveSlot)
     local h1 = tonumber(mon.hp) or h0
     if not ok then
-      se("SE_SELECT")
+      se("ui.deny", "SE_SELECT")
       return ui.say(text or box("gText_WontHaveEffect"), function() ui.back("use") end)
     end
     se(call(IUm.isFlute, c.item) and 110 or 1)
@@ -902,7 +904,7 @@ return function(engine, deps)
     local PM = engine("src.ui.game3.party_menu")
     if PM and call(PM.itemIsEvolutionStone, c.item) then return stone(c, i, ui, mon) end
     if call(IUm.fieldUseKind, c.item, c.session) == "pp" and call(IUm.ppItemNeedsMove, c.item) then
-      se("SE_SELECT")
+      se("ui.click")
       local p = P()
       local names, slots = {}, {}
       for k = 1, 4 do

@@ -130,7 +130,7 @@ return function(ctx, env)
 
   local function toast(text, bad)
     st.toast = { text = text, bad = bad, t = now() }
-    se(bad and "SE_FAILURE" or "SE_SELECT")
+    se(bad and "ui.deny" or "ui.confirm")
   end
 
   -- ------- the stake: a step the wallet covers, and one a win on the pick pays more than (Fi.least: a ₽10 win at
@@ -154,7 +154,7 @@ return function(ctx, env)
   local function step(d)
     local before = stakeNow()
     st.stake = max(1, min(#Fi.STAKES, st.stake + d))
-    if stakeNow() ~= before then se("SE_BAG_CURSOR") else se("SE_FAILURE") end
+    if stakeNow() ~= before then se("SE_BAG_CURSOR") else se("ui.deny") end
   end
 
   -- ------- the fight: the timeline made ready, then played
@@ -337,7 +337,7 @@ return function(ctx, env)
     end
     while st.pre <= n and ev[st.pre].t < target do st.pre = st.pre + 1 end
     st.t0, st.ft, mv.bell = now() - target, target, true
-    se("SE_SELECT")
+    se("ui.click")
     return true
   end
 
@@ -368,7 +368,7 @@ return function(ctx, env)
     if st.mode ~= "over" or now() - st.endAt < KO_HOLD + 0.3 then return end
     st.mode, st.res, st.focus = "card", nil, "bout"
     mv.cardAt, mv.pays = nil, nil
-    se("SE_SELECT")
+    se("ui.click")
   end
 
   -- ------- input
@@ -385,11 +385,11 @@ return function(ctx, env)
       if st.focus == "stake" then st.focus = "bout"
       elseif st.bout > 1 then st.bout, mv.tapeAt = st.bout - 1, mv.clock
       else return true end
-      se("SE_SELECT")
+      se("ui.move")
     elseif nav.down then
       if st.focus == "stake" then return true end
       if st.bout < 3 then st.bout, mv.tapeAt = st.bout + 1, mv.clock else st.focus = "stake" end
-      se("SE_SELECT")
+      se("ui.move")
     elseif nav.left or nav.right then
       if st.focus == "stake" then
         step(nav.left and -1 or 1)
@@ -397,7 +397,7 @@ return function(ctx, env)
         local side = nav.left and 1 or 2
         if side ~= st.side then
           st.side = side
-          se("SE_SELECT")
+          se("ui.move")
         end
       end
     elseif input:wasPressed("l") then step(-1)
@@ -416,7 +416,7 @@ return function(ctx, env)
       local slot, side = floor((arg - A.PICK - 1) / 2) + 1, (arg - A.PICK - 1) % 2 + 1
       if slot ~= st.bout then mv.tapeAt = mv.clock end
       st.bout, st.side, st.focus = slot, side, "bout"
-      se("SE_SELECT")
+      se("ui.move")
     elseif arg == A.DOWN then step(-1)
     elseif arg == A.UP then step(1)
     elseif arg == A.BET then bet() end

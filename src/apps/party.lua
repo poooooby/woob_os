@@ -124,7 +124,7 @@ return function(env, T, A, Ctl)
     if i == P.cur then return end
     P.cur = i
     P.m.cursor = i
-    se("SE_SELECT")
+    se("ui.move")
     haptic("tick")
   end
 
@@ -249,7 +249,7 @@ return function(env, T, A, Ctl)
     if not rows or #rows == 0 then return end
     P.menu = { rows = rows, sel = 1, kind = kind, at = now(), i = P.cur }
     P.view = "menu"
-    se("SE_SELECT")
+    se("ui.click")
     if kind == "main" then haptic("select") end
   end
 
@@ -259,12 +259,12 @@ return function(env, T, A, Ctl)
     if v then
       local ok, why = pcall(v, i)
       if ok and why then
-        se("SE_SELECT")
+        se("ui.click")
         P.menu, P.view = nil, "pick"
         return uiOf(P).say(why, function() back(P, "list") end)
       end
     end
-    se("SE_SELECT")
+    se("ui.confirm")
     -- (a caller that answers itself -- the mailbox: ours stays open, its words and close come through
     -- PartyMenu.showMessage / close)
     local onChoose = P.m.onChoose
@@ -283,17 +283,17 @@ return function(env, T, A, Ctl)
   local function enter(P, i)
     P.menu, P.view = nil, "pick"
     if #P.order >= P.max then
-      se("SE_FAILURE")
+      se("ui.deny")
       return uiOf(P).say(Pt.fullText(P.c, P.max), function() back(P, "list") end)
     end
-    se("SE_SELECT")
+    se("ui.confirm")
     P.order[#P.order + 1] = i
     refresh(P)
     if #P.order == P.max then P.confirmFocus = true end
   end
   local function leave(P, i)
     P.menu, P.view = nil, "pick"
-    se("SE_SELECT")
+    se("ui.back")
     for k, sl in ipairs(P.order) do if sl == i then table.remove(P.order, k) break end end
     P.confirmFocus = false
     refresh(P)
@@ -305,20 +305,20 @@ return function(env, T, A, Ctl)
     if v then
       local ok, why = pcall(v, list)
       if ok and why then
-        se("SE_FAILURE")
+        se("ui.deny")
         return uiOf(P).say(why, function() back(P, "list") end)
       end
     end
     if #list == 0 then
-      se("SE_FAILURE")
+      se("ui.deny")
       return uiOf(P).say(Pt.noneText(), function() back(P, "list") end)
     end
-    se("SE_SELECT")
+    se("ui.confirm")
     P.m.result = { list = list }
     P.done = true
   end
   local function cancelMulti(P)
-    se("SE_SELECT")
+    se("ui.back")
     local function out()
       P.order = {}
       P.m.result = { cancelMulti = true }
@@ -334,15 +334,15 @@ return function(env, T, A, Ctl)
     local act = r.act
     local ui = uiOf(P)
     if act == "SUMMARY" then
-      se("SE_SELECT")
+      se("ui.click")
       return openSummary(P, i)
     elseif act == "SWITCH" then
-      se("SE_SELECT")
+      se("ui.pick")
       P.menu, P.view, P.from = nil, "switch", i
     elseif act == "ITEM" or act == "MAIL" then
       openMenu(P, Pt.itemActions(c, act), act)
     elseif act == "GIVE" then
-      se("SE_SELECT")
+      se("ui.click")
       P.menu, P.view = nil, "pick"
       P.giving = i
       -- (the Bag over the party, choosing what to give; without ours, the game's)
@@ -367,7 +367,7 @@ return function(env, T, A, Ctl)
     elseif act == "NO ENTRY" then
       leave(P, i)
     elseif act == "HOOK" then
-      se("SE_SELECT")
+      se("ui.confirm")
       P.menu, P.view = nil, "pick"
       P.hookRan = true
       run(P, Pt.hookRow, c, i, r)
@@ -376,7 +376,7 @@ return function(env, T, A, Ctl)
       run(P, Pt.fieldMove, c, i, act, ui)
     else
       -- (CANCEL: an item menu goes back to the Pokémon's, the Pokémon's to the cards)
-      se("SE_SELECT")
+      se("ui.back")
       if P.menu and (P.menu.kind == "ITEM" or P.menu.kind == "MAIL") then
         openMenu(P, P.mainRows, "main")
         return
@@ -410,7 +410,7 @@ return function(env, T, A, Ctl)
     local card = P.cards[i]
     if not card then return end
     if P.view == "switch" then
-      se("SE_SELECT")
+      se(i ~= P.from and "ui.swap" or "ui.put")
       if i ~= P.from then return swap(P, P.from, i) end
       P.view, P.from = "pick", nil
       refresh(P)
@@ -421,12 +421,12 @@ return function(env, T, A, Ctl)
     end
     local base = P.base
     if base == "choose" then
-      if card.egg and P.m.eggFails then return se("SE_FAILURE") end
+      if card.egg and P.m.eggFails then return se("ui.deny") end
       return choose(P, i)
     end
     if base == "move_tutor" then
-      if card.egg then return se("SE_FAILURE") end
-      se("SE_SELECT")
+      if card.egg then return se("ui.deny") end
+      se("ui.confirm")
       return run(P, Pt.tutor, c, i, uiOf(P))
     end
     if base == "choose_multi" then
@@ -434,10 +434,10 @@ return function(env, T, A, Ctl)
       return openMenu(P, P.mainRows, "main")
     end
     if base == "use" or base == "give" or base == "battleUse" then
-      if card.egg then return se("SE_FAILURE") end
+      if card.egg then return se("ui.deny") end
       if base == "use" then return run(P, Pt.use, c, i, uiOf(P)) end
       if base == "battleUse" then return run(P, env.bagRules.battleUse, c, c.party, c.order, i, c.item, uiOf(P)) end
-      se("SE_SELECT")
+      se("ui.confirm")
       return run(P, Pt.give, c, i, c.item, c.giveSource, uiOf(P), function() uiOf(P).close() end)
     end
     if c.battle then
@@ -461,13 +461,13 @@ return function(env, T, A, Ctl)
   -- B on the cards: away (a forced send-out can't)
   local function cancel(P)
     if P.view == "switch" or P.view == "softboiled" then
-      se("SE_SELECT")
+      se("ui.back")
       P.view, P.from = "pick", nil
       return
     end
-    if P.base == "battle_faint" then return se("SE_FAILURE") end
+    if P.base == "battle_faint" then return se("ui.deny") end
     if P.base == "choose_multi" then return cancelMulti(P) end
-    se("SE_SELECT")
+    se("ui.back")
     P.m.result = { chosen = nil }
     P.done = true
   end
@@ -506,9 +506,9 @@ return function(env, T, A, Ctl)
     if p.kind == "yesno" then
       if nv.left or nv.right or nv.up or nv.down then
         p.yes = not p.yes
-        se("SE_SELECT")
+        se("ui.move")
       elseif pressed("a") or pressed("b") then
-        se("SE_SELECT")
+        se(pressed("a") and p.yes and "ui.confirm" or "ui.back")
         local yes = pressed("a") and p.yes
         P.prompt = nil
         if p.after then p.after(yes) end
@@ -517,21 +517,21 @@ return function(env, T, A, Ctl)
     end
     if p.kind == "pick" then
       local n = #p.names
-      if nv.up then p.sel = (p.sel - 2) % n + 1 se("SE_SELECT")
-      elseif nv.down then p.sel = p.sel % n + 1 se("SE_SELECT")
+      if nv.up then p.sel = (p.sel - 2) % n + 1 se("ui.move")
+      elseif nv.down then p.sel = p.sel % n + 1 se("ui.move")
       elseif pressed("a") then
-        se("SE_SELECT")
+        se("ui.confirm")
         P.prompt = nil
         if p.after then p.after(p.sel - 1) end
       elseif pressed("b") then
-        se("SE_SELECT")
+        se("ui.back")
         P.prompt = nil
         if p.after then p.after(nil) end
       end
       return
     end
     if pressed("a") or pressed("b") or pressed("start") then
-      se("SE_SELECT")
+      se("ui.click")
       if p.kind == "stats" and p.page == 1 then
         p.page, p.at = 2, now()
         return
@@ -557,7 +557,7 @@ return function(env, T, A, Ctl)
     -- (the Pokédude's: its own presses only; B stops it)
     if P.pd and not P.pdFeeding then
       if pressed("b") and not P.prompt then
-        se("SE_SELECT")
+        se("ui.back")
         P.m.result = { pdCancel = true }
         P.done = true
       elseif P.prompt then
@@ -580,11 +580,11 @@ return function(env, T, A, Ctl)
     if P.view == "menu" and P.menu then
       local mm = P.menu
       local n = #mm.rows
-      if nv.up then mm.sel = (mm.sel - 2) % n + 1 se("SE_SELECT")
-      elseif nv.down then mm.sel = mm.sel % n + 1 se("SE_SELECT")
+      if nv.up then mm.sel = (mm.sel - 2) % n + 1 se("ui.move")
+      elseif nv.down then mm.sel = mm.sel % n + 1 se("ui.move")
       elseif pressed("a") then runRow(P, mm.rows[mm.sel])
       elseif pressed("b") then
-        se("SE_SELECT")
+        se("ui.back")
         if mm.kind == "ITEM" or mm.kind == "MAIL" then openMenu(P, P.mainRows, "main")
         else P.menu, P.view = nil, "pick" end
       end
@@ -593,19 +593,19 @@ return function(env, T, A, Ctl)
     -- (choosing a team: the Confirm button below the cards, START straight to it)
     if P.base == "choose_multi" and P.view == "pick" then
       if P.confirmFocus then
-        if nv.up then P.confirmFocus = false se("SE_SELECT")
+        if nv.up then P.confirmFocus = false se("ui.move")
         elseif pressed("a") or pressed("start") then confirm(P)
         elseif pressed("b") then cancel(P) end
         return Pc.result(P)
       end
       if pressed("start") then
         P.confirmFocus = true
-        se("SE_SELECT")
+        se("ui.confirm")
         return Pc.result(P)
       end
       if nv.down and P.cur == P.n then
         P.confirmFocus = true
-        se("SE_SELECT")
+        se("ui.move")
         return Pc.result(P)
       end
     end
@@ -620,19 +620,19 @@ return function(env, T, A, Ctl)
   local function promptTap(P, arg)
     local p = P.prompt
     if p.kind == "yesno" and (arg == A.YES or arg == A.NO) then
-      se("SE_SELECT")
+      se(arg == A.YES and "ui.confirm" or "ui.back")
       P.prompt = nil
       if p.after then p.after(arg == A.YES) end
     elseif p.kind == "pick" and arg > A.PICK and arg <= A.PICK + #p.names then
-      se("SE_SELECT")
+      se("ui.confirm")
       P.prompt = nil
       if p.after then p.after(arg - A.PICK - 1) end
     elseif p.kind == "pick" and arg == A.NO then
-      se("SE_SELECT")
+      se("ui.back")
       P.prompt = nil
       if p.after then p.after(nil) end
     elseif arg == A.MSG and (p.kind == "msg" or p.kind == "stats") then
-      se("SE_SELECT")
+      se("ui.click")
       if p.kind == "stats" and p.page == 1 then p.page, p.at = 2, now()
       elseif p.kind == "msg" and p.page < #p.pages then p.page, p.at = p.page + 1, now()
       else
@@ -657,7 +657,7 @@ return function(env, T, A, Ctl)
     -- (a lesson plays itself: its Skip (the Close button) stops it, as B; nothing else)
     if P.pd and not P.pdFeeding then
       if arg == A.CANCEL then
-        se("SE_SELECT")
+        se("ui.back")
         P.m.result = { pdCancel = true }
         P.done = true
       end
@@ -673,7 +673,7 @@ return function(env, T, A, Ctl)
         P.menu.sel = k
         runRow(P, P.menu.rows[k])
       elseif arg == A.SCRIM then
-        se("SE_SELECT")
+        se("ui.back")
         P.menu, P.view = nil, "pick"
       end
       return Pc.result(P)

@@ -190,7 +190,7 @@ return function(ctx, env)
 
   -- why not, in the clerk's words (the Bank named when it holds what's missing)
   local function refuse(why, r)
-    se("SE_FAILURE")
+    se("ui.deny")
     st.shakeAt = now()
     if why == "badges" then
       local n = r and r.badges or 1
@@ -222,7 +222,7 @@ return function(ctx, env)
       st.cursor, st.qty, st.focus = c, 1, "list"
       clampList(true)
       readBag()
-      se("SE_SELECT")
+      se("ui.move")
     end
   end
   local function setTab(i)
@@ -234,21 +234,21 @@ return function(ctx, env)
     if st.mode == "buy" then st.tab = i else st.sellTab = i end
     st.cursor, st.top, st.qty, st.focus = 1, 0, 1, "list"
     refresh()
-    se("SE_SELECT")
+    se("ui.page")
   end
   local function setMode(mode)
     if st.mode == mode then return end
     if mode == "sell" and mart.buyOnly then return end
     st.mode, st.cursor, st.top, st.qty, st.focus = mode, 1, 0, 1, "list"
     refresh()
-    se("SE_SELECT")
+    se("ui.page")
     say(mode == "sell" and SAY.toSell or SAY.toBuy, "turn")
   end
   local function stepBy(d)
     local q = K.stepQty(st.qty, d, qtyMax())
     if q ~= st.qty then
       st.qty = q
-      se("SE_SELECT")
+      se("ui.option")
     end
   end
   -- SELECT in the stepper: all of them (selling), as many as the money buys (buying)
@@ -260,7 +260,7 @@ return function(ctx, env)
     else
       st.qty = max(1, min(mart.MAX_QTY, floor(mart.money(session()) / max(1, r.price))))
     end
-    se("SE_SELECT")
+    se("ui.option")
   end
 
   -- (by touch: - / + held repeat it, tens after a moment; the number tapped is all of them, as SELECT)
@@ -293,7 +293,7 @@ return function(ctx, env)
       end
       -- (it appears on the pad, then goes up into the Bag)
       if not shop and env.pad and env.pad.transfer then pcall(env.pad.transfer, r.id, "in") end
-      se("SE_SHOP")
+      se("ui.money")
       st.lastTotal = before - mart.money(s)
       st.coins = { t = now(), out = false }
       st.fly = { t = now(), id = r.id, sell = false, n = min(qty, 5), decor = r.decor }
@@ -306,7 +306,7 @@ return function(ctx, env)
       local ok, got = mart.sell(s, r.id, qty)
       if not ok then return refuse(got, r) end
       if not shop and env.pad and env.pad.transfer then pcall(env.pad.transfer, r.id, "out") end
-      se("SE_SHOP")
+      se("ui.money")
       st.lastTotal = got
       st.coins = { t = now(), out = true }
       st.fly = { t = now(), id = r.id, sell = true, n = min(qty, 5) }
@@ -326,11 +326,11 @@ return function(ctx, env)
     if soldOut(r) then return refuse("sold", r) end
     if st.mode == "sell" and not r.price then return refuse("cant_sell", r) end
     st.focus = "step"
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function poke()
     st.pokeN = st.pokeN % #SAY.poke + 1
-    se("SE_SELECT")
+    se("ui.click")
     say(SAY.poke[st.pokeN], "hop")
   end
 
@@ -351,7 +351,7 @@ return function(ctx, env)
       elseif pressed("a") then act()
       elseif pressed("b") then
         st.focus = "list"
-        se("SE_SELECT")
+        se("ui.back")
       end
       return true
     end

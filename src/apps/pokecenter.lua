@@ -199,7 +199,7 @@ return function(ctx, env, makeView)
 
   local function choose(i)
     if not st.menu then return end
-    se("SE_SELECT")
+    se("ui.confirm")
     st.menu, st.cursor = false, i
     if i == 1 then
       say(T("nurse.take"), "machine")
@@ -249,7 +249,7 @@ return function(ctx, env, makeView)
     if st.menu then
       if nav.up or nav.down then
         st.cursor = st.cursor == 1 and 2 or 1
-        se("SE_SELECT")
+        se("ui.move")
       end
     end
     if input:wasPressed("a") then

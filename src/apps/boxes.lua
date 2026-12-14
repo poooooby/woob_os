@@ -114,7 +114,7 @@ return function(ctx, env, makeView, makeSummary)
 
   local function toast(text, bad)
     st.toast = { text = text, bad = bad, t = now() }
-    se(bad and "SE_FAILURE" or "SE_SELECT")
+    se(bad and "ui.deny" or "ui.confirm")
   end
   local function why(reason) return T(reason and ("reason.box." .. reason) or "failed") end
 
@@ -140,7 +140,7 @@ return function(ctx, env, makeView, makeSummary)
       st.box = b
       Bx.setCurrent(session(), b)
       st.rect = nil
-      se("SE_SELECT")
+      se("ui.page")
       haptic("tick")
     end
   end
@@ -153,7 +153,7 @@ return function(ctx, env, makeView, makeSummary)
     local held, reason = Bx.take(session(), addrs)
     if not held then return toast(why(reason), true) end
     st.held = held
-    se("SE_SELECT")
+    se("ui.pick")
     haptic("select")
   end
   local function drop(addr)
@@ -187,7 +187,7 @@ return function(ctx, env, makeView, makeSummary)
         nextHeld.origins[1] = addr
       end
     end
-    se("SE_SELECT")
+    se(nextHeld and "ui.swap" or "ui.put")
     haptic("land")
   end
   -- (what's still in the hand after a put-back, closed up -> the hand, or nil when it's empty)
@@ -209,7 +209,7 @@ return function(ctx, env, makeView, makeSummary)
     Bx.putBack(session(), st.held)
     st.held = remaining(st.held)
     if st.held then return toast(why("no_room"), true) end
-    se("SE_SELECT")
+    se("ui.put")
   end
   W.putBack = putBack
   -- (the desktop's pad: its Poké Ball glows red while one is carried)
@@ -247,11 +247,11 @@ return function(ctx, env, makeView, makeSummary)
 
   local function openSheet(kind, rows, extra)
     st.sheet = { kind = kind, rows = rows, cursor = 1, top = 0, extra = extra }
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function closeSheet()
     st.sheet = nil
-    se("SE_SELECT")
+    se("ui.back")
   end
   local function words(keys)
     local out = {}
@@ -336,7 +336,7 @@ return function(ctx, env, makeView, makeSummary)
     local ok, reason = st.canPick(mon)
     if not ok then return toast(reason or T("boxes.cantPick"), true) end
     st.picked = true
-    se("SE_SELECT")
+    se("ui.confirm")
     if P.onSelect then
       local okS, err = pcall(P.onSelect, mon)
       if not okS and env.log then env.log("a pick's onSelect failed: %s", tostring(err)) end
@@ -415,7 +415,7 @@ return function(ctx, env, makeView, makeSummary)
     elseif sh.kind == "release" then
       local addr = sh.extra.addr
       st.sheet = nil
-      if i ~= 2 then return se("SE_SELECT") end
+      if i ~= 2 then return se("ui.back") end
       local mon = Bx.get(s, addr)
       local name = mon and Bx.info(mon, T).name or ""
       local ok, got = Bx.release(s, addr)
@@ -436,7 +436,7 @@ return function(ctx, env, makeView, makeSummary)
     elseif sh.kind == "wall" then
       st.sheet = nil
       Bx.setWallpaper(s, st.box, i)
-      se("SE_SELECT")
+      se("ui.confirm")
     end
   end
   local function sheetCount(sh)
@@ -451,7 +451,7 @@ return function(ctx, env, makeView, makeSummary)
     if P then return true end
     if st.rect then st.rect = nil end
     st.mode = st.mode % 3 + 1
-    se("SE_SELECT")
+    se("ui.option")
     return true
   end
   -- a mode at once (a tap on its icon)
@@ -459,7 +459,7 @@ return function(ctx, env, makeView, makeSummary)
     if P or m == st.mode then return end
     st.rect = nil
     st.mode = m
-    se("SE_SELECT")
+    se("ui.option")
   end
   W.setMode = setMode
 
@@ -521,7 +521,7 @@ return function(ctx, env, makeView, makeSummary)
     if st.rect and area ~= st.rect.area then return end
     if area ~= st.area or pi ~= st.pi or bi ~= st.bi then
       st.area, st.pi, st.bi = area, pi, bi
-      se("SE_SELECT")
+      se("ui.move")
     end
   end
 
@@ -546,7 +546,7 @@ return function(ctx, env, makeView, makeSummary)
       end
       if step ~= 0 then
         sh.cursor = max(1, min(n, sh.cursor + step))
-        se("SE_SELECT")
+        se("ui.move")
       elseif pressed("a") then choose(sh.cursor)
       elseif pressed("b") then closeSheet()
       end
@@ -558,7 +558,7 @@ return function(ctx, env, makeView, makeSummary)
       if st.area == st.rect.area then st.rect.b = idx() end
       if pressed("b") then
         st.rect = nil
-        se("SE_SELECT")
+        se("ui.back")
       elseif not input:isDown("a") then finishRect()
       end
       return true
@@ -580,7 +580,7 @@ return function(ctx, env, makeView, makeSummary)
     elseif pressed("a") then
       if st.mode == DRAG and not st.held and st.area ~= "head" then
         st.rect = { area = st.area, a = idx(), b = idx(), keys = true }
-        se("SE_SELECT")
+        se("ui.click")
       else
         actA()
       end

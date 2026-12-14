@@ -37,7 +37,9 @@ return function(engine, deps)
   local function IU() return engine("src.core.game3.item_use") end
   local function BI() return engine("src.core.game3.battle.items") end
   local function B() return engine("src.core.game3.bag") end
-  local function se(id)
+  -- (a part of the menus' own sounds, "ui.money": src/sfx.lua's, through the shell; a name or a number: the game's)
+  local function se(id, alt)
+    if deps.ui and type(id) == "string" and id:sub(1, 3) == "ui." then return deps.ui(id, alt) end
     local Audio, SeIds = engine("src.core.game3.audio"), engine("src.core.game3.se_ids")
     pcall(function() Audio.playSe(type(id) == "number" and id or (SeIds[id] or SeIds.resolve(id))) end)
   end
@@ -330,7 +332,7 @@ return function(engine, deps)
     local confirm = ui.sellAsk and function(text, after) ui.sellAsk(row, qty, unit, earn, text, after) end or ui.ask
     confirm(ask, function(yes)
       if not yes then return end
-      se("SE_SHOP")
+      se("ui.money")
       if call(B().remove, c.bag, row.id, qty) then
         -- (paid as every gain is, through Prize.apply: what a full wallet can't hold goes to the Bank, as the Mart
         -- app's sale does; the game's own sell flow adds to the wallet and caps it)
@@ -430,7 +432,7 @@ return function(engine, deps)
     local slot = order and order[i] or i
     local IUm, BIm = IU(), BI()
     local function wont(err)
-      se("SE_SELECT")
+      se("ui.deny", "SE_SELECT")
       ui.say(err or box("gText_WontHaveEffect"), function() ui.back("battleUse") end)
     end
     local function commit(moveSlot)
@@ -446,7 +448,7 @@ return function(engine, deps)
       if h1 > h0 then ui.hp(i, h0, h1, said) else said() end
     end
     if mon and not mon.isEgg and call(IUm.fieldUseKind, item, c.session, true) == "pp" and call(IUm.ppItemNeedsMove, item) then
-      se("SE_SELECT")
+      se("ui.click")
       local Pk = engine("src.core.game3.pokemon")
       local names, slots = {}, {}
       for k = 1, 4 do

@@ -138,6 +138,7 @@ return {
     ["settings.opt.menuCatch"] = "Fang & Name",
     ["settings.opt.menuTrainerCard"] = "Trainerpass",
     ["settings.opt.haptics"] = "Haptisches Feedback",
+    ["settings.opt.uiSounds"] = "Menütöne",
     ["settings.opt.mapObjectives"] = "Kartenziele",
     ["settings.opt.objOn"] = "An",
     ["settings.opt.objSpoilers"] = "Spoiler",

@@ -125,18 +125,18 @@ return function(ctx, env)
     local to = (st.page - 1 + d) % NP + 1
     if to == st.page then return end
     st.from, st.page, st.flipAt, st.dir = st.page, to, now(), d
-    se(card.sounds and card.sounds.flip or "SE_SELECT")
+    se(card.sounds and card.sounds.flip or "ui.page")
     if env.haptic then env.haptic("tick") end
   end
   local function goTo(i)
     if i == st.page or st.outAt then return end
     st.from, st.page, st.flipAt, st.dir = st.page, i, now(), i > st.page and 1 or -1
-    se(card.sounds and card.sounds.flip or "SE_SELECT")
+    se(card.sounds and card.sounds.flip or "ui.page")
   end
   local function leave()
     if st.outAt then return end
     st.outAt = now()
-    se(card.sounds and card.sounds.close or "SE_SELECT")
+    se(card.sounds and card.sounds.close or "ui.back")
   end
 
   function W.input(input, nav)

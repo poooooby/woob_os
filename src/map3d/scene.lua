@@ -191,7 +191,7 @@ return function(ctx, env, opts)
     if p and p.shown == false then p = nil end
     if p ~= st.here then
       st.here = p
-      if p and p.kind ~= "route" and st.moving then se("SE_SELECT") end
+      if p and p.kind ~= "route" and st.moving then se("ui.move") end
     end
     st.sel = 0
     local want = p and (p.within or p)
@@ -419,7 +419,7 @@ return function(ctx, env, opts)
     st.snapTo = p
     if st.zoom == 1 then st.zoom = 2 end
     aim()
-    se("SE_SELECT")
+    se("ui.move")
   end
   local function choose(i) glideTo(st.nav[i]) end
   -- (tests and hosts: the cursor at a place at once)
@@ -433,7 +433,7 @@ return function(ctx, env, opts)
   local function setZoom(z)
     st.zoom = (z - 1) % ZOOMS + 1
     aim()
-    se("SE_SELECT")
+    se("ui.click")
   end
 
   local function toastOf(key, bad)
@@ -446,22 +446,22 @@ return function(ctx, env, opts)
     local p, r = place(), st.region
     if not (p and r) then return end
     if p.kind ~= "town" or not p.canFly then
-      se("SE_FAILURE")
+      se("ui.deny")
       return toastOf(p.kind == "town" and "map.notVisited" or "map.cantFlyThere")
     end
     if mode == "fly" then
-      se("SE_SELECT")
+      se("ui.confirm")
       if opts.pick then opts.pick(r, p) end
       return
     end
     if mode ~= "app" then return end
     if not st.flyMon then
-      se("SE_FAILURE")
+      se("ui.deny")
       return toastOf("map.why." .. tostring(st.flyWhy or "none"))
     end
     local ok, done, why = pcall(env.map3d.fly, ctx, r, p)
     if not (ok and done) then
-      se("SE_FAILURE")
+      se("ui.deny")
       toastOf("map.why." .. tostring(why or "none"))
     end
   end
@@ -469,7 +469,7 @@ return function(ctx, env, opts)
   local function nextRegion(d)
     if #st.regions < 2 then return end
     local i = (st.ri - 1 + d) % #st.regions + 1
-    se("SE_SELECT")
+    se("ui.page")
     whenReady(st.regions[i].id, function()
       setRegion(i)
       aim(true)
@@ -485,7 +485,7 @@ return function(ctx, env, opts)
     updateHere()
     if st.zoom == 1 then st.zoom = 2 end
     aim()
-    se("SE_SELECT")
+    se("ui.click")
   end
 
   -- ------- the spot's menu: Fly, the waypoint, a marker
@@ -542,7 +542,7 @@ return function(ctx, env, opts)
     if m.n == 0 then return end
     st.menu = m
     st.dirX, st.dirY = 0, 0
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function closeMenu() st.menu = nil end
 
@@ -570,7 +570,7 @@ return function(ctx, env, opts)
   local function setWaypoint(m)
     local spec = specOf(m)
     if not spec then
-      se("SE_FAILURE")
+      se("ui.deny")
       return toastOf("map.route.none")
     end
     local ok, status = pcall(env.gps.set, spec)
@@ -580,7 +580,7 @@ return function(ctx, env, opts)
       return toastOf("map.route.finding", false)
     end
     if status == "ok" then
-      se("SE_SUCCESS")
+      se("ui.success")
       st.liveAt = -10
       -- (the only way goes through an HM's obstacle the player can't move yet: set, and said which)
       local need = env.gps.needs and env.gps.needs() or 0
@@ -597,7 +597,7 @@ return function(ctx, env, opts)
       end
       return toastOf("map.route.set", false)
     end
-    se("SE_FAILURE")
+    se("ui.deny")
     toastOf(STATUS_WORD[status] or "map.route.none")
   end
   local function takeRow(m, row)
@@ -611,21 +611,21 @@ return function(ctx, env, opts)
       closeMenu()
       pcall(env.gps.clear)
       st.line, st.lineKey = nil, nil
-      se("SE_SELECT")
+      se("ui.confirm")
       return toastOf("map.route.cleared", false)
     elseif row == "mark" then
       if env.marks and #env.marks.list() >= env.marks.MAX then
-        se("SE_FAILURE")
+        se("ui.deny")
         closeMenu()
         return toastOf("map.mark.full")
       end
       m.pick, m.pickSel = true, 1
-      return se("SE_SELECT")
+      return se("ui.click")
     elseif row == "unmark" then
       closeMenu()
       if m.mark then env.marks.remove(m.mark) end
       st.nearMark = nil
-      return se("SE_SELECT")
+      return se("ui.confirm")
     elseif row == "zoom" then
       closeMenu()
       return setZoom(st.zoom + 1)
@@ -640,10 +640,10 @@ return function(ctx, env, opts)
     local made = env.marks.add(regionId(), x, z, kind, onPlace and p.id or nil)
     closeMenu()
     if not made then
-      se("SE_FAILURE")
+      se("ui.deny")
       return toastOf("map.mark.full")
     end
-    se("SE_SUCCESS")
+    se("ui.success")
   end
   -- (the menu open: the D-pad picks a row (or a marker), A takes it, B goes back)
   local function menuInput(input)
@@ -652,24 +652,24 @@ return function(ctx, env, opts)
       local d = (input:wasPressed("right") or input:wasPressed("down")) and 1 or ((input:wasPressed("left") or input:wasPressed("up")) and -1 or 0)
       if d ~= 0 then
         m.pickSel = (m.pickSel - 1 + d) % #MARK_KINDS + 1
-        se("SE_SELECT")
+        se("ui.move")
       elseif input:wasPressed("a") then
         placeMark(m, MARK_KINDS[m.pickSel])
       elseif input:wasPressed("b") then
         m.pick = false
-        se("SE_SELECT")
+        se("ui.back")
       end
       return true
     end
     local d = input:wasPressed("down") and 1 or (input:wasPressed("up") and -1 or 0)
     if d ~= 0 and m.n > 1 then
       m.sel = (m.sel - 1 + d) % m.n + 1
-      se("SE_SELECT")
+      se("ui.move")
     elseif input:wasPressed("a") then
       takeRow(m, m.rows[m.sel])
     elseif input:wasPressed("b") then
       closeMenu()
-      se("SE_SELECT")
+      se("ui.back")
     end
     return true
   end
@@ -694,7 +694,7 @@ return function(ctx, env, opts)
     if open == (st.objOpen == true) then return false end
     if open and not ((st.objMore or 0) > 0) then return false end
     st.objOpen = open
-    se("SE_SELECT")
+    se(open and "ui.click" or "ui.back")
     return true
   end
 
@@ -737,7 +737,7 @@ return function(ctx, env, opts)
       openMenu(st.cx, st.cz, st.nearMark)
     elseif pressed("select") then
       st.flat = not st.flat
-      se("SE_SELECT")
+      se("ui.toggle")
     elseif st.flat and (pressed("l") or pressed("r")) then nextRegion(pressed("l") and -1 or 1)
     elseif pressed("start") then
       if mode == "town" and opts.classic then opts.classic() else setZoom(st.zoom + 1) end
@@ -760,7 +760,7 @@ return function(ctx, env, opts)
       end
       -- (anywhere else: the menu closes)
       closeMenu()
-      return se("SE_SELECT")
+      return se("ui.back")
     end
     if arg == A_GROUND then
       local gx, gz = groundAt(tonumber(x) or 0, tonumber(y) or 0)
@@ -787,13 +787,13 @@ return function(ctx, env, opts)
     if arg == A_FLY then return fly() end
     if arg == A_FLAT then
       st.flat = not st.flat
-      return se("SE_SELECT")
+      return se("ui.toggle")
     end
     if arg == A_NORTH then
       -- (north up: the nearest whole turn)
       local g = st.goal
       g.yaw = 2 * pi * floor(g.yaw / (2 * pi) + 0.5)
-      return se("SE_SELECT")
+      return se("ui.click")
     end
     if type(arg) == "number" and arg > A_PLACE then
       local i = arg - A_PLACE

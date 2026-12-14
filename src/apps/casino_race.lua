@@ -131,7 +131,7 @@ return function(ctx, env)
   end
   local function toast(text, bad)
     st.toast = { text = text, bad = bad, t = now() }
-    sfx(bad and "SE_FAILURE" or "SE_SELECT", true)
+    sfx(bad and "ui.deny" or "ui.confirm", true)
   end
 
   -- ------- the card
@@ -161,11 +161,11 @@ return function(ctx, env)
   local function setKind(k)
     if k == st.kind then return end
     st.kind = k
-    sfx("SE_SELECT")
+    sfx("ui.option")
   end
   local function setStake(i)
     i = max(1, min(i, reach()))
-    if i == st.stake then return sfx("SE_FAILURE") end
+    if i == st.stake then return sfx("ui.deny") end
     st.stake = i
     sfx("SE_BAG_CURSOR")
   end
@@ -208,13 +208,13 @@ return function(ctx, env)
     if reach() < 1 then return toast(T(REASON.money), true) end
     local ok, race = Rc.bet(s, KIND_ID[st.kind], st.lane, STAKES[max(1, min(st.stake, reach()))])
     if not ok then return toast(T(REASON[race] or REASON.stake), true) end
-    sfx("SE_SELECT", true)
+    sfx("ui.confirm", true)
     startRace(race)
   end
   local function passRace()
     if not Rc.next() then return end
     openCard()
-    sfx("SE_SELECT")
+    sfx("ui.page")
   end
 
   -- ------- the race, as it's shown
@@ -244,7 +244,7 @@ return function(ctx, env)
       return
     end
     openCard()
-    sfx("SE_SELECT")
+    sfx("ui.click")
   end
 
   -- one frame of the race at `rt` seconds from the off: the bell, the commentary's line, the sounds, the end

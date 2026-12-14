@@ -221,7 +221,7 @@ return function(env, T, A, Pc)
     B.cur = i
     B.c.cursor = i
     B.moveAt = now()
-    se("SE_SELECT")
+    se("ui.move")
   end
   local function turn(B, dir)
     local n = #B.pockets
@@ -232,7 +232,7 @@ return function(env, T, A, Pc)
     B.cur = (k and k.cur[B.pockets[B.pi]]) or 1
     B.dir, B.pageAt = dir, now()
     clamp(B)
-    se("SE_SELECT")
+    se("ui.page")
     haptic("tick")
   end
   Bc.turn = turn
@@ -253,17 +253,17 @@ return function(env, T, A, Pc)
     local loc = B.c.location
     if loc == "party" then
       -- (choosing what to give: straight to it)
-      se("SE_SELECT")
+      se("ui.confirm")
       return run(B, Bg.act, B.c, "GIVE", row, uiOf(B))
     elseif loc == "berry_tree" then
-      se("SE_SELECT")
+      se("ui.confirm")
       return uiOf(B).chosen(row.id)
     elseif loc == "itempc" then
-      se("SE_SELECT")
+      se("ui.confirm")
       if (tonumber(row.qty) or 1) <= 1 then return run(B, Bg.deposit, B.c, row, 1, uiOf(B)) end
       return qtyFor(B, "deposit", row, 999)
     elseif loc == "shop" then
-      se("SE_SELECT")
+      se("ui.click")
       local okP, unit, cant = pcall(Bg.sellPrice, B.c, row)
       if not okP then return end
       if unit == 0 then return uiOf(B).say(cant) end
@@ -282,7 +282,7 @@ return function(env, T, A, Pc)
     end
     B.menu = { rows = rows, sel = 1, at = now(), i = B.cur }
     B.view = "menu"
-    se("SE_SELECT")
+    se("ui.click")
   end
 
   -- START (or the Sort button): by name or by type, the list back at its top as the PC's Items does
@@ -295,14 +295,14 @@ return function(env, T, A, Pc)
     for k, e in ipairs(SORTS) do rows[k] = { act = e[1], text = T(e[2]) } end
     B.menu = { rows = rows, sel = 1, at = now(), i = B.cur, sort = true }
     B.view = "menu"
-    se("SE_SELECT")
+    se("ui.click")
     return true
   end
   local function sortPocket(B, how)
     local p = B.pockets[B.pi]
     local ok, done, why = pcall(Bg.sort, B.c, p, how)
     if not (ok and done) then
-      se("SE_FAILURE")
+      se("ui.deny")
       return uiOf(B).say(T("reason.item." .. tostring(ok and why or "gone")))
     end
     B.rows[p] = nil
@@ -317,12 +317,12 @@ return function(env, T, A, Pc)
     local row = Bc.row(B)
     B.menu, B.view = nil, "list"
     if r.act == "SORT_NAME" or r.act == "SORT_TYPE" then
-      se("SE_SELECT")
+      se("ui.confirm")
       return sortPocket(B, r.act == "SORT_NAME" and "name" or "type")
     end
     if r.act == "MOVE" then return startMove(B) end
-    if not row or r.act == "CANCEL" then return se("SE_SELECT") end
-    se("SE_SELECT")
+    if not row or r.act == "CANCEL" then return se("ui.back") end
+    se("ui.confirm")
     if r.act == "TOSS" then
       if (tonumber(row.qty) or 1) <= 1 then return run(B, Bg.toss, B.c, row, 1, uiOf(B)) end
       return qtyFor(B, "toss", row, 999)
@@ -336,13 +336,13 @@ return function(env, T, A, Pc)
     local n = env.K.stepQty(q.n, d, q.max, true)
     if n ~= q.n then
       q.n = n
-      se("SE_SELECT")
+      se("ui.option")
     end
   end
   local function qtyDone(B, ok)
     local q = B.qty
     B.qty, B.view = nil, "list"
-    se("SE_SELECT")
+    se(ok and "ui.confirm" or "ui.back")
     if not ok then return end
     local f = q.kind == "deposit" and Bg.deposit or (q.kind == "sell" and Bg.sell or Bg.toss)
     run(B, f, B.c, Bc.row(B), q.n, uiOf(B))
@@ -351,7 +351,7 @@ return function(env, T, A, Pc)
   function startMove(B)
     local row = Bc.row(B)
     if not row or B.c.location == "party" or not Bg.canMove(B.c, B.pockets[B.pi]) then return false end
-    se("SE_SELECT")
+    se("ui.pick")
     B.moving = { from = B.cur, at = now() }
     B.view = "move"
     return true
@@ -359,7 +359,7 @@ return function(env, T, A, Pc)
   local function endMove(B, commit)
     local mvg = B.moving
     B.moving, B.view = nil, "list"
-    se("SE_SELECT")
+    se(commit and "ui.put" or "ui.back")
     if commit and mvg and mvg.from ~= B.cur then
       if Bg.move(B.c, B.pockets[B.pi], mvg.from, B.cur) then uiOf(B).refresh() end
     end
@@ -367,8 +367,8 @@ return function(env, T, A, Pc)
 
   local function cancel(B)
     -- (the Berry Blender waits for a Berry; a berry tree's B is none)
-    if B.c.location == "blender" then return se("SE_FAILURE") end
-    se("SE_SELECT")
+    if B.c.location == "blender" then return se("ui.deny") end
+    se("ui.back")
     remember(B)
     if B.c.location == "berry_tree" then
       B.m.result = { chosen = 0 }
@@ -392,7 +392,7 @@ return function(env, T, A, Pc)
   -- the Pokédude's Bag (Teachy TV's battles, the Old Man's): its own presses only; B stops it (unless it can't be)
   local function pdInput(B, input)
     if input:wasPressed("b") and not B.pd.plan.noInterrupt then
-      se("SE_SELECT")
+      se("ui.back")
       B.m.result = { pokedude = false }
       B.done = true
     end
@@ -410,10 +410,10 @@ return function(env, T, A, Pc)
     if B.view == "menu" and B.menu then
       local mm = B.menu
       local n = #mm.rows
-      if nv.up then mm.sel = (mm.sel - 2) % n + 1 se("SE_SELECT")
-      elseif nv.down then mm.sel = mm.sel % n + 1 se("SE_SELECT")
+      if nv.up then mm.sel = (mm.sel - 2) % n + 1 se("ui.move")
+      elseif nv.down then mm.sel = mm.sel % n + 1 se("ui.move")
       elseif pressed("a") then runRow(B, mm.rows[mm.sel])
-      elseif pressed("b") then B.menu, B.view = nil, "list" se("SE_SELECT") end
+      elseif pressed("b") then B.menu, B.view = nil, "list" se("ui.back") end
       return result(B)
     end
     if B.view == "qty" and B.qty then
@@ -458,7 +458,7 @@ return function(env, T, A, Pc)
     if B.view == "menu" and B.menu then
       local k = arg - A.MENU
       if k >= 1 and k <= #B.menu.rows then runRow(B, B.menu.rows[k])
-      elseif arg == A.SCRIM then B.menu, B.view = nil, "list" se("SE_SELECT") end
+      elseif arg == A.SCRIM then B.menu, B.view = nil, "list" se("ui.back") end
       return result(B)
     end
     if B.view == "qty" and B.qty then

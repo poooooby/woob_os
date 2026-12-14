@@ -137,6 +137,7 @@ return {
     ["settings.opt.menuCatch"] = "Capture et surnom",
     ["settings.opt.menuTrainerCard"] = "Carte Dresseur",
     ["settings.opt.haptics"] = "Retour haptique",
+    ["settings.opt.uiSounds"] = "Sons des menus",
     ["settings.opt.mapObjectives"] = "Objectifs de la carte",
     ["settings.opt.objOn"] = "Oui",
     ["settings.opt.objSpoilers"] = "Spoilers",

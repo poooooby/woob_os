@@ -4,9 +4,10 @@
 -- the PC, or thrown away. The game's rules: only dolls and cushions go in the bedroom, and a
 -- decoration in use can't be thrown away.
 --   buttons  the D-pad the grid, L / R the category, A its actions, B close
---   touch    a category, a piece, its buttons
+--   touch    a category, a piece, its buttons; upright, the tabs' strip slid with a finger, the wheel or its arrows
 -- The Pokédex's glass: panes over a backdrop lit by the category's colour (eased as it changes). Its
--- motion, numbers only: the category's highlight glides along the rail (the chips, portrait), the chosen
+-- motion, numbers only: the category's highlight glides along the tabs (upright, a strip of them sliding sideways, an
+-- arrow at each end), the chosen
 -- piece's ring glides from cell to cell and the grid scrolls smoothly; the pieces rise in one after
 -- another as the window opens or the category turns (sliding from the side it turned to); the showroom's
 -- piece pops up on its shadow and its words slide in as another is chosen; the toss question pops up
@@ -17,7 +18,7 @@
 local floor, ceil, max, min, sin, abs, pi = math.floor, math.ceil, math.max, math.min, math.sin, math.abs, math.pi
 
 local M, GAP, CELL_MIN = 3, 2, 24
-local RAIL, CELL, ACT, YES, NO, DIM, CARD = 1000, 2000, 3000, 4001, 4002, 4003, 4004
+local RAIL, CELL, ACT, YES, NO, DIM, CARD, EARLIER, LATER = 1000, 2000, 3000, 4001, 4002, 4003, 4004, 4005, 4006
 local C = {
   ink = { 28, 28, 30 }, soft = { 112, 112, 120 }, faint = { 162, 162, 170 }, white = { 255, 255, 255 },
   black = { 0, 0, 0 }, accent = { 10, 132, 255 }, danger = { 255, 59, 48 }, warn = { 230, 120, 20 },
@@ -30,6 +31,7 @@ local CAT_C = { { 196, 140, 90 }, { 240, 150, 70 }, { 90, 186, 100 }, { 170, 120
 local WHERE = { room = "decor.inRoom", base = "decor.inBase", pc = "decor.inPc" }
 local HINTS = { { "+", "hint.choose" }, { "L R", "decor.hint.category" }, { "A", "decor.hint.actions" }, { "B", "hint.close" } }
 local HINTS_BARE = { { "+", "hint.choose" }, { "L R", "decor.hint.category" }, { "B", "hint.close" } }
+local HINTS_EMPTY = { { "L R", "decor.hint.category" }, { "B", "hint.close" } }
 local HINTS_ACT = { { "+", "hint.choose" }, { "A", "hint.ok" }, { "B", "hint.back" } }
 local NO_T = setmetatable({ list = function(l) return l end, f = string.format }, { __call = function(_, k) return k end })
 
@@ -41,7 +43,10 @@ return function(ctx, env)
   local function now() return env.now and env.now() or 0 end
 
   local st = { cat = 1, pick = 1, top = 0, focus = "grid", act = 1, acts = {}, follow = true,
-               cols = 4, cell = CELL_MIN, viewH = 0, list = nil, note = nil, roomText = "" }
+               cols = 4, cell = CELL_MIN, viewH = 0, list = nil, note = nil, roomText = "",
+               -- (upright: where the tabs' strip is slid to, how far it can, a tab's width, its room; tabTo = the
+               -- chosen tab is to be brought into view)
+               tabX = 0, tabMost = 0, tabW = 32, tabTo = true, strip = nil }
   W.state = st
   local resume = ctx.resume
   if resume and resume.app == ctx.app and type(resume.state) == "table" then
@@ -85,13 +90,14 @@ return function(ctx, env)
   local function pick(i)
     if i == st.pick or not row().items[i] then return end
     st.pick, st.follow = i, true
-    se("SE_SELECT")
+    se("ui.move")
     actions()
   end
   local function category(i)
     if i == st.cat then return end
     st.cat, st.pick, st.top, st.follow, st.focus = i, 1, 0, true, "grid"
-    se("SE_SELECT")
+    st.tabTo = true
+    se("ui.page")
     actions()
   end
 
@@ -100,19 +106,19 @@ return function(ctx, env)
     if not (act and item) then return end
     local s = session()
     if act.id == "place" then
-      se("SE_SELECT")
+      se("ui.click")
       ctx.over(function(onClose) Dc.place(s, item, onClose) end, { cat = st.cat, pick = st.pick })
     elseif act.id == "toss" then
-      se("SE_SELECT")
+      se("ui.click")
       st.confirm = { item = item, cursor = 2, title = T.f("decor.tossTitle", item.name) }
     elseif act.id == "putAway" then
       if Dc.putAway(s, item) then
-        se("SE_SELECT")
+        se("ui.confirm")
         st.focus = "grid"
         refresh()
         toast(T.f("decor.returned", item.name))
       else
-        se("SE_FAILURE")
+        se("ui.deny")
         toast(T("decor.failed"), true)
       end
     end
@@ -121,14 +127,14 @@ return function(ctx, env)
   local function answer(yes)
     local c = st.confirm
     st.confirm = nil
-    if not (c and yes) then se("SE_SELECT"); return end
+    if not (c and yes) then se("ui.back"); return end
     if Dc.toss(session(), c.item) then
-      se("SE_SELECT")
+      se("ui.confirm")
       st.focus = "grid"
       refresh()
       toast(T.f("decor.tossed", c.item.name))
     else
-      se("SE_FAILURE")
+      se("ui.deny")
       toast(T("decor.failed"), true)
     end
   end
@@ -141,15 +147,15 @@ return function(ctx, env)
       elseif pressed("a") then answer(c.cursor == 1)
       elseif (nav.left and c.cursor == 2) or (nav.right and c.cursor == 1) then
         c.cursor = 3 - c.cursor
-        se("SE_SELECT")
+        se("ui.move")
       end
       return true
     end
     if st.focus == "acts" then
-      if pressed("b") then st.focus = "grid"; se("SE_SELECT")
+      if pressed("b") then st.focus = "grid"; se("ui.back")
       elseif pressed("a") then perform(st.acts[st.act])
-      elseif nav.left and st.act > 1 then st.act = st.act - 1; se("SE_SELECT")
-      elseif nav.right and st.act < #st.acts then st.act = st.act + 1; se("SE_SELECT")
+      elseif nav.left and st.act > 1 then st.act = st.act - 1; se("ui.move")
+      elseif nav.right and st.act < #st.acts then st.act = st.act + 1; se("ui.move")
       end
       return true
     end
@@ -158,7 +164,7 @@ return function(ctx, env)
     if pressed("l") then category((st.cat - 2) % n + 1)
     elseif pressed("r") then category(st.cat % n + 1)
     elseif pressed("a") then
-      if #st.acts > 0 then st.focus, st.act = "acts", 1; se("SE_SELECT") end
+      if #st.acts > 0 then st.focus, st.act = "acts", 1; se("ui.click") end
     elseif nav.left and (st.pick - 1) % st.cols > 0 then pick(st.pick - 1)
     elseif nav.right and st.pick % st.cols > 0 then pick(st.pick + 1)
     elseif nav.up and st.pick > st.cols then pick(st.pick - st.cols)
@@ -175,7 +181,14 @@ return function(ctx, env)
       if arg == YES then answer(true) elseif arg == NO or arg == DIM then answer(false) end
       return
     end
-    if arg > ACT then
+    if arg == EARLIER or arg == LATER then
+      -- (three tabs along)
+      local to = max(0, min(st.tabMost, st.tabX + (arg == LATER and 3 or -3) * st.tabW))
+      if to ~= st.tabX then
+        st.tabX = to
+        se("ui.move")
+      end
+    elseif arg > ACT then
       st.focus, st.act = "grid", arg - ACT
       perform(st.acts[arg - ACT])
     elseif arg > CELL then
@@ -186,13 +199,40 @@ return function(ctx, env)
     end
   end
 
-  function W.scroll(dy)
+  local function slide(dx)
+    st.tabX = max(0, min(st.tabMost, st.tabX - dx))
+    st.tabDragged = true
+  end
+  -- (x, y: the wheel's place, window pixels: over the tabs' strip it slides that)
+  function W.scroll(dy, x, y)
+    if x and y and st.strip and K.inside(st.strip, (x - K.ox) / K.sc, (y - K.oy) / K.sc) then return slide(dy) end
     st.top = st.top - dy
     st.follow, st.dragged = false, true
+  end
+  -- a finger (units): along the tabs' strip it slides it, anywhere else it scrolls the pieces; a tap stays one
+  local P = { down = false }
+  function W.pointer(phase, x, y)
+    if phase == "pressed" then
+      P.down, P.x, P.y, P.lx, P.ly, P.moved = true, x, y, x, y, false
+      P.tabs = not st.confirm and st.strip ~= nil and K.inside(st.strip, x, y)
+    elseif phase == "moved" and P.down then
+      P.moved = P.moved or abs(P.tabs and x - P.x or y - P.y) > 4
+      if P.moved and not st.confirm then
+        if P.tabs then slide(x - P.lx) else W.scroll(y - P.ly) end
+        P.lx, P.ly = x, y
+      end
+    elseif phase == "released" or phase == "cancelled" then
+      local moved = P.down and P.moved
+      P.down, P.moved = false, false
+      return moved == true
+    end
+    return false
   end
 
   function W.hints()
     if st.confirm or st.focus == "acts" then return T.list(HINTS_ACT) end
+    -- (a category with nothing in it: only L / R do anything)
+    if row().count == 0 then return T.list(HINTS_EMPTY) end
     return T.list(#st.acts > 0 and HINTS or HINTS_BARE)
   end
 
@@ -202,7 +242,7 @@ return function(ctx, env)
   local G, bodyNow = nil, nil
   -- the motion's numbers (see the top)
   local mv = { lastT = nil, openAt = nil, coloured = false, r = 0.6, g = 0.6, b = 0.6, r2 = 0.6, g2 = 0.6, b2 = 0.6,
-               cat = nil, catAt = -10, catDir = 0, rail = nil, chipX = nil, chipY = nil, gx = nil, gy = nil,
+               cat = nil, catAt = -10, catDir = 0, tab = nil, tabX = nil, gx = nil, gy = nil,
                top = nil, item = nil, itemAt = -10, confirm = nil, confirmAt = -10 }
   W.motion = mv
 
@@ -267,67 +307,76 @@ return function(ctx, env)
     end
   end
 
-  -- ------- the categories: a rail (its highlight gliding) or, portrait, two rows of chips
+  -- ------- the categories along the top, as the Bag's pockets are (L / R turn them): a row of tabs, the chosen
+  -- one's sliding to it, each with its count. `area`: only what's in it can be tapped (the strip, upright)
 
-  local function drawRail(x, y, w, h, clock, dt)
-    K.glass(K.R(x, y, w, h), 4, 0.5)
+  local function drawTabs(x, y, w, h, dt, area)
     local n = #st.list.cats
-    local rh = min(12, (h - 4) / n)
-    if mv.rail == nil then mv.rail = st.cat end
-    mv.rail = approach(mv.rail, st.cat, dt, 24)
-    local hb = K.R(x + 2, y + 2 + (mv.rail - 1) * rh, w - 4, rh)
-    K.col(C.white, 0.88)
-    K.box("fill", hb, 2.5)
-    K.ring(hb, 2.5, K.dark(catColour(st.cat), 0.1), st.focus == "grid" and 0.8 or 0.45, 0.6)
-    local since = clock - mv.openAt
+    mv.tab = mv.tab and approach(mv.tab, st.cat, dt, 16) or st.cat
+    local sw = (w - 1) / n
+    -- (the glass themes: the kit's slanted track, the chosen tab in the category's colour, its words white)
+    local slanted = K.tabTrack(x, y, w, h, n, mv.tab)
+    if not slanted then
+      local tb = K.R(x, y, w, h)
+      K.col(C.white, 0.34)
+      K.box("fill", tb, 3)
+      K.ring(tb, 3, C.white, 0.7, 0.3)
+      local hb = K.R(x + 0.5 + (mv.tab - 1) * sw, y + 0.5, sw, h - 1)
+      K.col(C.white)
+      K.box("fill", hb, 3)
+      K.ring(hb, 3, K.dark(catColour(st.cat), 0.1), 0.7, 0.5)
+    end
+    -- (the two lines' places, apart as the text grows with the strip)
+    local ny, cy = y + h * 0.13, y + h * 0.56
     for i = 1, n do
       local r = st.list.cats[i]
-      local b = K.R(x + 2, y + 2 + (i - 1) * rh, w - 4, rh)
-      local e = stagger(since, i - 1, 0.03, 0.28)
-      local ox = (1 - e) * -5
-      fade(e)
-      local on = i == st.cat
-      local ty = b[2] + (b[4] - 4.4 * 1.2) / 2 + 0.2
-      catDot(b[1] + 3.4 + ox, b[2] + b[4] / 2, 1.2, CAT_C[r.cat + 1] or C.slate, r.room)
-      local nameW = b[3] - 22
-      local fs = K.fit(r.name, 4.4, nameW)
-      if on then K.bold(r.name, b[1] + 6 + ox, ty, fs, C.ink) else K.text(r.name, b[1] + 6 + ox, ty, fs, C.ink) end
-      K.text(r.countText, b[1] + b[3] - 18 + ox, ty + 0.4, 3.6, on and C.ink or C.soft, "right", 16.5)
-      unfade()
-      K.addHit(b, "win", RAIL + i)
+      local bx = x + 0.5 + (i - 1) * sw
+      local on = abs(mv.tab - i) < 0.5
+      local white = on and slanted
+      local fs = K.fit(r.name, 4.2, sw - 3)
+      if on then K.bold(r.name, bx, ny, fs, white and C.white or C.ink, "center", sw)
+      else K.text(r.name, bx, ny, fs, C.ink, "center", sw) end
+      local tw = K.width(r.countText, 3.3)
+      -- (white on the tab's colour whatever the theme)
+      if white then K.themeHold(true) end
+      catDot(bx + (sw - tw) / 2 - 1.1, cy + 2, 0.95, white and C.white or CAT_C[r.cat + 1] or C.slate, r.room)
+      if white then K.themeHold(false) end
+      K.text(r.countText, bx + 1.1, cy, 3.3, white and C.white or on and C.ink or C.soft, "center", sw)
+      K.addHit(K.R(bx, y, sw, h), "win", RAIL + i, area)
     end
   end
 
-  local function drawChips(x, y, w, h, clock, dt)
+  -- upright: the tabs wider than the screen, sliding under an arrow at each end (faint with no more that way)
+  local ARROW = 9
+  local function drawStrip(x, y, w, h, dt)
     local n = #st.list.cats
-    local cols = ceil(n / 2)
-    local cw, ch = (w - GAP * (cols - 1)) / cols, (h - GAP) / 2
-    local tc, tr = (st.cat - 1) % cols, floor((st.cat - 1) / cols)
-    if mv.chipX == nil then mv.chipX, mv.chipY = tc, tr end
-    mv.chipX, mv.chipY = approach(mv.chipX, tc, dt, 22), approach(mv.chipY, tr, dt, 22)
-    for i = 1, n do
-      local b = K.R(x + (i - 1) % cols * (cw + GAP), y + floor((i - 1) / cols) * (ch + GAP), cw, ch)
-      K.col(C.white, 0.34)
-      K.box("fill", b, 3)
-      K.ring(b, 3, C.white, 0.7, 0.3)
+    local area = K.R(x + ARROW, y - 0.5, w - ARROW * 2, h + 1)
+    local strip = st.strip or {}
+    st.strip = strip
+    strip[1], strip[2], strip[3], strip[4] = area[1], area[2], area[3], area[4]
+    -- (a tab cut at the edge says there are more; fewer, wider ones with bigger words)
+    local tw = area[3] / (K.textScale() > 1.1 and 3.6 or 4.5)
+    local full = tw * n + 4
+    st.tabW, st.tabMost = tw, max(0, full - area[3])
+    if st.tabTo then
+      st.tabTo = false
+      -- (the chosen one in the middle, its neighbours either side)
+      st.tabX = (st.cat - 0.5) * tw + 2 - area[3] / 2
     end
-    local hb = K.R(x + mv.chipX * (cw + GAP), y + mv.chipY * (ch + GAP), cw, ch)
-    K.col(C.black, 0.08)
-    K.box("fill", K.R(hb[1], hb[2] + 0.4, hb[3], hb[4]), 3)
-    K.col(C.white)
-    K.box("fill", hb, 3)
-    K.ring(hb, 3, K.dark(catColour(st.cat), 0.1), 0.7, 0.5)
-    for i = 1, n do
-      local r = st.list.cats[i]
-      local b = K.R(x + (i - 1) % cols * (cw + GAP), y + floor((i - 1) / cols) * (ch + GAP), cw, ch)
-      local on = i == st.cat
-      local fs = K.fit(r.name, 4.2, cw - 3)
-      if on then K.bold(r.name, b[1], b[2] + 1.4, fs, C.ink, "center", cw)
-      else K.text(r.name, b[1], b[2] + 1.4, fs, C.ink, "center", cw) end
-      local tw = K.width(r.countText, 3.4)
-      catDot(b[1] + (cw - tw) / 2 - 1.8, b[2] + ch - 2.8, 1, CAT_C[r.cat + 1] or C.slate, r.room)
-      K.text(r.countText, b[1] + 0.8, b[2] + ch - 4.9, 3.4, on and C.ink or C.soft, "center", cw)
-      K.addHit(b, "win", RAIL + i)
+    st.tabX = max(0, min(st.tabMost, st.tabX))
+    if mv.tabX == nil or st.tabDragged then mv.tabX = st.tabX else mv.tabX = approach(mv.tabX, st.tabX, dt, 16) end
+    st.tabDragged = nil
+    K.scissor(area)
+    drawTabs(area[1] + 2 - mv.tabX, y, tw * n, h, dt, area)
+    K.scissor(bodyNow)
+    for k = 1, 2 do
+      local more = k == 1 and st.tabX > 0.5 or k == 2 and st.tabX < st.tabMost - 0.5
+      local bx = k == 1 and x or x + w - ARROW
+      local b = K.R(k == 1 and bx or bx + 1.5, y, ARROW - 1.5, h)
+      K.col(C.white, more and 0.5 or 0.2)
+      K.box("fill", b, 2.5)
+      K.chevron(b[1] + b[3] / 2, y + h / 2, 4.4, C.ink, k == 1 and -1 or 1, more and 0.9 or 0.25)
+      if more then K.addHit(K.R(bx, y - 1, ARROW, h + 2), "win", k == 1 and EARLIER or LATER) end
     end
   end
 
@@ -559,11 +608,12 @@ return function(ctx, env)
     tint(dt)
     K.backdrop(body, clock, mv.r, mv.g, mv.b, mv.r2, mv.g2, mv.b2)
     K.scissor(body)
+    -- (the tabs taller as their words grow: nothing at 100%)
+    local tabH = 12 + (K.textScale() - 1) * 10
     if portrait then
-      -- (the chips taller as their words grow: nothing at 100%)
-      local chipsH, infoH = 24 + (K.textScale() - 1) * 16, min(72, floor(h * 0.4))
-      drawChips(x + M, y + M, w - M * 2, chipsH, clock, dt)
-      local gy = y + M + chipsH + GAP
+      local infoH = min(72, floor(h * 0.4))
+      drawStrip(x + M, y + M, w - M * 2, tabH, dt)
+      local gy = y + M + tabH + GAP
       local gridH = y + h - M - infoH - GAP - gy
       drawGrid(x + M, gy, w - M * 2 - 3, gridH, clock, dt)
       K.scissor(body)
@@ -573,17 +623,18 @@ return function(ctx, env)
       drawShowroom(x + M + 2, py + 2, sw, infoH - 4, item, clock)
       drawInfo(x + M + sw + 5, py + 3, w - M * 2 - sw - 8, infoH - 6, item, clock)
     else
-      local railW = 50
-      local dw = min(92, floor(w * 0.36))
-      drawRail(x + M, y + M, railW, h - M * 2, clock, dt)
-      local gx = x + M + railW + GAP + 1
-      drawGrid(gx, y + M, x + w - M - dw - GAP - 4 - gx, h - M * 2, clock, dt)
-      K.scissor(body)
+      st.strip = nil
+      drawTabs(x + M + 1.5, y + M, w - M * 2 - 3, tabH, dt)
+      local top = y + M + tabH + GAP + 0.5
+      local ih = y + h - M - top
+      local dw = min(92, floor(w * 0.4))
       local dx = x + w - M - dw
-      K.glass(K.R(dx, y + M, dw, h - M * 2), 4, 0.6)
-      local showH = min(50, floor(h * 0.42))
-      drawShowroom(dx + 2, y + M + 2, dw - 4, showH, item, clock)
-      drawInfo(dx + 4, y + M + showH + 4.5, dw - 8, h - M * 2 - showH - 7.5, item, clock)
+      drawGrid(x + M, top, dx - GAP - 4 - x - M, ih, clock, dt)
+      K.scissor(body)
+      K.glass(K.R(dx, top, dw, ih), 4, 0.6)
+      local showH = min(50, floor(ih * 0.42))
+      drawShowroom(dx + 2, top + 2, dw - 4, showH, item, clock)
+      drawInfo(dx + 4, top + showH + 4.5, dw - 8, ih - showH - 7.5, item, clock)
     end
     if st.confirm then drawConfirm(body, clock) end
     if st.toast and not K.toast(st.toast, clock, body, C.danger, K.UI.green, K.UI.hud) then st.toast = nil end

@@ -137,6 +137,7 @@ return {
     ["settings.opt.menuCatch"] = "Cattura e soprannome",
     ["settings.opt.menuTrainerCard"] = "Scheda Allenatore",
     ["settings.opt.haptics"] = "Feedback aptico",
+    ["settings.opt.uiSounds"] = "Suoni dei menu",
     ["settings.opt.mapObjectives"] = "Obiettivi della mappa",
     ["settings.opt.objOn"] = "Sì",
     ["settings.opt.objSpoilers"] = "Spoiler",

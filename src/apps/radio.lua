@@ -62,7 +62,7 @@ return function(ctx, env)
     if Rd.fixed() then return end
     if Rd.setKnob(k) then
       st.knob = Rd.knob()
-      se("SE_SELECT")
+      se("ui.option")
     end
   end
   -- (L / R: the next knob with a station on it, that way)
@@ -73,7 +73,7 @@ return function(ctx, env)
         if not best or (d > 0 and row.knob < best) or (d < 0 and row.knob > best) then best = row.knob end
       end
     end
-    if best then tuneTo(best) else se("SE_FAILURE") end
+    if best then tuneTo(best) else se("ui.deny") end
   end
 
   local cur

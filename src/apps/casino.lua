@@ -92,7 +92,7 @@ return function(ctx, env)
     if back and makers[back] then return open(back) end
     lobby.refresh()
     st.openedAt = env.now and env.now() or 0
-    se("SE_SELECT")
+    se("ui.back")
   end
   -- (back: the game to go back to when this one is left, the Prize Center's; the one open now is closed first)
   function open(id, back)
@@ -107,7 +107,7 @@ return function(ctx, env)
     local ok, sub = pcall(make, ctx, env)
     if not ok or type(sub) ~= "table" then
       if env.log then pcall(env.log, "casino: %s didn't open (%s)", id, tostring(sub)) end
-      se("SE_FAILURE")
+      se("ui.deny")
       if held then W.pointer = eat end
       if was then lobby.refresh() end
       return
@@ -116,7 +116,7 @@ return function(ctx, env)
     st.openedAt = env.now and env.now() or 0
     if sub.pointer then W.pointer = subPointer end
     if held then W.pointer = eat end
-    se("SE_SELECT")
+    se("ui.click")
   end
   W.open, W.leave = open, leave
   -- (a game's way to another of the Casino's screens: Rocket Slots' Prize Center button; back to it after)
@@ -152,7 +152,7 @@ return function(ctx, env)
     if c ~= st.cursor and c >= 1 and (c <= n or (c == n + 1 and st.prizeShown and nav.down)) then
       st.cursor = c
       lobby.moved()
-      se("SE_SELECT")
+      se("ui.move")
     end
     if input:wasPressed("a") then
       if st.cursor > n then prizes() else open(games[st.cursor]) end

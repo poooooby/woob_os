@@ -39,6 +39,13 @@ return {
     description = "A light rumble for the moments that matter in WoobOS's screens (a Pokémon put down, a Pocket turned, something that can't be done), on a controller, or a phone's own. As strong as the game's VIBRATION setting. Also in Settings > Gameplay.",
   },
   {
+    key = "uiSounds",
+    label = "Menu Sounds",
+    type = "toggle",
+    default = true,
+    description = "WoobOS's own sounds in its menus and apps, as loud as the game's SFX VOL. Off: the game's sounds. Also in Settings > Gameplay.",
+  },
+  {
     key = "woobpad",
     label = "WoobPad",
     type = "toggle",

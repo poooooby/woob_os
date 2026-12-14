@@ -126,7 +126,7 @@ return function(ctx, env)
     if not list[i] or i == st.cursor then return false end
     st.cursor = i
     follow(true)
-    se("SE_SELECT")
+    se("ui.move")
     local p = list[i]
     if p.limited and not p.claimed and now() - st.sayAt > 2 then say(T("prizes.say.limited"), nil) end
     return true
@@ -151,11 +151,11 @@ return function(ctx, env)
     local list = prizes()
     local p = list[st.cursor]
     if not p then return end
-    if p.claimed then return say(T("prizes.say.claimed"), "shake", "SE_FAILURE") end
+    if p.claimed then return say(T("prizes.say.claimed"), "shake", "ui.deny") end
     local have = Sl.tickets()
-    if have < p.cost then return say(T.f("prizes.say.short", numText(p.cost - have)), "shake", "SE_FAILURE") end
+    if have < p.cost then return say(T.f("prizes.say.short", numText(p.cost - have)), "shake", "ui.deny") end
     local ok, where = Sl.redeem(session(), st.cursor)
-    if not ok then return say(T("reason.slots." .. tostring(where)), "shake", "SE_FAILURE") end
+    if not ok then return say(T("reason.slots." .. tostring(where)), "shake", "ui.deny") end
     if env.pad and env.pad.transfer then
       if p.kind == "mon" then pcall(env.pad.transfer, p.id, "in", "ball") else pcall(env.pad.transfer, p.id, "in") end
     end

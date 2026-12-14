@@ -243,7 +243,7 @@ return function(ctx, env)
     if w.pages and w.ask and Fx.waiting(w, clock) then
       if nav and (nav.up or nav.down) then
         w.sel = w.sel == 1 and 2 or 1
-        if env.se then pcall(env.se, "SE_SELECT") end
+        if env.se then pcall(env.se, "ui.move") end
       end
       if input:wasPressed("a") then Fx.choice(w, w.sel == 1)
       elseif input:wasPressed("b") then Fx.choice(w, false) end

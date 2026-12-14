@@ -97,7 +97,7 @@ return function(ctx, env)
     if i == st.team then return end
     st.team, st.pick = i, 1
     prepare(current())
-    se("SE_SELECT")
+    se("ui.page")
     show()
     Hl.cry(chosen())
   end

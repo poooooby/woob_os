@@ -27,7 +27,9 @@ local KINDS = {
   big    = { rank = 4, low = 0.45, high = 0.40, pad = 0.180, dev = 0.045 },
 }
 local SOUNDS = { SE_FAILURE = "deny", SE_SUCCESS = "good", SE_SHOP = "good", SE_BALL_TRADE = "good",
-                 SE_M_PAY_DAY = "good", SE_APPLAUSE = "big", SE_EXP_MAX = "big" }
+                 SE_M_PAY_DAY = "good", SE_APPLAUSE = "big", SE_EXP_MAX = "big",
+                 -- (the menus' own: src/sfx.lua)
+                 ["ui.deny"] = "deny", ["ui.success"] = "good", ["ui.money"] = "good", ["ui.outbid"] = "deny" }
 -- (seconds with no "tick" after anything, another try at one included: a button held down, its cursor running,
 -- is felt once; and with nothing weaker or the same after anything)
 local TICK_GAP, GAP = 0.14, 0.06

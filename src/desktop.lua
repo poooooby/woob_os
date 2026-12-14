@@ -262,6 +262,7 @@ return function(deps)
     -- (the PC opened from the field: through black first; the pad taken out: up from the foot)
     if not PAD and ctx.fade and D.FADE.IN > 0 then r.fadeAt = now() end
     if PAD and ctx.rise and D.SLIDE.IN > 0 then r.riseAt = now() end
+    if PAD and ctx.rise then se("ui.padOpen") end
     if Nd then Nd.reset() end
     -- (back from one of the game's screens an app's window opened: the window again, as it was)
     local resume = ctx.resume
@@ -323,7 +324,7 @@ return function(deps)
     if p ~= r.page then
       r.page = p
       if sound ~= false then
-        se("SE_SELECT")
+        se("ui.page")
         haptic("tick")
       end
     end
@@ -344,7 +345,7 @@ return function(deps)
     if not r or r.zoom and not r.zoom.back then return end
     local app = appAt(which, i)
     if not app then return end
-    se("SE_SELECT")
+    se((app.id == "about" or app.id == "logoff") and "ui.click" or "ui.appOpen")
     haptic("select")
     if app.id == "about" or app.id == "logoff" then
       r.zoom = nil
@@ -383,7 +384,7 @@ return function(deps)
     r.win, r.winApp = nil, nil
     if w.close then pcall(w.close) end
     r.zoom = { id = app.id, t = now(), back = true }
-    se("SE_SELECT")
+    se("ui.appClose")
   end
   D.closeWindow = function() if r then closeWindow() end end
   -- an app's window at once (a notification's), its state handed over as ctx.resume
@@ -401,7 +402,7 @@ return function(deps)
     r.ctx.resume = { app = id, state = state }
     openWindow(app)
     r.ctx.resume = nil
-    se("SE_SELECT")
+    se("ui.appOpen")
     return true
   end
   -- an app from a window (the App Store's OPEN): one with no window runs as its icon would
@@ -492,7 +493,7 @@ return function(deps)
   local function enterEdit()
     if not Ar or r.edit then return end
     r.edit = true
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function pickUp(list, i, ptr, x, y)
     local app = (list == "dock" and r.dock or r.grid)[i]
@@ -500,14 +501,14 @@ return function(deps)
     r.carry = { app = app, list = list, i = i, ptr = ptr, x = x, y = y }
     r.focus = list
     if list == "dock" then r.dockCursor = i else r.cursor = i end
-    se("SE_SELECT")
+    se("ui.pick")
     haptic("select")
   end
   local function drop()
     if not r.carry then return end
     r.carry = nil
     saveLayout()
-    se("SE_SELECT")
+    se("ui.put")
     haptic("land")
   end
   local function exitEdit()
@@ -521,7 +522,7 @@ return function(deps)
     if r.focus == "grid" and #r.grid == 0 then r.focus = #r.dock > 0 and "dock" or "menubar" end
     if r.focus == "dock" and #r.dock == 0 then r.focus = #r.grid > 0 and "grid" or "menubar" end
     setPage(r.page, false)
-    se("SE_SELECT")
+    se("ui.back")
   end
   D.arranging = function() return r ~= nil and r.edit == true end
   -- the carried app to `list` at j -> true when it moved (the grid's page follows when `follow`)
@@ -563,7 +564,7 @@ return function(deps)
       elseif dir == "right" then moved = j < #r.dock and carryTo("dock", j + 1)
       elseif dir == "up" then moved = carryTo("grid", min(#r.grid + 1, r.page * r.perPage), true) end
     end
-    if moved then se("SE_SELECT") end
+    if moved then se("ui.move") end
   end
   -- the pointer carrying it (units): over the dock's band the dock, else the cell under it on
   -- the page shown
@@ -588,11 +589,11 @@ return function(deps)
 
   local function openMenu()
     r.menuOpen, r.menuCursor = true, 1
-    se("SE_SELECT")
+    se("ui.click")
   end
   local function closeMenu()
     r.menuOpen = false
-    se("SE_SELECT")
+    se("ui.back")
   end
   function D.sheet(kind)
     if not r then return end
@@ -604,7 +605,7 @@ return function(deps)
   local function closeSheet()
     if r.sheet == "notes" and Nd then Nd.close() end
     r.sheet = nil
-    se("SE_SELECT")
+    se("ui.back")
   end
   -- the drawer's answer: closed, or a card's app opened
   local function notesDid(act, rec)
@@ -617,7 +618,7 @@ return function(deps)
   end
   local function logoff()
     r.sheet = nil
-    se("SE_SELECT")
+    se(PAD and "ui.padClose" or "ui.pcOff")
     -- (the pad: back down under the screen's foot first; the draw puts it away once it's there)
     if PAD and D.SLIDE.OUT > 0 then
       if not r.leaveAt then r.leaveAt, r.menuOpen = now(), false end
@@ -632,7 +633,7 @@ return function(deps)
   end
   local function menuChoose(i)
     r.menuOpen = false
-    se("SE_SELECT")
+    if not (PAD and i == 3) then se("ui.click") end
     if i == 1 then D.sheet("about")
     elseif i == 2 then D.sheet("notes")
     elseif PAD then logoff()
@@ -659,12 +660,12 @@ return function(deps)
       row = row + dy
       if row < 0 then
         r.focus = "menubar"
-        se("SE_SELECT")
+        se("ui.move")
         return
       elseif row >= rowsHere then
         if #r.dock > 0 then
           r.focus = "dock"
-          se("SE_SELECT")
+          se("ui.move")
         end
         return
       end
@@ -676,7 +677,7 @@ return function(deps)
     idx = min(idx, p * per + onNew)
     if idx ~= r.cursor then
       r.cursor = idx
-      se("SE_SELECT")
+      se("ui.move")
     end
     if p + 1 ~= r.page then r.page = p + 1 end
   end
@@ -713,7 +714,7 @@ return function(deps)
       if r.sheet == "logoff" then
         if left or right or up or down then
           r.sheetYes = not r.sheetYes
-          se("SE_SELECT")
+          se("ui.move")
         elseif pressed("a") then
           if r.sheetYes then logoff() else closeSheet() end
         elseif pressed("b") then closeSheet()
@@ -726,7 +727,7 @@ return function(deps)
       if up or down then
         local n = #TEXT.menu
         r.menuCursor = (r.menuCursor - 1 + (down and 1 or -1)) % n + 1
-        se("SE_SELECT")
+        se("ui.move")
       elseif pressed("a") then menuChoose(r.menuCursor)
       elseif pressed("b") or pressed("start") then closeMenu()
       end
@@ -764,9 +765,9 @@ return function(deps)
     end
     if pressed("start") then return openMenu() end
     if pressed("b") then
-      se("SE_SELECT")
       -- (the pad: put away at once)
       if PAD then return logoff() end
+      se("ui.click")
       return D.sheet("logoff")
     end
     if pressed("l") then return setPage(r.page - 1) end
@@ -775,10 +776,10 @@ return function(deps)
       if pressed("a") then openMenu()
       elseif down and #r.grid > 0 then
         r.focus = "grid"
-        se("SE_SELECT")
+        se("ui.move")
       elseif down then
         r.focus = "dock"
-        se("SE_SELECT")
+        se("ui.move")
       end
       return
     end
@@ -786,13 +787,13 @@ return function(deps)
       if pressed("a") then return D.launch("dock", r.dockCursor) end
       if left and r.dockCursor > 1 then
         r.dockCursor = r.dockCursor - 1
-        se("SE_SELECT")
+        se("ui.move")
       elseif right and r.dockCursor < #r.dock then
         r.dockCursor = r.dockCursor + 1
-        se("SE_SELECT")
+        se("ui.move")
       elseif up then
         r.focus = #r.grid > 0 and "grid" or "menubar"
-        se("SE_SELECT")
+        se("ui.move")
       end
       return
     end
@@ -861,8 +862,9 @@ return function(deps)
     elseif kind == "yes" then logoff()
     elseif kind == "no" or kind == "ok" then closeSheet()
     elseif kind == "power" then
-      se("SE_SELECT")
-      if PAD then logoff() else D.sheet("logoff") end
+      if PAD then return logoff() end
+      se("ui.click")
+      D.sheet("logoff")
     elseif kind == "dot" then setPage(arg)
     elseif kind == "winclose" then closeWindow()
     elseif kind == "notify" then
@@ -949,7 +951,7 @@ return function(deps)
           Nd.pullTo(dy)
         elseif ev.phase == "released" or ev.phase == "cancelled" then
           r.press = nil
-          if Nd.pullEnd(ev.phase == "released" and dy or 0) then se("SE_SELECT") else r.sheet = nil end
+          if Nd.pullEnd(ev.phase == "released" and dy or 0) then se("ui.click") else r.sheet = nil end
         end
         return true
       end
@@ -1037,7 +1039,7 @@ return function(deps)
       if press and press.id == ev.id and press.top and not Nd and y - press.y > 20 * K.sc then
         -- (pulled down from the top: the notifications)
         r.press = nil
-        se("SE_SELECT")
+        se("ui.click")
         D.sheet("notes")
         return true
       end
@@ -2641,7 +2643,7 @@ return function(deps)
     local into = bt - B.BLACK
     if not r.chimed then
       r.chimed = true
-      se("SE_PC_LOGIN")
+      se("ui.pcOn")
     end
     local la = min(1, into / 0.3) * (1 - out)
     local size = min(sb[4] * 0.34, sb[3] * 0.24)
@@ -2867,7 +2869,7 @@ return function(deps)
         local p = r.page + edge
         if p >= 1 and p <= pages() then
           r.page = p
-          se("SE_SELECT")
+          se("ui.page")
           carryToPointer(c.x, c.y)
         end
       end

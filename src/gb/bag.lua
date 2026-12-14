@@ -30,7 +30,7 @@ return function(H, Gd, deps)
     local ok, s = pcall(R, d, label, nil, ...)
     return ok and type(s) == "string" and s or ""
   end
-  Bg.se = function(name) H.se(name) end
+  Bg.se = function(name, alt) H.se(name, alt) end
 
   function Bg.pockets(c)
     local out = {}
@@ -112,7 +112,7 @@ return function(H, Gd, deps)
   -- TOSS: the game's question, then its words
   function Bg.toss(c, row, qty, ui)
     if row.important then
-      Bg.se("SE_FAILURE")
+      Bg.se("ui.deny")
       return ui.say(rom("_TooImportantToTossText"))
     end
     local name = tostring(Gd.item(row.id) and Gd.item(row.id).name or row.name)

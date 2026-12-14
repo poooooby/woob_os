@@ -212,6 +212,10 @@ The type symbols: Elginive's [Pokémon type icons](https://github.com/Elginive/p
 The Casino's fighters and racers: [PMD SpriteCollab](https://sprites.pmdcollab.org/), under
 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). [Who drew each sprite](docs/sprite-credits.md).
 
+The menus' sounds: Romain Raynal's [Modern UI Vol. 1](https://romainraynal.fr/opensounds),
+[Arcade UI Forge](https://arcadeuiforge.itch.io), [Kenney](https://www.kenney.nl)'s Interface Sounds, Willosuna's
+Essential UI SFX, and Universfield from Pixabay. [Which is which](assets/sfx/credits.txt).
+
 The typefaces, each under the SIL Open Font License: [Inter](https://github.com/rsms/inter) by Rasmus Andersson and
 the Inter Project Authors ([licence](assets/fonts/inter/LICENSE.txt)); [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans)
 by the Pixelify Sans Project Authors ([licence](assets/fonts/pixelify/OFL.txt));

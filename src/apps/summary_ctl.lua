@@ -54,7 +54,7 @@ return function(env, T, A, TABS)
     S.rec = Bx.summary(S.session(), S.list[i], T)
     S.at = now()
     if not quiet then
-      se("SE_SELECT")
+      se("ui.move")
       haptic("tick")
     end
     cry(S)
@@ -90,7 +90,7 @@ return function(env, T, A, TABS)
     t = (t - 1) % #TABS + 1
     if t == S.tab then return end
     S.tab, S.move, S.swap, S.top = t, nil, nil, 0
-    se("SE_SELECT")
+    se("ui.page")
     haptic("tick")
   end
 
@@ -99,16 +99,16 @@ return function(env, T, A, TABS)
     local moves = S.rec and S.rec.moves or {}
     local m = moves[k]
     if not m then
-      se("SE_SELECT")
+      se("ui.back")
       S.picked = false
       return "close"
     end
     if S.learn and Bx.isHm and Bx.isHm(m.id) and not S.forgetMove then
-      se("SE_FAILURE")
+      se("ui.deny")
       S.hm = true
       return nil
     end
-    se("SE_SELECT")
+    se("ui.confirm")
     S.picked = m.slot - 1
     return "close"
   end
@@ -119,7 +119,7 @@ return function(env, T, A, TABS)
     if S.learn or S.choose then
       if S.move == k then return forget(S, k) end
       S.move, S.hm = k, false
-      se("SE_SELECT")
+      se("ui.move")
       return nil
     end
     local moves = S.rec and S.rec.moves or {}
@@ -132,12 +132,12 @@ return function(env, T, A, TABS)
         end
       end
       S.swap, S.move = nil, k
-      se("SE_SELECT")
+      se("ui.swap")
       return nil
     end
     if S.move == k and S.party and #moves > 1 then S.swap = k
     else S.move = k end
-    se("SE_SELECT")
+    se(S.swap and "ui.pick" or "ui.move")
     return nil
   end
 
@@ -147,13 +147,13 @@ return function(env, T, A, TABS)
     if S.learn or S.choose then
       local last = #moves + (S.learn and 1 or 0)
       if nav.up then
-        if S.move > 1 then S.move, S.hm = S.move - 1, false se("SE_SELECT") end
+        if S.move > 1 then S.move, S.hm = S.move - 1, false se("ui.move") end
       elseif nav.down then
-        if S.move < last then S.move, S.hm = S.move + 1, false se("SE_SELECT") end
+        if S.move < last then S.move, S.hm = S.move + 1, false se("ui.move") end
       elseif pressed("a") then
         return forget(S, S.move)
       elseif pressed("b") then
-        se("SE_SELECT")
+        se("ui.back")
         S.picked = false
         return "close"
       end
@@ -161,25 +161,25 @@ return function(env, T, A, TABS)
     end
     if S.move then
       if nav.up then
-        if S.move > 1 then S.move = S.move - 1 se("SE_SELECT") end
+        if S.move > 1 then S.move = S.move - 1 se("ui.move") end
       elseif nav.down then
-        if S.move < #moves then S.move = S.move + 1 se("SE_SELECT") end
+        if S.move < #moves then S.move = S.move + 1 se("ui.move") end
       elseif pressed("a") then
         if S.party and #moves > 1 then
           if S.swap then move(S, S.move)
           else
             S.swap = S.move
-            se("SE_SELECT")
+            se("ui.pick")
           end
         end
       elseif pressed("b") then
         if S.swap then S.swap = nil else S.move = nil end
-        se("SE_SELECT")
+        se("ui.back")
       end
       return nil
     end
     if pressed("b") then
-      se("SE_SELECT")
+      se("ui.back")
       return "close"
     elseif pressed("l") or nav.left then tab(S, S.tab - 1)
     elseif pressed("r") or nav.right then tab(S, S.tab + 1)
@@ -188,7 +188,7 @@ return function(env, T, A, TABS)
     elseif pressed("a") then
       if S.tab == #TABS and #moves > 0 then
         S.move = 1
-        se("SE_SELECT")
+        se("ui.click")
       else
         cry(S)
       end
@@ -198,7 +198,7 @@ return function(env, T, A, TABS)
 
   function Ctl.tap(S, arg)
     if arg == A.SUM_BACK then
-      se("SE_SELECT")
+      se("ui.back")
       if S.learn or S.choose then S.picked = false end
       return "close"
     end
