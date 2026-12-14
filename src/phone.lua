@@ -11,8 +11,10 @@
 --   Ph.contacts(s) -> { contact }   contact = { key, name, desc, pic, place, rematch, nearby, canCall,
 --                                                check = { lines } }
 --   Ph.call(s, contact) -> text, ok (logged)      Ph.recents(s) ; Ph.isFav(s, key) ; Ph.toggleFav(s, key)
---   Ph.incoming(s, name, text, pic) (the field's calls: into Recents, nothing more -- the game's own call
---                                           window has just shown it)
+--   Ph.incoming(s, name, text, pic, key) (the field's calls: into Recents, nothing more -- the player has just had
+--                                           it on screen; `key`: one they declined, and whose contact it is)
+--   Ph.callerOf(s, trainerId), Ph.callerNamed(s, name) -> who's calling { name, desc, pic, key } (src/fieldcall.lua)
+--   Ph.bounds(pic) -> where the person is in it: x, y, w, h | nil
 --   Ph.picture(pic) -> a love Image or nil (kept): a number is the game's trainer picture; "mom",
 --                      "scott", "stone" (the mod's assets/*.png, Wooble's) and "birch" (the Professor of
 --                      the game's new-game speech) stand in for the Emerald contacts the game has none for
@@ -70,11 +72,11 @@ return function(engine, deps)
   end
   local function saved(d) if Ph.store then Ph.store:set("phone", d) end end
 
-  local function log(name, key, text, pic, incoming)
+  local function log(name, key, text, pic, incoming, declined)
     local d = data()
     table.insert(d.recents, 1, { name = tostring(name or "?"), key = key, text = tostring(text or ""),
                                  pic = tonumber(pic) or (type(pic) == "string" and pic or nil), at = Ph.now(),
-                                 incoming = incoming == true })
+                                 incoming = incoming == true, declined = declined == true or nil })
     while #d.recents > KEEP do d.recents[#d.recents] = nil end
     saved(d)
   end
@@ -125,8 +127,53 @@ return function(engine, deps)
     local TrainerPic = engine("src.core.game3.trainer_pic")
     local ok, p = pcall(TrainerPic and TrainerPic.front or error, pic)
     got = ok and type(p) == "table" and p.image or false
+    -- (a sprite mod's may be a canvas, which a window changing size wipes; its owner paints it again when it's
+    -- asked for: so asked for each time, not kept)
+    if got and got.typeOf and got:typeOf("Canvas") then return got end
     pics[pic] = got
     return got or nil
+  end
+
+  -- where the person is in their picture (its own pixels, the clear edges left out), kept -> x, y, w, h | nil
+  local boxes = {}
+  function Ph.bounds(pic)
+    local got = boxes[pic]
+    if got == nil then
+      got = false
+      local img = Ph.picture(pic)
+      local G = love and love.graphics
+      if img and G and G.newCanvas then
+        G.push("all")
+        local ok, box = pcall(function()
+          local w, h = img:getDimensions()
+          -- (its pixels are read back: one of them a unit, on a dense screen too)
+          local c = G.newCanvas(w, h, { dpiscale = 1 })
+          G.reset()
+          G.setCanvas(c)
+          G.clear(0, 0, 0, 0)
+          G.draw(img, 0, 0)
+          G.setCanvas()
+          local data = c:newImageData()
+          local x1, y1, x2, y2 = w, h, -1, -1
+          for y = 0, h - 1 do
+            for x = 0, w - 1 do
+              local _, _, _, a = data:getPixel(x, y)
+              if a > 0.1 then
+                x1, y1, x2, y2 = math.min(x1, x), math.min(y1, y), math.max(x2, x), math.max(y2, y)
+              end
+            end
+          end
+          if c.release then c:release() end
+          if data.release then data:release() end
+          return x2 >= x1 and { x1, y1, x2 - x1 + 1, y2 - y1 + 1 } or false
+        end)
+        G.pop()
+        got = ok and box or false
+      end
+      boxes[pic] = got
+    end
+    if not got then return nil end
+    return got[1], got[2], got[3], got[4]
   end
 
   local function plain(key, ctx)
@@ -214,11 +261,21 @@ return function(engine, deps)
     return {}
   end
 
+  -- a message's words, a page to each blank line. The game's box is two lines, and scrolls through a sentence
+  -- longer than that: a scroll is only a new line here, not a page (the sentence would be cut in two)
+  function Ph.wordsOf(ir, ctx)
+    local TextIR = engine("src.core.game3.scripting.text_ir")
+    local out = {}
+    for i, seg in ipairs(ir or {}) do
+      out[i] = type(seg) == "table" and seg.t == "scroll" and { t = "nl" } or seg
+    end
+    return TextIR.toPlain(out, ctx or {})
+  end
+
   -- the game's own call: its words (a trainer close by says so instead); logged
   function Ph.call(s, c)
     if not (c and c.canCall and c.entry) then return nil, false end
     local MC, Screen = engine("src.core.game3.rse.match_call"), engine("src.ui.game3.rse.pokenav.match_call")
-    local TextIR = engine("src.core.game3.scripting.text_ir")
     local text
     if c.nearby then
       text = plain("gText_TrainerCloseBy")
@@ -226,7 +283,7 @@ return function(engine, deps)
       local ok, msg = pcall(MC.entryMessage, s, c.entry)
       if ok and msg then
         local okI, ir = pcall(Screen.messageIr, msg)
-        local okP, s2 = pcall(TextIR.toPlain, okI and ir or {}, msg.ctx or {})
+        local okP, s2 = pcall(Ph.wordsOf, okI and ir or {}, msg.ctx)
         text = okP and s2 or nil
       end
     end
@@ -236,18 +293,54 @@ return function(engine, deps)
     return text, true
   end
 
-  -- a call the game made in the field (src/shell.lua wraps MatchCall.startCall)
-  function Ph.incoming(s, name, text, pic)
-    log(name, nil, text, pic, true)
+  -- a call the game made in the field (src/shell.lua wraps MatchCall.startCall). Declined (src/fieldcall.lua): no
+  -- words to play back, so it's kept with who it was (`key`, their contact): opening it is their card, to call back
+  function Ph.incoming(s, name, text, pic, key)
+    log(name, key, text, pic, true, key ~= nil)
+  end
+
+  -- who's calling, for a call in the field: a trainer by their id; someone the story has calling by the name their
+  -- words open with ("SCOTT", "DAD"), looked up among the special contacts, whose picture it is -> { name, desc, pic, key }, what isn't known left out
+  function Ph.callerOf(s, trainerId)
+    local MC, Trainers = engine("src.core.game3.rse.match_call"), engine("src.core.game3.scripting.trainers")
+    local okI, id = pcall(function() return MC.matchCallId(trainerId) end)
+    local okN, name = pcall(function() return MC.trainerName(s, id) end)
+    local okT, info = pcall(Trainers and Trainers.get or error, trainerId)
+    info = okT and type(info) == "table" and info or {}
+    name = okN and name and name ~= "" and name or info.name
+    return { name = name and titled(name) or nil, desc = info.className and titled(info.className) or nil,
+             pic = tonumber(info.pic), key = okI and id and "t" .. tostring(id) or nil }
+  end
+  function Ph.callerNamed(s, name)
+    if not name then return {} end
+    local out = { name = titled(name) }
+    local MC = engine("src.core.game3.rse.match_call")
+    local want = name:upper()
+    pcall(function()
+      for i = 0, MC.headerCount() - 1 do
+        local okH, desc, nm = pcall(MC.headerNameAndDesc, i)
+        if okH and nm and nm:upper() == want then
+          local okP, pic = pcall(MC.entryTrainerPic, s, { isSpecialTrainer = true, headerId = i })
+          pic = okP and tonumber(pic) or -1
+          local h = MC.header(i)
+          if pic < 0 then pic = type(h) == "table" and OWN_PIC[h.name] or nil end
+          if pic or not out.desc then
+            out.desc, out.pic, out.key = desc and titled(desc) or nil, pic, "h" .. i
+          end
+          if pic then break end
+        end
+      end
+    end)
+    return out
   end
 
   -- the words of a call window's message (the field's calls)
   function Ph.textOf(msg)
     if type(msg) ~= "table" then return nil end
-    local Screen, TextIR = engine("src.ui.game3.rse.pokenav.match_call"), engine("src.core.game3.scripting.text_ir")
+    local Screen = engine("src.ui.game3.rse.pokenav.match_call")
     local okI, ir = pcall(Screen.messageIr, msg)
     if not okI then return nil end
-    local okP, s = pcall(TextIR.toPlain, ir, msg.ctx or {})
+    local okP, s = pcall(Ph.wordsOf, ir, msg.ctx)
     return okP and s or nil
   end
 

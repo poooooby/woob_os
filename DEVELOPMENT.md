@@ -67,6 +67,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/gear_panel.lua` | The Kanto Gear's own host: Slots, R-Bay and the GTS on its screen, a battle's menus there (`gearMenus`) |
 | `src/hint_keys.lua` | The hints' buttons as the player's own: keycaps for the bound keys, the controller's shapes, the plain caps on touch |
 | `src/sfx.lua` | The menus' own sounds, by part (`ui.move`, `ui.back` ...), or the game's in their place |
+| `src/fieldcall.lua` | A phone call in the field (Emerald): the banner that rings, the earpiece box, in place of the game's call window |
 | `src/haptics.lua` | Haptics: a controller's motors or a phone's, for the moments that matter |
 | `src/typefaces.lua`, `src/ui_atlas.lua` | The typefaces offered by the language's letters; the atlas's pictures (types, badges, pockets, the ball, ♀ / ♂) |
 | `src/light_colors.lua` | The PC's light strips' palettes |
@@ -1767,7 +1768,30 @@ Red / Blue / Yellow have none: no waypoint row).
   answered. The hang-up handset is `env.glyph` (the desktop's `phone` glyph, turned).
 - **Field calls:** `Sh.wrapCalls` wraps `MatchCall.startCall` (not a script's) and keeps the
   chosen message (`selectMessage` wrapped); when the call window ends, `main.lua`'s `onCall` logs it
-  (`Ph.incoming`: the Phone's Recents). No notification: the game has just shown the call itself.
+  (`Ph.incoming`: the Phone's Recents; no message chosen = declined, kept with the contact's `key`). No
+  notification: the player has just had the call on screen.
+- **The call itself** (2026-12-14, `src/fieldcall.lua` Fc, option `fieldCalls`, `X._test.calls`; Emerald only: Ruby /
+  Sapphire have no Match Call): `CallWindow.start` wrapped once per process (`__woobOs`, `impl` per instance), the one
+  door every call comes through: a trainer's (`opts.message`, run by `StepEvents`' queue; who it is left by
+  `Sh.wrapCalls` in `wrap.trainerId`) and a script's `pokenavcall` (`opts.text = { ir, ctx }`, the VM held on a
+  `nativePoll` that `onDone` sets).
+  - A stack layer (`woob_call`, `hideBelow = false`) holds the field as the game's window does; the engine feeds its
+    `update` / `handleInput`, the shell draws it (`Sh.frame`, before anything else of ours) with `K.place`, in the
+    game's own pixels, above a phone's touch buttons (`Sh.touchArea`); `Sh.pointer` gives it taps.
+  - **The game is told a call is over exactly once.** `finish`: layer off, then `onDone`. Any error in our draw,
+    update or input, or a call never drawn for 2 s: `fall` hands the same opts to the game's own window (words
+    already chosen kept: choosing them can arm a rematch). Our layer gone with the same session: `onDone`; with
+    another session (a reset, a load): dropped, nobody to tell. `tests/call_test.lua` runs each, and every
+    `pokenavcall` text in the cart through the engine's own `fieldMessage`.
+  - A script's call is the story's: Accept alone, B shakes the banner. A trainer's words are chosen on Accept only, so
+    a declined one changes nothing but the time until the next.
+  - Who: `Ph.callerOf(s, trainerId)`; a script's by the name its words open with (`Fc.parse`), looked up among Match
+    Call's headers (`Ph.callerNamed`). `Ph.bounds(pic)` finds the person in the picture, for the tile.
+  - `Ph.wordsOf(ir, ctx)`: the words with the game's `scroll` as a new line, not a page. `pagesOf` puts the game's short
+    pages together, whole, up to three lines.
+  - `Ph.picture` never keeps a Canvas (a sprite mod's `TrainerPic.front`): a window changing size wipes it, and its
+    owner paints it again only when asked.
+  - OmniUI (another author's) hides the game's call window and draws none: with it on, ours is the only one seen.
 - **Condition** (`src/condition.lua`): `mon.contest` read directly (the engine's
   `Pokeblock.contest` writes a table when it's missing); the search is our own sort over the party
   and `Bx.boxMons`; `feed` is `Pokeblock.feed` then `tryClear`, refused at sheen 255 (as

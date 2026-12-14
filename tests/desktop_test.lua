@@ -3514,22 +3514,32 @@ do
     keys = {}
     for _, t in ipairs(feat.toggles) do keys[#keys + 1] = t.key end
     local list = table.concat(keys, ",")
-    T.eq(list, "desktop,woobpad,realShops,pokecenter,modernMenus,pokedex,menuBag,menuParty,menuSummary,menuBattle,"
+    -- (Emerald: Phone Calls too, every row after it one further down)
+    local em = X._test.env.phone.family() == "emerald"
+    local dn = em and 1 or 0
+    T.eq(list, "desktop,woobpad," .. (em and "fieldCalls," or "") .. "realShops,pokecenter,modernMenus,pokedex,menuBag,menuParty,menuSummary,menuBattle,"
       .. "gearMenus,menuOptions,menuMods,menuEvolution,menuCatch,menuTrainerCard",
       "Features: the takeovers, Modern Menus' switches under it (no Pokégear on a GBA game)")
-    T.check(feat.toggles[6].under and not feat.toggles[5].under, "(its switches drawn under it)")
-    go("features", 4)
+    T.check(feat.toggles[6 + dn].under and not feat.toggles[5 + dn].under, "(its switches drawn under it)")
+    if em then
+      go("features", 3)
+      press("a")
+      T.check(opts.fieldCalls == false, "A: Phone Calls off")
+      press("a")
+      T.check(opts.fieldCalls == true, "A: Phone Calls on again")
+    end
+    go("features", 4 + dn)
     press("a")
     T.check(opts.pokecenter == false, "A: the Pokémon Center off")
-    go("features", 5)
+    go("features", 5 + dn)
     press("a")
-    T.check(opts.modernMenus == false and #feat.toggles == 5, "A: Modern Menus off, its switches gone")
+    T.check(opts.modernMenus == false and #feat.toggles == 5 + dn, "A: Modern Menus off, its switches gone")
     local ok = pcall(draw, 2)
     T.check(ok and not D.state().winFailed, "Features draws")
     press("a")
-    T.check(opts.modernMenus == true and #feat.toggles == 16, "A: on, its switches back")
+    T.check(opts.modernMenus == true and #feat.toggles == 16 + dn, "A: on, its switches back")
     envS.gearBound = gb0
-    go("features", 16)
+    go("features", 16 + dn)
     press("a")
     T.check(opts.menuTrainerCard == false, "A on the last: the Trainer Card off")
     -- (every row's label in its room and every value in its capsule, at 100% and 130%)

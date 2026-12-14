@@ -1127,11 +1127,16 @@ return function(mod, deps)
           local done = opts.onDone
           local o = {}
           for k, v in pairs(opts) do o[k] = v end
+          w.lastMsg = nil
           o.onDone = function()
+            -- (no words chosen: a call declined, or one that had none)
             pcall(f, session, opts.trainerId, w.lastMsg)
             if done then done() end
           end
           opts = o
+          -- (the call window is told only the words: who it is, left for ours)
+          local Fc = deps.calls
+          if Fc and Fc.wrap then Fc.wrap.trainerId = opts.trainerId end
         end
         return w.orig(session, game, opts)
       end
@@ -1177,6 +1182,7 @@ return function(mod, deps)
     if deps.pokenav then pcall(deps.pokenav.install) end
     -- (the field's Match Calls: logged in the Phone, a notification)
     if deps.onCall then pcall(Sh.wrapCalls) end
+    if deps.calls then pcall(deps.calls.install) end
     if not (PcMenu and type(PcMenu.show) == "function") then
       if log then log:warn("the game's PC menu wasn't found: the PC keeps its own menu") end
       return false
@@ -1337,6 +1343,25 @@ return function(mod, deps)
         pad(true, true)
       end
     end
+    -- (a phone call in the field: over the picture, as the game's own window is; nothing else of ours is up then)
+    local Fc = deps.calls
+    if Fc and Fc.isOpen() then
+      local up = G and type(viewport) == "table"
+      local d0 = up and Gs.depth(G)
+      if up then
+        G.push("all")
+        G.origin()
+        G.setScissor()
+        G.setShader()
+        G.setBlendMode("alpha")
+      end
+      local okC, shown = pcall(Fc.frame, G, viewport)
+      if up then
+        Gs.unwind(d0 and d0 + 1, G)
+        G.pop()
+      end
+      if okC and shown then return end
+    end
     local h, id = host()
     local gone
     if H then gone = h ~= nil and not H.has(id) else gone = h and Stack and Stack.has and not Stack.has(id) end
@@ -1436,6 +1461,7 @@ return function(mod, deps)
     -- (a game screen over ours: its taps aren't for the one waiting under it)
     if h and gameAbove then return false end
     if h then return h.pointer(ev) end
+    if deps.calls and deps.calls.isOpen() then return deps.calls.pointer(ev) end
     -- (a finger on the banner: up, it follows and may go; let go where it was, WoobPad opens on its app. Not
     -- with the WoobPad option off: no banner then, the tap the game's)
     if Nt and type(ev) == "table" and not (deps.padOn and not deps.padOn()) and not (Sh.enabled and not Sh.enabled()) then

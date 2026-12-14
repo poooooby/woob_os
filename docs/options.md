@@ -11,7 +11,7 @@ whichever place you changed last is the one that counts.
 
 | Option | Choices | Default | What it does |
 |---|---|---|---|
-| Desktop | On / Off | On | Off: every PC opens the game's own menu, and WoobPad, the 3D Town Map, the Pokédex, the field's banners and the daily swarm are off too. |
+| Desktop | On / Off | On | Off: every PC opens the game's own menu, and WoobPad, the 3D Town Map, the Pokédex, the field's banners, WoobOS's phone calls and the daily swarm are off too. |
 | Boot Screen | On / Off | On | The W boot screen before the desktop. |
 | 24-Hour Clock | On / Off | Off | The clock as 15:30 instead of 3:30 PM, on the PC and WoobPad. |
 | Theme | Light / Dark / OLED / Retro / Retro Dark | Light | The look of every WoobOS screen. Light, Dark and OLED are glass, each screen in a colour of its own (the Pokémon's type, the Bag's pocket, the app's) with slanted title plates and tabs; OLED's backgrounds are true black. Retro and Retro Dark are after the GBA games' own menus: flat cream or navy panels with hard frames, square corners and striped backgrounds, in a pixel typeface (Settings > Display > Typeface changes it), with a retro-futuristic PC and an item lift in place of the pad's beam. The Pokémon Center keeps its own look, and the market stalls keep their scene for the time of day. |
@@ -34,6 +34,7 @@ whichever place you changed last is the one that counts.
 | - Trainer Card | On / Off | On | The trainer card full screen in glass: a foil card in its tier's colour that turns over to your badges and your records. Off: the game's own. Shown while Modern Menus is on. |
 | - Battle Menus | On / Off | On | Off: the game's own Bag, Pokémon menu and summary in a battle (out of battle, as their own switches say). Shown while Modern Menus is on. |
 | - Kanto Gear Battle Menus | On / Off | On | With Kanto Gear showing its own screen (a second display, or beside the game), a battle's Bag, Pokémon menu and summary open there, larger, and the battle stays on the game's screen. Shown while Modern Menus is on. |
+| Phone Calls | On / Off | On | Emerald. A call while you're out walking rings in a WoobOS banner, to accept or decline, and plays in a small box with the caller's picture. A story call can only be accepted. Off: the game's own call window. Also in Settings > Features. |
 | Map Objectives | Enabled / Spoilers / Off | Enabled | A small window on the 3D map with the place's story moments, Gyms, key items, people and shops, ticked once done. Enabled keeps story moments still ahead as ???; Spoilers names them. |
 | Overworld GPS | On / Off | Off | With a waypoint set, an arrow by your trainer on the field points the way (FireRed, LeafGreen, Ruby, Sapphire, Emerald, Gold, Silver, Crystal). |
 | Map: Invert X | On / Off | Off | The 3D map's camera turns the other way. |

@@ -72,11 +72,12 @@ local MAP_TOGGLES = {
   { key = "mapInvertY", label = "settings.opt.mapInvertY", default = false, opt = true },
 }
 -- (Features: the mod's options for what WoobOS takes over, each set as OPTIONS sets it; Modern Menus' own
--- switches under it while it's on, Pokégear's only on Gold / Silver / Crystal; made when the window opens)
+-- switches under it while it's on, Pokégear's only on Gold / Silver / Crystal, Phone Calls on Emerald; made when the window opens)
 local FEATURES = {
   { key = "desktop", label = "settings.opt.desktop", opt = true },
   { key = "woobpad", label = "settings.opt.woobpad", opt = true },
   { key = "pokegear", label = "settings.opt.pokegear", opt = true, family = "gen2" },
+  { key = "fieldCalls", label = "settings.opt.fieldCalls", opt = true, calls = true },
   { key = "realShops", label = "settings.opt.realShops", opt = true },
   { key = "pokecenter", label = "settings.opt.pokecenter", opt = true },
   { key = "modernMenus", label = "settings.opt.modernMenus", opt = true },
@@ -191,7 +192,9 @@ return function(ctx, env)
     for i = #FEATURE_TOGGLES, 1, -1 do FEATURE_TOGGLES[i] = nil end
     local fam = ctx and ctx.family
     for _, t in ipairs(FEATURES) do
-      if not t.family or t.family == fam then FEATURE_TOGGLES[#FEATURE_TOGGLES + 1] = t end
+      -- (the field's calls: the one game that has them)
+      local here = not t.calls or (env.phone and env.phone.family and env.phone.family() == "emerald")
+      if here and (not t.family or t.family == fam) then FEATURE_TOGGLES[#FEATURE_TOGGLES + 1] = t end
     end
     if not env.option or env.option("modernMenus", true) ~= false then
       for _, t in ipairs(MENU_ROWS) do

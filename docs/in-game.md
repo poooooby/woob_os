@@ -167,6 +167,17 @@ off a mod another needs asks to turn both off; a mod that can't run with one tha
 Mods switch on and off as the game starts, so a change waits at the top under "Waiting for a restart", with
 Restart now and Undo the changes. Classic mod manager, at the bottom, opens the game's own, for profiles.
 
+## 📞 Phone calls (Emerald)
+
+A trainer who calls while you're out walking rings in a banner near the foot of the screen, with their picture:
+**Accept** (A, or a tap) or **Decline** (B, or a tap). Accept, and their words play in a small box in the same
+place. A or a tap shows the rest of the words at once, then the next ones, then hangs up.
+
+- A call that's part of the story (Dad, Wally, Scott, Roxanne, your rival) can only be accepted.
+- A declined call is marked red in the Phone's Recents. Open it to call them back. A trainer who wanted a rematch
+  asks for one only when you take the call.
+- Phone Calls (OPTIONS > WOOBOS, or Settings > Features) turned off leaves the game's own call window.
+
 ## 📱 WoobPad in the START menu
 
 WoobPad sits in the START menu on every game. On Ruby, Sapphire and Emerald it takes the PokéNav's place,

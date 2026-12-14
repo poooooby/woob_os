@@ -32,7 +32,8 @@ Everything on the WoobOS desktop, and on WoobPad. Some apps are only on some gam
 <img src="screenshots/radio.png" width="480" alt="The Radio">
 
 - 📞 **Phone:** Match Call (Emerald), Trainer's Eyes (Ruby and Sapphire) or the Pokégear's phone book
-  (Gold, Silver and Crystal). Calls are the game's own.
+  (Gold, Silver and Crystal). Calls are the game's own. On Emerald, calls you get while walking are in Recents,
+  the ones you declined in red ([Phone calls](in-game.md#-phone-calls-emerald)).
 - 📻 **Radio** (Gold, Silver and Crystal): the Pokégear's radio, with each station's artwork, a live
   transcript of the show, presets and a tuner. Every station and show is the game's, and the music you
   leave playing keeps doing what it does in the game (the Poké Flute, the March and the Lullaby).

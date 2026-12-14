@@ -119,7 +119,7 @@ return function(mod)
                modsScreen = loadSibling(mod, "src/mods_screen.lua"),
                controlsScreen = loadSibling(mod, "src/controls_screen.lua"),
                hintKeys = loadSibling(mod, "src/hint_keys.lua"), haptics = loadSibling(mod, "src/haptics.lua"),
-               sfx = loadSibling(mod, "src/sfx.lua"),
+               sfx = loadSibling(mod, "src/sfx.lua"), fieldCall = loadSibling(mod, "src/fieldcall.lua"),
                objectives = loadSibling(mod, "src/map3d/objectives.lua"),
                objectivesView = loadSibling(mod, "src/map3d/objectives_view.lua"),
                shopKind = loadSibling(mod, "src/map3d/shop_kind.lua"),
@@ -1683,11 +1683,18 @@ return function(mod)
   -- (a call in the field: who, and their words, into the Phone's recents)
   local function onCall(s, trainerId, msg)
     if not env.phone then return end
-    local MC, Trainers = engine("src.core.game3.rse.match_call"), engine("src.core.game3.scripting.trainers")
-    local okN, name = pcall(function() return MC.trainerName(s, MC.matchCallId(trainerId)) end)
-    local okT, info = pcall(Trainers and Trainers.get or error, trainerId)
-    if not (okN and name) then name = okT and info and info.name or "?" end
-    env.phone.incoming(s, name, env.phone.textOf(msg) or "", okT and info and info.pic or nil)
+    local who = env.phone.callerOf(s, trainerId)
+    -- (no words: declined, kept with whose contact it is to call back)
+    env.phone.incoming(s, who.name or "?", msg and env.phone.textOf(msg) or "", who.pic, not msg and who.key or nil)
+  end
+  -- the calls themselves, ringing in the field: ours in place of the game's window (src/fieldcall.lua)
+  if SC.fieldCall and env.phone and Kit then
+    SC.calls = SC.fieldCall({
+      K = Kit, T = T, engine = engine, now = env.now, se = env.se, phone = env.phone, glyph = Desktop.glyph,
+      on = function() return option("desktop", true) ~= false and option("fieldCalls", true) ~= false end,
+      area = function(vp) return Sh and Sh.touchArea and Sh.touchArea(vp) or nil end,
+      log = function(fmt, ...) mod.log:warn(fmt, ...) end,
+    })
   end
   -- the Kanto Gear apps' own screen, apart from the PC's and WoobPad's
   local GearPanel = makeTownMap and makeGearPanel and makeGearPanel({
@@ -1701,7 +1708,7 @@ return function(mod)
                         gearPanel = GearPanel,
                         notify = Nt, tick = tick, frame = frame, session = session,
                         townmap = TownMap, scenes = SC.host, map3d = env.map3d, pokenav = Pokenav,
-                        onCall = env.phone and onCall or nil,
+                        onCall = env.phone and onCall or nil, calls = SC.calls,
                         map3dOn = function() return not Settings or Settings.get("map3d", true) ~= false end,
                         dexOn = env.dex and function()
                           return env.dexOption() and (not Settings or Settings.get("pokedexApp", true) ~= false)
@@ -2100,6 +2107,6 @@ return function(mod)
                         swarm = env.swarm, news = env.news, story = env.story, pokecenter = env.pokecenter, menus = env.menus, scenes = SC.scenes, sceneHost = SC.host, optionsScreen = SC.options, modsScreen = env.modsScreen, objectives = env.objectives,
                         env = env, i18n = T, settings = Settings, wall = Wall, arrange = Arrange,
                         watch = Watch, pad = Watch, notify = Nt, tick = tick, map3d = env.map3d, townmap = TownMap,
-                        phone = env.phone, condition = env.condition, ribbons = env.ribbons, hall = env.hall, oak = env.oak, decorate = env.decorate, pokenav = Pokenav, onCall = onCall, gear = Gear, gearPanel = GearPanel,
+                        phone = env.phone, condition = env.condition, ribbons = env.ribbons, hall = env.hall, oak = env.oak, decorate = env.decorate, pokenav = Pokenav, onCall = onCall, calls = SC.calls, gear = Gear, gearPanel = GearPanel,
                         gps = Gps, marks = env.marks }
 end

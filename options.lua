@@ -7,7 +7,7 @@ return {
     label = "Desktop",
     type = "toggle",
     default = true,
-    description = "The PC opens the WoobOS desktop. Off: the game's own PC menu, and WoobPad, the 3D Town Map, the Pokédex, field banners and the daily swarm are off too.",
+    description = "The PC opens the WoobOS desktop. Off: the game's own PC menu, and WoobPad, the 3D Town Map, the Pokédex, field banners, WoobOS's phone calls and the daily swarm are off too.",
   },
   {
     key = "boot",
@@ -182,6 +182,13 @@ return {
     -- (only with Modern Menus on: they're its menus)
     visible_if = { key = "modernMenus", equals = true },
     description = "With Kanto Gear showing its own screen (a second display, or beside the game), a battle's Bag, Pokémon menu and summary open there, larger, and the battle stays on the game's screen.",
+  },
+  {
+    key = "fieldCalls",
+    label = "Phone Calls",
+    type = "toggle",
+    default = true,
+    description = "Emerald: a call while you're out walking rings in a WoobOS banner, to accept or decline (a story call can only be accepted), then plays in a small box with the caller's picture. Off: the game's own call window. Also in Settings > Features.",
   },
   {
     key = "mapObjectives",

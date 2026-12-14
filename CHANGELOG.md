@@ -6,6 +6,12 @@ All notable changes to this mod are documented here, in
 ## [Unreleased]
 
 ### Added
+- **Phone calls ring.** On Emerald, a trainer calling while you're out walking shows up in a banner near the foot
+  of the screen, "Incoming call from Cindy", with their picture: Accept or Decline, by button or by touch. Accept,
+  and their words play in a small box there with their picture beside them. Declined calls are marked red in the
+  Phone's Recents, where you can call them back. A call that's part of the story (Dad, Wally, Scott, Roxanne, your
+  rival) can only be accepted. Phone Calls (OPTIONS > WOOBOS, or Settings > Features) turns the game's own call
+  window back on.
 - **Menu sounds of WoobOS's own.** Each kind of press has its own sound in every WoobOS menu and app: moving,
   choosing, confirming, backing out, turning a page, changing an option, a switch, a keyboard key, picking up,
   putting down, trading places, paying, and what can't be done. Opening and closing an app, the PC logging on and
@@ -32,6 +38,9 @@ All notable changes to this mod are documented here, in
   said the same thing twice. The call is still in the Phone's Recents.
 
 ### Fixed
+- **Calls in the Phone keep their sentences whole.** One longer than the game's two-line box was cut in two bubbles.
+- **Trainers' pictures after the window changes size.** With some sprite mods on, the Phone's and Professor Oak's
+  pictures went blank.
 - **Notifications on the Game Boy games.** The banner over the field ran off the right of their narrower picture.
   It sits in the middle of it, all of it showing.
 - **A long notification stays in its box.** A Pokémon, its route and where to read about it could run on past the

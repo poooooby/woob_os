@@ -145,6 +145,9 @@ return function(ctx, env)
     st.button = 1
     if r.contact then
       st.view = "card"
+    elseif r.recent and r.recent.declined then
+      -- (one declined, from someone no longer listed: nothing to hear again)
+      return se("ui.deny")
     elseif r.recent then
       -- (a field call from someone no longer listed: its words again, answered already)
       startCall({ contact = nil, recent = r.recent, text = r.recent.text, t0 = now() - DIAL - SHRINK, name = r.recent.name,
@@ -470,8 +473,8 @@ return function(ctx, env)
       K.bold(name, tx, ry + oy + 2.2 - gl, K.fit(name, 4.8, nw), ink)
       if r.recent then
         if refreshAgo or not r.ago then r.ago = agoText(max(0, floor((t - (r.recent.at or t)) / 60))) end
-        -- (in or out: a little arrow)
-        K.col(lit and C.white or (r.recent.incoming and C.green or C.accent))
+        -- (in or out: a little arrow; red: a call declined)
+        K.col(lit and C.white or (r.recent.declined and C.red or r.recent.incoming and C.green or C.accent))
         local ax, ay = K.X(tx + 1.5), K.Y(ry + oy + 10.2 + gl)
         local u = 1.4 * K.sc
         if r.recent.incoming then G.polygon("fill", ax - u, ay - u, ax + u, ay + u, ax - u, ay + u)

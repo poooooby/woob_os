@@ -158,6 +158,11 @@ return function(ctx, env)
     K.glow(px + ps / 2, py + ps / 2, ps * 0.8, ps * 0.8, accent, 0.3)
     K.col(C.white, 0.12)
     g.circle("fill", K.X(px + ps / 2), K.Y(py + ps / 2), ps * 0.5 * K.sc)
+    -- (a sprite mod's may be a canvas, which a window changing size wipes: asked for again, painted by its owner)
+    if portrait0 and portrait0.typeOf and portrait0:typeOf("Canvas") then
+      portrait0 = Ok.picture() or portrait0
+      K.rescissor()
+    end
     if portrait0 then
       local k = ps * K.sc / portrait0:getWidth()
       g.setColor(1, 1, 1, 1)
