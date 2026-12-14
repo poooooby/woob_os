@@ -145,7 +145,7 @@ return function(engine)
       cols, rows = Core.dims(decor)
       w, h = cols * 16, rows * 16
     end
-    local canvas = G.newCanvas(w, h)
+    local canvas = G.newCanvas(w, h, { dpiscale = 1 })   -- (kept as an image of its pixels)
     local target = G.getCanvas()
     G.push("all")
     local ok = pcall(function()

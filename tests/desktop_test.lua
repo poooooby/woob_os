@@ -3006,6 +3006,24 @@ local PREFIX = {}
 for k in pairs(en) do PREFIX[k:match("^([^%.]+)")] = true end
 local FILES = codeFiles()
 T.check(#FILES > 150, "the word check reads every file of the code (" .. #FILES .. ")")
+-- (canvases say their density: on Android a plain one holds more pixels than its size, so whatever reads its pixels
+-- back, or keeps pixel art in it, says dpiscale = 1. Those below are drawn back at the screen's own, never read)
+do
+  local OWN = { ["src/apps/trainercard.lua"] = 1, ["src/apps/type_art.lua"] = 2, ["src/townmap.lua"] = 3,
+                ["src/wallpaper.lua"] = 2 }
+  local plain = {}
+  for _, file in ipairs(FILES) do
+    local n = 0
+    for line in (readFile(file) or ""):gmatch("[^\n]+") do
+      local args = line:match("newCanvas%s*(%(.*)") or line:match("newCanvas%s*(,.*)") or line:match("newCanvas or error(,.*)")
+      if args and args:find(",") and not line:match("^%s*%-%-") then
+        if not (args:find("dpiscale") or args:find("opts") or args:find("EXACT")) then n = n + 1 end
+      end
+    end
+    if n ~= (OWN[file] or 0) then plain[#plain + 1] = file .. " (" .. n .. ")" end
+  end
+  T.check(#plain == 0, "no canvas at the screen's density but the known ones: " .. table.concat(plain, ", "))
+end
 local code = {}
 for _, file in ipairs(FILES) do
   local src = readFile(file) or ""

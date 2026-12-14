@@ -110,7 +110,9 @@ return function(engine, deps)
     local G = love and love.graphics
     if not (G and G.newCanvas and G.getCanvas and img.getDimensions) then return nil end
     local iw, ih = img:getDimensions()
-    local okC, c = pcall(G.newCanvas, iw, ih)
+    -- (one pixel a unit: on a high-density screen -- every Android one -- a plain canvas holds more pixels than its
+    -- size, and the rows read below would be its top left corner alone: the Thor showed the trainer's hand)
+    local okC, c = pcall(G.newCanvas, iw, ih, { dpiscale = 1 })
     if not (okC and c and c.newImageData) then return nil end
     local outer = G.getCanvas()
     G.push("all")

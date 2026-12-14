@@ -19,6 +19,12 @@ All notable changes to this mod are documented here, in
 - **No notification for a phone call.** On Emerald a call comes through by itself, so the banner after it
   said the same thing twice. The call is still in the Phone's Recents.
 
+### Fixed
+- **The trainer card's picture on Android.** A phone or handheld's dense screen left only a piece of the
+  trainer in the frame, a hand with its Poké Ball, or nothing. The whole trainer is there again.
+- **Pictures on dense screens.** Items from other mods, the Decorate app's pictures and the Game Boy games'
+  coloured sprites are drawn pixel for pixel there too, as on a computer.
+
 ## [0.36.0] - 2026-12-11
 
 ### Added

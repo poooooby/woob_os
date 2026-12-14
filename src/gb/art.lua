@@ -54,7 +54,7 @@ return function(H, Gd, K, deps)
   local function paint(img, w, h, sp, shiny, trueColor, drawFn, given)
     local G = love and love.graphics
     if not (G and G.newCanvas) then return nil end
-    local okC, canvas = pcall(G.newCanvas, w, h)
+    local okC, canvas = pcall(G.newCanvas, w, h, { dpiscale = 1 })   -- (pixel art: one pixel a unit)
     if not (okC and canvas) then return nil end
     pcall(canvas.setFilter, canvas, "nearest", "nearest")
     local cols = given or (not trueColor and colours(sp, shiny)) or nil

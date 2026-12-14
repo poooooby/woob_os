@@ -347,7 +347,7 @@ return function(ctx, env)
     local tall = sh0 > sw0 * 1.5
     f = { top = tall and floor(sh0 * 11 / 32) or 0, bottom = tall and floor(sh0 * 31 / 32) or sh0 }
     local g = G()
-    local okC, cv = pcall(g.newCanvas or error, sw0, sh0)
+    local okC, cv = pcall(g.newCanvas or error, sw0, sh0, { dpiscale = 1 })   -- (its pixels are read)
     if okC and cv and cv.newImageData and g.push then
       g.push("all")
       local drawn = pcall(function()

@@ -272,7 +272,7 @@ return function(mod)
     got = false
     local G = love and love.graphics
     local Chrome = engine(rse and "src.ui.game3.rse.bag_chrome" or "src.ui.game3.bag_chrome")
-    local okC, canvas = pcall(G and G.newCanvas or error, 24, 24)
+    local okC, canvas = pcall(G and G.newCanvas or error, 24, 24, { dpiscale = 1 })   -- (its pixels are read)
     if okC and canvas and Chrome and Chrome.drawItemIcon then
       G.push("all")
       local ok, drawn = pcall(function()

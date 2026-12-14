@@ -1733,6 +1733,24 @@ do
     local Tc = X._test.env.trainerCard
     T.check(Tc and Tc.fill and Tc.fill(1.9) == 1.9 and Tc.fill(2.1) == 2 and Tc.fill(4.4) == 4 and Tc.fill(0.7) == 0.7,
       "the trainer's scale in its frame: never floored to half (1.9 -> " .. tostring(Tc and Tc.fill and Tc.fill(1.9)) .. ")")
+    -- (on a high-density screen: a canvas not told otherwise holds 2.75 pixels a unit, as on Android. The trainer's
+    -- pixels, 18..44 x 3..61 of 64 x 64, must still be found whole: the Thor showed the hand alone)
+    local keep = { G.newCanvas, G.getCanvas, G.newQuad }
+    G.getCanvas = noop
+    G.newQuad = function(x, y, w, h) return { x, y, w, h } end
+    G.newCanvas = function(w, h, o)
+      local dpi = o and o.dpiscale or 2.75
+      return { newImageData = function()
+        return { getPixel = function(_, x, y)
+          assert(x < math.floor(w * dpi) and y < math.floor(h * dpi), "a pixel outside the canvas")
+          local ux, uy = math.floor(x / dpi), math.floor(y / dpi)
+          return 1, 1, 1, (ux >= 18 and ux <= 44 and uy >= 3 and uy <= 61) and 1 or 0
+        end, release = noop }
+      end, release = noop }
+    end
+    local box = Tc._trimmed({ getDimensions = function() return 64, 64 end })
+    G.newCanvas, G.getCanvas, G.newQuad = keep[1], keep[2], keep[3]
+    T.eq(box and table.concat(box, " "), "18 3 27 59", "the trainer found whole on a high-density screen")
   end
   frame(1, "a")
   frame(40)
