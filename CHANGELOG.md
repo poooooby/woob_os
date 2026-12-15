@@ -3,6 +3,16 @@
 All notable changes to this mod are documented here, in
 [keep a changelog](https://keepachangelog.com/en/1.1.0/) format.
 
+## [1.0.1] - 2026-12-15
+
+### Fixed
+- **Other mods' goods in the shops.** Something another mod puts on a Poké Mart's shelves, such as Diamond
+  Digging's Mining Tools, is in WoobOS's shop too, on every game, with that mod's own picture of it. A key
+  item like that is sold one at a time and shows Sold out once it's in your Bag.
+- **Shops other mods open stay theirs.** A shop that another mod opens itself, such as Diamond Digging's fossil
+  trader paid in Spheres, opens in the game's own shop screen, so it charges what that mod means it to. Only a
+  shop clerk's counter opens WoobOS's shop.
+
 ## [1.0.0] - 2026-12-14
 
 ### Added
