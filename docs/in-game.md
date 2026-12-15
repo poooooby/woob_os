@@ -12,7 +12,8 @@ back to the game's own in the [options](options.md).
 Talking to a shop clerk fades straight into the Mart, full screen, with that shop's own goods: Poké
 Marts, every department store floor, herb shops, the pharmacy, souvenir and decoration shops, the
 Underground's bargain stall and Slateport's market stalls by the sea, each dressed for its place and what
-it sells.
+it sells. Goods other mods add to a shop's shelves are there too. A shop another mod opens for itself, such as
+a trader who takes something other than money, keeps the game's own shop screen.
 
 ## 🏥 The Pokémon Center
 

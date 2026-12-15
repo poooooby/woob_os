@@ -113,7 +113,7 @@ return function(ctx, env)
     local r = row()
     if not r then return 1 end
     if st.mode == "sell" then return max(1, r.qty or 1) end
-    return mart.MAX_QTY
+    return r.one and 1 or mart.MAX_QTY
   end
   local function readBag()
     local r = row()
@@ -258,7 +258,7 @@ return function(ctx, env)
     if st.mode == "sell" then
       st.qty = qtyMax()
     else
-      st.qty = max(1, min(mart.MAX_QTY, floor(mart.money(session()) / max(1, r.price))))
+      st.qty = max(1, min(r.one and 1 or mart.MAX_QTY, floor(mart.money(session()) / max(1, r.price))))
     end
     se("ui.option")
   end

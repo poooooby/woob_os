@@ -6,7 +6,8 @@
 -- shops (herbs, the pharmacy, the bargain stall, decorations), one-of-each stalls.
 --
 --   Sp = shop(spec)   spec: base (the app's model: money, inBag, sell, sellRows) ; rows { { id, price, name,
---                     desc, pocket (its tab, when the stock is long), soldOut, decor } } ; buy(s, row, qty) ->
+--                     desc, pocket (its tab, when the stock is long), soldOut, decor, one (one at a time,
+--                     sold out once bought: a key item another mod sells) } } ; buy(s, row, qty) ->
 --                     ok, bonus | reason ; buyOnly ; oneEach (a bargain stall: one of each, then sold out) ;
 --                     maxQty ; title (the place) ; sub (the floor or the kind of shop) ; theme
 --                     (src/shop_themes.lua) ; tabKey (a short stock's one tab: a word of lang/*.lua) ;
@@ -58,9 +59,9 @@ return function(spec)
     local row
     for _, r in ipairs(rows) do if r.id == id then row = r end end
     if not row or row.soldOut then return false, "gone" end
-    if Sp.oneEach then qty = 1 end
+    if Sp.oneEach or row.one then qty = 1 end
     local ok, got = spec.buy(s, row, qty)
-    if ok and Sp.oneEach then row.soldOut = true end
+    if ok and (Sp.oneEach or row.one) then row.soldOut = true end
     return ok, got
   end
 

@@ -1665,6 +1665,107 @@ do
     frame(2)
     T.eq(#stack.states, base, "the stack as it was")
   end
+  -- (another mod's goods: added as Diamond Digging adds its Mining Tools, by wrapping the game's own screen --
+  -- ShopMenu.new's stock on Gen 1, MartMenu.buildEntries on Gen 2 -- are on our counter too; a key item one at a
+  -- time, sold out once in the Bag; nothing of the game's screen shown while its list is read)
+  do
+    local TOOL = "WOOS_TOOLS"
+    data.items[TOOL] = GEN == 2 and { name = "WOOS TOOLS", price = 500, pocket = "KEY_ITEM" }
+      or { name = "WOOS TOOLS", price = 500, keyItem = true }
+    local restore
+    if GEN == 2 then
+      local M = require("src.ui.gen2.MartMenu")
+      local be = M.buildEntries
+      M.buildEntries = function(self, ...)
+        local r = be(self, ...)
+        if self.martType ~= "BARGAIN" then
+          self.entries[#self.entries + 1] = { id = TOOL, name = "WOOS TOOLS", price = 500 }
+          self.entries[#self.entries + 1] = { id = "NO_SUCH_ITEM", name = "ODD THING", price = 77 }
+        end
+        return r
+      end
+      restore = function() M.buildEntries = be end
+    else
+      local M = require("src.ui.ShopMenu")
+      local new = M.new
+      M.new = function(g, stock, ...)
+        local copy = {}
+        for i, id in ipairs(stock) do copy[i] = id end
+        copy[#copy + 1] = TOOL
+        return new(g, copy, ...)
+      end
+      restore = function() M.new = new end
+    end
+    -- (Gen 1's BUY list asks for the game's words as it's made: this test's cart has none of them)
+    local lent = {}
+    if GEN == 1 then
+      data.text = data.text or {}
+      for _, k in ipairs({ "CancelTextString", "_PokemartBuyingGreetingText", "_PokemartNotEnoughMoneyText",
+                           "_PokemartItemBagFullText", "_PokemartGreetingText", "_PokemartThankYouText" }) do
+        if data.text[k] == nil then data.text[k] = k; lent[#lent + 1] = k end
+      end
+    end
+    local said = 0
+    local TB = require("src.render.TextBox")
+    local tbNew = TB.new
+    TB.new = function(...) said = said + 1 return tbNew(...) end
+    local mc
+    if GEN == 2 then
+      mc = Screens.build(game, "Gen2MartMenu", { save = save, items = data.items, marts = data.gen2Marts, martType = 0,
+                                                 martId = 0, onClose = function() stack:pop() end })
+    else
+      mc = Screens.build(game, "ShopMenu", { "POKE_BALL", "POTION" }, function() end)
+    end
+    TB.new = tbNew
+    T.check(#stack.states == base and said == 0, "another mod's goods read: nothing pushed, nothing said")
+    stack:push(mc)
+    frame(2)
+    unveil()
+    local m = Tm.isOpen() and Tm.state().ctx.shop
+    local tool, odd
+    for _, r in ipairs(m and m.tabs()[1].rows or {}) do
+      if r.id == TOOL then tool = r end
+      if r.id == "NO_SUCH_ITEM" then odd = r end
+    end
+    T.check(tool ~= nil and tool.one and tool.price == 500 and not tool.soldOut,
+            "another mod's key item on the counter, one at a time (" .. tostring(tool and tool.name) .. ")")
+    if GEN == 2 then
+      T.check(odd ~= nil and odd.price == 77 and odd.name == "Odd Thing", "  an entry with no item of the game's: its own name and price")
+    end
+    Gd.setMoney(save, 10000)
+    local okT = m and m.buy(save, TOOL, 5)
+    T.check(okT and X._test.mart.inBag(save, TOOL) == 1 and Gd.money(save) == 9500 and tool.soldOut,
+            "  bought: one, for one's price, then sold out")
+    if Tm.isOpen() then Tm.state().ctx.done() end
+    unveil()
+    frame(2)
+    T.eq(#stack.states, base, "  the stack as it was")
+    local again
+    if GEN == 2 then
+      again = Screens.build(game, "Gen2MartMenu", { save = save, items = data.items, marts = data.gen2Marts, martType = 0,
+                                                    martId = 0, onClose = function() stack:pop() end })
+    else
+      again = Screens.build(game, "ShopMenu", { "POKE_BALL", "POTION" }, function() end)
+    end
+    stack:push(again)
+    frame(2)
+    unveil()
+    local m2 = Tm.isOpen() and Tm.state().ctx.shop
+    local t2
+    for _, r in ipairs(m2 and m2.tabs()[1].rows or {}) do if r.id == TOOL then t2 = r end end
+    T.check(t2 and t2.soldOut, "  the next visit, still in the Bag: sold out")
+    if Tm.isOpen() then Tm.state().ctx.done() end
+    unveil()
+    frame(2)
+    restore()
+    if save.inventory then save.inventory[TOOL] = nil end
+    if type(save.bagOrder) == "table" then
+      for i = #save.bagOrder, 1, -1 do if save.bagOrder[i] == TOOL then table.remove(save.bagOrder, i) end end
+    end
+    data.items[TOOL] = nil
+    for _, k in ipairs(lent) do data.text[k] = nil end
+    T.eq(#stack.states, base, "  the stack as it was")
+  end
 end
 
 -- ------- the Pokémon Center: the nurse's counter opens ours full screen; the machine heals the team as the

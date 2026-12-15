@@ -1942,6 +1942,15 @@ The mod option `realShops`; with it off, or anything failing, the game's own scr
   skipped (a `pokemart*` within four rows of passing ops); the goodbye only when ours opened (`Rs.opened`, set in
   `Rs.open` during the synchronous `openShop`). Driver: scratchpad clerk_driver.lua (Oldale / Pewter).
   The Game Boy games' greetings are the shop screen's own, which ours replaces.
+  Only a counter's own shop (2026-12-15): `Rs.command` counts the `pokemart*` it runs inside (`Rs.counter`), and the
+  wrap takes a show only then (`w.counter()`); a shop another mod opens itself (Diamond Digging's fossil trader: the
+  game's screen with a proxy session whose money is its spheres, settled in its `handleInput` wrap) is the game's.
+  Other mods' goods: mods add them by wrapping `show` and passing a copy of `opts.items` on (Diamond Digging's
+  Mining Tools, `lib/travel.lua`); those wraps sit under ours (ours is made at game.ready, theirs at load). So the
+  wrap calls the chain below it with `Stack.push` stood in for and catches `ShopMenu._items / _session / _onClose`
+  where the game's screen would be pushed (`Rs._catch`; the screen's fields in `KEEP` put back after), and opens
+  ours on those; `opts.counterItems` keeps the script's own list for the mart entry (decoration shops), as a copy
+  breaks the identity lookup. A chain that never pushes "shop" is another mod's own screen: left to it.
 - **The fade** (both families): `Sh.openFull(..., { veil = true })` -> the host's own fade through black
   (`src/townmap.lua` `r.veil`: in = the field to black, up = the window from black, down, out = the field
   back; `Tm.VEIL` 0.45 s each, as the nurse's `FADE`; stepped in `Tm.draw`, buttons / fingers / the wheel
@@ -1952,7 +1961,19 @@ The mod option `realShops`; with it off, or anything failing, the game's own scr
 - **Game Boy** (`src/gb/realshop.lua`): the registry's `ShopMenu` (Gen 1: `new(game, stock, onQuit)`;
   ours pops itself, `onQuit` may be nil) and `Gen2MartMenu` (`opts.martType` STANDARD / BITTER /
   BARGAIN / PHARMACY, Crystal's rooftop as STANDARD; `opts.onClose` pops the screen on top: ours). The
-  stock is `MartMenu.inventory` / `bargainRows` (one of each, `save.bargainShop`).
+  stock is the one the game's screen would show, after other mods' wraps (2026-12-15): Gen 2 runs
+  `MartMenu.buildEntries` (as wrapped) on a bare `setmetatable({...}, MartMenu)` and takes its `entries` (an entry
+  with no item of the game's keeps its own name and price); Gen 1's `ShopMenu.new` (as wrapped) is made off the
+  stack and its BUY entry's `onSelect` run with `ListMenu.new` stood in for, which catches the rows and throws a
+  sentinel to stop there (the mod sandbox has no `debug`, so the stock in its closure can't be read directly; the
+  rows need the cart's ROM text, which gb_test lends). Anything amiss: `MartMenu.inventory` / `bargainRows` / the
+  stock as handed over.
+- **Key items** (both families): no shop of the games' sells one, a mod's may (Diamond Digging's Mining Tools, one
+  at a time, and its `Bag.add` / `Bag.canAdd` wraps refuse a second): such a row is `one` (src/shop.lua: qty 1, sold
+  out once bought; the window's stepper stops at 1) and starts sold out while the Bag has it. A named item on Ruby /
+  Sapphire / Emerald (`MINING_TOOLS`) is drawn by the Bag's `drawItemIcon`, which such mods wrap (main.lua's
+  `itemIcon`: a name isn't on the icon sheet). Driver: scratchpad `ddshop_driver.lua` in a separate game folder
+  (`sb_dd`, `mk_sandbox.ps1`) with a copy of Diamond Digging whose manifest drops its Platinum import.
 - **Looks** (`src/shop_themes.lua`): the counter's kind first (decorations, the bargain stall, herbs,
   the pharmacy, a rooftop), then its place (souvenir shops, the Indigo Plateau, department stores), a
   department store's floor by what its shelves mostly hold (balls, medicine, battle items, TMs, gifts),

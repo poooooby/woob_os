@@ -4174,9 +4174,58 @@ do
       SM.show({ items = { 4, POTION }, session = s, onClose = function() end })
       T.check(origN == 1 and not Tm.isOpen(), "Real Shops off: the game's own shop, ours closed")
       o.realShops = nil
+      -- (a shop another mod opens itself -- Diamond Digging's fossil trader, paid in its spheres -- not a
+      -- counter's: the game's own)
       SM.show({ items = { 4, POTION }, session = s, onClose = function() end })
-      T.check(origN == 1 and Tm.isOpen(), "on again: ours")
-      if Tm.isOpen() then Tm.close() end
+      T.check(origN == 2 and not Tm.isOpen(), "a shop another mod opens itself: the game's own, not ours")
+      -- (a counter's: ours, with the goods another mod's wrap of show adds -- as Diamond Digging's Mining
+      -- Tools -- read where the game's screen would be pushed, and nothing of the game's screen left behind)
+      local BIKE = 360
+      local ItemsData = require("src.core.game3.items_data")
+      for _, n in ipairs({ 360, 259, 265 }) do
+        local okP, p = pcall(ItemsData.pocketOf, n)
+        if okP and p == "KEY_ITEMS" then BIKE = n break end
+      end
+      local Stack3 = require("src.ui.game3.stack")
+      -- (the game's own show as far as it matters here -- its fields, then on the stack; Ruby / Sapphire's
+      -- needs its art, which this test's cart has none of)
+      local function gameShow(o)
+        SM.open, SM._items, SM._session, SM._onClose = true, o.items, o.session, o.onClose
+        Stack3.push("shop", SM, { hideBelow = false })
+      end
+      w.orig = function(opts)
+        local c = {}
+        for k, v in pairs(opts) do c[k] = v end
+        c.items = { opts.items[1], opts.items[2], BIKE }
+        return gameShow(c)
+      end
+      local top0 = Stack3.top and Stack3.top()
+      local closedC = 0
+      Rs.counter = 1
+      SM.show({ items = { 4, POTION }, session = s, onClose = function() closedC = closedC + 1 end })
+      Rs.counter = 0
+      unveil()
+      local cm = Tm.isOpen() and Tm.state().ctx.shop
+      local rowsC = cm and cm.tabs()[1].rows or {}
+      local bike = rowsC[3]
+      T.check(#rowsC == 3 and bike and bike.id == BIKE and bike.one,
+        "a counter's shop: ours, with another mod's key item, one at a time (" .. #rowsC .. ")")
+      T.check(SM.open ~= true and SM._session == nil and (Stack3.top and Stack3.top()) ~= SM,
+        "  nothing of the game's own screen left open (" .. tostring(top0 and top0.id) .. ")")
+      if Bag.remove then pcall(Bag.remove, s.bag, BIKE, 99) end
+      s.money = 100000
+      local okK = cm and cm.buy(s, BIKE, 5)
+      T.check(okK and (Bag.get(s.bag, BIKE) or 0) == 1 and bike.soldOut, "  bought: one, then sold out")
+      if Tm.isOpen() then Tm.state().ctx.done() end
+      unveil()
+      T.eq(closedC, 1, "  closed: the game's onClose, once")
+      if Bag.remove then pcall(Bag.remove, s.bag, BIKE, 99) end
+      -- (a chain that never reaches the game's screen: another mod's own screen, left to it)
+      w.orig = function() origN = origN + 1 end
+      Rs.counter = 1
+      SM.show({ items = { 4, POTION }, session = s, onClose = function() end })
+      Rs.counter = 0
+      T.check(origN == 3 and not Tm.isOpen(), "a counter another mod's own screen takes: left to it")
       w.orig = orig
     end
   end

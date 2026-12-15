@@ -333,7 +333,8 @@ return function(mod)
       rseSheet = img and { img = img, count = icons.count, w = icons.w, h = icons.h } or false
     end
     if not rseSheet then return false end
-    local n = tonumber(id) or 0
+    -- (an item by name -- another mod's own, Diamond Digging's MINING_TOOLS -- isn't on the sheet: the mod's art)
+    local n = tonumber(id) or -1
     if n < 0 or n >= rseSheet.count then
       local img = modIcon(id, true)
       if img then
@@ -341,7 +342,7 @@ return function(mod)
         G.draw(img, Kit.X(x), Kit.Y(y), 0, k, k)
         return true
       end
-      n = rseSheet.count - 1
+      n = tonumber(id) and rseSheet.count - 1 or 0
     end
     local q = rseQuads[n]
     if not q then

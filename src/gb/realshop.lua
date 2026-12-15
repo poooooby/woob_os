@@ -10,7 +10,12 @@
 -- Ours is a carrier state: its first update opens the Mart over it; when the Mart closes, the game hears
 -- what its own screen would say. The goods are the game's list for that counter (MartMenu.inventory /
 -- bargainRows), at the game's prices (the bargain stall's own, one of each, wBargainShopFlags kept as the
--- engine keeps them); bought as the game's shop buys (the money first, then the Bag's room). Selling is
+-- engine keeps them); bought as the game's shop buys (the money first, then the Bag's room). Other mods add goods
+-- by wrapping the game's own screen (Diamond Digging's Mining Tools: ShopMenu.new's stock on Red / Blue / Yellow,
+-- MartMenu.buildEntries on Gold / Silver / Crystal), so the list is the one that screen would show: Gen 2's
+-- buildEntries run on a bare menu, Gen 1's screen made off the stack and its BUY list caught as it's made
+-- (ListMenu.new stood in for, stopping there). A key item is one at a time and sold out while the Bag has it.
+-- Selling is
 -- the Mart app's (half price; the Bank takes what the wallet can't). The herb shop, the pharmacy and the
 -- bargain stall only sell. With the option off, or anything failing: the game's own screen.
 --
@@ -54,6 +59,51 @@ return function(H, Gd, deps)
   local function money(s) return Gd.money(s) end
   local function bag() return engine("src.inventory.Bag") end
 
+  -- a key item (Gen 2's KEY_ITEM pocket, Gen 1's keyItem) -- no counter of the game's sells one; a mod's may
+  local function keyItem(it)
+    if gen == 2 then return it.pocket == "KEY_ITEM" end
+    return it.keyItem == true
+  end
+  local function has(s, id)
+    local ok, n = pcall(deps.base.inBag, s, id)
+    return ok and (tonumber(n) or 0) > 0
+  end
+
+  -- Red / Blue / Yellow: the stock the game's own screen would sell -- ShopMenu.new as other mods have wrapped it,
+  -- made off the stack, its BUY list caught where it's made (ListMenu.new stood in for, stopping there: nothing
+  -- pushed, nothing said). Anything amiss: the stock as handed over.
+  local STOP = {}
+  local function gen1Stock(game, stock)
+    local M, LM = engine("src.ui.ShopMenu"), engine("src.ui.ListMenu")
+    if not (M and LM and type(M.new) == "function" and type(LM.new) == "function") then return stock end
+    local okM, menu = pcall(M.new, game, stock)
+    local first = okM and type(menu) == "table" and type(menu.items) == "table" and menu.items[1]
+    if not (type(first) == "table" and type(first.onSelect) == "function") then return stock end
+    local lmNew, caught = LM.new, nil
+    LM.new = function(_, _, items) caught = items; error(STOP, 0) end
+    local ok, err = pcall(first.onSelect)
+    LM.new = lmNew
+    if ok or err ~= STOP or type(caught) ~= "table" then return stock end
+    local out = {}
+    for _, it in ipairs(caught) do
+      if type(it) == "table" and not it.cancel and it.value ~= nil then out[#out + 1] = it.value end
+    end
+    return #out > 0 and out or stock
+  end
+  -- Gold / Silver / Crystal: the entries the game's own screen would list -- buildEntries (as other mods have
+  -- wrapped it) on a bare menu: no text, nothing said; { id, name, price, soldOut }, or nil
+  local function gen2Entries(game, opts, martType)
+    local M = engine("src.ui.gen2.MartMenu")
+    if not (M and type(M.buildEntries) == "function") then return nil end
+    local probe = setmetatable({ game = game, save = opts.save or (game and game.save),
+                                 items = opts.items or (game and game.data and game.data.items),
+                                 marts = opts.marts or (game and game.data and game.data.gen2Marts),
+                                 martType = martType, martId = tonumber(opts.martId) or 0 }, M)
+    local ok = pcall(probe.buildEntries, probe)
+    return ok and type(probe.entries) == "table" and #probe.entries > 0 and probe.entries or nil
+  end
+  Gs._gen1Stock, Gs._gen2Entries = gen1Stock, gen2Entries
+
   -- kind: "mart" | "herb" | "pharmacy" | "bargain" | "rooftop"; list: item ids, or (bargain) { item, price }
   function Gs.make(kind, list, opts)
     opts = opts or {}
@@ -64,12 +114,22 @@ return function(H, Gd, deps)
     for _, e in ipairs(list or {}) do
       local id = type(e) == "table" and (e.item or e.id or e[1]) or e
       local it = id and Gd.item(id)
-      if it then
-        local price = kind == "bargain" and tonumber(type(e) == "table" and (e.price or e[2])) or tonumber(it.price)
+      -- (an entry the game's screen listed carries its own price and name: another mod's goods may have no
+      -- item of the game's behind them)
+      local own = type(e) == "table" and tonumber(e.price or e[2]) or nil
+      if it or (id and own) then
+        local price = (kind == "bargain" or not it) and own or tonumber(it.price)
         price = math.max(0, math.floor(price or 0))
-        rows[#rows + 1] = { id = id, price = price, name = Gd.itemName(id), desc = Gd.itemDesc(id),
-                            pocket = gen == 2 and GB_POCKET[it.pocket or "ITEM"] or "ITEMS", soldOut = sold[id] == true }
-        names[#names + 1] = rows[#rows].name
+        local name = it and Gd.itemName(id) or Gd.title(tostring(e.name or id):gsub("_", " "))
+        local row = { id = id, price = price, name = name, desc = it and Gd.itemDesc(id) or "",
+                      pocket = gen == 2 and it and GB_POCKET[it.pocket or "ITEM"] or "ITEMS",
+                      soldOut = sold[id] == true or (type(e) == "table" and e.soldOut == true) or nil }
+        if it and keyItem(it) then
+          row.one = true
+          if has(s, id) then row.soldOut = true end
+        end
+        rows[#rows + 1] = row
+        names[#names + 1] = name
       end
     end
     if #rows == 0 then return nil end
@@ -147,7 +207,8 @@ return function(H, Gd, deps)
         local M = engine("src.ui.ShopMenu")
         local function builtin() return M.new(game, stock, onQuit) end
         if not wanted() then return builtin() end
-        local okM, model = pcall(Gs.make, "mart", stock)
+        local okS, goods = pcall(gen1Stock, game, stock)
+        local okM, model = pcall(Gs.make, "mart", okS and goods or stock)
         if not (okM and model) then return builtin() end
         return carrier(model, function(c)
           local stk = stack()
@@ -166,7 +227,10 @@ return function(H, Gd, deps)
       local name = type(t) == "string" and t:upper() or TYPES[tonumber(t) or 0] or "STANDARD"
       local kind = KIND[name] or "mart"
       local okL, list
-      if kind == "bargain" then
+      local okE, entries = pcall(gen2Entries, game, opts, name == "ROOFTOP" and "STANDARD" or name)
+      if okE and entries then
+        okL, list = true, entries
+      elseif kind == "bargain" then
         okL, list = pcall(M.bargainRows, opts.marts)
       else
         okL, list = pcall(M.inventory, opts.marts, tonumber(opts.martId) or 0)

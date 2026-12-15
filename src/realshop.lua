@@ -7,7 +7,13 @@
 -- room, the money; Ruby / Sapphire / Emerald's Premier Ball with ten Poké Balls, its "shopped" game stat,
 -- the TV's Smart Shopper (the purchases told on the way out, as the game's quit does), Slateport's half
 -- price while the PokéNews says so, the decoration shops one at a time into the PC's decorations;
--- FireRed / LeafGreen's quest log. Selling is the Mart app's own (half price, nothing important). The
+-- FireRed / LeafGreen's quest log. Only a counter's own shop (the script's `pokemart`): a shop another mod opens
+-- itself (Diamond Digging's fossil trader, paid in its spheres) stays the game's. The goods are the list the
+-- game's own screen would get, after every other mod's wrap of show has had its say (one may add its own
+-- goods: Diamond Digging's Mining Tools): the call goes on down and is caught where the game's screen would be
+-- pushed (Stack.push stood in for, the screen's fields put back); a chain that never gets there is another
+-- mod's own screen, left to it. A key item is one at a time and sold out while the Bag holds it. Selling is
+-- the Mart app's own (half price, nothing important). The
 -- counter's place and floor name it (the map's section, as the name popup has it), and its look is
 -- src/shop_themes.lua's for that place and its goods. opts.onClose() exactly once when it closes;
 -- anything failing: the game's own shop.
@@ -98,7 +104,8 @@ return function(engine, deps)
     if not (s and #items > 0 and deps.base) then return nil end
     local fam = family()
     local rse = fam == "rse"
-    local entry = entryOf(items)
+    -- (the list the script handed over names the mart: another mod's wrap may hand on a copy)
+    local entry = entryOf(opts.counterItems or items) or entryOf(items)
     local mt = opts.martType or (entry and entry.martType)
     local decor = rse and mt ~= nil and mt ~= "NORMAL"
     local ItemsData, Bag = engine("src.core.game3.items_data"), engine("src.core.game3.bag")
@@ -139,6 +146,12 @@ return function(engine, deps)
           local name = deps.base and deps.base.nameOf and deps.base.nameOf(id, info) or info.name or tostring(id)
           row = { id = id, price = p, name = name, pocket = okP and pocket or "ITEMS",
                   desc = desc }
+          -- (a key item -- no shop of the game's sells one; a mod's may: one, and gone while the Bag has it)
+          if row.pocket == "KEY_ITEMS" then
+            row.one = true
+            local okH, has = pcall(Bag.has, s.bag, id, 1)
+            row.soldOut = okH and has == true or nil
+          end
         end
       end
       if row then
@@ -281,7 +294,19 @@ return function(engine, deps)
   end
   local goodbye = setmetatable({}, { __mode = "k" })   -- vm -> "loadword" | "callstd": the next one skipped
   -- (vm.ctx.pc.index is the row after this one by the time the hook runs, as the shell's skips have it)
+  local command
   function Rs.command(nxt, ctx, op, row, ...)
+    -- (a counter's own shop opens inside its `pokemart`: the wrap of show takes only those)
+    if type(op) == "string" and op:find("^pokemart") then
+      Rs.counter = (Rs.counter or 0) + 1
+      local ok, res = pcall(command, nxt, ctx, op, row, ...)
+      Rs.counter = Rs.counter - 1
+      if not ok then error(res, 0) end
+      return res
+    end
+    return command(nxt, ctx, op, row, ...)
+  end
+  command = function(nxt, ctx, op, row, ...)
     local vm = type(ctx) == "table" and (ctx.runner or ctx.vm) or nil
     local pc = vm and vm.ctx and vm.ctx.pc
     local list = pc and vm.scripts and vm.scripts[pc.listKey]
@@ -315,6 +340,33 @@ return function(engine, deps)
     return nxt(ctx, op, row, ...)
   end
 
+  -- (the game's screen's own fields, as show sets them: put back after the list was caught)
+  local KEEP = { "open", "mode", "state", "cursor", "scroll", "row", "qty", "yesNoCursor", "_pending", "_shopSe",
+                 "_fading", "_items", "_rowsGen", "_session", "_onClose", "_rse", "_status", "_nativeShopPolicy",
+                 "_martType", "_history" }
+  -- the call down through every mod's wrap of show to the game's own, caught where the game's screen would go on
+  -- the stack: ok, got = { items, session, onClose } (nil: the chain never got there)
+  local function catch(ShopMenu, orig, opts)
+    local Stack = engine("src.ui.game3.stack")
+    if not (Stack and type(Stack.push) == "function") then return false end
+    local was = {}
+    for i, k in ipairs(KEEP) do was[i] = rawget(ShopMenu, k) end
+    local push, got = Stack.push, nil
+    Stack.push = function(id, layer, ...)
+      if id == "shop" and layer == ShopMenu and not got then
+        got = { items = rawget(ShopMenu, "_items"), session = rawget(ShopMenu, "_session"),
+                onClose = rawget(ShopMenu, "_onClose") }
+        return
+      end
+      return push(id, layer, ...)
+    end
+    local ok, err = pcall(orig, opts)
+    Stack.push = push
+    for i, k in ipairs(KEEP) do rawset(ShopMenu, k, was[i]) end
+    return ok, ok and got or err
+  end
+  Rs._catch = catch
+
   -- (once per process; this instance's open swapped in)
   function Rs.wrap()
     local ShopMenu = engine("src.ui.game3.shop_menu")
@@ -324,16 +376,26 @@ return function(engine, deps)
       w = { orig = ShopMenu.show }
       ShopMenu.__woobOs = w
       ShopMenu.show = function(opts)
+        opts = opts or {}
         local impl = w.impl
-        if impl then
-          local ok, opened = pcall(impl, opts or {})
-          if ok and opened then return end
-          if not ok and w.log then w.log("the shop failed to open: %s", tostring(opened)) end
+        if not (impl and w.counter and w.counter()) then return w.orig(opts) end
+        local ok, got = catch(ShopMenu, w.orig, opts)
+        if not ok then
+          if w.log then w.log("the shop's goods couldn't be read: %s", tostring(got)) end
+          return w.orig(opts)
         end
+        -- (another mod's own screen in place of the game's: left to it)
+        if not got then return end
+        local okI, opened = pcall(impl, { items = got.items, session = got.session or opts.session,
+                                          onClose = got.onClose, counterItems = opts.items,
+                                          martType = opts.martType })
+        if okI and opened then return end
+        if not okI and w.log then w.log("the shop failed to open: %s", tostring(opened)) end
         return w.orig(opts)
       end
     end
     w.impl, w.log = Rs.open, deps.log
+    w.counter = function() return (Rs.counter or 0) > 0 end
     return true
   end
 
