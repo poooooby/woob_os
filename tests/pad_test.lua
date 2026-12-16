@@ -332,6 +332,38 @@ do
   Wt.closeWindow()
   draw(20)
 end
+-- another mod's app with no window, its own screen through ctx.over (Kanto Pinball): back into its icon
+do
+  local shown, opened, reopen = true, 0, nil
+  local okR = X.apps.register({ id = "woos_test_over", label = "Over", order = 1, glyph = "flame", color = { 40, 90, 200 },
+    available = function() return shown end,
+    open = function(ctx) opened = opened + 1; ctx.over(function(back) reopen = back end) end })
+  T.check(okR, "a windowless app registered")
+  Wt.state().ctx.done()
+  Sh.openWatch(s)
+  st = Wt.state()
+  draw(2)
+  Wt.input(input({}, {}))
+  launch("woos_test_over")
+  draw(30)
+  T.check(opened == 1 and reopen ~= nil and not Wt.isOpen(), "it opens its own screen, the pad aside")
+  local heard, seWas = {}, Sh.se
+  Sh.se = function(name, ...) heard[#heard + 1] = name return seWas(name, ...) end
+  reopen()
+  Sh.se = seWas
+  st = Wt.state()
+  T.check(Wt.isOpen() and st.zoom ~= nil and st.zoom.back and st.zoom.id == "woos_test_over",
+    "back: it zooms down into its icon, as a window's close")
+  T.check(table.concat(heard, ","):find("ui.appClose", 1, true) ~= nil,
+    "with a window's closing sound (" .. table.concat(heard, ",") .. ")")
+  draw(30)
+  T.check(st.zoom == nil and opened == 1 and Wt.window() == nil, "then the home screen, the app not run again")
+  shown = false
+  Wt.state().ctx.done()
+  Sh.openWatch(s)
+  st = Wt.state()
+  draw(2)
+end
 
 -- the notifications: from the W menu, and pulled down from the top
 Nt.reset()

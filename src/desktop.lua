@@ -272,13 +272,21 @@ return function(deps)
       end
       for i, app in ipairs(grid) do if app.id == resume.app then r.cursor = i end end
       local app = deps.apps.byId(resume.app)
-      if app and app.window then r.resumeApp, r.ballSkip = app, true end
+      if app and app.window then r.resumeApp, r.ballSkip = app, true
+      -- (an app with no window -- another mod's own screen through ctx.over, as Kanto Pinball's -- zooms back
+      -- into its icon as a window's close does; WoobPad's way back always hands a resume)
+      elseif app then
+        r.zoom = { id = resume.app, t = now(), back = true }
+        se("ui.appClose")
+      end
     elseif ctx.back then
       for i, app in ipairs(grid) do if app.id == ctx.back then r.cursor = i end end
       for i, app in ipairs(dock) do
         if app.id == ctx.back then r.dockCursor, r.focus = i, "dock" end
       end
+      -- (and its sound, as a window's close)
       r.zoom = { id = ctx.back, t = now(), back = true }
+      se("ui.appClose")
     end
     return true
   end

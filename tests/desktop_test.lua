@@ -4499,8 +4499,15 @@ do
   draw(30)
   T.check(st.fadeAt == nil and st.fadeOutAt == nil and D.isOpen(), "then the black lifts off it")
   -- (back from an app's errand: no fade, no boot)
+  local heard, seWas = {}, Sh.se
+  Sh.se = function(name, ...) heard[#heard + 1] = name return seWas(name, ...) end
+  st.ctx.app = "storage"
   st.ctx.over(function(reopen) reopen() end)
+  Sh.se = seWas
   T.check(D.isOpen() and D.state().fadeAt == nil, "back from one of the game's screens: at once")
+  T.check(D.state().zoom ~= nil and D.state().zoom.back and D.state().zoom.id == "storage"
+    and table.concat(heard, ","):find("ui.appClose", 1, true) ~= nil,
+    "  zooming down into the app's icon with a window's closing sound (" .. table.concat(heard, ",") .. ")")
   -- (logged off: to black first, then the black off the field, the game told only then)
   st = D.state()
   draw(40)
