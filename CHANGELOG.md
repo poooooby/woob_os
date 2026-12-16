@@ -3,6 +3,14 @@
 All notable changes to this mod are documented here, in
 [keep a changelog](https://keepachangelog.com/en/1.1.0/) format.
 
+## [1.0.2] - 2026-12-16
+
+### Fixed
+- **Other mods' apps close like WoobOS's own.** An app from another mod that opens a screen of its own, such as
+  Kanto Pinball, zooms back down into its icon with the closing sound when you leave it, on WoobPad as on the PC.
+  Coming back to the PC from one of the game's screens, such as Oak's PC or placing a decoration, plays the closing
+  sound too.
+
 ## [1.0.1] - 2026-12-15
 
 ### Fixed
