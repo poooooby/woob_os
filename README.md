@@ -69,19 +69,20 @@ turns over to your badges and your records.
 
 ### 🎰 Things to do
 
-Bid against Team Rocket on **R-Bay**, trade with strangers on the **GTS**, try your luck at the **Casino** (slots,
-roulette, blackjack, Texas Hold'em, Rapidash races and live Pokémon fights) for prizes that change every day, send your Pokémon on **Errands**, take on weekly **Challenges**, and keep up
+Bid against Team Rocket on **R-Bay**, trade with strangers on the **GTS**, try your luck at **R//OCKET.EXE**, Team Rocket's casino
+(slots, roulette, blackjack, Texas Hold'em, Rapidash races and Pokémon fights, played with R-Chips from its Cage)
+for prizes that change every day, send your Pokémon on **Errands**, take on weekly **Challenges**, and keep up
 with the **News**, which reports on your battles and follows the region's story as it unfolds. The
 **Bank** holds whatever your wallet can't.
 
 <table>
   <tr>
     <td align="center" width="50%"><img src="docs/screenshots/r-bay.png" alt="R-Bay"><br><sub>R-Bay</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/slots.png" alt="Rocket Slots"><br><sub>Rocket Slots</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/slots.png" alt="Grinder Reels"><br><sub>Grinder Reels</sub></td>
   </tr>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/casino.png" alt="The Casino"><br><sub>The Casino</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/live-fights.png" alt="Live Fights"><br><sub>Live Fights</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/casino.png" alt="R//OCKET.EXE"><br><sub>R//OCKET.EXE</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/live-fights.png" alt="Pit Cage"><br><sub>Pit Cage</sub></td>
   </tr>
 </table>
 
@@ -139,7 +140,7 @@ The Retro and Retro Dark themes dress the same screens after the GBA games' own 
   </tr>
   <tr>
     <td align="center" width="50%"><img src="docs/screenshots/retro-dark-party.png" alt="The Pokémon menu in Retro Dark"><br><sub>The Pokémon menu in Retro Dark</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/retro-dark-slots.png" alt="Rocket Slots in Retro Dark"><br><sub>Rocket Slots in Retro Dark</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/retro-dark-slots.png" alt="Grinder Reels in Retro Dark"><br><sub>Grinder Reels in Retro Dark</sub></td>
   </tr>
 </table>
 
@@ -176,11 +177,11 @@ installed mods are sorted by kind, each marked On or Off.
 ## 🔗 Works With
 
 - **Other mods** can add their own apps to the desktop.
-- **Kanto Gear:** the Casino, R-Bay and the GTS are apps in its Silph Store, on the Gear's own screen, and a
+- **Kanto Gear:** R//OCKET.EXE, R-Bay and the GTS are apps in its Silph Store, on the Gear's own screen, and a
   battle's Bag and Pokémon menu can open there too (the Kanto Gear Battle Menus option).
 - **WoobleDex:** every box of its Bigger PC, its Pokémon in R-Bay and the Pokédex, a page for each of its
   forms, and Dynamax Level and G-Max Factor in Boxes. A hidden ability is marked in the summary and the
-  Pokémon menu, and Ash-Greninja is a Casino prize. On Red, Blue, Yellow, Gold, Silver and Crystal the
+  Pokémon menu, and Ash-Greninja is a Prize Vault prize. On Red, Blue, Yellow, Gold, Silver and Crystal the
   summary shows the nature and ability it gives each Pokémon, and on Red, Blue and Yellow its gender, held
   item and Sp. Def too.
 - **Galar Rising:** Dynamax Level and G-Max Factor in a Pokémon's summary, the G-Max Factor's mark under
@@ -209,7 +210,7 @@ The Pokémon Center's nurse: [InnerMobius](https://www.deviantart.com/innermobiu
 
 The type symbols: Elginive's [Pokémon type icons](https://github.com/Elginive/pokemon-type-icons).
 
-The Casino's fighters and racers: [PMD SpriteCollab](https://sprites.pmdcollab.org/), under
+R//OCKET.EXE's fighters and racers, and the Cage's cashier: [PMD SpriteCollab](https://sprites.pmdcollab.org/), under
 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). [Who drew each sprite](docs/sprite-credits.md).
 
 The menus' sounds: Romain Raynal's [Modern UI Vol. 1](https://romainraynal.fr/opensounds),

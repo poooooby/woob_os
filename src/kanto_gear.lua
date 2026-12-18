@@ -17,7 +17,7 @@
 --   Gear.find        where the hook is looked up (a test swaps it)
 
 local APPS = {
-  { app = "slots", id = "woob_slots", label = "CASINO", accent = "amber", glyph = "slots",
+  { app = "slots", id = "woob_slots", label = "R//OCKET.EXE", accent = "amber", glyph = "slots",
     lines = { "SLOTS, CARDS, RACES AND LIVE FIGHTS.", "WIN TICKETS FOR THE PRIZE CORNER." },
     words = {
       de = { "SLOTS, KARTEN, RENNEN UND LIVE-KÄMPFE.", "GEWINNE TICKETS FÜR DIE PREISECKE." },

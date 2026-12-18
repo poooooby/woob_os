@@ -69,7 +69,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
   local best, least = {}, {}
   local news = { n = 0, text = {}, amount = {}, w = {}, total = 0, measured = false }
   -- the feed: its lines' words, chips, tickets (made in L.refresh)
-  local feed = { n = 0, text = {}, chips = {}, tickets = {} }
+  local feed = { n = 0, text = {}, chips = {}, tickets = {}, cut = {}, cutS = {}, cutW = {} }
   -- the prize drop: the prize, whether it's a limited one, the words for when they change (made as the minute turns)
   local drop = { p = false, limited = false, at = -1, key = -1, text = "" }
   -- the motion: the drum's place, Meowth's hop / the monitor's flick, the last frame's clock
@@ -91,7 +91,24 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
       else text = tostring(e.kind) end
       feed.n = feed.n + 1
       feed.text[feed.n], feed.chips[feed.n], feed.tickets[feed.n] = text, tonumber(e.chips) or 0, tonumber(e.tickets) or 0
+      feed.cut[feed.n] = false
     end
+  end
+  -- (a row's words shortened with an ellipsis to fit beside its amount: K.fit stops at a floor. Made again only when
+  -- the room or the size changes)
+  local function feedText(i, size, room)
+    if feed.cut[i] and feed.cutS[i] == size and feed.cutW[i] == room then return feed.cut[i] end
+    local text = feed.text[i]
+    if K.width(text, size) > room then
+      local n = #text
+      repeat
+        n = n - 1
+        while n > 0 and text:byte(n + 1) and text:byte(n + 1) >= 0x80 and text:byte(n + 1) < 0xC0 do n = n - 1 end
+        text = feed.text[i]:sub(1, n) .. "…"
+      until n <= 1 or K.width(text, size) <= room
+    end
+    feed.cut[i], feed.cutS[i], feed.cutW[i] = text, size, room
+    return text
   end
   -- (the drop: the dearest of the day's limited prizes, else the dearest prize there is)
   local function refreshDrop()
@@ -726,7 +743,10 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
     local cap = T("casino.feed.title")
     local view = T("casino.feed.view")
     local vw = K.width(view, 3) + 4
-    K.bold(cap, fb[1] + 3, fb[2] + 2.2, K.fit(cap, 3, fb[3] - vw - 8), RK.ash)
+    -- (K.fit stops at a floor: a title that still doesn't fit beside the link gives way to it)
+    local room = fb[3] - vw - 8
+    local cs = K.fit(cap, 3, room)
+    if K.width(cap, cs) <= room then K.bold(cap, fb[1] + 3, fb[2] + 2.2, cs, RK.ash) end
     K.bold(view, fb[1] + fb[3] - vw - 3, fb[2] + 2.2, 3, RK.amber)
     K.chevron(fb[1] + fb[3] - 3.6, fb[2] + 4, 1.4, RK.amber, 1)
     K.addHit(K.R(fb[1] + fb[3] - vw - 6, fb[2], vw + 6, 8), "win", LEDGER)
@@ -759,7 +779,9 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
           ticket(fb[1] + fb[3] - 3 - tw - fs * 1.7, ry + rh / 2 - fs * 0.38, fs * 0.76)
           amountW = tw + fs * 1.9
         else amountW = 0 end
-        K.text(feed.text[i], fb[1] + 3, ry + (rh - fs) / 2 - 0.3, K.fit(feed.text[i], fs, fb[3] - amountW - 9), RK.white)
+        local room = fb[3] - amountW - 9
+        local ls = K.fit(feed.text[i], fs, room)
+        K.text(feedText(i, ls, room), fb[1] + 3, ry + (rh - fs) / 2 - 0.3, ls, RK.white)
       end
     end
     K.themeHold(false)

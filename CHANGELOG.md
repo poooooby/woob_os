@@ -3,6 +3,28 @@
 All notable changes to this mod are documented here, in
 [keep a changelog](https://keepachangelog.com/en/1.1.0/) format.
 
+## [Unreleased]
+
+### Added
+- **R-Chips.** The casino's tables no longer take money from your wallet: everything is played with R-Chips, so
+  you decide how much you bring to the tables. One R-Chip is ₽10, and bets start at 1 chip. A save's casino
+  records, Hold'em seat and free spins carry over, converted at that rate.
+- **The Cage.** Persian's exchange booth, where R-Chips are bought: with money, with valuables from your Bag
+  (Nuggets, Pearls, Star Pieces and the like, at 60% of their shop price) or by pawning a Pokémon, at about what
+  it would fetch on R-Bay. A pawned Pokémon is held for seven days; buy it back for 10% more, in chips or in
+  money. You're told the day before it goes. Chips cash back out to money for a 5% cut.
+- **The Ledger.** Every chip that moved, newest first: chips bought and cashed out, each round at the tables,
+  trades, pawns and prizes, with totals.
+
+### Changed
+- **The Casino is R//OCKET.EXE**, a Team Rocket terminal. The lobby lists the games down the left with the chosen
+  one playing on a monitor in the middle, your latest moves and a limited prize from the Prize Vault on the
+  right, and buttons to the Cage and the Prize Vault by Meowth's ticker. Every game has a new head (your R-Chips,
+  money and tickets, LIVE while a round is on) and a dark gunmetal floor.
+- **New names:** Rocket Slots is Grinder Reels, Roulette is Rocket Roulette, Blackjack is Executive 21, Texas
+  Hold'em is Backroom Hold 'Em, Live Fights is Pit Cage, and the Prize Center is the Prize Vault.
+- **Backroom Hold 'Em's smallest table** has blinds of 1 / 2 chips (₽10 / ₽20), as half a chip can't be bet.
+
 ## [1.0.2] - 2026-12-16
 
 ### Fixed

@@ -48,48 +48,66 @@ Everything on the WoobOS desktop, and on WoobPad. Some apps are only on some gam
   tap the number for as many as you can buy (or all you have, selling).
 - 🚀 **R-Bay:** Team Rocket's Pokémon auctions. They run on your device's clock, even while the game is
   off. Hold - or + to raise your maximum faster, or tap the amount for the most you can bid.
-- 🎰 **Casino:** Team Rocket's games behind one door, all played with your money: Rocket Slots, Roulette,
-  Blackjack, Texas Hold'em, Rapidash Racing and Live Fights. [More below](#the-casino).
+- 🎰 **R//OCKET.EXE:** Team Rocket's casino, played with R-Chips from its Cage: Grinder Reels, Rocket
+  Roulette, Executive 21, Backroom Hold 'Em, Rapidash Racing and Pit Cage. [More below](#rocketexe).
 - 🏦 **Bank:** holds the money your wallet can't (past ₽999,999) and pays a little interest each day.
 
-## The Casino
+## R//OCKET.EXE
 
-<img src="screenshots/casino.png" width="480" alt="The Casino's lobby">
+<img src="screenshots/casino.png" width="480" alt="R//OCKET.EXE's lobby">
 
-The lobby is the casino's floor: each game is a door with a scene of it playing behind the glass, and a small
-tag saying what's on there (roulette's last number, free spins waiting at the slots, your chips if a seat is
-kept for you at the Hold'em table, the race's number). The best win you've made at a game is marked on its
-door. A ticker along the foot runs the house's news, called by Meowth. Pick a game; the round arrow at the top
-left, or B, brings you back. Everything is played with your own money, from ₽10 a bet up, and the head of
-every game shows what you have. A long shot that comes in (a win of ten times your stake or more, on a stake of
-₽1,000 or more) also gives Rocket Tickets for the Prize Center.
+Team Rocket's casino, run from a terminal. The tables never touch your wallet: everything is played with
+**R-Chips**, bought at the Cage, so you choose how much you bring to the tables and the rest of your money stays
+safe. One R-Chip is ₽10, and bets start at 1 chip.
 
-- 🎟️ **Prize Center:** the counter where Rocket Tickets buy prizes, like an arcade's. The prizes stand in
+The lobby lists the six games down the left; turn through them with Up and Down (or tap one), and the monitor
+in the middle plays the chosen game, with what's on there now (roulette's last number, free spins waiting, your
+seat at the Hold'em table, the race's number), its smallest bet and PLAY. A or a second tap sits you down. On
+the right, the account feed shows your latest moves, and the prize drop one of today's limited prizes with the
+time it has left. Meowth calls the house's news along the foot, beside the buttons to the Cage (SELECT) and the
+Prize Vault (START); R opens the Ledger. Each game's head shows your R-Chips, your money and your Rocket
+Tickets; the round arrow at the top left, or B, brings you back to the lobby. A long shot that comes in (a win
+of ten times your stake or more, on a stake of 100 chips or more) also gives Rocket Tickets.
+
+- 💱 **The Cage:** the exchange, with Persian at the window.
+  - **Cash:** buy R-Chips with money, ten Pokédollars each, or cash them out again. The Cage keeps 5% of what
+    you cash out.
+  - **Valuables:** Nuggets, Pearls, Big Pearls, Stardust, Star Pieces and mushrooms from your Bag (on Gold,
+    Silver and Crystal, Slowpoketails, Brick Pieces and Gold and Silver Leaves too) fetch 60% of their shop
+    price in chips.
+  - **Pawn:** leave a Pokémon from your party or Boxes for chips, at about what it would fetch on R-Bay (its
+    species, IVs and a shine all count). The Cage holds up to six at once, for seven days; buy one back for
+    what you got plus 10%, in chips or in Pokédollars. You're told a day before one leaves, and after seven
+    days it's sold on for good. The Cage won't take your last Pokémon able to battle, an Egg or a Pokémon
+    holding mail.
+  - **Ledger:** every chip that moved, newest first: chips bought and cashed out, each round at the tables,
+    valuables, pawns, prizes, with what you've bought, cashed out and won or lost at the tables in all.
+- 🎟️ **Prize Vault:** the counter where Rocket Tickets buy prizes, like an arcade's. The prizes stand in
   cubbies on the wall behind the clerk, each with its price on a tag; the one you pick turns in the glass case
   by the counter, with what it is and how many tickets it still needs, and the clerk hands it over with a cheer.
-  Its button is beside the lobby's ticker (or START in the lobby, or L / R at Rocket Slots, which brings you
-  back to the machine after). Four limited prizes change every day: a sought-after Pokémon, a held item, a 10th
-  Anniversary Pokémon, and a special: an event ticket (Eon, Mystic, Aurora or the Old Sea Map) that sails from
-  the harbor like the real one, or an event Pokémon as it was given out (Aura Mew, Mystery Mew, Space Center
-  Deoxys, Doel Deoxys). With WoobleDex, Ash-Greninja is one of the specials, as the Sun & Moon Special Demo
-  gave it: OT Ash, ID 131017, level 36, Battle Bond, with Water Shuriken, Aerial Ace, Double Team and Night
+  START in the lobby opens it (or its button by the ticker, the prize drop, or L / R at Grinder Reels, which
+  brings you back to the machine after). Four limited prizes change every day: a sought-after Pokémon, a held
+  item, a 10th Anniversary Pokémon, and a special: an event ticket (Eon, Mystic, Aurora or the Old Sea Map) that
+  sails from the harbor like the real one, or an event Pokémon as it was given out (Aura Mew, Mystery Mew, Space
+  Center Deoxys, Doel Deoxys). With WoobleDex, Ash-Greninja is one of the specials, as the Sun & Moon Special
+  Demo gave it: OT Ash, ID 131017, level 36, Battle Bond, with Water Shuriken, Aerial Ace, Double Team and Night
   Slash. The 10th Anniversary Pokémon, the specials and the tickets are on FireRed, LeafGreen, Ruby, Sapphire
   and Emerald, each ticket on the games whose harbor takes it.
-- 🎰 **Rocket Slots:** a five-reel slot machine that pays in money and Rocket Tickets, ₽10 to ₽1,000 a line.
-  Each line you play has a numbered tag beside the reels, lit in its colour; a win runs from its tag.
-- 🎡 **Roulette:** a wheel of 0 to 36. Put chips on as many spots as you like: a single number (35 to 1), red
-  or black, odd or even, 1-18 or 19-36 (1 to 1), a dozen or a column (2 to 1). Zero beats every bet but its
-  own. Your chips stay on the table for the next spin, so the same bets again is one press.
-- 🃏 **Blackjack:** against the dealer, who stands on 17. Hit, stand, double, or split a pair; a blackjack
-  pays 3 to 2 and a tie gives your stake back.
-- ♠️ **Texas Hold'em:** no-limit, against three players who each play their own way: one careful, one who
-  calls a lot, one wild. Four tables: blinds of ₽5 / ₽10 (₽1,000 to sit down), ₽50 / ₽100 (₽5,000), ₽250 /
-  ₽500 (₽25,000) and ₽1,000 / ₽2,000 (₽100,000). Your chips wait at the table until you cash out, even if you close the game
-  mid-hand (the hand is folded). The house keeps 5% of a pot that saw a flop, at most three big blinds.
+- 🎰 **Grinder Reels:** a five-reel slot machine that pays in R-Chips and Rocket Tickets, 1 to 100 chips a
+  line. Each line you play has a numbered tag beside the reels, lit in its colour; a win runs from its tag.
+- 🎡 **Rocket Roulette:** a wheel of 0 to 36. Put chips on as many spots as you like: a single number (35 to
+  1), red or black, odd or even, 1-18 or 19-36 (1 to 1), a dozen or a column (2 to 1). Zero beats every bet but
+  its own. Your chips stay on the table for the next spin, so the same bets again is one press.
+- 🃏 **Executive 21:** blackjack against the dealer, who stands on 17. Hit, stand, double, or split a pair; a
+  blackjack pays 3 to 2 (rounded down to a whole chip) and a tie gives your stake back.
+- ♠️ **Backroom Hold 'Em:** no-limit Texas Hold'em against three players who each play their own way: one
+  careful, one who calls a lot, one wild. Four tables: blinds of 1 / 2 chips (100 to sit down), 5 / 10 (500),
+  25 / 50 (2,500) and 100 / 200 (10,000). Your chips wait at the table until you leave it, even if you close
+  the game mid-hand (the hand is folded). The house keeps 5% of a pot that saw a flop, at most three big blinds.
 - 🐎 **Rapidash Racing:** six Rapidash and Ponyta from a stable of twelve, the race run as you watch. Bet on
   one to Win, or to Place (first or second). Front-runners get away fast and can fade, closers sit back and
   kick late, and a stumble or a late charge can turn a race. A or a tap skips to the finish.
-- 🥊 **Live Fights:** two Pokémon in the ring, fought out in real time. There are three bouts to choose from:
+- 🥊 **Pit Cage:** two Pokémon in the ring, fought out in real time. There are three bouts to choose from:
   a close fight, a clear favourite and a long shot. The odds come from each fighter's stats, its IVs (the
   stars) and how its types match up. Favourites don't always take it seriously: one may nod off, look the
   other way or play to the crowd, and the underdog gets free hits. A fighter nearly out can find a second
