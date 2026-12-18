@@ -10,6 +10,7 @@
 --   Mt.price(id) -> n | nil  Mt.sellPrice(id) -> n | nil (nil: can't be sold)
 --   Mt.buy(s, id, qty, badges) -> true, bonus | false, reason   (bonus: a Premier Ball came with it)
 --   Mt.sell(s, id, qty) -> true, earned | false, reason
+--   Mt.remove(s, id, qty) -> true | false   qty out of the Bag, nothing paid (the Casino's Cage pays in R-Chips)
 --   Mt.sellRows(s, pocket) -> rows { id, qty, name, desc, price (nil: can't be sold) }
 --   Mt.nameOf(id [, info]) -> an item's name as the Bag shows it (a TM / HM with its move: "TM01 Focus Punch"):
 --                            src/inventory.lua's Inv.nameOf, which main.lua puts here; the game's name without it
@@ -153,6 +154,15 @@ return function(engine, deps)
     return true, bonus
   end
 
+  function Mt.remove(s, id, qty)
+    qty = max(1, floor(tonumber(qty) or 1))
+    local Bag = ready(s)
+    if not Bag or (tonumber(Bag.get(s.bag, id)) or 0) < qty then return false end
+    local okR, removed = pcall(Bag.remove, s.bag, id, qty)
+    if not (okR and removed) then return false end
+    if s.registeredItem == id and (tonumber(Bag.get(s.bag, id)) or 0) <= 0 then s.registeredItem = 0 end
+    return true
+  end
   function Mt.sell(s, id, qty)
     qty = max(1, floor(tonumber(qty) or 1))
     local Bag = ready(s)

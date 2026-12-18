@@ -10,8 +10,8 @@
 -- for a win, the Rocket Tickets a long shot earned on a gold plate under it, and the number joins the strip of
 -- the last twelve. The glass themes' look: the bet in a well under its plate, rolling; the last numbers as
 -- slanted plates in a well; the chips on a slanted track whose thumb glides to the one chosen (the Retro
--- themes keep square tiles); the sign's bulbs race while the ball runs (W.live). The bets stay on the table for the next spin (dimmed, then cleared, when the wallet can't cover
--- them). Wide: the wheel at the left, the table at the right. Upright: the wheel above. Small: a little
+-- themes keep square tiles); the sign's bulbs race while the ball runs (W.live). The bets stay on the table for the next spin (dimmed, then cleared, when the R-Chips held can't
+-- cover them). Every amount here is R-Chips (Cs.money: the Casino's chips, never the player's Pokédollars). Wide: the wheel at the left, the table at the right. Upright: the wheel above. Small: a little
 -- wheel over the table while betting, which takes over the body while it spins and shows the result.
 --   buttons  the pad over the spots, the chips and the buttons (one grid, by where they are on the screen),
 --            A a chip on the spot (or the chip / button chosen), B a chip back off the spot (nothing on it:
@@ -104,8 +104,9 @@ return function(ctx, env)
     plateLo[n] = c == "green" and RC.greenLo or (c == "red" and RC.redLo or RC.blackLo)
   end
 
+  -- (st.chip 3: the 10-chip of Cs.CHIPS)
   local st = {
-    bets = {}, total = 0, chip = 3, cursor = Ro.RED_SPOT, phase = "bet", landAt = 0, n = nil, idx = nil,
+    bets = {}, total = 0, chip = 3,cursor = Ro.RED_SPOT, phase = "bet", landAt = 0, n = nil, idx = nil,
     shown = nil, lit = nil, resultAt = -100, wordKey = "roulette.none", tone = "lose", paid = 0, ticketText = nil,
     stale = false, undoSpot = {}, undoVal = {}, undoN = 0, putT = {}, toast = { text = "", bad = false, t = -100 },
     toastOn = false, wheelA = 0, lastJ = nil, tickAt = 0, geo = false, small = false,
@@ -145,7 +146,7 @@ return function(ctx, env)
     for i = 1, NSPOTS do st.bets[i] = 0 end
     st.total, st.undoN, st.stale = 0, 0, false
   end
-  -- (the result put away; bets the wallet can't cover any more go with it)
+  -- (the result put away; bets the chips held can't cover any more go with it)
   local function dismiss()
     st.resultAt = -100
     if st.stale then wipe() end
@@ -174,7 +175,7 @@ return function(ctx, env)
     local had = st.total > 0
     dismiss()
     if st.undoN > 0 then return unput(st.undoN) end
-    se(had and "SE_BAG_CURSOR" or "ui.deny")   -- (bets the wallet couldn't cover went with the result)
+    se(had and "SE_BAG_CURSOR" or "ui.deny")   -- (bets the chips held couldn't cover went with the result)
   end
   -- B on a spot: the last chip that went on it
   local function takeBack(id)

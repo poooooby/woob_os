@@ -133,12 +133,12 @@ return function(ctx, env)
     se(bad and "ui.deny" or "ui.confirm")
   end
 
-  -- ------- the stake: a step the wallet covers, and one a win on the pick pays more than (Fi.least: a ₽10 win at
-  -- ×1.05 would only hand the stake back)
+  -- ------- the stake: a step the R-Chips held cover, and one a win on the pick pays more than (Fi.least: a
+  -- 10-chip win at ×1.05 would only hand the stake back; a favourite that short is 20 chips at least)
   local function stakeNow()
-    local money, top = Cs.money(session()), 0
+    local chips, top = Cs.money(session()), 0
     for i = 1, #Fi.STAKES do
-      if Fi.STAKES[i] <= money then top = i end
+      if Fi.STAKES[i] <= chips then top = i end
     end
     local bout = st.mode == "card" and Fi.card()[st.bout]
     local low = 1

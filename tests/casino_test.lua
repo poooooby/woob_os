@@ -8,7 +8,8 @@
 -- table of key -> English) count as English.
 --
 -- H (the harness): T (tests.modkit), GAME, X (the mod's exports), Cs (env.casino), K (the kit), env, s (the
--- session: s.money), store (the casino's save: store.data), en (English's words),
+-- session: s.money its Pokédollars), store (the casino's save: store.data), en (English's words),
+--   H.chips(n) -> the R-Chips held (n: set them first; every table plays in them) ; H.ledger() -> Cs.ledger()
 --   H.open(id) -> host, sub      a new Casino window with that game open (nil: the lobby)
 --   H.draw(win, portrait, n)     n frames (1) of the host, a 60th of a second each; body 260 x 130 or 115 x 138
 --   H.drawIn(win, w, h, n)       the same in a body of that size (upright when taller than wide)
@@ -115,6 +116,14 @@ end)()
 local NONE = {}
 local H = { T = T, GAME = GAME, X = X, Cs = Cs, K = K, env = env, s = s, store = store, en = en, NONE = NONE, readFile = readFile }
 function H.now() return clock end
+function H.chips(n)
+  if n then
+    Cs.data().chips = n
+    Cs.keep()
+  end
+  return Cs.money(s)
+end
+function H.ledger() return Cs.ledger() end
 function H.input(press)
   local p = {}
   for _, k in ipairs(press or {}) do p[k] = true end
@@ -219,27 +228,65 @@ end
 -- ------- what the tables share
 if not ONLY then
   T.check(type(casinoWindow) == "function", "the Casino's window is there")
-  -- the wallet
-  s.money = 1000
-  T.check(Cs.money(s) == 1000 and not Cs.take(s, 1500) and s.money == 1000, "the wallet: not enough, nothing taken")
-  T.check(Cs.take(s, 400) and s.money == 600, "the wallet: a stake taken")
-  Cs.pay(s, 900)
-  T.eq(s.money, 1500, "the wallet: a win paid")
-  s.money = 999000
-  Cs.pay(s, 5000)
-  T.check(s.money <= 999999, "the wallet: never past its most (" .. s.money .. ")")
+  -- the R-Chips: the tables' wallet, in the save, never the Pokédollars
   s.money = 50000
+  H.chips(100)
+  T.check(Cs.money(s) == 100 and not Cs.take(s, 150) and H.chips() == 100, "R-Chips: not enough, nothing taken")
+  T.check(Cs.take(s, 40) and H.chips() == 60 and s.money == 50000, "R-Chips: a stake taken, the Pokédollars untouched")
+  Cs.pay(s, 90)
+  T.eq(H.chips(), 150, "R-Chips: a win paid")
+  T.check(store.data.casino.chips == 150 and Cs.money(nil) == 0, "R-Chips: kept in the save (mod.save \"casino\")")
+  -- the Cage's side: buying in, cashing out (5% kept, rounded down), the ledger
+  local L0 = #H.ledger()
+  T.check(Cs.buyIn(s, 25) and s.money == 50000 - 250 and H.chips() == 175, "buying in: 25 R-Chips for ₽250")
+  T.check(not Cs.buyIn(s, 10000) and s.money == 49750 and H.chips() == 175, "buying in past the wallet: refused, nothing moved")
+  local ok, yen = Cs.cashOut(s, 75)
+  T.check(ok and yen == 712 and s.money == 49750 + 712 and H.chips() == 100,
+    "cashing out: 75 chips pay ₽712 (₽750 less 5%, rounded down) (" .. tostring(yen) .. ")")
+  T.check(not Cs.cashOut(s, 101) and H.chips() == 100, "cashing out more than held: refused")
+  T.eq(Cs.cashFor(1), 9, "one chip cashed: ₽9")
+  local Ld = H.ledger()
+  T.check(#Ld == L0 + 2 and Ld[1].kind == "cash" and Ld[1].chips == -75 and Ld[1].yen == 712 and Ld[2].kind == "buy"
+    and Ld[2].chips == 25 and Ld[2].yen == -250 and type(Ld[1].t) == "number", "the ledger: the buy-in and the cash-out, newest first")
+  s.money = 999000
+  H.chips(20000)
+  Cs.cashOut(s, 10000)
+  T.check(s.money <= 999999, "cashing out: the wallet never past its most (" .. s.money .. ")")
+  s.money = 50000
+  H.chips(5000)
   -- the counts and the tickets
-  T.eq(Cs.ticketsFor(1000, 9000), 0, "tickets: nothing under ten times the stake")
-  T.eq(Cs.ticketsFor(1000, 10000), 1, "tickets: one per ₽1,000 staked at ten times")
-  T.eq(Cs.ticketsFor(5000, 180000), 10, "tickets: two per ₽1,000 at thirty times")
-  T.eq(Cs.ticketsFor(500, 18000), 0, "tickets: none for a stake under ₽1,000")
+  T.eq(Cs.ticketsFor(100, 900), 0, "tickets: nothing under ten times the stake")
+  T.eq(Cs.ticketsFor(100, 1000), 1, "tickets: one per 100 R-Chips staked at ten times")
+  T.eq(Cs.ticketsFor(500, 18000), 10, "tickets: two per 100 at thirty times")
+  T.eq(Cs.ticketsFor(50, 1800), 0, "tickets: none for a stake under 100")
   local before = Cs.tickets()
-  local got = Cs.record("roulette", 2000, 72000)
+  local got = Cs.record("roulette", 200, 7200)
   T.check(got == 4 and Cs.tickets() == before + 4, "a long shot's win gives Rocket Tickets (" .. tostring(got) .. ")")
   local st = Cs.stats("roulette")
-  T.check(st.plays == 1 and st.staked == 2000 and st.won == 72000 and st.best == 70000, "a round's counts kept")
+  T.check(st.plays == 1 and st.staked == 200 and st.won == 7200 and st.best == 7000, "a round's counts kept")
   T.check(store.data.casino and store.data.casino.stats.roulette == st, "in the save (mod.save \"casino\")")
+  Ld = H.ledger()
+  T.check(Ld[1].kind == "round" and Ld[1].game == "roulette" and Ld[1].chips == 7000 and Ld[1].tickets == 4,
+    "the ledger: the round's net, its tickets")
+  -- (never more than its most, the oldest dropped)
+  for i = 1, Cs.LEDGER + 5 do Cs.log("round", "race", i) end
+  T.check(#H.ledger() == Cs.LEDGER and H.ledger()[1].chips == Cs.LEDGER + 5, "the ledger: " .. Cs.LEDGER .. " at most, newest first")
+  store.data.casino.ledger = nil
+  T.check(#H.ledger() == 0, "the ledger: empty with nothing done")
+  -- a save kept before R-Chips: its counts, Hold'em's seat and a held stake moved over (nothing lost)
+  do
+    local was = store.data.casino
+    store.data.casino = { stats = { roulette = { plays = 3, staked = 1500, won = 4205, best = 2705 } },
+                          holdem = { table = 2, stack = 1234, bought = 1000, pot = 15, v = 2 }, open = { blackjack = 300 } }
+    local d = Cs.data()
+    T.check(d.v == 3 and d.chips == 0 and d.stats.roulette.staked == 150 and d.stats.roulette.won == 420
+      and d.stats.roulette.best == 270, "an old save: its counts in R-Chips")
+    T.check(d.holdem.stack == 124 and d.holdem.pot == 2 and d.holdem.bought == 100, "an old save: Hold'em's stack and pot rounded up to chips")
+    s.money = 1000
+    T.check(Cs.void(s, "blackjack") == 0 and s.money == 1300 and H.chips() == 0, "an old save: a stake held then given back as Pokédollars")
+    store.data.casino = was
+    s.money = 50000
+  end
   -- cards
   T.check(Cs.rankOf(1) == 2 and Cs.rankOf(13) == 14 and Cs.suitOf(13) == 1 and Cs.suitOf(14) == 2 and Cs.rankOf(52) == 14
     and Cs.suitOf(52) == 4 and Cs.card(14, 1) == 13 and Cs.card(2, 4) == 40, "cards: 1..52, ranks 2..14, four suits")
@@ -266,7 +313,7 @@ if not ONLY then
   -- the game saving with a round open (Cs.settleAll, on save.writing): Rocket Slots' reels here; each table's in
   -- its part
   do
-    s.money = 100000
+    H.chips(10000)
     local won
     for _ = 1, 400 do
       local ok, r = Sl.spin(s, 1, 20)
@@ -275,18 +322,29 @@ if not ONLY then
     end
     T.check(won ~= nil, "(a winning spin)")
     if won then
-      local m, tk = s.money, Sl.tickets()
-      local written = { money = m }
+      local m, tk, cash = H.chips(), Sl.tickets(), s.money
+      local written = { money = cash }
       local banked = Cs.settleAll(s, written)
-      T.check(banked == won.pays and s.money == m + won.pays and written.money == s.money and Sl.tickets() == tk + won.tickets,
-        "the game saving with the reels turning: Rocket Slots' win paid now, the save's wallet with it")
+      T.check(banked == won.pays and H.chips() == m + won.pays and s.money == cash and written.money == cash
+        and Sl.tickets() == tk + won.tickets, "the game saving with the reels turning: Grinder Reels' win paid now, in R-Chips")
       local pays, tickets = Sl.collect(s)
-      T.check(pays == won.pays and tickets == won.tickets and s.money == m + won.pays and Sl.tickets() == tk + won.tickets,
+      T.check(pays == won.pays and tickets == won.tickets and H.chips() == m + won.pays and Sl.tickets() == tk + won.tickets,
         "the reels stop: the same win told, nothing paid twice")
+      local Lr = H.ledger()[1]
+      T.check(Lr and Lr.kind == "round" and Lr.game == "slots" and Lr.chips == won.pays - won.cost, "the spin in the ledger, its net")
     end
     T.check(Cs.settleAll(s, { money = 1 }) == 0 and Cs.settleAll(nil) == 0, "nothing open: nothing settled")
     if store.data.slots then store.data.slots.free = nil end
+    -- (a slots save kept before R-Chips: its counts in chips, a free spin's bet step kept)
+    local was = store.data.slots
+    store.data.slots = { tickets = 7, v = 2, bits = 47, stats = { spins = 9, bet = 1230, won = 999, jackpots = 0 },
+                         free = { left = 3, level = 4, lines = 5, total = 0 } }
+    local sd = Sl.stats()
+    T.check(store.data.slots.v == 3 and sd.bet == 123 and sd.won == 99 and store.data.slots.bits == 4
+      and Sl.freeState().level == 4 and Sl.tickets() == 7, "an old slots save: its counts in R-Chips, the free spins' bet kept")
+    store.data.slots = was
     s.money = 50000
+    H.chips(5000)
   end
 
   -- ------- the lobby
@@ -308,25 +366,47 @@ if not ONLY then
   H.draw(W, false, 20)
   T.check(H.hasHit(9100), "the Prize Center: a way back on the screen")
   T.check(H.press(W, "b") and W.state.sub == nil, "B: from the Prize Center back to the lobby")
-  -- (the pad through the tiles: never off the end; down from the last row, the Prize Center's button)
+  -- (the directory: the pad round it, from the last back to the first; the Cage, the Vault and the Ledger)
   H.draw(W, false, 2)
-  local n = 0
-  for _ = 1, 12 do H.go(W, "right") n = math.max(n, W.state.cursor) end
   local games = 0
   for _, id in ipairs(Cs.GAMES) do if env.casinoGames[id] and (id == "slots" or Cs[id]) then games = games + 1 end end
-  T.eq(n, games, "the pad stops at the last game")
-  T.check(W.state.prizeShown and H.hasHit(9101), "the lobby: the Prize Center's button")
-  for _ = 1, 4 do H.go(W, "down") end
-  T.eq(W.state.cursor, games + 1, "down from the last row: the Prize Center's button")
-  H.go(W, "right")
-  T.eq(W.state.cursor, games + 1, "(nothing past it)")
-  H.go(W, "up")
-  T.check(W.state.cursor == games, "up from it: back to the doors")
+  W.state.cursor = 1
+  for _ = 1, games - 1 do H.go(W, "down") end
+  T.eq(W.state.cursor, games, "down the directory to the last game")
   H.go(W, "down")
-  T.check(H.press(W, "a") and W.state.id == "prizes", "A on it: the Prize Center")
-  H.press(W, "b")
+  T.eq(W.state.cursor, 1, "down from the last: round to the first")
+  H.go(W, "up")
+  T.eq(W.state.cursor, games, "up from the first: round to the last")
+  W.state.cursor = 1
+  H.draw(W, false, 2)
+  T.check(H.hasHit(9101) and H.hasHit(9102) and H.hasHit(9103) and H.hasHit(9104),
+    "the lobby: the Vault, PLAY, the Cage and the Ledger")
+  W.tap(9002)
+  T.check(W.state.cursor == 2 and W.state.sub == nil, "a tap on another game's row: chosen, not opened")
+  local second = W.state.cursor
+  W.tap(9002)
+  T.check(W.state.sub ~= nil, "a second tap: it opens")
+  local opened = W.state.id
+  W.tap(9100)
+  T.eq(W.state.cursor, second, "(back: the same game chosen)")
+  W.tap(9102)
+  T.check(W.state.sub ~= nil and W.state.id == opened, "PLAY opens the chosen game")
+  W.tap(9100)
+  W.state.cursor = 1
+  if env.casinoGames.cage then
+    T.check(H.press(W, "select") and W.state.id == "cage", "SELECT: the Cage")
+    H.press(W, "b")
+    T.check(H.press(W, "r") and W.state.id == "cage" and W.state.sub.state.tab == 4, "R: the Cage at its Ledger")
+    H.press(W, "b")
+    W.tap(9104)
+    T.check(W.state.id == "cage" and W.state.sub.state.tab == 4, "LEDGER: the Cage at its Ledger")
+    W.tap(9100)
+    W.tap(9103)
+    T.check(W.state.id == "cage" and W.state.sub.state.tab == 1, "the Cage's button: the Cage at its Cash")
+    W.tap(9100)
+  end
   W.tap(9101)
-  T.check(W.state.id == "prizes", "a tap on it: the Prize Center")
+  T.check(W.state.id == "prizes", "a tap on the Vault's button: the Prize Vault")
   W.tap(9100)
   -- (from Rocket Slots: its own button; back to it after)
   W.tap(9001)
@@ -336,10 +416,9 @@ if not ONLY then
   W.tap(9100)
   W.state.cursor = 1
   H.draw(W, true, 20)
-  T.check(W.state.cols == math.min(2, games), "upright: two across")
+  T.check(H.hasHit(9001) and H.hasHit(9000 + games), "upright: every game's row")
   for i = 1, games do
     W.state.cursor = i
-    local id = Cs.GAMES[i]
     W.tap(9000 + i)
     T.check(W.state.sub ~= nil, "opens: " .. tostring(W.state.id))
     H.draw(W, false, 20)
@@ -362,11 +441,12 @@ if not ONLY then
 end
 
 -- ------- each table
-for _, part in ipairs({ "roulette", "blackjack", "holdem", "race", "fight", "prizes" }) do
+for _, part in ipairs({ "roulette", "blackjack", "holdem", "race", "fight", "prizes", "cage" }) do
   if not ONLY or ONLY == part then
     local chunk = loadfile("mods/woob_os/tests/casino/" .. part .. ".lua")
     if chunk then
       s.money = 50000
+      H.chips(5000)
       H.rng(nil)
       local ok, err = pcall(function() chunk()(H) end)
       T.check(ok, part .. ": its checks ran (" .. tostring(err) .. ")")

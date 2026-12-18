@@ -30,6 +30,10 @@ FIGHTERS = [
 FIGHT_ANIMS = ["Idle", "Walk", "Attack", "Hurt", "Sleep", "Charge", "Hop"]
 RACERS = [("78", "0078", None), ("78s", "0078/0000/0001", "0078"), ("77", "0077", None), ("77s", "0077/0000/0001", "0077")]
 RACE_ANIMS = ["Idle", "Walk", "Hop"]
+# the staff: the Cage's cashier (Persian ran the bank in the Mystery Dungeon games), its portraits (40 x 40
+# faces, one under another in assets/pmd/<key>.png; each face an "animation" of one frame)
+STAFF = [("53p", "0053")]
+FACES = ["Normal", "Happy", "Joyous", "Surprised", "Worried", "Sigh", "Angry", "Inspired"]
 RIGHT = 2  # the sheets' rows: down, down-right, right, up-right, up, up-left, left, down-left
 
 
@@ -59,12 +63,12 @@ def resolve(data, name):
     return name if name in data and "copyOf" not in data[name] else None
 
 
-def row_of(sheet, info):
+def row_of(sheet, info, want=RIGHT):
     rows = sheet.height // info["h"]
-    return RIGHT if rows > RIGHT else 0
+    return want if rows > want else 0
 
 
-def cut(folder, base, data, name):
+def cut(folder, base, data, name, want=RIGHT):
     """One animation's row, trimmed -> (image, record) or None."""
     real = resolve(data, name)
     if not real:
@@ -77,7 +81,7 @@ def cut(folder, base, data, name):
     info = data[real]
     sheet = Image.open(path).convert("RGBA")
     fw, fh, n = info["w"], info["h"], len(info["d"])
-    row = row_of(sheet, info)
+    row = row_of(sheet, info, want)
     strip = sheet.crop((0, row * fh, fw * n, (row + 1) * fh))
     # the box every frame's drawing fits in
     box = None
@@ -97,7 +101,7 @@ def cut(folder, base, data, name):
     return out, rec
 
 
-def ground(folder, base, data):
+def ground(folder, base, data, want=RIGHT):
     """Where the shadow sits under the frame's middle (Idle, facing right): dx, dy."""
     real = resolve(data, "Idle")
     for f in (folder, base):
@@ -107,7 +111,7 @@ def ground(folder, base, data):
         if os.path.exists(path):
             info = data[real]
             sheet = Image.open(path).convert("RGBA")
-            row = row_of(sheet, info)
+            row = row_of(sheet, info, want)
             b = sheet.crop((0, row * info["h"], info["w"], (row + 1) * info["h"])).getbbox()
             if b:
                 return (b[0] + b[2]) // 2 - info["w"] // 2, (b[1] + b[3]) // 2 - info["h"] // 2
@@ -153,16 +157,17 @@ def main():
             os.remove(os.path.join(out_dir, old))
     tracker = json.load(open(os.path.join(SRC, "tracker.json"), encoding="utf-8"))
     names = names_of()
-    jobs = [(str(d), f"{d:04d}", None, FIGHT_ANIMS) for d in FIGHTERS] + [(k, p, b, RACE_ANIMS) for k, p, b in RACERS]
+    jobs = [(str(d), f"{d:04d}", None, FIGHT_ANIMS, RIGHT) for d in FIGHTERS] + \
+        [(k, p, b, RACE_ANIMS, RIGHT) for k, p, b in RACERS]
     records, credits, total = [], [], 0
-    for key, path, base, anims in jobs:
+    for key, path, base, anims, want in jobs:
         folder = os.path.join(SRC, "sprite", *path.split("/"))
         base_folder = os.path.join(SRC, "sprite", base) if base else None
         xml_folder = folder if os.path.exists(os.path.join(folder, "AnimData.xml")) else base_folder
         data, shadow = anim_data(xml_folder)
         strips, recs = [], {}
         for name in anims:
-            got = cut(folder, base_folder, data, name)
+            got = cut(folder, base_folder, data, name, want)
             if got:
                 strips.append((name, got[0]))
                 recs[name] = got[1]
@@ -187,12 +192,35 @@ def main():
                 small = sheet
         small.save(os.path.join(ROOT, file), optimize=True)
         total += os.path.getsize(os.path.join(ROOT, file))
-        gx, gy = ground(folder, base_folder, data)
+        gx, gy = ground(folder, base_folder, data, want)
         node, who = credit_of(tracker, path, names)
         dex = int(path.split("/")[0])
         label = tracker[path.split("/")[0]]["name"] + (" (shiny)" if key.endswith("s") else "")
         records.append((key, {"file": file, "dex": dex, "w": w, "h": h, "gx": gx, "gy": gy, "shadow": shadow, "anims": recs}))
         credits.append((dex, label, who))
+
+    # the staff's portraits: each face a row of one 40 x 40 frame
+    for key, path in STAFF:
+        folder = os.path.join(SRC, "portrait", *path.split("/"))
+        faces = [(f, Image.open(os.path.join(folder, f + ".png")).convert("RGBA")) for f in FACES
+                 if os.path.exists(os.path.join(folder, f + ".png"))]
+        if not faces:
+            continue
+        sheet = Image.new("RGBA", (40, 40 * len(faces)), (0, 0, 0, 0))
+        recs = {}
+        for i, (f, im) in enumerate(faces):
+            sheet.paste(im.crop((0, 0, 40, 40)), (0, i * 40))
+            recs[f] = {"w": 40, "h": 40, "n": 1, "d": [60], "ox": -20, "oy": -40, "y": i * 40}
+        pkey = key
+        file = f"assets/pmd/{pkey}.png"
+        sheet.save(os.path.join(ROOT, file), optimize=True)
+        total += os.path.getsize(os.path.join(ROOT, file))
+        node = tracker[path.split("/")[0]]
+        c = node["portrait_credit"]
+        who = [names.get(w, w) for w in [c.get("primary")] + list(c.get("secondary") or []) if w]
+        records.append((pkey, {"file": file, "dex": int(path), "w": 40, "h": 40 * len(faces), "gx": 0, "gy": 0, "shadow": 0,
+                               "anims": recs}))
+        credits.append((int(path), node["name"] + " (the Cage's cashier, portraits)", who))
 
     with open(os.path.join(ROOT, "src", "pmd_data.lua"), "w", encoding="utf-8", newline="\n") as f:
         f.write("-- Made by tools/build_pmd.py from PMD SpriteCollab: don't edit. Each sprite's sheet and its animations\n")
@@ -209,7 +237,7 @@ def main():
 
     with open(os.path.join(ROOT, "docs", "sprite-credits.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("# The Casino's sprites\n\n")
-        f.write("The Pokémon in Live Fights and Rapidash Racing are from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) "
+        f.write("The Pokémon in Live Fights and Rapidash Racing, and the Cage's cashier, are from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) "
                 "([sprites.pmdcollab.org](https://sprites.pmdcollab.org/)), used under "
                 "[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). One row of a few animations was cut "
                 "from each sheet and trimmed; nothing was redrawn. CHUNSOFT marks a sprite from the Pokémon Mystery "

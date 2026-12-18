@@ -19,6 +19,8 @@
 --   Gx.candidates(s, page, filter) -> { addr ... }      (page 0 or nil: the party; 1..: that box alone)
 --   Gx.wonder(s, addr) -> true, recv, stranger | false, reason
 --   Gx.deposit(s, addr, species, levels, now) / Gx.withdraw(s) / Gx.settle(s, now) / Gx.collect(s)
+--   Gx.takeOut(s, addr) -> mon | nil   the Pokémon lifted out of the party or its box (the GTS deposit's way; the
+--       Casino's Cage holds a pawn so) ; Gx.place(s, mon) -> "party" | "pc" | nil (no room)
 --   Gx.posted() -> the deposit { mon, species, levels, at, matchAt, received, stranger } | nil
 --   Gx.offers(s, now) -> the strangers' listings ; Gx.matching(s, L) -> { addr } ; Gx.accept(s, L, addr)
 --   Gx.evolveTarget(s, mon) -> species | nil (a trade evolution) ; Gx.name(sp) ; Gx.types(sp) -> t1, t2 ; Gx.seenSpecies(s)
@@ -319,6 +321,20 @@ return function(engine, deps)
 
   -- ------- the GTS: your deposit
 
+  -- a Pokémon lifted out of the party or its box, kept by the caller (the deposit; the Cage's pawns)
+  function Gx.takeOut(s, addr)
+    local okT, mon
+    if Port then
+      local held = Bx.take(s, { addr })
+      okT, mon = held ~= nil, held and held.mons[1]
+    else
+      local St = Storage()
+      okT, mon = pcall(St.pickUpMon, s, addr.loc, addr.slot, addr.boxId)
+    end
+    if not (okT and type(mon) == "table") then return nil end
+    return mon
+  end
+
   local function tierRank(sp) return RANK[deps.tierOf and deps.tierOf(sp) or "uncommon"] or 2 end
   function Gx.deposit(s, addr, species, levels, now)
     now = now or Gx.now()
@@ -326,15 +342,8 @@ return function(engine, deps)
     if d.deposit then return false, "busy" end
     local ok, why = Gx.canSend(s, addr)
     if not ok then return false, why end
-    local St = Storage()
-    local okT, mon
-    if Port then
-      local held = Bx.take(s, { addr })
-      okT, mon = held ~= nil, held and held.mons[1]
-    else
-      okT, mon = pcall(St.pickUpMon, s, addr.loc, addr.slot, addr.boxId)
-    end
-    if not (okT and type(mon) == "table") then return false, "gone" end
+    local mon = Gx.takeOut(s, addr)
+    if not mon then return false, "gone" end
     -- (how fair the ask is: a rarer species, a higher level, take longer; an absurd one never comes)
     local range = LEVELS[levels] or LEVELS[1]
     local fair = tierRank(species) - tierRank(spOf(mon))
@@ -359,6 +368,7 @@ return function(engine, deps)
     local ok, sent = pcall(St.sendMonToPC, s, mon)
     return ok and sent and "pc" or nil
   end
+  Gx.place = place
   function Gx.withdraw(s)
     local d = data()
     local dep = d.deposit

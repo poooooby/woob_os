@@ -1,12 +1,13 @@
 -- The Casino's Blackjack: run by tests/casino_test.lua (luajit mods/woob_os/tests/casino_test.lua firered blackjack).
 -- The model's rules (totals, a blackjack's 3 to 2, the dealer's rule and peek, double, split, split Aces, bust,
--- push, what's refused), money conserved in every branch and over thousands of rounds played at random, settle
+-- push, what's refused), the R-Chips conserved in every branch (the player's Pokédollars never touched) and over thousands of rounds played at random, settle
 -- on a close, the return over 200,000 hands of the basic strategy (its own generator), and the window by
 -- buttons and by taps through whole rounds, wide and upright, its garbage, sounds and words.
 -- The shoe is stacked through the model's seam (Bj.stacked: the next deal's cards in the order they're drawn).
 
 return function(H)
   local T, Cs, s, K = H.T, H.Cs, H.s, H.K
+  local chips = H.chips
   local Bj = Cs.blackjack
   T.check(type(Bj) == "table", "blackjack: the model is there (Cs.blackjack)")
   if type(Bj) ~= "table" then return end
@@ -15,7 +16,7 @@ return function(H)
   local function c(rank, suit) return Cs.card(rank, suit or 1) end
   local function deal(cards, stake)
     Bj.stacked = cards
-    return Bj.deal(s, stake or 1000)
+    return Bj.deal(s, stake or 100)
   end
   local function counts()
     local st = Cs.stats("blackjack")
@@ -43,15 +44,17 @@ return function(H)
   T.check(Bj.total({ c(KING), c(QUEEN), c(5) }, 2) == 20, "totals: the first n cards")
   T.check(Bj.value(c(A)) == 11 and Bj.value(c(KING)) == 10 and Bj.value(c(JACK, 3)) == 10 and Bj.value(c(10, 4)) == 10
     and Bj.value(c(2)) == 2 and Bj.value(c(9, 2)) == 9, "a card's value: faces 10, an Ace 11")
-  T.check(#Bj.STAKES >= 5 and Bj.STAKES[1] == 10 and Bj.STAKES[#Bj.STAKES] == 50000 and Bj.DECKS == 6,
-    "the stakes: ₽10 to ₽50,000, a six-pack shoe")
+  T.check(#Bj.STAKES >= 5 and Bj.STAKES[1] == 1 and Bj.STAKES[#Bj.STAKES] == 5000 and Bj.MIN == 1 and Bj.MAX == 5000
+    and Bj.DECKS == 6, "the stakes: 1 to 5,000 R-Chips, a six-pack shoe")
   for _, chip in ipairs(Cs.CHIPS) do
     local found = false
     for _, v in ipairs(Bj.STAKES) do found = found or v == chip end
     T.check(found, "the stakes have the chip " .. chip)
   end
 
-  -- one scripted round: its money, its counts
+  -- the player's Pokédollars: the table never touches them
+  local cash = s.money
+  -- one scripted round: its chips, its counts
   local function round(name, cards, stake, acts, want)
     local m0 = Cs.money(s)
     local p0, st0, w0 = counts()
@@ -67,11 +70,12 @@ return function(H)
     local paid, tickets = Bj.collect(s)
     T.eq(S.phase, "done", name .. ": collected")
     T.check(paid == S.paid and tickets == 0, name .. ": collect returns what it paid")
-    T.eq(Cs.money(s), m0 - S.staked + S.paid, name .. ": the money (stake out, win in)")
+    T.eq(Cs.money(s), m0 - S.staked + S.paid, name .. ": the chips (stake out, win in)")
     local p1, st1, w1 = counts()
     T.check(p1 == p0 + 1 and st1 == st0 + S.staked and w1 == w0 + S.paid, name .. ": counted once")
     local again = Bj.collect(s)
     T.check(again == 0 and Cs.money(s) == m0 - S.staked + S.paid, name .. ": never paid twice")
+    T.eq(s.money, cash, name .. ": the Pokédollars untouched")
     if want then
       T.eq(S.staked, want.staked, name .. ": staked")
       T.eq(S.paid, want.paid, name .. ": paid")
@@ -80,39 +84,40 @@ return function(H)
     end
   end
 
-  s.money = 100000
-  -- ------- a blackjack pays 3 to 2
-  round("a blackjack", { c(A), c(9, 2), c(KING, 3), c(7, 4) }, 1000, nil, { "blackjack", staked = 1000, paid = 2500, dealer = 2 })
+  chips(10000)
+  -- ------- a blackjack pays 3 to 2 (down to a whole chip)
+  round("a blackjack", { c(A), c(9, 2), c(KING, 3), c(7, 4) }, 100, nil, { "blackjack", staked = 100, paid = 250, dealer = 2 })
   T.check(S.hands[1].natural and not S.dealerNatural, "a blackjack: an Ace and a ten-card as the first two")
-  round("a blackjack at ₽101", { c(10), c(9, 2), c(A, 3), c(7, 4) }, 101, nil, { "blackjack", staked = 101, paid = 252 })
-  round("a blackjack at ₽333", { c(A), c(5, 2), c(QUEEN, 3), c(A, 4) }, 333, nil, { "blackjack", staked = 333, paid = 832 })
+  round("a blackjack at 1 chip", { c(10), c(9, 2), c(A, 3), c(7, 4) }, 1, nil, { "blackjack", staked = 1, paid = 2 })
+  round("a blackjack at 3 chips", { c(A), c(5, 2), c(QUEEN, 3), c(A, 4) }, 3, nil, { "blackjack", staked = 3, paid = 7 })
+  round("a blackjack at 33 chips", { c(A), c(5, 2), c(QUEEN, 3), c(A, 4) }, 33, nil, { "blackjack", staked = 33, paid = 82 })
   -- ------- the dealer's rule
-  round("the dealer stands on a soft 17", { c(10), c(6, 2), c(8, 3), c(A, 4), c(4) }, 1000, { "stand" },
-    { "win", staked = 1000, paid = 2000, dealer = 2 })
-  round("the dealer draws to 16", { c(10), c(10, 2), c(8, 3), c(6, 4), c(5) }, 1000, { "stand" },
-    { "lose", staked = 1000, paid = 0, dealer = 3 })
-  round("the dealer draws past a soft 16", { c(10), c(A, 2), c(9, 3), c(5, 4), c(KING), c(2, 2) }, 1000, { "stand" },
-    { "win", staked = 1000, paid = 2000, dealer = 4 })
+  round("the dealer stands on a soft 17", { c(10), c(6, 2), c(8, 3), c(A, 4), c(4) }, 100, { "stand" },
+    { "win", staked = 100, paid = 200, dealer = 2 })
+  round("the dealer draws to 16", { c(10), c(10, 2), c(8, 3), c(6, 4), c(5) }, 100, { "stand" },
+    { "lose", staked = 100, paid = 0, dealer = 3 })
+  round("the dealer draws past a soft 16", { c(10), c(A, 2), c(9, 3), c(5, 4), c(KING), c(2, 2) }, 100, { "stand" },
+    { "win", staked = 100, paid = 200, dealer = 4 })
   T.check(Bj.total(S.dealer.cards) == 18, "the dealer's soft 16 took a King (16) and a 2 (18)")
-  round("the dealer busts", { c(10), c(10, 2), c(2, 3), c(6, 4), c(KING) }, 1000, { "stand" },
-    { "win", staked = 1000, paid = 2000, dealer = 3 })
+  round("the dealer busts", { c(10), c(10, 2), c(2, 3), c(6, 4), c(KING) }, 100, { "stand" },
+    { "win", staked = 100, paid = 200, dealer = 3 })
   T.check(S.dealerBust, "the dealer's bust is told")
-  round("the dealer draws small cards", { c(10), c(2, 2), c(9, 3), c(2, 4), c(3), c(4), c(5), c(A) }, 1000, { "stand" },
-    { "win", staked = 1000, paid = 2000, dealer = 6 })
+  round("the dealer draws small cards", { c(10), c(2, 2), c(9, 3), c(2, 4), c(3), c(4), c(5), c(A) }, 100, { "stand" },
+    { "win", staked = 100, paid = 200, dealer = 6 })
   T.check(Bj.total(S.dealer.cards) == 17, "2, 2, 3, 4, 5 and an Ace: the dealer stops at 17")
-  round("a push", { c(10), c(KING, 2), c(QUEEN, 3), c(10, 4) }, 1000, { "stand" }, { "push", staked = 1000, paid = 1000, dealer = 2 })
+  round("a push", { c(10), c(KING, 2), c(QUEEN, 3), c(10, 4) }, 100, { "stand" }, { "push", staked = 100, paid = 100, dealer = 2 })
   -- ------- bust
-  round("a bust", { c(10), c(10, 2), c(6, 3), c(6, 4), c(KING), c(5) }, 1000, { "hit" },
-    { "bust", staked = 1000, paid = 0, dealer = 2 })
-  round("21 stands by itself", { c(5), c(10, 2), c(6, 3), c(7, 4), c(KING) }, 1000, { "hit" },
-    { "win", staked = 1000, paid = 2000, dealer = 2 })
+  round("a bust", { c(10), c(10, 2), c(6, 3), c(6, 4), c(KING), c(5) }, 100, { "hit" },
+    { "bust", staked = 100, paid = 0, dealer = 2 })
+  round("21 stands by itself", { c(5), c(10, 2), c(6, 3), c(7, 4), c(KING) }, 100, { "hit" },
+    { "win", staked = 100, paid = 200, dealer = 2 })
   -- ------- the peek
-  round("the dealer's blackjack under an Ace", { c(10), c(A, 2), c(9, 3), c(KING, 4) }, 1000, nil,
-    { "lose", staked = 1000, paid = 0, dealer = 2 })
+  round("the dealer's blackjack under an Ace", { c(10), c(A, 2), c(9, 3), c(KING, 4) }, 100, nil,
+    { "lose", staked = 100, paid = 0, dealer = 2 })
   T.check(S.peeked and S.dealerNatural, "the peek: the hand ended at once")
-  round("the dealer's blackjack under a ten-card", { c(5), c(QUEEN, 2), c(6, 3), c(A, 4) }, 1000, nil,
-    { "lose", staked = 1000, paid = 0, dealer = 2 })
-  round("both have blackjack", { c(A), c(A, 2), c(KING, 3), c(JACK, 4) }, 1000, nil, { "push", staked = 1000, paid = 1000 })
+  round("the dealer's blackjack under a ten-card", { c(5), c(QUEEN, 2), c(6, 3), c(A, 4) }, 100, nil,
+    { "lose", staked = 100, paid = 0, dealer = 2 })
+  round("both have blackjack", { c(A), c(A, 2), c(KING, 3), c(JACK, 4) }, 100, nil, { "push", staked = 100, paid = 100 })
   T.check(deal({ c(5), c(A, 2), c(6, 3), c(5, 4) }) and S.phase == "player" and S.peeked and not S.dealerNatural and S.hidden,
     "the peek: no blackjack under the Ace, the hand is played")
   Bj.settle(s)
@@ -120,28 +125,31 @@ return function(H)
     "no peek under a 6")
   Bj.settle(s)
   -- ------- double
-  round("a double won", { c(5), c(10, 2), c(6, 3), c(7, 4), c(9) }, 1000, { "double" }, { "win", staked = 2000, paid = 4000 })
-  T.check(S.hands[1].doubled and #S.hands[1].cards == 3 and S.hands[1].stake == 2000, "a double: the stake again, one card")
-  round("a double lost", { c(5), c(10, 2), c(6, 3), c(9, 4), c(2) }, 1000, { "double" }, { "lose", staked = 2000, paid = 0 })
-  round("a double pushed", { c(5), c(10, 2), c(6, 3), c(8, 4), c(7) }, 1000, { "double" }, { "push", staked = 2000, paid = 2000 })
-  round("a double bust", { c(10), c(10, 2), c(6, 3), c(8, 4), c(7) }, 1000, { "double" },
-    { "bust", staked = 2000, paid = 0, dealer = 2 })
-  round("a double at an odd stake", { c(5), c(10, 2), c(6, 3), c(7, 4), c(9) }, 155, { "double" }, { "win", staked = 310, paid = 620 })
+  round("a double won", { c(5), c(10, 2), c(6, 3), c(7, 4), c(9) }, 100, { "double" }, { "win", staked = 200, paid = 400 })
+  T.check(S.hands[1].doubled and #S.hands[1].cards == 3 and S.hands[1].stake == 200, "a double: the stake again, one card")
+  round("a double lost", { c(5), c(10, 2), c(6, 3), c(9, 4), c(2) }, 100, { "double" }, { "lose", staked = 200, paid = 0 })
+  round("a double pushed", { c(5), c(10, 2), c(6, 3), c(8, 4), c(7) }, 100, { "double" }, { "push", staked = 200, paid = 200 })
+  round("a double bust", { c(10), c(10, 2), c(6, 3), c(8, 4), c(7) }, 100, { "double" },
+    { "bust", staked = 200, paid = 0, dealer = 2 })
+  round("a double at an odd stake", { c(5), c(10, 2), c(6, 3), c(7, 4), c(9) }, 15, { "double" }, { "win", staked = 30, paid = 60 })
+  round("a double at 1 chip", { c(5), c(10, 2), c(6, 3), c(7, 4), c(9) }, 1, { "double" }, { "win", staked = 2, paid = 4 })
+  round("a split at 1 chip", { c(9), c(7, 2), c(9, 3), c(10, 4), c(2), c(KING) }, 1, { "split", "stand", "stand" },
+    { "lose", "win", staked = 2, paid = 2 })
   -- ------- split
-  round("a split", { c(8), c(10, 2), c(8, 3), c(7, 4), c(3), c(KING), c(9), c(2, 2), c(QUEEN, 2) }, 1000,
-    { "split", "double", "hit", "hit" }, { "win", "bust", staked = 3000, paid = 4000, dealer = 2 })
+  round("a split", { c(8), c(10, 2), c(8, 3), c(7, 4), c(3), c(KING), c(9), c(2, 2), c(QUEEN, 2) }, 100,
+    { "split", "double", "hit", "hit" }, { "win", "bust", staked = 300, paid = 400, dealer = 2 })
   T.check(S.n == 2 and S.hands[1].split and S.hands[2].split and S.hands[1].doubled and #S.hands[1].cards == 3
     and #S.hands[2].cards == 4, "a split: two hands, a double on the first, the second hit twice")
-  round("a split hand's 21 is no blackjack", { c(10), c(9, 2), c(10, 3), c(8, 4), c(A), c(A, 2) }, 1000, { "split" },
-    { "win", "win", staked = 2000, paid = 4000 })
+  round("a split hand's 21 is no blackjack", { c(10), c(9, 2), c(10, 3), c(8, 4), c(A), c(A, 2) }, 100, { "split" },
+    { "win", "win", staked = 200, paid = 400 })
   T.check(not S.hands[1].natural and not S.hands[2].natural, "a split hand's 21: a win at 1 to 1")
-  round("split Aces", { c(A), c(9, 2), c(A, 3), c(8, 4), c(KING), c(5) }, 1000, { "split" },
-    { "win", "lose", staked = 2000, paid = 2000, dealer = 2 })
+  round("split Aces", { c(A), c(9, 2), c(A, 3), c(8, 4), c(KING), c(5) }, 100, { "split" },
+    { "win", "lose", staked = 200, paid = 200, dealer = 2 })
   T.check(#S.hands[1].cards == 2 and #S.hands[2].cards == 2, "split Aces: one card each, and they stand")
-  round("split Aces, each another Ace", { c(A), c(6, 2), c(A, 3), c(10, 4), c(A, 2), c(A, 4), c(QUEEN) }, 1000, { "split" },
-    { "win", "win", staked = 2000, paid = 4000, dealer = 3 })
-  round("a split, both stand", { c(9), c(7, 2), c(9, 3), c(10, 4), c(2), c(KING) }, 1000, { "split", "stand", "stand" },
-    { "lose", "win", staked = 2000, paid = 2000 })
+  round("split Aces, each another Ace", { c(A), c(6, 2), c(A, 3), c(10, 4), c(A, 2), c(A, 4), c(QUEEN) }, 100, { "split" },
+    { "win", "win", staked = 200, paid = 400, dealer = 3 })
+  round("a split, both stand", { c(9), c(7, 2), c(9, 3), c(10, 4), c(2), c(KING) }, 100, { "split", "stand", "stand" },
+    { "lose", "win", staked = 200, paid = 200 })
   -- ------- what's refused
   local function refused(name, fn, why, ...)
     local m0 = Cs.money(s)
@@ -152,12 +160,12 @@ return function(H)
   refused("no hand in play: stand refused", Bj.stand, "phase", s)
   refused("no hand in play: double refused", Bj.double, "phase", s)
   refused("no hand in play: split refused", Bj.split, "phase", s)
-  refused("a stake under ₽10 refused", Bj.deal, "stake", s, 5)
-  refused("a stake over ₽50,000 refused", Bj.deal, "stake", s, 60000)
+  refused("a stake under 1 chip refused", Bj.deal, "stake", s, 0)
+  refused("a stake over 5,000 chips refused", Bj.deal, "stake", s, 6000)
   T.check(Bj.can("deal", s) and not Bj.can("hit", s) and not Bj.can("double", s), "between rounds: only a deal")
   T.check(deal({ c(10), c(6, 2), c(QUEEN, 3), c(7, 4), c(2), c(3) }), "a hand of a King-high pair's worth: 10 and Queen")
   refused("10 and Queen are no pair: split refused", Bj.split, "cards", s)
-  refused("a deal in the middle of a hand refused", Bj.deal, "busy", s, 1000)
+  refused("a deal in the middle of a hand refused", Bj.deal, "busy", s, 100)
   T.check(Bj.can("hit", s) and Bj.can("stand", s) and Bj.can("double", s) and not Bj.can("split", s) and not Bj.can("deal", s),
     "a hand's first two cards: hit, stand, double")
   Bj.settle(s)
@@ -168,42 +176,44 @@ return function(H)
   refused("a second split refused", Bj.split, "cards", s)
   T.check(Bj.can("double", s), "a double after a split is allowed")
   Bj.settle(s)
-  -- (the wallet can't cover it: nothing taken, the hand as it was)
-  s.money = 1500
-  T.check(deal({ c(8), c(6, 2), c(8, 3), c(7, 4), c(2), c(3), c(4), c(5) }, 1000) and s.money == 500, "a ₽1,000 hand from ₽1,500")
-  refused("a split the wallet can't cover", Bj.split, "money", s)
-  refused("a double the wallet can't cover", Bj.double, "money", s)
+  -- (the chips held can't cover it: nothing taken, the hand as it was)
+  chips(150)
+  T.check(deal({ c(8), c(6, 2), c(8, 3), c(7, 4), c(2), c(3), c(4), c(5) }, 100) and chips() == 50, "a 100-chip hand from 150")
+  refused("a split the chips can't cover", Bj.split, "money", s)
+  refused("a double the chips can't cover", Bj.double, "money", s)
   local ok, why = Bj.can("double", s)
-  T.check(ok == false and why == "money" and S.n == 1 and #S.hands[1].cards == 2 and S.staked == 1000, "refused: the hand as it was")
+  T.check(ok == false and why == "money" and S.n == 1 and #S.hands[1].cards == 2 and S.staked == 100, "refused: the hand as it was")
   Bj.settle(s)
-  s.money = 6
-  refused("a deal the wallet can't cover", Bj.deal, "money", s, 100)
-  T.check(not Bj.can("deal", s) and Bj.fit(s, 5000) == nil, "under ₽10: no stake fits")
-  s.money = 700
-  T.check(Bj.fit(s, 5000) == 500 and Bj.fit(s, 200) == 200 and Bj.fit(s, 150) == 100, "the stake fitted to the wallet")
+  chips(0)
+  refused("a deal with no chips refused", Bj.deal, "money", s, 10)
+  T.check(not Bj.can("deal", s) and Bj.fit(s, 500) == nil, "no chips: no stake fits")
+  chips(1)
+  T.check(Bj.can("deal", s) and Bj.fit(s, 500) == 1, "one chip: the smallest stake fits")
+  chips(70)
+  T.check(Bj.fit(s, 500) == 50 and Bj.fit(s, 20) == 20 and Bj.fit(s, 15) == 10, "the stake fitted to the chips held")
   -- (a round decided and not yet collected: the next deal pays it first)
-  s.money = 10000
-  T.check(deal({ c(10), c(10, 2), c(9, 3), c(7, 4) }) and Bj.stand(s) and S.phase == "dealer" and s.money == 9000, "a win held")
-  T.check(deal({ c(10), c(10, 2), c(9, 3), c(7, 4) }) and s.money == 10000, "the next deal collects it, then takes its stake")
+  chips(1000)
+  T.check(deal({ c(10), c(10, 2), c(9, 3), c(7, 4) }) and Bj.stand(s) and S.phase == "dealer" and chips() == 900, "a win held")
+  T.check(deal({ c(10), c(10, 2), c(9, 3), c(7, 4) }) and chips() == 1000, "the next deal collects it, then takes its stake")
   Bj.settle(s)
-  T.eq(s.money, 12000, "and that one settled")
+  T.eq(chips(), 1200, "and that one settled")
 
   -- ------- settle: a round closed mid-hand
-  s.money = 10000
+  chips(1000)
   local p0 = counts()
   T.check(deal({ c(10), c(5, 2), c(6, 3), c(6, 4), c(2), c(KING) }) and Bj.hit(s) and S.phase == "player", "a hand of 18 still open")
   local paid = Bj.settle(s)
-  T.check(S.phase == "done" and S.hands[1].result == "lose" and paid == 0 and s.money == 9000 and #S.dealer.cards == 3,
+  T.check(S.phase == "done" and S.hands[1].result == "lose" and paid == 0 and chips() == 900 and #S.dealer.cards == 3,
     "settle: the hand stands, the dealer plays (21), the loss is not dodged")
   T.check(deal({ c(10), c(10, 2), c(QUEEN, 3), c(7, 4) }) and S.phase == "player", "a hand of 20 open")
   paid = Bj.settle(s)
-  T.check(paid == 2000 and s.money == 10000 and S.hands[1].result == "win", "settle: a win is paid")
-  T.check(deal({ c(8), c(5, 2), c(8, 3), c(6, 4), c(3), c(2), c(KING) }) and Bj.split(s) and S.phase == "player" and s.money == 8000,
+  T.check(paid == 200 and chips() == 1000 and S.hands[1].result == "win", "settle: a win is paid")
+  T.check(deal({ c(8), c(5, 2), c(8, 3), c(6, 4), c(3), c(2), c(KING) }) and Bj.split(s) and S.phase == "player" and chips() == 800,
     "a split open (11 and 10 against 11)")
   paid = Bj.settle(s)
-  T.check(S.phase == "done" and paid == 0 and s.money == 8000 and S.hands[1].done and S.hands[2].done, "settle: both hands stand")
+  T.check(S.phase == "done" and paid == 0 and chips() == 800 and S.hands[1].done and S.hands[2].done, "settle: both hands stand")
   local again = Bj.settle(s)
-  T.check(again == 0 and s.money == 8000 and counts() == p0 + 3, "settle: once (three rounds counted)")
+  T.check(again == 0 and chips() == 800 and counts() == p0 + 3, "settle: once (three rounds counted)")
 
   -- ------- the game saving with a round open (Cs.settleAll, on save.writing)
   local store = H.store
@@ -211,34 +221,35 @@ return function(H)
     local o = store.data.casino and store.data.casino.open
     return o and o.blackjack
   end
-  s.money = 10000
+  chips(1000)
   p0 = counts()
-  T.check(deal({ c(10), c(10, 2), c(QUEEN, 3), c(7, 4) }) and Bj.stand(s) and S.phase == "dealer" and s.money == 9000,
+  T.check(deal({ c(10), c(10, 2), c(QUEEN, 3), c(7, 4) }) and Bj.stand(s) and S.phase == "dealer" and chips() == 900,
     "(a win decided, the cards still turning over)")
   local written = { money = s.money }
   local banked = Cs.settleAll(s, written)
-  T.check(banked == 2000 and s.money == 11000 and written.money == 11000 and counts() == p0 + 1 and S.phase == "dealer" and held() == nil,
-    "the game saving: a decided round paid and counted now, the save's wallet with it; the window still to show it")
+  T.check(banked == 200 and chips() == 1100 and s.money == cash and written.money == cash and counts() == p0 + 1
+    and S.phase == "dealer" and held() == nil,
+    "the game saving: a decided round paid in chips and counted now, the save's Pokédollars as they were; the window still to show it")
   paid = Bj.collect(s)
-  T.check(paid == 2000 and s.money == 11000 and counts() == p0 + 1 and S.phase == "done", "then its collect: the same win, nothing paid or counted again")
-  T.check(Cs.settleAll(s, written) == 0 and s.money == 11000 and written.money == 11000, "nothing open: settleAll does nothing")
+  T.check(paid == 200 and chips() == 1100 and counts() == p0 + 1 and S.phase == "done", "then its collect: the same win, nothing paid or counted again")
+  T.check(Cs.settleAll(s, written) == 0 and chips() == 1100 and written.money == cash, "nothing open: settleAll does nothing")
   -- a hand in play isn't taken from the player: its stake is in the save, given back if that save is loaded
-  s.money = 10000
-  T.check(deal({ c(10), c(5, 2), c(6, 3), c(6, 4), c(2), c(KING) }) and S.phase == "player" and held() == 1000,
-    "a hand in play: its stake kept in the save")
-  written.money = s.money
-  T.check(Cs.settleAll(s, written) == 0 and S.phase == "player" and s.money == 9000 and written.money == 9000 and held() == 1000,
+  chips(1000)
+  T.check(deal({ c(10), c(5, 2), c(6, 3), c(6, 4), c(2), c(KING) }) and S.phase == "player" and held() == 100,
+    "a hand in play: its stake (chips) kept in the save")
+  T.check(Cs.settleAll(s, written) == 0 and S.phase == "player" and chips() == 900 and written.money == cash and held() == 100,
     "the game saving: the hand left to the player, its stake kept")
   Bj.hit(s)
   Bj.settle(s)
-  T.check(s.money == 9000 and held() == nil and counts() == p0 + 2, "(played on: 18 against 21, lost; nothing held)")
-  store.data.casino.open = { blackjack = 1000 }
-  s.money = 9000
-  T.check(Cs.settleAll(s) == 1000 and s.money == 10000 and held() == nil, "that save loaded: the hand isn't there to finish, its stake given back")
-  T.check(Cs.settleAll(s) == 0 and s.money == 10000, "(once)")
-  store.data.casino.open = { blackjack = 2000 }
+  T.check(chips() == 900 and held() == nil and counts() == p0 + 2, "(played on: 18 against 21, lost; nothing held)")
+  store.data.casino.open = { blackjack = 100 }
+  chips(900)
+  T.check(Cs.settleAll(s) == 100 and chips() == 1000 and held() == nil and s.money == cash,
+    "that save loaded: the hand isn't there to finish, its stake given back in chips")
+  T.check(Cs.settleAll(s) == 0 and chips() == 1000, "(once)")
+  store.data.casino.open = { blackjack = 200 }
   Bj.settle(s)
-  T.check(s.money == 12000 and held() == nil and counts() == p0 + 2, "(or as the table opens: given back, not counted as a round)")
+  T.check(chips() == 1200 and held() == nil and counts() == p0 + 2, "(or as the table opens: given back, not counted as a round)")
 
   -- ------- money conserved: thousands of rounds played at random
   do
@@ -257,8 +268,8 @@ return function(H)
     local bad, seen = 0, {}
     local acts = { "hit", "stand", "double", "split" }
     for i = 1, 6000 do
-      s.money = (i % 7 == 0) and 150 or 300000
-      local m0 = s.money
+      chips((i % 7 == 0) and 15 or 30000)
+      local m0 = chips()
       local stake = Bj.STAKES[coin(3)]
       if Bj.deal(s, stake) then
         local guard = 0
@@ -270,7 +281,7 @@ return function(H)
           if did ~= can then bad = bad + 1 end
         end
         if S.phase ~= "dealer" then bad = bad + 1 end
-        if s.money ~= m0 - S.staked then bad = bad + 1 end
+        if chips() ~= m0 - S.staked then bad = bad + 1 end
         local sum, staked = 0, 0
         for h = 1, S.n do
           local hand = S.hands[h]
@@ -287,12 +298,13 @@ return function(H)
         if sum ~= S.paid or staked ~= S.staked then bad = bad + 1 end
         if dt < 17 and #S.dealer.cards > 2 then bad = bad + 1 end
         Bj.collect(s)
-        if s.money ~= m0 - S.staked + S.paid then bad = bad + 1 end
-      elseif s.money ~= m0 then
+        if chips() ~= m0 - S.staked + S.paid then bad = bad + 1 end
+      elseif chips() ~= m0 then
         bad = bad + 1
       end
+      if s.money ~= cash then bad = bad + 1 end
     end
-    T.eq(bad, 0, "6,000 rounds at random: the money, the pays and the dealer's rule hold in every one")
+    T.eq(bad, 0, "6,000 rounds at random: the chips, the pays and the dealer's rule hold in every one, the Pokédollars untouched")
     T.check(seen.win and seen.lose and seen.push and seen.blackjack and seen.bust, "every result came up")
     H.rng(nil)
   end
@@ -339,8 +351,8 @@ return function(H)
     local HANDS = tonumber(os.getenv("BJ_HANDS")) or 200000
     local staked, got, naturals, splits, doubles = 0, 0, 0, 0, 0
     for _ = 1, HANDS do
-      s.money = 500000
-      Bj.deal(s, 100)
+      chips(50000)
+      Bj.deal(s, 10)
       while S.phase == "player" do
         local a = decide()
         if a == "split" then splits = splits + 1 elseif a == "double" then doubles = doubles + 1 end
@@ -352,7 +364,7 @@ return function(H)
     end
     H.rng(nil)
     local back = got / staked
-    local edge = (staked - got) / (HANDS * 100)
+    local edge = (staked - got) / (HANDS * 10)
     print(("blackjack: %d hands of the basic strategy: %.2f%% back of what was staked (the house's edge %.2f%% of the first stake); "
       .. "blackjacks %.2f%%, doubles %.1f%%, splits %.1f%%"):format(HANDS, back * 100, edge * 100, naturals / HANDS * 100,
       doubles / HANDS * 100, splits / HANDS * 100))
@@ -362,29 +374,29 @@ return function(H)
 
   -- ------- the window
   local STAKE_DOWN, STAKE_UP, DEAL, HIT, STAND, DOUBLE, SPLIT = 4001, 4002, 4003, 4011, 4012, 4013, 4014
-  s.money = 50000
+  chips(5000)
   Bj.last = nil
   local W, sub = H.open("blackjack")
   T.check(sub ~= nil and sub.look == H.env.ck.STAGE.cards and sub.state ~= nil, "the window opens in the Casino, on the cards' stage")
   local st = sub.state
   H.draw(W, false, 40)
-  T.check(st.phase == "bet" and st.stake == 1000, "it opens at the stake's choice (₽1,000)")
+  T.check(st.phase == "bet" and st.stake == 100, "it opens at the stake's choice (100 R-Chips)")
   T.check(H.hasHit(STAKE_DOWN) and H.hasHit(STAKE_UP) and H.hasHit(DEAL) and not H.hasHit(HIT), "betting: the stake's arrows and Deal")
   T.check(H.hasHit(9100), "the way back is on the screen")
   -- by buttons: the stake, a deal, two hits, a stand
   H.go(W, "right")
-  T.eq(st.stake, 2000, "Right: the stake up")
+  T.eq(st.stake, 200, "Right: the stake up")
   H.go(W, "left")
   H.go(W, "left")
-  T.eq(st.stake, 500, "Left: the stake down")
+  T.eq(st.stake, 50, "Left: the stake down")
   H.go(W, "up")
-  T.eq(st.stake, 1000, "Up: the stake up")
+  T.eq(st.stake, 100, "Up: the stake up")
   T.check(sub.input(H.input({ "b" }), H.NONE) == false, "B between rounds: back to the Casino (not used)")
-  local m0 = s.money
+  local m0 = chips()
   local p1 = counts()
   Bj.stacked = { c(5), c(9, 2), c(6, 3), c(7, 4), c(4, 2), c(5, 4), c(2) }
   H.press(W, "a")
-  T.check(st.phase == "deal" and s.money == m0 - 1000 and S.phase == "player", "A: dealt, the stake taken")
+  T.check(st.phase == "deal" and chips() == m0 - 100 and S.phase == "player", "A: dealt, the stake taken")
   H.draw(W, false, 3)
   T.check(not H.hasHit(DEAL) and not H.hasHit(HIT), "while the cards are dealt: nothing to press")
   T.check(sub.input(H.input({ "b" }), H.NONE) == true and H.press(W, "b") and W.state.sub == sub, "B in a hand: not a way out")
@@ -408,11 +420,11 @@ return function(H)
   T.check(st.phase == "player" and Bj.total(S.hands[1].cards) == 20, "another hit: 20")
   H.go(W, "right")
   H.press(W, "a")
-  T.check(S.phase == "dealer" and st.phase == "dealer" and s.money == m0 - 1000, "A on Stand: the dealer's turn, nothing paid yet")
+  T.check(S.phase == "dealer" and st.phase == "dealer" and chips() == m0 - 100, "A on Stand: the dealer's turn, nothing paid yet")
   H.draw(W, false, 2)
   T.check(not H.hasHit(HIT) and not H.hasHit(DEAL), "the dealer's turn: nothing to press")
   H.pass(3, W)
-  T.check(st.phase == "done" and S.phase == "done" and s.money == m0 + 1000, "the cards shown: the win collected (" .. s.money .. ")")
+  T.check(st.phase == "done" and S.phase == "done" and chips() == m0 + 100, "the cards shown: the win collected (" .. chips() .. ")")
   T.check(counts() == p1 + 1 and st.popAt[1] and S.hands[1].result == "win" and st.resultAt, "counted once, the result pops, the banner comes")
   H.draw(W, false, 2)
   T.check(H.hasHit(DEAL) and H.hasHit(STAKE_UP), "after the round: Deal and the stake again")
@@ -420,18 +432,18 @@ return function(H)
   -- (again at the same stake with one press)
   Bj.stacked = { c(A), c(9, 2), c(KING, 3), c(7, 4) }
   H.press(W, "a")
-  T.check(st.phase == "deal" and s.money == m0, "A: dealt again at the same stake")
+  T.check(st.phase == "deal" and chips() == m0, "A: dealt again at the same stake")
   H.pass(3.2, W)
-  T.check(st.phase == "done" and s.money == m0 + 2500 and st.natural, "a blackjack shown and paid 3 to 2")
+  T.check(st.phase == "done" and chips() == m0 + 250 and st.natural, "a blackjack shown and paid 3 to 2")
   -- by taps, upright: a split, a double on the first hand, the second hit to a bust
   H.pass(1, W, true)
-  m0 = s.money
+  m0 = chips()
   Bj.stacked = { c(8), c(10, 2), c(8, 3), c(7, 4), c(3, 2), c(A, 4), c(9), c(4), c(KING, 3) }
   W.tap(STAKE_UP)
-  T.check(st.stake == 2000 and st.phase == "bet", "a tap on the stake's arrow (the table cleared)")
+  T.check(st.stake == 200 and st.phase == "bet", "a tap on the stake's arrow (the table cleared)")
   W.tap(STAKE_DOWN)
   W.tap(DEAL)
-  T.check(st.phase == "deal" and s.money == m0 - 1000, "a tap on Deal")
+  T.check(st.phase == "deal" and chips() == m0 - 100, "a tap on Deal")
   H.pass(1.6, W, true)
   T.check(st.phase == "player" and st.cols == 2, "upright: the buttons in two rows")
   T.check(H.hasHit(HIT) and H.hasHit(STAND) and H.hasHit(DOUBLE) and H.hasHit(SPLIT), "a pair: all four buttons")
@@ -442,11 +454,11 @@ return function(H)
   H.go(W, "up")
   T.eq(st.focus, 2, "Up: Stand")
   W.tap(SPLIT)
-  T.check(S.n == 2 and s.money == m0 - 2000 and st.phase == "wait", "a tap on Split: two hands, the stake again")
+  T.check(S.n == 2 and chips() == m0 - 200 and st.phase == "wait", "a tap on Split: two hands, the stake again")
   H.pass(1, W, true)
   T.check(st.phase == "player" and st.active == 1 and not H.hasHit(SPLIT), "the first hand in play; no second split")
   W.tap(DOUBLE)
-  T.check(S.hands[1].doubled and s.money == m0 - 3000, "a tap on Double")
+  T.check(S.hands[1].doubled and chips() == m0 - 300, "a tap on Double")
   H.pass(1, W, true)
   T.check(st.phase == "player" and st.active == 2, "the second hand in play")
   W.tap(HIT)
@@ -455,29 +467,30 @@ return function(H)
   H.pass(0.8, W, true)
   T.check(S.hands[2].result == "bust" and st.popAt[2], "the second hand busts: told as its card lands")
   H.pass(3, W, true)
-  T.check(st.phase == "done" and s.money == m0 + 1000, "the round: a doubled win and a bust (" .. s.money .. ")")
+  T.check(st.phase == "done" and chips() == m0 + 100, "the round: a doubled win and a bust (" .. chips() .. ")")
   H.pass(3, W, true)
   T.check(not st.resultAt, "the banner goes by itself")
-  -- an empty wallet: Deal says why, nothing taken
-  s.money = 6
+  -- no chips: Deal says why, nothing taken
+  chips(0)
   H.draw(W, true, 2)
-  T.check(H.hasHit(DEAL), "an empty wallet: Deal still takes a tap")
+  T.check(H.hasHit(DEAL), "no chips: Deal still takes a tap")
   W.tap(DEAL)
-  T.check(st.phase == "done" and s.money == 6 and st.toast ~= nil, "and says there's not enough money")
-  -- (the stake never past the wallet)
-  s.money = 1500
+  T.check(st.phase == "done" and chips() == 0 and s.money == cash and st.toast ~= nil, "and says there aren't enough chips")
+  -- (the stake never past the chips held)
+  chips(150)
   for _ = 1, 8 do H.go(W, "right") end
-  T.check(st.stake <= 1000, "the stake stops at what the wallet covers (" .. st.stake .. ")")
-  -- the wallet can't cover a double: dimmed, a press says why
-  s.money = 1000
+  T.check(st.stake <= 100, "the stake stops at what the chips cover (" .. st.stake .. ")")
+  -- the chips can't cover a double: dimmed, a press says why
+  chips(100)
   Bj.stacked = { c(5), c(9, 2), c(6, 3), c(7, 4), c(4, 2) }
   for _ = 1, 8 do H.go(W, "left") end
+  T.eq(st.stake, 1, "the stake down to 1 chip")
   for _ = 1, 6 do H.go(W, "right") end
-  T.eq(st.stake, 1000, "the stake back at ₽1,000")
+  T.eq(st.stake, 100, "the stake back at 100 chips")
   st.toast = nil
   H.press(W, "a")
   H.pass(1.6, W)
-  T.check(st.phase == "player" and s.money == 0, "a hand with nothing left in the wallet")
+  T.check(st.phase == "player" and chips() == 0, "a hand with no chips left")
   H.go(W, "right")
   H.go(W, "right")
   T.eq(st.focus, 3, "Double can be reached")
@@ -487,9 +500,9 @@ return function(H)
   local plays = counts()
   W.tap(9100)
   T.check(W.state.sub == nil and S.phase == "done" and counts() == plays + 1, "the way back in a hand: settled")
-  T.eq(s.money, S.paid, "and paid what it came to")
+  T.eq(chips(), S.paid, "and paid what it came to")
   -- closed in the dealer's turn (a win decided, not yet shown): paid all the same
-  s.money = 50000
+  chips(5000)
   W, sub = H.open("blackjack")
   st = sub.state
   H.draw(W, false, 20)
@@ -497,9 +510,9 @@ return function(H)
   W.tap(DEAL)
   H.pass(1.7, W)
   W.tap(STAND)
-  T.check(st.phase == "dealer" and s.money == 49000, "a win decided, the cards still turning")
+  T.check(st.phase == "dealer" and chips() == 4900, "a win decided, the cards still turning")
   W.close()
-  T.eq(s.money, 51000, "the window closed: the win is paid")
+  T.eq(chips(), 5100, "the window closed: the win is paid")
   -- a window opened on a round left open: settled first
   T.check(deal({ c(10), c(10, 2), c(9, 3), c(7, 4) }) and S.phase == "player", "a round left open")
   W, sub = H.open("blackjack")
@@ -507,7 +520,7 @@ return function(H)
   T.check(S.phase == "done" and st.phase == "bet", "a new window settles it before anything")
 
   -- every size: each phase drawn, the hits there
-  s.money = 50000
+  chips(5000)
   for _, size in ipairs({ { 258, 94 }, { 198, 94 }, { 158, 196 }, { 114, 126 } }) do
     local w, h = size[1], size[2]
     local name = w .. " x " .. h
@@ -545,7 +558,7 @@ return function(H)
   end
 
   -- garbage: betting, a hand in play, and whole rounds (the deal, the dealer's turn, the results, the sweep)
-  s.money = 500000
+  chips(50000)
   W, sub = H.open("blackjack")
   st = sub.state
   H.draw(W, false, 200)
@@ -594,5 +607,6 @@ return function(H)
     if not H.en["reason.blackjack." .. why] then missing[#missing + 1] = "reason.blackjack." .. why end
   end
   T.check(named >= 20 and #missing == 0, "its words are in English (missing: " .. table.concat(missing, ", ") .. ")")
-  s.money = 50000
+  T.eq(s.money, cash, "the whole table played in R-Chips: the player's Pokédollars never touched")
+  chips(5000)
 end

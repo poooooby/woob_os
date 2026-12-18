@@ -45,6 +45,7 @@ return function(H, Gd, deps)
     local p = it and floor(tonumber(it.price) or 0) or 0
     return p > 0 and p or nil
   end
+  function Mt.nameOf(id) return Gd.itemName(id) end
   function Mt.sellPrice(id)
     if important(id) then return nil end
     local it = Gd.item(id)
@@ -105,6 +106,14 @@ return function(H, Gd, deps)
     return true, false
   end
 
+  -- qty out of the Bag, nothing paid (the Casino's Cage pays in R-Chips)
+  function Mt.remove(s, id, qty)
+    qty = max(1, floor(tonumber(qty) or 1))
+    local B = Bag()
+    if not (s and B) or Mt.inBag(s, id) < qty then return false end
+    B.remove(s, id, qty, Gd.data())
+    return true
+  end
   function Mt.sell(s, id, qty)
     qty = max(1, floor(tonumber(qty) or 1))
     local B = Bag()

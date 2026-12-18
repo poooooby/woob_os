@@ -136,13 +136,26 @@ return function(ctx, env)
 
   -- ------- the card
 
-  -- the most the wallet can stake: its place in the stepper (0: not even the least)
+  -- the most the chips held can stake: its place in the stepper (0: not even the least)
   local function reach()
     local money, n = Cs.money(session()), 0
     for i = 1, #STAKES do
       if STAKES[i] <= money then n = i end
     end
     return n
+  end
+  -- the least a win on the chosen bet pays more than: its place in the stepper (Rc.least: 1 chip at x1.5 would
+  -- only hand the stake back)
+  local function low()
+    local c = st.card
+    if not (c and c.ready) then return 1 end
+    local r = c.runners[st.lane]
+    local _, i = Rc.least(st.kind == 1 and r.win10 or r.place10)
+    return i
+  end
+  -- the stake as it stands: the one chosen, raised to the least, kept to what's held
+  local function stepNow()
+    return max(1, min(max(st.stake, low()), reach()))
   end
   local function openCard()
     st.phase, st.card = "card", Rc.draft()
@@ -163,10 +176,14 @@ return function(ctx, env)
     st.kind = k
     sfx("ui.option")
   end
-  local function setStake(i)
-    i = max(1, min(i, reach()))
-    if i == st.stake then return sfx("ui.deny") end
+  -- (d: a step more or less than the stake as it stands)
+  local function setStake(d)
+    local top, lo = reach(), low()
+    local was = stepNow()
+    if top < lo then return sfx("ui.deny") end
+    local i = max(lo, min(was + d, top))
     st.stake = i
+    if i == was then return sfx("ui.deny") end
     sfx("SE_BAG_CURSOR")
   end
 
@@ -205,8 +222,8 @@ return function(ctx, env)
   end
   local function betNow()
     local s = session()
-    if reach() < 1 then return toast(T(REASON.money), true) end
-    local ok, race = Rc.bet(s, KIND_ID[st.kind], st.lane, STAKES[max(1, min(st.stake, reach()))])
+    if reach() < low() then return toast(T(REASON.money), true) end
+    local ok, race = Rc.bet(s, KIND_ID[st.kind], st.lane, STAKES[stepNow()])
     if not ok then return toast(T(REASON[race] or REASON.stake), true) end
     sfx("ui.confirm", true)
     startRace(race)
@@ -337,8 +354,8 @@ return function(ctx, env)
     elseif a then
       if f == "next" then passRace() else betNow() end
     elseif input:wasPressed("select") then setKind(3 - st.kind)
-    elseif input:wasPressed("l") then setStake(st.stake - 1)
-    elseif input:wasPressed("r") then setStake(st.stake + 1)
+    elseif input:wasPressed("l") then setStake(-1)
+    elseif input:wasPressed("r") then setStake(1)
     elseif nav.up then
       if f == "list" then
         if st.lane > 1 then setLane(st.lane - 1) else st.focus = "bet" sfx("SE_BAG_CURSOR") end
@@ -357,7 +374,7 @@ return function(ctx, env)
       end
     elseif nav.left or nav.right then
       if f == "list" then setKind(nav.left and 1 or 2)
-      elseif f == "stake" then setStake(st.stake + (nav.left and -1 or 1))
+      elseif f == "stake" then setStake(nav.left and -1 or 1)
       else
         st.focus = nav.left and "bet" or "next"
         if st.focus ~= f then sfx("SE_BAG_CURSOR") end
@@ -378,8 +395,8 @@ return function(ctx, env)
       return setLane(arg - RUNNER)
     end
     if arg == KIND + 1 or arg == KIND + 2 then return setKind(arg - KIND) end
-    if arg == STAKE_DOWN then return setStake(st.stake - 1) end
-    if arg == STAKE_UP then return setStake(st.stake + 1) end
+    if arg == STAKE_DOWN then return setStake(-1) end
+    if arg == STAKE_UP then return setStake(1) end
     if arg == BET then return betNow() end
     if arg == NEXT then return passRace() end
   end
@@ -642,10 +659,10 @@ return function(ctx, env)
     local card = st.card
     local r = card.runners[st.lane]
     local most = reach()
-    local stake = STAKES[max(1, min(st.stake, max(1, most)))]
-    local pays = card.ready and floor(stake * (st.kind == 1 and r.win10 or r.place10) / 10) or 0
+    local stake = STAKES[stepNow()]
+    local pays = card.ready and Rc.pays(stake, st.kind == 1 and r.win10 or r.place10) or 0
     mv.pay = Ck.roll(mv.pay, pays, dt)
-    local off = not card.ready or most < 1
+    local off = not card.ready or most < low()
     if side then
       local cy = y
       local hero = h - 56

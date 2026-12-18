@@ -509,14 +509,18 @@ return function(ctx, env)
   -- this times so many units: nothing moves at 100%)
   local gx = 0
   -- an amount's size that keeps it in `room` (units): back towards its 100% size, never under it
+  -- (amounts are R-Chips, drawn by the Casino's kit when it's there; the Pokédollars otherwise)
+  local Ckit = env.ck
+  local money = Ckit and function(n, x, y, size, c, align, measureOnly)
+    if measureOnly then return Ckit.moneyW(n, size) end
+    return Ckit.money(n, x, y, size, c, (align == true or align == "right") and "right" or align)
+  end or env.drawMoney
   local function moneySize(n, size, room)
-    if gx <= 0 or not env.amount then return size end
-    local ok, w = pcall(env.amount, n, 0, 0, size, C.text, true)
-    w = ok and tonumber(w) or 0
+    if gx <= 0 then return size end
+    local w = tonumber(money(n, 0, 0, size, C.text, nil, true)) or 0
     if w <= room then return size end
     return size * max(1 / (1 + gx), room / w)
   end
-  local money = env.drawMoney
   -- scale what's drawn next about cx, cy (units; ky: taller or shorter than wide)
   local function scaleAbout(cx, cy, k, ky)
     local g = G()
@@ -820,7 +824,7 @@ return function(ctx, env)
       local label = T(win.key or win.tier.key)
       local amount = winNow(clock)
       local lw = K.width(label, 7)
-      local mw = env.amount and select(2, pcall(env.amount, amount, 0, 0, 7, C.white, true)) or 0
+      local mw = money(amount, 0, 0, 7, C.white, nil, true)
       mw = tonumber(mw) or 0
       local tx = cx - (lw + 4 + mw) / 2
       glow(cx, cy, w * 0.5, h * 1.1, C.gold, 0.28 + 0.2 * (0.5 + 0.5 * sin(clock * 9)))
@@ -1236,7 +1240,7 @@ return function(ctx, env)
     local pending = st.win and (st.win.pays - amount) or 0
     local bal = T("slots.balance")
     K.text(bal, x, y + 2, K.fit(bal, 3.2, third - 4), C.soft, "center", third)
-    local bal = max(0, env.money(s) - pending)
+    local bal = max(0, (env.casino and env.casino.money(s) or env.money(s)) - pending)
     -- (each number in a lit well, rolling to its value)
     mv.bal = roll(mv.bal, bal)
     bal = floor(mv.bal + 0.5)
@@ -1374,7 +1378,7 @@ return function(ctx, env)
     scaleAbout(cx, cy, spring(age) + (age >= 0.55 and 0.03 * sin(clock * 7) or 0))
     outlined(label, body[1], top, size, c, body[3], a, size * 0.05)
     local amount = winNow(clock)
-    local mw = env.amount and select(2, pcall(env.amount, amount, 0, 0, 12, C.white, true)) or 0
+    local mw = money(amount, 0, 0, 12, C.white, nil, true)
     mw = tonumber(mw) or 0
     local tw = win.tickets > 0 and (K.width(plusTickets(win.tickets), 6) + 12) or 0
     local px = cx - (mw + tw) / 2
@@ -1441,7 +1445,7 @@ return function(ctx, env)
       K.bold(t1, px, y2, 12, C.white, nil, nil, a)
       K.bold(t2, px + w1 + 8, y2, 12, C.goldTop, nil, nil, a)
     else
-      local mw = env.amount and select(2, pcall(env.amount, outro.total, 0, 0, 12, C.white, true)) or 0
+      local mw = money(outro.total, 0, 0, 12, C.white, nil, true)
       mw = tonumber(mw) or 0
       money(outro.total, cx - mw / 2, y2 + 0.5, 12, C.black)
       money(outro.total, cx - mw / 2, y2, 12, C.white)

@@ -339,7 +339,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   -- ------- the play-tied apps
   local Nt
   local NOTIFY_APP = { gts = "gts", bank = "bank", challenge = "challenges", errand = "errands", swarm = "news",
-                       gps = "map" }
+                       gps = "map", cageSoon = "slots", cageGone = "slots" }
   local Desktop0, Watch0 = nil, nil
   local function looking(id)
     local w = Desktop0 and Desktop0.isOpen() and Desktop0.state()
@@ -598,6 +598,16 @@ return function(mod, loadSibling, optionsRow, fontData)
         pools = env.auction.pools, tierOf = env.auction.tierOf, minLevel = env.auction.minLevel,
         frlg = function() return false end, bx = env.bx, notify = notify,
       })
+    end
+    -- the Casino's Cage: R-Chips for cash, valuables and pawned Pokémon (src/cage.lua; a pawn's worth is R-Bay's)
+    if env.casino and env.gts and env.mart and env.bx then
+      env.cage = (loadSibling(mod, "src/cage.lua") or function() end)({
+        casino = env.casino, gts = env.gts, mart = env.mart, bx = env.bx, gen = Port.gen, notify = notify, now = os.time,
+        spOf = function(mon) return mon and mon.species end,
+        value = function(mon) return env.auction.valueOf(mon.species, mon.dvs, Port.shiny(mon) == true) end,
+        itemId = function(name) return name end,
+      })
+      env.casinoGames.cage = loadSibling(mod, "src/apps/casino_cage.lua")
     end
     env.swarm = makeSwarm and Play and makeSwarm(noEngine, {
       now = os.time, session = session, seed = seed, routes = Play.routes,
@@ -987,6 +997,7 @@ return function(mod, loadSibling, optionsRow, fontData)
       if okA and won and won > 0 and sp and Desktop.isOpen() then Desktop.padTransfer(sp, "in", "ball") end
     end
     if env.gts and not held then pcall(env.gts.settle, s) end
+    if env.cage and not held then pcall(env.cage.settle) end
     if env.challenges then pcall(env.challenges.check, s) end
     if env.errands and not held then pcall(env.errands.settle, s) end
     if env.news then pcall(env.news.tick, s) end
@@ -1311,6 +1322,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     local s = ev and ev.save or session()
     if env.auction then pcall(env.auction.settle, s) end
     if env.gts then pcall(env.gts.settle, s) end
+    if env.cage then pcall(env.cage.settle) end
     if env.errands then pcall(env.errands.settle, s) end
   end)
   -- the journal's events (the game's own, as the journal reads them) and the daily swarm's encounters
@@ -1336,7 +1348,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   mod.exports._test = { post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, env = env, i18n = T, gd = Gd, art = Art,
                         marks = env.marks, gps = Gps,
                         bx = env.bx, inv = env.inv, mb = env.mb, hall = env.hall, oak = env.oak, port = Port, play = Play,
-                        mart = env.mart, bank = env.bank, auction = env.auction, slots = env.slots, casino = env.casino, gts = env.gts,
+                        mart = env.mart, bank = env.bank, auction = env.auction, slots = env.slots, casino = env.casino, cage = env.cage, gts = env.gts,
                         journal = env.journal, swarm = env.swarm, challenges = env.challenges, errands = env.errands,
                         news = env.news, dex = env.dex, pokecenter = env.pokecenter,
                         settings = Settings, wall = Wall, arrange = Arrange, watch = Watch, pad = Watch,

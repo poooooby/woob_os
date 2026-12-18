@@ -1,6 +1,6 @@
 # The Casino's sprites
 
-The Pokémon in Live Fights and Rapidash Racing are from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) ([sprites.pmdcollab.org](https://sprites.pmdcollab.org/)), used under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). One row of a few animations was cut from each sheet and trimmed; nothing was redrawn. CHUNSOFT marks a sprite from the Pokémon Mystery Dungeon games themselves.
+The Pokémon in Live Fights and Rapidash Racing, and the Cage's cashier, are from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) ([sprites.pmdcollab.org](https://sprites.pmdcollab.org/)), used under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). One row of a few animations was cut from each sheet and trimmed; nothing was redrawn. CHUNSOFT marks a sprite from the Pokémon Mystery Dungeon games themselves.
 
 [← Back to the README](../README.md)
 
@@ -14,6 +14,7 @@ The Pokémon in Live Fights and Rapidash Racing are from [PMD SpriteCollab](http
 | 034 | Nidoking | CHUNSOFT |
 | 039 | Jigglypuff | CHUNSOFT, JFain |
 | 052 | Meowth | CHUNSOFT |
+| 053 | Persian (the Cage's cashier, portraits) | CHUNSOFT, baronessfaron, Emmuffin |
 | 054 | Psyduck | CHUNSOFT |
 | 057 | Primeape | CHUNSOFT |
 | 059 | Arcanine | CHUNSOFT |

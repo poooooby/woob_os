@@ -1,22 +1,25 @@
--- The Casino: Team Rocket's tables behind one door (the app that was Rocket Slots; its id is still "slots", so
--- the player's home screen, the App Store and the Kanto Gear tile keep it). A lobby of games -- Rocket Slots,
--- Roulette, Blackjack, Texas Hold'em, Rapidash Racing, Live Fights -- and the game chosen, hosted inside this
--- window: each is a window of its own (the app contract's: draw / input / tap / scroll / pointer / hints /
+-- R//OCKET.EXE: Team Rocket's casino behind one door (the app that was Rocket Slots; its id is still "slots", so
+-- the player's home screen, the App Store and the Kanto Gear tile keep it). A lobby of games -- Grinder Reels,
+-- Rocket Roulette, Executive 21, Backroom Hold 'Em, Rapidash Racing, Pit Cage -- and the game chosen, hosted inside
+-- this window: each is a window of its own (the app contract's: draw / input / tap / scroll / pointer / hints /
 -- close), made by env.casinoGames[id](ctx, env) when it's opened and closed when the player goes back. The
--- lobby itself is drawn by src/apps/casino_lobby.lua (env.casinoLobby): the games' doors, the ticker, the lights.
+-- lobby itself is drawn by src/apps/casino_lobby.lua (env.casinoLobby): the game directory, the monitor, the account
+-- feed, the prize drop, the ticker.
 --
--- What the host does for a game: the dark stage (the game's `look`, a Ck.STAGE), the game's colour as the kit's
--- accent (Ck.accent: its tabs, plates and chosen rows take it), the head (the way back, the game's name on a
--- lit sign whose bulbs race while the game's `live()` says a round is on, the balance and the Rocket Tickets)
--- and the body under it handed to its draw. Rocket Slots has
--- a head of its own (`ownHead`): it gets the whole body and only the way back is drawn over its corner. A B
--- the game doesn't use goes back to the lobby; the lobby's B closes the app. The Prize Center
--- (src/apps/casino_prizes.lua, env.casinoGames.prizes) is hosted the same way but isn't a door: START, the tickets,
--- its button by the ticker (the pad's place after the doors) and a game's own way to it (ctx.casinoOpen("prizes"):
--- Rocket Slots' button) open it, and its B goes back to where it was opened from.
---   buttons  the lobby: the pad a game (down from the last row: the Prize Center), A play, START the Prize Center,
---            B close
---   touch    a game's tile; the tickets or the Prize Center's button; the round arrow for the way back
+-- What the host does for a game: the stage (the game's `look`, a Ck.STAGE), the game's colour as the kit's accent
+-- (Ck.accent: its tabs, plates and chosen rows take it), the head (a gunmetal bar with hazard trim: the Rocket R or
+-- the way back, the name, LIVE while the game's `live()` says a round is on, the R-Chips, the Pokédollars and the
+-- Rocket Tickets) and the body under it handed to its draw. Grinder Reels has a head of its own (`ownHead`): it gets
+-- the whole body and only the way back is drawn over its corner. A B the game doesn't use goes back to the lobby; the
+-- lobby's B closes the app. The Prize Vault (src/apps/casino_prizes.lua, env.casinoGames.prizes) and the Cage
+-- (src/apps/casino_cage.lua) are hosted the same way but aren't games: START / SELECT, their buttons by the ticker,
+-- the tickets (the Vault) and a game's own way (ctx.casinoOpen("prizes"): Grinder Reels' button) open them; the
+-- Vault's B goes back to where it was opened from. R (and the feed's LEDGER) opens the Cage at its Ledger: a
+-- screen opened with an `arg` finds it in ctx.casinoArg while it's made.
+--   buttons  the lobby: the pad a game (round from the last to the first), A play, SELECT the Cage, START the
+--            Prize Vault, R the Ledger, B close
+--   touch    a game's row (again, or PLAY: it opens); the Cage / Vault buttons, the prize drop, the tickets; LEDGER;
+--            the round arrow for the way back
 --
 --   window(ctx, env) -> win (src/apps.lua)   env.casino (Cs), env.casinoGames, env.casinoKit, env.pmd
 -- Hit args 9000..9199 are the host's: a game's own stay under 9000.
@@ -24,10 +27,11 @@
 local floor, max, min, sin, cos, abs, pi = math.floor, math.max, math.min, math.sin, math.cos, math.abs, math.pi
 
 local HEAD = 11
-local GAME, BACK, PRIZES = 9000, 9100, 9101
+local GAME, BACK, PRIZES, LAUNCH, CAGE, LEDGER = 9000, 9100, 9101, 9102, 9103, 9104
 local SOUNDS = { { 4, { "SE_SELECT", "SE_FAILURE" } } }
 local HINTS = {
-  lobby = { { "A", "hint.play" }, { "START", "hint.prizes" }, { "B", "hint.close" } },
+  lobby = { { "^ v", "hint.choose" }, { "A", "hint.play" }, { "SELECT", "hint.cage" }, { "START", "hint.vault" },
+            { "R", "hint.ledger" }, { "B", "hint.close" } },
   game = { { "B", "hint.casino" } },
 }
 local NO_T = setmetatable({ list = function(l) return l end, f = string.format }, { __call = function(_, k) return k end })
@@ -53,14 +57,15 @@ return function(ctx, env)
   for _, id in ipairs(Cs.GAMES) do
     if makers[id] and (id == "slots" or Cs[id]) then games[#games + 1] = id end
   end
-  local st = { cursor = 1, sub = nil, id = nil, back = nil, cols = 3, openedAt = -10, bal = nil, lastT = nil, toast = nil,
-               prizeShown = false }
+  local st = { cursor = 1, sub = nil, id = nil, back = nil, openedAt = -10, bal = nil, cash = nil, lastT = nil,
+               toast = nil, movedAt = -10 }
   W.state = st
   local nameKey, tagKey = {}, {}
   for _, id in ipairs(games) do nameKey[id], tagKey[id] = "casino.game." .. id, "casino.tag." .. id end
   nameKey.prizes = "casino.game.prizes"
+  nameKey.cage = "casino.game.cage"
   local numText = K.textCache(function(n) return tostring(n) end)
-  local lobby = env.casinoLobby(env, Ck, Cs, st, games, nameKey, tagKey)
+  local lobby = env.casinoLobby(env, Ck, Cs, st, games, nameKey, tagKey, session)
 
   local open
   -- (the game's pointer, followed: a finger still down as the game changes is let go for it, and its release taps
@@ -94,8 +99,9 @@ return function(ctx, env)
     st.openedAt = env.now and env.now() or 0
     se("ui.back")
   end
-  -- (back: the game to go back to when this one is left, the Prize Center's; the one open now is closed first)
-  function open(id, back)
+  -- (back: the game to go back to when this one is left, the Prize Vault's; arg: ctx.casinoArg while it's made -- the
+  -- Cage's "ledger"; the one open now is closed first)
+  function open(id, back, arg)
     local make = makers[id]
     if not make then return end
     local was = st.sub
@@ -104,7 +110,9 @@ return function(ctx, env)
       st.sub, st.id, W.pointer = nil, nil, nil
       if was.close then pcall(was.close) end
     end
+    ctx.casinoArg = arg
     local ok, sub = pcall(make, ctx, env)
+    ctx.casinoArg = nil
     if not ok or type(sub) ~= "table" then
       if env.log then pcall(env.log, "casino: %s didn't open (%s)", id, tostring(sub)) end
       se("ui.deny")
@@ -137,26 +145,18 @@ return function(ctx, env)
       return true
     end
     if input:wasPressed("b") then return false end
-    local n, cols = #games, max(1, st.cols)
-    local c = st.cursor
-    -- (the Prize Center's button: the place after the doors, down from the last row)
-    if c > n then
-      if nav.up then c = n end
-    elseif nav.left then c = c - 1
-    elseif nav.right then c = c + 1
-    elseif nav.up then c = c - cols
-    elseif nav.down then
-      c = c + cols
-      if c > n then c = (st.prizeShown and floor((st.cursor - 1) / cols) == floor((n - 1) / cols)) and n + 1 or st.cursor end
-    end
-    if c ~= st.cursor and c >= 1 and (c <= n or (c == n + 1 and st.prizeShown and nav.down)) then
-      st.cursor = c
+    local n = #games
+    -- (the directory turns round: down from the last is the first)
+    local d = (nav.up or nav.left) and -1 or ((nav.down or nav.right) and 1 or 0)
+    if d ~= 0 and n > 1 then
+      st.cursor = (st.cursor - 1 + d) % n + 1
       lobby.moved()
       se("ui.move")
     end
-    if input:wasPressed("a") then
-      if st.cursor > n then prizes() else open(games[st.cursor]) end
-    elseif input:wasPressed("start") then prizes() end
+    if input:wasPressed("a") then open(games[st.cursor])
+    elseif input:wasPressed("start") then prizes()
+    elseif input:wasPressed("select") and makers.cage then open("cage")
+    elseif input:wasPressed("r") and makers.cage then open("cage", nil, "ledger") end
     return true
   end
 
@@ -168,10 +168,15 @@ return function(ctx, env)
       if sub.tap then return sub.tap(arg, x, y) end
       return
     end
+    -- (a game's row: chosen; again, it opens)
     if type(arg) == "number" and arg > GAME and arg <= GAME + #games then
+      if st.cursor == arg - GAME then return open(games[st.cursor]) end
       st.cursor = arg - GAME
-      open(games[st.cursor])
-    end
+      lobby.moved()
+      se("ui.move")
+    elseif arg == LAUNCH then open(games[st.cursor])
+    elseif arg == CAGE and makers.cage then open("cage")
+    elseif arg == LEDGER and makers.cage then open("cage", nil, "ledger") end
   end
 
   function W.scroll(dy, x, y)
@@ -198,12 +203,13 @@ return function(ctx, env)
 
   local function G() return K.graphics() end
 
+  local RK = Ck.ROCKET
   -- a Rocket Ticket: a gold stub with notched ends
   local function ticket(x, y, s)
     K.col(C.gold)
     K.box("fill", K.R(x, y, s * 1.5, s), s * 0.15)
     local g = G()
-    K.col(C.bg)
+    K.col(RK.obsidian)
     g.circle("fill", K.X(x), K.Y(y + s / 2), s * 0.22 * K.sc)
     g.circle("fill", K.X(x + s * 1.5), K.Y(y + s / 2), s * 0.22 * K.sc)
     K.col(C.goldDark)
@@ -213,50 +219,81 @@ return function(ctx, env)
   local function backChip(x, y, d, clock)
     local g = G()
     K.themeHold(true)
-    K.col(C.smoke, 0.92)
+    K.col(RK.obsidian, 0.92)
     g.circle("fill", K.X(x + d / 2), K.Y(y + d / 2), d / 2 * K.sc)
-    K.col(C.gold, 0.9)
+    K.col(RK.crimson, 0.95)
     g.setLineWidth(max(1, 0.4 * K.sc))
     g.circle("line", K.X(x + d / 2), K.Y(y + d / 2), d / 2 * K.sc)
-    K.chevron(x + d / 2 - 0.3, y + d / 2, d * 0.5, C.gold, -1)
+    K.chevron(x + d / 2 - 0.3, y + d / 2, d * 0.5, RK.white, -1)
     K.themeHold(false)
     K.addHit(K.R(x - 1.5, y - 1.5, d + 3, d + 3), "win", BACK)
   end
+  -- a counter in the head: a dark chamfered well, what's in it drawn by the caller
+  local function well(x, y, w)
+    Ck.chamfer(K.R(x, y, w, 7.4), 1.6, RK.obsidian, 0.9, RK.slate, 0.9)
+  end
 
-  -- the head: the Rocket R (the lobby) or the way back, the name, the balance and the tickets
+  -- the head: a gunmetal bar, hazard trim along its foot; the Rocket R (the lobby) or the way back, the name, a badge
+  -- (the lobby: ROCKET CASINO; a game: LIVE while a round's on), then the R-Chips, the Pokédollars, the tickets
   local function drawHead(x, y, w, clock, dt)
+    K.themeHold(true)
+    local bar = K.R(x - 1, y + 0.6, w + 2, 9.8)
+    Ck.chamfer(bar, 2.2, RK.gunmetal, 0.96, RK.slate, 0.9)
+    Ck.hazard(K.R(bar[1] + 3, bar[2] + bar[4] - 1.1, bar[3] * 0.38, 0.8), 0.55)
+    K.themeHold(false)
     local tx = x + 11
-    if st.sub then
-      backChip(x, y + 1.5, 8, clock)
-    else
-      K.themeHold(true)
-      K.grad(K.R(x, y + 1.5, 8, 8), 2, C.goldTop, C.goldDark)
-      K.bold("R", x, y + 2.4, 5.4, C.red, "center", 8)
-      Ck.glaze(K.R(x, y + 1.5, 8, 8), 2)
-      K.themeHold(false)
-    end
-    -- (the right: the tickets, then the balance, each in a well)
+    if st.sub then backChip(x + 0.4, y + 1.7, 7.8, clock)
+    else Ck.emblem(x + 0.6, y + 1.8, 7.6, clock) end
+    -- (the right: the tickets, the Pokédollars (when there's room), the R-Chips)
+    K.themeHold(true)
     local tickets = Cs.tickets()
     local tt = numText(tickets)
-    local tw = K.width(tt, 4.6) + 12
-    local tb = K.R(x + w - tw, y + 1.5, tw, 8)
-    Ck.well(tb, 2.4)
-    ticket(tb[1] + 2.4, tb[2] + 2.4, 3.2)
-    K.text(tt, tb[1] + 9, tb[2] + 1.5, 4.6, C.gold)
+    local tw = K.width(tt, 4.2) + 10.5
+    local tb = K.R(x + w - tw, y + 1.8, tw, 7.4)
+    well(tb[1], tb[2], tw)
+    ticket(tb[1] + 2.2, tb[2] + 2.3, 2.9)
+    K.text(tt, tb[1] + 7.6, tb[2] + 1.4, 4.2, C.gold)
     if st.id ~= "prizes" and not (st.sub and st.sub.live and st.sub.live()) then K.addHit(tb, "win", PRIZES) end
-    local money = Cs.money(session())
-    st.bal = Ck.roll(st.bal, money, dt)
-    local shown = floor(st.bal + 0.5)
+    local s = session()
+    st.bal = Ck.roll(st.bal, Cs.money(s), dt)
+    st.cash = Ck.roll(st.cash, Cs.cash and Cs.cash(s) or 0, dt)
+    local shown, cash = floor(st.bal + 0.5), floor(st.cash + 0.5)
     local mw = Ck.moneyW(shown, 4.6) + 6
-    local mb = K.R(tb[1] - 2 - mw, y + 1.5, mw, 8)
-    Ck.well(mb, 2.4)
-    Ck.money(shown, mb[1] + mb[3] - 3, mb[2] + 1.5, 4.6, C.text, "right")
-    local room = mb[1] - 3 - tx
-    local title = st.sub and T(nameKey[st.id]) or T("casino.title")
-    if room > 20 then
-      local sub = st.sub
-      Ck.sign(title, tx, y + 1.1, room, 8.8, clock, sub and sub.look or Ck.STAGE.lobby, sub and sub.live and sub.live() or false)
+    local mb = K.R(tb[1] - 2 - mw, y + 1.8, mw, 7.4)
+    well(mb[1], mb[2], mw)
+    Ck.money(shown, mb[1] + mb[3] - 3, mb[2] + 1.2, 4.6, RK.amber, "right")
+    local left = mb[1]
+    local cw = Ck.cashW(cash, 3.8) + 5
+    if left - 2 - cw - tx > 60 then
+      left = left - 2 - cw
+      well(left, mb[2], cw)
+      Ck.cash(cash, left + cw - 2.5, mb[2] + 1.6, 3.8, RK.ash, "right")
     end
+    -- (the name, the badge)
+    local room = left - 3 - tx
+    local title = st.sub and T(nameKey[st.id]) or T("casino.title")
+    local live = st.sub and st.sub.live and st.sub.live() or false
+    local badge
+    if not st.sub then badge = T("casino.badge") elseif live then badge = T("casino.live") end
+    local bw = badge and K.width(badge, 2.8) + (live and 7 or 4.5) or 0
+    if room > 16 then
+      local fs = K.fit(title, 5.6, max(10, room - (room - bw > 40 and bw + 3 or 0)))
+      K.bold(title, tx, y + 5.5 - fs * 0.62, fs, RK.white)
+      local nx = tx + K.width(title, fs) + 3
+      if badge and nx + bw <= left - 2 then
+        local bb = K.R(nx, y + 3.2, bw, 4.4)
+        if live then
+          Ck.chamfer(bb, 1.2, RK.crimson, 0.9)
+          K.col(RK.green, floor(clock * 2) % 2 == 0 and 1 or 0.3)
+          G().circle("fill", K.X(bb[1] + 2.4), K.Y(bb[2] + bb[4] / 2), 0.95 * K.sc)
+          K.bold(badge, bb[1] + 4.4, bb[2] + 0.55, 2.8, RK.white)
+        else
+          Ck.chamfer(bb, 1.2, RK.obsidian, 0.8, RK.slate, 0.9)
+          K.bold(badge, bb[1], bb[2] + 0.55, 2.8, RK.ash, "center", bw)
+        end
+      end
+    end
+    K.themeHold(false)
   end
 
   function W.draw(body, clock, portrait)

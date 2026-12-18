@@ -1,24 +1,25 @@
 -- Blackjack, the Casino's table against the dealer (its window is src/apps/casino_blackjack.lua). One player,
 -- a six-pack shoe shuffled for every hand (no counting). Face cards count 10, an Ace 1 or 11. A blackjack --
--- an Ace and a ten-card as the first two -- pays 3 to 2 (down to a whole ₽), a win 1 to 1, a push returns
+-- an Ace and a ten-card as the first two -- pays 3 to 2 (down to a whole chip: a 1-chip blackjack pays 2 back, a 3-chip one 7), a win 1 to 1, a push returns
 -- the stake. The dealer stands on every 17 (a soft one too) and peeks under an Ace or a ten-card: a dealer's
 -- blackjack ends the hand at once (the player's own then pushes), so a double or a split is never lost to it.
 -- The player may hit, stand, double (a hand's first two cards, after a split too: the stake again, one card,
 -- and the hand stands) and split a pair of one rank, once (the stake again; split Aces get one card each and
--- stand; 21 on a split hand is not a blackjack). 21 stands by itself. No insurance, no surrender.
+-- stand; 21 on a split hand is not a blackjack). 21 stands by itself. No insurance, no surrender (so nothing is
+-- ever halved but the 3 to 2: a double or a split is the stake again, whole chips at any stake).
 --
--- Money: the stake is taken at the deal, the extra at a double or a split. When the player's last hand is
+-- Money (R-Chips, Cs.money / take / pay; never the player's Pokédollars): the stake is taken at the deal, the extra at a double or a split. When the player's last hand is
 -- done the dealer's whole play is drawn here and the round is decided (phase "dealer"); the win is held until
 -- the window has turned the cards over and calls Bj.collect, which pays it and counts the round once
 -- (Cs.record "blackjack"). A window closed mid-hand calls Bj.settle: every open hand stands, the dealer plays,
 -- the round is paid.
 --
 --   Bj = blackjack(Cs, deps)   (Cs.blackjack)
---   Bj.STAKES   { 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000 } ; Bj.MIN, Bj.MAX (any whole stake
+--   Bj.STAKES   { 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000 } R-Chips ; Bj.MIN, Bj.MAX (any whole stake
 --               between them is taken) ; Bj.DECKS 6
 --   Bj.value(card) -> 2..11 (an Ace 11) ; Bj.total(cards, n) -> total, soft   (the first n cards, all without
 --               n; soft: an Ace counted 11)
---   Bj.fit(s, stake) -> the biggest of Bj.STAKES no more than `stake` and the wallet, or nil (not even Bj.MIN)
+--   Bj.fit(s, stake) -> the biggest of Bj.STAKES no more than `stake` and the chips held, or nil (not even Bj.MIN)
 --   Bj.deal(s, stake) -> true | false, reason      a round starts: the stake taken, two cards each (the
 --               player, the dealer's shown one, the player, the dealer's hole card). A round already decided
 --               is collected first. Bj.last = the stake last dealt at
@@ -37,19 +38,19 @@
 --   Bj.collect(s) -> paid, tickets   pays the decided round and counts it, once (0, 0 without one)
 --   Bj.settle(s) -> paid, tickets    a round still open: the hands stand, the dealer plays; then collect
 --   Bj.bank(s) -> paid   the game saving (Cs.settleAll): a decided round paid and counted at once (Bj.collect then
---               returns the same, paying nothing again); a hand in play left as it is -- its stake is kept in
---               the save (Cs.hold "blackjack" from the deal to the payment), and a model that finds it there with
+--               returns the same, paying nothing again); a hand in play left as it is -- its stake (chips) is kept
+--               in the save (Cs.hold "blackjack" from the deal to the payment), and a model that finds it there with
 --               no round of its own (that save loaded) gives it back (Cs.void: here, at a deal and at settle)
 --   Bj.stacked  a test's seam: a list of cards put on top of the next shoe, in the order they are drawn
 --               (player, dealer, player, the hole card, then each card as it's asked for); cleared when used
---   reasons: lang/*.lua "reason.blackjack.<reason>": "money" (the wallet can't cover it), "stake" (not a
+--   reasons: lang/*.lua "reason.blackjack.<reason>": "money" (the chips held can't cover it), "stake" (not a
 --       stake the table takes), "busy" (a hand is in play), "phase" (no hand in play), "cards" (not on these
 --       cards: a double past the first two, a split of no pair or a second split)
 
 local floor = math.floor
 
-local STAKES = { 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000 }
-local MIN, MAX, DECKS = 10, 50000, 6
+local STAKES = { 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000 }
+local MIN, MAX, DECKS = 1, 5000, 6
 
 return function(Cs, deps)
   local Bj = { STAKES = STAKES, MIN = MIN, MAX = MAX, DECKS = DECKS, last = nil, stacked = nil }

@@ -1,4 +1,5 @@
--- Rocket Slots, the model behind the Slots app: a five-reel video slot played with money, and a prize
+-- Grinder Reels (once Rocket Slots), the model behind the Casino's slot machine: a five-reel video slot played with
+-- R-Chips (the Casino's wallet, Sl.wallet: src/casino.lua hands itself over; without it, the money), and a prize
 -- corner. 1, 5, 10 or 20 lines are played, the bet on each; a line pays for three, four or five of
 -- a kind from the left. Ditto is wild (it stands in for anything but Bonus; reels 2 to 4 only). Bonus
 -- counts anywhere on the reels: three or more pay on the whole bet and give free spins, whose wins are
@@ -8,13 +9,14 @@
 -- (mod.save "slots"), so they rewind with the money they came from.
 --
 --   Sl = slots(engine, deps)   deps: save (mod.save), rng(n) -> 1..n, badges(s) -> 0..8
---   Sl.BETS { 10, 20, 50, 100, 200, 500, 1000 }   Sl.SYMBOLS   Sl.REELS (five strips of symbol numbers)
---   Sl.WILD, Sl.BONUS, Sl.ROCKET   Sl.PAYS[sym] = { x = { 3, 4, 5 of a kind: × the bet }, t = { tickets for each ₽50 bet } } (a smaller bet's
---       share kept in the save as `bits`, ₽ of bet, and counted with the next win: no ticket is lost to rounding)
+--   Sl.BETS { 1, 2, 5, 10, 20, 50, 100 } (R-Chips a line)   Sl.SYMBOLS   Sl.REELS (five strips of symbol numbers)
+--   Sl.WILD, Sl.BONUS, Sl.ROCKET   Sl.PAYS[sym] = { x = { 3, 4, 5 of a kind: × the bet }, t = { tickets for each 5 chips bet } } (a smaller
+--       bet's share kept in the save as `bits`, chips of bet, and counted with the next win: no ticket is lost to rounding)
+--   Sl.wallet   { money(s), take(s, n), pay(s, n), log(kind, game, chips, extra) } (the Casino's: src/casino.lua)
 --   Sl.BONUS_PAY[n], Sl.FREE[n] (n Bonus: × the whole bet, free spins)   Sl.FREE_MULT
 --   Sl.LINES (each line's row on each reel: -1 top, 0 middle, 1 bottom)   Sl.LINE_SETS { 1, 5, 10, 20 }
 --   Sl.at(r, stop, row) -> the symbol on reel r at that row when it stops at `stop`
---   Sl.payout(a, b, c, d, e) -> × the bet, tickets per ₽50, jackpot, the symbol, how many (the line)
+--   Sl.payout(a, b, c, d, e) -> × the bet, tickets per 5 chips, jackpot, the symbol, how many (the line)
 --   Sl.bonusOn(stops) -> how many Bonus show
 --   Sl.spin(s, level, lines) -> true, result | false, "money"   (the bet × the lines taken, nothing on
 --       a free spin, which keeps the bet that won it; the win held back until Sl.collect(s), when the
@@ -49,7 +51,7 @@ local SYMBOLS = {
   { rocket = true }, { dex = 132, wild = true }, { bonus = true },
 }
 local ROCKET, WILD, BONUS = 8, 9, 10
--- three, four, five of a kind from the left: × the bet, and tickets for every ₽50 bet
+-- three, four, five of a kind from the left: × the bet, and tickets for every 5 chips bet (₽50 before R-Chips)
 local PAYS = {
   { x = { 4, 10, 25 }, t = { 0, 0, 1 } }, { x = { 5, 15, 45 }, t = { 0, 0, 2 } },
   { x = { 8, 25, 90 }, t = { 0, 1, 3 } }, { x = { 12, 50, 150 }, t = { 0, 1, 5 } },
@@ -69,7 +71,8 @@ local REELS = {
   { 1, 5, 2, 1, 4, 9, 6, 4, 1, 2, 1, 2, 3, 9, 1, 4, 8, 1, 2, 3, 2, 3, 2, 1, 3, 5, 10, 1, 3, 7 },
   { 3, 4, 1, 2, 1, 2, 4, 1, 2, 1, 3, 8, 6, 1, 2, 5, 1, 3, 8, 3, 1, 5, 4, 3, 7, 2, 1, 10, 1, 2 },
 }
-local BETS = { 10, 20, 50, 100, 200, 500, 1000 }
+local BETS = { 1, 2, 5, 10, 20, 50, 100 }
+local TICKET_BET = 5
 -- (the bets before ₽10 / ₽20 / ₽200 came, 2026-12-10: a free spin kept then carries its bet's place in them)
 local OLD_BETS = { 3, 4, 6, 7 }
 -- the twenty lines (rows on reels 1 to 5)
@@ -196,9 +199,18 @@ return function(engine, deps)
     d.tickets = tonumber(d.tickets) or 0
     d.stats = d.stats or { spins = 0, bet = 0, won = 0, jackpots = 0 }
     -- (kept before the bets' new steps: free spins' bet moved to its place among them)
-    if d.v ~= 2 then
+    if d.v ~= 2 and d.v ~= 3 then
       if type(d.free) == "table" then d.free.level = OLD_BETS[tonumber(d.free.level) or 1] or 3 end
       d.v = 2
+    end
+    -- (kept before R-Chips: the counts and a ticket's share in Pokédollars, now in chips; free spins keep their
+    -- bet's step)
+    if d.v == 2 then
+      local sd = d.stats
+      sd.bet = floor((tonumber(sd.bet) or 0) / 10)
+      sd.won = floor((tonumber(sd.won) or 0) / 10)
+      d.bits = floor((tonumber(d.bits) or 0) / 10)
+      d.v = 3
     end
     return d
   end
@@ -246,16 +258,36 @@ return function(engine, deps)
   end
   local Port = deps.port
   local function money(s)
+    local W = Sl.wallet
+    if W then return W.money(s) end
     if Port then return Port.money(s) end
     return max(0, floor(tonumber(s and s.money) or 0))
   end
-  local function setMoney(s, n)
-    if Port then Port.setMoney(s, n) else s.money = n end
+  local function takeMoney(s, n)
+    local W = Sl.wallet
+    if W then return W.take(s, n) end
+    if money(s) < n then return false end
+    if Port then Port.setMoney(s, money(s) - n) else s.money = money(s) - n end
+    return true
+  end
+  local function payMoney(s, n)
+    local W = Sl.wallet
+    if W then return W.pay(s, n) end
+    if Port then
+      Port.pay(s, n)
+    else
+      local Prize = engine("src.core.game3.battle.prize")
+      if Prize and Prize.apply then Prize.apply(s, n) else s.money = min(MAX_MONEY, money(s) + n) end
+    end
+  end
+  local function log(kind, game, chips, extra)
+    local W = Sl.wallet
+    if W and W.log then pcall(W.log, kind, game, chips, extra) end
   end
 
   local function newResult()
     local r = { stops = {}, level = 1, lines = 1, won = {}, count = {}, sym = {}, symbol = nil, scatters = 0, free = false,
-                mult = 1, freeAdded = 0, pays = 0, tickets = 0, jackpot = false, freeTotal = nil, bits = 0 }
+                mult = 1, freeAdded = 0, pays = 0, tickets = 0, jackpot = false, freeTotal = nil, bits = 0, cost = 0 }
     for i = 1, NREELS do r.stops[i] = 1 end
     for l = 1, #LINES do r.won[l], r.count[l], r.sym[l] = 0, 0, false end
     return r
@@ -279,13 +311,10 @@ return function(engine, deps)
     if not held or banked then return 0 end
     banked = true
     local pays, tickets = result.pays, result.tickets
-    if pays > 0 and s then
-      if Port then
-        Port.pay(s, pays)
-      else
-        local Prize = engine("src.core.game3.battle.prize")
-        if Prize and Prize.apply then Prize.apply(s, pays) else s.money = min(MAX_MONEY, money(s) + pays) end
-      end
+    if pays > 0 and s then payMoney(s, pays) end
+    -- (the ledger: the spin's net, a free spin's only when it won)
+    if s and (pays > 0 or not result.free) then
+      log("round", "slots", pays - result.cost, tickets > 0 and { tickets = tickets } or nil)
     end
     local d = data()
     if tickets > 0 then d.tickets = d.tickets + tickets end
@@ -336,8 +365,7 @@ return function(engine, deps)
     lines = max(1, min(#LINES, floor(tonumber(lines) or 1)))
     if not free then
       cost = bet * lines
-      if money(s) < cost then return false, "money" end
-      setMoney(s, money(s) - cost)
+      if not takeMoney(s, cost) then return false, "money" end
     end
     local st = result.stops
     for r = 1, NREELS do st[r] = roll(#REELS[r]) end
@@ -374,10 +402,11 @@ return function(engine, deps)
     save(d)
     result.level, result.lines, result.symbol, result.scatters = level, lines, symbol, scatters
     result.free, result.mult, result.freeAdded, result.freeTotal = free ~= nil, mult, added, nil
-    -- (tickets for each ₽50 of a winning line's bet; what's short of one carried to the next)
+    -- (tickets for each 5 chips of a winning line's bet; what's short of one carried to the next)
     local bits = (tonumber(d.bits) or 0) + worth
-    local tickets = floor(bits / 50)
-    result.pays, result.tickets, result.jackpot, result.bits = pays, tickets, jackpot, bits - tickets * 50
+    local tickets = floor(bits / TICKET_BET)
+    result.pays, result.tickets, result.jackpot, result.bits = pays, tickets, jackpot, bits - tickets * TICKET_BET
+    result.cost = cost
     held = true
     return true, result
   end
@@ -773,6 +802,7 @@ return function(engine, deps)
       p.claimed = true
     end
     save(d)
+    log("prize", nil, 0, { tickets = -p.cost, name = p.name, dex = p.kind == "mon" and p.dex or nil })
     return true, where
   end
 

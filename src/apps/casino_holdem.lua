@@ -2,9 +2,9 @@
 -- and three computer opponents.
 --
 -- The show: first the tables (three cards: the blinds and the buy-in, each word on a slanted plate, the card
--- under the cursor lit, dimmed when the wallet can't; a stack waiting from before: Carry on or Cash out, the
--- chips in a well). Then an oval of blue felt: the player at the bottom with their two cards face up, the three
--- opponents round it (left, across, right; along the top when the window is upright), each a slanted plate
+-- under the cursor lit, dimmed when the R-Chips held can't cover its buy-in; a stack waiting from before: Carry
+-- on or Cash out, the chips in a well). Every amount is R-Chips (Ck.money draws the chip mark and the number).
+-- Then an oval of blue felt: the player at the bottom with their two cards face up, the three opponents round it (left, across, right; along the top when the window is upright), each a slanted plate
 -- with a name and a stack, two card backs (turned over at a showdown, gone when folded), the chips bet this
 -- round in front of them, the dealer's button, and what they last did on a small slanted plate in the action's
 -- colour that pops in. The board's five cards in the middle, dealt one by one, the pot (and side pots) on a
@@ -259,7 +259,7 @@ return function(ctx, env)
     if not S.canRaise then return toast(REASON.closed, true) end
     acted(Hd.act("raise", st.amount))
   end
-  -- the raise's steps: a big blind at a time, bigger ones as it grows
+  -- the raise's steps: a big blind at a time, bigger ones as it grows (whole chips at every table)
   local function stepOf(S, n)
     local k = n / S.bb
     return S.bb * (k >= 100 and 10 or (k >= 40 and 5 or (k >= 16 and 2 or 1)))
@@ -1166,7 +1166,7 @@ return function(ctx, env)
       local n = #Hd.TABLES
       local across = w > h * 1.1
       local gap = 3
-      local money = Cs.money(session())
+      local held = Cs.money(session())   -- (R-Chips)
       for i = 1, n do
         local e = K.stagger(since, i - 1, 0.05, 0.3)
         local b
@@ -1179,7 +1179,7 @@ return function(ctx, env)
           b = K.R(x, y + head + (i - 1) * (ch + gap), w, ch)
         end
         K.rise(e, 5)
-        tableCard(b, i, st.cursor == i, money >= Hd.TABLES[i].buy, clock)
+        tableCard(b, i, st.cursor == i, held >= Hd.TABLES[i].buy, clock)
         K.settle(e)
       end
     end

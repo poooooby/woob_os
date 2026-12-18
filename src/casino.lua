@@ -6,16 +6,28 @@
 --                               factory), slots (Sl: the tickets are its), port (the Game Boy games:
 --                               src/gb/port.lua), pmd (src/pmd_data.lua), maxDex (151 | 251 | nil: all)
 --   Cs.GAMES   { "slots", "roulette", "blackjack", "holdem", "race", "fight" } (the lobby's order)
---   Cs.CHIPS   { 100, 500, 1000, 5000, 10000 }: what a table's stake is counted in
---   Cs.money(s) ; Cs.take(s, n) -> true | false (not enough: nothing taken) ; Cs.pay(s, n) (past the
+--   Cs.CHIPS   { 1, 5, 10, 50, 100, 500, 1000 }: what a table's stake is counted in (R-Chips)
+--   R-Chips: every table plays in them, never the player's Pokédollars. The Cage (src/cage.lua) changes one for
+--   the other: 1 R-Chip = Cs.RATE (₽10); chips cashed back pay Cs.CUT (5%) less. The chips are kept in the save
+--   (Cs.data().chips), so they rewind with it as the money they came from does.
+--   Cs.money(s) -> the R-Chips held ; Cs.take(s, n) -> true | false (not enough: nothing taken) ; Cs.pay(s, n)
+--       (s: the session, as it was when these were Pokédollars; nil: nothing)
+--   Cs.cash(s) -> the player's Pokédollars ; Cs.takeCash(s, n) -> true | false ; Cs.payCash(s, n) (past the
 --       wallet's ₽999,999 the rest goes where the game's own prize money goes: the Bank)
+--   Cs.buyIn(s, chips) -> true, ₽ paid | false, "money"   chips bought at the rate
+--   Cs.cashOut(s, chips) -> true, ₽ paid | false, "chips"   chips sold back, the cut kept (rounded down)
+--   Cs.cashFor(chips) -> what cashing them out pays
+--   The ledger: Cs.log(kind, game, chips, extra) one entry { t (os.time), kind, game, chips (+ / -), yen, tickets,
+--       name } at the front of Cs.data().ledger (Cs.LEDGER at most); kinds "round" (Cs.record: a round's net
+--       result), "buy" / "cash" (the Cage's cash), "trade" (valuables), "pawn" / "redeem" / "forfeit" (a pawned
+--       Pokémon), "prize" (the Prize Vault: tickets spent). Cs.ledger() -> the entries, newest first
 --   Cs.rng(n) -> 1..n ; Cs.random() -> [0, 1)   (love.math's; a test swaps either)
 --   Cards: a card is 1..52. Cs.rankOf(card) -> 2..14 (11 Jack, 12 Queen, 13 King, 14 Ace) ;
 --       Cs.suitOf(card) -> 1 spades, 2 hearts, 3 diamonds, 4 clubs ; Cs.card(rank, suit) ;
 --       Cs.shuffle(deck, decks) fills `deck` with `decks` (1) packs in a new order (Cs.rng) -> deck
 --   Cs.record(game, staked, paid) -> tickets   one round's count (plays, staked, won, the best win), kept
 --       in mod.save "casino"; a long shot's win gives Rocket Tickets (Cs.ticketsFor)
---   Cs.ticketsFor(staked, paid) -> n   10x the stake or more: 1 per ₽1,000 staked; 30x or more: 2
+--   Cs.ticketsFor(staked, paid) -> n   10x the stake or more: 1 per 100 R-Chips staked; 30x or more: 2
 --   Cs.stats(game) -> { plays, staked, won, best } ; Cs.tickets() -> the Rocket Tickets held
 --   Cs.data() -> the kept table (a model keeps what must rewind with the save under its own name:
 --       Cs.data().holdem ...) ; Cs.keep() writes it
@@ -39,13 +51,19 @@
 local floor, max, min = math.floor, math.max, math.min
 
 local MAX_MONEY = 999999
+local MAX_CHIPS = 9999999
+local RATE, CUT = 10, 0.05
+local LEDGER = 50
+-- (the save's casino table: 3 since R-Chips -- a table kept before it counted Pokédollars)
+local VERSION = 3
 local GAMES = { "slots", "roulette", "blackjack", "holdem", "race", "fight" }
-local CHIPS = { 10, 50, 100, 500, 1000, 5000, 10000 }
+local CHIPS = { 1, 5, 10, 50, 100, 500, 1000 }
 
 return function(engine, deps)
   deps = deps or {}
   local Port = deps.port
-  local Cs = { GAMES = GAMES, CHIPS = CHIPS, store = deps.save, pmd = deps.pmd or {} }
+  local Cs = { GAMES = GAMES, CHIPS = CHIPS, RATE = RATE, CUT = CUT, LEDGER = LEDGER, MAX_CHIPS = MAX_CHIPS,
+               store = deps.save, pmd = deps.pmd or {} }
 
   -- ------- the dice
   function Cs.rng(n)
@@ -73,49 +91,140 @@ return function(engine, deps)
     return deck
   end
 
-  -- ------- the wallet
-  function Cs.money(s)
-    if not s then return 0 end
-    if Port then return tonumber(Port.money(s)) or 0 end
-    return tonumber(s.money) or 0
-  end
-  function Cs.take(s, n)
-    n = max(0, floor(tonumber(n) or 0))
-    if not s or Cs.money(s) < n then return false end
-    if Port then Port.setMoney(s, Cs.money(s) - n) else s.money = Cs.money(s) - n end
-    return true
-  end
-  function Cs.pay(s, n)
-    n = max(0, floor(tonumber(n) or 0))
-    if not s or n <= 0 then return end
-    if Port then
-      Port.pay(s, n)
-    else
-      local Prize = engine and engine("src.core.game3.battle.prize")
-      if Prize and Prize.apply then Prize.apply(s, n) else s.money = min(MAX_MONEY, Cs.money(s) + n) end
+  -- ------- what's kept
+  -- (a table kept before R-Chips counted Pokédollars: its counts, Hold'em's stack and pot, a held stake moved
+  -- over at the rate -- the stack and pot rounded up, so nobody loses a Pokédollar to it; a stake held then is
+  -- given back as the Pokédollars it was, `openYen`)
+  local function moveToChips(d)
+    for _, st in pairs(d.stats) do
+      if type(st) == "table" then
+        st.staked = floor((tonumber(st.staked) or 0) / RATE)
+        st.won = floor((tonumber(st.won) or 0) / RATE)
+        st.best = floor((tonumber(st.best) or 0) / RATE)
+      end
+    end
+    local h = d.holdem
+    if type(h) == "table" then
+      if type(h.stack) == "number" then h.stack = math.ceil(h.stack / RATE) end
+      if type(h.pot) == "number" then h.pot = math.ceil(h.pot / RATE) end
+      if type(h.bought) == "number" then h.bought = math.ceil(h.bought / RATE) end
+    end
+    if type(d.open) == "table" then
+      d.openYen, d.open = d.open, nil
     end
   end
-
-  -- ------- what's kept
   -- (read from the save each time, as it may have been loaded again; kept loose without one)
   local loose
   function Cs.data()
     local store = Cs.store
     local d = store and store:get("casino") or loose
     if type(d) ~= "table" then
-      d = { stats = {} }
+      d = { stats = {}, chips = 0, v = VERSION }
       if store then store:set("casino", d) else loose = d end
     end
     if type(d.stats) ~= "table" then d.stats = {} end
+    if d.v ~= VERSION then
+      moveToChips(d)
+      d.v = VERSION
+    end
+    if type(d.chips) ~= "number" then d.chips = 0 end
     return d
   end
   function Cs.keep()
     if Cs.store then Cs.store:set("casino", Cs.data()) end
   end
 
+  -- ------- the player's Pokédollars (the Cage's side of the counter)
+  function Cs.cash(s)
+    if not s then return 0 end
+    if Port then return tonumber(Port.money(s)) or 0 end
+    return tonumber(s.money) or 0
+  end
+  function Cs.takeCash(s, n)
+    n = max(0, floor(tonumber(n) or 0))
+    if not s or Cs.cash(s) < n then return false end
+    if Port then Port.setMoney(s, Cs.cash(s) - n) else s.money = Cs.cash(s) - n end
+    return true
+  end
+  function Cs.payCash(s, n)
+    n = max(0, floor(tonumber(n) or 0))
+    if not s or n <= 0 then return end
+    if Port then
+      Port.pay(s, n)
+    else
+      local Prize = engine and engine("src.core.game3.battle.prize")
+      if Prize and Prize.apply then Prize.apply(s, n) else s.money = min(MAX_MONEY, Cs.cash(s) + n) end
+    end
+  end
+
+  -- ------- the R-Chips (what every table plays with)
+  function Cs.money(s)
+    if not s then return 0 end
+    return max(0, floor(Cs.data().chips))
+  end
+  function Cs.take(s, n)
+    n = max(0, floor(tonumber(n) or 0))
+    if not s or Cs.money(s) < n then return false end
+    local d = Cs.data()
+    d.chips = d.chips - n
+    Cs.keep()
+    return true
+  end
+  function Cs.pay(s, n)
+    n = max(0, floor(tonumber(n) or 0))
+    if not s or n <= 0 then return end
+    local d = Cs.data()
+    d.chips = min(MAX_CHIPS, d.chips + n)
+    Cs.keep()
+  end
+
+  -- ------- the ledger
+  function Cs.log(kind, game, chips, extra)
+    local d = Cs.data()
+    if type(d.ledger) ~= "table" then d.ledger = {} end
+    local L = d.ledger
+    local e = { t = os.time(), kind = kind, game = game, chips = floor(tonumber(chips) or 0) }
+    if type(extra) == "table" then
+      e.yen, e.tickets, e.name, e.dex, e.n = extra.yen, extra.tickets, extra.name, extra.dex, extra.n
+    end
+    table.insert(L, 1, e)
+    for i = #L, LEDGER + 1, -1 do L[i] = nil end
+    Cs.keep()
+    return e
+  end
+  local EMPTY = {}
+  function Cs.ledger()
+    local L = Cs.data().ledger
+    return type(L) == "table" and L or EMPTY
+  end
+
+  -- ------- buying chips, cashing them back
+  function Cs.cashFor(chips)
+    chips = max(0, floor(tonumber(chips) or 0))
+    return floor(chips * RATE * (1 - CUT) + 1e-9)
+  end
+  function Cs.buyIn(s, chips)
+    chips = max(0, floor(tonumber(chips) or 0))
+    local yen = chips * RATE
+    if not s or chips <= 0 then return false, "money" end
+    if Cs.money(s) + chips > MAX_CHIPS then return false, "full" end
+    if not Cs.takeCash(s, yen) then return false, "money" end
+    Cs.pay(s, chips)
+    Cs.log("buy", nil, chips, { yen = -yen })
+    return true, yen
+  end
+  function Cs.cashOut(s, chips)
+    chips = max(0, floor(tonumber(chips) or 0))
+    if not s or chips <= 0 or not Cs.take(s, chips) then return false, "chips" end
+    local yen = Cs.cashFor(chips)
+    Cs.payCash(s, yen)
+    Cs.log("cash", nil, -chips, { yen = yen })
+    return true, yen
+  end
+
   function Cs.ticketsFor(staked, paid)
     if staked <= 0 or paid < staked * 10 then return 0 end
-    return floor(staked / 1000) * (paid >= staked * 30 and 2 or 1)
+    return floor(staked / 100) * (paid >= staked * 30 and 2 or 1)
   end
   function Cs.stats(game)
     local all = Cs.data().stats
@@ -135,6 +244,7 @@ return function(engine, deps)
     Cs.keep()
     local t = Cs.ticketsFor(staked, paid)
     if t > 0 and deps.slots and deps.slots.addTickets then deps.slots.addTickets(t) else t = 0 end
+    Cs.log("round", game, paid - staked, t > 0 and { tickets = t } or nil)
     return t
   end
   function Cs.tickets() return deps.slots and deps.slots.tickets and deps.slots.tickets() or 0 end
@@ -154,6 +264,15 @@ return function(engine, deps)
   end
   function Cs.void(s, game)
     local d = Cs.data()
+    -- (a stake held before R-Chips: given back as the Pokédollars it was)
+    local y = type(d.openYen) == "table" and d.openYen or nil
+    if y and y[game] ~= nil and s then
+      local n = max(0, floor(tonumber(y[game]) or 0))
+      y[game] = nil
+      if next(y) == nil then d.openYen = nil end
+      Cs.keep()
+      if n > 0 then Cs.payCash(s, n) end
+    end
     local o = type(d.open) == "table" and d.open or nil
     if not o or o[game] == nil then return 0 end
     local n = max(0, floor(tonumber(o[game]) or 0))
@@ -180,7 +299,7 @@ return function(engine, deps)
     end
     bank(deps.slots)
     for i = 2, #GAMES do bank(Cs[GAMES[i]]) end
-    if not Port and type(save) == "table" and save ~= s and save.money ~= nil then save.money = Cs.money(s) end
+    if not Port and type(save) == "table" and save ~= s and save.money ~= nil then save.money = Cs.cash(s) end
     return paid
   end
 
@@ -225,6 +344,9 @@ return function(engine, deps)
     end
     return name or ("No. " .. tostring(dex))
   end
+
+  -- (Grinder Reels plays from the same R-Chips)
+  if deps.slots then deps.slots.wallet = Cs end
 
   -- ------- the tables
   for i = 2, #GAMES do

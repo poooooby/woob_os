@@ -22,7 +22,7 @@
 --                          a wild flail when nearly out; Wobbuffet hits back what it takes
 --
 --   Fi = fight(Cs, deps)   deps.load("src/casino/fighters.lua"), deps.pmd (a fighter needs a sprite)
---   Fi.STAKES              the stake's steps, ₽10 .. ₽50,000 ; Fi.MIN / Fi.MAX ; Fi.LIMIT (seconds) ;
+--   Fi.STAKES              the stake's steps, in R-Chips: 1 .. 5,000 ; Fi.MIN / Fi.MAX ; Fi.LIMIT (seconds) ;
 --                          Fi.MARGIN (0.92: what the odds pay back) ; Fi.F (the fighters' data)
 --   Fi.roster() -> { dex, ... }      every fighter this game has (a sprite, and Cs.has), by number
 --   Fi.stat(base, iv, isHp) -> the level 50 stat ; Fi.grade(ivSum) -> 1..5 stars
@@ -48,9 +48,10 @@
 --   Fi.deal(slot)                       a new bout in that place (of its kind)
 --   Fi.pays(bout, side, stake) -> what a win pays (the stake × the odds, rounded down)
 --   Fi.least(bout, side) -> stake, its step in Fi.STAKES   the least a win there pays more than (×1.05 .. ×1.09:
---                          ₽20; a stake a win would only hand back is refused)
+--                          20 chips, ×1.10 .. ×1.19: 10, ×1.20 .. ×1.49: 5, ×1.50 .. ×1.99: 2, then 1; a stake
+--                          a win would only hand back is refused)
 --   Fi.bet(s, slot, side, stake) -> result | nil, reason ("busy" | "bout" | "stake" (out of the steps' range, or
---       under Fi.least) | "money")
+--       under Fi.least) | "money" (not enough R-Chips))
 --       takes the stake and fights the bout out: result = { bout, slot, side, stake, pays, winner, won,
 --       events, seconds }, held until it's collected
 --   Fi.result() -> the held result | nil
@@ -69,7 +70,7 @@ local CRIT, CRIT_P = 2, 0.07
 local MARGIN = 0.92
 local ODDS_MIN, ODDS_MAX = 105, 2500
 local SIMS, QUICK = 800, 140
-local STAKES = { 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000 }
+local STAKES = { 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000 }   -- R-Chips
 local NORMAL = 0
 -- a kind's band: the favourite's chance
 local BAND = { close = { 0.5, 0.6 }, clear = { 0.64, 0.79 }, david = { 0.8, 0.93 } }
@@ -388,9 +389,9 @@ return function(Cs, deps)
   function Fi.pays(bout, sideN, stake)
     return floor(stake * bout.odds[sideN] / 100)
   end
-  -- the least of the stakes a win on that side pays more than (a ₽10 win at ×1.05 rounds down to the ₽10 staked,
-  -- so a favourite that short is ₽20 at least: the odds stay what they are, and the house's edge with them) -> the
-  -- stake, its step
+  -- the least of the stakes a win on that side pays more than (a 10-chip win at ×1.05 rounds down to the 10
+  -- staked, so a favourite that short is 20 chips at least; a single chip pays more back only from ×2: the odds
+  -- stay what they are, and the house's edge with them) -> the stake, its step
   function Fi.least(bout, sideN)
     for i = 1, #STAKES do
       if Fi.pays(bout, sideN, STAKES[i]) > STAKES[i] then return STAKES[i], i end
@@ -462,7 +463,7 @@ return function(Cs, deps)
     return card
   end
 
-  -- ------- the money
+  -- ------- the stake (R-Chips, through Cs.take / Cs.pay: never the player's Pokédollars)
   local held
   function Fi.result() return held end
   function Fi.bet(s, slot, sideN, stake)

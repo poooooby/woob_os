@@ -677,4 +677,15 @@ return {
       Walk = { w = 26, h = 20, n = 4, d = { 8, 10, 8, 10 }, ox = -13, oy = -15, y = 22 },
       Hop = { w = 27, h = 46, n = 10, d = { 2, 1, 2, 3, 4, 4, 3, 2, 1, 2 }, ox = -15, oy = -41, hit = 9, y = 42 },
     } },
+  ["53p"] = { file = "assets/pmd/53p.png", dex = 53, w = 40, h = 320, gx = 0, gy = 0, shadow = 0,
+    anims = {
+      Normal = { w = 40, h = 40, n = 1, d = { 60 }, ox = -20, oy = -40, y = 0 },
+      Happy = { w = 40, h = 40, n = 1, d = { 60 }, ox = -20, oy = -40, y = 40 },
+      Joyous = { w = 40, h = 40, n = 1, d = { 60 }, ox = -20, oy = -40, y = 80 },
+      Surprised = { w = 40, h = 40, n = 1, d = { 60 }, ox = -20, oy = -40, y = 120 },
+      Worried = { w = 40, h = 40, n = 1, d = { 60 }, ox = -20, oy = -40, y = 160 },
+      Sigh = { w = 40, h = 40, n = 1, d = { 60 }, ox = -20, oy = -40, y = 200 },
+      Angry = { w = 40, h = 40, n = 1, d = { 60 }, ox = -20, oy = -40, y = 240 },
+      Inspired = { w = 40, h = 40, n = 1, d = { 60 }, ox = -20, oy = -40, y = 280 },
+    } },
 }

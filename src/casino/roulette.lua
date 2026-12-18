@@ -1,7 +1,8 @@
 -- Roulette, the model behind the Casino's roulette table: a European wheel, 37 pockets (0 to 36, one green
 -- zero). Chips go on any number of spots; the whole stake is taken when the wheel spins and the pocket is
--- drawn then (the ball's run is only shown). The win is held back until the ball has landed (Ro.collect),
--- so the money doesn't tell before; a window closed mid-spin settles it (Ro.settle). Every spot returns
+-- drawn then (the ball's run is only shown). Every amount is R-Chips (Cs.money / take / pay: the Casino's
+-- chips, never the player's Pokédollars). The win is held back until the ball has landed (Ro.collect),
+-- so the chips don't tell before; a window closed mid-spin settles it (Ro.settle). Every spot returns
 -- exactly 36/37 of what's put on it (97.3%): a number pays 35 to 1 and covers one pocket of 37, the even
 -- chances pay 1 to 1 and cover 18, a dozen or a column pays 2 to 1 and covers 12. Zero loses every outside
 -- bet. Nothing is kept in the save but the Casino's own counts (Cs.record); the history is this run's.
@@ -16,8 +17,8 @@
 --                 47..49  "column", n = 1..3 (1 4 7 .., 2 5 8 .., 3 6 9 ..), pays 2
 --   Ro.NUMBER (0: + n + 1), Ro.RED_SPOT, Ro.BLACK, Ro.ODD, Ro.EVEN, Ro.LOW, Ro.HIGH, Ro.DOZEN (43: + 1..3),
 --   Ro.COLUMN (46: + 1..3)   the spots' numbers
---   Ro.MAX_SPOT 50000, Ro.MAX_TABLE 200000   the most on one spot, on the table
---   bets: a table, bets[spot] = the money on it (nil / 0: none). The window's; never kept here.
+--   Ro.MAX_SPOT 5000, Ro.MAX_TABLE 20000   the most R-Chips on one spot, on the table
+--   bets: a table, bets[spot] = the R-Chips on it (nil / 0: none). The window's; never kept here.
 --   Ro.total(bets) ; Ro.wins(spot, n) ; Ro.payout(bets, n) -> what comes back when n comes up (a winning
 --       spot's stake and its win: stake x (pays + 1))
 --   Ro.canBet(s, bets, spot, amount) -> true | false, reason   may `amount` more go on that spot?
@@ -31,7 +32,7 @@
 --   Ro.result   the last round collected: { n, color, index, staked, paid, tickets } (nil before one)
 --   Ro.history  the last Ro.HISTORY (12) numbers, the newest first
 --   reasons: lang/*.lua "reason.roulette.<reason>": "empty" (nothing on the table), "spot" (past the most
---       on one spot), "table" (past the most on the table), "money" (more than the wallet), "amount" (not a
+--       on one spot), "table" (past the most on the table), "money" (more than the R-Chips held), "amount" (not a
 --       whole positive amount), "busy" (a spin still to be collected)
 
 local floor = math.floor
@@ -39,7 +40,7 @@ local floor = math.floor
 local WHEEL = { 0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14,
                 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26 }
 local RED_LIST = { 1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36 }
-local MAX_SPOT, MAX_TABLE, HISTORY = 50000, 200000, 12
+local MAX_SPOT, MAX_TABLE, HISTORY = 5000, 20000, 12   -- (R-Chips)
 local NUMBER, RED_SPOT, BLACK, ODD, EVEN, LOW, HIGH, DOZEN, COLUMN = 0, 38, 39, 40, 41, 42, 43, 43, 46
 local NSPOTS = 49
 

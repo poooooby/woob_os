@@ -96,7 +96,7 @@ return function(ctx, env)
   -- (the buttons), "wait" (a card on its way after a press), "dealer" (the hole card, the dealer's cards, the
   -- beat before the results), "done" (the round on the table, the stake and Deal again)
   local st = {
-    phase = "bet", stake = Bj.fit(session(), Bj.last or 1000) or Bj.MIN, focus = 1, cols = 4, active = 0,
+    phase = "bet", stake = Bj.fit(session(), Bj.last or 100) or Bj.MIN, focus = 1, cols = 4, active = 0,
     readyAt = 0, cardAt = 0, doneAt = 0, endedAt = -10, chipAt = -10, splitAt = -10, sweepAt = -10,
     peekAt = false, resultAt = false, won = 0, natural = false, dealerPop = false,
     popAt = { [0] = false, false, false }, dblAt = { false, false }, toast = nil,
@@ -690,11 +690,17 @@ return function(ctx, env)
         local sw = tw * 0.5 - 1
         sb, db = K.R(x0, y, sw, BTN_H), K.R(x0 + sw + 2, y, tw - sw - 2, BTN_H)
       end
-      -- (the stake rolls to its value, in hundreds: a few amounts made into text, not one a frame)
+      -- (the stake rolls to its value in R-Chips, by tens or hundreds on the way when it's that big: a few
+      -- amounts made into text, not one a frame; exact once there)
       mv.stake = Ck.roll(mv.stake, st.stake, dt)
-      Ck.stepper(sb, floor(mv.stake / 100 + 0.5) * 100, false, STAKE_DOWN, STAKE_UP)
+      local shown = mv.stake
+      if shown ~= st.stake then
+        local unit = shown >= 1000 and 100 or (shown >= 100 and 10 or 1)
+        shown = floor(shown / unit + 0.5) * unit
+      end
+      Ck.stepper(sb, shown, false, STAKE_DOWN, STAKE_UP)
       Ck.button(db, T("blackjack.deal"), "gold", true, DEAL, not can)
-      -- (dimmed for an empty wallet: a tap still says why)
+      -- (dimmed with no chips to stake: a tap still says why)
       if not can then K.addHit(db, "win", DEAL) end
     else
       local playing, waiting = st.phase == "player", st.phase == "wait"

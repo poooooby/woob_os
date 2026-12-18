@@ -36,21 +36,24 @@ local IN, HOLD, OUT, STALE = 0.3, 4, 0.35, 600
 -- swiped up: past FLICK units it goes, sliding AWAY units more over AWAY_T seconds; short of it, back over BACK_T
 local FLICK, AWAY, AWAY_T, BACK_T = 6, 30, 0.2, 0.22
 local APP = { outbid = "auction", won = "auction", lost = "auction", soon = "auction", gts = "gts",
-              bank = "bank", challenge = "challenges", errand = "errands", swarm = "news", story = "news", gps = "map" }
+              bank = "bank", challenge = "challenges", errand = "errands", swarm = "news", story = "news", gps = "map",
+              cageSoon = "slots", cageGone = "slots" }
 local SOUND = { outbid = "SE_FAILURE", won = "SE_SUCCESS", lost = "SE_SELECT", soon = "SE_SELECT", gts = "SE_PC_LOGIN",
                 bank = "SE_M_PAY_DAY", challenge = "SE_SUCCESS",
-                errand = "SE_BALL_TRAY_BALL", swarm = "SE_PIN", story = "SE_PIN", gps = "SE_SUCCESS" }
+                errand = "SE_BALL_TRAY_BALL", swarm = "SE_PIN", story = "SE_PIN", gps = "SE_SUCCESS",
+                cageSoon = "SE_SELECT", cageGone = "SE_FAILURE" }
 -- (our own sounds: src/sfx.lua; the game's above with the option off)
 local UI = { outbid = "ui.outbid", lost = "ui.lost" }
 local TEXT = { outbid = "notify.outbid", won = "notify.won", lost = "notify.lost", soon = "notify.soon", gts = "notify.gts",
                bank = "notify.bank", challenge = "notify.challenge",
-               errand = "notify.errand", swarm = "notify.swarm", story = "notify.story", gps = "notify.gps" }
+               errand = "notify.errand", swarm = "notify.swarm", story = "notify.story", gps = "notify.gps",
+               cageSoon = "notify.cageSoon", cageGone = "notify.cageGone" }
 local TITLE = { auction = "app.auction", gts = "app.gts", bank = "app.bank",
-                challenges = "app.challenges", errands = "app.errands", news = "app.news", map = "app.map" }
+                challenges = "app.challenges", errands = "app.errands", news = "app.news", map = "app.map", slots = "app.slots" }
 -- each app's own switch (Settings > Notifications), and the order Settings lists them in
 local SETTING = { auction = "notifyAuction", gts = "notifyGts", bank = "notifyBank",
-                  errands = "notifyErrands", challenges = "notifyChallenges", news = "notifyNews" }
-local APPS = { "auction", "gts", "bank", "errands", "challenges", "news" }
+                  errands = "notifyErrands", challenges = "notifyChallenges", news = "notifyNews", slots = "notifyCasino" }
+local APPS = { "auction", "gts", "bank", "errands", "challenges", "news", "slots" }
 -- the field's banner in the game's own pixels, on a 240 x 160 picture (a narrower one: Nt.drawField)
 local FIELD = { x = 36, y = 4, w = 168, h = 22 }
 

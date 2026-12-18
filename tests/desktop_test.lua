@@ -1386,6 +1386,11 @@ function slotsSave.get(self, k) return self.data[k] end
 function slotsSave.set(self, k, v) self.data[k] = v end
 local slotsStore0, slotsRng0 = Sl.store, Sl.rng
 Sl.store = slotsSave
+-- (the machine plays in R-Chips, the Casino's: its save in the same stand-in, kept on it -- this chunk is at
+-- Lua's 200 locals; `slotsSave.chips(n)` sets them)
+slotsSave.cw = X._test.casino
+slotsSave.store0 = slotsSave.cw.store
+slotsSave.cw.store = slotsSave
 do
   -- the machine's return, exactly: every way five reels can show (by how many of each symbol a
   -- reel has), the Bonus's pays and the free spins
@@ -1458,68 +1463,74 @@ local function stopsFor(a, b, c, d, e)
   queue = { at(1, a), at(2, b), at(3, c), at(4, d), at(5, e) }
 end
 local ss = newSession()
-ss.money = 40
+function slotsSave.chips(n)
+  if n then slotsSave.cw.data().chips = n end
+  return slotsSave.cw.money(ss)
+end
+ss.money = 12345
+slotsSave.chips(4)
 ok, why = Sl.spin(ss, 3)
-T.check(not ok and why == "money" and ss.money == 40, "less than the bet: no spin")
-ss.money = 10000
+T.check(not ok and why == "money" and slotsSave.chips() == 4, "less than the bet: no spin")
+slotsSave.chips(1000)
 stopsFor(1, 2, 3, 4, 5)
 ok = Sl.spin(ss, 4)
-T.check(ok and Sl.collect(ss) == 0 and ss.money == 9900, "a losing spin: only the bet goes")
+T.check(ok and Sl.collect(ss) == 0 and slotsSave.chips() == 990, "a losing spin: only the bet goes")
 stopsFor(5, 5, 5, 1, 2)
 ok = Sl.spin(ss, 4)
-T.eq(ss.money, 9800, "the win held back while the reels turn")
+T.eq(slotsSave.chips(), 980, "the win held back while the reels turn")
 local pays, tickets = Sl.collect(ss)
-T.check(pays == 2000 and ss.money == 11800, "three Pikachu: 20 times the bet (" .. tostring(pays) .. ")")
-T.check(tickets == 2 and Sl.tickets() == 2, "and Rocket Tickets: 1 a ₽50, ×2 (" .. tostring(tickets) .. ")")
+T.check(pays == 200 and slotsSave.chips() == 1180, "three Pikachu: 20 times the bet (" .. tostring(pays) .. ")")
+T.check(tickets == 2 and Sl.tickets() == 2, "and Rocket Tickets: 1 a 5 R-Chips, ×2 (" .. tostring(tickets) .. ")")
+T.eq(ss.money, 12345, "the Pokédollars untouched: the machine plays in R-Chips")
 T.check(Sl.result.count[1] == 3 and Sl.result.sym[1] == 5, "the result says what lined up")
 T.check(Sl.collect(ss) == 0, "paid once")
 stopsFor(Sl.ROCKET, Sl.ROCKET, Sl.ROCKET, Sl.ROCKET, Sl.ROCKET)
-ss.money = 999000
+slotsSave.chips(slotsSave.cw.MAX_CHIPS - 1000)
 local okJ, res = Sl.spin(ss, 7)
 Sl.collect(ss)
-T.check(okJ and res.jackpot and ss.money == 999999, "the jackpot, the money stops at 999,999")
+T.check(okJ and res.jackpot and slotsSave.chips() == slotsSave.cw.MAX_CHIPS, "the jackpot, the chips stop at the most held")
 T.eq(Sl.stats().jackpots, 1, "counted")
 -- more lines: the bet on each; five Great Balls on the top row pay only when it's played
 do
   local function above(r, sym) for i, v in ipairs(Sl.REELS[r]) do if v == sym then return i % 30 + 1 end end end
   local function topRow() return { above(1, 2), above(2, 2), above(3, 2), above(4, 2), above(5, 2) } end
   queue = topRow()
-  ss.money = 10000
+  slotsSave.chips(1000)
   ok = Sl.spin(ss, 4, 1)
-  T.check(ok and ss.money == 9900 and Sl.result.won[2] == 0, "one line: the top row isn't played")
+  T.check(ok and slotsSave.chips() == 990 and Sl.result.won[2] == 0, "one line: the top row isn't played")
   Sl.collect(ss)
   queue = topRow()
-  ss.money = 10000
+  slotsSave.chips(1000)
   ok = Sl.spin(ss, 4, 5)
-  T.check(ok and ss.money == 9500, "five lines: five bets taken")
+  T.check(ok and slotsSave.chips() == 950, "five lines: five bets taken")
   T.check(Sl.result.won[2] == Sl.PAYS[2].x[3], "the top line: five Great Balls")
   local p5, sum = Sl.collect(ss), 0
-  for l = 1, 5 do sum = sum + Sl.result.won[l] * 100 end
-  T.check(p5 == sum and p5 >= 4500, "paid line by line (" .. tostring(p5) .. ")")
-  ss.money = 400
+  for l = 1, 5 do sum = sum + Sl.result.won[l] * 10 end
+  T.check(p5 == sum and p5 >= 450, "paid line by line (" .. tostring(p5) .. ")")
+  slotsSave.chips(40)
   ok, why = Sl.spin(ss, 4, 5)
-  T.check(not ok and why == "money" and ss.money == 400, "five lines of ₽100 with ₽400: no spin")
+  T.check(not ok and why == "money" and slotsSave.chips() == 40, "five lines of 10 R-Chips with 40: no spin")
 end
 -- free spins: three Bonus anywhere pay on the whole bet and give ten; they keep the bet, cost nothing,
 -- triple their wins, can give more, and last in the save until they've run
 do
   local B = Sl.BONUS
-  ss.money = 10000
+  slotsSave.chips(1000)
   stopsFor(B, B, B, 1, 2)
   ok, res = Sl.spin(ss, 4, 5)
   T.check(ok and res.scatters == 3 and res.freeAdded == Sl.FREE[3], "three Bonus: free spins")
   local paid = Sl.collect(ss)
-  T.eq(paid, Sl.BONUS_PAY[3] * 100 * 5, "and they pay on the whole bet")
+  T.eq(paid, Sl.BONUS_PAY[3] * 10 * 5, "and they pay on the whole bet")
   local f = Sl.freeState()
   T.check(f and f.left == Sl.FREE[3] and f.level == 4 and f.lines == 5, "kept with the bet that won them")
   T.check(slotsSave.data.slots.free == f, "in the save")
-  local m0 = ss.money
+  local m0 = slotsSave.chips()
   stopsFor(5, 5, 5, 1, 2)
   ok, res = Sl.spin(ss, 7, 1)
-  T.check(ok and res.free and res.mult == 3 and res.lines == 5 and res.level == 4 and ss.money == m0, "a free spin: no cost, the same bet")
+  T.check(ok and res.free and res.mult == 3 and res.lines == 5 and res.level == 4 and slotsSave.chips() == m0, "a free spin: no cost, the same bet")
   T.check(Sl.freeState().left == Sl.FREE[3] - 1, "one fewer")
   local p3 = Sl.collect(ss)
-  T.check(p3 >= 2000 * 3, "its wins tripled (" .. tostring(p3) .. ")")
+  T.check(p3 >= 200 * 3, "its wins tripled (" .. tostring(p3) .. ")")
   stopsFor(B, B, B, 1, 2)
   ok, res = Sl.spin(ss, 4, 5)
   T.check(res.freeAdded == Sl.FREE[3] and Sl.freeState().left == Sl.FREE[3] * 2 - 2, "more Bonus: more free spins")
@@ -1531,9 +1542,9 @@ do
   local lastPay = Sl.collect(ss)
   T.check(Sl.freeState() == nil and res.freeTotal == total0 + lastPay and total0 > 0, "the last one: over, with what they won")
   T.check(slotsSave.data.slots.free == nil, "gone from the save")
-  ss.money = 100
+  slotsSave.chips(10)
   ok = Sl.spin(ss, 4, 1)
-  T.check(ok and ss.money == 0, "then spins cost again")
+  T.check(ok and slotsSave.chips() == 0, "then spins cost again")
   Sl.collect(ss)
 end
 -- the prize corner
@@ -1740,6 +1751,7 @@ end
 -- the window: a spin by buttons, the reels stopping in order, the win paid once; the bet; a prize
 s.money = 50000
 slotsSave.data = {}
+slotsSave.cw.data().chips = 5000
 -- (every sound it plays queued to be made as it opens: a first play is the engine making it, which
 -- stuttered the reels the first time two Bonus came down; the spin's and the tease's first)
 local queued, prewarm0 = {}, X._test.env.prewarm
@@ -1783,16 +1795,16 @@ do
   T.check(first and queued.SE_NOTE_C_HIGH == 2, "the spin's and the tease's sounds first")
 end
 local sws = SW.state
-T.eq(Sl.BETS[sws.bet], 50, "₽50 a line to begin with")
+T.eq(Sl.BETS[sws.bet], 5, "5 R-Chips a line to begin with")
 for _ = 1, 4 do press("left") end
 T.eq(sws.bet, 1, "Left: no smaller than the smallest")
-T.eq(Sl.BETS[sws.bet], 10, "(₽10)")
+T.eq(Sl.BETS[sws.bet], 1, "(1 R-Chip)")
 for _ = 1, 5 do press("right") end
-T.eq(sws.bet, 6, "Right: a bigger one (₽500)")
+T.eq(sws.bet, 6, "Right: a bigger one (50 R-Chips)")
 T.eq(Sl.LINE_SETS[sws.lines], 5, "five lines to begin with")
 stopsFor(5, 5, 5, 5, 5)
 press("a")
-T.check(sws.spinning and s.money == 50000 - 2500, "A: spinning, the bet taken")
+T.check(sws.spinning and slotsSave.cw.money(s) == 5000 - 250 and s.money == 50000, "A: spinning, the bet taken")
 draw(40)
 T.check(sws.stopped[1] == false or sws.stopped[1] == true, "(the reels turning)")
 press("a")
@@ -1804,7 +1816,7 @@ for _ = 1, 900 do
 end
 do
   local want = Sl.result.pays
-  T.check(not sws.spinning and sws.win and want >= 125000 and s.money == 47500 + want, "the reels stop: five Pikachu paid (" .. tostring(want) .. ")")
+  T.check(not sws.spinning and sws.win and want >= 12500 and slotsSave.cw.money(s) == 4750 + want, "the reels stop: five Pikachu paid (" .. tostring(want) .. ")")
   T.check(sws.win.x >= 20 and sws.win.tier.key ~= "slots.win", "a big win (" .. tostring(sws.win.tier.key) .. ")")
 end
 draw(5)
@@ -1833,10 +1845,10 @@ SW.tap(2008)
 T.eq(Sl.LINE_SETS[sws.lines], 1, "LINES again: round to one")
 press("up")
 do
-  local m0 = s.money
+  local m0 = slotsSave.cw.money(s)
   stopsFor(1, 2, 3, 4, 5)
   press("a")
-  T.check(sws.spinning and s.money == m0 - 5 * Sl.BETS[sws.bet], "five lines: the bet five times")
+  T.check(sws.spinning and slotsSave.cw.money(s) == m0 - 5 * Sl.BETS[sws.bet], "five lines: the bet five times")
   for _ = 1, 900 do
     if not sws.spinning then break end
     draw(1)
@@ -1867,12 +1879,12 @@ do
   local betBefore = sws.bet
   press("right")
   T.eq(sws.bet, betBefore, "the bet can't change during free spins")
-  local money0 = s.money
+  local money0 = slotsSave.cw.money(s)
   for _ = 1, 3000 do
     if sws.spinning then break end
     draw(1)
   end
-  T.check(sws.spinning and Sl.result.free and s.money >= money0, "the first one starts by itself, free")
+  T.check(sws.spinning and Sl.result.free and slotsSave.cw.money(s) >= money0, "the first one starts by itself, free")
   for _ = 1, 9000 do
     if not Sl.freeState() and not sws.spinning and not sws.intro then break end
     queue = { 1, 2, 3, 4, 5 }
@@ -1883,7 +1895,7 @@ do
   draw(600)
   T.check(not sws.outro, "and it goes")
   -- Auto
-  local m0 = s.money
+  local m0 = slotsSave.cw.money(s)
   press("select")
   T.check(sws.auto, "SELECT: Auto")
   -- (locked -- the Kanto Gear's panel while the game above isn't free: nothing staked by itself -- AUDIT_TODO M4)
@@ -1894,7 +1906,7 @@ do
       queue = { 1, 2, 3, 4, 5 }
       draw(1)
     end
-    T.check(not sws.spinning and s.money == m0, "locked: Auto waits, nothing staked")
+    T.check(not sws.spinning and slotsSave.cw.money(s) == m0, "locked: Auto waits, nothing staked")
     cx.locked = nil
   end
   for _ = 1, 3000 do
@@ -1902,7 +1914,7 @@ do
     queue = { 1, 2, 3, 4, 5 }
     draw(1)
   end
-  T.check(sws.spinning and s.money < m0, "it spins by itself")
+  T.check(sws.spinning and slotsSave.cw.money(s) < m0, "it spins by itself")
   press("select")
   T.check(not sws.auto, "SELECT again: off")
   for _ = 1, 900 do
@@ -1935,10 +1947,10 @@ do
   T.check(Sl.cheatArmed() and not sws.table, "the code: armed, and its START doesn't open the pay table")
   T.check(sws.toast ~= nil and not sws.toast.bad, "it says so")
   T.check(sws.bet == 2 and sws.lines == 2, "the bet and lines as they were")
-  local m1 = s.money
+  local m1 = slotsSave.cw.money(s)
   stopsFor(1, 2, 3, 4, 5)
   press("a")
-  T.check(sws.spinning and s.money == m1 - Sl.BETS[2] * Sl.LINE_SETS[2], "the next spin costs what it costs")
+  T.check(sws.spinning and slotsSave.cw.money(s) == m1 - Sl.BETS[2] * Sl.LINE_SETS[2], "the next spin costs what it costs")
   T.check(Sl.result.freeAdded == 12 and Sl.freeState() and Sl.freeState().left == 12, "and gives 12 free spins")
   T.check(not Sl.cheatArmed(), "once")
   for _ = 1, 20000 do
@@ -2148,6 +2160,7 @@ do
 end
 draw(30)
 Sl.store, Sl.rng = slotsStore0, slotsRng0
+slotsSave.cw.store = slotsSave.store0
 
 -- ------- the GTS: strangers' Pokémon, the rules, Wonder Trade, deposits, listings (src/gts.lua), its window
 do

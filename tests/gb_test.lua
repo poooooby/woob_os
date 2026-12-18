@@ -730,9 +730,13 @@ end
 local reels = { 1, 1, 1, 1, 1 }
 local k = 0
 Sl.rng = function(n) k = k % 5 + 1; return reels[k] end
+-- (the Casino plays in R-Chips: some to spin with; the Pokédollars stay put)
+local Cs0 = X._test.casino
+if Cs0 then Cs0.data().chips = 1000 end
+local cash0 = money()
 local okSpin = Sl.spin(save, 1, 1)
 Sl.collect(save)
-T.check(okSpin, "Slots: a spin")
+T.check(okSpin and money() == cash0 and (not Cs0 or Cs0.money(save) ~= 1000), "Slots: a spin, in R-Chips")
 local prizes = Sl.prizes()
 T.check(#prizes >= 8, "the prize corner (" .. #prizes .. ")")
 local dS = Sl.store and Sl.store:get("slots")
@@ -1420,6 +1424,26 @@ do
             CW.leave()
             frame(2)
           end
+        end
+        -- (the Cage: this game's valuables, named, and its window drawn)
+        local Cg = X._test.cage
+        T.check(Cg ~= nil and X._test.env.casinoGames.cage ~= nil, "the Cage is made")
+        if Cg and save then
+          local rows = Cg.valuables(save)
+          local named = #rows > 0
+          for _, r in ipairs(rows) do if r.each <= 0 or r.name == tostring(r.id) or r.name == "" then named = false end end
+          T.check(named and rows[1].each == 600, ("the Cage: this game's valuables, named and priced (%d; %s %s)"):format(#rows,
+            tostring(rows[1] and rows[1].name), tostring(rows[1] and rows[1].each)))
+          local offer = Cg.offer(save, X._test.bx.addr("party", 1))
+          T.check(#save.party < 2 or (type(offer) == "number" and offer > 0), "the Cage: a Pokémon's worth (" .. tostring(offer) .. ")")
+          CW.open("cage")
+          for _ = 1, 3 do
+            local okC, errC = pcall(function() frame(40) end)
+            T.check(okC and CW.state.id == "cage" and not D.state().winFailed, "the Cage's tab draws (" .. tostring(errC) .. ")")
+            CW.state.sub.input({ wasPressed = function(_, k) return k == "r" end, isDown = function() return false end }, {})
+          end
+          CW.leave()
+          frame(2)
         end
       end
     end

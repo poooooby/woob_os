@@ -4,8 +4,9 @@
 -- the least raise, an all-in for less not reopening the betting, a bet nobody called going back, side pots, a
 -- split's odd chips, the rake, no flop no drop), sitting / leaving / a rebuy / the save, settle on a close, the
 -- opponents (never reading a card they can't see, replaced when broke or rich), thousands of hands of four
--- computer players with every chip counted after every step, and the window by buttons and by taps through
--- whole hands, wide and upright, its garbage, sounds and words.
+-- computer players with every chip counted after every step (and every amount a whole R-Chip at the 1 / 2
+-- table), the player's Pokédollars never touched, and the window by buttons and by taps through whole hands,
+-- wide and upright, its garbage, sounds and words. Every amount here is R-Chips (H.chips: the chips held).
 -- Seams (Hd._test): rig (the next deal's cards), brain (the opponents' actions), auto (seat 1 played by a style).
 
 return function(H)
@@ -223,35 +224,44 @@ return function(H)
   end
   local S = Hd.state()
   local function kept() return store.data.casino and store.data.casino.holdem end
-  T.check(#Hd.TABLES == 4 and Hd.TABLES[1].sb == 5 and Hd.TABLES[1].bb == 10 and Hd.TABLES[1].buy == 1000
-    and Hd.TABLES[2].sb == 50 and Hd.TABLES[2].bb == 100 and Hd.TABLES[2].buy == 5000
-    and Hd.TABLES[3].bb == 500 and Hd.TABLES[3].buy == 25000 and Hd.TABLES[4].bb == 2000 and Hd.TABLES[4].buy == 100000,
-    "four tables: 5 / 10 for 1,000, 50 / 100 for 5,000, 250 / 500 for 25,000, 1,000 / 2,000 for 100,000")
-  s.money = 4000
+  T.check(#Hd.TABLES == 4 and Hd.TABLES[1].sb == 1 and Hd.TABLES[1].bb == 2 and Hd.TABLES[1].buy == 100
+    and Hd.TABLES[2].sb == 5 and Hd.TABLES[2].bb == 10 and Hd.TABLES[2].buy == 500
+    and Hd.TABLES[3].sb == 25 and Hd.TABLES[3].bb == 50 and Hd.TABLES[3].buy == 2500
+    and Hd.TABLES[4].sb == 100 and Hd.TABLES[4].bb == 200 and Hd.TABLES[4].buy == 10000,
+    "four tables in R-Chips: 1 / 2 for 100, 5 / 10 for 500, 25 / 50 for 2,500, 100 / 200 for 10,000")
+  local whole = true
+  for i = 1, #Hd.TABLES do
+    local tb = Hd.TABLES[i]
+    if tb.sb ~= floor(tb.sb) or tb.bb ~= floor(tb.bb) or tb.buy ~= floor(tb.buy) or tb.sb < 1 then whole = false end
+  end
+  T.check(whole and Hd.TABLES[1].buy * Cs.RATE == 1000, "every blind and buy-in a whole chip; the smallest buy-in still worth ₽1,000")
+  local cash0 = s.money
+  H.chips(400)
   local ok, why = Hd.sit(s, 2)
-  T.check(not ok and why == "money" and s.money == 4000 and not Hd.seated(), "sitting: not enough for the buy-in, nothing taken")
-  s.money = 50000
+  T.check(not ok and why == "money" and H.chips() == 400 and not Hd.seated(), "sitting: not enough R-Chips for the buy-in, nothing taken")
+  H.chips(5000)
   ok = Hd.sit(s, 2)
-  T.check(ok and s.money == 45000 and kept() and kept().table == 2 and kept().stack == 5000 and kept().bought == 5000,
-    "sitting takes the buy-in; the seat is in the save")
-  -- (a seat kept before the ₽5 / ₽10 table came first: its table one along, once)
-  store.data.casino.holdem = { table = 1, stack = 5000, bought = 5000 }
-  T.check(Hd.seated() and kept().table == 2 and kept().v == 2 and Hd.state().bb == 100, "an older save's seat: the same table under its new number")
+  T.check(ok and H.chips() == 4500 and kept() and kept().table == 2 and kept().stack == 500 and kept().bought == 500,
+    "sitting takes the buy-in in R-Chips; the seat is in the save")
+  T.eq(s.money, cash0, "the buy-in comes from the R-Chips: the player's Pokédollars untouched")
+  -- (a seat kept before the smallest table came first: its table one along, once)
+  store.data.casino.holdem = { table = 1, stack = 500, bought = 500 }
+  T.check(Hd.seated() and kept().table == 2 and kept().v == 2 and Hd.state().bb == 10, "an older save's seat: the same table under its new number")
   T.check(Hd.seated() and kept().table == 2, "(and only once)")
   ok, why = Hd.sit(s, 3)
-  T.check(not ok and why == "seated" and s.money == 45000, "sitting: one seat at a time")
+  T.check(not ok and why == "seated" and H.chips() == 4500, "sitting: one seat at a time")
   S = Hd.state()
-  T.check(S.seated and S.phase == "idle" and not S.on and S.seats[1].stack == 5000 and S.sb == 50 and S.bb == 100, "the table set: the player's stack, the blinds")
+  T.check(S.seated and S.phase == "idle" and not S.on and S.seats[1].stack == 500 and S.sb == 5 and S.bb == 10, "the table set: the player's stack, the blinds")
   local styles, names = {}, {}
   for i = 2, 4 do
     local p = S.seats[i]
     styles[p.kind] = true
     names[p.name] = true
-    T.check(p.stack == 5000 and H.en[p.name] and H.en[p.style], "seat " .. i .. ": a name, a style, a buy-in (" .. tostring(H.en[p.name]) .. ", " .. tostring(H.en[p.style]) .. ")")
+    T.check(p.stack == 500 and H.en[p.name] and H.en[p.style], "seat " .. i .. ": a name, a style, a buy-in (" .. tostring(H.en[p.name]) .. ", " .. tostring(H.en[p.style]) .. ")")
   end
   T.check(styles.loose and styles.wild and (styles.tight or styles.steady), "three opponents: a careful one, a caller, a wild one")
   local b0, t0, r0 = Hd.audit()
-  T.check(b0 == 20000 and t0 == 0 and r0 == 0, "the table's chips counted from the start")
+  T.check(b0 == 2000 and t0 == 0 and r0 == 0, "the table's chips counted from the start")
 
   -- ------- a hand's rules, the cards named and the opponents scripted
   local function script(list)
@@ -294,11 +304,11 @@ return function(H)
   end
 
   -- the blinds, who's first, a hand folded round
-  stacks(5000, 5000, 5000, 5000)
+  stacks(500, 500, 500, 500)
   script({ [4] = { { "fold" } }, [2] = { { "fold" } } })
   T.check(deal(1), "a hand dealt")
-  T.check(S.on and S.phase == "preflop" and S.button == 1 and S.sbSeat == 2 and S.bbSeat == 3 and S.seats[2].bet == 50
-    and S.seats[3].bet == 100 and S.seats[2].stack == 4950 and S.seats[3].stack == 4900 and S.pot == 150 and S.bet == 100,
+  T.check(S.on and S.phase == "preflop" and S.button == 1 and S.sbSeat == 2 and S.bbSeat == 3 and S.seats[2].bet == 5
+    and S.seats[3].bet == 10 and S.seats[2].stack == 495 and S.seats[3].stack == 490 and S.pot == 15 and S.bet == 10,
     "the blinds posted left of the button")
   T.check(S.turn == 4, "before the flop the seat after the big blind is first")
   T.check(S.seats[1].c1 > 0 and S.seats[1].c2 > 0 and S.seats[1].c1 ~= S.seats[1].c2, "the player's two cards are theirs to see")
@@ -307,33 +317,33 @@ return function(H)
   T.check(not ok and why == "turn", "the player can't act out of turn")
   local log = {}
   T.eq(run(log), "turn", "the opponents act one at a time up to the player")
-  T.check(log[1] == "4:fold" and #log == 1 and S.turn == 1 and S.toCall == 100 and not S.canCheck and S.canRaise
-    and S.minRaise == 200 and S.maxRaise == 5000, "the player's turn: 100 to call, a raise to 200 at least, 5,000 at most")
+  T.check(log[1] == "4:fold" and #log == 1 and S.turn == 1 and S.toCall == 10 and not S.canCheck and S.canRaise
+    and S.minRaise == 20 and S.maxRaise == 500, "the player's turn: 10 to call, a raise to 20 at least, 500 at most")
   ok, why = Hd.act("check")
   T.check(not ok and why == "bet", "no check with a bet to call")
   T.check(Hd.act("fold"), "the player folds")
   log = {}
   T.eq(run(log), "win", "everyone folds to the big blind")
-  T.check(S.winner == 3 and S.seats[3].stack == 5050 and S.seats[2].stack == 4950 and S.rake == 0 and not S.showdown
-    and S.seats[3].c1 == 0 and S.phase == "over" and not S.on and S.net == 0 and total() == 20000,
+  T.check(S.winner == 3 and S.seats[3].stack == 505 and S.seats[2].stack == 495 and S.rake == 0 and not S.showdown
+    and S.seats[3].c1 == 0 and S.phase == "over" and not S.on and S.net == 0 and total() == 2000,
     "won without showing, the uncalled half of the blind back; no flop, no rake")
-  T.check(kept().stack == 5000, "the player's stack in the save")
+  T.check(kept().stack == 500, "the player's stack in the save")
 
   -- the button moves on; after the flop the seat after the button is first
   script({})
   T.check(Hd.deal() and S.button == 2 and S.sbSeat == 3 and S.bbSeat == 4 and S.turn == 1, "the button moves one seat each hand")
   Hd.state()
-  T.check(Hd.act("call") and S.seats[1].bet == 100 and kept().stack == 4900, "a call; the save's stack follows every chip")
+  T.check(Hd.act("call") and S.seats[1].bet == 10 and kept().stack == 490, "a call; the save's stack follows every chip")
   log = {}
   T.eq(run(log), "turn", "round to the flop")
   T.check(log[1] == "2:call" and log[2] == "3:call" and log[3] == "4:check" and log[4] == "flop" and log[5] == "3:check"
     and log[6] == "4:check" and S.turn == 1 and S.nBoard == 3 and S.phase == "flop" and S.canCheck,
     "the big blind has the last word before the flop; after it the seat left of the button starts (" .. table.concat(log, " ") .. ")")
   Hd.state()
-  T.check(S.nPots == 1 and S.pots[1] == 400 and S.pot == 400, "the pot swept in: 400")
-  ok, why = Hd.act("raise", 50)
+  T.check(S.nPots == 1 and S.pots[1] == 40 and S.pot == 40, "the pot swept in: 40")
+  ok, why = Hd.act("raise", 5)
   T.check(not ok and why == "amount", "a bet under the big blind is refused")
-  T.check(Hd.act("bet", 100) and S.seats[1].last == "bet", "the least bet: the big blind")
+  T.check(Hd.act("bet", 10) and S.seats[1].last == "bet", "the least bet: the big blind")
   log = {}
   run(log)
   T.check(log[1] == "2:call" and S.phase == "turn" and S.nBoard == 4, "the turn")
@@ -342,8 +352,8 @@ return function(H)
   T.check(S.phase == "river" and S.nBoard == 5, "the river")
   Hd.act("check")
   T.eq(run(), "showdown", "the showdown")
-  local rake = floor(800 * 0.05 / 10) * 10
-  T.check(S.showdown and S.rake == rake and total() == 20000 - rake and S.seats[2].c1 > 0 and S.seats[3].c1 > 0 and S.seats[4].c2 > 0
+  local rake = floor(80 * 0.05)
+  T.check(S.showdown and S.rake == rake and rake == 4 and total() == 2000 - rake and S.seats[2].c1 > 0 and S.seats[3].c1 > 0 and S.seats[4].c2 > 0
     and S.seats[S.winner].won > 0 and S.seats[S.winner].cat >= 1, "at a showdown the hands are shown; 5% of the pot is the rake (" .. S.rake .. ")")
   local shown = {}
   local dupes = false
@@ -360,167 +370,170 @@ return function(H)
   T.check(not dupes, "thirteen different cards on the table")
 
   -- the least raise; an all-in for less doesn't reopen the betting
-  stacks(5000, 5000, 450, 5000)
-  script({ [2] = { { "call" }, { "raise", 3000 } }, [3] = { { "allin" } }, [4] = { { "fold" } } })
+  stacks(500, 500, 45, 500)
+  script({ [2] = { { "call" }, { "raise", 300 } }, [3] = { { "allin" } }, [4] = { { "fold" } } })
   deal(2)
   T.check(S.turn == 1 and S.sbSeat == 3 and S.bbSeat == 4, "(the player first to act)")
-  ok, why = Hd.act("raise", 150)
-  T.check(not ok and why == "amount", "a raise must be at least the last bet or raise (to 200)")
-  T.check(Hd.act("raise", 300) and S.seats[1].last == "raise" and S.seats[1].lastAmt == 300, "a raise to 300")
+  ok, why = Hd.act("raise", 15)
+  T.check(not ok and why == "amount", "a raise must be at least the last bet or raise (to 20)")
+  T.check(Hd.act("raise", 30) and S.seats[1].last == "raise" and S.seats[1].lastAmt == 30, "a raise to 30")
   log = {}
   T.eq(run(log), "turn", "back to the player")
-  T.check(log[1] == "2:call" and log[2] == "3:allin" and log[3] == "4:fold" and S.bet == 450 and S.seats[3].stack == 0
-    and S.seats[3].allin, "the small blind is all-in for 450: 150 more, less than a raise")
-  T.check(S.toCall == 150 and not S.canRaise, "the player may call the 150, not raise again")
-  ok, why = Hd.act("raise", 1200)
+  T.check(log[1] == "2:call" and log[2] == "3:allin" and log[3] == "4:fold" and S.bet == 45 and S.seats[3].stack == 0
+    and S.seats[3].allin, "the small blind is all-in for 45: 15 more, less than a raise")
+  T.check(S.toCall == 15 and not S.canRaise, "the player may call the 15, not raise again")
+  ok, why = Hd.act("raise", 120)
   T.check(not ok and why == "closed", "a raise is refused: the betting wasn't reopened")
   ok, why = Hd.act("allin")
-  T.check(not ok and why == "closed" and S.seats[1].stack == 4700, "so is an all-in over the call")
-  T.check(Hd.act("call") and S.seats[1].bet == 450, "the call")
+  T.check(not ok and why == "closed" and S.seats[1].stack == 470, "so is an all-in over the call")
+  T.check(Hd.act("call") and S.seats[1].bet == 45, "the call")
   log = {}
   local e = Hd.step()
-  T.check(e.kind == "act" and e.seat == 2 and e.action == "call" and S.seats[2].bet == 450,
+  T.check(e.kind == "act" and e.seat == 2 and e.action == "call" and S.seats[2].bet == 45,
     "the caller behind wanted to raise: only a call is theirs too")
-  -- (three in for 450 and the big blind's 100: 1,450; the flop comes)
+  -- (three in for 45 and the big blind's 10: 145; the flop comes)
   e = Hd.step()
-  T.check(e.kind == "street" and e.street == "flop" and e.from == 1 and e.to == 3 and S.pot == 1450, "the flop: three cards")
+  T.check(e.kind == "street" and e.street == "flop" and e.from == 1 and e.to == 3 and S.pot == 145, "the flop: three cards")
   Hd._test.brain = function() return "check" end
   T.check(S.turn == 1 and Hd.act("check"), "(checked down)")
   run() Hd.act("check") run() Hd.act("check")
   T.eq(run(), "showdown", "to the showdown")
-  T.check(total() + S.rake == 15450 and S.rake == 70, "every chip accounted for (rake " .. S.rake .. ")")
+  T.check(total() + S.rake == 1545 and S.rake == 7, "every chip accounted for (rake " .. S.rake .. ")")
 
   -- a full raise does reopen it
-  stacks(5000, 5000, 5000, 5000)
-  script({ [2] = { { "call" } }, [3] = { { "raise", 600 } }, [4] = { { "fold" } } })
+  stacks(500, 500, 500, 500)
+  script({ [2] = { { "call" } }, [3] = { { "raise", 60 } }, [4] = { { "fold" } } })
   deal(2)
-  Hd.act("raise", 300)
+  Hd.act("raise", 30)
   run()
-  T.check(S.turn == 1 and S.bet == 600 and S.canRaise and S.minRaise == 900 and S.toCall == 300,
-    "a full raise (300 more) reopens the betting: the next raise is to 900 at least")
-  ok, why = Hd.act("raise", 800)
-  T.check(not ok and why == "amount", "800 is under it")
-  T.check(Hd.act("raise", 900), "900 is a raise")
+  T.check(S.turn == 1 and S.bet == 60 and S.canRaise and S.minRaise == 90 and S.toCall == 30,
+    "a full raise (30 more) reopens the betting: the next raise is to 90 at least")
+  ok, why = Hd.act("raise", 80)
+  T.check(not ok and why == "amount", "80 is under it")
+  T.check(Hd.act("raise", 90), "90 is a raise")
   Hd._test.brain = function() return "fold" end
   T.eq(run(), "win", "the others fold")
-  T.check(S.winner == 1 and S.rake == 0 and S.seats[1].stack == 5000 + 300 + 600 + 100 and total() == 20000 and S.net == 1000,
+  T.check(S.winner == 1 and S.rake == 0 and S.seats[1].stack == 500 + 30 + 60 + 10 and total() == 2000 and S.net == 100,
     "the raise nobody called comes back; the pot is the player's, unraked")
 
   -- short all-ins that add up to a full raise reopen it
-  stacks(5000, 420, 560, 5000)
+  stacks(500, 42, 56, 500)
   script({ [2] = { { "allin" } }, [3] = { { "allin" } }, [4] = { { "fold" } } })
   deal(2)
-  Hd.act("raise", 300)
+  Hd.act("raise", 30)
   run()
-  T.check(S.turn == 1 and S.bet == 560 and S.canRaise and S.minRaise == 760,
-    "two short all-ins (120 and 140 more) make a full raise between them: the player may raise, to 760 at least")
+  T.check(S.turn == 1 and S.bet == 56 and S.canRaise and S.minRaise == 76,
+    "two short all-ins (12 and 14 more) make a full raise between them: the player may raise, to 76 at least")
   Hd.act("call")
   T.eq(run(), "showdown", "(called; nobody left to bet: straight to the showdown)")
-  T.check(total() + S.rake == 10980, "every chip accounted for")
+  T.check(total() + S.rake == 1098, "every chip accounted for")
 
-  -- side pots: all-in for 1,000, 3,000 and a caller who covers; the best hand has the least chips
-  stacks(1000, 3000, 6000, 5000)
+  -- side pots: all-in for 100, 300 and a caller who covers; the best hand has the least chips
+  stacks(100, 300, 600, 500)
   script({ [4] = { { "fold" } }, [2] = { { "allin" } }, [3] = { { "call" } } })
   deal(1, { [1] = { c(A, HE), c(A, DI) }, [2] = { c(KING, HE), c(KING, DI) }, [3] = { c(QUEEN, HE), c(QUEEN, DI) },
             board = { c(2, CL), c(7, SP), c(9, HE), c(JACK, DI), c(3, CL) } })
   T.eq(run(), "turn", "(seat 4 folds)")
   T.check(Hd.act("allin") and S.seats[1].allin and S.seats[1].stack == 0 and S.seats[1].last == "allin", "all-in")
   e = Hd.step()
-  T.check(e.kind == "act" and e.seat == 2 and e.action == "allin" and S.seats[2].bet == 3000, "a bigger all-in behind")
+  T.check(e.kind == "act" and e.seat == 2 and e.action == "allin" and S.seats[2].bet == 300, "a bigger all-in behind")
   e = Hd.step()
-  T.check(e.kind == "act" and e.seat == 3 and e.action == "call" and S.seats[3].bet == 3000 and S.turn == nil, "called by the one who covers")
+  T.check(e.kind == "act" and e.seat == 3 and e.action == "call" and S.seats[3].bet == 300 and S.turn == nil, "called by the one who covers")
   e = Hd.step()
   Hd.state()
-  T.check(e.kind == "street" and S.nPots == 2 and S.pots[1] == 3000 and S.pots[2] == 4000 and S.turn == nil,
-    "a main pot of 3,000 (three in for 1,000) and a side pot of 4,000; nobody left to bet")
+  T.check(e.kind == "street" and S.nPots == 2 and S.pots[1] == 300 and S.pots[2] == 400 and S.turn == nil,
+    "a main pot of 300 (three in for 100) and a side pot of 400; nobody left to bet")
   T.check(S.seats[2].c1 == 0 and S.seats[3].c1 == 0, "all-in or not, the cards stay down until the showdown")
   T.eq(run(), "showdown", "the board runs out")
-  T.check(S.rake == 300 and S.seats[1].won == 2700 and S.seats[1].stack == 2700 and S.seats[2].won == 4000 and S.seats[2].stack == 4000
-    and S.seats[3].stack == 3000 and S.seats[3].won == 0 and S.seats[4].stack == 5000 and S.net == 1700,
+  T.check(S.rake == 30 and S.seats[1].won == 270 and S.seats[1].stack == 270 and S.seats[2].won == 400 and S.seats[2].stack == 400
+    and S.seats[3].stack == 300 and S.seats[3].won == 0 and S.seats[4].stack == 500 and S.net == 170,
     "the main pot (less the rake: three big blinds at most) to the Aces, the side pot to the Kings")
   T.check(S.seats[1].cat == 2 and S.seats[2].cat == 2 and S.seats[2].c1 == c(KING, HE) and S.seats[3].c2 == c(QUEEN, DI), "the hands shown, named")
   local best = {}
   for k = 1, 5 do best[S.seats[1].best[k]] = true end
   T.check(best[c(A, HE)] and best[c(A, DI)] and best[c(JACK, DI)] and best[c(9, HE)] and best[c(7, SP)], "the winner's five cards")
   -- the same, the one who covers holding the best hand: both pots; the one in between: both too, less what they can't win
-  stacks(1000, 3000, 6000, 5000)
+  stacks(100, 300, 600, 500)
   script({ [4] = { { "fold" } }, [2] = { { "allin" } }, [3] = { { "call" } } })
   deal(1, { [1] = { c(QUEEN, HE), c(QUEEN, DI) }, [2] = { c(KING, HE), c(KING, DI) }, [3] = { c(A, HE), c(A, DI) },
             board = { c(2, CL), c(7, SP), c(9, HE), c(JACK, DI), c(3, CL) } })
   run() Hd.act("allin")
   T.eq(run(), "showdown", "(again)")
-  T.check(S.seats[3].stack == 3000 + 6700 and S.seats[1].stack == 0 and S.seats[2].stack == 0 and S.busted and S.winner == 3 and S.net == -1000,
+  T.check(S.seats[3].stack == 300 + 670 and S.seats[1].stack == 0 and S.seats[2].stack == 0 and S.busted and S.winner == 3 and S.net == -100,
     "the best hand covers everyone: both pots")
   T.check(kept().stack == 0, "busted: nothing left in the save's stack")
   ok, why = Hd.deal()
   T.check(not ok and why == "busted", "no hand without chips")
-  s.money = 3000
+  H.chips(300)
   ok, why = Hd.rebuy(s)
-  T.check(not ok and why == "money", "a rebuy needs the buy-in")
-  s.money = 45000
-  T.check(Hd.rebuy(s) and s.money == 40000 and S.seats[1].stack == 5000 and kept().stack == 5000 and kept().bought == 10000 and not Hd.state().busted,
+  T.check(not ok and why == "money" and H.chips() == 300, "a rebuy needs the buy-in in R-Chips")
+  H.chips(4500)
+  T.check(Hd.rebuy(s) and H.chips() == 4000 and S.seats[1].stack == 500 and kept().stack == 500 and kept().bought == 1000 and not Hd.state().busted,
     "a rebuy: another buy-in, counted in the sitting")
   ok, why = Hd.rebuy(s)
   T.check(not ok and why == "stack", "no rebuy with chips in front")
 
   -- an uncalled raise over an all-in comes back
-  stacks(5000, 3000, 9000, 5000)
-  script({ [4] = { { "fold" } }, [2] = { { "allin" } }, [3] = { { "raise", 8000 } } })
+  stacks(500, 300, 900, 500)
+  script({ [4] = { { "fold" } }, [2] = { { "allin" } }, [3] = { { "raise", 800 } } })
   deal(1, { [1] = { c(2, HE), c(7, DI) }, [2] = { c(KING, HE), c(KING, DI) }, [3] = { c(A, HE), c(A, DI) },
             board = { c(2, CL), c(7, SP), c(9, HE), c(JACK, DI), c(3, CL) } })
   run() Hd.act("fold")
   e = Hd.step() e = Hd.step()
-  T.check(e.seat == 3 and e.action == "raise" and S.seats[3].bet == 8000, "(a raise to 8,000 over an all-in of 3,000)")
+  T.check(e.seat == 3 and e.action == "raise" and S.seats[3].bet == 800, "(a raise to 800 over an all-in of 300)")
   e = Hd.step()
   Hd.state()
-  T.check(e.kind == "street" and S.back == 5000 and S.backSeat == 3 and S.seats[3].stack == 6000 and S.pot == 6000,
-    "what nobody could call (5,000) goes back")
+  T.check(e.kind == "street" and S.back == 500 and S.backSeat == 3 and S.seats[3].stack == 600 and S.pot == 600,
+    "what nobody could call (500) goes back")
   T.eq(run(), "showdown", "to the showdown")
-  T.check(S.seats[3].stack == 6000 + 6000 - 300 and S.seats[2].stack == 0, "the pot, less the rake")
+  T.check(S.seats[3].stack == 600 + 600 - 30 and S.seats[2].stack == 0, "the pot, less the rake")
 
   -- a split: the board plays for three; the odd chips to the first winners left of the button
-  stacks(5000, 5000, 5000, 5000)
+  stacks(500, 500, 500, 500)
   script({ [4] = { { "fold" } } })
   deal(1, { [1] = { c(2, CL), c(3, DI) }, [2] = { c(4, CL), c(5, DI) }, [3] = { c(6, CL), c(7, DI) },
             board = { c(A, HE), c(KING, DI), c(QUEEN, CL), c(JACK, SP), c(10, HE) } })
   Hd._test.brain = function(seat) return seat == 4 and "fold" or "call" end
   run() Hd.act("call") run() Hd.act("check") run() Hd.act("check") run() Hd.act("check")
-  T.eq(run(), "showdown", "(three to the showdown, 100 each)")
-  T.check(S.rake == 10 and S.seats[2].won == 97 and S.seats[3].won == 97 and S.seats[1].won == 96 and S.seats[1].cat == 5
-    and S.seats[1].stack == 4996 and S.net == -4 and total() + S.rake == 20000,
-    "290 split three ways: 97, 97 and 96 -- the odd chips left of the button first")
+  T.eq(run(), "showdown", "(three to the showdown, 10 each)")
+  T.check(S.rake == 1 and S.seats[2].won == 10 and S.seats[3].won == 10 and S.seats[1].won == 9 and S.seats[1].cat == 5
+    and S.seats[1].stack == 499 and S.net == -1 and total() + S.rake == 2000,
+    "29 split three ways: 10, 10 and 9 -- the odd chips left of the button first")
 
   -- ------- a save loaded under the table, leaving, settle
-  kept().stack = 1234
+  kept().stack = 123
   S = Hd.state()
-  T.check(S.seats[1].stack == 1234 and S.phase == "idle" and not S.on and S.seated, "a save loaded with another stack: the table set again with it")
+  T.check(S.seats[1].stack == 123 and S.phase == "idle" and not S.on and S.seated, "a save loaded with another stack: the table set again with it")
   local plays0, staked0, won0 = counts()
-  s.money = 40000
+  H.chips(4000)
   local cashed, tickets, bought = Hd.leave(s)
   local plays1, staked1, won1 = counts()
-  T.check(cashed == 1234 and bought == 10000 and tickets == 0 and s.money == 41234 and not kept() and not Hd.seated() and not Hd.state().seated,
-    "leaving pays the stack back; the seat leaves the save")
-  T.check(plays1 == plays0 + 1 and staked1 == staked0 + 10000 and won1 == won0 + 1234, "the sitting counted once: bought in, cashed out")
-  T.check(Hd.leave(s) == nil and s.money == 41234, "leaving twice does nothing")
+  T.check(cashed == 123 and bought == 1000 and tickets == 0 and H.chips() == 4123 and not kept() and not Hd.seated() and not Hd.state().seated,
+    "leaving pays the stack back in R-Chips; the seat leaves the save")
+  T.eq(s.money, cash0, "leaving: the player's Pokédollars untouched")
+  T.check(plays1 == plays0 + 1 and staked1 == staked0 + 1000 and won1 == won0 + 123, "the sitting counted once: bought in, cashed out")
+  local Lg = H.ledger()[1]
+  T.check(Lg and Lg.kind == "round" and Lg.game == "holdem" and Lg.chips == 123 - 1000, "the sitting in the ledger, its net in R-Chips")
+  T.check(Hd.leave(s) == nil and H.chips() == 4123, "leaving twice does nothing")
   T.check(not Hd.deal() and Hd.step() == nil and not Hd.act("fold"), "no hand without a seat")
 
   -- settle with a decision still to make: the hand is given up, played out, the stack stays in the save
-  s.money = 50000
+  H.chips(5000)
   Hd.sit(s, 3)
   S = Hd.state()
   script({})
   deal(2)
-  T.check(S.turn == 1 and Hd.act("raise", 1500), "(a raise, the hand on)")
+  T.check(S.turn == 1 and Hd.act("raise", 150), "(a raise, the hand on)")
   run()
   T.check(S.on and S.turn == 1, "(the player's turn on the flop)")
   local before = total()
   Hd.settle(s)
   S = Hd.state()
-  T.check(not S.on and S.phase == "over" and S.seats[1].folded and S.seats[1].stack == 23500 and kept() and kept().stack == 23500
-    and s.money == 25000 and total() + S.rake == before, "settle mid-hand: the player's hand folded, what was bet lost, the stack kept; still seated")
-  T.check(Hd.seated() and Hd.seated().stack == 23500, "the next visit finds the seat")
+  T.check(not S.on and S.phase == "over" and S.seats[1].folded and S.seats[1].stack == 2350 and kept() and kept().stack == 2350
+    and H.chips() == 2500 and total() + S.rake == before, "settle mid-hand: the player's hand folded, what was bet lost, the stack kept; still seated")
+  T.check(Hd.seated() and Hd.seated().stack == 2350, "the next visit finds the seat")
   -- settle all-in: nothing left to decide, so the hand is played to its end and the win kept
-  stacks(25000, 25000, 25000, 25000)
+  stacks(2500, 2500, 2500, 2500)
   script({ [2] = { { "call" } }, [3] = { { "fold" } }, [4] = { { "fold" } } })
   deal(2, { [1] = { c(A, HE), c(A, DI) }, [2] = { c(KING, HE), c(KING, DI) }, board = { c(2, CL), c(7, SP), c(9, HE), c(JACK, DI), c(3, CL) } })
   Hd.act("allin")
@@ -528,75 +541,75 @@ return function(H)
   T.check(S.on and S.seats[2].allin and S.seats[1].allin, "(all-in and called)")
   Hd.settle(s)
   S = Hd.state()
-  T.check(not S.on and S.seats[1].stack == 25000 * 2 + 250 + 500 - 1500 and kept().stack == S.seats[1].stack and S.showdown,
+  T.check(not S.on and S.seats[1].stack == 2500 * 2 + 25 + 50 - 150 and kept().stack == S.seats[1].stack and S.showdown,
     "settle all-in: the hand played out, the win in the stack (a close can't lose it)")
   -- ... nor dodge a loss
-  stacks(25000, 25000, 25000, 25000)
+  stacks(2500, 2500, 2500, 2500)
   script({ [2] = { { "call" } }, [3] = { { "fold" } }, [4] = { { "fold" } } })
   deal(2, { [1] = { c(KING, HE), c(KING, DI) }, [2] = { c(A, HE), c(A, DI) }, board = { c(2, CL), c(7, SP), c(9, HE), c(JACK, DI), c(3, CL) } })
   Hd.act("allin")
   Hd.step()
   plays0 = counts()
-  local money0 = s.money
+  local chips0 = H.chips()
   Hd.settle(s)
   plays1 = counts()
-  T.check(not kept() and not Hd.seated() and s.money == money0 and plays1 == plays0 + 1,
+  T.check(not kept() and not Hd.seated() and H.chips() == chips0 and plays1 == plays0 + 1,
     "settle all-in and beaten: no chips left, the sitting ends and is counted (a close can't dodge it)")
   -- settle after calling an all-in with chips to spare: nobody left to bet against, nothing to decide -- played out
   -- as an all-in's is, never folded (the board running out when the window closed or the way back was taken)
   local function calledAllin()
-    s.money = 50000
+    H.chips(5000)
     Hd.sit(s, 3)
     S = Hd.state()
-    stacks(25000, 10000, 25000, 25000)
+    stacks(2500, 1000, 2500, 2500)
     script({ [2] = { { "allin" } }, [3] = { { "fold" } }, [4] = { { "fold" } } })
     deal(2, { [1] = { c(A, HE), c(A, DI) }, [2] = { c(KING, HE), c(KING, DI) }, board = { c(2, CL), c(7, SP), c(9, HE), c(JACK, DI), c(3, CL) } })
     Hd.act("call")
     run()
-    T.check(S.turn == 1 and S.toCall == 9500, "(an all-in of 10,000 to the player)")
+    T.check(S.turn == 1 and S.toCall == 950, "(an all-in of 1,000 to the player)")
     Hd.act("call")
     local e = Hd.step()
-    T.check(e and e.kind == "street" and S.on and S.turn == nil and not S.seats[1].allin and S.seats[1].stack == 15000,
-      "(called with 15,000 to spare; the board runs out, nobody to bet)")
+    T.check(e and e.kind == "street" and S.on and S.turn == nil and not S.seats[1].allin and S.seats[1].stack == 1500,
+      "(called with 1,500 to spare; the board runs out, nobody to bet)")
   end
   calledAllin()
   Hd.settle(s)
   S = Hd.state()
   T.check(not S.on and S.showdown and not S.seats[1].folded and S.winner == 1
-    and S.seats[1].stack == 15000 + 20750 - S.rake and kept() and kept().stack == S.seats[1].stack,
+    and S.seats[1].stack == 1500 + 2075 - S.rake and kept() and kept().stack == S.seats[1].stack,
     "settle mid run-out after calling an all-in: the hand played out, the Aces' win in the stack (not folded)")
   Hd.leave(s)
   calledAllin()
-  s.money = 0
+  H.chips(0)
   cashed = Hd.leave(s)
   S = Hd.state()
-  T.check(cashed == 15000 + 20750 - 1000 and s.money == cashed and not kept(),
+  T.check(cashed == 1500 + 2075 - 100 and H.chips() == cashed and not kept(),
     "leaving mid run-out after calling an all-in: played out, the win cashed out with the stack (" .. tostring(cashed) .. ")")
 
   -- a game saved mid-hand and loaded: no hand there to finish, so what the player had in it comes back (void, not lost)
-  s.money = 50000
+  H.chips(5000)
   Hd.sit(s, 3)
   S = Hd.state()
-  stacks(25000, 25000, 25000, 25000)
+  stacks(2500, 2500, 2500, 2500)
   script({})
   deal(2)
-  T.check(S.turn == 1 and Hd.act("raise", 1500) and kept().stack == 23500 and kept().pot == 1500,
-    "a hand on: what the player has in it kept in the save beside the stack (1,500)")
+  T.check(S.turn == 1 and Hd.act("raise", 150) and kept().stack == 2350 and kept().pot == 150,
+    "a hand on: what the player has in it kept in the save beside the stack (150)")
   local written = {}
   for k, v in pairs(kept()) do written[k] = v end
   for _ = 1, 3 do Hd.state() end
-  T.check(S.on and S.seats[1].stack == 23500 and S.seats[1].total == 1500, "(the hand goes on as long as the save is the one it was kept in)")
+  T.check(S.on and S.seats[1].stack == 2350 and S.seats[1].total == 150, "(the hand goes on as long as the save is the one it was kept in)")
   Hd.settle(s)
   S = Hd.state()
-  T.check(not S.on and S.seats[1].folded and kept().stack == 23500 and kept().pot == nil, "(given up: the 1,500 lost, nothing in a hand)")
+  T.check(not S.on and S.seats[1].folded and kept().stack == 2350 and kept().pot == nil, "(given up: the 150 lost, nothing in a hand)")
   store.data.casino.holdem = written
   S = Hd.state()
-  T.check(S.seated and not S.on and S.seats[1].stack == 25000 and kept().stack == 25000 and kept().pot == nil,
-    "that save loaded: the table set again, the 1,500 the player had in the hand given back")
+  T.check(S.seated and not S.on and S.seats[1].stack == 2500 and kept().stack == 2500 and kept().pot == nil,
+    "that save loaded: the table set again, the 150 the player had in the hand given back")
   S = Hd.state()
-  T.check(S.seats[1].stack == 25000 and kept().stack == 25000, "(once)")
+  T.check(S.seats[1].stack == 2500 and kept().stack == 2500, "(once)")
   deal(2)
-  T.check(S.turn == 1 and Hd.act("call") and kept().pot == 500, "(another hand: a call of 500 in it)")
+  T.check(S.turn == 1 and Hd.act("call") and kept().pot == 50, "(another hand: a call of 50 in it)")
   run()
   if S.on and S.turn == 1 then Hd.act("fold") end
   T.check(kept().pot == nil, "a hand folded isn't kept as one the save could give back")
@@ -604,26 +617,26 @@ return function(H)
   Hd.leave(s)
 
   -- a long shot's tickets: a stack cashed out at ten times what was bought in
-  s.money = 50000
+  H.chips(5000)
   Hd.sit(s, 2)
   S = Hd.state()
-  stacks(52000, 5000, 5000, 5000)
+  stacks(5200, 500, 500, 500)
   local had = Cs.tickets()
   cashed, tickets = Hd.leave(s)
-  T.check(cashed == 52000 and tickets == 5 and Cs.tickets() == had + 5, "ten times the buy-in cashed out: Rocket Tickets (" .. tostring(tickets) .. ")")
+  T.check(cashed == 5200 and tickets == 5 and Cs.tickets() == had + 5, "ten times the buy-in cashed out: Rocket Tickets (" .. tostring(tickets) .. ")")
 
   -- ------- the opponents
   Hd._test.brain = nil
-  s.money = 50000
+  H.chips(5000)
   Hd.sit(s, 2)
   S = Hd.state()
   -- a broke one makes way; so does a rich one
-  stacks(5000, 0, 25100, 5000)
+  stacks(500, 0, 2510, 500)
   local who2, who3, who4 = S.seats[2].name, S.seats[3].name, S.seats[4].name
   Hd._test.brain = function() return "fold" end
   deal(1)
   T.check(S.seats[2].fresh == S.hand and S.seats[3].fresh == S.hand and S.seats[4].fresh ~= S.hand and S.seats[4].name == who4
-    and S.seats[2].stack + S.seats[2].bet == 5000 and S.seats[3].stack + S.seats[3].bet == 5000,
+    and S.seats[2].stack + S.seats[2].bet == 500 and S.seats[3].stack + S.seats[3].bet == 500,
     "a broke opponent and one past five buy-ins are replaced by new ones with a fresh buy-in")
   local distinct = S.seats[2].name ~= S.seats[3].name and S.seats[3].name ~= S.seats[4].name and S.seats[2].name ~= S.seats[4].name
   T.check(distinct, "three different people at the table")
@@ -685,18 +698,22 @@ return function(H)
   Hd.leave(s)
 
   -- ------- thousands of hands, four computer players: every chip counted after every step
+  -- (a whole number of chips?)
+  local function part(n) return type(n) ~= "number" or n ~= floor(n) end
   local function simulate(tableNo, hands, style)
-    s.money = 900000
-    local wallet = s.money
+    H.chips(900000)
+    local wallet = H.chips()
+    local cash = s.money
     T.check(Hd.sit(s, tableNo), "(a seat at table " .. tableNo .. ")")
     S = Hd.state()
     Hd._test.auto = style
     local stat = {}
-    local leaks, stuck, negative, over, flops, shows, rebuys, newcomers, raked = 0, 0, 0, 0, 0, 0, 0, 0, 0
+    local leaks, stuck, negative, over, flops, shows, rebuys, newcomers, raked, fractions = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
     local kinds = {}
+    local unit = max(1, floor(S.sb / 5))
     for _ = 1, hands do
       if S.busted then
-        if s.money < S.buy then s.money = s.money + 900000 wallet = wallet + 900000 end
+        if H.chips() < S.buy then H.chips(H.chips() + 900000) wallet = wallet + 900000 end
         Hd.rebuy(s)
         rebuys = rebuys + 1
       end
@@ -731,17 +748,21 @@ return function(H)
           shows = shows + 1
         end
         local sum = S.pot
+        if part(S.pot) or part(S.bet) or part(S.toCall) or part(S.minRaise) or part(S.maxRaise) or part(S.rake)
+          or (e2.kind == "act" and part(e2.amount)) then fractions = fractions + 1 end
+        for k = 1, S.nPots do if part(S.pots[k]) then fractions = fractions + 1 end end
         for i = 1, 4 do
           local p = S.seats[i]
           sum = sum + p.stack
           if p.stack < 0 or p.bet < 0 then negative = negative + 1 end
           if p.bet > S.bet and S.on then over = over + 1 end
+          if part(p.stack) or part(p.bet) or part(p.total) or part(p.won) or part(p.lastAmt) then fractions = fractions + 1 end
         end
         local brought, taken, rk = Hd.audit()
         if sum + taken + rk ~= brought then leaks = leaks + 1 end
       end
       raked = raked + S.rake
-      if S.rake > 3 * S.bb or (S.rake > 0 and S.nBoard < 3) or S.rake % (S.sb / 5) ~= 0 then over = over + 1 end
+      if S.rake > 3 * S.bb or (S.rake > 0 and S.nBoard < 3) or S.rake % unit ~= 0 then over = over + 1 end
       for i = 1, 4 do
         local st = stat[kinds[i]]
         if inPot[i] then st.vpip = st.vpip + 1 end
@@ -754,13 +775,14 @@ return function(H)
     for i = 1, 4 do onTable = onTable + S.seats[i].stack end
     local bb = S.bb
     local stack, boughtIn = S.seats[1].stack, kept().bought
-    -- (what the sitting cost the wallet so far is all it bought in; an empty wallet for the payout: it holds 999,999 at most)
-    local spent = wallet - s.money
-    s.money = 0
+    -- (what the sitting cost the chips so far is all it bought in; none held for the payout: they go to Cs.MAX_CHIPS at most)
+    local spent = wallet - H.chips()
+    H.chips(0)
     local got = Hd.leave(s)
     return { leaks = leaks, stuck = stuck, negative = negative, over = over, flops = flops / hands, shows = shows / hands, stat = stat,
              rebuys = rebuys, newcomers = newcomers, raked = raked, rk = rk, sums = onTable + taken + rk == brought, bb = bb,
-             wallet = spent == boughtIn and s.money == min(999999, stack), stackNet = stack - boughtIn, got = got == stack }
+             wallet = spent == boughtIn and H.chips() == min(Cs.MAX_CHIPS, stack), stackNet = stack - boughtIn, got = got == stack,
+             fractions = fractions, cash = s.money == cash }
   end
   local function told(r)
     local parts = {}
@@ -779,7 +801,10 @@ return function(H)
     local r = simulate(tableNo, HANDS_RUN, ({ "steady", "tight", "steady", "wild" })[tableNo])
     T.check(r.leaks == 0 and r.sums, ("table %d, %d hands: the stacks, the pot, the rake and what left always sum to what was bought in (%d off)"):format(tableNo, HANDS_RUN, r.leaks))
     T.check(r.stuck == 0 and r.negative == 0 and r.over == 0, ("table %d: no hand stuck, no stack under zero, no bet over the round's, the rake within its rules (%d %d %d)"):format(tableNo, r.stuck, r.negative, r.over))
-    T.check(r.raked == r.rk and r.wallet and r.got, ("table %d: the wallet paid exactly the buy-ins and got exactly the stack back (%+d)"):format(tableNo, r.stackNet))
+    T.check(r.raked == r.rk and r.wallet and r.got, ("table %d: the R-Chips paid exactly the buy-ins and got exactly the stack back (%+d)"):format(tableNo, r.stackNet))
+    T.check(r.fractions == 0, ("table %d (%d / %d): every stack, bet, pot and rake a whole number of chips over %d hands (%d not)")
+      :format(tableNo, Hd.TABLES[tableNo].sb, Hd.TABLES[tableNo].bb, HANDS_RUN, r.fractions))
+    T.check(r.cash, ("table %d: the player's Pokédollars untouched through %d hands"):format(tableNo, HANDS_RUN))
     T.check(r.flops > 0.2 and r.flops < 0.75 and r.shows > 0.08 and r.shows < 0.5, ("table %d: a believable game: %.0f%% of hands see a flop, %.0f%% a showdown"):format(tableNo, r.flops * 100, r.shows * 100))
     tell(("table %d: flops %.0f%%, showdowns %.0f%%, rake %.1f bb/100; %s"):format(tableNo, r.flops * 100, r.shows * 100, r.raked / r.bb / HANDS_RUN * 100, told(r)))
     local believable = true
@@ -807,6 +832,8 @@ return function(H)
   T.check(cNet > -12 and cNet < 60, ("a careful player over %d hands: %+.1f big blinds a hundred hands (beatable, no pushovers)"):format(LONG, cNet))
   T.check(wNet < cNet, ("a reckless one: %+.1f"):format(wNet))
   T.check(careful.leaks == 0 and reckless.leaks == 0 and careful.sums and reckless.sums, "every chip counted there too")
+  T.check(careful.fractions == 0 and reckless.fractions == 0 and careful.cash and reckless.cash,
+    ("the 1 / 2 table over %d hands twice: never a part of a chip (%d, %d), the Pokédollars untouched"):format(LONG, careful.fractions, reckless.fractions))
   local rakeShare = careful.raked / careful.bb / LONG * 100
   T.check(rakeShare > 5 and rakeShare < 60, ("the rake: %.1f big blinds a hundred hands from the whole table"):format(rakeShare))
   H.rng(nil)
@@ -814,7 +841,7 @@ return function(H)
   -- ------- the window
   local ARG = { TABLE = 5000, CARRY = 5010, CASH = 5011, FOLD = 5021, CALL = 5022, RAISE = 5023, LESS = 5024, MORE = 5025,
                 NEXT = 5026, PRESET = 5030, DEAL = 5041, LEAVE = 5042, REBUY = 5043, HURRY = 5050, SKIP = 5051 }
-  s.money = 50000
+  H.chips(5000)
   local W, sub = H.open("holdem")
   T.check(sub and sub.look and sub.state and sub.state.screen == "tables", "the window opens at the tables")
   local st = sub.state
@@ -828,20 +855,20 @@ return function(H)
   H.go(W, "right") H.go(W, "right") H.go(W, "right")
   T.eq(st.cursor, 4, "the pad along the tables")
   H.press(W, "a")
-  T.check(st.screen == "tables" and s.money == 50000 and st.toast, "a table the wallet can't afford: told, nothing taken")
+  T.check(st.screen == "tables" and H.chips() == 5000 and st.toast, "a table the R-Chips held can't cover: told, nothing taken")
   for _ = 1, 4 do H.go(W, "left") end
   T.eq(st.cursor, 1, "(never off the end)")
   H.go(W, "right")
   H.press(W, "a")
   S = Hd.state()
-  T.check(st.screen == "table" and s.money == 45000 and S.seated and S.phase == "idle", "A: sat down, the buy-in taken")
+  T.check(st.screen == "table" and H.chips() == 4500 and S.seated and S.phase == "idle", "A: sat down, the buy-in taken")
   H.draw(W, false, 20)
   T.check(H.hasHit(ARG.DEAL) and H.hasHit(ARG.LEAVE) and not H.hasHit(ARG.FOLD), "between hands: Deal and Leave")
   -- a hand by buttons: the opponents scripted, the cards named
   S.button = 4
   Hd._test.rig({ [1] = { c(A, HE), c(KING, HE) }, [2] = { c(9, SP), c(9, DI) }, [3] = { c(7, CL), c(2, SP) }, [4] = { c(QUEEN, SP), c(JACK, SP) },
                  board = { c(QUEEN, HE), c(9, HE), c(4, DI), c(3, HE), c(2, DI) } })
-  script({ [4] = { { "raise", 300 }, { "call" }, { "fold" } }, [3] = { { "fold" } }, [2] = { { "call" }, { "raise", 400 }, { "call" }, { "check" }, { "allin" } } })
+  script({ [4] = { { "raise", 30 }, { "call" }, { "fold" } }, [3] = { { "fold" } }, [2] = { { "call" }, { "raise", 40 }, { "call" }, { "check" }, { "allin" } } })
   H.press(W, "a")
   local t0c = H.now()
   T.check(S.on and S.phase == "preflop" and st.nextAt, "A: a hand dealt")
@@ -860,27 +887,27 @@ return function(H)
   H.draw(W, false, 5)
   T.check(H.hasHit(ARG.FOLD) and H.hasHit(ARG.CALL) and H.hasHit(ARG.RAISE) and H.hasHit(ARG.LESS) and H.hasHit(ARG.MORE)
     and H.hasHit(ARG.NEXT) and not H.hasHit(ARG.HURRY) and not H.hasHit(ARG.DEAL), "the player's turn: Fold, Call, Raise and the amount's arrows")
-  T.check(st.focus == 2 and st.amount == 500, "the focus starts on Call; the raise at its least (500)")
+  T.check(st.focus == 2 and st.amount == 50, "the focus starts on Call; the raise at its least (50)")
   H.go(W, "up")
-  T.check(st.amount == 600 and st.focus == 3, "Up: a bigger raise")
+  T.check(st.amount == 60 and st.focus == 3, "Up: a bigger raise")
   H.go(W, "down") H.go(W, "down")
-  T.eq(st.amount, 500, "Down: never under the least")
+  T.eq(st.amount, 50, "Down: never under the least")
   H.press(W, "select")
-  T.check(st.amount > 500 and st.amount < 5000, "SELECT: the next step (half the pot: " .. st.amount .. ")")
+  T.check(st.amount > 50 and st.amount < 500, "SELECT: the next step (half the pot: " .. st.amount .. ")")
   H.press(W, "select") H.press(W, "select")
-  T.eq(st.amount, 5000, "... the pot, then everything")
+  T.eq(st.amount, 500, "... the pot, then everything")
   H.press(W, "select")
-  T.eq(st.amount, 500, "... and round to the least")
+  T.eq(st.amount, 50, "... and round to the least")
   H.go(W, "left")
   T.eq(st.focus, 2, "Left: back on Call")
   H.press(W, "a")
-  T.check(S.seats[1].bet == 300 and S.seats[1].last == "call" and not st.mine, "A on Call: called")
+  T.check(S.seats[1].bet == 30 and S.seats[1].last == "call" and not st.mine, "A on Call: called")
   untilMine()
-  T.check(st.mine and S.phase == "flop" and S.seats[2].last == "bet" and S.toCall == 400, "the flop; a bet to the player")
+  T.check(st.mine and S.phase == "flop" and S.seats[2].last == "bet" and S.toCall == 40, "the flop; a bet to the player")
   H.go(W, "right") H.go(W, "right")
   T.eq(st.focus, 3, "Right: on Raise")
   H.press(W, "a")
-  T.check(S.seats[1].bet == 800 and S.seats[1].last == "raise", "A on Raise: raised to the amount shown (800)")
+  T.check(S.seats[1].bet == 80 and S.seats[1].last == "raise", "A on Raise: raised to the amount shown (80)")
   untilMine()
   T.check(st.mine and S.phase == "turn" and S.canCheck, "the turn; checked to the player")
   -- (A hurries the others along)
@@ -904,19 +931,19 @@ return function(H)
   H.press(W, "a")
   T.check(not S.on and S.phase == "over", "an A meant for the hand isn't a Deal: the showdown stays a moment")
   H.pass(1.2, W)
-  T.check(st.resDone and st.resAmt == S.won and S.won > 9000, "then the banner, with what the pot paid (" .. tostring(S.won) .. ")")
+  T.check(st.resDone and st.resAmt == S.won and S.won > 900, "then the banner, with what the pot paid (" .. tostring(S.won) .. ")")
   T.check(H.hasHit(ARG.DEAL) and H.hasHit(ARG.LEAVE), "Deal and Leave again")
   H.pass(3, W)
   T.check(st.resT == nil, "the banner goes by itself")
   local stack = S.seats[1].stack
-  T.check(kept().stack == stack and stack == 5000 + S.net, "the stack in the save")
+  T.check(kept().stack == stack and stack == 500 + S.net, "the stack in the save")
   -- Left / Right to Leave and back; B cashes out
   H.go(W, "right")
   T.eq(st.focus, 2, "Right: on Leave")
   H.go(W, "left")
   T.eq(st.focus, 1, "Left: on Deal")
   plays0 = counts()
-  T.check(H.press(W, "b") and st.screen == "tables" and s.money == 45000 + stack and not kept() and st.cashT, "B between hands: cashed out, back at the tables")
+  T.check(H.press(W, "b") and st.screen == "tables" and H.chips() == 4500 + stack and not kept() and st.cashT, "B between hands: cashed out, back at the tables")
   plays1 = counts()
   T.eq(plays1, plays0 + 1, "the sitting counted")
   H.pass(3.2, W)
@@ -925,16 +952,16 @@ return function(H)
   T.check(W.state.sub == nil, "B at the tables: back to the Casino")
 
   -- a hand by taps
-  s.money = 50000
+  H.chips(5000)
   W, sub = H.open("holdem")
   st = sub.state
   H.draw(W, false, 10)
   W.tap(ARG.TABLE + 3)
   S = Hd.state()
-  T.check(st.screen == "table" and s.money == 25000 and S.bb == 500, "a tap on a table: sat down")
+  T.check(st.screen == "table" and H.chips() == 2500 and S.bb == 50, "a tap on a table: sat down")
   H.draw(W, false, 10)
   S.button = 4
-  script({ [4] = { { "fold" } }, [2] = { { "call" }, { "check" }, { "raise", 2000 } }, [3] = { { "check" }, { "check" }, { "fold" } } })
+  script({ [4] = { { "fold" } }, [2] = { { "call" }, { "check" }, { "raise", 200 } }, [3] = { { "check" }, { "check" }, { "fold" } } })
   W.tap(ARG.DEAL)
   T.check(S.on, "a tap on Deal")
   H.draw(W, false, 40)
@@ -944,22 +971,22 @@ return function(H)
     W.tap(ARG.HURRY)
     H.draw(W, false, 1)
   end
-  T.check(st.mine and S.toCall == 500, "(the player's turn, on the button)")
+  T.check(st.mine and S.toCall == 50, "(the player's turn, on the button)")
   W.tap(ARG.MORE)
-  T.eq(st.amount, 1500, "a tap on the amount's right arrow")
+  T.eq(st.amount, 150, "a tap on the amount's right arrow")
   W.tap(ARG.LESS)
-  T.eq(st.amount, 1000, "... and its left")
+  T.eq(st.amount, 100, "... and its left")
   W.tap(ARG.NEXT)
-  T.check(st.amount > 1000, "a tap on the amount: the next step")
+  T.check(st.amount > 100, "a tap on the amount: the next step")
   H.drawIn(W, 254, 116, 2)
   T.check(H.hasHit(ARG.PRESET + 1) and H.hasHit(ARG.PRESET + 4), "wide: Min, 1/2, Pot, Max beside it")
   W.tap(ARG.PRESET + 4)
-  T.eq(st.amount, 25000, "Max: everything")
+  T.eq(st.amount, 2500, "Max: everything")
   W.tap(ARG.PRESET + 1)
-  T.eq(st.amount, 1000, "Min: the least")
+  T.eq(st.amount, 100, "Min: the least")
   W.tap(ARG.PRESET + 3)
   local potBet = st.amount
-  T.eq(potBet, 500 + 1250, "Pot: the call and the pot after it again")
+  T.eq(potBet, 50 + 125, "Pot: the call and the pot after it again")
   W.tap(ARG.RAISE)
   T.check(S.seats[1].bet == potBet and S.seats[1].last == "raise" and not st.mine, "a tap on Raise")
   for _ = 1, 60 do
@@ -975,7 +1002,7 @@ return function(H)
     W.tap(ARG.HURRY)
     H.draw(W, false, 1)
   end
-  T.check(st.mine and S.phase == "turn" and S.toCall == 2000, "(the turn, a bet to the player)")
+  T.check(st.mine and S.phase == "turn" and S.toCall == 200, "(the turn, a bet to the player)")
   W.tap(ARG.FOLD)
   T.check(S.seats[1].folded and S.on, "a tap on Fold")
   H.draw(W, false, 3)
@@ -984,7 +1011,7 @@ return function(H)
   T.check(not S.on and S.phase == "over" and S.winner == 2, "a tap on Skip: straight to the hand's end")
   H.draw(W, false, 30)
   stack = S.seats[1].stack
-  T.eq(stack, 25000 - potBet, "what was bet is lost")
+  T.eq(stack, 2500 - potBet, "what was bet is lost")
   -- back to the Casino mid-hand: the hand is settled, the seat waits
   script({})
   S.button = 4
@@ -1003,7 +1030,7 @@ return function(H)
   T.check(st.screen == "table" and Hd.state().seats[1].stack == stack, "Carry on: at the table with the stack")
   H.draw(W, false, 10)
   W.tap(ARG.LEAVE)
-  T.check(st.screen == "tables" and s.money == 25000 + stack and not kept(), "a tap on Leave: cashed out")
+  T.check(st.screen == "tables" and H.chips() == 2500 + stack and not kept(), "a tap on Leave: cashed out")
   -- busted: Rebuy or Leave
   W.tap(ARG.TABLE + 2)
   S = Hd.state()
@@ -1025,9 +1052,9 @@ return function(H)
   end
   H.draw(W, false, 30)
   T.check(S.busted and H.hasHit(ARG.REBUY) and H.hasHit(ARG.LEAVE) and not H.hasHit(ARG.DEAL), "out of chips: Rebuy or Leave")
-  local m0 = s.money
+  local m0 = H.chips()
   W.tap(ARG.REBUY)
-  T.check(s.money == m0 - 5000 and S.seats[1].stack == 5000 and not Hd.state().busted, "a tap on Rebuy")
+  T.check(H.chips() == m0 - 500 and S.seats[1].stack == 500 and not Hd.state().busted, "a tap on Rebuy")
   H.draw(W, false, 60)
   T.check(H.hasHit(ARG.DEAL), "Deal again")
   -- closing the window mid-hand settles it
@@ -1057,7 +1084,7 @@ return function(H)
   Hd.leave(s)
 
   -- every size drawn through a hand played by itself; the garbage of each phase
-  s.money = 200000
+  H.chips(20000)
   local function watch(w, h, label)
     W, sub = H.open("holdem")
     st = sub.state
@@ -1120,7 +1147,7 @@ return function(H)
       H.drawIn(W, w, h, 1)
     end
     H.drawIn(W, w, h, 80)
-    stacks(5000, 5000, 5000, 5000)
+    stacks(500, 500, 500, 500)
     S.button = 4
     Hd._test.rig({ [1] = { c(A, HE), c(A, DI) }, [2] = { c(KING, HE), c(KING, DI) }, board = { c(2, CL), c(7, SP), c(9, HE), c(JACK, DI), c(3, CL) } })
     script({ [4] = { { "fold" } }, [2] = { { "call" } }, [3] = { { "fold" } } })
@@ -1159,5 +1186,7 @@ return function(H)
   missing, named = H.words({ "src/apps/casino_holdem.lua", "src/casino/holdem.lua" }, { "holdem", "hint", "reason" })
   T.check(#missing == 0 and named >= 70, "its words are in English (" .. named .. " named; missing: " .. table.concat(missing, ", ") .. ")")
   if kept() then Hd.leave(s) end
+  T.eq(s.money, cash0, "the whole table played: the player's Pokédollars never touched")
   s.money = 50000
+  H.chips(5000)
 end

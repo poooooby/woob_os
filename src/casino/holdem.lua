@@ -1,11 +1,11 @@
 -- Texas Hold'em, the Casino's poker table (Cs.holdem): no-limit, four seats -- the player (seat 1) and three
--- computer opponents (2 left, 3 across, 4 right; play goes 1 -> 2 -> 3 -> 4). The player buys in from the
--- wallet and plays from that stack; the stack is kept in the save while seated (Cs.data().holdem = { table,
--- stack, bought, pot }), written every time the player's chips move, so it rewinds with the save and a game saved
--- at the table finds its chips again (`pot`: what the player has in a hand still on; a save written mid-hand and
--- loaded has no hand to finish, so the table set from it gives those back -- the hand void). Leaving pays the
--- stack back and counts the sitting once
--- (Cs.record("holdem", bought, cashed out)).
+-- computer opponents (2 left, 3 across, 4 right; play goes 1 -> 2 -> 3 -> 4). Every amount is R-Chips (Cs.money:
+-- never the player's Pokédollars). The player buys in from the chips held and plays from that stack; the stack
+-- is kept in the save while seated (Cs.data().holdem = { table, stack, bought, pot }), written every time the
+-- player's chips move, so it rewinds with the save and a game saved at the table finds its chips again (`pot`:
+-- what the player has in a hand still on; a save written mid-hand and loaded has no hand to finish, so the table
+-- set from it gives those back -- the hand void). Leaving pays the stack back in chips and counts the sitting
+-- once (Cs.record("holdem", bought, cashed out)).
 --
 -- A hand: the button moves on one seat, the small and big blind are posted, two cards each, a betting round
 -- from the seat after the big blind, then the flop, the turn and the river, each with a round from the seat
@@ -14,7 +14,9 @@
 -- a full raise's worth between them does). A bet nobody could call goes back. Side pots when players are
 -- all-in for different amounts; best five of seven; ties split (the odd chips one each from the first winner
 -- left of the button). A hand everyone else folds is won without showing. The rake: 5% of a pot that saw a
--- flop, in the table's small chips (a fifth of the small blind), three big blinds at most.
+-- flop, in the table's small chips (a fifth of the small blind, one R-Chip at least: never half a chip), three big
+-- blinds at most. Every amount is a whole number of chips at every table: the opponents' bets are rounded to small
+-- blinds, the player's to a chip, a split's odd chips handed out one each.
 --
 -- The opponents never read anyone's cards: before the flop they judge their own two (Chen's count: high
 -- cards, pairs, suited, connected) with their seat and the price; after it they deal the unseen cards out a
@@ -23,11 +25,12 @@
 -- is believed. A broke one makes way for a new one; so does one past five buy-ins.
 --
 --   Hd = holdem(Cs, deps)
---   Hd.TABLES { { sb, bb, buy } x4 } (5 / 10, 50 / 100, 250 / 500, 1,000 / 2,000) ; Hd.STYLES ; Hd.PEOPLE { { name key, style } ... }
+--   Hd.TABLES { { sb, bb, buy } x4 } in R-Chips (1 / 2 for 100, 5 / 10 for 500, 25 / 50 for 2,500, 100 / 200 for
+--       10,000: ₽10 / ₽20 .. ₽1,000 / ₽2,000 at Cs.RATE) ; Hd.STYLES ; Hd.PEOPLE { { name key, style } ... }
 --   Hd.seated() -> { table, stack, bought } (the save's) | nil
---   Hd.sit(s, i) -> true | false, "money" | "seated" | "table"   (the buy-in taken)
+--   Hd.sit(s, i) -> true | false, "money" (not enough R-Chips) | "seated" | "table"   (the buy-in taken)
 --   Hd.rebuy(s) -> true | false, "money" | "stack" | "hand" | "seat"   (another buy-in, busted, between hands)
---   Hd.leave(s) -> cashed out, tickets, bought | nil   (a hand on is settled first, as Hd.settle)
+--   Hd.leave(s) -> cashed out, tickets, bought | nil   (in R-Chips; a hand on is settled first, as Hd.settle)
 --   Hd.deal() -> true | false, "seat" | "hand" | "busted"   a new hand: blinds posted, cards dealt
 --   Hd.act(kind, amount) -> true | false, reason   the player's: "fold" | "check" | "call" | "raise" (amount:
 --       the bet it makes this round in all -- "raise to") | "allin"
@@ -73,8 +76,10 @@ do
   if type(jitlib) == "table" and type(jitlib.off) == "function" then jitlib.off(true, true) end
 end
 
+-- (R-Chips: ₽10 each. The smallest table is ₽10 / ₽20 where it was ₽5 / ₽10 -- half a chip can't be bet --, its
+-- buy-in still worth ₽1,000; the others the same in Pokédollars as before)
 local TABLES = {
-  { sb = 5, bb = 10, buy = 1000 }, { sb = 50, bb = 100, buy = 5000 }, { sb = 250, bb = 500, buy = 25000 }, { sb = 1000, bb = 2000, buy = 100000 },
+  { sb = 1, bb = 2, buy = 100 }, { sb = 5, bb = 10, buy = 500 }, { sb = 25, bb = 50, buy = 2500 }, { sb = 100, bb = 200, buy = 10000 },
 }
 local SEATS = 4
 local RAKE, RAKE_CAP = 0.05, 3    -- of a pot that saw a flop; big blinds at most
@@ -354,7 +359,8 @@ return function(Cs, deps)
   -- the save's seat against the one in memory: a new visit, or a save loaded under us, sets the table again
   local function sync()
     local d = Cs.data().holdem
-    -- (a seat kept before the ₽5 / ₽10 table came first, 2026-12-10: its table one along. `v` 2 marks the new order)
+    -- (a seat kept before the smallest table came first, 2026-12-10: its table one along. `v` 2 marks the new order;
+    -- Cs.data() already moved an older seat's stack to R-Chips, its table number untouched)
     if type(d) == "table" and d.v ~= 2 and type(d.table) == "number" then d.table, d.v = d.table + 1, 2 end
     if type(d) ~= "table" or not TABLES[d.table] or type(d.stack) ~= "number" then
       if mem.seated then
@@ -535,7 +541,7 @@ return function(Cs, deps)
     for k = 1, n do total = total + S.pots[k] end
     local rake = 0
     if S.sawFlop then
-      local unit = max(1, floor(S.sb / 5))
+      local unit = max(1, floor(S.sb / 5))   -- (a whole chip at least: a fifth of the 1 / 2 table's blind is none)
       rake = min(floor(total * RAKE / unit) * unit, RAKE_CAP * S.bb)
     end
     S.rake = rake
@@ -795,7 +801,7 @@ return function(Cs, deps)
     return wins / deals
   end
 
-  -- a raise to about `want` in all: in small blinds, the least allowed at least, everything when it would
+  -- a raise to about `want` in all: in small blinds (whole chips at every table), the least allowed at least, everything when it would
   -- take most of the stack anyway
   local function raiseTo(p, want)
     local least, most = S.bet + S.lastRaise, p.bet + p.stack

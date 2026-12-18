@@ -568,7 +568,7 @@ return function(mod)
   end
   -- (which app a kind of notification belongs to; R-Bay's are the rest)
   local NOTIFY_APP = { gts = "gts", bank = "bank", challenge = "challenges", errand = "errands",
-                       swarm = "news", story = "news", gps = "map" }
+                       swarm = "news", story = "news", gps = "map", cageSoon = "slots", cageGone = "slots" }
   local function notify(kind, data, quiet)
     if not Nt then return end
     local app = NOTIFY_APP[kind] or "auction"
@@ -659,6 +659,24 @@ return function(mod)
       pools = env.auction.pools, tierOf = env.auction.tierOf, minLevel = env.auction.minLevel,
       frlg = frlg, bx = env.bx, notify = notify, shinyPersonality = env.auction.shinyPersonality,
     })
+  end
+  -- the Casino's Cage: R-Chips for cash, valuables and pawned Pokémon (src/cage.lua; a pawn's worth is R-Bay's)
+  if env.casino and env.gts and env.mart and env.bx then
+    env.cage = (loadSibling(mod, "src/cage.lua") or function() end)({
+      casino = env.casino, gts = env.gts, mart = env.mart, bx = env.bx, gen = 3, notify = notify, now = os.time,
+      value = function(mon)
+        local sp = tonumber(mon.species or mon.speciesId)
+        local okS, shiny = pcall(env.bx.shiny, mon)
+        return env.auction.valueOf(sp, mon.ivs, okS and shiny == true)
+      end,
+      itemId = function(name)
+        local Constants = engine("src.core.game3.constants")
+        local C = Constants and Constants.of(gameId())
+        local ok, id = pcall(C and C.id or error, C, "items", name)
+        return ok and tonumber(id) or nil
+      end,
+    })
+    env.casinoGames.cage = loadSibling(mod, "src/apps/casino_cage.lua")
   end
   -- the Bank: money kept beside the wallet; what the wallet can't hold goes there (the engine's
   -- Prize.apply, which every gain goes through, wrapped once per process: impl swapped per instance)
@@ -1604,6 +1622,7 @@ return function(mod)
       if okA and won and won > 0 and sp and Desktop.isOpen() then Desktop.padTransfer(sp, "in", "ball") end
     end
     if env.gts and not held then pcall(env.gts.settle, s) end
+    if env.cage and not held then pcall(env.cage.settle) end
     if env.challenges then pcall(env.challenges.check, s) end
     if env.errands and not held then pcall(env.errands.settle, s) end
     if env.news then pcall(env.news.tick, s) end
@@ -2050,6 +2069,7 @@ return function(mod)
     -- (auctions that ended while the game was closed: settled with the save they belong to)
     if env.auction then pcall(env.auction.settle, ev and ev.save or session()) end
     if env.gts then pcall(env.gts.settle, ev and ev.save or session()) end
+    if env.cage then pcall(env.cage.settle) end
     if env.errands then pcall(env.errands.settle, ev and ev.save or session()) end
     -- (the story reads the game's flags, which are the session's: FireRed / LeafGreen's quest log plays before the
     -- loaded save's field starts, its flags not in yet -- the last save's or none; map.entered checks once they are,
@@ -2103,7 +2123,7 @@ return function(mod)
     return { pick = pick, isOpen = function() return picking ~= nil end }
   end)()
   mod.exports._test = { post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
-                        mart = env.mart, auction = env.auction, slots = env.slots, casino = env.casino, pcgames = env.pcgames, gts = env.gts,
+                        mart = env.mart, auction = env.auction, slots = env.slots, casino = env.casino, cage = env.cage, pcgames = env.pcgames, gts = env.gts,
                         bank = env.bank, journal = env.journal, challenges = env.challenges, errands = env.errands,
                         swarm = env.swarm, news = env.news, story = env.story, pokecenter = env.pokecenter, menus = env.menus, scenes = SC.scenes, sceneHost = SC.host, optionsScreen = SC.options, modsScreen = env.modsScreen, objectives = env.objectives,
                         env = env, i18n = T, settings = Settings, wall = Wall, arrange = Arrange,

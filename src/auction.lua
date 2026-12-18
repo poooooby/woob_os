@@ -84,6 +84,7 @@ local HANDLES = {
 }
 
 local IV_KEYS = { "hp", "atk", "def", "spa", "spd", "spe" }
+local DV_KEYS = { "hp", "attack", "defense", "speed", "special" }
 
 -- the least raise over a price
 local function step(p)
@@ -297,6 +298,32 @@ return function(engine, deps)
   function Au.minLevel(sp)
     poolsNow()
     return minLevel and minLevel[sp] or 0
+  end
+  -- what the market would value one Pokémon at, the low end of its tier's range (for other apps: the Casino's
+  -- Cage, lending against it): better IVs worth more as on the auctions, a shiny SHINY_VALUE times. ivs: Gen 3's
+  -- six (0..31) or the Game Boy games' DVs ({ hp, attack, defense, speed, special } 0..15); nil: middling
+  function Au.valueOf(sp, ivs, shiny)
+    local def = TIER[Au.tierOf(sp) or "common"] or TIER.common
+    local sum, n, perfect = 0, 0, 0
+    if type(ivs) == "table" then
+      if ivs.atk or ivs.spe or ivs.spa then
+        for _, key in ipairs(IV_KEYS) do
+          local v = max(0, min(31, tonumber(ivs[key]) or 0))
+          sum, n = sum + v, n + 1
+          if v == 31 then perfect = perfect + 1 end
+        end
+      else
+        for _, key in ipairs(DV_KEYS) do
+          local v = max(0, min(15, tonumber(ivs[key]) or 0))
+          sum, n = sum + v * 31 / 15, n + 1
+          if v == 15 then perfect = perfect + 1 end
+        end
+      end
+    end
+    local q = n > 0 and sum / (31 * n) or 0.5
+    local V = def.v[1] * (0.6 + 0.8 * q * q) * (1 + 0.08 * perfect)
+    if shiny then V = V * SHINY_VALUE end
+    return min(MAX_MONEY, roundTo(V, 10))
   end
 
   -- ------- one auction, from the seed, its slot and its number

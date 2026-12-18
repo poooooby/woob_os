@@ -7,8 +7,10 @@
 --   Ck.C                       the colours (constants: never changed)
 --   Ck.STAGE.<name>            a stage's colours: lobby, roulette, cards, poker, race, fight, prizes (top / foot the
 --                              ground, three lights, plate / plateTop a sign's two tones, tint the game's colour)
---   Ck.stage(body, clock, look)            the dark ground, its drifting lights and specks, the glass themes'
---                                          slanted bands and dots (K.pattern)
+--   Ck.stage(body, clock, look)            R//OCKET.EXE's ground: gunmetal to obsidian with the game's colour mixed
+--                                          in, a faint grid, two of its lights drifting
+--   Ck.hazard(b, a)                        amber stripes leaning across b (the head's trim)
+--   Ck.emblem(x, y, s, clock)              the Rocket R on a crimson chamfered square
 --   The glass themes' look (nothing of it in the Retro themes, where K.slant is a box and the lights are off):
 --   Ck.sign(word, x, y, w, h, clock, look, fast, align) -> the plate's right edge   a slanted plate in a gold
 --       rim, bulbs stepping along its edges (racing when `fast`), a shine crossing the word; align "center"
@@ -29,9 +31,21 @@
 --   Ck.card(x, y, w, h, card, face, a)     a playing card (1..52, Cs.rankOf / suitOf); face 1 up, 0 its back,
 --                                          between: turning over ; card nil / 0: a back
 --   Ck.rankText(card)                      "A" "K" "Q" "J" "10" .. "2"
---   Ck.money(n, x, y, size, c, align)      an amount with the game's sign (align "left" | "center" | "right"
---                                          about x) -> its width ; Ck.moneyW(n, size)
---   Ck.stepper(b, n, focused, argDown, argUp, label)   < ₽n > with its hits ("win", arg) ; label above it, small
+--   Ck.money(n, x, y, size, c, align)      an amount of R-Chips: the chip's mark and the number (align "left" |
+--                                          "center" | "right" about x) -> its width ; Ck.moneyW(n, size)
+--   Ck.chipMark(x, y, size, a)             the R-Chip's mark alone, a size-high disc from x, y
+--   Ck.cash(n, x, y, size, c, align)       Pokédollars, with the game's sign -> its width ; Ck.cashW(n, size)
+--   Ck.ROCKET                              R//OCKET.EXE's colours: obsidian, gunmetal, slate, crimson, amber, green,
+--                                          ash, white (held in every theme: draw them under K.themeHold)
+--   Ck.chamfer(b, cut, fill, a, line, la)  a panel with its top-left and bottom-right corners cut at 45 degrees
+--                                          (one convex polygon; `line` an edge in that colour)
+--   Ck.brackets(b, len, c, a)              corner brackets: an L at each of a box's corners
+--   Ck.grid(b, step, c, a)                 a faint grid of lines across a box
+--   Ck.bars(b, n, a)                       iron bars down a box (a cage's, a teller's window): n of them, lit on
+--                                          one side
+--   Ck.portrait(key, face, x, y, size, a)  a PMD portrait (src/pmd_data.lua's "53p": the Cage's cashier) -- `face`
+--                                          "Normal" "Happy" ... -- size units square from x, y -> false without it
+--   Ck.stepper(b, n, focused, argDown, argUp, label)   < n chips > with its hits ("win", arg) ; label above it, small
 --   Ck.button(b, label, style, focused, arg, off)      "gold" | "red" | "green" | "glass" ; off: dimmed, no hit
 --   Ck.outlined(s, x, y, size, c, w, a)    a banner's words (centred in w)
 --   Ck.result(body, clock, since, word, amount, tone)  the round's result across the body: "win" (gold, the
@@ -69,8 +83,8 @@ local C = {
 }
 -- a stage: the ground's top and foot, three lights
 local STAGE = {
-  lobby = { top = { 34, 16, 66 }, foot = { 9, 5, 22 }, { 252, 186, 60 }, { 124, 72, 255 }, { 236, 44, 120 },
-            plate = { 158, 20, 48 }, plateTop = { 244, 66, 86 }, tint = { 150, 90, 255 } },
+  lobby = { top = { 22, 25, 32 }, foot = { 13, 14, 18 }, { 217, 30, 54 }, { 245, 158, 11 }, { 90, 100, 124 },
+            plate = { 150, 20, 38 }, plateTop = { 217, 30, 54 }, tint = { 217, 30, 54 } },
   roulette = { top = { 46, 14, 34 }, foot = { 10, 4, 14 }, { 252, 186, 60 }, { 220, 40, 70 }, { 60, 190, 110 },
                plate = { 140, 18, 44 }, plateTop = { 226, 56, 78 }, tint = { 232, 60, 80 } },
   cards = { top = { 10, 44, 40 }, foot = { 4, 12, 16 }, { 60, 200, 130 }, { 252, 196, 80 }, { 70, 150, 255 },
@@ -81,25 +95,104 @@ local STAGE = {
            plate = { 168, 82, 12 }, plateTop = { 240, 140, 40 }, tint = { 255, 150, 50 } },
   fight = { top = { 52, 10, 20 }, foot = { 10, 3, 10 }, { 240, 50, 60 }, { 252, 186, 60 }, { 150, 70, 255 },
             plate = { 150, 28, 22 }, plateTop = { 244, 86, 52 }, tint = { 240, 60, 70 } },
+  cage = { top = { 22, 25, 32 }, foot = { 13, 14, 18 }, { 217, 30, 54 }, { 245, 158, 11 }, { 90, 100, 124 },
+           plate = { 150, 20, 38 }, plateTop = { 217, 30, 54 }, tint = { 217, 30, 54 } },
   prizes = { top = { 44, 20, 66 }, foot = { 10, 5, 22 }, { 252, 196, 60 }, { 80, 200, 240 }, { 255, 92, 170 },
              plate = { 170, 96, 10 }, plateTop = { 250, 170, 40 }, tint = { 255, 176, 40 } },
 }
--- a chip's colour by its value, its edge marks'
+-- a chip's colour by its value (R-Chips), its edge marks'
 local CHIP = {
-  { 50000, { 252, 204, 60 }, { 120, 76, 8 } }, { 10000, { 150, 80, 230 }, { 255, 255, 255 } },
-  { 5000, { 40, 40, 52 }, { 252, 204, 60 } }, { 1000, { 40, 170, 100 }, { 255, 255, 255 } },
-  { 500, { 60, 120, 230 }, { 255, 255, 255 } }, { 100, { 222, 48, 70 }, { 255, 255, 255 } },
-  { 50, { 255, 140, 40 }, { 255, 255, 255 } }, { 10, { 236, 232, 240 }, { 70, 110, 200 } },
+  { 5000, { 252, 204, 60 }, { 120, 76, 8 } }, { 1000, { 150, 80, 230 }, { 255, 255, 255 } },
+  { 500, { 40, 40, 52 }, { 252, 204, 60 } }, { 100, { 40, 170, 100 }, { 255, 255, 255 } },
+  { 50, { 60, 120, 230 }, { 255, 255, 255 } }, { 10, { 222, 48, 70 }, { 255, 255, 255 } },
+  { 5, { 255, 140, 40 }, { 255, 255, 255 } }, { 1, { 236, 232, 240 }, { 70, 110, 200 } },
   { 0, { 200, 196, 210 }, { 90, 90, 110 } },
 }
+-- R//OCKET.EXE's colours
+local ROCKET = {
+  obsidian = { 13, 14, 18 }, gunmetal = { 22, 25, 32 }, slate = { 43, 48, 60 }, crimson = { 217, 30, 54 },
+  amber = { 245, 158, 11 }, green = { 34, 197, 94 }, ash = { 139, 147, 167 }, white = { 241, 245, 249 },
+}
+-- the R-Chip's mark: Rocket crimson, a white inlay
+local MARK, MARK_IN = { 217, 30, 54 }, { 255, 255, 255 }
 local RANK = { [11] = "J", [12] = "Q", [13] = "K", [14] = "A" }
 local PARTICLES = 70
 local RESULT_T = 2.6
 
 return function(env)
   local K = env.K
-  local Ck = { C = C, STAGE = STAGE, RESULT_T = RESULT_T }
+  local Ck = { C = C, STAGE = STAGE, RESULT_T = RESULT_T, ROCKET = ROCKET }
   local function G() return K.graphics() end
+  function Ck.brackets(b, len, c, a)
+    local x, y, w, h = b[1], b[2], b[3], b[4]
+    local t = 0.5
+    len = min(len or 3, w / 3, h / 3)
+    K.col(c or ROCKET.amber, a or 0.9)
+    K.box("fill", K.R(x, y, len, t), 0)
+    K.box("fill", K.R(x, y, t, len), 0)
+    K.box("fill", K.R(x + w - len, y, len, t), 0)
+    K.box("fill", K.R(x + w - t, y, t, len), 0)
+    K.box("fill", K.R(x, y + h - t, len, t), 0)
+    K.box("fill", K.R(x, y + h - len, t, len), 0)
+    K.box("fill", K.R(x + w - len, y + h - t, len, t), 0)
+    K.box("fill", K.R(x + w - t, y + h - len, t, len), 0)
+  end
+  function Ck.grid(b, step, c, a)
+    local x, y, w, h = b[1], b[2], b[3], b[4]
+    step = step or 6
+    K.col(c or ROCKET.slate, a or 0.25)
+    local i = step
+    while i < w do
+      K.box("fill", K.R(x + i, y, 0.25, h), 0)
+      i = i + step
+    end
+    i = step
+    while i < h do
+      K.box("fill", K.R(x, y + i, w, 0.25), 0)
+      i = i + step
+    end
+  end
+  function Ck.bars(b, n, a)
+    local x, y, w, h = b[1], b[2], b[3], b[4]
+    n = max(1, n or 5)
+    local gap = w / (n + 1)
+    local bw = min(1.4, gap * 0.3)
+    for i = 1, n do
+      local bx = x + gap * i - bw / 2
+      K.col(C.black, 0.35 * (a or 1))
+      K.box("fill", K.R(bx + 0.4, y, bw, h), 0)
+      K.grad(K.R(bx, y, bw, h), 0, ROCKET.slate, ROCKET.obsidian, a)
+      K.col(ROCKET.ash, 0.7 * (a or 1))
+      K.box("fill", K.R(bx, y, bw * 0.35, h), 0)
+    end
+  end
+  function Ck.portrait(key, face, x, y, size, a)
+    local e = env.pmd and env.pmd(key)
+    local q = e and (e.quads[face] or e.quads.Normal)
+    if not q then return false end
+    local g = G()
+    local s = size * K.sc / 40
+    K.themeHold(true)
+    K.col(C.white, a)
+    g.draw(e.image, q[1], floor(K.X(x) + 0.5), floor(K.Y(y) + 0.5), 0, s, s)
+    K.themeHold(false)
+    return true
+  end
+  function Ck.chamfer(b, cut, fill, a, line, la)
+    local g = G()
+    local sc = K.sc
+    local x, y, w, h = K.X(b[1]), K.Y(b[2]), b[3] * sc, b[4] * sc
+    local c = min(cut or 2, b[3] / 2, b[4] / 2) * sc
+    if fill then
+      K.col(fill, a)
+      g.polygon("fill", x + c, y, x + w, y, x + w, y + h - c, x + w - c, y + h, x, y + h, x, y + c)
+    end
+    if line then
+      K.col(line, la)
+      g.setLineWidth(max(1, 0.35 * sc))
+      g.polygon("line", x + c, y, x + w, y, x + w, y + h - c, x + w - c, y + h, x, y + h, x, y + c)
+    end
+  end
   local numText = K.textCache(function(n) return tostring(n) end)
 
   function Ck.se(name) if env.se then pcall(env.se, name) end end
@@ -148,23 +241,41 @@ return function(env)
     K.ring(b, rad or 2, C.white, 0.14, 0.3)
   end
 
+  -- the stage: R//OCKET.EXE's ground (gunmetal down to obsidian, the game's own colour mixed in a little), a faint
+  -- grid, two of the game's lights drifting slowly
   function Ck.stage(body, clock, look)
     look = look or STAGE.lobby
     local x, y, w, h = body[1], body[2], body[3], body[4]
-    K.grad(body, 0, look.top, look.foot)
+    K.grad(body, 0, K.mix(ROCKET.gunmetal, look.top, 0.45), K.mix(ROCKET.obsidian, look.foot, 0.3))
     K.scissor(body)
-    K.stripes(body, clock, look[1], 0.1)
-    Ck.glow(x + w * (0.2 + 0.09 * sin(clock * 0.21)), y + h * (0.3 + 0.1 * cos(clock * 0.17)), w * 0.5, h * 0.72, look[1], 0.22)
-    Ck.glow(x + w * (0.5 + 0.12 * cos(clock * 0.13)), y + h * (0.62 + 0.08 * sin(clock * 0.19)), w * 0.6, h * 0.85, look[2], 0.3)
-    Ck.glow(x + w * (0.82 + 0.07 * sin(clock * 0.16 + 1)), y + h * (0.38 + 0.12 * cos(clock * 0.14)), w * 0.46, h * 0.7, look[3], 0.22)
-    for i = 1, 12 do
-      local px = x + w * ((i * 0.618) % 1)
-      local py = y + h - ((i * 37 + clock * (3 + i % 4)) % h)
-      local r = 1.2 + (i % 3) * 0.9
-      Ck.glow(px, py, r, r, i % 3 == 0 and look[1] or look[2], 0.18 + 0.14 * sin(clock * 1.3 + i))
+    Ck.grid(body, 8, ROCKET.slate, 0.3)
+    Ck.glow(x + w * (0.22 + 0.08 * sin(clock * 0.17)), y + h * (0.32 + 0.08 * cos(clock * 0.13)), w * 0.55, h * 0.75, look[1], 0.13)
+    Ck.glow(x + w * (0.78 + 0.08 * cos(clock * 0.11)), y + h * (0.66 + 0.07 * sin(clock * 0.15)), w * 0.5, h * 0.7, look[2], 0.1)
+  end
+  -- hazard trim: amber and black stripes leaning across b, faint
+  function Ck.hazard(b, a)
+    local g = G()
+    if not (g.getScissor and g.intersectScissor) then return end
+    local sx, sy, sw, sh = g.getScissor()
+    g.intersectScissor(K.X(b[1]), K.Y(b[2]), max(0, b[3] * K.sc), max(0, b[4] * K.sc))
+    K.col(ROCKET.amber, a or 0.35)
+    local step, hh = 2.6, b[4]
+    local i = -hh
+    while i < b[3] do
+      local x0 = b[1] + i
+      g.polygon("fill", K.X(x0), K.Y(b[2] + hh), K.X(x0 + hh), K.Y(b[2]), K.X(x0 + hh + step / 2), K.Y(b[2]),
+        K.X(x0 + step / 2), K.Y(b[2] + hh))
+      i = i + step
     end
-    -- (the glass themes' slanted bands drifting and dots thinning out from the top right, in the stage's light)
-    K.pattern(body, clock, look[1][1] / 255, look[1][2] / 255, look[1][3] / 255, true)
+    if sx then g.setScissor(sx, sy, sw, sh) else g.setScissor() end
+  end
+  -- the Rocket R: a crimson chamfered square, the white R, a glow
+  function Ck.emblem(x, y, s, clock)
+    Ck.glow(x + s / 2, y + s / 2, s * 0.9, s * 0.9, ROCKET.crimson, 0.25 + 0.08 * sin((clock or 0) * 2))
+    K.themeHold(true)
+    Ck.chamfer(K.R(x, y, s, s), s * 0.22, ROCKET.crimson, 1, K.light(ROCKET.crimson, 0.35), 0.9)
+    K.bold("R", x, y + s * 0.1, s * 0.68, ROCKET.white, "center", s)
+    K.themeHold(false)
   end
 
   -- a table: felt in a wooden rim
@@ -290,15 +401,53 @@ return function(env)
     K.themeHold(false)
   end
 
-  -- ------- money, the stake, buttons
+  -- ------- money (R-Chips, and the Pokédollars at the Cage), the stake, buttons
+  local digitsText = K.textCache(function(n)
+    local s = tostring(floor(n))
+    repeat
+      local k
+      s, k = s:gsub("^(%d+)(%d%d%d)", "%1,%2")
+    until k == 0
+    return s
+  end)
+  Ck.digits = digitsText
+  -- (the mark: a disc as high as the words' capitals, a ring of white inlay, its middle a dot)
+  function Ck.chipMark(x, y, size, a)
+    local g = G()
+    local r = size * 0.4
+    local cx, cy = x + r, y + size * 0.6
+    local X, Y, R = K.X(cx), K.Y(cy), r * K.sc
+    K.themeHold(true)
+    K.col(MARK, a)
+    g.circle("fill", X, Y, R)
+    K.col(MARK_IN, (a or 1) * 0.95)
+    g.setLineWidth(max(1, R * 0.18))
+    g.circle("line", X, Y, R * 0.62)
+    g.circle("fill", X, Y, R * 0.22)
+    K.themeHold(false)
+    return r * 2
+  end
+  local function markW(size) return size * 0.8 + size * 0.28 end
   function Ck.moneyW(n, size)
+    return markW(size) + K.width(digitsText(max(0, floor(tonumber(n) or 0))), size)
+  end
+  function Ck.money(n, x, y, size, c, align)
+    n = max(0, floor(tonumber(n) or 0))
+    local digits = digitsText(n)
+    local w = markW(size) + K.width(digits, size)
+    local dx = align == "right" and x - w or (align == "center" and x - w / 2 or x)
+    Ck.chipMark(dx, y, size, c and c[4])
+    K.text(digits, dx + markW(size), y, size, c or C.text)
+    return w
+  end
+  function Ck.cashW(n, size)
     if not env.amount then return 0 end
     local ok, w = pcall(env.amount, n, 0, 0, size, C.text, true)
     return ok and tonumber(w) or 0
   end
-  function Ck.money(n, x, y, size, c, align)
+  function Ck.cash(n, x, y, size, c, align)
     if not env.amount then return 0 end
-    local w = Ck.moneyW(n, size)
+    local w = Ck.cashW(n, size)
     local dx = align == "right" and x - w or (align == "center" and x - w / 2 or x)
     pcall(env.amount, n, dx, y, size, c or C.text)
     return w

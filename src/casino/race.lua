@@ -15,7 +15,7 @@
 --               2 steady, 3 closer), cons (how much its form varies, in % of pace) }
 --   Rc.STYLE { "front", "steady", "closer" } ; Rc.LANES 6 ; Rc.DIST 400 (m) ; Rc.DT 0.1 (s a step) ;
 --   Rc.MAX_T 40 (s: a race is over by then) ; Rc.LENGTH 2.4 (m) ; Rc.BASE (m/s) ; Rc.SIMS (per card) ;
---   Rc.STAKES { 10 .. 50000 } (the stepper's) ; Rc.MIN_STAKE, Rc.MAX_STAKE ; Rc.MARGIN 0.88 ;
+--   Rc.STAKES { 1 .. 5000 } (the stepper's, in R-Chips) ; Rc.MIN_STAKE, Rc.MAX_STAKE ; Rc.MARGIN 0.88 ;
 --   Rc.SHAPE (the race's shape: the pack, the turn for home, the kick and the fade; see below)
 --   Rc.card() -> the next race, its odds made: { no, ready = true, runners = { [lane 1..6] = { id (in STABLE),
 --               name, key, dex, style, cls, cons, pWin, pPlace (the chances found), win, place (the odds: 4.2),
@@ -26,11 +26,14 @@
 --               work): a window spreads the runs over its frames rather than stall on Rc.card()
 --   Rc.next() -> a new draft (passing on a race without betting; nil while a race's win is held)
 --   Rc.oddsOf(chance) -> the odds in tenths (11 .. 600)
+--   Rc.pays(stake, odds10) -> what a win pays (the stake x the odds, rounded down to a whole chip)
+--   Rc.least(odds10) -> stake, its step in Rc.STAKES   the least a win at those odds pays more than (1 chip at
+--               x1.5 pays 1, only the stake back: 2 at least there; 10 at x1.1); Rc.bet refuses a stake under it
 --   Rc.chances(card, n, win, place) -> win, place   n runs of the field, nothing recorded: each lane's share of
 --               wins and of first-two finishes (the arrays are filled and returned; made when nil)
 --   Rc.run(card, record) -> first, second (lanes)   one race; record: Rc.rec is filled (see Rc.bet)
 --   Rc.bet(s, kind, lane, stake) -> true, race | false, reason   kind "win" | "place"; the stake is taken and
---               the race run and recorded. race = { card, bet = { kind, lane, stake, odds10 }, won, pays,
+--               the race run and recorded (stakes in R-Chips: Cs.take / Cs.pay). race = { card, bet = { kind, lane, stake, odds10 }, won, pays,
 --               steps (samples: pos[lane][k] is the lane's metres at (k - 1) * DT; they run on past the post),
 --               pos, fin = { [lane] = seconds }, order = { lanes, first to last }, rank = { [lane] = place },
 --               margin = { [place] = lengths behind the one in front }, time (the winner's), endT (the last
@@ -45,7 +48,8 @@
 --   Rc.bank(s) -> pays   the held win paid and counted at once (the game saving: Cs.settleAll); Rc.collect then
 --       returns the same and pays nothing again
 --   Rc.pending() -> a race's result is held ; Rc.race -> the last race run by Rc.bet
---   reasons: lang "reason.race.<reason>" ("money" | "stake" | "busy" | "runner" | "odds": not made yet)
+--   reasons: lang "reason.race.<reason>" ("money" (not enough chips) | "stake" (out of the steps' range, or under
+--               Rc.least) | "busy" | "runner" | "odds": not made yet)
 --   kept in the save: Cs.data().race = { n = races run } (the next race's number)
 
 local floor, max, min = math.floor, math.max, math.min
@@ -58,8 +62,9 @@ local COAST = 25                  -- steps recorded after the last one is past t
 local SIMS = 600
 local MARGIN = 0.88
 local ODDS_MIN, ODDS_MAX = 11, 600
-local MIN_STAKE, MAX_STAKE = 10, 50000
-local STAKES = { 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000 }
+-- (R-Chips: 1 is ₽10)
+local MIN_STAKE, MAX_STAKE = 1, 5000
+local STAKES = { 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000 }
 local FRONT, STEADY, CLOSER = 1, 2, 3
 local STYLE = { "front", "steady", "closer" }
 local STUMBLE, BURST, BOXED, CHARGE = 1, 2, 3, 4
@@ -289,6 +294,16 @@ return function(Cs, deps)
     if not chance or chance <= 0 then return ODDS_MAX end
     return max(ODDS_MIN, min(ODDS_MAX, floor(MARGIN / chance * 10 + 0.5)))
   end
+  local function pays(stake, odds10) return floor(stake * odds10 / 10) end
+  Rc.pays = pays
+  -- (a short price on a small stake rounds down to the stake itself: the least stake a win gains on. The odds
+  -- stay what they are, and the house's edge with them)
+  function Rc.least(odds10)
+    for i = 1, #STAKES do
+      if pays(STAKES[i], odds10) > STAKES[i] then return STAKES[i], i end
+    end
+    return STAKES[#STAKES], #STAKES
+  end
 
   -- ------- the card
   local card
@@ -351,7 +366,7 @@ return function(Cs, deps)
     return card
   end
 
-  -- ------- a race for money
+  -- ------- a race for chips
   function Rc.pending() return held ~= nil end
   function Rc.next()
     if held then return nil end
@@ -468,10 +483,12 @@ return function(Cs, deps)
     if not r or (kind ~= "win" and kind ~= "place") then return false, "runner" end
     stake = tonumber(stake)
     if not stake or stake ~= floor(stake) or stake < MIN_STAKE or stake > MAX_STAKE then return false, "stake" end
+    local odds10 = kind == "win" and r.win10 or r.place10
+    if pays(stake, odds10) <= stake then return false, "stake" end
     if not Cs.take(s, stake) then return false, "money" end
     run(c, true)
     local race = { card = c, steps = rec.steps, dt = DT, dist = DIST, pos = rec.pos, fin = {}, order = {}, rank = {},
-                   margin = {}, bet = { kind = kind, lane = lane, stake = stake, odds10 = kind == "win" and r.win10 or r.place10 } }
+                   margin = {}, bet = { kind = kind, lane = lane, stake = stake, odds10 = odds10 } }
     for i = 1, LANES do race.fin[i], race.order[i] = fin[i], i end
     -- (first to last: by their times; an insertion sort)
     local order = race.order
@@ -491,7 +508,7 @@ return function(Cs, deps)
     end
     race.time, race.endT = fin[order[1]], fin[order[LANES]]
     race.won = order[1] == lane or (kind == "place" and order[2] == lane)
-    race.pays = race.won and floor(stake * race.bet.odds10 / 10) or 0
+    race.pays = race.won and pays(stake, odds10) or 0
     makeCalls(race)
     race.events, race.evT, race.evKind, race.evLane, race.evDur = rec.events, rec.evT, rec.evKind, rec.evLane, rec.evDur
     race.calls, race.callT, race.callKind, race.callA, race.callB = rec.calls, rec.callT, rec.callKind, rec.callA, rec.callB

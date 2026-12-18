@@ -2,8 +2,8 @@
 -- The model: the roster (and a Red / Blue / Yellow one made by hand, maxDex 151), the level 50 stats, the type
 -- chart on the chosen attack, the odds' bounds and the card's three kinds, the timeline's consistency over
 -- hundreds of recorded bouts (and how often each wildcard fires), the return on favourites and underdogs
--- (each bout fought out 300 times with the Casino's dice, here a seeded generator), money conserved, settle
--- on a close. The window by buttons and by taps through whole bouts, wide and upright, its garbage in each
+-- (each bout fought out 300 times with the Casino's dice, here a seeded generator), the R-Chips conserved (the
+-- player's Pokédollars never touched), settle on a close. The window by buttons and by taps through whole bouts, wide and upright, its garbage in each
 -- phase, its sounds and words. FIGHT_NUMBERS=1 prints what was measured.
 
 return function(H)
@@ -159,7 +159,7 @@ return function(H)
   H.rng(dice)
   T.check(m1.chance[1] == m2.chance[1] and m1.odds[1] == m2.odds[1] and m1.odds[2] == m2.odds[2] and used == 0,
     "the same matchup is always priced alike, and pricing it uses none of the Casino's dice")
-  T.check(Fi.pays(m1, 1, 1000) == floor(1000 * m1.odds[1] / 100) and Fi.pays(m1, 2, 300) == floor(300 * m1.odds[2] / 100),
+  T.check(Fi.pays(m1, 1, 100) == floor(100 * m1.odds[1] / 100) and Fi.pays(m1, 2, 30) == floor(30 * m1.odds[2] / 100),
     "a win pays the stake times the odds, rounded down")
 
   -- ------- the card: three bouts, one of each kind
@@ -313,23 +313,23 @@ return function(H)
       ("the return on a %s bout: %.1f%% / %.1f%%"):format(k, byKind[k][1] / 50 * 100, byKind[k][2] / 50 * 100))
   end
 
-  -- ------- the money
-  s.money = 50000
+  -- ------- the stake, in R-Chips
+  H.chips(5000)
   local p0, st0, w0 = counts()
   T.check(Fi.result() == nil and Fi.collect(s) == nil, "nothing to collect before a bet")
-  local r, why = Fi.bet(s, 1, 1, 5)
-  T.check(r == nil and why == "stake" and s.money == 50000, "a stake under ₽10 is refused")
-  r, why = Fi.bet(s, 1, 1, 60000)
-  T.check(r == nil and why == "stake" and s.money == 50000, "a stake over ₽50,000 is refused")
-  r, why = Fi.bet(s, 4, 1, 1000)
-  T.check(r == nil and why == "bout" and s.money == 50000, "a bout that isn't on the card is refused")
-  r, why = Fi.bet(s, 1, 3, 1000)
-  T.check(r == nil and why == "bout" and s.money == 50000, "a side that isn't there is refused")
-  s.money = 400
-  r, why = Fi.bet(s, 1, 1, 500)
-  T.check(r == nil and why == "money" and s.money == 400 and Fi.result() == nil, "not enough money: nothing taken, no bout")
-  s.money = 50000
-  T.check(Fi.STAKES[1] == 10 and Fi.STAKES[#Fi.STAKES] == 50000 and Fi.MIN == 10 and Fi.MAX == 50000, "the stakes: ₽10 to ₽50,000")
+  local r, why = Fi.bet(s, 1, 1, 0.5)
+  T.check(r == nil and why == "stake" and H.chips() == 5000, "a stake under 1 chip is refused")
+  r, why = Fi.bet(s, 1, 1, 6000)
+  T.check(r == nil and why == "stake" and H.chips() == 5000, "a stake over 5,000 chips is refused")
+  r, why = Fi.bet(s, 4, 1, 100)
+  T.check(r == nil and why == "bout" and H.chips() == 5000, "a bout that isn't on the card is refused")
+  r, why = Fi.bet(s, 1, 3, 100)
+  T.check(r == nil and why == "bout" and H.chips() == 5000, "a side that isn't there is refused")
+  H.chips(40)
+  r, why = Fi.bet(s, 1, 1, 50)
+  T.check(r == nil and why == "money" and H.chips() == 40 and Fi.result() == nil, "not enough chips: nothing taken, no bout")
+  H.chips(5000)
+  T.check(Fi.STAKES[1] == 1 and Fi.STAKES[#Fi.STAKES] == 5000 and Fi.MIN == 1 and Fi.MAX == 5000, "the stakes: 1 to 5,000 chips")
   for _, chip in ipairs(Cs.CHIPS) do
     local found = false
     for _, v in ipairs(Fi.STAKES) do found = found or v == chip end
@@ -341,30 +341,30 @@ return function(H)
     if wonOnce and lostOnce then break end
     local card = Fi.card()
     local was = card[2]
-    local m0 = s.money
+    local m0 = H.chips()
     local pp, ss, ww = counts()
-    r, why = Fi.bet(s, 2, 1, 2000)
-    T.check(r ~= nil and s.money == m0 - 2000 and Fi.result() == r, "a bet takes its stake and holds the bout (" .. tostring(why) .. ")")
+    r, why = Fi.bet(s, 2, 1, 200)
+    T.check(r ~= nil and H.chips() == m0 - 200 and Fi.result() == r, "a bet takes its stake and holds the bout (" .. tostring(why) .. ")")
     if not r then break end
-    T.check(r.bout == was and r.side == 1 and r.stake == 2000 and r.pays == floor(2000 * was.odds[1] / 100)
+    T.check(r.bout == was and r.side == 1 and r.stake == 200 and r.pays == floor(200 * was.odds[1] / 100)
       and r.won == (r.winner == 1) and #r.events > 4 and r.events[#r.events].t == r.seconds, "the result: its bout, its pick, what a win pays, its timeline")
-    local again, busy = Fi.bet(s, 3, 1, 1000)
-    T.check(again == nil and busy == "busy" and s.money == m0 - 2000, "no second bet while one is being fought")
+    local again, busy = Fi.bet(s, 3, 1, 100)
+    T.check(again == nil and busy == "busy" and H.chips() == m0 - 200, "no second bet while one is being fought")
     local pp1 = counts()
     T.check(pp1 == pp, "nothing counted until it's collected")
     local paid, tickets = Fi.collect(s)
     local pp2, ss2, ww2 = counts()
     if r.won then
       wonOnce = true
-      T.check(paid == r.pays and s.money == m0 - 2000 + r.pays, "a win pays the stake times the odds")
+      T.check(paid == r.pays and H.chips() == m0 - 200 + r.pays, "a win pays the stake times the odds")
     else
       lostOnce = true
-      T.check(paid == 0 and s.money == m0 - 2000, "a loss pays nothing")
+      T.check(paid == 0 and H.chips() == m0 - 200, "a loss pays nothing")
     end
-    T.check(pp2 == pp + 1 and ss2 == ss + 2000 and ww2 == ww + paid and tickets == Cs.ticketsFor(2000, paid), "the round is counted once")
-    T.check(Fi.result() == nil and Fi.collect(s) == nil and s.money == m0 - 2000 + paid, "and can't be collected twice")
+    T.check(pp2 == pp + 1 and ss2 == ss + 200 and ww2 == ww + paid and tickets == Cs.ticketsFor(200, paid), "the round is counted once")
+    T.check(Fi.result() == nil and Fi.collect(s) == nil and H.chips() == m0 - 200 + paid, "and can't be collected twice")
     T.check(Fi.card()[2] ~= was and Fi.card()[2] ~= nil, "a new bout takes its place on the card")
-    s.money = 50000
+    H.chips(5000)
   end
   T.check(wonOnce and lostOnce, "a pick wins some and loses some")
   -- (a long shot's win gives Rocket Tickets)
@@ -374,32 +374,32 @@ return function(H)
     local bt = card[3]
     local side = bt.odds[1] >= bt.odds[2] and 1 or 2
     if bt.odds[side] >= 1000 then
-      s.money = 50000
-      local res = Fi.bet(s, 3, side, 5000)
+      H.chips(5000)
+      local res = Fi.bet(s, 3, side, 500)
       local before = Cs.tickets()
       local paid, tickets = Fi.collect(s)
       if res.won then
-        long = paid == floor(5000 * bt.odds[side] / 100) and tickets == 5 and Cs.tickets() == before + 5
+        long = paid == floor(500 * bt.odds[side] / 100) and tickets == 5 and Cs.tickets() == before + 5
         break
       end
     else
       Fi.deal(3)
     end
   end
-  T.check(long == true, "a ×10 long shot coming in gives a Rocket Ticket per ₽1,000 staked")
+  T.check(long == true, "a ×10 long shot coming in gives a Rocket Ticket per 100 chips staked")
   -- (settle: a window closed mid-bout neither loses a win nor dodges a loss)
   local settledWin, settledLoss = false, false
   for _ = 1, 200 do
     if settledWin and settledLoss then break end
-    s.money = 50000
-    local res = Fi.bet(s, 1, 2, 1000)
+    H.chips(5000)
+    local res = Fi.bet(s, 1, 2, 100)
     local pp = counts()
     Fi.settle(s)
     local pp2 = counts()
     if res.won then
-      settledWin = settledWin or (s.money == 49000 + res.pays and pp2 == pp + 1)
+      settledWin = settledWin or (H.chips() == 4900 + res.pays and pp2 == pp + 1)
     else
-      settledLoss = settledLoss or (s.money == 49000 and pp2 == pp + 1)
+      settledLoss = settledLoss or (H.chips() == 4900 and pp2 == pp + 1)
     end
     T.check(Fi.result() == nil, "settled: nothing held")
   end
@@ -408,16 +408,16 @@ return function(H)
   -- then tells the same and pays nothing again)
   local bankedWin = false
   for _ = 1, 200 do
-    s.money = 50000
-    local res = Fi.bet(s, 1, 2, 1000)
+    H.chips(5000)
+    local res = Fi.bet(s, 1, 2, 100)
     if res and res.won then
       local pp, tk = counts(), Cs.tickets()
       local written = { money = s.money }
       local banked = Cs.settleAll(s, written)
-      local now = s.money
+      local now = H.chips()
       local paid, tickets = Fi.collect(s)
-      bankedWin = banked == res.pays and now == 49000 + res.pays and written.money == now and counts() == pp + 1
-        and paid == res.pays and tickets == Cs.ticketsFor(1000, res.pays) and s.money == now and Cs.tickets() == tk + tickets
+      bankedWin = banked == res.pays and now == 4900 + res.pays and written.money == s.money and counts() == pp + 1
+        and paid == res.pays and tickets == Cs.ticketsFor(100, res.pays) and H.chips() == now and Cs.tickets() == tk + tickets
       break
     elseif res then
       Fi.collect(s)
@@ -426,7 +426,8 @@ return function(H)
   T.check(bankedWin, "the game saving mid-bout: the win paid and counted then, its collect telling the same without paying twice")
   T.check(Cs.settleAll(s) == 0, "(nothing held: nothing settled)")
 
-  -- (a win always pays more than the stake: ×1.05 .. ×1.09 on ₽10 would round down to the ₽10 itself)
+  -- (a win always pays more than the stake: ×1.05 .. ×1.09 on 10 chips would round down to the 10 itself, and
+  -- a single chip pays more back only from ×2)
   do
     local bt = Fi.card()[1]
     local o1, o2 = bt.odds[1], bt.odds[2]
@@ -440,40 +441,53 @@ return function(H)
         if stake >= least and Fi.pays(bt, 1, stake) <= stake then everyWin = false end
       end
     end
+    local leastAt = true
+    for _, row in ipairs({ { 105, 20 }, { 109, 20 }, { 110, 10 }, { 119, 10 }, { 120, 5 }, { 149, 5 }, { 150, 2 },
+                           { 199, 2 }, { 200, 1 }, { 2500, 1 } }) do
+      bt.odds[1] = row[1]
+      if Fi.least(bt, 1) ~= row[2] then leastAt = false end
+    end
     bt.odds[1] = 105
-    T.check(leastOk and select(1, Fi.least(bt, 1)) == 20, "the least stake a win pays more than: ₽20 at ×1.05 .. ×1.09, ₽10 from ×1.10")
-    T.check(everyWin, "from it up every stake's win gains at least ₽1, at every price from ×1.05 to ×25")
-    s.money = 50000
+    T.check(leastOk and leastAt, "the least stake a win pays more than: 20 chips at ×1.05 .. ×1.09, 10 from ×1.10, 5 from ×1.20, 2 from ×1.50, 1 from ×2")
+    T.check(everyWin, "from it up every stake's win gains at least a chip, at every price from ×1.05 to ×25")
+    H.chips(5000)
     r, why = Fi.bet(s, 1, 1, 10)
-    T.check(r == nil and why == "stake" and s.money == 50000 and Fi.result() == nil, "₽10 on a ×1.05 favourite is refused: a win would only hand it back")
+    T.check(r == nil and why == "stake" and H.chips() == 5000 and Fi.result() == nil, "10 chips on a ×1.05 favourite is refused: a win would only hand it back")
     r, why = Fi.bet(s, 1, 1, 19)
-    T.check(r == nil and why == "stake" and s.money == 50000, "(so is ₽19 there: ₽19.95 rounds down to the ₽19)")
+    T.check(r == nil and why == "stake" and H.chips() == 5000, "(so is 19 there: 19.95 rounds down to the 19)")
     bt.odds[1] = 109
     r = Fi.bet(s, 1, 1, 20)
-    T.check(r ~= nil and r.pays == 21 and s.money == 49980, "₽20 at ×1.09 is taken: a win pays ₽21")
+    T.check(r ~= nil and r.pays == 21 and H.chips() == 4980, "20 chips at ×1.09 is taken: a win pays 21")
     Fi.collect(s)
     bt.odds[1], bt.odds[2] = o1, o2
   end
-  -- (money conserved over many rounds: the wallet moves by exactly what was paid less what was staked)
-  s.money = 500000
-  local staked, paidAll = 0, 0
+  -- (the chips conserved over many rounds: they move by exactly what was paid less what was staked; the
+  -- player's Pokédollars not at all. A stake under the pick's least is raised to it, so every round is fought)
+  H.chips(50000)
+  s.money = 12345
+  local staked, paidAll, rounds = 0, 0, 0
   for i = 1, 150 do
     local stake = Fi.STAKES[dice(5)]
-    local m0 = s.money
-    local res = Fi.bet(s, dice(3), dice(2), stake)
+    local slot, side = dice(3), dice(2)
+    stake = max(stake, (Fi.least(Fi.card()[slot], side)))
+    local m0 = H.chips()
+    local res = Fi.bet(s, slot, side, stake)
     if res then
+      rounds = rounds + 1
       staked = staked + stake
       local paid = (i % 2 == 0) and Fi.collect(s) or Fi.settle(s)
       paidAll = paidAll + paid
-      if s.money ~= m0 - stake + paid then off = -1 end
+      if H.chips() ~= m0 - stake + paid then off = -1 end
     end
   end
-  T.check(off >= 0 and s.money == 500000 - staked + paidAll and staked > 0, "money conserved over 150 rounds")
+  T.check(off >= 0 and H.chips() == 50000 - staked + paidAll and rounds == 150, "the chips conserved over 150 rounds (" .. rounds .. ")")
+  T.check(s.money == 12345, "the table never touches the player's Pokédollars")
+  s.money = 50000
   local p9, st9, w9 = counts()
   T.check(p9 > p0 and st9 > st0 and w9 >= w0, "the fights' counts are kept (Cs.stats)")
 
   -- ------- the window
-  s.money = 50000
+  H.chips(5000)
   local PICK, DOWN, UP, BET, SKIP, AGAIN = 100, 201, 202, 203, 204, 205
   local W, sub = H.open("fight")
   T.check(sub ~= nil and sub.look ~= nil, "the window opens with its stage")
@@ -518,7 +532,7 @@ return function(H)
     bt.odds[st.side] = 105
     st.stake = 1
     H.draw(W, false, 2)
-    T.check(Fi.STAKES[st.stake] == 20, "a pick at ×1.05: the stake shown is ₽20 at least (a ₽10 win would only hand it back)")
+    T.check(Fi.STAKES[st.stake] == 20, "a pick at ×1.05: the stake shown is 20 chips at least (a 10-chip win would only hand it back)")
     st.focus = "stake"
     H.go(W, "left")
     H.draw(W, false, 1)
@@ -536,11 +550,13 @@ return function(H)
   T.check(sub.input(H.input({ "b" }), H.NONE) == false, "the window leaves the card's B to the host")
   -- a whole bout by buttons
   st.bout, st.side = 2, 1
-  local m0 = s.money
+  local m0, cash0 = H.chips(), s.money
   local stakeNow = Fi.STAKES[st.stake]
   T.check(sub.live() == false, "the card: no bout on (the head's bulbs idle)")
+  T.check(stakeNow == 100, "the stake starts at 100 chips (₽1,000's worth, as it did)")
   H.press(W, "a")
-  T.check(st.mode == "fight" and s.money == m0 - stakeNow and Fi.result() ~= nil, "A: the stake is taken and the bout begins")
+  T.check(st.mode == "fight" and H.chips() == m0 - stakeNow and Fi.result() ~= nil and s.money == cash0,
+    "A: the stake is taken in chips (the Pokédollars untouched) and the bout begins")
   T.check(sub.live() == true, "a bout is on: the window says so (W.live)")
   local res = st.res
   local texts = true
@@ -557,7 +573,8 @@ return function(H)
     frames = frames + 1
   end
   T.check(st.mode == "over" and math.abs(frames / 60 - res.seconds) < 0.3, ("the bout plays in real time (%.1f s shown, %.1f s fought)"):format(frames / 60, res.seconds))
-  T.check(Fi.result() == nil and s.money == m0 - stakeNow + (res.won and res.pays or 0) and st.won == res.won and st.paid == (res.won and res.pays or 0),
+  T.check(Fi.result() == nil and H.chips() == m0 - stakeNow + (res.won and res.pays or 0) and st.won == res.won and st.paid == (res.won and res.pays or 0)
+    and s.money == cash0,
     "the knockout collects: a win paid, a loss not")
   H.pass(1.5, W)
   T.check(H.hasHit(AGAIN), "afterwards a tap goes on")
@@ -576,28 +593,28 @@ return function(H)
   W.tap(DOWN)
   W.tap(DOWN)
   T.check(st.stake == before - 1, "less")
-  m0 = s.money
+  m0 = H.chips()
   stakeNow = Fi.STAKES[st.stake]
   W.tap(BET)
-  T.check(st.mode == "fight" and s.money == m0 - stakeNow, "a tap on Bet & Fight: the bout begins")
+  T.check(st.mode == "fight" and H.chips() == m0 - stakeNow, "a tap on Bet & Fight: the bout begins")
   res = st.res
   H.pass(1.5, W, true)
   W.tap(SKIP)
   T.check(st.mode == "fight" and st.ft >= res.seconds - 0.5, "a tap skips to the last blow")
   H.pass(0.6, W, true)
-  T.check(st.mode == "over" and s.money == m0 - stakeNow + (res.won and res.pays or 0), "and the bout ends as it was fought")
+  T.check(st.mode == "over" and H.chips() == m0 - stakeNow + (res.won and res.pays or 0), "and the bout ends as it was fought")
   H.pass(2, W, true)
   T.check(H.hasHit(AGAIN), "upright: a tap goes on")
   W.tap(AGAIN)
   T.check(st.mode == "card", "back to the card by a tap")
   -- (skipping by A; the stake never more than the wallet)
-  s.money = 350
+  H.chips(35)
   H.draw(W, false, 5)
   st.stake = 9
   H.draw(W, false, 2)
-  T.check(Fi.STAKES[st.stake] == 200, "the stake is never more than the wallet (₽350: ₽200)")
+  T.check(Fi.STAKES[st.stake] == 20, "the stake is never more than the chips held (35: 20)")
   H.press(W, "a")
-  T.check(st.mode == "fight" and s.money == 150, "a small bet")
+  T.check(st.mode == "fight" and H.chips() == 15, "a small bet")
   H.pass(1, W)
   H.press(W, "a")
   H.pass(0.7, W)
@@ -607,27 +624,40 @@ return function(H)
   H.pass(1.5, W)
   H.press(W, "b")
   T.check(st.mode == "card" and W.state.sub ~= nil, "B afterwards: the card (not the lobby)")
-  s.money = 5
+  H.chips(0)
   H.draw(W, false, 5)
-  T.check(not H.hasHit(BET), "with no money for the smallest stake the button is off")
+  T.check(not H.hasHit(BET), "with no chips for the smallest stake the button is off")
   H.press(W, "a")
-  T.check(st.mode == "card" and s.money == 5 and st.toast ~= nil, "and A says so")
+  T.check(st.mode == "card" and H.chips() == 0 and st.toast ~= nil, "and A says so")
+  -- (chips enough for some stakes, but not the least a win on the pick pays more than: off too)
+  do
+    local bt = Fi.card()[st.bout]
+    local o = bt.odds[st.side]
+    bt.odds[st.side] = 105
+    H.chips(15)
+    st.toast = nil
+    H.draw(W, false, 2)
+    T.check(not H.hasHit(BET), "15 chips on a ×1.05 pick (its least is 20): the button is off")
+    H.press(W, "a")
+    T.check(st.mode == "card" and H.chips() == 15 and st.toast ~= nil, "and A says so")
+    bt.odds[st.side] = o
+  end
   -- a window closed mid-bout settles
-  s.money = 50000
+  H.chips(5000)
   W, sub = H.open("fight")
   st = sub.state
   H.draw(W, false, 5)
   local closedWin, closedLoss = false, false
   for _ = 1, 60 do
     if closedWin and closedLoss then break end
-    s.money = 50000
+    H.chips(5000)
     if st.mode ~= "card" then break end
     H.press(W, "a")
     local held = Fi.result()
     H.pass(0.5, W)
     W.close()
-    if held and held.won then closedWin = closedWin or s.money == 50000 - held.stake + held.pays
-    elseif held then closedLoss = closedLoss or s.money == 50000 - held.stake end
+    if held and held.won then closedWin = closedWin or H.chips() == 5000 - held.stake + held.pays
+    elseif held then closedLoss = closedLoss or H.chips() == 5000 - held.stake end
     T.check(Fi.result() == nil, "closed: nothing held")
     W, sub = H.open("fight")
     st = sub.state
@@ -647,7 +677,7 @@ return function(H)
     end
     return best
   end
-  s.money = 50000
+  H.chips(5000)
   H.draw(W, false, 200)
   local kb = garbage(120, function() H.draw(W, false) end)
   T.check(kb < 0.3, ("the card's draw: %.2f KB a frame"):format(kb))
@@ -657,7 +687,7 @@ return function(H)
   -- (a bout long enough to be measured while it's fought: 150 frames to warm, up to sixteen readings of 30)
   local function longBout()
     for _ = 1, 60 do
-      s.money = 50000
+      H.chips(5000)
       H.press(W, "a")
       if st.mode == "fight" and st.res.seconds > 12 then return true end
       H.pass(0.2, W)
