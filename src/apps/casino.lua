@@ -1,6 +1,6 @@
 -- R//OCKET.EXE: Team Rocket's casino behind one door (the app that was Rocket Slots; its id is still "slots", so
--- the player's home screen, the App Store and the Kanto Gear tile keep it). A lobby of games -- Grinder Reels,
--- Rocket Roulette, Executive 21, Backroom Hold 'Em, Rapidash Racing, Pit Cage -- and the game chosen, hosted inside
+-- the player's home screen, the App Store and the Kanto Gear tile keep it). A lobby of games -- Volt Switch Slots,
+-- Rapid Spin, Murder's Count, Midnight Masquerade, Flame Body Derby, Bone Club -- and the game chosen, hosted inside
 -- this window: each is a window of its own (the app contract's: draw / input / tap / scroll / pointer / hints /
 -- close), made by env.casinoGames[id](ctx, env) when it's opened and closed when the player goes back. The
 -- lobby itself is drawn by src/apps/casino_lobby.lua (env.casinoLobby): the game directory, the monitor, the account
@@ -9,11 +9,11 @@
 -- What the host does for a game: the stage (the game's `look`, a Ck.STAGE), the game's colour as the kit's accent
 -- (Ck.accent: its tabs, plates and chosen rows take it), the head (a gunmetal bar with hazard trim: the Rocket R or
 -- the way back, the name, LIVE while the game's `live()` says a round is on, the R-Chips, the Pokédollars and the
--- Rocket Tickets) and the body under it handed to its draw. Grinder Reels has a head of its own (`ownHead`): it gets
+-- Rocket Tickets) and the body under it handed to its draw. Volt Switch Slots has a head of its own (`ownHead`): it gets
 -- the whole body and only the way back is drawn over its corner. A B the game doesn't use goes back to the lobby; the
 -- lobby's B closes the app. The Prize Vault (src/apps/casino_prizes.lua, env.casinoGames.prizes) and the Cage
 -- (src/apps/casino_cage.lua) are hosted the same way but aren't games: START / SELECT, their buttons by the ticker,
--- the tickets (the Vault) and a game's own way (ctx.casinoOpen("prizes"): Grinder Reels' button) open them; the
+-- the tickets (the Vault) and a game's own way (ctx.casinoOpen("prizes"): Volt Switch Slots' button) open them; the
 -- Vault's B goes back to where it was opened from. R (and the feed's LEDGER) opens the Cage at its Ledger: a
 -- screen opened with an `arg` finds it in ctx.casinoArg while it's made.
 --   buttons  the lobby: the pad a game (round from the last to the first), A play, SELECT the Cage, START the
@@ -44,6 +44,8 @@ return function(ctx, env)
     env.ck = Ck
   end
   local C = Ck.C
+  -- the tables' hosts (src/apps/casino_host.lua): made once, as the kit is
+  if not env.casinoHs and env.casinoHost then env.casinoHs = env.casinoHost(env, Ck) end
   local makers = env.casinoGames or {}
   local W = { title = "R//OCKET.EXE", pad = true }
   local function session() return ctx.session or (env.session and env.session()) end

@@ -580,6 +580,8 @@ return function(mod, loadSibling, optionsRow, fontData)
       env.pmd = (loadSibling(mod, "src/pmd_art.lua") or function() end)(mod, env.pmdData)
       env.casinoKit = loadSibling(mod, "src/apps/casino_kit.lua")
       env.casinoLobby = loadSibling(mod, "src/apps/casino_lobby.lua")
+      env.casinoHost = loadSibling(mod, "src/apps/casino_host.lua")
+      env.slotsRotom = loadSibling(mod, "src/apps/slots_rotom.lua")
       env.casino = (loadSibling(mod, "src/casino.lua") or function() end)(noEngine, {
         save = mod.save, slots = env.slots, pmd = env.pmdData, load = function(path) return loadSibling(mod, path) end,
         log = function(...) mod.log:warn(...) end, titled = T and T.titled,

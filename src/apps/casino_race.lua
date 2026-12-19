@@ -1,57 +1,81 @@
--- Rapidash Racing, in the Casino (the model is src/casino/race.lua, Cs.race): six Rapidash and Ponyta over
--- 400 m, bet on to win or to place and watched as it's run.
+-- Flame Body Derby, in the Casino (the model is src/casino/race.lua, Cs.race): six Rapidash and Ponyta over
+-- 400 m, bet on to win or to place and watched as it's run, called from the booth by Passimian and Cinderace,
+-- and cheered on by the player.
 --
 -- The card: the six runners as rows (the lane's numbered cloth, the racer standing, its name and style, its
 -- Win and Place odds), Win | Place, the stake, what the bet would pay, Bet & Race, and Next race to pass. The
 -- odds come up a moment after the runners: the model runs the field a few hundred times for them, a few runs a
 -- frame (and the next card's while a race is shown).
 -- The race: the track from the side, six lanes, the camera on the leader (kept towards the right; the post
--- comes into view and stops there), the stands sliding by slowly, the rails and the distance posts with the
--- track, the near rail faster. Each runner gallops at its own pace under its lane's cloth, dust behind it,
--- pitched forward on a stumble, streaks on a burst, three hops for the winner past the post; the player's has
--- a gold arrow over it and its lane lit. Above (below,
--- when upright): the whole course as a strip with six numbered dots (lined up in their order when they're
--- close), the commentary's line, and when upright the running order with the names.
--- The race was run when the bet was placed: every sentence of the commentary is made then, and shown at its time.
--- The finish: the first three with their margins, the bet won or lost, the banner and its coins, the tickets.
+-- comes into view and stops there), the stands sliding by slowly under a night sky, the rails and the distance
+-- posts with the track, the near rail faster, the final stretch marked on the dirt. Each runner gallops at its
+-- own pace under its lane's cloth, dust behind it, pitched forward on a stumble, streaks on a burst, three hops
+-- for the winner past the post; the player's has a gold arrow over it and its lane lit. The whole course is a
+-- strip with six numbered dots (lined up in their order when they're close), its last quarter lit: the stretch.
+-- The booth: a commentary box over the stands (it stays while they slide by), Passimian and Cinderace behind
+-- their desk (src/apps/casino_host.lua: "host.race.pa.*", "host.race.ci.*"). Passimian, earnest, calls the
+-- race -- a line for each of the model's cues; Cinderace, the show-off, quips after a call when there's a
+-- moment, and in a lull one of them starts something and the other answers. One voice at a time: the one
+-- panel beside the booth is whoever is talking, their name on its tab and on the desk. Every line of a race
+-- is made when the race is run (and made again from there on after a cheer); a draw only shows them.
+-- The cheer: A, or the Cheer button, calls out to the player's runner (Rc.cheer: the race is run again from
+-- its seed and goes on from that moment, seamlessly -- the model's arrays are read anew each frame). The shout
+-- pops beside the runner; the runner sparks (or steadies out of a stumble, or shakes its head with stars round
+-- it when it came too soon after the last: a distraction); the button says how it went, shows its three pips
+-- and fills again over the two seconds another cheer would distract; one of the two in the booth has
+-- something to say. The button glows when it's the moment: its runner stumbling, or in the final stretch.
+-- The finish: the first three with their margins, the bet won or lost, the banner and its coins, the tickets;
+-- Cinderace on how it went for the player, Passimian's official result, and the two of them passing the time.
 -- The glass themes' look (the Retro themes keep the plain one): the chosen row lit (Ck.chosen), the lane numbers
 -- slanted saddle-cloth plates, headings and readouts' words on plates, Win | Place a slanted track (Ck.tabs),
--- the commentary on a plate that slides as its line changes, "And they're off!" and the winner's line on plates
--- that slam in over the stands, 1st / 2nd / 3rd on gold, silver and bronze plates, Won / Lost on green / red.
+-- "And they're off!" and the winner's name on plates that slam in over the course's strip, 1st / 2nd / 3rd on
+-- gold, silver and bronze plates, Won / Lost on green / red; the booth and the commentary R//OCKET.EXE's
+-- gunmetal, crimson and amber.
 --   buttons  the card: Up / Down a runner (past the ends: the stake, then the buttons), Left / Right Win |
 --            Place (on the stake: less / more; on the buttons: the other one), SELECT Win | Place, A or START
 --            Bet & Race (A on Next race: the next card), L / R the stake, B the Casino
---            the race: A or START skips to the finish ; the finish: A the next race
---   touch    a runner's row, Win | Place, the stake's arrows, Bet & Race, Next race; the track (or Skip) to
---            skip; Next race at the finish
+--            the race: A cheers, START skips to the finish ; the finish: A the next race
+--   touch    a runner's row, Win | Place, the stake's arrows, Bet & Race, Next race; Cheer; the track (or Skip)
+--            to skip; Next race at the finish
 --
 --   window(ctx, env) -> win (the Casino hosts it: src/apps/casino.lua)
+--   win.state (for the tests): phase, race, caption / capWho (the line up now, 1 Passimian, 2 Cinderace),
+--            spoken (lines shown so far) + spoke[who], shout (the player's last), cheerWord (how the last cheer
+--            went: a words key)
 
-local floor, max, min, sin, abs, exp, pi = math.floor, math.max, math.min, math.sin, math.abs, math.exp, math.pi
+local floor, max, min, sin, cos, abs, exp, pi = math.floor, math.max, math.min, math.sin, math.cos, math.abs, math.exp, math.pi
 
 -- every sound the window plays, by when it's needed (queued when it opens)
 local SOUNDS = {
-  { 2, { "SE_PIN", "SE_BALL_CLICK", "SE_BALL_BOUNCE_1", "SE_APPLAUSE" } },
+  { 2, { "SE_PIN", "SE_BALL_CLICK", "SE_BALL_BOUNCE_1", "SE_APPLAUSE", "SE_M_ENCORE" } },
   { 3, { "SE_M_PAY_DAY", "SE_SHINY", "SE_BALL_TRAY_ENTER" } },
-  { 4, { "SE_SELECT", "SE_FAILURE", "SE_BAG_CURSOR" } },
+  { 4, { "SE_SELECT", "SE_FAILURE", "SE_BAG_CURSOR", "SE_SUCCESS" } },
 }
 local GATE = 1.8                 -- seconds in the gates before the off
 local HOOF = 0.3                 -- seconds between hoofbeats
 local SHOW_AFTER = 1.0           -- the finish comes up this long after the third one home
 local STUMBLE_T = 0.6            -- seconds a stumbling runner is pitched forward
+local VOICE_MIN = 1.3            -- a line just up isn't cut short by one that weighs no more
+local SHOUT_T = 1.5              -- the player's shout stays this long
+local WORD_T = 1.6               -- the button says how a cheer went this long
 -- hit args
-local RUNNER, KIND, STAKE_DOWN, STAKE_UP, BET, NEXT, SKIP, AGAIN = 100, 200, 211, 212, 213, 214, 220, 221
+local RUNNER, KIND, STAKE_DOWN, STAKE_UP, BET, NEXT, SKIP, AGAIN, CHEER = 100, 200, 211, 212, 213, 214, 220, 221, 222
 
 -- each lane's cloth and the number on it (a race's saddle cloths: red, white, blue, yellow, green, black)
 local LANE_C = { { 222, 48, 62 }, { 240, 240, 240 }, { 52, 110, 228 }, { 250, 208, 50 }, { 52, 170, 90 }, { 34, 30, 44 } }
 local LANE_INK = { { 255, 255, 255 }, { 34, 30, 44 }, { 255, 255, 255 }, { 34, 30, 44 }, { 255, 255, 255 }, { 250, 208, 50 } }
 -- the track at night
 local TR = {
-  skyTop = { 22, 16, 54 }, skyFoot = { 96, 46, 66 }, stand = { 20, 13, 38 }, standHi = { 50, 34, 80 },
+  skyTop = { 16, 12, 46 }, skyFoot = { 104, 48, 66 }, stand = { 20, 13, 38 }, standHi = { 50, 34, 80 },
   lamp = { 255, 226, 150 }, hedge = { 30, 92, 56 }, dirtA = { 150, 98, 58 }, dirtB = { 138, 88, 50 },
   dirtDark = { 92, 56, 30 }, rail = { 244, 240, 232 }, fore = { 36, 22, 16 }, dust = { 232, 204, 166 },
-  post = { 226, 54, 60 }, gate = { 44, 40, 60 }, amber = { 255, 170, 40 },
+  post = { 226, 54, 60 }, gate = { 44, 40, 60 }, amber = { 255, 170, 40 }, star = { 255, 244, 220 },
 }
+-- the booth: its glass (lit from the desk), its desk; the Cheer button while another cheer would distract; the
+-- player's shout
+local BOOTH = { glassTop = { 24, 28, 50 }, glassFoot = { 70, 48, 58 }, desk = { 14, 16, 22 } }
+local COOL_TOP, COOL_FOOT = { 150, 128, 96 }, { 88, 68, 40 }
+local SHOUT_INK, SHOUT_EDGE = { 34, 30, 48 }, { 252, 204, 60 }
 local MEDAL = { { 252, 204, 60 }, { 206, 212, 226 }, { 222, 148, 92 } }
 -- the first three's plates: gold, silver, bronze (the lit half, the plate)
 local MEDAL_TOP = { { 255, 230, 120 }, { 228, 232, 242 }, { 236, 164, 110 } }
@@ -62,11 +86,18 @@ local TIP_KEY = { "race.tip.front", "race.tip.steady", "race.tip.closer" }
 local KIND_KEY = { "race.win", "race.place" }
 local KIND_ID = { "win", "place" }
 local POS_KEY = { "race.pos1", "race.pos2", "race.pos3" }
-local CALL = {
-  off = "race.call.off", front = "race.call.front", lead = "race.call.lead", stumble = "race.call.stumble",
-  burst = "race.call.burst", boxed = "race.call.boxed", charge = "race.call.charge", trail = "race.call.trail",
-  half = "race.call.half", stretch = "race.call.stretch", closing = "race.call.closing", clear = "race.call.clear",
-  duel = "race.call.duel", wins = "race.call.wins", easy = "race.call.easy", photo = "race.call.photo",
+-- how a cheer went, on the button
+local CHEER_WORD = {
+  steady = "race.cheered.steady", burst = "race.cheered.burst", push = "race.cheered.push",
+  distract = "race.cheered.distract",
+}
+-- the booth: what each does as a call of a kind is made (Passimian calls, Cinderace quips), Cinderace's face
+local PA_ACT = { off = "Swing", duel = "Hop", wins = "Hop", easy = "Hop", photo = "Hop" }
+local CI_ACT = { burst = "Kick", charge = "Kick", clear = "Kick", closing = "Hop", wins = "Hop", photo = "Hop" }
+local CI_FACE = {
+  off = "Happy", front = "Normal", lead = "Happy", stumble = "Surprised", burst = "Inspired", boxed = "Worried",
+  charge = "Inspired", trail = "Sigh", half = "Happy", stretch = "Determined", closing = "Shouting", clear = "Joyous",
+  duel = "Stunned", wins = "Joyous", easy = "Happy", photo = "Surprised",
 }
 local REASON = {
   money = "reason.race.money", stake = "reason.race.stake", busy = "reason.race.busy", runner = "reason.race.runner",
@@ -74,7 +105,7 @@ local REASON = {
 }
 local HINTS = {
   card = { { "A", "hint.betRace" }, { "SELECT", "hint.winPlace" }, { "B", "hint.casino" } },
-  race = { { "A", "hint.skip" } },
+  race = { { "A", "hint.cheer" }, { "START", "hint.skip" } },
   finish = { { "A", "hint.nextRace" } },
 }
 local NO_T = setmetatable({ list = function(l) return l end, f = string.format }, { __call = function(_, k) return k end })
@@ -87,27 +118,58 @@ return function(ctx, env)
     env.ck = Ck
   end
   local Rc = Cs.race
-  local C = Ck.C
+  local C, RK = Ck.C, Ck.ROCKET
   local LANES, DIST, DT, BASE, STAKES = Rc.LANES, Rc.DIST, Rc.DT, Rc.BASE, Rc.STAKES
+  local CH = Rc.CHEER
   local LOOK = Ck.STAGE.race
-  local W = { title = "Rapidash Racing", pad = true, look = LOOK }
+  local W = { title = "Flame Body Derby", pad = true, look = LOOK }
   local function session() return ctx.session or (env.session and env.session()) end
   local function now() return env.now and env.now() or 0 end
   local function G() return K.graphics() end
   if env.prewarm then
     for _, group in ipairs(SOUNDS) do pcall(env.prewarm, group[2], group[1]) end
   end
+  -- the booth's two (the hosts' kit: env.casinoHs, made by the Casino's window): 1 Passimian, 2 Cinderace
+  local Hs = env.casinoHs
+  if not Hs and env.casinoHost then
+    Hs = env.casinoHost(env, Ck)
+    env.casinoHs = Hs
+  end
+  local host = {}
+  if Hs then
+    host[1] = Hs.new({ key = "passimian", words = "host.race.pa", name = "host.name.passimian", idle = false })
+    host[2] = Hs.new({ key = "cinderace", words = "host.race.ci", name = "host.name.cinderace", idle = false })
+  end
+  -- (the booth's dice, and the shouts': never the casino's)
+  local seed = (floor((os.time() % 100000) * 13 + (os.clock() * 1000) % 1000) % 2147483646) + 1
+  local function roll(n)
+    seed = (seed * 48271) % 2147483647
+    return floor(seed / 2147483647 * n) + 1
+  end
+  local function chance(p) return roll(1000) <= p * 1000 end
+  local SHOUTS = 0
+  while T.has and T.has("race.shout." .. (SHOUTS + 1)) do SHOUTS = SHOUTS + 1 end
+  SHOUTS = max(1, SHOUTS)
 
   local st = {
     phase = "card", card = nil, lane = 1, kind = 1, stake = 7, focus = "list", cardAt = 0, readyAt = nil, raceName = "",
-    race = nil, t0 = 0, endShow = 0, lines = {}, line = 0, lineAt = -10, belled = false, cheered = false, ticks = 0,
+    race = nil, t0 = 0, endShow = 0, belled = false, cheered = false, ticks = 0,
     hoofAt = 0, loudAt = -10, finAt = nil, pays = 0, tickets = 0, burst = false, margins = {}, timeText = "", toast = nil,
+    -- the booth: the line up now and whose, how many were shown; the script's place; what happened so far
+    caption = "", capWho = 1, spoken = 0, spoke = { 0, 0 }, said = 0, ev = 0, idleAt = 0,
+    -- the cheers: when each came (the clock), how the last went, the shout, a refused press
+    cheerAt = { -100, -100, -100 }, cheerWord = nil, cheerGood = true, shout = "", shoutAt = -100, shoutLast = 0,
+    denyAt = -100, mine = "",
   }
   W.state = st
+  st.hosts = host
   -- what moves (numbers only): each lane's place on the track, its pace, its stride, its place in the order
   local mv = {
     lastT = nil, dt = 0, kind = 1, pay = nil, x = {}, v = {}, anim = {}, key = {}, ord = {}, rank = {}, col = {}, row = {},
     hop = {}, fast = {}, clip = nil, past = 9, dot = {}, kindSeen = 1, kindAt = -10, paySeen = nil, payAt = -10,
+    -- the track's parts as last drawn (the band over the lanes: the stands, the booth), the panel's measure
+    band = 24, lanesY = 0, boothR = 0, boothY = 0, spText = nil, spW = 0, spMax = 0, spSize = 3.9, spH = 10, spBW = 40,
+    spFace = false, shake = 0,
   }
   for lane = 1, LANES do
     mv.x[lane], mv.v[lane], mv.anim[lane], mv.key[lane], mv.ord[lane], mv.rank[lane] = 0, 0, lane * 0.13, 0, lane, lane
@@ -132,6 +194,58 @@ return function(ctx, env)
   local function toast(text, bad)
     st.toast = { text = text, bad = bad, t = now() }
     sfx(bad and "ui.deny" or "ui.confirm", true)
+  end
+
+  -- ------- the booth's voice: one at a time
+  -- the last line up: whose, when, how much it weighs (0 a remark .. 3 the off, the finish, the result)
+  local vo = { who = 1, at = -100, prio = 0 }
+  local function hush()
+    vo.at, vo.prio = -100, 0
+    st.caption = ""
+    if Hs then
+      Hs.quiet(host[1])
+      Hs.quiet(host[2])
+    end
+  end
+  -- a line made earlier, up now (nothing made here: a draw may call it). A line just up isn't cut short by one
+  -- that weighs no more -- but the off, the finish and the result always are said
+  local function speak(who, text, face, prio, act, t)
+    if not text or text == "" then return false end
+    if t < vo.at + VOICE_MIN and prio <= vo.prio and prio < 3 then return false end
+    vo.who, vo.at, vo.prio = who, t, prio
+    st.caption, st.capWho, st.spoken = text, who, st.spoken + 1
+    st.spoke[who] = st.spoke[who] + 1
+    if Hs then
+      Hs.quiet(host[3 - who])
+      Hs.show(host[who], text, face, 3)
+      if act then Hs.act(host[who], act, true) end
+    end
+    return true
+  end
+  -- a variant of one of their events (made now: an action's)
+  local function pick(who, event, ...)
+    return Hs and Hs.pick(host[who], event, ...) or nil
+  end
+  -- a line and its answer: `dir` 1 Passimian starts and Cinderace answers, 2 the other way (never one of the
+  -- last three had)
+  local pairMem = { { 0, 0, 0 }, { 0, 0, 0 } }
+  local function pair(dir)
+    if not Hs then return nil end
+    local a, b = host[dir], host[3 - dir]
+    local n = min(Hs.variants(a.words, "banter"), Hs.variants(b.words, "answer"))
+    if n == 0 then return nil end
+    local m = pairMem[dir]
+    local i = 1
+    for _ = 1, 12 do
+      i = roll(n)
+      if n <= 3 then
+        if i ~= m[1] or n == 1 then break end
+      elseif i ~= m[1] and i ~= m[2] and i ~= m[3] then
+        break
+      end
+    end
+    m[3], m[2], m[1] = m[2], m[1], i
+    return T.f(a.words .. ".banter." .. i), T.f(b.words .. ".answer." .. i)
   end
 
   -- ------- the card
@@ -165,6 +279,7 @@ return function(ctx, env)
     st.stake = max(1, min(st.stake, reach()))
     st.finAt, st.race = nil, nil
     mv.pay = nil
+    hush()
   end
   local function setLane(l)
     if l < 1 or l > LANES or l == st.lane then return end
@@ -198,21 +313,142 @@ return function(ctx, env)
     return T.f("race.margin.lengths", n == floor(n) and tostring(floor(n)) or string.format("%.1f", n))
   end
 
-  -- the race is run (the model's): everything said about it is made now, and shown at its time
-  local function startRace(race)
-    local runners = race.card.runners
-    st.phase, st.race = "race", race
-    st.t0 = now() + GATE
+  -- ------- the commentary: every line of the race, made when it's run
+
+  -- the script: each line's time (seconds from the off), who says it, its words, face and weight, what the
+  -- speaker does, and for a pair's answer the line it answers (said only after it)
+  local sc = { n = 0, t = {}, who = {}, text = {}, face = {}, prio = {}, act = {}, pair = {} }
+  local function put(at, who, text, face, prio, act, answers)
+    if not text or text == "" then return false end
+    local n = sc.n + 1
+    sc.n = n
+    sc.t[n], sc.who[n], sc.text[n], sc.face[n], sc.prio[n] = at, who, text, face or "Normal", prio or 1
+    sc.act[n], sc.pair[n] = act or false, answers or false
+    return true
+  end
+  -- (about how long a line takes to read)
+  local function readT(text) return 1.25 + #text * 0.03 end
+
+  -- what the result's tables say in words (after the race is run, and again after a cheer)
+  local function retell()
+    local race = st.race
     st.endShow = min(race.endT, race.fin[race.order[3]] + SHOW_AFTER) + 0.6
-    for i = 1, race.calls do
-      local kind, a, b = race.callKind[i], race.callA[i], race.callB[i]
-      local key = CALL[kind]
-      if kind == "charge" and a <= LANES / 2 then key = "race.call.chargeRail" end
-      st.lines[i] = T.f(key, runners[a] and runners[a].name or "", runners[b] and runners[b].name or "")
-    end
-    st.line, st.lineAt = 0, now()
     st.margins[2], st.margins[3] = marginText(race.margin[2]), marginText(race.margin[3])
     st.timeText = T.f("race.time", string.format("%.1f", race.time))
+  end
+
+  -- the lines from `from` seconds on (before the gates: all of them), over what's been said already.
+  -- Passimian calls each of the model's cues at its time. Where there's room before the next one, Cinderace
+  -- has a quip about it, or one of them starts something and the other answers. When the board comes up:
+  -- Cinderace to the player on how the bet went, then Passimian's official result
+  local function build(from)
+    local race = st.race
+    local runners = race.card.runners
+    local bet = race.bet
+    local mine = runners[bet.lane].name
+    -- (an answer still to come stays with its line)
+    local keep = st.said + 1
+    local kT, kWho, kText, kFace, kLine
+    if keep <= sc.n and sc.pair[keep] and sc.t[keep] <= from + 3 then
+      kT, kWho, kText, kFace, kLine = sc.t[keep], sc.who[keep], sc.text[keep], sc.face[keep], sc.pair[keep]
+    end
+    sc.n = st.said
+    if kT then put(kT, kWho, kText, kFace, 1, nil, kLine) end
+    if from < -GATE then
+      -- in the gates: Cinderace on the player's bet, or Passimian setting the scene
+      local said = false
+      if chance(0.6) then
+        local ev = bet.kind == "place" and "place" or (bet.odds10 >= 100 and "long" or (bet.odds10 < 30 and "fav" or "pick"))
+        said = put(-GATE + 0.1, 2, pick(2, ev, mine), ev == "long" and "Surprised" or "Happy", 1)
+      end
+      if not said then put(-GATE + 0.1, 1, pick(1, "ready"), "Normal", 1) end
+    end
+    local endShow = st.endShow
+    for i = 1, race.calls do
+      local ct = race.callT[i]
+      if ct > from then
+        local kind, a, b = race.callKind[i], race.callA[i], race.callB[i]
+        local na, nb = runners[a] and runners[a].name or "", runners[b] and runners[b].name or ""
+        local last = i == race.calls
+        local text = pick(1, (kind == "charge" and a <= LANES / 2) and "chargeRail" or kind, na, nb)
+        if put(ct, 1, text, "Normal", (kind == "off" or last) and 3 or 2, PA_ACT[kind]) then
+          local free = ct + max(1.5, readT(text))
+          local gap = (last and endShow + 0.4 or race.callT[i + 1]) - free
+          local done = false
+          if not last and gap >= 3.5 and chance(0.55) then
+            local dir = roll(2)
+            local l1, l2 = pair(dir)
+            if l1 and put(free, dir, l1, dir == 2 and "Happy" or "Normal", 1) then
+              put(free + min(readT(l1) + 0.1, gap - 1.4), 3 - dir, l2, dir == 1 and "Happy" or "Normal", 1, nil, l1)
+              done = true
+            end
+          end
+          if not done and gap >= 1.4 and chance(last and 0.9 or 0.75) then
+            put(free, 2, pick(2, kind, na, nb), CI_FACE[kind], 1, CI_ACT[kind])
+          end
+        end
+      end
+    end
+    local ev, face, act = "lost", "Sigh", nil
+    if race.pays > 0 then
+      ev, face, act = race.pays >= bet.stake * 10 and "wonLong" or "won", "Joyous", "Hop"
+    elseif race.rank[bet.lane] == (bet.kind == "win" and 2 or 3) then
+      ev, face = "close", "Pain"
+    end
+    put(endShow + 0.45, 2, pick(2, ev, mine), face, 3, act)
+    put(endShow + 4, 1, pick(1, "official", runners[race.order[1]].name, runners[race.order[2]].name,
+      runners[race.order[3]].name), "Normal", 2)
+  end
+
+  -- the lines whose time has come (a draw's: nothing made). Several at once (a skip): the weightiest, the
+  -- latest of those
+  local function say(t, rt)
+    local best = 0
+    while st.said < sc.n and sc.t[st.said + 1] <= rt do
+      local i = st.said + 1
+      st.said = i
+      -- (an answer only to its own line, still up)
+      if not sc.pair[i] or sc.pair[i] == st.caption then
+        if best == 0 or sc.prio[i] >= sc.prio[best] then best = i end
+      end
+    end
+    if best > 0 then speak(sc.who[best], sc.text[best], sc.face[best], sc.prio[best], sc.act[best] or nil, t) end
+  end
+
+  -- waiting at the result: now and then one of them has something to say, or they start on each other (an
+  -- action's: from the input, every frame)
+  local function idle()
+    if st.phase ~= "finish" or not Hs then return end
+    local t = now()
+    if st.said < sc.n or t < st.idleAt then return end
+    local rt = t - st.t0
+    local done = false
+    if chance(0.55) then
+      local dir = roll(2)
+      local l1, l2 = pair(dir)
+      if l1 and put(rt, dir, l1, dir == 2 and "Happy" or "Normal", 1) then
+        put(rt + readT(l1) + 0.6, 3 - dir, l2, dir == 1 and "Happy" or "Normal", 1, nil, l1)
+        done = true
+      end
+    end
+    if not done then
+      local who = roll(2)
+      put(rt, who, pick(who, "idle"), who == 2 and "Happy" or "Normal", 1)
+    end
+    st.idleAt = t + 9 + roll(6)
+  end
+
+  -- the race is run (the model's): everything said about it is made now, and shown at its time
+  local function startRace(race)
+    st.phase, st.race = "race", race
+    st.t0 = now() + GATE
+    st.mine = race.card.runners[race.bet.lane].name
+    retell()
+    hush()
+    sc.n, st.said, st.ev = 0, 0, 0
+    st.cheerAt[1], st.cheerAt[2], st.cheerAt[3] = -100, -100, -100
+    st.cheerWord, st.shoutAt, st.denyAt = nil, -100, -100
+    build(-GATE - 1)
     st.belled, st.cheered, st.ticks, st.hoofAt = false, false, 0, 0
     st.finAt, st.pays, st.tickets, st.burst = nil, 0, 0, false
     for lane = 1, LANES do
@@ -240,7 +476,7 @@ return function(ctx, env)
   local function finish()
     if st.phase ~= "race" then return end
     st.phase, st.finAt = "finish", now()
-    st.line = st.race.calls
+    st.idleAt = st.finAt + 11
     st.pays, st.tickets = Rc.collect(session())
     st.burst = st.pays > 0
     if st.pays > 0 then sfx(st.tickets > 0 and "SE_SHINY" or "SE_M_PAY_DAY", true)
@@ -264,9 +500,56 @@ return function(ctx, env)
     sfx("ui.click")
   end
 
-  -- one frame of the race at `rt` seconds from the off: the bell, the commentary's line, the sounds, the end
+  -- may the player cheer `rt` seconds in: off, a cheer left, its runner still running and the bet still open
+  -- (a Win bet's until the winner is home, a Place bet's until two are)
+  local function canCheer(rt)
+    local race = st.race
+    if st.phase ~= "race" or not race or rt < 0 or race.cheers >= CH.MAX then return false end
+    local bet = race.bet
+    return rt < race.fin[bet.lane] and rt < race.fin[race.order[bet.kind == "win" and 1 or 2]]
+  end
+  -- the player calls out to their runner: the model runs the race again from here (its arrays are the same
+  -- tables, filled anew: the playback goes on from this moment), the shout pops, the button says how it went,
+  -- the rest of the commentary is made again and one of the two has something to say about it
+  local function cheer()
+    if st.phase ~= "race" then return end
+    local t = now()
+    local rt = t - st.t0
+    local race = st.race
+    local ok, kind = false, nil
+    if canCheer(rt) then ok, kind = Rc.cheer(session(), rt) end
+    if not ok then
+      st.denyAt = t
+      return sfx("ui.deny")
+    end
+    local good = kind ~= "distract"
+    st.cheerAt[race.cheers], st.cheerWord, st.cheerGood = t, CHEER_WORD[kind] or CHEER_WORD.push, good
+    local i = roll(SHOUTS)
+    if i == st.shoutLast then i = i % SHOUTS + 1 end
+    st.shout, st.shoutAt, st.shoutLast = T.f("race.shout." .. i, st.mine), t, i
+    sfx(good and (kind == "steady" and "ui.success" or "SE_M_ENCORE") or "ui.deny", true)
+    -- (felt in the hand too: the caught stumble's and the distraction's sounds have their own)
+    if good and kind ~= "steady" and env.haptic then pcall(env.haptic, "select") end
+    retell()
+    build(rt)
+    -- (the booth: a distraction and a stumble caught are always remarked on, at once -- over the call of the
+    -- stumble itself; a plain cheer more often than not, when nothing has only just been said)
+    if kind == "distract" then
+      local who = chance(0.6) and 2 or 1
+      speak(who, pick(who, "distract", st.mine), "Worried", 3, nil, t)
+    elseif kind == "steady" then
+      local who = chance(0.6) and 1 or 2
+      speak(who, pick(who, "steady", st.mine), "Surprised", 3, who == 2 and "Hop" or nil, t)
+    elseif chance(0.65) then
+      local who = chance(0.6) and 2 or 1
+      speak(who, pick(who, "cheer", st.mine), "Happy", 2, who == 2 and "Hop" or nil, t)
+    end
+  end
+
+  -- one frame of the race at `rt` seconds from the off: the bell, the booth's lines, the sounds, the end
   local function advance(t, rt)
     local race = st.race
+    say(t, rt)
     if rt < 0 then
       -- (in the gates: two ticks, then the bell)
       local n = rt > -0.6 and 2 or (rt > -1.2 and 1 or 0)
@@ -280,9 +563,9 @@ return function(ctx, env)
       st.belled = true
       sfx("SE_PIN", true)
     end
-    while st.line < race.calls and race.callT[st.line + 1] <= rt do
-      st.line, st.lineAt = st.line + 1, t
-      if race.callKind[st.line] == "stumble" then sfx("SE_BALL_BOUNCE_1", true) end
+    while st.ev < race.events and race.evT[st.ev + 1] <= rt do
+      st.ev = st.ev + 1
+      if race.evKind[st.ev] == 1 then sfx("SE_BALL_BOUNCE_1", true) end
     end
     if rt >= race.time and not st.cheered then
       st.cheered = true
@@ -341,10 +624,11 @@ return function(ctx, env)
   function W.input(input, nav)
     local a, start = input:wasPressed("a"), input:wasPressed("start")
     if st.phase == "race" then
-      if a or start then skip() end
+      if start then skip() elseif a then cheer() end
       return true
     end
     if st.phase == "finish" then
+      idle()
       if a or start or input:wasPressed("b") then again() end
       return true
     end
@@ -385,7 +669,10 @@ return function(ctx, env)
 
   function W.tap(arg)
     if type(arg) ~= "number" then return end
-    if st.phase == "race" then return skip() end
+    if st.phase == "race" then
+      if arg == CHEER then return cheer() end
+      return skip()
+    end
     if st.phase == "finish" then
       if arg == AGAIN or arg == SKIP then again() end
       return
@@ -713,15 +1000,229 @@ return function(ctx, env)
 
   -- ------- the track
 
-  local function drawTrack(tx, ty, tw, th, rt, clock, dt)
+  -- the night over the course: the sky and a few stars, the stands going by slowly, their lights (a crowd:
+  -- livelier at the finish, and for a moment when the player calls out)
+  local function drawStands(tx, ty, tw, backH, shift, clock, roar)
+    local g = G()
+    local sc = K.sc
+    K.grad(K.R(tx, ty, tw, backH), 0, TR.skyTop, TR.skyFoot)
+    for n = 0, 11 do
+      local sx = tx + ((n * 53.7 + 11) % 97) / 97 * tw
+      K.col(TR.star, 0.25 + 0.3 * abs(sin(clock * 1.3 + n * 2.3)))
+      g.rectangle("fill", K.X(sx), K.Y(ty + 0.8 + ((n * 7.3) % 5) / 5 * backH * 0.3), max(1, 0.3 * sc), max(1, 0.3 * sc))
+    end
+    local per = 64
+    local base = floor(shift / per)
+    local off = shift - base * per
+    local top = ty + backH * 0.3
+    for n = 0, floor(tw / per) + 1 do
+      local bx = tx - off + n * per
+      K.col(TR.stand)
+      g.rectangle("fill", K.X(bx + 6), K.Y(top), 46 * sc, (backH * 0.7 + 1) * sc)
+      K.col(TR.standHi)
+      g.rectangle("fill", K.X(bx + 4), K.Y(top - backH * 0.06), 50 * sc, max(1, backH * 0.07 * sc))
+      -- (its roof's two masts, a lamp on each)
+      K.col(TR.standHi)
+      g.rectangle("fill", K.X(bx + 9), K.Y(top - backH * 0.2), max(1, 0.4 * sc), backH * 0.16 * sc)
+      g.rectangle("fill", K.X(bx + 48), K.Y(top - backH * 0.2), max(1, 0.4 * sc), backH * 0.16 * sc)
+      K.col(TR.lamp, 0.9)
+      g.rectangle("fill", K.X(bx + 8.2), K.Y(top - backH * 0.23), 2 * sc, max(1, 0.7 * sc))
+      g.rectangle("fill", K.X(bx + 47.2), K.Y(top - backH * 0.23), 2 * sc, max(1, 0.7 * sc))
+      local id = base + n
+      for j = 0, 13 do
+        local hop = roar > 0 and abs(sin(clock * 7 + j * 2.1 + id)) * backH * 0.05 * roar or 0
+        K.col(TR.lamp, 0.36 + 0.3 * sin(clock * (roar > 0 and 9 or 2.2) + j * 1.7 + id * 0.9) + 0.2 * roar)
+        g.rectangle("fill", K.X(bx + 9 + (j % 7) * 6 + (j >= 7 and 3 or 0)), K.Y(top + backH * (0.14 + (j >= 7 and 0.2 or 0) + (j % 2) * 0.07) - hop),
+          max(1, 1.2 * sc), max(1, 1.2 * sc))
+      end
+    end
+  end
+
+  -- the booth over the stands: a gunmetal box, its glass lit from the desk, Passimian and Cinderace behind
+  -- it from the chest up (the one talking bobs, lit), a microphone each, their names on the desk's front (the
+  -- speaker's in crimson, the voice's bars moving), ON AIR on the roof while either talks
+  local function drawBooth(bx, by, bw, bh, clock)
+    local g = G()
+    local sc = K.sc
+    local roofH = 2.9
+    local deskH = max(4.6, min(6, bh * 0.26))
+    local wx, wy = bx + 1.4, by + roofH + 0.5
+    local ww, wh = bw - 2.8, bh - roofH - 0.5 - deskH
+    local live = false
+    if Hs then live = Hs.talking(host[1]) or Hs.talking(host[2]) end
+    K.col(C.black, 0.42)
+    g.rectangle("fill", K.X(bx + 1), K.Y(by + 1.4), bw * sc, bh * sc)
+    Ck.chamfer(K.R(bx, by + 1, bw, bh - 1), 1.6, RK.gunmetal, 1, RK.slate, 1)
+    K.grad(K.R(wx, wy, ww, wh), 0, BOOTH.glassTop, BOOTH.glassFoot)
+    Ck.glow(wx + ww / 2, wy + wh, ww * 0.62, wh * 0.95, RK.amber, 0.22)
+    -- the two of them, cut by the window's frame: their sprites, as big as whole pixels let them be with
+    -- their legs behind the desk -- or, where that's a single pixel to a pixel (a small screen), their faces
+    local n = max(1, floor(min(0.8, (wh + 5.5) / 27.5) * sc + 0.02))
+    local px = n / sc
+    local foot = wy + wh + max(3, min(6, 27.5 * px - wh))
+    local sx, sy, sw, sh
+    if g.getScissor then sx, sy, sw, sh = g.getScissor() end
+    if g.intersectScissor then g.intersectScissor(K.X(wx), K.Y(wy), max(0, ww * sc), max(0, (wh + 0.3) * sc)) end
+    for who = 1, 2 do
+      local h = host[who]
+      local cx = wx + ww * (who == 1 and 0.27 or 0.73)
+      if h then
+        local talking = vo.who == who and Hs.speaking(h)
+        if talking then Ck.glow(cx, wy + wh * 0.5, ww * 0.26, wh * 0.62, C.white, 0.12) end
+        if n >= 2 then
+          Hs.sprite(h, cx, foot, px)
+        else
+          local fs = min(wh - 0.8, ww / 2 - 2.4)
+          Hs.cam(h, cx - fs / 2, wy + wh - fs - ((talking and sin((now() - h.t) * 26) > 0.2) and 0.5 or 0), fs)
+        end
+      else
+        K.col(RK.slate)
+        g.ellipse("fill", K.X(cx), K.Y(wy + wh * 0.6), ww * 0.12 * sc, wh * 0.4 * sc)
+      end
+    end
+    if sx then g.setScissor(sx, sy, sw, sh) elseif g.setScissor then g.setScissor() end
+    K.slash(K.R(wx, wy, ww, wh), 0.07, 0.16)
+    K.ring(K.R(wx, wy, ww, wh), 0, RK.slate, 1, 0.35)
+    -- the desk: its top, its front with a name each, a microphone each
+    local dy = wy + wh
+    K.col(RK.slate)
+    g.rectangle("fill", K.X(bx + 0.5), K.Y(dy), (bw - 1) * sc, 0.9 * sc)
+    K.col(BOOTH.desk)
+    g.rectangle("fill", K.X(bx + 0.5), K.Y(dy + 0.9), (bw - 1) * sc, (deskH - 1.3) * sc)
+    local half = (bw - 3.8) / 2
+    local ph = deskH - 2.5
+    for who = 1, 2 do
+      local h = host[who]
+      local x0 = bx + 1.5 + (who - 1) * (half + 0.8)
+      local on = h ~= nil and vo.who == who and Hs.talking(h)
+      Ck.chamfer(K.R(x0, dy + 1.5, half, ph), 0.8, on and RK.crimson or RK.slate, 1, RK.white, on and 0.4 or 0.14)
+      if h and h.name then
+        local room = half - (on and 5.4 or 1.8)
+        local fs = min(2.7, ph * 0.72)
+        local nw = K.width(h.name, fs)
+        if nw > room and nw > 0 then fs = fs * room / nw end
+        K.bold(h.name, x0 + 0.9, dy + 1.5 + (ph - fs * 1.2) / 2, fs, RK.white, nil, nil, on and 1 or 0.62)
+        if on then
+          local speaking = Hs.speaking(h)
+          local tt = now() - h.t
+          for i = 0, 2 do
+            local vh = speaking and (0.5 + (ph - 1.4) * (0.5 + 0.5 * sin(tt * (17 + i * 5) + i * 2.1))) or 0.5
+            K.col(RK.white, speaking and 0.95 or 0.5)
+            g.rectangle("fill", K.X(x0 + half - 4.3 + i * 1.15), K.Y(dy + 1.5 + ph - 0.6 - vh), 0.65 * sc, vh * sc)
+          end
+        end
+      end
+      local mx = wx + ww * (who == 1 and 0.27 or 0.73) + (who == 1 and 1 or -1) * ww * 0.15
+      K.col(RK.ash)
+      g.rectangle("fill", K.X(mx - 0.15), K.Y(dy - 2.6), max(1, 0.3 * sc), 2.6 * sc)
+      K.col(on and RK.amber or RK.ash)
+      g.circle("fill", K.X(mx), K.Y(dy - 2.9), 0.85 * sc)
+    end
+    -- the roof: a slab past the box's sides, an amber line under it, the Rocket R, ON AIR (lit while they talk)
+    K.col(RK.slate)
+    g.rectangle("fill", K.X(bx - 1), K.Y(by), (bw + 2) * sc, roofH * sc)
+    K.col(RK.amber, 0.9)
+    g.rectangle("fill", K.X(bx - 1), K.Y(by + roofH - 0.4), (bw + 2) * sc, max(1, 0.4 * sc))
+    Ck.chamfer(K.R(bx + 0.4, by + 0.3, 2.2, 2.2), 0.5, RK.crimson, 1)
+    K.bold("R", bx + 0.4, by + 0.3 + (2.2 - 1.7 * 1.2) / 2, 1.7, RK.white, "center", 2.2)
+    local word = T("race.onAir")
+    local fs = 1.8
+    local lw = K.width(word, fs) + 3.6
+    local lx = bx + bw - lw - 0.2
+    if live then Ck.glow(lx + lw / 2, by + 1.4, lw * 0.8, 3.4, RK.crimson, 0.5 + 0.2 * sin(clock * 5)) end
+    K.col(live and RK.crimson or RK.gunmetal)
+    K.box("fill", K.R(lx, by + 0.3, lw, 2.2), 0.6)
+    K.col(live and C.white or RK.ash, live and 1 or 0.6)
+    g.circle("fill", K.X(lx + 1.3), K.Y(by + 1.4), 0.5 * sc)
+    K.bold(word, lx + 2.3, by + 0.3 + (2.2 - fs * 1.2) / 2, fs, RK.white, nil, nil, live and 1 or 0.5)
+  end
+
+  -- what a cheer did to the player's runner, round it (`age` seconds since, in the race's time): sparks flying
+  -- out and a flash (green: steadied out of a stumble), or -- called too soon -- stars going round its head
+  local function drawReact(cx, foot, tall, kind, age, clock)
+    local g = G()
+    local sc = K.sc
+    if kind == "distract" then
+      if age > CH.DISTRACT_T then return end
+      local a = min(1, (CH.DISTRACT_T - age) / 0.25)
+      for j = 0, 2 do
+        local ang = clock * 8 + j * 2.094
+        local sx, sy = cx + tall * 0.2 + cos(ang) * tall * 0.42, foot - tall * 0.86 + sin(ang) * tall * 0.13
+        local s = max(1.5, 1.1 * sc)
+        K.col(C.black, 0.6 * a)
+        g.circle("fill", K.X(sx), K.Y(sy), s * 0.95)
+        K.col(j == 0 and C.white or C.gold, a)
+        g.polygon("fill", K.X(sx), K.Y(sy) - s, K.X(sx) + s * 0.6, K.Y(sy), K.X(sx), K.Y(sy) + s, K.X(sx) - s * 0.6, K.Y(sy))
+      end
+      return
+    end
+    if age > 0.7 then return end
+    local u = age / 0.7
+    local c = kind == "steady" and C.greenTop or C.goldTop
+    local strong = kind == "push" and 0.6 or 1
+    Ck.glow(cx, foot - tall * 0.5, tall * (0.6 + u), tall * (0.5 + u * 0.6), c, 0.5 * (1 - u) * strong)
+    local r = tall * (0.3 + 0.75 * K.outCubic(u)) * (0.75 + 0.25 * strong)
+    for j = 0, 7 do
+      local ang = j * 0.785 + 0.35
+      local px, py = cx + cos(ang) * r, foot - tall * 0.5 + sin(ang) * r * 0.62
+      local s = (1.1 - 0.7 * u) * sc * strong
+      K.col(c, 1 - u)
+      g.polygon("fill", K.X(px), K.Y(py) - s, K.X(px) + s * 0.55, K.Y(py), K.X(px), K.Y(py) + s, K.X(px) - s * 0.55, K.Y(py))
+    end
+    if kind == "steady" then
+      -- (back on its feet: two chevrons going up)
+      K.col(C.greenTop, 1 - u)
+      g.setLineWidth(max(1, 0.4 * sc))
+      for j = 0, 1 do
+        local ux, uy = K.X(cx - tall * 0.55), K.Y(foot - tall * (0.3 + 0.32 * j) - u * 3)
+        g.line(ux - 1.1 * sc, uy + 0.7 * sc, ux, uy - 0.7 * sc, ux + 1.1 * sc, uy + 0.7 * sc)
+      end
+    end
+  end
+
+  -- the player's shout: a white balloon in its runner's own lane, in front of its nose (behind it when there's
+  -- no room in front), popping in, lifting away
+  local function drawShout(tx, tw, cx, foot, tall, laneH, nose, t)
+    local age = t - st.shoutAt
+    if age < 0 or age > SHOUT_T then return end
+    local text = st.shout
+    local fs = max(3, min(4.4, laneH * 0.42))
+    local w = K.width(text, fs) + 5
+    local hh = fs * 1.2 + 2
+    local a = min(1, (SHOUT_T - age) / 0.3)
+    local k = K.outBack(min(1, age / 0.2))
+    local front = cx + nose + 3 + w <= tx + tw - 1.5
+    local bx = front and cx + nose + 3 or max(tx + 1.5, cx - nose - 3.5 - w)
+    local by = foot - tall * 0.62 - hh / 2 - (1 - a) * 1.6
+    local tipX, tipY = front and bx - 2 or bx + w + 2, by + hh * 0.62
+    local g = G()
+    g.push()
+    g.translate(K.X(tipX), K.Y(tipY))
+    g.scale(0.4 + 0.6 * k, 0.4 + 0.6 * k)
+    g.translate(-K.X(tipX), -K.Y(tipY))
+    local b = K.R(bx, by, w, hh)
+    K.col(C.black, 0.35 * a)
+    K.box("fill", K.R(bx + 0.4, by + 0.7, w, hh), hh * 0.36)
+    K.col(SHOUT_EDGE, a)
+    K.box("fill", K.R(bx - 0.5, by - 0.5, w + 1, hh + 1), hh * 0.36 + 0.5)
+    local ex = front and bx + 0.4 or bx + w - 0.4
+    g.polygon("fill", K.X(ex), K.Y(by + hh * 0.3) - 1, K.X(ex), K.Y(by + hh * 0.86) + 1, K.X(tipX + (front and -0.6 or 0.6)), K.Y(tipY))
+    K.col(C.white, a)
+    K.box("fill", b, hh * 0.36)
+    g.polygon("fill", K.X(ex), K.Y(by + hh * 0.36), K.X(ex), K.Y(by + hh * 0.8), K.X(tipX), K.Y(tipY))
+    K.bold(text, bx, by + (hh - fs * 1.2) / 2, fs, SHOUT_INK, "center", w, a)
+    g.pop()
+  end
+
+  local function drawTrack(tx, ty, tw, th, rt, clock, dt, t)
     local race = st.race
     local runners = race.card.runners
     local mine, winner = race.bet.lane, race.order[1]
     local g = G()
     local sc = K.sc
     local S = max(2.3, min(4.4, tw / 60))                 -- units a metre
-    local backH = max(8, min(14, th * 0.2))
-    local railH = max(4, min(8, th * 0.1))
+    local backH = max(21, min(30, th * 0.33))
+    local railH = max(4, min(6.5, th * 0.065))
     local lanesY, lanesH = ty + backH, th - backH - railH
     local laneH = lanesH / LANES
     -- the camera: the leader towards the right (from the left third at the gate), stopping as the post comes in
@@ -733,27 +1234,18 @@ return function(ctx, env)
     local stop = DIST - 0.8 * tw / S
     mv.past = min(10, 0.16 * tw / S)
     if cam > stop - 6 then cam = stop - 6 * exp(-(cam - (stop - 6)) / 6) end
+    -- the cheers so far: how long since the last (the clock, and the race's time), what it was
+    local nc = race.cheers
+    local since = nc > 0 and t - st.cheerAt[nc] or 99
+    local age = nc > 0 and rt - race.cheerT[nc] or 99
+    local lastKind = nc > 0 and race.cheerKind[nc] or nil
     K.scissor(K.R(tx, ty, tw, th))
-    -- the sky, the stands going by slowly, their lights (a crowd: livelier at the finish)
-    K.grad(K.R(tx, ty, tw, backH), 0, TR.skyTop, TR.skyFoot)
-    local cheer = rt >= race.time and rt < race.time + 4
-    local per = 64
-    local shift = cam * S * 0.35
-    local base = floor(shift / per)
-    local off = shift - base * per
-    for n = 0, floor(tw / per) + 1 do
-      local bx = tx - off + n * per
-      K.col(TR.stand)
-      g.rectangle("fill", K.X(bx + 6), K.Y(ty + backH * 0.24), 46 * sc, backH * 0.76 * sc)
-      K.col(TR.standHi)
-      g.rectangle("fill", K.X(bx + 4), K.Y(ty + backH * 0.17), 50 * sc, max(1, backH * 0.08 * sc))
-      local id = base + n
-      for j = 0, 8 do
-        local hop = cheer and abs(sin(clock * 7 + j * 2.1 + id)) * backH * 0.07 or 0
-        K.col(TR.lamp, 0.4 + 0.3 * sin(clock * (cheer and 9 or 2.2) + j * 1.7 + id * 0.9))
-        g.rectangle("fill", K.X(bx + 9 + j * 4.8), K.Y(ty + backH * (0.42 + (j % 2) * 0.17) - hop), max(1, 1.2 * sc), max(1, 1.2 * sc))
-      end
-    end
+    local roar = (rt >= race.time and rt < race.time + 4) and 1 or (since < 0.8 and 0.7 * (1 - since / 0.8) or 0)
+    drawStands(tx, ty, tw, backH, cam * S * 0.35, clock, roar)
+    -- the booth, in front of the stands and behind the far rail
+    local bw = max(36, min(46, tw * 0.18))
+    mv.band, mv.lanesY, mv.boothR, mv.boothY = backH, lanesY, tx + 2.5 + bw, ty + 0.8
+    drawBooth(tx + 2.5, ty + 0.8, bw, backH - 3, clock)
     -- the hedge and the far rail, its posts five metres apart
     K.col(TR.hedge)
     g.rectangle("fill", K.X(tx), K.Y(lanesY - 2.4), tw * sc, 2.4 * sc + 1)
@@ -762,7 +1254,7 @@ return function(ctx, env)
     for m = math.ceil(cam / 5) * 5, cam + tw / S, 5 do
       g.rectangle("fill", K.X(tx + (m - cam) * S), K.Y(lanesY - 3.4), max(1, 0.4 * sc), 3 * sc)
     end
-    -- the lanes: the dirt, marks in it going by, the player's lane lit
+    -- the lanes: the dirt, marks in it going by, the player's lane lit (brighter a moment as they call out)
     for lane = 1, LANES do
       local ly = lanesY + (lane - 1) * laneH
       K.col(lane % 2 == 1 and TR.dirtA or TR.dirtB)
@@ -770,6 +1262,10 @@ return function(ctx, env)
       if lane == mine then
         K.col(C.gold, 0.14)
         g.rectangle("fill", K.X(tx), K.Y(ly), tw * sc, laneH * sc)
+        if since < 0.5 then
+          K.col(st.cheerGood and C.goldTop or C.red, 0.3 * (1 - since / 0.5))
+          g.rectangle("fill", K.X(tx), K.Y(ly), tw * sc, laneH * sc)
+        end
       end
       local s2 = cam * S + lane * 9.7
       local b2 = floor(s2 / 27)
@@ -783,17 +1279,28 @@ return function(ctx, env)
         g.rectangle("fill", K.X(tx), K.Y(ly), tw * sc, max(1, 0.25 * sc))
       end
     end
+    -- the final stretch: an amber line across the dirt where it starts, arrows past it (a cheer there is a
+    -- last kick)
+    local zx = tx + (DIST * CH.STRETCH - cam) * S
+    if zx > tx - 14 and zx < tx + tw + 2 then
+      K.col(TR.amber, 0.7)
+      g.rectangle("fill", K.X(zx), K.Y(lanesY), max(1, 0.6 * sc), lanesH * sc)
+      for lane = 1, LANES do
+        local cy = lanesY + (lane - 0.5) * laneH
+        for j = 0, 2 do K.chevron(zx + 3 + j * 3, cy, min(1.8, laneH * 0.2), TR.amber, 1, 0.55 - j * 0.15) end
+      end
+    end
     -- the distance posts: how far to go
     for m = 100, DIST - 100, 100 do
       local mx = tx + (m - cam) * S
       if mx > tx - 8 and mx < tx + tw + 8 then
         K.col(TR.rail)
-        g.rectangle("fill", K.X(mx - 0.3), K.Y(ty + 5), max(1, 0.6 * sc), (lanesY - ty - 5) * sc)
-        local sb = K.R(mx - 5, ty + 0.8, 10, 4.8)
+        g.rectangle("fill", K.X(mx - 0.3), K.Y(lanesY - 7.6), max(1, 0.6 * sc), 7.6 * sc)
+        local sb = K.R(mx - 5, lanesY - 11.6, 10, 4.8)
         K.col(C.smoke)
         K.box("fill", sb, 1.2)
-        K.ring(sb, 1.2, C.gold, 0.8, 0.25)
-        K.bold(numText(DIST - m), sb[1], mid(sb[2], sb[4], 3.4), 3.4, C.gold, "center", sb[3])
+        K.ring(sb, 1.2, m == DIST - 100 and TR.amber or C.gold, 0.8, 0.25)
+        K.bold(numText(DIST - m), sb[1], mid(sb[2], sb[4], 3.4), 3.4, m == DIST - 100 and TR.amber or C.gold, "center", sb[3])
       end
     end
     -- the gate: a frame across the lanes, its lamp red, amber, then green
@@ -819,13 +1326,13 @@ return function(ctx, env)
         g.rectangle("fill", K.X(fx + (n % 2) * q), K.Y(lanesY + n * q), q * sc, q * sc)
       end
       K.col(TR.post)
-      g.rectangle("fill", K.X(fx - 0.5), K.Y(ty + 2), 1 * sc, (lanesY - ty - 2) * sc)
+      g.rectangle("fill", K.X(fx - 0.5), K.Y(lanesY - 12), 1 * sc, 12 * sc)
       K.col(C.white)
-      g.circle("fill", K.X(fx), K.Y(ty + 3), 2.3 * sc)
+      g.circle("fill", K.X(fx), K.Y(lanesY - 12), 2.3 * sc)
       K.col(TR.post)
-      g.circle("fill", K.X(fx), K.Y(ty + 3), 1.4 * sc)
+      g.circle("fill", K.X(fx), K.Y(lanesY - 12), 1.4 * sc)
     end
-    -- what's happening to whom just now: a stumble, a burst's streaks
+    -- what's happening to whom just now: a stumble, a burst's streaks (a cheer's kick too)
     for lane = 1, LANES do mv.hop[lane], mv.fast[lane] = -1, false end
     for n = 1, race.events do
       local et, ek = race.evT[n], race.evKind[n]
@@ -837,9 +1344,13 @@ return function(ctx, env)
         end
       end
     end
+    mv.shake = 0
+    if lastKind == "burst" and age >= 0 and age < CH.BURST_T then mv.fast[mine] = true
+    elseif lastKind == "distract" and age >= 0 and age < 0.55 then mv.shake = 1 - age / 0.55 end
     -- the runners, the far lane first
-    local px = Ck.snap(laneH * 1.5 / 27)
+    local px = Ck.snap(laneH * 1.6 / 27)
     local cs = max(3.4, min(5, laneH * 0.44))
+    local mineX, mineFoot, mineTall = nil, 0, 0
     for lane = 1, LANES do
       local r = runners[lane]
       local v = mv.v[lane]
@@ -847,6 +1358,7 @@ return function(ctx, env)
       local tall = Ck.spriteH(r.key) * px
       local cx = tx + (mv.x[lane] - cam) * S - NOSE[r.key] * px
       local foot = lanesY + lane * laneH - laneH * 0.2
+      if lane == mine and mv.shake > 0 then cx = cx + sin(rt * 52) * 0.8 * mv.shake end
       if cx > tx - 16 and cx < tx + tw + 16 then
         Ck.shadow(r.key, cx, foot + 0.3, px)
         if rt > 0 and v > 5 then
@@ -891,6 +1403,7 @@ return function(ctx, env)
         end
         if not hopping then cloth(lane, cx - cs / 2 - px, foot - tall * 0.5 - cs / 2, cs) end
         if lane == mine then
+          mineX, mineFoot, mineTall = cx, foot, tall
           -- (the player's: a gold arrow over it, edged dark so it shows against the flames)
           local ax, ay = K.X(cx), K.Y(foot - tall - 1.2 + sin(clock * 6) * 0.6)
           local u = sc * 2.5
@@ -898,6 +1411,7 @@ return function(ctx, env)
           g.polygon("fill", ax - u * 1.25, ay - u * 1.55, ax + u * 1.25, ay - u * 1.55, ax, ay + u * 0.35)
           K.col(C.gold)
           g.polygon("fill", ax - u * 0.85, ay - u * 1.3, ax + u * 0.85, ay - u * 1.3, ax, ay - u * 0.1)
+          if lastKind and age >= 0 then drawReact(cx, foot, tall, lastKind, age, clock) end
         end
       elseif cx <= tx - 16 then
         -- (left behind the picture: its cloth at the edge)
@@ -905,6 +1419,7 @@ return function(ctx, env)
         K.chevron(tx + cs + 2.6, foot - cs / 2 - 0.4, 2.6, C.white, -1)
       end
     end
+    if mineX then drawShout(tx, tw, mineX, mineFoot, mineTall, laneH, NOSE[runners[mine].key] * px, t) end
     -- the near rail, going by faster
     local ry = lanesY + lanesH
     K.col(TR.fore)
@@ -921,7 +1436,7 @@ return function(ctx, env)
   end
 
   -- the whole course: a rail lit as far as the leader, the quarters, the gate and the chequered post at its
-  -- ends, six numbered dots (the leader's on top)
+  -- ends, the final stretch in amber, six numbered dots (the leader's on top)
   local function drawStrip(x, y, w, h)
     local mine = st.race.bet.lane
     local g = G()
@@ -936,6 +1451,8 @@ return function(ctx, env)
     local lead = 0
     for lane = 1, LANES do lead = max(lead, mv.x[lane]) end
     lead = min(1, lead / DIST)
+    K.col(TR.amber, 0.4)
+    K.box("fill", K.R(x0 + len * CH.STRETCH, cy - 1.7, len * (1 - CH.STRETCH), 3.4), 0.6)
     K.col(C.white, 0.2)
     K.box("fill", K.R(x0, cy - 0.5, len, 1), 0.5)
     K.col(K.UI.accent, 0.95)
@@ -975,62 +1492,166 @@ return function(ctx, env)
     end
   end
 
-  -- the commentary's line on a slanted plate (the game's colour its edge, two stripes past its end): the plate
-  -- slides and the line wipes in as it changes
-  local function drawCall(x, y, w, h, t)
-    local line = st.line > 0 and st.lines[st.line] or T("race.call.ready")
-    local k = min(1, (t - st.lineAt) / 0.26)
-    local e = K.outCubic(k)
-    if K.retro() then
-      Ck.pane(K.R(x, y, w, h), 2.4, 0.14)
-      local fs = K.fit(line, 4.6, w - 6)
-      K.rise(e, 2.5)
-      K.bold(line, x + 3, mid(y, h, fs), fs, C.text, "center", w - 6)
-      K.settle(e)
+  -- the booth's line: the panel of whoever is talking, beside the booth (its tail to it), as wide as its words
+  -- want within the room, its words smaller when they'd not fit the height (measured once a line)
+  local function drawSpeech(x, y, w, maxH, tailX, tailY)
+    if not Hs then
+      -- (no hosts' kit: the line alone, plainly)
+      if st.caption ~= "" then
+        Ck.pane(K.R(x, y, w, min(maxH, 9)), 2.4, 0.14)
+        K.bold(st.caption, x + 3, y + 2.4, K.fit(st.caption, 4.2, w - 6), C.text, "center", w - 6)
+      end
       return
     end
-    local lean = h * 0.4
-    local pw = w - 6.4 - 4
-    local px = x + 4 * K.outBack(k)
-    K.col(C.black, 0.3)
-    K.slant(K.R(px + 0.5, y + 0.7, pw, h), lean)
-    K.col(K.UI.accent, 0.45)
-    K.slant(K.R(px + pw - lean + 1.4, y, 2.2 + lean, h), lean)
-    K.col(K.UI.accent, 0.2)
-    K.slant(K.R(px + pw - lean + 5, y, 1.4 + lean, h), lean)
-    K.col(K.UI.accent)
-    K.slant(K.R(px, y, pw, h), lean)
-    local ih = h - 1.4
-    local il = lean * ih / h
-    local ib = K.R(px + 0.9 + (lean - il) / 2, y + 0.7, pw - 1.8 - (lean - il), ih)
-    K.col(C.bg, 0.94)
-    K.slant(ib, il)
-    K.col(K.UI.accent, 0.5 * (1 - e))
-    K.slant(ib, il)
-    K.slash(ib, 0.1, 0.03)
-    local fs = K.fit(line, 4.6, pw - lean * 2 - 6)
-    K.bold(line, px + lean, mid(y, h, fs) + (1 - e) * 1.5, fs, C.text, "center", pw - lean * 2, 0.25 + 0.75 * e)
+    local h = host[vo.who]
+    if Hs.alpha(h) <= 0.01 then return end
+    if mv.spText ~= h.text or mv.spW ~= w or mv.spMax ~= maxH then
+      local face = (w >= 104 and maxH >= 15) and min(11, maxH - 5) or nil
+      local size, bw, hh = 3.9, w, 0
+      for try = 1, 4 do
+        size = try == 1 and 3.9 or (try == 2 and 3.4 or (try == 3 and 3.4 or 3))
+        if try == 3 then face = nil end
+        bw = min(w, max(44, K.width(h.text, size) * 1.04 + 8 + (face and face + 2.5 or 0)))
+        hh = Hs.bubbleH(h, bw, size, face)
+        if hh <= maxH then break end
+      end
+      mv.spText, mv.spW, mv.spMax, mv.spSize, mv.spBW, mv.spH, mv.spFace = h.text, w, maxH, size, bw, min(hh, maxH), face or false
+    end
+    Hs.bubble(h, K.R(x, y + (maxH - mv.spH) * 0.4, mv.spBW, mv.spH), tailX, tailY, mv.spSize, 1, mv.spFace or nil)
   end
 
-  -- a big moment over the stands, on a plate that slams in: "And they're off!", and at the post the winner
-  -- (its cloth and its name, in gold; the commentary's line says how: "Photo finish!")
-  local function drawMoment(tx, ty, tw, th, rt)
+  -- a megaphone, s high from x, y
+  local function megaphone(x, y, s, c, a)
+    local g = G()
+    local X, Y, u = K.X(x), K.Y(y), s * K.sc
+    K.col(c, a)
+    g.rectangle("fill", X, Y + u * 0.34, u * 0.36, u * 0.32)
+    g.polygon("fill", X + u * 0.3, Y + u * 0.3, X + u * 0.92, Y + u * 0.02, X + u * 0.92, Y + u * 0.98, X + u * 0.3, Y + u * 0.7)
+    g.rectangle("fill", X + u * 0.1, Y + u * 0.62, u * 0.16, u * 0.34)
+    g.rectangle("fill", X + u * 0.98, Y + u * 0.3, max(1, u * 0.1), u * 0.4)
+  end
+
+  -- the Cheer button: a megaphone and its word in gold, three pips (a cheer each: lit while it's left, then
+  -- green or red by how it went). Pressed, it jumps, turns green or red a moment and says how the cheer went;
+  -- for the two seconds another would distract it's dull, its gold filling again from the left; it glows when
+  -- it's the moment (its runner stumbling, or in the final stretch); dimmed when there's nothing to cheer
+  local function drawCheer(b, t, rt, clock)
+    local race = st.race
+    local g = G()
+    local n = race.cheers
+    local can = canCheer(rt)
+    local since = n > 0 and t - st.cheerAt[n] or 99
+    local cool = (can and n > 0) and max(0, min(1, 1 - (rt - race.cheerT[n]) / CH.GAP)) or 0
+    local x, y, w, h = b[1], b[2], b[3], b[4]
+    local deny = t - st.denyAt
+    if deny >= 0 and deny < 0.3 then x = x + sin(deny * 60) * 0.9 * (1 - deny / 0.3) end
+    local grow = since < 0.24 and (1 - K.outBack(since / 0.24)) * 1.1 or 0
+    local bb = K.R(x - grow, y - grow * 0.6, w + grow * 2, h + grow * 1.2)
+    local rad = min(h * 0.3, 3.2)
+    local a = can and 1 or 0.6
+    local retro = K.retro()
+    -- (the moment: its runner pitched forward, or past the stretch's line with nothing holding the cheer back)
+    local lane = race.bet.lane
+    local moment = can and cool <= 0 and (mv.hop[lane] >= 0 or mv.x[lane] >= DIST * CH.STRETCH)
+    if moment then
+      Ck.glow(x + w / 2, y + h / 2, w * 0.75, h * 1.1, mv.hop[lane] >= 0 and C.greenTop or C.goldTop, 0.32 + 0.2 * sin(clock * 9))
+    end
+    K.col(C.black, 0.4)
+    K.box("fill", K.R(bb[1], bb[2] + 0.8, bb[3], bb[4]), rad)
+    if not can then
+      K.grad(bb, rad, C.greyDark, C.smoke)
+    elseif cool > 0 then
+      K.grad(bb, rad, COOL_TOP, COOL_FOOT)
+      local sx, sy, sw, sh
+      if g.getScissor then sx, sy, sw, sh = g.getScissor() end
+      if g.intersectScissor then
+        g.intersectScissor(K.X(bb[1]), K.Y(bb[2]), max(0, bb[3] * (1 - cool) * K.sc), max(0, bb[4] * K.sc))
+        K.grad(bb, rad, C.goldTop, C.goldDark)
+      end
+      if sx then g.setScissor(sx, sy, sw, sh) elseif g.setScissor then g.setScissor() end
+      K.col(C.white, 0.8)
+      K.box("fill", K.R(bb[1] + bb[3] * (1 - cool) - 0.25, bb[2] + 1, 0.5, bb[4] - 2), 0)
+    else
+      K.grad(bb, rad, C.goldTop, C.goldDark)
+    end
+    if not retro then Ck.glaze(bb, rad) end
+    local told = since < WORD_T and st.cheerWord ~= nil
+    if told then
+      local k = 1 - since / WORD_T
+      K.col(st.cheerGood and C.greenDark or C.redDeep, min(1, k * 1.6) * 0.9)
+      K.box("fill", bb, rad)
+    end
+    if retro then K.ring(bb, rad, C.black, 0.6, 0.4) end
+    if moment then K.ring(bb, rad, C.white, 0.5 + 0.4 * sin(clock * 9), 0.5) end
+    -- its word (how the last cheer went, a moment), the megaphone, the pips
+    local word = T(told and st.cheerWord or "race.cheer")
+    local ink = (told or not can) and C.white or C.cardInk
+    local flat = w >= h * 3
+    local pr = min(1.7, h * 0.11 + 0.4)
+    local rowH = flat and h or h * 0.6
+    local pipsW = CH.MAX * pr * 2 + (CH.MAX - 1) * 1.4
+    local room = flat and w - pipsW - 8 or w - 4
+    local is = told and 0 or min(5.4, rowH * 0.5)
+    local fs = min(5, rowH * 0.5)
+    local tw = K.width(word, fs)
+    local most = room - (is > 0 and is + 1.6 or 0)
+    if tw > most and tw > 0 then
+      fs = max(2.6, fs * most / tw)
+      tw = K.width(word, fs)
+    end
+    local gw = tw + (is > 0 and is + 1.6 or 0)
+    local gx = flat and x + (w - pipsW - 5 - gw) / 2 or x + (w - gw) / 2
+    local gy = y + (flat and 0 or h * 0.07)
+    if is > 0 then megaphone(gx, gy + (rowH - is) / 2, is, ink, a) end
+    K.bold(word, gx + (is > 0 and is + 1.6 or 0), gy + (rowH - fs * 1.2) / 2, fs, ink, nil, nil, a)
+    local py = flat and y + h / 2 or y + h * 0.78
+    local px = flat and x + w - pipsW - 3.5 + pr or x + (w - pipsW) / 2 + pr
+    for i = 1, CH.MAX do
+      local cx = px + (i - 1) * (pr * 2 + 1.4)
+      K.col(C.black, 0.55 * a)
+      g.circle("fill", K.X(cx), K.Y(py), (pr + 0.45) * K.sc)
+      if i > n then
+        K.col(C.white, a)
+        g.circle("fill", K.X(cx), K.Y(py), pr * K.sc)
+        K.col(C.goldTop, a)
+        g.circle("fill", K.X(cx), K.Y(py), pr * 0.62 * K.sc)
+      else
+        local bad = race.cheerKind[i] == "distract"
+        K.col(bad and C.red or C.green, 0.95)
+        g.circle("fill", K.X(cx), K.Y(py), pr * 0.55 * K.sc)
+        if i == n and since < 0.45 then
+          local u = since / 0.45
+          K.col(bad and C.redTop or C.greenTop, 1 - u)
+          g.setLineWidth(max(1, 0.4 * K.sc))
+          g.circle("line", K.X(cx), K.Y(py), pr * (1 + u * 2.2) * K.sc)
+        end
+      end
+    end
+    if can then
+      Ck.focus(bb, rad)
+      K.addHit(b, "win", CHEER)
+    end
+  end
+
+  -- a big moment over the course's strip, on a plate that slams in: "And they're off!", and at the post the
+  -- winner (its cloth and its name, in gold; the booth says how: "Photo finish!")
+  local function drawMoment(sx, sy, sw, sh, rt)
     local race = st.race
     local line, since, left = nil, 0, 1
     local finish = false
     if rt >= 0 and rt < MOMENT_T then
-      line, since, left = st.lines[1], rt, (MOMENT_T - rt) / 0.25
+      line, since, left = T("race.call.off"), rt, (MOMENT_T - rt) / 0.25
     elseif rt >= race.time and st.phase == "race" then
       line, since, finish = race.card.runners[race.order[1]].name, rt - race.time, true
     end
     if not line then return end
-    local h = min(10, max(8, min(14, th * 0.2)) + 1)
-    local room = tw - 34
+    local h = min(10.5, sh + 1.5)
+    local room = sw - 20
     local cs = finish and h * 0.62 or 0
     local size = K.fit(line, h * 0.62, room - 8 - h * 0.4 - cs)
     local lean = h * 0.4
     local w = K.width(line, size) + 7 + lean + (finish and cs + 2.5 or 0)
-    local cx, cy = tx + 30 + room / 2, ty + 1 + h / 2
+    local cx, cy = sx + sw / 2, sy + sh / 2
     local k = min(1, since / 0.24)
     local a = min(1, since / 0.07, left)
     local scale = 1 + 0.8 * (1 - K.outBack(k))
@@ -1197,31 +1818,40 @@ return function(ctx, env)
     local rt = t - st.t0
     local done = st.phase == "finish"
     sample(rt)
-    if not done then K.addHit(mv.clip, "win", SKIP) end
     if upright then
-      -- (upright: the track on top; the strip, the commentary and the order under it, or the result)
-      local th = floor(h * 0.5)
-      drawTrack(x, y, w, th, rt, clock, dt)
-      drawMoment(x, y, w, th, rt)
+      -- (upright: the track and its booth on top; under it the strip, Cheer and Skip, the order -- or the result)
+      local th = floor(h * 0.56)
+      drawTrack(x, y, w, th, rt, clock, dt, t)
+      if not done then K.addHit(K.R(x, mv.lanesY, w, y + th - mv.lanesY), "win", SKIP) end
+      drawSpeech(mv.boothR + 3.4, y + 3.4, x + w - 1.5 - mv.boothR - 3.4, mv.band - 7, mv.boothR - 0.5, y + mv.band * 0.5)
       local by = y + th + 2
       if done then
         drawBoard(x, by, w, h - th - 2, clock, t)
       else
         drawStrip(x, by, w, 9.5)
-        drawCall(x, by + 11, w, 9, t)
-        drawOrder(x, by + 21.5, w, h - th - 23.5, dt)
+        drawMoment(x, by, w, 9.5, rt)
+        local sw = min(30, max(24, w * 0.2))
+        drawCheer(K.R(x, by + 11.5, w - sw - 2, 13), t, rt, clock)
+        Ck.button(K.R(x + w - sw, by + 11.5, sw, 13), T("hint.skip"), "glass", false, SKIP)
+        drawOrder(x, by + 26.5, w, y + h - by - 26.5, dt)
       end
     else
-      drawStrip(x, y, w, 9)
-      drawCall(x, y + 10.5, w, 8.5, t)
-      local ty = y + 20.5
-      drawTrack(x, ty, w, h - 20.5, rt, clock, dt)
-      drawMoment(x, ty, w, h - 20.5, rt)
-      if done then drawBoard(x + 2, ty + 1.5, min(w * 0.62, 170), h - 23.5, clock, t) end
-    end
-    if not done then
-      -- (a tap anywhere skips; so does this)
-      Ck.button(K.R(x + 2, upright and y + 1.5 or y + 22, 24, 9), T("hint.skip"), "glass", false, SKIP)
+      -- (wide: the strip and Skip on top; the track under them, its band the booth, the line and Cheer)
+      local sw = done and -2 or 24
+      drawStrip(x, y, w - sw - 2, 9)
+      if not done then Ck.button(K.R(x + w - sw, y, sw, 9), T("hint.skip"), "glass", false, SKIP) end
+      local ty = y + 10.5
+      drawTrack(x, ty, w, h - 10.5, rt, clock, dt, t)
+      if not done then K.addHit(K.R(x, mv.lanesY, w, y + h - mv.lanesY), "win", SKIP) end
+      local cw = done and -2 or min(44, max(32, w * 0.16))
+      local bx = mv.boothR + 3.4
+      drawSpeech(bx, ty + 3.4, min(136, x + w - cw - 4 - bx), mv.band - 7, mv.boothR - 0.5, ty + mv.band * 0.5)
+      if not done then
+        local ch = min(19, mv.band - 6.4)
+        drawCheer(K.R(x + w - cw - 2, ty + 1.6 + (mv.band - 4.4 - ch) / 2, cw, ch), t, rt, clock)
+      end
+      drawMoment(x, y, w - sw - 2, 9, rt)
+      if done then drawBoard(x + 2, mv.lanesY + 1, min(w * 0.62, 170), y + h - mv.lanesY - 2.5, clock, t) end
     end
   end
 
@@ -1239,7 +1869,7 @@ return function(ctx, env)
       end
     else
       if not Rc.draft().ready then Rc.prepare(4, 0.002) end
-      if st.phase == "race" then advance(t, t - st.t0) end
+      if st.phase == "race" then advance(t, t - st.t0) else say(t, t - st.t0) end
     end
     K.themeHold(true)
     if st.phase == "card" then

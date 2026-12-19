@@ -7,13 +7,45 @@
 -- computer players with every chip counted after every step (and every amount a whole R-Chip at the 1 / 2
 -- table), the player's Pokédollars never touched, and the window by buttons and by taps through whole hands,
 -- wide and upright, its garbage, sounds and words. Every amount here is R-Chips (H.chips: the chips held).
+-- The Midnight Masquerade: the fourteen guests (a Pokémon each, its sprite and portraits there, the styles'
+-- counts as they were), their words (every style's thirteen situations, three variants at least, short, never a
+-- card named) and Meowscarada's; in the window their faces by what they do, a word about one action in three and
+-- always the big moments, one guest at a time, the dealer's commentary (the deal, the streets, an all-in, the
+-- showdown, who took it, the player's win and bust, a newcomer, idle), nothing said from the table's dice or by
+-- the cards, every window shape laid out with nothing over anything else.
 -- Seams (Hd._test): rig (the next deal's cards), brain (the opponents' actions), auto (seat 1 played by a style).
+-- The window's (sub._test): guest / dealer (a line now), show (any words), dice (the talk's own), guests, host,
+-- faces, layout.
+-- CASINO_WORDS=<dir>: the new words (holdem.lua there) read as English by the mod too, until they're merged.
 
 return function(H)
   local T, Cs, s, K, store = H.T, H.Cs, H.s, H.K, H.store
   local Hd = Cs.holdem
   T.check(type(Hd) == "table", "holdem: the model is there (Cs.holdem)")
   if type(Hd) ~= "table" then return end
+  -- (the words still to be merged into lang/en.lua: the mod's own T reads them as English for this part)
+  local unpatch
+  do
+    local Tm = H.env.T
+    local dir = os.getenv("CASINO_WORDS")
+    local chunk = dir and loadfile(dir .. "/holdem.lua")
+    local ok, extra = pcall(chunk or error)
+    if ok and type(extra) == "table" and Tm and Tm.has and not Tm.has("holdem.guest.1") then
+      local has0, f0, mt = Tm.has, Tm.f, getmetatable(Tm)
+      local call0 = mt.__call
+      Tm.has = function(k) return extra[k] ~= nil or has0(k) end
+      Tm.f = function(k, ...)
+        if extra[k] then return string.format(extra[k], ...) end
+        return f0(k, ...)
+      end
+      mt.__call = function(self, k)
+        local v = extra[k]
+        if v then return v end
+        return call0(self, k)
+      end
+      unpatch = function() Tm.has, Tm.f, mt.__call = has0, f0, call0 end
+    end
+  end
   local floor, max, min = math.floor, math.max, math.min
   -- (HOLDEM_TELL=1 prints what was measured: the odds, each style's play, the garbage)
   local function tell(msg) if os.getenv("HOLDEM_TELL") then print("  holdem: " .. msg) end end
@@ -263,6 +295,100 @@ return function(H)
   local b0, t0, r0 = Hd.audit()
   T.check(b0 == 2000 and t0 == 0 and r0 == 0, "the table's chips counted from the start")
 
+  -- ------- the Masquerade's guests: fourteen Pokémon, the styles' counts as they were
+  local EVENTS = { "check", "call", "raise", "fold", "allin", "win", "lose", "beat", "bluff", "hero", "big", "sit", "idle" }
+  local DEALER = { "hello", "deal", "flop", "turn", "river", "allin", "mine", "show", "take", "win", "big", "bust", "new", "rebuy", "idle" }
+  local function variants(prefix)
+    local n = 0
+    while H.en[prefix .. (n + 1)] do n = n + 1 end
+    return n
+  end
+  -- (is `text` one of English's variants of prefix, with any name in it?)
+  local function isLine(prefix, text, name)
+    for n = 1, variants(prefix) do
+      local line = H.en[prefix .. n]
+      if name then line = line:gsub("%%s", function() return name end) end
+      if line == text then return true end
+    end
+    return false
+  end
+  do
+    local SPECIES = { wild = { [571] = "Zoroark", [510] = "Liepard", [553] = "Krookodile", [302] = "Sableye" },
+                      tight = { [65] = "Alakazam", [448] = "Lucario", [395] = "Empoleon" },
+                      loose = { [327] = "Spinda", [143] = "Snorlax", [54] = "Psyduck", [202] = "Wobbuffet" },
+                      steady = { [199] = "Slowking", [115] = "Kangaskhan", [359] = "Absol" } }
+    local WAS = { "wild", "tight", "tight", "wild", "loose", "loose", "steady", "wild", "steady", "loose", "tight", "wild", "loose", "steady" }
+    local count, okRows, okArt, seenDex, sameStyles = {}, true, true, {}, true
+    for k, row in ipairs(Hd.PEOPLE) do
+      local name, style, dex = row[1], row[2], row[3]
+      count[style] = (count[style] or 0) + 1
+      if row[2] ~= WAS[k] then sameStyles = false end
+      if not (Hd.STYLES[style] and SPECIES[style] and SPECIES[style][dex] and H.en[name] == SPECIES[style][dex]) or seenDex[dex] then okRows = false end
+      seenDex[dex] = true
+      local sprite, faces = Cs.pmd["g" .. tostring(dex)], Cs.pmd["g" .. tostring(dex) .. "_f"]
+      if not (sprite and sprite.anims.Idle and faces and faces.anims.Normal and faces.anims.Joyous and faces.anims.Sigh
+        and faces.anims.Shouting and faces.anims.Angry and faces.anims.Crying and faces.anims.Surprised and faces.anims.Worried
+        and faces.anims.Determined and faces.anims.Happy) then okArt = false end
+    end
+    T.eq(#Hd.PEOPLE, 14, "fourteen guests may sit down")
+    T.check(okRows, "each a Pokémon of its style, its name the species' (Zoroark .. Absol)")
+    T.check(count.wild == 4 and count.tight == 3 and count.loose == 4 and count.steady == 3 and sameStyles,
+      "the styles as they were: four wild, three tight, four loose, three steady, row for row")
+    T.check(okArt, "a sprite and the faces for every guest (src/pmd_data.lua g<dex>, g<dex>_f)")
+    T.check(Cs.pmd.meowscarada and Cs.pmd.meowscarada.anims.Swing and Cs.pmd.meowscarada_f and H.en["host.name.meowscarada"],
+      "Meowscarada's sprite, its spin, its faces and its name")
+    local okSeat = true
+    for i = 2, 4 do
+      local p = S.seats[i]
+      local row = Hd.PEOPLE[p.person]
+      if not (row and p.dex == row[3] and p.name == row[1] and p.kind == row[2]) then okSeat = false end
+    end
+    T.check(okSeat and S.seats[1].person == 0 and S.seats[1].dex == 0, "a seat tells its guest (person, dex); the player's none")
+    -- the words: every style's thirteen situations, three variants at least, short, nothing about a card
+    local lines, few, long, cards, percent = 0, {}, {}, {}, {}
+    local CARD = { "ace", "aces", "king", "kings", "queen", "queens", "jack", "jacks", "pair", "pairs", "flush", "straight",
+                   "spade", "spades", "heart", "hearts", "diamond", "diamonds", "club", "clubs", "suited", "trips", "kicker" }
+    local function scan(prefix, most)
+      local n = variants(prefix)
+      for k = 1, n do
+        local line = H.en[prefix .. k]
+        lines = lines + 1
+        if #line > most then long[#long + 1] = prefix .. k end
+        local low = " " .. line:lower():gsub("[^%a]", " ") .. " "
+        for _, w in ipairs(CARD) do
+          if low:find(" " .. w .. " ", 1, true) then cards[#cards + 1] = prefix .. k end
+        end
+      end
+      return n
+    end
+    for style in pairs(Hd.STYLES) do
+      for _, ev in ipairs(EVENTS) do
+        local prefix = "holdem.say." .. style .. "." .. ev .. "."
+        if scan(prefix, 44) < 3 then few[#few + 1] = prefix end
+        for k = 1, variants(prefix) do
+          if H.en[prefix .. k]:find("%", 1, true) then percent[#percent + 1] = prefix .. k end
+        end
+      end
+    end
+    local guestLines = lines
+    T.check(#few == 0, "every style has three lines at least for each of its thirteen situations (short of them: " .. table.concat(few, ", ") .. ")")
+    T.check(guestLines >= 150, "the guests' sayings: " .. guestLines .. " lines (150 at least)")
+    local NAMED = { allin = true, take = true, new = true }
+    for _, ev in ipairs(DEALER) do
+      local prefix = "host.holdem." .. ev .. "."
+      if scan(prefix, 58) < 3 then few[#few + 1] = prefix end
+      for k = 1, variants(prefix) do
+        local _, marks = H.en[prefix .. k]:gsub("%%s", "")
+        if marks ~= (NAMED[ev] and 1 or 0) or H.en[prefix .. k]:gsub("%%s", ""):find("%", 1, true) then percent[#percent + 1] = prefix .. k end
+      end
+    end
+    T.check(#few == 0, "Meowscarada has three lines at least for everything it calls (short of them: " .. table.concat(few, ", ") .. ")")
+    T.check(#long == 0, "every line short enough for its bubble (too long: " .. table.concat(long, ", ") .. ")")
+    T.check(#cards == 0, "no line names a card or a hand (" .. table.concat(cards, ", ") .. ")")
+    T.check(#percent == 0, "a guest's name only where the dealer says one: an all-in, the pot taken, a newcomer (" .. table.concat(percent, ", ") .. ")")
+    tell(guestLines .. " guest lines, " .. (lines - guestLines) .. " of the dealer's")
+  end
+
   -- ------- a hand's rules, the cards named and the opponents scripted
   local function script(list)
     local at = {}
@@ -343,7 +469,9 @@ return function(H)
   T.check(S.nPots == 1 and S.pots[1] == 40 and S.pot == 40, "the pot swept in: 40")
   ok, why = Hd.act("raise", 5)
   T.check(not ok and why == "amount", "a bet under the big blind is refused")
+  T.check(not S.seats[1].aggr and not S.seats[2].aggr, "(nobody has bet since the flop)")
   T.check(Hd.act("bet", 10) and S.seats[1].last == "bet", "the least bet: the big blind")
+  T.check(S.seats[1].aggr == true and not S.seats[3].aggr, "a bet after the flop is kept for the hand (the window's talk: a bluff shown)")
   log = {}
   run(log)
   T.check(log[1] == "2:call" and S.phase == "turn" and S.nBoard == 4, "the turn")
@@ -374,9 +502,11 @@ return function(H)
   script({ [2] = { { "call" }, { "raise", 300 } }, [3] = { { "allin" } }, [4] = { { "fold" } } })
   deal(2)
   T.check(S.turn == 1 and S.sbSeat == 3 and S.bbSeat == 4, "(the player first to act)")
+  T.check(not S.seats[1].aggr and not S.seats[2].aggr and not S.seats[3].aggr and not S.seats[4].aggr, "a new hand: nobody has bet yet")
   ok, why = Hd.act("raise", 15)
   T.check(not ok and why == "amount", "a raise must be at least the last bet or raise (to 20)")
   T.check(Hd.act("raise", 30) and S.seats[1].last == "raise" and S.seats[1].lastAmt == 30, "a raise to 30")
+  T.check(not S.seats[1].aggr, "(a raise before the flop isn't a bet after it)")
   log = {}
   T.eq(run(log), "turn", "back to the player")
   T.check(log[1] == "2:call" and log[2] == "3:allin" and log[3] == "4:fold" and S.bet == 45 and S.seats[3].stack == 0
@@ -1083,6 +1213,469 @@ return function(H)
   Hd._test.brain = nil
   Hd.leave(s)
 
+  -- ------- the Masquerade in the window: the guests' faces and words, Meowscarada's commentary
+  -- (its words must be the mod's English for it: merged, or read from CASINO_WORDS above)
+  local wordsThere = H.env.T.has ~= nil and H.env.T.has("holdem.say.wild.raise.1") and H.env.T.has("host.holdem.hello.1")
+    and H.env.T.has("holdem.guest.14")
+  T.check(wordsThere, "the Masquerade's words are in the mod's English (until they're merged: CASINO_WORDS=<their folder>)")
+  if wordsThere then
+  do
+    local Hs = H.env.casinoHs
+    T.check(type(Hs) == "table", "the hosts' kit is there (env.casinoHs)")
+    H.chips(20000)
+    W, sub = H.open("holdem")
+    st = sub.state
+    local X = sub._test
+    T.check(type(X) == "table" and X.host and X.host.key == "meowscarada" and X.host.name ~= nil, "Meowscarada is the dealer, its name on its panel")
+    local okHosts = true
+    for k, row in ipairs(Hd.PEOPLE) do
+      local g = X.guests[k]
+      if not (g and g.key == "g" .. tostring(row[3]) and g.faces == g.key .. "_f" and g.words == "holdem.say." .. row[2]) then okHosts = false end
+    end
+    T.check(okHosts, "a host for each guest: its sprite, its portraits, its style's words")
+    local function guestOf(i) return X.guests[S.seats[i].person] end
+    local function faceOf(i, m) return X.faces[S.seats[i].kind][m] end
+    -- (the talk's dice: `never` nobody says a word in passing and the dealer keeps quiet where it may; `always`
+    -- everybody does)
+    local function never(n) return n end
+    local function always() return 1 end
+    -- frames until the hand is the player's or over
+    local function toMine(limit)
+      for _ = 1, limit or 900 do
+        if st.mine or not S.on then return end
+        H.draw(W, false, 1)
+      end
+    end
+    local function toEnd(limit)
+      for _ = 1, limit or 1500 do
+        if not S.on then return end
+        H.draw(W, false, 1)
+      end
+    end
+    H.draw(W, false, 10)
+    -- sitting down: the dealer's welcome, then a guest's
+    X.dice(never)
+    W.tap(ARG.TABLE + 2)
+    S = Hd.state()
+    T.check(st.screen == "table" and st.dEvent == "hello" and st.dSaid == 1 and Hs.talking(X.host)
+      and isLine("host.holdem.hello.", X.host.text), "sitting down: Meowscarada's welcome (" .. tostring(X.host.text) .. ")")
+    T.eq(st.said, 0, "(the guests wait their turn)")
+    H.pass(2.6, W)
+    local greeter = guestOf(st.talkSeat)
+    T.check(st.said == 1 and st.talkEvent == "sit" and st.talkSeat >= 2 and greeter and Hs.talking(greeter)
+      and isLine("holdem.say." .. S.seats[st.talkSeat].kind .. ".sit.", greeter.text),
+      "then one of the guests says hello in its own voice (" .. tostring(greeter and greeter.text) .. ")")
+    T.eq(greeter.rest, faceOf(st.talkSeat, "sit"), "its face with it")
+    H.pass(4, W)
+
+    -- a hand: the faces follow what each does, nothing said in passing while the dice say no
+    stacks(500, 500, 500, 500)
+    S.button = 4
+    Hd._test.rig({ [1] = { c(A, HE), c(A, DI) }, [2] = { c(7, CL), c(2, SP) }, [3] = { c(9, SP), c(8, DI) }, [4] = { c(KING, SP), c(KING, CL) },
+                   board = { c(QUEEN, HE), c(4, DI), c(3, SP), c(10, CL), c(6, HE) } })
+    script({ [4] = { { "raise", 20 }, { "raise", 10 }, { "check" }, { "check" } }, [2] = { { "fold" } }, [3] = { { "fold" } } })
+    local said0, dSaid0 = st.said, st.dSaid
+    W.tap(ARG.DEAL)
+    T.check(S.on and X.host.anim == "Swing" and X.host.once, "the deal: Meowscarada's spin")
+    T.check(guestOf(2).rest == "Normal" and guestOf(3).rest == "Normal" and guestOf(4).rest == "Normal", "a new hand: every face at rest")
+    toMine()
+    T.check(st.mine and S.seats[4].last == "raise" and guestOf(4).rest == faceOf(4, "raise")
+      and (guestOf(4).rest == "Determined" or guestOf(4).rest == "Happy"), "a raise: Determined or Happy (" .. tostring(guestOf(4).rest) .. ")")
+    T.eq(st.acts, 1, "(one action of the guests' seen)")
+    W.tap(ARG.CALL)
+    toMine()
+    T.check(S.phase == "flop" and S.seats[2].last == "fold" and S.seats[3].last == "fold" and guestOf(3).rest == "Sigh" and guestOf(2).rest == "Sigh",
+      "a fold: Sigh")
+    T.check(S.seats[4].last == "bet" and S.seats[4].aggr, "(the flop: a bet to the player)")
+    T.check(st.said == said0 and st.dSaid == dSaid0, "the dice said no: no word in passing, none for the deal or the flop")
+    -- (the dice say yes: the next thing a guest does, it says so, in its style's words for that)
+    X.dice(always)
+    W.tap(ARG.CALL)
+    toMine()
+    local g4 = guestOf(4)
+    T.check(S.phase == "turn" and S.seats[4].last == "check" and st.said == said0 + 1 and st.talkSeat == 4 and st.talkEvent == "check"
+      and Hs.talking(g4) and isLine("holdem.say." .. S.seats[4].kind .. ".check.", g4.text),
+      "a word in passing: seat 4 checks and says so (" .. tostring(g4.text) .. ")")
+    T.check(st.dEvent == "turn" and isLine("host.holdem.turn.", X.host.text), "and Meowscarada calls the turn (" .. tostring(X.host.text) .. ")")
+    X.dice(never)
+    W.tap(ARG.CALL)
+    toMine()
+    W.tap(ARG.CALL)
+    toEnd()
+    -- the showdown: the dealer calls it; the cards turn, then the faces; who lost a good hand says so
+    T.check(S.showdown and S.winner == 1 and st.dEvent == "show" and isLine("host.holdem.show.", X.host.text), "the showdown: Meowscarada calls it")
+    T.check(g4.rest ~= faceOf(4, "beat") and g4.rest ~= faceOf(4, "out"), "(the faces wait for the cards to turn)")
+    H.pass(1.1, W)
+    T.check(S.seats[4].cat == 2 and g4.rest == faceOf(4, "out"), "a small pot lost: Sigh")
+    H.pass(1.2, W)
+    T.check(st.dEvent == "win" and isLine("host.holdem.win.", X.host.text), "then the pot is the player's, and it says so (" .. tostring(X.host.text) .. ")")
+    H.pass(3, W)
+
+    -- a guest's all-in: always said, Shouting, the dealer after it with its name; the player's call
+    stacks(500, 500, 500, 500)
+    S.button = 4
+    Hd._test.rig({ [1] = { c(A, HE), c(A, DI) }, [4] = { c(KING, SP), c(KING, CL) }, board = { c(QUEEN, HE), c(4, DI), c(3, SP), c(10, CL), c(6, HE) } })
+    script({ [4] = { { "allin" } }, [2] = { { "fold" } }, [3] = { { "fold" } } })
+    said0, dSaid0 = st.said, st.dSaid
+    W.tap(ARG.DEAL)
+    toMine()
+    g4 = guestOf(4)
+    local name4 = H.en[S.seats[4].name]
+    T.check(S.seats[4].allin and g4.rest == "Shouting" and st.said == said0 + 1 and st.talkSeat == 4 and st.talkEvent == "allin"
+      and isLine("holdem.say." .. S.seats[4].kind .. ".allin.", g4.text), "an all-in: Shouting, and always said (" .. tostring(g4.text) .. ")")
+    H.pass(1.2, W)
+    T.check(st.dEvent == "allin" and isLine("host.holdem.allin.", X.host.text, name4), "Meowscarada calls it by name (" .. tostring(X.host.text) .. ")")
+    H.pass(1.2, W)
+    -- (the player's own all-in: the dealer's line for it, one of those still in has a word)
+    said0 = st.said
+    W.tap(ARG.CALL)
+    T.check(S.seats[1].allin and st.dEvent == "mine" and isLine("host.holdem.mine.", X.host.text), "the player's all-in: Meowscarada's line for it")
+    H.pass(0.5, W)
+    T.eq(st.said, said0, "(a moment first)")
+    for _ = 1, 30 do
+      if st.said > said0 then break end
+      H.draw(W, false, 1)
+    end
+    local hero = st.talkSeat
+    T.check(st.said == said0 + 1 and hero >= 2 and st.talkEvent == "hero" and guestOf(hero).rest == faceOf(hero, "hero")
+      and isLine("holdem.say." .. S.seats[hero].kind .. ".hero.", guestOf(hero).text),
+      "and one of the guests has a word about it (" .. tostring(guestOf(hero).text) .. ")")
+    toEnd()
+    local petals0 = st.petals
+    T.check(S.showdown and S.winner == 1 and S.net >= 450, "(the Aces hold: a big pot)")
+    H.pass(1.15, W)
+    T.check(g4.rest == faceOf(4, "lose") and (g4.rest == "Angry" or g4.rest == "Crying"), "a big pot lost: Angry or Crying (" .. tostring(g4.rest) .. ")")
+    H.pass(0.9, W)
+    T.check(st.dEvent == "big" and isLine("host.holdem.big.", X.host.text) and st.petals == petals0 + 1,
+      "the player's big win: Meowscarada's bravo and its petals (" .. tostring(X.host.text) .. ")")
+    said0 = st.said
+    H.pass(3.2, W)
+    T.check(st.said == said0 + 1 and st.talkSeat == 4 and st.talkEvent == "lose" and isLine("holdem.say." .. S.seats[4].kind .. ".lose.", g4.text),
+      "once the banner has gone the one who lost it says so (" .. tostring(g4.text) .. ")")
+    H.pass(3, W)
+
+    -- a newcomer: the dealer makes it known, it says hello; then a guest takes a pot, joyous
+    local broke = S.seats[4].name
+    T.check(S.seats[4].stack == 0, "(seat 4 is broke)")
+    S.button = 4
+    Hd._test.rig({ [1] = { c(7, CL), c(2, SP) }, [2] = { c(A, HE), c(A, DI) }, [3] = { c(KING, SP), c(KING, CL) },
+                   board = { c(QUEEN, HE), c(4, DI), c(3, SP), c(10, CL), c(6, HE) } })
+    script({ [4] = { { "fold" } }, [2] = { { "raise", 30 }, { "raise", 100 }, { "allin" } }, [3] = { { "call" }, { "call" }, { "call" } } })
+    said0 = st.said
+    W.tap(ARG.DEAL)
+    local newName = H.en[S.seats[4].name]
+    T.check(S.seats[4].fresh == S.hand and S.seats[4].name ~= broke and st.dEvent == "new" and isLine("host.holdem.new.", X.host.text, newName),
+      "a newcomer: Meowscarada makes it known (" .. tostring(X.host.text) .. ")")
+    T.eq(guestOf(4).rest, faceOf(4, "sit"), "the newcomer's face")
+    -- (it says hello before its first turn comes: the hand waits for the player below, the frames don't)
+    H.pass(0.9, W)
+    T.check(st.said == said0, "(not yet)")
+    for _ = 1, 40 do
+      if st.said > said0 then break end
+      H.draw(W, false, 1)
+    end
+    T.check(st.said == said0 + 1 and st.talkSeat == 4 and st.talkEvent == "sit", "and it says hello as it sits down")
+    toMine()
+    W.tap(ARG.FOLD)
+    X.dice(never)
+    toEnd()
+    local winner = S.winner
+    T.check(S.showdown and winner == 2 and S.seats[3].stack == 0, "(seat 2's Aces take seat 3's stack)")
+    H.pass(1.1, W)
+    local g2, g3 = guestOf(2), guestOf(3)
+    T.check(g2.rest == "Joyous" and st.talkSeat == 2 and st.talkEvent == "win" and isLine("holdem.say." .. S.seats[2].kind .. ".win.", g2.text),
+      "a guest's win: Joyous, and it says so (" .. tostring(g2.text) .. ")")
+    T.check(g3.rest == faceOf(3, "lose"), "the one it beat: its face for a big pot lost (" .. tostring(g3.rest) .. ")")
+    H.pass(0.8, W)
+    T.check(st.dEvent == "take" and isLine("host.holdem.take.", X.host.text, H.en[S.seats[2].name]), "Meowscarada: who took it (" .. tostring(X.host.text) .. ")")
+    H.pass(1.6, W)
+    T.check(st.talkSeat == 3 and st.talkEvent == "lose" and not Hs.talking(g2), "then the loser's word, the winner's put away (one guest at a time)")
+    H.pass(3, W)
+
+    -- a bluff shown: a bet after the flop with nothing, called down
+    stacks(500, 500, 500, 500)
+    S.button = 4
+    Hd._test.rig({ [1] = { c(A, HE), c(QUEEN, DI) }, [4] = { c(7, CL), c(2, SP) }, board = { c(QUEEN, HE), c(4, DI), c(3, SP), c(10, CL), c(6, HE) } })
+    script({ [4] = { { "raise", 20 }, { "raise", 20 }, { "check" }, { "check" } }, [2] = { { "fold" } }, [3] = { { "fold" } } })
+    W.tap(ARG.DEAL)
+    toMine()
+    W.tap(ARG.CALL)
+    toMine()
+    T.check(S.phase == "flop" and S.seats[4].last == "bet" and S.seats[4].aggr, "(a bet on the flop, with nothing)")
+    W.tap(ARG.CALL)
+    toMine() W.tap(ARG.CALL) toMine() W.tap(ARG.CALL)
+    toEnd()
+    g4 = guestOf(4)
+    T.check(S.showdown and S.winner == 1 and S.seats[4].cat == 1, "(called down: seven high)")
+    H.pass(1.2, W)
+    T.eq(g4.rest, "Surprised", "a bluff shown: Surprised")
+    H.pass(2.4, W)
+    T.check(st.talkSeat == 4 and st.talkEvent == "bluff" and isLine("holdem.say." .. S.seats[4].kind .. ".bluff.", g4.text),
+      "and it owns up, once the player's banner has gone (" .. tostring(g4.text) .. ")")
+    H.pass(3, W)
+
+    -- a careful one's call: Worried; a caller's: its own
+    for _ = 1, 30 do
+      local tight
+      for i = 2, 4 do if S.seats[i].kind == "tight" then tight = i end end
+      if tight then break end
+      S.seats[2].stack = 0
+      kept().stack = S.seats[1].stack
+      Hd._test.brain = function() return "fold" end
+      W.tap(ARG.DEAL)
+      toMine() W.tap(ARG.FOLD) toEnd()
+      H.pass(1.2, W)
+    end
+    local tight
+    for i = 2, 4 do if S.seats[i].kind == "tight" then tight = i end end
+    T.check(tight ~= nil, "(a careful guest at the table)")
+    if tight then
+      Hd._test.brain = function(seat) return "call" end
+      W.tap(ARG.DEAL)
+      toMine()
+      for _ = 1, 8 do
+        if S.seats[tight].last == "call" or not S.on then break end
+        W.tap(ARG.CALL)
+        toMine()
+      end
+      T.check(S.seats[tight].last == "call" and guestOf(tight).rest == "Worried", "a careful one's call: Worried")
+      for i = 2, 4 do
+        if i ~= tight and S.seats[i].last == "call" then
+          T.check(guestOf(i).rest == faceOf(i, "call") and guestOf(i).rest ~= "Worried", "another's call: " .. tostring(guestOf(i).rest))
+        end
+      end
+      Hd._test.brain = function() return "fold" end
+      if st.mine then W.tap(ARG.FOLD) end
+      toEnd()
+      H.pass(1.5, W)
+    end
+
+    -- one guest at a time; a big moment cuts in, a word in passing doesn't; nothing from the table's dice
+    X.dice(nil)
+    H.pass(8, W)
+    local calls = 0
+    H.rng(function(n)
+      calls = calls + 1
+      if n then return 1 end
+      return 0.5
+    end)
+    T.check(X.guest(2, "raise", 1) and Hs.talking(guestOf(2)), "a guest's word")
+    T.check(not X.guest(3, "call", 1) and not Hs.talking(guestOf(3)) and Hs.talking(guestOf(2)), "another's word in passing doesn't cut in on a line just begun")
+    H.pass(1.4, W)
+    T.check(X.guest(3, "call", 1) and Hs.talking(guestOf(3)) and not Hs.talking(guestOf(2)), "a moment later it may: the first is put away")
+    T.check(X.guest(4, "allin", 2) and Hs.talking(guestOf(4)) and not Hs.talking(guestOf(3)), "a big moment cuts in at once")
+    T.check(not X.guest(2, "call", 1), "(and isn't cut short by a word in passing)")
+    T.check(X.dealer("deal", 1) and not X.dealer("flop", 1), "the dealer: a line in passing isn't cut short by the next")
+    T.check(X.dealer("show", 2) and st.dEvent == "show", "(a call of its own is)")
+    T.eq(calls, 0, "the talk draws nothing from the table's dice")
+    H.rng(nil)
+    -- (three in a row are three different lines)
+    H.pass(6, W)
+    local seen, repeats = {}, 0
+    for _ = 1, 12 do
+      X.guest(2, "raise", 3)
+      local text = guestOf(2).text
+      if seen[1] == text or seen[2] == text then repeats = repeats + 1 end
+      seen[2], seen[1] = seen[1], text
+    end
+    T.eq(repeats, 0, "a guest never says the line it just said, nor the one before")
+
+    -- idle: between hands, with nothing happening, someone has a word now and then
+    H.pass(8, W)
+    said0, dSaid0 = st.said, st.dSaid
+    local idleOnly = true
+    for _ = 1, 60 * 60 do
+      W.input(H.input(), H.NONE)
+      H.draw(W, false, 1)
+      if st.said > said0 and st.talkEvent ~= "idle" then idleOnly = false end
+      if st.dSaid > dSaid0 and st.dEvent ~= "idle" then idleOnly = false end
+    end
+    T.check(st.said + st.dSaid - said0 - dSaid0 >= 2 and st.said + st.dSaid - said0 - dSaid0 <= 8 and idleOnly,
+      "a minute of nothing: a few idle words (" .. (st.said - said0) .. " the guests', " .. (st.dSaid - dSaid0) .. " the dealer's)")
+
+    -- folded and skipped to the end: the faces change, nobody talks over it
+    X.dice(always)
+    H.pass(6, W)
+    stacks(500, 500, 500, 500)
+    S.button = 4
+    script({ [4] = { { "raise", 30 } }, [2] = { { "call" } }, [3] = { { "call" } } })
+    W.tap(ARG.DEAL)
+    toMine()
+    W.tap(ARG.FOLD)
+    said0, dSaid0 = st.said, st.dSaid
+    H.draw(W, false, 2)
+    W.tap(ARG.SKIP)
+    T.check(not S.on and st.said == said0 and st.dSaid == dSaid0, "Skip: the hand's end at once, nothing said over it")
+    T.check(S.winner > 1 and guestOf(S.winner).rest == "Joyous", "(the winner's face all the same)")
+    H.pass(1.5, W)
+    X.dice(nil)
+
+    -- about one action in three, at the table's own pace (a hundred seconds of it, the computer in the player's seat)
+    Hd._test.brain = nil
+    Hd._test.auto = "steady"
+    H.pass(4, W)
+    local acts0
+    said0, acts0 = st.said, st.acts
+    for _ = 1, 60 * 150 do
+      if not S.on then
+        st.overT = nil
+        if S.busted then W.tap(ARG.REBUY) else W.tap(ARG.DEAL) end
+      elseif st.mine then
+        st.nextAt = H.now()
+      end
+      H.draw(W, false, 1)
+    end
+    Hd._test.auto = nil
+    local acts, said = st.acts - acts0, st.said - said0
+    tell(("%d lines over %d actions of the guests' (%.0f%%)"):format(said, acts, said / max(1, acts) * 100))
+    T.check(acts >= 60 and said / acts > 0.15 and said / acts < 0.62,
+      ("the guests have a word about one action in three, more with the big moments (%d lines, %d actions)"):format(said, acts))
+    if S.on then
+      st.mine = false
+      W.close()
+    end
+    Hd.leave(s)
+
+    -- nothing said by the cards: the same table, the same actions, the same dice -- other cards, the same words
+    local function transcript(rig)
+      H.chips(20000)
+      math.randomseed(4711)
+      H.rng(function(n)
+        if n then return math.random(n) end
+        return math.random()
+      end)
+      W, sub = H.open("holdem")
+      st = sub.state
+      local X2 = sub._test
+      local k = 0
+      X2.dice(function(n)
+        k = k + 1
+        return (k * 7 + 3) % n + 1
+      end)
+      H.draw(W, false, 5)
+      W.tap(ARG.TABLE + 2)
+      S = Hd.state()
+      H.rng(nil)
+      local out = {}
+      local lastSaid, lastD = st.said, st.dSaid
+      local function note()
+        if st.said ~= lastSaid then
+          lastSaid = st.said
+          out[#out + 1] = st.talkSeat .. ":" .. tostring(st.talkEvent) .. ":" .. tostring(X2.guests[S.seats[st.talkSeat].person].text)
+        end
+        if st.dSaid ~= lastD then
+          lastD = st.dSaid
+          out[#out + 1] = "d:" .. tostring(st.dEvent) .. ":" .. tostring(X2.host.text)
+        end
+      end
+      S.button = 4
+      Hd._test.rig(rig)
+      script({ [4] = { { "raise", 30 }, { "check" }, { "raise", 40 }, { "check" } }, [2] = { { "call" }, { "check" }, { "call" }, { "check" } },
+               [3] = { { "call" }, { "check" }, { "fold" } } })
+      W.tap(ARG.DEAL)
+      for _ = 1, 2400 do
+        if st.mine then W.tap(ARG.CALL) end
+        note()
+        if not S.on then break end
+        H.draw(W, false, 1)
+      end
+      note()
+      local names = S.seats[2].name .. S.seats[3].name .. S.seats[4].name
+      Hd._test.brain = nil
+      W.close()
+      Hd.leave(s)
+      return table.concat(out, " | "), names, #out
+    end
+    local t1, n1, lines1 = transcript({ [1] = { c(5, HE), c(5, DI) }, [2] = { c(A, HE), c(A, DI) }, [3] = { c(KING, SP), c(KING, CL) }, [4] = { c(QUEEN, SP), c(QUEEN, CL) },
+                                        board = { c(2, CL), c(7, SP), c(9, HE), c(JACK, DI), c(3, CL) } })
+    local t2, n2 = transcript({ [1] = { c(5, HE), c(5, DI) }, [2] = { c(8, CL), c(4, SP) }, [3] = { c(10, SP), c(6, CL) }, [4] = { c(JACK, SP), c(2, HE) },
+                                board = { c(2, CL), c(7, SP), c(9, HE), c(JACK, DI), c(3, CL) } })
+    T.check(n1 == n2 and lines1 >= 4, "(the same guests, a hand's worth of talk: " .. lines1 .. " lines)")
+    T.check(t1 == t2, "up to the showdown nothing said depends on a card nobody can see: other cards, the same words")
+    Hd._test.brain = nil
+    H.rng(nil)
+  end
+
+  -- every window shape: the seats, the board, the player's cards and the bubbles' places inside the table, nothing
+  -- over anything else
+  do
+    H.chips(20000)
+    W, sub = H.open("holdem")
+    st = sub.state
+    local X = sub._test
+    local Lw = X.layout
+    H.draw(W, false, 5)
+    W.tap(ARG.TABLE + 1)
+    S = Hd.state()
+    local function over(ax, ay, aw, ah, bx, by, bw, bh)
+      return ax < bx + bw - 0.01 and bx < ax + aw - 0.01 and ay < by + bh - 0.01 and by < ay + ah - 0.01
+    end
+    local SHAPES = { { 264, 108, "16:9" }, { 204, 108, "4:3" }, { 164, 210, "tall" }, { 120, 140, "the pad" }, { 152, 120, "the Kanto Gear's" },
+                     { 300, 150, "a big window" }, { 186, 100, "narrow 4:3" }, { 254, 116, "the tests' wide" }, { 158, 196, "the tests' tall" } }
+    for _, shape in ipairs(SHAPES) do
+      H.drawIn(W, shape[1], shape[2], 3)
+      local L = Lw
+      local x0, x1, y0, y1 = L.x, L.x + L.w, L.y, L.y + L.th
+      local bad = {}
+      local boardW = L.bcw * 5 + 6
+      for i = 2, 4 do
+        if L.mx[i] < x0 - 0.01 or L.mx[i] + L.mw > x1 + 0.01 or L.my[i] < L.fy or L.my[i] + L.mh > y1 then bad[#bad + 1] = "seat " .. i .. " off the table" end
+        if i < 4 and L.mx[i] + L.mw > L.mx[i + 1] + 0.01 then bad[#bad + 1] = "seats " .. i .. " and " .. (i + 1) .. " meet" end
+        if over(L.mx[i], L.my[i], L.mw, L.mh + 6.5, L.boardX, L.boardY, boardW, L.bch) then bad[#bad + 1] = "seat " .. i .. " over the board" end
+        if over(L.mx[i], L.my[i], L.mw, L.mh + 6.5, L.myX, L.myY, L.mcw * 2 + 1.5, L.mch) then bad[#bad + 1] = "seat " .. i .. " over the player's cards" end
+        if L.och > L.cs + 0.01 or L.ocw * 2 + 0.8 > L.mw - L.cs - 1.4 then bad[#bad + 1] = "seat " .. i .. "'s cards don't fit beside its face" end
+        if not L.one then
+          -- (a bubble's place: under its seat, room for two lines, clear of the board and the player's cards)
+          local bw = L.sbw[i]
+          local bx = L.sal[i] < 0 and L.sbx[i] or (L.sal[i] > 0 and L.sbx[i] - bw or L.sbx[i] - bw / 2)
+          if bw < 40 or L.sbh[i] < 12 then bad[#bad + 1] = "seat " .. i .. "'s bubble has no room (" .. ("%.1f x %.1f"):format(bw, L.sbh[i]) .. ")" end
+          if bx < x0 - 0.01 or bx + bw > x1 + 0.01 then bad[#bad + 1] = "seat " .. i .. "'s bubble off the table" end
+          if L.sby[i] < L.my[i] + L.mh then bad[#bad + 1] = "seat " .. i .. "'s bubble over its seat" end
+          if over(bx, L.sby[i], bw, 12, L.boardX, L.boardY, boardW, L.bch) then bad[#bad + 1] = "seat " .. i .. "'s bubble over the board" end
+          if over(bx, L.sby[i], bw, 12, L.myX, L.myY, L.mcw * 2 + 1.5, L.mch) then bad[#bad + 1] = "seat " .. i .. "'s bubble over the player's cards" end
+          if over(bx, L.sby[i], bw, 12, L.myX + L.mcw * 2 + 4, L.plateY, L.plateW, 12.5) then bad[#bad + 1] = "seat " .. i .. "'s bubble over the player's plate" end
+        end
+        if L.spr and (L.gx[i] < x0 + 4 or L.gx[i] > x1 - 4 or L.gfoot[i] - 30 * L.px < y0 - 0.5) then bad[#bad + 1] = "guest " .. i .. " out of the room" end
+      end
+      if L.boardX < x0 or L.boardX + boardW > x1 or L.boardY < L.fy or L.boardY + L.bch > L.myY + 0.01 then bad[#bad + 1] = "the board" end
+      if L.myY + L.mch > y1 + 0.01 or L.myX < x0 then bad[#bad + 1] = "the player's cards" end
+      if over(L.cx - 16, L.potY, 32, 6.4, L.boardX, L.boardY, boardW, L.bch) or over(L.cx - 16, L.potY, 32, 6.4, L.myX, L.myY, L.mcw * 2 + 1.5, L.mch) then
+        bad[#bad + 1] = "the pot over the cards"
+      end
+      -- the dealer in the room, whole; its panel in the room with space for its name's tab and two lines
+      if L.dealFoot - 29 * L.px < y0 - 0.01 or L.dealFoot > L.fy + 1.5 or L.px <= 0 then bad[#bad + 1] = "the dealer out of the room" end
+      if L.cmW < 44 or L.cmH < 11 or L.cmX < x0 or L.cmX + L.cmW > x1 + 0.01 or L.cmY < y0 then bad[#bad + 1] = ("the dealer's panel (%.1f x %.1f)"):format(L.cmW, L.cmH) end
+      if L.spr and L.cols and L.dealFoot > L.gfoot[2] - 20 * L.px then bad[#bad + 1] = "the dealer's gallery not over the guests" end
+      T.check(#bad == 0, ("%s (%d x %d): %s; everything in its place (%s)"):format(shape[3], shape[1], shape[2],
+        L.cols and (L.spr and "seats in columns under the guests' chairs" or "seats in columns, one panel") or "the room along the top",
+        table.concat(bad, ", ")))
+    end
+    -- (where everybody's words are in the dealer's one panel, a guest's name is on its tab; at its seat, no tab)
+    H.drawIn(W, 120, 140, 2)
+    T.check(Lw.one and not Lw.spr and X.guests[S.seats[2].person].name ~= nil and X.guests[S.seats[2].person].name == H.K.upper(H.en[S.seats[2].name]),
+      "a small window: no chairs, one panel for everybody, a guest's name on its tab")
+    X.show(2, "Check.", "Normal")
+    X.show(0, H.en["host.holdem.hello.1"], "Happy")
+    local kbOne = H.garbageOf(60, function() H.drawIn(W, 120, 140, 1) end)
+    H.drawIn(W, 264, 108, 2)
+    T.check(not Lw.one and Lw.spr and not Lw.cols and X.guests[S.seats[2].person].name == nil, "a wide one: the guests in their chairs, their words at their seats")
+    X.show(2, H.en["holdem.say.loose.beat.4"], "Crying")
+    X.show(0, H.en["host.holdem.hello.1"], "Happy")
+    H.drawIn(W, 264, 108, 30)
+    local kbWide = H.garbageOf(60, function() H.drawIn(W, 264, 108, 1) end)
+    H.drawIn(W, 164, 210, 2)
+    T.check(Lw.cols and Lw.spr and not Lw.one, "a tall one: the chairs under the dealer's gallery, the bubbles in a row under the seats")
+    X.show(3, H.en["holdem.say.loose.beat.4"], "Crying")
+    X.show(0, H.en["host.holdem.hello.1"], "Happy")
+    H.drawIn(W, 164, 210, 30)
+    local kbTall = H.garbageOf(60, function() H.drawIn(W, 164, 210, 1) end)
+    T.check(max(kbOne, kbWide, kbTall) < 0.3, ("a line showing at a seat and the dealer's: the draw's garbage %.2f (one panel), %.2f (wide), %.2f (tall) KB a frame")
+      :format(kbOne, kbWide, kbTall))
+    W.close()
+    Hd.leave(s)
+  end
+  end
+
   -- every size drawn through a hand played by itself; the garbage of each phase
   H.chips(20000)
   local function watch(w, h, label)
@@ -1189,4 +1782,5 @@ return function(H)
   T.eq(s.money, cash0, "the whole table played: the player's Pokédollars never touched")
   s.money = 50000
   H.chips(5000)
+  if unpatch then unpatch() end
 end

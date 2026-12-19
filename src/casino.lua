@@ -345,7 +345,7 @@ return function(engine, deps)
     return name or ("No. " .. tostring(dex))
   end
 
-  -- (Grinder Reels plays from the same R-Chips)
+  -- (Volt Switch Slots plays from the same R-Chips)
   if deps.slots then deps.slots.wallet = Cs end
 
   -- ------- the tables

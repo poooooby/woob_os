@@ -22,11 +22,13 @@
 -- cards, pairs, suited, connected) with their seat and the price; after it they deal the unseen cards out a
 -- few dozen times against random hands for whoever is still in (their equity) and weigh it against the pot's
 -- odds. Each has a style (STYLES) on top: how many hands, how often a bet, how often a bluff, how much a bet
--- is believed. A broke one makes way for a new one; so does one past five buy-ins.
+-- is believed. A broke one makes way for a new one; so does one past five buy-ins. They are the Midnight
+-- Masquerade's guests: fourteen Pokémon (PEOPLE: a name, a style, the species -- its sprite and portraits are the
+-- window's, src/pmd_data.lua "g<dex>"), each with the style that suits it.
 --
 --   Hd = holdem(Cs, deps)
 --   Hd.TABLES { { sb, bb, buy } x4 } in R-Chips (1 / 2 for 100, 5 / 10 for 500, 25 / 50 for 2,500, 100 / 200 for
---       10,000: ₽10 / ₽20 .. ₽1,000 / ₽2,000 at Cs.RATE) ; Hd.STYLES ; Hd.PEOPLE { { name key, style } ... }
+--       10,000: ₽10 / ₽20 .. ₽1,000 / ₽2,000 at Cs.RATE) ; Hd.STYLES ; Hd.PEOPLE { { name key, style, dex } ... }
 --   Hd.seated() -> { table, stack, bought } (the save's) | nil
 --   Hd.sit(s, i) -> true | false, "money" (not enough R-Chips) | "seated" | "table"   (the buy-in taken)
 --   Hd.rebuy(s) -> true | false, "money" | "stack" | "hand" | "seat"   (another buy-in, busted, between hands)
@@ -46,10 +48,12 @@
 --       toCall, canCheck, canRaise, minRaise, maxRaise (the player's, as "raise to"), busted, showdown (cards
 --       were shown), winner (a seat), net / won (the player's for the hand that ended), back / backSeat (an
 --       uncalled bet returned),
---       seats[i] = { name (a words key), style, stack, bet, total, folded, allin, c1, c2 (0 until they may be
+--       seats[i] = { name (a words key), style, kind (the style's id), person (its row in Hd.PEOPLE; 0 the
+--           player), dex (the guest's species), stack, bet, total, folded, allin, c1, c2 (0 until they may be
 --           seen: the player's own, the others' at a showdown), shown, last ("sb" "bb" "fold" "check" "call"
 --           "bet" "raise" "allin" | nil), lastAmt, won, cat (the hand's category at a showdown), best { 5 cards },
---           fresh (the hand number it sat down at) }
+--           fresh (the hand number it sat down at), aggr (it bet or raised after the flop this hand: with
+--           nothing but a high card at the showdown, a bluff shown -- for the window's talk, nothing else) }
 --   Hd.evaluate(cards, n) -> score, category   5 to 7 cards; a higher score is a better hand; 1 high card,
 --       2 pair, 3 two pair, 4 three of a kind, 5 straight, 6 flush, 7 full house, 8 four of a kind, 9 straight
 --       flush, 10 royal flush. No garbage.
@@ -101,12 +105,15 @@ local STYLES = {
   steady = { key = "holdem.style.steady", open = 6, raise = 8.5, call = 7.5, again = 12, shove = 12,
              value = 0.66, bets = 0.7, bluff = 0.1, respect = 0.11, margin = 1 },
 }
--- who may sit down: a name (a words key) and a style
+-- who may sit down, the Masquerade's guests: a name (a words key), a style and the species (wild Zoroark, Liepard,
+-- Krookodile, Sableye; tight Alakazam, Lucario, Empoleon; loose Spinda, Snorlax, Psyduck, Wobbuffet; steady
+-- Slowking, Kangaskhan, Absol). The rows' styles are where they always were: only the faces changed
 local PEOPLE = {
-  { "holdem.name.1", "wild" }, { "holdem.name.2", "tight" }, { "holdem.name.3", "tight" }, { "holdem.name.4", "wild" },
-  { "holdem.name.5", "loose" }, { "holdem.name.6", "loose" }, { "holdem.name.7", "steady" }, { "holdem.name.8", "wild" },
-  { "holdem.name.9", "steady" }, { "holdem.name.10", "loose" }, { "holdem.name.11", "tight" }, { "holdem.name.12", "wild" },
-  { "holdem.name.13", "loose" }, { "holdem.name.14", "steady" },
+  { "holdem.guest.1", "wild", 571 }, { "holdem.guest.2", "tight", 65 }, { "holdem.guest.3", "tight", 448 },
+  { "holdem.guest.4", "wild", 510 }, { "holdem.guest.5", "loose", 327 }, { "holdem.guest.6", "loose", 143 },
+  { "holdem.guest.7", "steady", 199 }, { "holdem.guest.8", "wild", 553 }, { "holdem.guest.9", "steady", 115 },
+  { "holdem.guest.10", "loose", 54 }, { "holdem.guest.11", "tight", 395 }, { "holdem.guest.12", "wild", 302 },
+  { "holdem.guest.13", "loose", 202 }, { "holdem.guest.14", "steady", 359 },
 }
 local STREET = { [0] = "preflop", [3] = "flop", [4] = "turn", [5] = "river" }
 -- Chen's count: a card's points by its rank, what the gap between two takes off (tables: a chain of and / or
@@ -258,7 +265,7 @@ return function(Cs, deps)
 
   local seats = {}
   for i = 1, SEATS do
-    seats[i] = { seat = i, name = nil, style = nil, kind = nil, person = 0, stack = 0, bet = 0, total = 0, start = 0,
+    seats[i] = { seat = i, name = nil, style = nil, kind = nil, person = 0, dex = 0, aggr = false, stack = 0, bet = 0, total = 0, start = 0,
                  folded = false, allin = false, inHand = false, acted = false, saw = 0, c1 = 0, c2 = 0, shown = false,
                  last = nil, lastAmt = 0, won = 0, cat = 0, score = 0, best = { 0, 0, 0, 0, 0 }, fresh = 0 }
   end
@@ -317,6 +324,7 @@ return function(Cs, deps)
     pick = pick or i
     local p = seats[i]
     p.person, p.name, p.kind, p.style = pick, PEOPLE[pick][1], PEOPLE[pick][2], STYLES[PEOPLE[pick][2]].key
+    p.dex, p.aggr = PEOPLE[pick][3], false
     p.stack, p.fresh = S.buy, S.hand + 1
     p.bet, p.total, p.folded, p.allin, p.inHand, p.last, p.won, p.cat, p.shown, p.c1, p.c2 = 0, 0, false, false, false, nil, 0, 0, false, 0, 0
     audit.brought = audit.brought + S.buy
@@ -328,7 +336,7 @@ return function(Cs, deps)
     for i = 1, SEATS do
       local p = seats[i]
       p.bet, p.total, p.folded, p.allin, p.inHand, p.last, p.won, p.cat, p.c1, p.c2 = 0, 0, false, false, false, nil, 0, 0, 0, 0
-      p.shown = false
+      p.shown, p.aggr = false, false
     end
   end
   -- a table set: the player's stack as kept, three opponents (a careful one, a caller, a wild one)
@@ -345,7 +353,7 @@ return function(Cs, deps)
     clearHand()
     audit.brought, audit.taken, audit.raked = d.stack, 0, 0
     local me = seats[1]
-    me.person, me.name, me.kind, me.style, me.stack, me.fresh = 0, "holdem.you", nil, nil, d.stack, 0
+    me.person, me.name, me.kind, me.style, me.stack, me.fresh, me.dex = 0, "holdem.you", nil, nil, d.stack, 0, 0
     for i = 2, SEATS do seats[i].person = 0 end
     local order = Cs.rng(3)
     newcomer(2 + order % 3, Cs.rng(2) == 1 and "tight" or "steady")
@@ -457,6 +465,7 @@ return function(Cs, deps)
       if by >= S.lastRaise then S.lastRaise = by end
       S.bet, S.raises = to, S.raises + 1
       p.last, p.lastAmt = p.allin and "allin" or (opening and "bet" or "raise"), to
+      if S.nBoard >= 3 then p.aggr = true end
     end
     p.acted, p.saw = true, S.bet
     if i == 1 then keepStack() end
@@ -675,6 +684,7 @@ return function(Cs, deps)
       local p = seats[i]
       p.bet, p.total, p.folded, p.allin, p.inHand, p.acted, p.saw = 0, 0, false, false, true, false, 0
       p.last, p.lastAmt, p.won, p.cat, p.score, p.shown, p.c1, p.c2, p.start = nil, 0, 0, 0, 0, false, 0, 0, p.stack
+      p.aggr = false
     end
     S.nBoard, S.pot, S.nPots, S.rake, S.sawFlop, S.showdown, S.winner = 0, 0, 0, 0, false, false, 0
     S.net, S.won, S.back, S.backSeat, S.busted = 0, 0, 0, 0, false

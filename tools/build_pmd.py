@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""The Casino's fighters and racers, cut from PMD SpriteCollab (https://github.com/PMDCollab/SpriteCollab,
+"""The Casino's Pokémon -- the fighters, the racers, the tables' hosts, Midnight Masquerade's guests, the Cage's
+cashier -- cut from PMD SpriteCollab (https://github.com/PMDCollab/SpriteCollab,
 CC BY-NC 4.0; the Mystery Dungeon games' own sprites there are Chunsoft's).
 
     python tools/build_pmd.py [path to a SpriteCollab checkout]     (default: ../SpriteCollab)
 
-For every Pokémon in ROSTER it takes one row of a few animations (facing right; the window flips it for the
-other side), trims each row to what's drawn, stacks them into assets/pmd/<id>.png and writes
+For every Pokémon in FIGHTERS / RACERS / HOSTS / GUESTS it takes one row of a few animations (facing right,
+the window flips it for the other side; a host or guest faces the player where it stands), trims each row to what's drawn, stacks them into assets/pmd/<id>.png and writes
 src/pmd_data.lua (each animation's place, frame size, how long each frame shows in 1/60 s, where the frame's
-middle is, the Attack's hit frame; where the ground is under it) and docs/sprite-credits.md (who drew each).
+middle is, the Attack's hit frame; where the ground is under it), the faces (portraits) of STAFF and FACED, and
+docs/sprite-credits.md (who drew each).
 Nothing else of the checkout is read or shipped."""
 import json
 import os
@@ -35,6 +37,33 @@ RACE_ANIMS = ["Idle", "Walk", "Hop"]
 STAFF = [("53p", "0053")]
 FACES = ["Normal", "Happy", "Joyous", "Surprised", "Worried", "Sigh", "Angry", "Inspired"]
 RIGHT = 2  # the sheets' rows: down, down-right, right, up-right, up, up-left, left, down-left
+DOWN = 0
+# the tables' hosts: key, path, its animations (name, the row: facing the player or to the right), what it is.
+# Rotom's forms are its subfolders 0001..0005 (Heat, Wash, Frost, Fan, Mow).
+HOSTS = [
+    ("marowak", "0105", [("Idle", DOWN), ("Swing", DOWN), ("Hop", DOWN), ("Attack", DOWN)], "Bone Club's host"),
+    ("meowscarada", "0908", [("Idle", DOWN), ("Swing", DOWN), ("Hop", DOWN)], "Midnight Masquerade's dealer"),
+    ("hitmontop", "0237", [("Idle", DOWN), ("Twirl", DOWN), ("Hop", DOWN)], "Rapid Spin's host"),
+    ("passimian", "0766", [("Idle", DOWN), ("Hop", DOWN), ("Swing", DOWN)], "Flame Body Derby's announcer"),
+    ("cinderace", "0815", [("Idle", DOWN), ("Hop", DOWN), ("Kick", DOWN)], "Flame Body Derby's announcer"),
+    ("honchkrow", "0430", [("Idle", DOWN), ("Nod", DOWN), ("Pose", DOWN)], "Murder's Count's dealer"),
+    ("murkrow", "0198", [("Idle", DOWN), ("Sit", DOWN), ("FlapAround", RIGHT), ("Float", RIGHT)], "Murder's Count's spotters"),
+    ("rotom", "0479", [("Idle", DOWN), ("Walk", RIGHT), ("Attack", RIGHT), ("Charge", DOWN), ("Emit", DOWN), ("Hop", DOWN)],
+     "Volt Switch Slots' host"),
+    ("rotom_heat", "0479/0001", [("Idle", DOWN), ("Walk", RIGHT), ("Attack", RIGHT), ("Charge", DOWN)], "Volt Switch Slots"),
+    ("rotom_wash", "0479/0002", [("Idle", DOWN), ("Walk", RIGHT), ("Attack", RIGHT), ("Charge", DOWN)], "Volt Switch Slots"),
+    ("rotom_frost", "0479/0003", [("Idle", DOWN), ("Walk", RIGHT), ("Attack", RIGHT), ("Charge", DOWN)], "Volt Switch Slots"),
+    ("rotom_fan", "0479/0004", [("Idle", DOWN), ("Walk", RIGHT), ("Attack", RIGHT), ("Charge", DOWN)], "Volt Switch Slots"),
+    ("rotom_mow", "0479/0005", [("Idle", DOWN), ("Walk", RIGHT), ("Attack", RIGHT), ("Charge", DOWN)], "Volt Switch Slots"),
+]
+# Midnight Masquerade's guests (National Dex numbers): sitting facing the player, and their faces
+GUESTS = [571, 510, 553, 302, 65, 448, 395, 327, 143, 54, 202, 199, 115, 359]
+# who has faces (portraits, 40 x 40 each, one under another in assets/pmd/<key>_f.png): the hosts (Murkrow none) and
+# the guests; a face a Pokémon has no portrait for is left out (the window falls back to Normal)
+PEOPLE_FACES = ["Normal", "Happy", "Joyous", "Surprised", "Worried", "Sigh", "Angry", "Inspired", "Determined",
+                "Shouting", "Crying", "Stunned", "Pain"]
+FACED = [(k, p, what) for k, p, _, what in HOSTS if k != "murkrow"] + [(f"g{d}", f"{d:04d}", "Midnight Masquerade's guest")
+                                                                        for d in GUESTS]
 
 
 def anim_data(folder):
@@ -157,21 +186,23 @@ def main():
             os.remove(os.path.join(out_dir, old))
     tracker = json.load(open(os.path.join(SRC, "tracker.json"), encoding="utf-8"))
     names = names_of()
-    jobs = [(str(d), f"{d:04d}", None, FIGHT_ANIMS, RIGHT) for d in FIGHTERS] + \
-        [(k, p, b, RACE_ANIMS, RIGHT) for k, p, b in RACERS]
+    jobs = [(str(d), f"{d:04d}", None, [(a, RIGHT) for a in FIGHT_ANIMS], ("Idle", "Walk"), None) for d in FIGHTERS] + \
+        [(k, p, b, [(a, RIGHT) for a in RACE_ANIMS], ("Idle", "Walk"), None) for k, p, b in RACERS] + \
+        [(k, p, None, a, ("Idle",), what) for k, p, a, what in HOSTS] + \
+        [(f"g{d}", f"{d:04d}", None, [("Idle", DOWN)], ("Idle",), "Midnight Masquerade's guest") for d in GUESTS]
     records, credits, total = [], [], 0
-    for key, path, base, anims, want in jobs:
+    for key, path, base, anims, need, what in jobs:
         folder = os.path.join(SRC, "sprite", *path.split("/"))
         base_folder = os.path.join(SRC, "sprite", base) if base else None
         xml_folder = folder if os.path.exists(os.path.join(folder, "AnimData.xml")) else base_folder
         data, shadow = anim_data(xml_folder)
         strips, recs = [], {}
-        for name in anims:
+        for name, want in anims:
             got = cut(folder, base_folder, data, name, want)
             if got:
                 strips.append((name, got[0]))
                 recs[name] = got[1]
-        missing = [a for a in ("Idle", "Walk") if a not in recs]
+        missing = [a for a in need if a not in recs]
         if missing:
             print(f"!! {key}: no {missing}, left out")
             continue
@@ -192,35 +223,49 @@ def main():
                 small = sheet
         small.save(os.path.join(ROOT, file), optimize=True)
         total += os.path.getsize(os.path.join(ROOT, file))
-        gx, gy = ground(folder, base_folder, data, want)
+        gx, gy = ground(folder, base_folder, data, dict(anims).get("Idle", RIGHT))
         node, who = credit_of(tracker, path, names)
         dex = int(path.split("/")[0])
-        label = tracker[path.split("/")[0]]["name"] + (" (shiny)" if key.endswith("s") else "")
+        label = tracker[path.split("/")[0]]["name"]
+        if "/" in path and what:
+            label = label + " (" + (node.get("name") or path) + ")"
+        if what:
+            label = label + " (" + what + ")"
+        elif key.endswith("s"):
+            label = label + " (shiny)"
         records.append((key, {"file": file, "dex": dex, "w": w, "h": h, "gx": gx, "gy": gy, "shadow": shadow, "anims": recs}))
         credits.append((dex, label, who))
 
-    # the staff's portraits: each face a row of one 40 x 40 frame
-    for key, path in STAFF:
+    # the portraits: each face a row of one 40 x 40 frame (the Cage's cashier under its own key; the hosts' and
+    # guests' as <key>_f)
+    portraits = [(key, path, FACES, "the Cage's cashier, portraits") for key, path in STAFF] + \
+        [(key + "_f", path, PEOPLE_FACES, what + ", portraits") for key, path, what in FACED]
+    for pkey, path, faces_wanted, what in portraits:
         folder = os.path.join(SRC, "portrait", *path.split("/"))
-        faces = [(f, Image.open(os.path.join(folder, f + ".png")).convert("RGBA")) for f in FACES
+        faces = [(f, Image.open(os.path.join(folder, f + ".png")).convert("RGBA")) for f in faces_wanted
                  if os.path.exists(os.path.join(folder, f + ".png"))]
         if not faces:
+            print(f"!! {pkey}: no portraits")
             continue
         sheet = Image.new("RGBA", (40, 40 * len(faces)), (0, 0, 0, 0))
         recs = {}
         for i, (f, im) in enumerate(faces):
             sheet.paste(im.crop((0, 0, 40, 40)), (0, i * 40))
             recs[f] = {"w": 40, "h": 40, "n": 1, "d": [60], "ox": -20, "oy": -40, "y": i * 40}
-        pkey = key
         file = f"assets/pmd/{pkey}.png"
         sheet.save(os.path.join(ROOT, file), optimize=True)
         total += os.path.getsize(os.path.join(ROOT, file))
         node = tracker[path.split("/")[0]]
-        c = node["portrait_credit"]
+        sub = node
+        for part in path.split("/")[1:]:
+            sub = sub["subgroups"][part]
+        c = sub["portrait_credit"]
         who = [names.get(w, w) for w in [c.get("primary")] + list(c.get("secondary") or []) if w]
-        records.append((pkey, {"file": file, "dex": int(path), "w": 40, "h": 40 * len(faces), "gx": 0, "gy": 0, "shadow": 0,
+        dex = int(path.split("/")[0])
+        label = node["name"] + (" (" + sub["name"] + ")" if sub is not node and sub.get("name") else "")
+        records.append((pkey, {"file": file, "dex": dex, "w": 40, "h": 40 * len(faces), "gx": 0, "gy": 0, "shadow": 0,
                                "anims": recs}))
-        credits.append((int(path), node["name"] + " (the Cage's cashier, portraits)", who))
+        credits.append((dex, label + " (" + what + ")", who))
 
     with open(os.path.join(ROOT, "src", "pmd_data.lua"), "w", encoding="utf-8", newline="\n") as f:
         f.write("-- Made by tools/build_pmd.py from PMD SpriteCollab: don't edit. Each sprite's sheet and its animations\n")
@@ -237,7 +282,8 @@ def main():
 
     with open(os.path.join(ROOT, "docs", "sprite-credits.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("# The Casino's sprites\n\n")
-        f.write("The Pokémon in Live Fights and Rapidash Racing, and the Cage's cashier, are from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) "
+        f.write("The Pokémon in the Casino -- Bone Club's fighters, Flame Body Derby's racers, the tables' hosts, Midnight "
+                "Masquerade's guests and the Cage's cashier -- are from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) "
                 "([sprites.pmdcollab.org](https://sprites.pmdcollab.org/)), used under "
                 "[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). One row of a few animations was cut "
                 "from each sheet and trimmed; nothing was redrawn. CHUNSOFT marks a sprite from the Pokémon Mystery "

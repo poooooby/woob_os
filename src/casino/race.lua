@@ -1,4 +1,4 @@
--- Rapidash Racing, the Casino's race track: six Rapidash and Ponyta over 400 m, bet on to win or to place
+-- Flame Body Derby, the Casino's race track: six Rapidash and Ponyta over 400 m, bet on to win or to place
 -- and watched as it's run. A race is a simulation in tenths of a second. The field runs as a pack until the
 -- turn for home -- the front-runners a little up on the pace, the closers a little down, those behind towed
 -- along in the leader's slipstream -- and then it's the run to the post: the front-runners fade, the closers
@@ -8,6 +8,25 @@
 -- (a 12% margin, as race betting has), between x1.1 and x60, to a tenth. The race is run when the bet is
 -- placed; the window only plays it back, and the win is held until it has (Rc.collect), or the window closes
 -- (Rc.settle).
+--
+-- The race's own dice: every race runs on small generators of its own, one a lane, made from a seed -- one
+-- throw of the casino's dice (Cs.rng) for each of the odds' runs, and one at the bet for the race that's shown,
+-- which is kept. A lane's dice are thrown at the same moments whatever happens to it, so the same seed always
+-- gives the same race, and a race can be run again with something changed and stay the same up to the change
+-- (one way through the simulation for both, too: the odds are made by the very code that runs the race).
+-- That's the cheer: three times a race the player
+-- may call out to their runner (Rc.cheer(s, t)), and the race is run again from its seed with every cheer so
+-- far. Before `t` nothing moves; after it the positions, what happens, the cues, the result and the held win
+-- are the new run's. What a cheer does, by when it comes (Rc.CHEER):
+--   "steady"    its runner is stumbling: the stumble ends at once
+--   "burst"     in the final stretch (from STRETCH of the way): its pace up BURST for BURST_T seconds
+--   "push"      anywhere else: its pace up PUSH for PUSH_T seconds
+--   "distract"  within GAP seconds of the last cheer, whatever else: its pace DOWN by DISTRACT for DISTRACT_T,
+--               and no good done (a stumble goes on)
+-- A nudge (the owner's word): the odds know nothing of cheering, and the strengths are small -- a burst is a
+-- hand's breadth at the post -- set so that cheering well (a stumble caught, the rest spaced out down the
+-- stretch) lifts a runner's chance by about a tenth of itself (0.88 back for 1 staked becomes about 0.96),
+-- while cheering back to back loses about as much as that gains. tests/casino/race.lua measures both.
 --
 --   Rc = race(Cs, deps)   (src/casino.lua makes it: Cs.race)
 --   Rc.STABLE   the racers: { name (a proper noun: never translated), key (the sprite: "78" Rapidash, "78s",
@@ -31,7 +50,13 @@
 --               x1.5 pays 1, only the stake back: 2 at least there; 10 at x1.1); Rc.bet refuses a stake under it
 --   Rc.chances(card, n, win, place) -> win, place   n runs of the field, nothing recorded: each lane's share of
 --               wins and of first-two finishes (the arrays are filled and returned; made when nil)
---   Rc.run(card, record) -> first, second (lanes)   one race; record: Rc.rec is filled (see Rc.bet)
+--   Rc.run(card, record, seed) -> first, second (lanes)   one race (seed nil: thrown with Cs.rng); record:
+--               Rc.rec is filled (see Rc.bet)
+--   Rc.trial(card, seed, lane, times, n) -> first, second   a recorded race on its own dice from `seed`, with
+--               cheers for `lane` at times[1 .. n] (seconds, in order; none: lane nil). Nothing staked: for the
+--               tests and the tuning. Rc.rec is filled: pos, steps, events ..., fin (each lane's seconds), cheers
+--               (how many landed) + cheerT / cheerKind ("steady" | "burst" | "push" | "distract"). nil while a
+--               race is held (its arrays are these)
 --   Rc.bet(s, kind, lane, stake) -> true, race | false, reason   kind "win" | "place"; the stake is taken and
 --               the race run and recorded (stakes in R-Chips: Cs.take / Cs.pay). race = { card, bet = { kind, lane, stake, odds10 }, won, pays,
 --               steps (samples: pos[lane][k] is the lane's metres at (k - 1) * DT; they run on past the post),
@@ -41,8 +66,15 @@
 --               4 late charge), calls (how many) + callT / callKind / callA / callB (the commentary's cues, in
 --               order: "off", "front", "lead" (a from b), "stumble", "burst", "boxed", "charge", "trail" (a
 --               is last), "half" (a leads b), "stretch", "closing" (a on b), "clear", "duel" (a and b), then
---               "wins" | "easy" | "photo" (a beat b)) }
---               The arrays are the model's own, used again by the next recorded race.
+--               "wins" | "easy" | "photo" (a beat b)), seed, cheers (how many so far) + cheerT / cheerKind }
+--               The arrays are the model's own, used again by the next recorded race -- and filled anew by a
+--               cheer: a window reads them through the race each frame and keeps none of their values.
+--   Rc.cheer(s, t) -> true, kind | false, reason   the player calls out to the bet's runner `t` seconds into
+--               the held race (see above): the race is run again, the same table filled with the new run (pos,
+--               fin, order, rank, margin, time, endT, won, pays, events, calls, cheers). reasons: "none" (no
+--               race held, or its three cheers used), "gate" (not off yet), "home" (its runner is past the
+--               post), "over" (the win was banked: the game saved mid-race)
+--   Rc.cheersLeft() -> how many the held race has left (0 without one)
 --   Rc.collect(s) -> pays, tickets   the held win paid (once) and the round counted (Cs.record) ; 0, 0 without
 --   Rc.settle(s) -> pays, tickets    the same, for a window closed mid-race
 --   Rc.bank(s) -> pays   the held win paid and counted at once (the game saving: Cs.settleAll); Rc.collect then
@@ -90,6 +122,17 @@ local CALL_GAP, CALL_MIN = 1.5, 0.8
 local PRIO = { off = 5, front = 3, lead = 3, stumble = 4, burst = 2, boxed = 1, charge = 3, trail = 1, half = 2,
                stretch = 3, closing = 3, clear = 3, duel = 4, wins = 6, easy = 6, photo = 6 }
 local EV_CALL = { "stumble", "burst", "boxed", "charge" }
+-- the cheer (see the header): the strengths are tuned by measuring (tests/casino/race.lua does it again, smaller).
+-- Over 216,000 seeded bets a bot (2026-12-18), on fields whose quiet return is 88.9% on Win bets and 88.5% on
+-- Place: cheering well -- a stumble caught within 0.4 s, the rest 2 s apart down the stretch -- wins x1.086 as
+-- often (as 20% to 21.7%) and returns 96.6% (Place: x1.075, 95.2%); the stumbles alone are worth x1.05, the
+-- stretch alone x1.045. Three cheers back to back from the stretch's start: x0.914, 81.3% (Place 82.9%).
+-- The brief's first strengths (a burst of +4%, a push of +1.5%, a distraction of -4%) made cheering well x1.63
+-- and 158% back: the burst is a thirteenth of that, the distraction half
+local CHEER = { MAX = 3, GAP = 2.0, STRETCH = 0.75, BURST = 0.003, BURST_T = 1.2, PUSH = 0.0012, PUSH_T = 1.0,
+                DISTRACT = 0.02, DISTRACT_T = 1.0 }
+local CHEER_KIND = { "steady", "burst", "push", "distract" }
+local M31 = 2147483647
 
 local STABLE = {
   { name = "Wildfire", key = "78", dex = 78, cls = 1.012, style = FRONT, cons = 0.9 },
@@ -109,16 +152,38 @@ local STABLE = {
 return function(Cs, deps)
   local Rc = { STABLE = STABLE, STYLE = STYLE, LANES = LANES, DIST = DIST, DT = DT, MAX_T = MAX_T, LENGTH = LENGTH,
                BASE = BASE, SIMS = SIMS, STAKES = STAKES, MIN_STAKE = MIN_STAKE, MAX_STAKE = MAX_STAKE, MARGIN = MARGIN,
-               SHAPE = SHAPE }
+               SHAPE = SHAPE, CHEER = CHEER }
 
   -- ------- the simulation: every array is kept and used again
   local pos, vel, dev, gust, gustTo = {}, {}, {}, {}, {}
   local evKind, evEnd, evFree, charged, fin = {}, {}, {}, {}, {}
   local sty = {}
   local rec = { pos = {}, steps = 0, events = 0, evT = {}, evKind = {}, evLane = {}, evDur = {},
-                calls = 0, callT = {}, callKind = {}, callA = {}, callB = {} }
+                calls = 0, callT = {}, callKind = {}, callA = {}, callB = {},
+                fin = fin, cheers = 0, cheerT = {}, cheerKind = {} }
   for i = 1, LANES do rec.pos[i] = {} end
   Rc.rec = rec
+  -- the dice: the race's own -- a generator a lane (Park-Miller's), thrown at the same moments whatever happens
+  -- to the lane
+  local lseed = {}
+  local evAt = {}                   -- each lane's event now, in the record
+  -- the cheers of the run: whose, when (seconds, in order), the next one, what the last one does and until when
+  local chLane, chN, chAt, chPace, chEnd = 0, 0, 1, 1, 0
+  local chT = {}
+  local function rnd(i)
+    local x = (lseed[i] * 48271) % M31
+    lseed[i] = x
+    return x / M31
+  end
+  local function seedLanes(seed)
+    seed = floor(tonumber(seed) or 1) % M31
+    for i = 1, LANES do
+      -- (far apart on the generator's round: mixed three times with another multiplier)
+      local x = (seed * 16807 + i * 1013904223) % M31
+      for _ = 1, 3 do x = (x * 69621 + 12345 + i) % M31 end
+      lseed[i] = x > 0 and x or i
+    end
+  end
 
   local function start(card)
     local runners = card.runners
@@ -127,10 +192,12 @@ return function(Cs, deps)
       pos[i], vel[i] = 0, 0
       sty[i] = r.style
       -- (its form on the day: four dice, about a normal one; with its class, how far off the par pace it is)
-      dev[i] = r.cls - 1 + (Cs.random() + Cs.random() + Cs.random() + Cs.random() - 2) * 1.732 * r.cons * 0.01
-      gust[i], gustTo[i] = 0, (Cs.random() - 0.5) * 2 * GUST
+      dev[i] = r.cls - 1 + (rnd(i) + rnd(i) + rnd(i) + rnd(i) - 2) * 1.732 * r.cons * 0.01
+      gust[i], gustTo[i] = 0, (rnd(i) - 0.5) * 2 * GUST
       evKind[i], evEnd[i], evFree[i], charged[i], fin[i] = 0, 0, 2, false, 0
+      evAt[i] = 0
     end
+    chAt, chPace, chEnd = 1, 1, 0
   end
 
   -- one step from k * DT: -> how many are past the post
@@ -163,7 +230,7 @@ return function(Cs, deps)
           m = p < TURN and 1 - CS or 1 - CS + (CS + CK) * (p - TURN) / (1 - TURN)
         end
         m = m * (1 + dev[i] * (p < E_FROM and E0 or E0 + (E1 - E0) * (p - E_FROM) / (1 - E_FROM)))
-        if (k + i * 3) % GUST_STEPS == 0 then gustTo[i] = (Cs.random() - 0.5) * 2 * GUST end
+        if (k + i * 3) % GUST_STEPS == 0 then gustTo[i] = (rnd(i) - 0.5) * 2 * GUST end
         local g = gust[i] + (gustTo[i] - gust[i]) * GUST_EASE
         gust[i] = g
         local ek = evKind[i]
@@ -171,8 +238,9 @@ return function(Cs, deps)
           ek = 0
           evKind[i] = 0
         end
-        if ek == 0 and (k + i) % 10 == 0 and t >= evFree[i] then
-          local r = Cs.random()
+        -- (thrown every second, wanted or not: a lane's later throws never move)
+        local r = (k + i) % 10 == 0 and rnd(i) or -1
+        if r >= 0 and ek == 0 and t >= evFree[i] then
           if r < P_STUMBLE then
             ek = STUMBLE
           elseif r < P_STUMBLE + P_BURST then
@@ -202,15 +270,39 @@ return function(Cs, deps)
               local n = rec.events + 1
               rec.events = n
               rec.evT[n], rec.evKind[n], rec.evLane[n], rec.evDur[n] = t, ek, i, EV_DUR[ek]
+              evAt[i] = n
             end
           end
+        end
+        -- a cheer for this one, its time come: what it does by when it comes (the header)
+        local cheered = 1
+        if i == chLane then
+          if chAt <= chN and t >= chT[chAt] then
+            local kind
+            if chAt > 1 and chT[chAt] - chT[chAt - 1] < CHEER.GAP then
+              kind, chPace, chEnd = 4, 1 - CHEER.DISTRACT, t + CHEER.DISTRACT_T
+            elseif ek == STUMBLE then
+              kind, chPace, chEnd = 1, 1, t
+              ek = 0
+              evKind[i], evEnd[i] = 0, t
+              if evAt[i] > 0 then rec.evDur[evAt[i]] = t - rec.evT[evAt[i]] end
+            elseif p >= CHEER.STRETCH then
+              kind, chPace, chEnd = 2, 1 + CHEER.BURST, t + CHEER.BURST_T
+            else
+              kind, chPace, chEnd = 3, 1 + CHEER.PUSH, t + CHEER.PUSH_T
+            end
+            rec.cheers = chAt
+            rec.cheerT[chAt], rec.cheerKind[chAt] = chT[chAt], CHEER_KIND[kind]
+            chAt = chAt + 1
+          end
+          if t < chEnd then cheered = chPace end
         end
         if p < DRAFT_UNTIL then
           local d = lead - x
           if d > 0 then m = m + min(DRAFT_MAX, DRAFT * d)
           elseif x - second > 1.5 then m = m - WIND end
         end
-        local want = BASE * m * (1 + g)
+        local want = BASE * m * (1 + g) * cheered
         if ek ~= 0 then want = want * EV_PACE[ek] end
         local v0 = vel[i]
         local v = v0 + (want - v0) * (ek == STUMBLE and 0.8 or (t < 2 and OUT[s] or 0.35))
@@ -225,7 +317,8 @@ return function(Cs, deps)
     return done
   end
 
-  local function run(card, record)
+  local function run(card, record, seed)
+    seedLanes(seed or Cs.rng(M31 - 1))
     start(card)
     local P = rec.pos
     if record then
@@ -278,6 +371,14 @@ return function(Cs, deps)
     return a, b
   end
   Rc.run = run
+  -- the same from a seed, recorded, with `n` cheers for `lane` (their times in chT)
+  local function runOwn(card, seed, lane, n)
+    chLane, chN = lane or 0, n or 0
+    rec.cheers = 0
+    local a, b = run(card, true, seed)
+    chLane, chN = 0, 0
+    return a, b
+  end
 
   function Rc.chances(card, n, win, place)
     win, place = win or {}, place or {}
@@ -475,20 +576,12 @@ return function(Cs, deps)
     rec.calls = kept
   end
 
-  function Rc.bet(s, kind, lane, stake)
-    if held then return false, "busy" end
-    local c = Rc.draft()
-    if not c.ready then return false, "odds" end
-    local r = c.runners[lane]
-    if not r or (kind ~= "win" and kind ~= "place") then return false, "runner" end
-    stake = tonumber(stake)
-    if not stake or stake ~= floor(stake) or stake < MIN_STAKE or stake > MAX_STAKE then return false, "stake" end
-    local odds10 = kind == "win" and r.win10 or r.place10
-    if pays(stake, odds10) <= stake then return false, "stake" end
-    if not Cs.take(s, stake) then return false, "money" end
-    run(c, true)
-    local race = { card = c, steps = rec.steps, dt = DT, dist = DIST, pos = rec.pos, fin = {}, order = {}, rank = {},
-                   margin = {}, bet = { kind = kind, lane = lane, stake = stake, odds10 = odds10 } }
+  -- the race as just run and recorded, told in its table: who was home when, the order, the margins, the bet
+  -- won or lost, the cues
+  local function tell(race)
+    local bet = race.bet
+    local kind, lane = bet.kind, bet.lane
+    race.steps = rec.steps
     for i = 1, LANES do race.fin[i], race.order[i] = fin[i], i end
     -- (first to last: by their times; an insertion sort)
     local order = race.order
@@ -508,10 +601,38 @@ return function(Cs, deps)
     end
     race.time, race.endT = fin[order[1]], fin[order[LANES]]
     race.won = order[1] == lane or (kind == "place" and order[2] == lane)
-    race.pays = race.won and pays(stake, odds10) or 0
+    race.pays = race.won and pays(bet.stake, bet.odds10) or 0
     makeCalls(race)
     race.events, race.evT, race.evKind, race.evLane, race.evDur = rec.events, rec.evT, rec.evKind, rec.evLane, rec.evDur
     race.calls, race.callT, race.callKind, race.callA, race.callB = rec.calls, rec.callT, rec.callKind, rec.callA, rec.callB
+    race.cheers, race.cheerT, race.cheerKind = rec.cheers, rec.cheerT, rec.cheerKind
+  end
+
+  function Rc.trial(card, seed, lane, times, n)
+    if held then return nil end
+    n = lane and min(CHEER.MAX, n or 0) or 0
+    for i = 1, n do chT[i] = times[i] end
+    return runOwn(card, seed, lane, n)
+  end
+
+  function Rc.bet(s, kind, lane, stake)
+    if held then return false, "busy" end
+    local c = Rc.draft()
+    if not c.ready then return false, "odds" end
+    local r = c.runners[lane]
+    if not r or (kind ~= "win" and kind ~= "place") then return false, "runner" end
+    stake = tonumber(stake)
+    if not stake or stake ~= floor(stake) or stake < MIN_STAKE or stake > MAX_STAKE then return false, "stake" end
+    local odds10 = kind == "win" and r.win10 or r.place10
+    if pays(stake, odds10) <= stake then return false, "stake" end
+    if not Cs.take(s, stake) then return false, "money" end
+    -- (the race's seed: one throw of the casino's dice; the race itself on its own)
+    local seed = Cs.rng(M31 - 1)
+    runOwn(c, seed, lane, 0)
+    local race = { card = c, steps = rec.steps, dt = DT, dist = DIST, pos = rec.pos, fin = {}, order = {}, rank = {},
+                   margin = {}, bet = { kind = kind, lane = lane, stake = stake, odds10 = odds10 }, seed = seed,
+                   plan = {} }
+    tell(race)
     held = race
     Rc.race = race
     card = nil
@@ -519,6 +640,37 @@ return function(Cs, deps)
     d.n = (tonumber(d.n) or 0) + 1
     Cs.keep()
     return true, race
+  end
+
+  function Rc.cheersLeft()
+    if not held or held.banked then return 0 end
+    return CHEER.MAX - held.cheers
+  end
+  function Rc.cheer(s, t)
+    local race = held
+    if not race then return false, "none" end
+    if race.banked then return false, "over" end
+    local n = race.cheers
+    if n >= CHEER.MAX then return false, "none" end
+    t = tonumber(t)
+    if not t or t < 0 then return false, "gate" end
+    local lane = race.bet.lane
+    if t >= race.fin[lane] then return false, "home" end
+    local times = race.plan
+    if n > 0 and t < times[n] then t = times[n] end
+    times[n + 1] = t
+    for i = 1, n + 1 do chT[i] = times[i] end
+    runOwn(race.card, race.seed, lane, n + 1)
+    if rec.cheers <= n then
+      -- (home within the very step it came in: it never landed. The race as it was)
+      times[n + 1] = nil
+      for i = 1, n do chT[i] = times[i] end
+      runOwn(race.card, race.seed, lane, n)
+      tell(race)
+      return false, "home"
+    end
+    tell(race)
+    return true, race.cheerKind[n + 1]
   end
 
   -- (the held race paid and counted now, still being shown: the game saving. Collect hands back the same)

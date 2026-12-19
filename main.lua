@@ -11,7 +11,7 @@
 --                                       clock; the player's bids in the save), its window
 --   src/slots.lua, src/apps/slots.lua   Rocket Slots: the machine, its tickets and prize corner, its window
 --   src/casino.lua, src/casino/*.lua, src/apps/casino*.lua   the Casino: the lobby that hosts Rocket Slots and the
---                                       tables (Roulette, Blackjack, Texas Hold'em, Rapidash Racing, Live Fights)
+--                                       tables (Roulette, Blackjack, Texas Hold'em, Flame Body Derby, Live Fights)
 --   src/pcgames.lua, src/apps/pcgames.lua   the PC Games mod's screen in a window
 --   src/ribbons.lua, src/apps/ribbons.lua   the Ribbons app
 --   src/hall.lua, src/apps/hall.lua   the Hall of Fame app
@@ -640,6 +640,8 @@ return function(mod)
     env.pmd = (loadSibling(mod, "src/pmd_art.lua") or function() end)(mod, env.pmdData)
     env.casinoKit = loadSibling(mod, "src/apps/casino_kit.lua")
     env.casinoLobby = loadSibling(mod, "src/apps/casino_lobby.lua")
+    env.casinoHost = loadSibling(mod, "src/apps/casino_host.lua")
+    env.slotsRotom = loadSibling(mod, "src/apps/slots_rotom.lua")
     env.casino = (loadSibling(mod, "src/casino.lua") or function() end)(engine, {
       save = mod.save, slots = env.slots, pmd = env.pmdData, load = function(path) return loadSibling(mod, path) end,
       log = function(...) mod.log:warn(...) end, titled = T and T.titled,

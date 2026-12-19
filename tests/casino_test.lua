@@ -331,7 +331,7 @@ if not ONLY then
       local written = { money = cash }
       local banked = Cs.settleAll(s, written)
       T.check(banked == won.pays and H.chips() == m + won.pays and s.money == cash and written.money == cash
-        and Sl.tickets() == tk + won.tickets, "the game saving with the reels turning: Grinder Reels' win paid now, in R-Chips")
+        and Sl.tickets() == tk + won.tickets, "the game saving with the reels turning: Volt Switch Slots' win paid now, in R-Chips")
       local pays, tickets = Sl.collect(s)
       T.check(pays == won.pays and tickets == won.tickets and H.chips() == m + won.pays and Sl.tickets() == tk + won.tickets,
         "the reels stop: the same win told, nothing paid twice")
@@ -446,7 +446,7 @@ if not ONLY then
 end
 
 -- ------- each table
-for _, part in ipairs({ "roulette", "blackjack", "holdem", "race", "fight", "prizes", "cage" }) do
+for _, part in ipairs({ "slots", "roulette", "blackjack", "holdem", "race", "fight", "prizes", "cage" }) do
   if not ONLY or ONLY == part then
     local chunk = loadfile("mods/woob_os/tests/casino/" .. part .. ".lua")
     if chunk then

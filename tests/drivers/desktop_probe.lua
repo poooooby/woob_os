@@ -703,7 +703,7 @@ local function body(game, log)
     check(SW.state.id == "slots", "Rocket Slots opens from the lobby")
     SW = SW.state.sub
   end
-  check(SW and SW.title == "Grinder Reels", "Grinder Reels: its window")
+  check(SW and SW.title == "Volt Switch Slots", "Volt Switch Slots: its window")
   if SW then
     local ss = SW.state
     local money0, rng0 = s0.money, Sl.rng

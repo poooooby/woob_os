@@ -1,6 +1,10 @@
--- Rocket Slots: Team Rocket's video slot, played with money (the model is src/slots.lua, env.slots).
--- Five reels, 1 / 5 / 10 / 20 lines, Ditto wild, Bonus for free spins; the rarer wins pay Rocket
+-- Volt Switch Slots (once Rocket Slots): Team Rocket's video slot, played with R-Chips (the model is src/slots.lua,
+-- env.slots). Five reels, 1 / 5 / 10 / 20 lines, Ditto wild, Bonus for free spins; the rarer wins pay Rocket
 -- Tickets too, which the Casino's Prize Center (src/apps/casino_prizes.lua) trades for TMs, rare items and Pokémon.
+-- Rotom runs the machine (src/apps/slots_rotom.lua, env.slotsRotom: the host on the marquee over the reels, and
+-- the show of its events -- Nudge, Overcharge, Volt Switch, Mow, Wash, Hot Streak, Tailwind, Cold Storage -- which
+-- the model decides as a spin starts and this window plays back: the reels stop, the event plays on their cells
+-- (st.phase "event"; A skips it), then the win is paid and shown as ever).
 --
 -- The show: a casino under glass. A dark stage with soft lights drifting over it (gold, violet,
 -- magenta; gold and pink while free spins run), every panel a pane of frosted glass over them: the
@@ -10,8 +14,9 @@
 -- back (gold light, the notes climb). A small win shows above the reels and its line glows; BIG, MEGA
 -- and JACKPOT take the whole window (rays, a shower of coins, the payout counting up), the winning
 -- lines then shown one after another. Free spins run by themselves; so does Auto.
---   buttons  A spin (A again stops the next reel), < > the bet, ^ v the lines, SELECT Auto, START the pay
---            table, L / R the Prize Center (inside the Casino: ctx.casinoOpen), B close
+--   buttons  A spin (A again stops the next reel, or skips an event's show), < > the bet, ^ v the lines, SELECT
+--            Auto, START the pay table (< > there: Rotom's tricks), L / R the Prize Center (inside the Casino:
+--            ctx.casinoOpen), B close
 --   touch    SPIN (a reel, to stop it), the bet's arrows, LINES, AUTO, the ladder for the pay table; the
 --            Prize Center's button in the head
 --
@@ -33,6 +38,7 @@ local SOUNDS = {
 }
 
 local HEAD_H, M = 10, 3
+local BAND = 17                      -- the marquee over the reels: Rotom's dock, the sign
 local NREELS = 5
 local SPEED = 26                     -- reel stops a second, spinning
 local STOP1, STOP_GAP = 0.75, 0.22   -- the first reel stops by itself after this, the rest after it
@@ -46,6 +52,7 @@ local PARTICLES = 90
 -- hit args
 local PRIZE_CENTER, BET_DOWN, BET_UP, SPIN, PAYTABLE, LINES_BTN, AUTO_BTN = 2002, 2003, 2004, 2005, 2006, 2008, 2009
 local REEL = 2100   -- + r
+local TABLE_PAGE = 2200   -- + 1 the pays, + 2 Rotom's tricks
 
 local C = {
   bg = { 14, 9, 30 }, card = { 38, 28, 72 }, cardHi = { 68, 52, 116 }, line = { 255, 255, 255, 0.07 },
@@ -68,6 +75,9 @@ local C = {
   gem = { 48, 206, 136 }, gemHi = { 164, 248, 208 }, gemDark = { 14, 110, 78 },
   seven = { 148, 92, 255 }, sevenHi = { 208, 184, 255 }, sevenDark = { 60, 26, 130 },
   bulb = { 255, 246, 200 }, well = { 6, 3, 18, 0.5 },
+  -- (Rotom drawn by hand where its picture is missing, the charged symbol's light, a Hot Streak's)
+  rotom = { 242, 122, 44 }, rotomDark = { 150, 60, 20 }, voltTop = { 70, 112, 170 }, voltFoot = { 20, 32, 76 },
+  volt = { 255, 232, 96 }, hot = { 255, 124, 52 },
 }
 -- the light behind each symbol
 local SYM_GLOW = {
@@ -95,7 +105,7 @@ local TIERS = {
 local HINTS = {
   slots = { { "A", "hint.spin" }, { "+", "hint.betLines" }, { "SELECT", "hint.auto" }, { "START", "hint.payTable" }, { "L R", "hint.prizes" } },
   spinning = { { "A", "hint.stop" }, { "SELECT", "hint.auto" } },
-  table = { { "B", "hint.back" } },
+  table = { { "+", "hint.page" }, { "B", "hint.back" } },
 }
 local NO_T = setmetatable({ list = function(l) return l end, f = string.format }, { __call = function(_, k) return k end })
 
@@ -103,7 +113,7 @@ return function(ctx, env)
   local K, Sl, T = env.K, env.slots, env.T or NO_T
   -- (ownHead: inside the Casino it draws its own stage and head; ctx.casinoOpen(id): the Casino opens another of its
   -- screens -- "prizes", the Prize Center)
-  local W = { title = "Grinder Reels", pad = true, ownHead = true }
+  local W = { title = "Volt Switch Slots", pad = true, ownHead = true }
   local function session() return ctx.session or (env.session and env.session()) end
   local function se(name) if env.se then pcall(env.se, name) end end
   local function now() return env.now and env.now() or 0 end
@@ -117,8 +127,18 @@ return function(ctx, env)
     toast = nil, pressT = -10, shownTickets = nil, ticketPop = -10,
     noteAt = 0, note = 0, auto = false, nextAt = nil, intro = nil, outro = nil,
     bx = 0, by = 0, bw = 240,
+    -- (Rotom's events: the spin's part now -- "roll" the reels, "event" what plays once they've stopped --, when
+    -- the reels may be stopped by hand (Overcharge and Hot Streak play first), a pushed reel, a Volt Switch's steps)
+    phase = nil, holdUntil = 0, evEnd = 0, nudgeR = nil, nudgeDir = 0, nudgeT = 0, nudgeFrom = 0, nudgeStop = 1,
+    volt = nil, voltAt = 0, page = 1,
   }
   W.state = st
+  -- the layout this frame, for Rotom (src/apps/slots_rotom.lua says what's in it)
+  local geo = { ok = false, bx = 0, by = 0, bw = 240, bh = 160, rx = 0, ry = 0, rw = 100, rh = 60, cw = 20, ch = 20, gap = 1,
+                sym = 16, bandX = 0, bandY = 0, bandW = 100, bandH = 17, homeX = 0, homeY = 0, px = 0.6,
+                ladOn = false, ladRh = 8, ladCW = 40, ladY = {}, ladRX = {}, contX = 0, contW = 100, heatX = 0 }
+  st.geo = geo
+  local Ro   -- (Rotom: made once the drawing it needs is, below)
   -- the glass's motion (numbers only): the free spins' light eased in, the LINES chip, when the pay table last
   -- changed
   local mv = {
@@ -198,8 +218,13 @@ return function(ctx, env)
 
   local function spin()
     if st.spinning then
-      -- (A while spinning: the next reel stops now)
+      -- (A while spinning: the next reel stops now; an event's show is cut short)
       local t = now()
+      if st.phase == "event" and st.volt ~= 2 then
+        if Ro and st.volt == nil and Ro.skip(t) then st.evEnd = t end
+        return
+      end
+      if t < st.holdUntil then return end
       for r = 1, NREELS do
         if not st.stopped[r] then
           if st.stopAt[r] > t then
@@ -214,15 +239,20 @@ return function(ctx, env)
     local ok, res = Sl.spin(session(), st.bet, Sl.LINE_SETS[st.lines])
     if not ok then
       st.auto, st.nextAt = false, nil
+      if Ro then Ro.broke() end
       return toast(T("reason.slots.money"), true)
     end
     local t = now()
     st.spinning, st.t0, st.win, st.pressT, st.nextAt, st.intro, st.outro = true, t, nil, t, nil, nil, nil
+    st.phase, st.volt, st.nudgeR = "roll", nil, nil
+    -- (Overcharge and Hot Streak play while the reels turn: they turn that much longer)
+    local hold = Ro and Ro.spun(res, t) or 0
+    st.holdUntil = t + hold
     local seen = 0
     st.teaseFrom = nil
     for r = 1, NREELS do
       st.final[r] = res.stops[r]
-      st.stopAt[r] = t + STOP1 + STOP_GAP * (r - 1)
+      st.stopAt[r] = t + hold + STOP1 + STOP_GAP * (r - 1)
       st.stopped[r] = false
       -- (two Bonus down: the rest of the reels are held back)
       if seen >= 2 and not st.teaseFrom then st.teaseFrom = r end
@@ -243,9 +273,14 @@ return function(ctx, env)
   -- the win, as it lands: its tier, its banner, coins from the line, the tickets flying
   local lineAt = { x = 0, y = 0, w = 0 }
   local lineY = { 0, 0, 0, 0, 0 }   -- each line's height at the middle reel (drawMachine)
+  -- the spin whose lines the reels show: the last one, or its Volt Switch's respin
+  local function shown()
+    local res = Sl.result
+    return res.event == "volt" and res.volt or res
+  end
   -- the n-th winning line of the last spin (round and round)
   local function nthWin(n)
-    local won, wins = Sl.result.won, 0
+    local won, wins = shown().won, 0
     for l = 1, #won do if won[l] > 0 then wins = wins + 1 end end
     if wins == 0 then return 1 end
     n = (n - 1) % wins + 1
@@ -269,7 +304,8 @@ return function(ctx, env)
     if jackpot then tier = TIERS[1] end
     local key = tier.key
     if tier == TIERS[#TIERS] and pays < bet then key = "slots.win" end
-    st.win = { pays = pays, tickets = tickets, jackpot = jackpot, t = t, tier = tier, x = x, key = key }
+    st.win = { pays = pays, tickets = tickets, jackpot = jackpot, t = t, tier = tier, x = x, key = key,
+               heat = (res.heat or 1) > 1 and res.heat or nil }
     -- (coins: bursting from the winning lines, raining over the window on a big win)
     for i = 1, tier.coins do
       if tier.coins >= 36 then
@@ -303,7 +339,66 @@ return function(ctx, env)
     end
   end
 
-  -- the reels at time t (positions in stops); a landing flashes and clunks, the last one the result
+  -- the reels at time t (positions in stops); a landing flashes and clunks -> true once the last has settled
+  local function rollReels(t)
+    local landed = st.volt == 2 and Sl.result.volt.grid0 or Sl.result.grid0
+    for r = 1, NREELS do
+      local n = reelLen(r)
+      if t < st.stopAt[r] then
+        -- (rolling down towards its stop: it arrives exactly there)
+        st.pos[r] = st.final[r] - n * 6 + SPEED * (st.stopAt[r] - t)
+      else
+        local k = min(1, (t - st.stopAt[r]) / BOUNCE)
+        st.pos[r] = st.final[r] - 0.18 * sin(k * pi) * (1 - k)
+        if not st.stopped[r] then
+          st.stopped[r], st.landT[r] = true, t
+          if Ro then Ro.landed(r, landed[r]) end
+          se(teaseOn(r) and "SE_PIN" or "SE_BALL_TRAY_BALL")
+        end
+      end
+    end
+    -- (a reel held back: the notes climb while it rolls)
+    if st.teaseFrom and t >= st.noteAt then
+      for r = st.teaseFrom, NREELS do
+        if teaseOn(r) then
+          if Ro and st.volt == nil then Ro.tease(r, t) end
+          st.note = min(#NOTES, st.note + 1)
+          st.noteAt = t + 0.17
+          se(NOTES[st.note])
+          break
+        end
+      end
+    end
+    return st.stopped[NREELS] and t >= st.stopAt[NREELS] + BOUNCE
+  end
+  -- the spin is over: the win paid and shown, what's next
+  local function finish(t)
+    local res = Sl.result
+    if st.nudgeR then
+      st.final[st.nudgeR], st.pos[st.nudgeR] = st.nudgeStop, st.nudgeStop
+    end
+    st.spinning, st.phase, st.volt, st.nudgeR = false, nil, nil, nil
+    local pays, tickets = Sl.collect(session())
+    if pays > 0 or tickets > 0 then celebrate(t, pays, tickets, res and res.jackpot) end
+    -- (what's next waits for the banner, then the free spins' cards)
+    local wait = 0.55
+    local tier
+    if st.win then
+      wait = st.win.tier.count + (st.win.tier.coins >= 36 and 2.1 or 0.9)
+      for i = 1, #TIERS do if TIERS[i] == st.win.tier then tier = i end end
+    end
+    if Ro then Ro.finish(res, t, pays, tier, wait) end
+    if res.freeAdded > 0 then
+      st.intro = { t = t + wait, n = res.freeAdded }
+      seLater("SE_M_STAT_INCREASE", wait)
+      wait = wait + INTRO + 0.2
+    elseif res.freeTotal then
+      st.outro = { t = t + wait, total = res.freeTotal }
+      seLater("SE_M_PAY_DAY", wait)
+      wait = wait + OUTRO + 0.2
+    end
+    st.nextAt = t + wait
+  end
   local function advance(t)
     seTick(t)
     if not st.spinning then
@@ -316,55 +411,62 @@ return function(ctx, env)
       end
       return
     end
-    for r = 1, NREELS do
-      local n = reelLen(r)
-      if t < st.stopAt[r] then
-        -- (rolling down towards its stop: it arrives exactly there)
-        st.pos[r] = st.final[r] - n * 6 + SPEED * (st.stopAt[r] - t)
-      else
-        local k = min(1, (t - st.stopAt[r]) / BOUNCE)
-        st.pos[r] = st.final[r] - 0.18 * sin(k * pi) * (1 - k)
-        if not st.stopped[r] then
-          st.stopped[r], st.landT[r] = true, t
-          se(teaseOn(r) and "SE_PIN" or "SE_BALL_TRAY_BALL")
-        end
-      end
-    end
-    -- (a reel held back: the notes climb while it rolls)
-    if st.teaseFrom and t >= st.noteAt then
-      for r = st.teaseFrom, NREELS do
-        if teaseOn(r) then
-          st.note = min(#NOTES, st.note + 1)
-          st.noteAt = t + 0.17
-          se(NOTES[st.note])
-          break
-        end
-      end
-    end
-    if st.stopped[NREELS] and t >= st.stopAt[NREELS] + BOUNCE then
-      st.spinning = false
+    if st.phase == "event" then
       local res = Sl.result
-      local pays, tickets = Sl.collect(session())
-      if pays > 0 or tickets > 0 then celebrate(t, pays, tickets, res and res.jackpot) end
-      -- (what's next waits for the banner, then the free spins' cards)
-      local wait = 0.55
-      if st.win then wait = st.win.tier.count + (st.win.tier.coins >= 36 and 2.1 or 0.9) end
-      if res.freeAdded > 0 then
-        st.intro = { t = t + wait, n = res.freeAdded }
-        seLater("SE_M_STAT_INCREASE", wait)
-        wait = wait + INTRO + 0.2
-      elseif res.freeTotal then
-        st.outro = { t = t + wait, total = res.freeTotal }
-        seLater("SE_M_PAY_DAY", wait)
-        wait = wait + OUTRO + 0.2
+      -- (Nudge: the reel pushed one stop, with a little spring)
+      local r = st.nudgeR
+      if r and t >= st.nudgeT then
+        local k = (t - st.nudgeT) / Ro.NUDGE_T
+        if k >= 1 then
+          st.final[r], st.pos[r], st.nudgeR = st.nudgeStop, st.nudgeStop, nil
+          st.landT[r] = t
+          Ro.landed(r, res.grid[r])
+          se("SE_BALL_TRAY_BALL")
+        else
+          st.pos[r] = st.nudgeFrom + st.nudgeDir * K.outBack(k)
+        end
       end
-      st.nextAt = t + wait
+      -- (Volt Switch: Rotom takes the reels, they spin again, the ones it takes turn wild)
+      if st.volt == 1 then
+        if t >= st.voltAt then
+          st.volt, st.teaseFrom, st.note = 2, nil, 0
+          for q = 1, NREELS do
+            st.final[q] = res.volt.stops[q]
+            st.stopAt[q] = t + 1.0 + 0.26 * (q - 1)
+            st.stopped[q] = false
+          end
+          Ro.voltRoll(t)
+          se("SE_BALL_TRAY_ENTER")
+        end
+        return
+      elseif st.volt == 2 then
+        if rollReels(t) then
+          st.volt = 3
+          st.evEnd = t + Ro.voltLanded(res, t)
+        end
+        return
+      end
+      if t >= st.evEnd then finish(t) end
+      return
+    end
+    if rollReels(t) then
+      local res = Sl.result
+      local dur = Ro and Ro.event(res, t) or 0
+      if dur <= 0 then return finish(t) end
+      st.phase, st.evEnd = "event", t + dur
+      if res.event == "nudge" then
+        local r = res.ev.reel
+        st.nudgeR, st.nudgeDir, st.nudgeT, st.nudgeFrom, st.nudgeStop = r, res.ev.dir, t + Ro.NUDGE_AT, st.final[r], res.ev.stop
+      elseif res.event == "volt" then
+        st.volt, st.voltAt = 1, t + Ro.VOLT_ROLL
+      end
     end
   end
   local function setBet(i)
     if st.spinning or Sl.freeState() then return end
     i = max(1, min(#Sl.BETS, i))
     if i ~= st.bet then
+      if Ro then Ro.betChanged(i - st.bet, i == #Sl.BETS) end
       st.bet = i
       se("ui.option")
     end
@@ -375,6 +477,7 @@ return function(ctx, env)
     local n = #Sl.LINE_SETS
     if wrap then i = (i - 1) % n + 1 else i = max(1, min(n, i)) end
     if i ~= st.lines then
+      if Ro then Ro.linesChanged(i - st.lines) end
       st.lines, st.linesT = i, now()
       se(i > 1 and "SE_BALL_TRAY_BALL" or "ui.option")
     end
@@ -439,10 +542,14 @@ return function(ctx, env)
   end
   function W.input(input, nav)
     cur = input
+    if Ro then Ro.input() end
     if st.table then
       if pressed("b") or pressed("start") or pressed("a") then
         st.table = false
         se("ui.back")
+      elseif nav.left or nav.right then
+        st.page = 3 - st.page
+        se("ui.move")
       end
       return true
     end
@@ -463,7 +570,7 @@ return function(ctx, env)
       elseif nav.up then setLines(st.lines + 1)
       elseif nav.down then setLines(st.lines - 1)
       elseif pressed("start") and not st.spinning then
-        st.table = true
+        st.table, st.page = true, 1
         se("ui.click")
       end
     end
@@ -473,6 +580,11 @@ return function(ctx, env)
   function W.tap(arg)
     if type(arg) ~= "number" then return end
     if st.table then
+      -- (the pay table: its tabs turn the page, anything else shuts it)
+      if arg == TABLE_PAGE + 1 or arg == TABLE_PAGE + 2 then
+        st.page = arg - TABLE_PAGE
+        return se("ui.move")
+      end
       st.table = false
       return
     end
@@ -483,7 +595,7 @@ return function(ctx, env)
     if arg == AUTO_BTN then return setAuto(not st.auto) end
     if arg == SPIN or (arg > REEL and arg <= REEL + NREELS) then return spin() end
     if arg == PAYTABLE and not st.spinning then
-      st.table = true
+      st.table, st.page = true, 1
       return se("ui.click")
     end
   end
@@ -497,9 +609,10 @@ return function(ctx, env)
   function W.close()
     st.auto = false
     if st.spinning then
-      st.spinning = false
+      st.spinning, st.phase, st.volt, st.nudgeR = false, nil, nil, nil
       Sl.collect(session())
     end
+    if Ro then Ro.close() end
   end
 
   -- ------- drawing (no tables made here)
@@ -638,14 +751,51 @@ return function(ctx, env)
         x0 + u * 0.31, y0 + u * 0.36, x0 + u * 0.31, y0 + u * 0.47, x0 + u * 0.2, y0 + u * 0.47)
     end
   end
+  -- the top symbol: Rotom's face (PMD SpriteCollab's portrait, at whole pixels when that's near the size asked) in a
+  -- gold frame; drawn by hand where there's no picture
+  local function rotomSymbol(x, y, s, a)
+    local g = G()
+    local e = env.pmd and env.pmd("rotom_f")
+    local q = e and (e.quads.Normal or e.quads.Happy)
+    local side = s * 0.8
+    local k = side * K.sc / 40
+    if q then
+      local ki = floor(k + 0.5)
+      if ki >= 1 and abs(ki - k) <= k * 0.13 then k = ki end
+      side = k * 40 / K.sc
+    end
+    local rim = s * 0.07
+    local fx, fy = x + (s - side) / 2, y + (s - side) / 2
+    K.grad(K.R(fx - rim, fy - rim, side + rim * 2, side + rim * 2), rim * 1.6, C.goldTop, C.goldDark, a)
+    if q then
+      K.col(C.white, a)
+      g.draw(e.image, q[1], floor(K.X(fx) + 0.5), floor(K.Y(fy) + 0.5), 0, k, k)
+      K.ring(K.R(fx, fy, side, side), 0, C.goldDark, 0.5 * (a or 1), 0.3)
+      return
+    end
+    K.grad(K.R(fx, fy, side, side), rim, C.voltTop, C.voltFoot, a)
+    local cx, cy, u = K.X(x + s / 2), K.Y(y + s * 0.56), s * K.sc
+    K.col(C.cyan, 0.85 * (a or 1))
+    g.polygon("fill", cx - u * 0.36, cy - u * 0.04, cx - u * 0.16, cy - u * 0.1, cx - u * 0.16, cy + u * 0.06)
+    g.polygon("fill", cx + u * 0.36, cy - u * 0.04, cx + u * 0.16, cy - u * 0.1, cx + u * 0.16, cy + u * 0.06)
+    K.col(C.rotomDark, a)
+    g.circle("fill", cx, cy, u * 0.2)
+    K.col(C.rotom, a)
+    g.circle("fill", cx, cy - u * 0.01, u * 0.17)
+    g.polygon("fill", cx - u * 0.09, cy - u * 0.13, cx + u * 0.09, cy - u * 0.13, cx + u * 0.03, cy - u * 0.36)
+    K.col(C.white, a)
+    g.ellipse("fill", cx - u * 0.07, cy - u * 0.02, u * 0.045, u * 0.06)
+    g.ellipse("fill", cx + u * 0.07, cy - u * 0.02, u * 0.045, u * 0.06)
+    K.col(C.blue, a)
+    g.circle("fill", cx - u * 0.07, cy - u * 0.02, u * 0.02)
+    g.circle("fill", cx + u * 0.07, cy - u * 0.02, u * 0.02)
+  end
   -- a reel symbol, `s` units square at x, y (its own colours whatever the theme)
   local function symbolIn(sym, i, x, y, s, a)
     if sym.art then
       art(sym.art, x, y, s, a)
     elseif sym.rocket then
-      K.grad(K.R(x + s * 0.06, y + s * 0.06, s * 0.88, s * 0.88), s * 0.2, C.goldTop, C.goldDark, a)
-      K.grad(K.R(x + s * 0.12, y + s * 0.12, s * 0.76, s * 0.76), s * 0.16, C.redTop, C.redDeep, a)
-      K.bold("R", x, y + s * 0.16, s * 0.6, C.goldTop, "center", s, a)
+      rotomSymbol(x, y, s, a)
     elseif sym.bonus then
       -- (a gold coin with a star, BONUS across it)
       local r = s * 0.4
@@ -826,10 +976,13 @@ return function(ctx, env)
       local lw = K.width(label, 7)
       local mw = money(amount, 0, 0, 7, C.white, nil, true)
       mw = tonumber(mw) or 0
-      local tx = cx - (lw + 4 + mw) / 2
+      local hw = win.heat and K.width(timesText(win.heat), 5.6) + 4 or 0
+      local tx = cx - (lw + 4 + mw + hw) / 2
       glow(cx, cy, w * 0.5, h * 1.1, C.gold, 0.28 + 0.2 * (0.5 + 0.5 * sin(clock * 9)))
       K.bold(label, tx, cy - 3.9, 7, C.goldTop)
       money(amount, tx + lw + 4, cy - 3.9, 7, C.white)
+      -- (a Hot Streak's win: what it was multiplied by)
+      if win.heat then K.bold(timesText(win.heat), tx + lw + 8 + mw, cy - 3.1, 5.6, C.hot) end
       return
     end
     -- (the sign: a slanted red plate in a gold rim, the R at its head, bulbs running along its edges -- slowly
@@ -894,47 +1047,80 @@ return function(ctx, env)
 
   -- is this reel's row (-1, 0, 1) part of a win on the line shown (0: on any), or a Bonus that paid?
   local function winCell(r, row, only)
-    local res = Sl.result
-    if res.scatters >= 3 and only == 0 and Sl.at(r, res.stops[r], row) == Sl.BONUS then return true end
-    for l = 1, res.lines do
-      if res.won[l] > 0 and (only == 0 or only == l) and r <= res.count[l] and Sl.LINES[l][r] == row then return true end
+    local ev = shown()
+    if ev.scatters >= 3 and only == 0 and ev.grid[r][row + 2] == Sl.BONUS then return true end
+    for l = 1, Sl.result.lines do
+      if ev.won[l] > 0 and (only == 0 or only == l) and r <= ev.count[l] and Sl.LINES[l][r] == row then return true end
     end
     return false
   end
 
-  -- one reel: three cells, the strip moving through them; symbols stretch as they roll, each sits on
-  -- a light of its own, the winners bounce in gold and the rest go dark
+  -- one reel: three cells. Turning (or pushed a stop by a Nudge), the strip moves through them, the symbols stretched
+  -- as they roll, a frozen cell staying where it is in front of it; stopped, its three cells as they are now (an
+  -- event may be changing them: Ro.cell). Each symbol sits on a light of its own, the winners bounce in gold and the
+  -- rest go dark
   local function drawReel(r, x, y, cw, ch, clock, lit, only)
     local n = reelLen(r)
     local clip = K.R(x, y, cw, ch * 3)
     K.grad(clip, 2, C.reelTop, C.reelFoot)
     K.scissor(clip)
     local pos = st.pos[r]
-    local base = floor(pos)
     local rolling = st.spinning and not st.stopped[r]
     local s = min(ch * 0.92, cw * 0.92)
     local pulse = 0.5 + 0.5 * sin(clock * 8)
-    for i = base - 2, base + 2 do
-      local sy = y + ch + (i - pos) * ch
-      if sy > y - ch and sy < y + ch * 3 then
-        local sym = REELS[r][(i - 1) % n + 1]
-        local ccx, ccy = x + cw / 2, sy + ch / 2
-        local sx, syy = ccx - s / 2, ccy - s / 2
-        if rolling then
-          scaleAbout(ccx, ccy, 1, 1.5)
-          symbol(sym, sx, syy, s, 0.75)
-          G().pop()
-        else
-          local won = lit and winCell(r, i - st.final[r], only)
-          if won then
+    if rolling or st.nudgeR == r then
+      local base = floor(pos)
+      for i = base - 2, base + 2 do
+        local sy = y + ch + (i - pos) * ch
+        if sy > y - ch and sy < y + ch * 3 then
+          local sym = REELS[r][(i - 1) % n + 1]
+          local ccx, ccy = x + cw / 2, sy + ch / 2
+          if rolling then
+            scaleAbout(ccx, ccy, 1, 1.5)
+            symbol(sym, ccx - s / 2, ccy - s / 2, s, 0.75)
+            G().pop()
+          else
+            glow(ccx, ccy, s * 0.66, s * 0.66, SYM_GLOW[sym] or C.white, 0.42)
+            symbol(sym, ccx - s / 2, ccy - s / 2, s, 1)
+          end
+        end
+      end
+      if Ro then
+        for i = 1, 3 do
+          local f = Ro.frozen(r, i)
+          if f ~= 0 then
+            local sy = y + (i - 1) * ch
+            K.grad(K.R(x, sy, cw, ch), 0, C.reelTop, C.reelFoot)
+            symbol(f, x + cw / 2 - s / 2, sy + ch / 2 - s / 2, s, 1)
+          end
+        end
+      end
+    else
+      -- (the landing's bounce, the whole reel's)
+      local off = (st.final[r] - pos) * ch
+      for i = 1, 3 do
+        local sym, k, a, dy, stretch = REELS[r][(st.final[r] + i - 3) % n + 1], 1, 1, 0, 1
+        if Ro then sym, k, a, dy, stretch = Ro.cell(r, i, clock) end
+        if sym ~= 0 then
+          local sy = y + (i - 1) * ch + dy
+          if not (Ro and Ro.frozen(r, i) ~= 0) then sy = sy + off end
+          local ccx, ccy = x + cw / 2, sy + ch / 2
+          local sx, syy = ccx - s / 2, ccy - s / 2
+          if lit and winCell(r, i - 2, only) then
             glow(ccx, ccy, cw * 0.62, ch * 0.72, C.gold, 0.35 + 0.35 * pulse)
             scaleAbout(ccx, ccy, 1 + 0.12 * abs(sin((clock - lit.t) * 6)))
             symbol(sym, sx, syy, s, 1)
             G().pop()
             K.ring(K.R(x + 0.7, sy + 0.7, cw - 1.4, ch - 1.4), 2, C.goldTop, 0.55 + 0.45 * pulse, 0.8)
           else
-            glow(ccx, ccy, s * 0.66, s * 0.66, SYM_GLOW[sym] or C.white, 0.42)
-            symbol(sym, sx, syy, s, 1)
+            glow(ccx, ccy, s * 0.66, s * 0.66, SYM_GLOW[sym] or C.white, 0.42 * a)
+            if k ~= 1 or stretch ~= 1 then
+              scaleAbout(ccx, ccy, k, k * stretch)
+              symbol(sym, sx, syy, s, a)
+              G().pop()
+            else
+              symbol(sym, sx, syy, s, a)
+            end
             if lit then
               K.col(C.black, 0.55)
               K.box("fill", K.R(x, sy, cw, ch))
@@ -999,7 +1185,7 @@ return function(ctx, env)
   end
   -- the tags: each line's number, in its colour while the line is played (the rest dim), aglow when it wins
   local function drawTags(rx, ry, rw, rh, clock, lit, only)
-    local res = Sl.result
+    local res, ev = Sl.result, shown()
     local n = st.spinning and res.lines or linesPlayed()
     local ch = rh / 3
     local th = min(ch / TAG.n - 0.7, 6)
@@ -1011,7 +1197,7 @@ return function(ctx, env)
       local c = LINE_C[(l - 1) % #LINE_C + 1]
       local b = K.R(tx, ty, TAG_W, th)
       if l <= n then
-        if lit and l <= res.lines and res.won[l] > 0 and (only == 0 or only == l) then
+        if lit and l <= res.lines and ev.won[l] > 0 and (only == 0 or only == l) then
           glow(tx + TAG_W / 2, ty + th / 2, TAG_W * 1.1, th * 1.5, c, 0.55 + 0.3 * sin(clock * 10))
         end
         K.col(c)
@@ -1039,7 +1225,7 @@ return function(ctx, env)
   -- with a spark running along them
   local function drawLines(rx, ry, rw, cw, ch, gap, clock, lit, only)
     local g = G()
-    local res = Sl.result
+    local res, ev = Sl.result, shown()
     local n = st.spinning and res.lines or linesPlayed()
     local xL, xR = rx - 3, rx + rw + 3
     local c1, step = rx + cw / 2, cw + gap
@@ -1049,7 +1235,7 @@ return function(ctx, env)
       local line = Sl.LINES[l]
       lineY[l] = ry + ch * (1.5 + line[3])
       local c = LINE_C[(l - 1) % #LINE_C + 1]
-      if lit and l <= res.lines and res.won[l] > 0 and (only == 0 or only == l) then
+      if lit and l <= res.lines and ev.won[l] > 0 and (only == 0 or only == l) then
         K.col(c, 0.28 * pulse)
         g.setLineWidth(3.4 * K.sc)
         lineFrom(g, l, rx, rw, c1, step, ry, ch, line)
@@ -1097,7 +1283,8 @@ return function(ctx, env)
   end
 
   -- the pay ladder: what five of each symbol pay at this bet, the win's row lit; a tap opens the
-  -- full table (one column at the side, two under the reels in portrait)
+  -- full table (one column at the side, two under the reels in portrait). The symbol Rotom charged pays double:
+  -- its row alight, x2 and the spins it has left beside it
   local function drawLadder(x, y, w, h, clock, twoCol)
     local panel = K.R(x, y, w, h)
     pane(panel, 3.5)
@@ -1113,19 +1300,46 @@ return function(ctx, env)
     local colW = (w - 2) / cols
     local s = min(rh - 0.5, 8.6)
     local fs = min(4.4, rh * 0.6)
-    local winSym = st.win and not st.spinning and Sl.result.symbol
+    local winSym = st.win and not st.spinning and shown().symbol
     local bet = Sl.BETS[betLevel()]
+    local charged, left, age = 0, 0, 9
+    if Ro then charged, left, age = Ro.charge() end
+    geo.ladOn, geo.ladRh, geo.ladCW = true, rh, colW
     for i = 1, #Sl.PAYS do
       local sym = #Sl.PAYS - i + 1
       local cl, row = floor((i - 1) / perCol), (i - 1) % perCol
       local rx, ry = x + 1 + cl * colW, y + 8 + row * rh
+      geo.ladY[sym], geo.ladRX[sym] = ry, rx + colW
       if winSym == sym then
         K.col(C.gold, 0.2 + 0.25 * (0.5 + 0.5 * sin(clock * 8)))
         K.box("fill", K.R(rx + 0.5, ry, colW - 1, rh - 0.3), 1.6)
       end
-      symbol(sym, rx + 1.5, ry + (rh - s) / 2, s, 1)
       local c = i == 1 and C.gold or (i <= 3 and C.goldTop or C.text)
-      money(Sl.PAYS[sym].x[3] * bet, rx + colW - 2, ry + (rh - fs) / 2 - 0.3, fs, c, "right")
+      local pay = Sl.PAYS[sym].x[3] * bet
+      if charged == sym then
+        -- (charged: a live wire round the row, a flash as the bolt lands)
+        local rb = K.R(rx + 0.5, ry, colW - 1, rh - 0.3)
+        local p = 0.5 + 0.5 * sin(clock * 7)
+        K.themeHold(true)
+        K.col(C.volt, 0.14 + 0.08 * p)
+        K.box("fill", rb, 1.6)
+        K.ring(rb, 1.6, C.volt, 0.6 + 0.4 * p, 0.5)
+        glow(rx + colW / 2, ry + rh / 2, colW * 0.6, rh * 1.1, C.volt, 0.2 + 0.12 * p)
+        if age >= 0 and age < 0.45 then
+          K.col(C.white, 0.7 * (1 - age / 0.45))
+          K.box("fill", rb, 1.6)
+        end
+        local ts = min(3.8, rh * 0.5)
+        local tw = K.width(timesText(2), ts)
+        K.bold(timesText(2), rx + s + 3, ry + (rh - ts) / 2 - 0.3, ts, C.volt)
+        K.col(C.bg, 0.75)
+        K.box("fill", K.R(rx + s + 4.2 + tw, ry + (rh - 3.6) / 2, 4.6, 3.6), 1.2)
+        K.text(numText(left), rx + s + 4.2 + tw, ry + (rh - 3.6) / 2 + 0.25, 2.8, C.text, "center", 4.6)
+        K.themeHold(false)
+        c, pay = C.volt, pay * 2
+      end
+      symbol(sym, rx + 1.5, ry + (rh - s) / 2, s, 1)
+      money(pay, rx + colW - 2, ry + (rh - fs) / 2 - 0.3, fs, c, "right")
     end
   end
 
@@ -1274,7 +1488,40 @@ return function(ctx, env)
     end
   end
 
-  -- it all, by the window's shape: pay ladder | reels | spin in a wide one, stacked in a narrow one
+  -- the marquee over the reels: Rotom's dock at its left, then the sign -- or Rotom's line, or an event's plate,
+  -- over it (Ro.band says how much of the sign they cover; it sets the room the sign has)
+  local function drawBand(x, y, w, clock)
+    geo.bandX, geo.bandY, geo.bandW, geo.bandH = x, y, w, BAND
+    geo.homeX, geo.homeY = x + 10.5, y + BAND - 4.8
+    geo.px = Ckit and Ckit.snap(0.62) or 0.62
+    geo.contX, geo.contW = x, w
+    geo.ok = true
+    local cover = Ro and Ro.band(clock) or 0
+    if cover < 0.98 then
+      local f0 = K.getFade()
+      K.setFade(f0 * (1 - cover))
+      drawLogo(geo.contX, y + (BAND - 10) / 2, geo.contW, 10, clock)
+      K.setFade(f0)
+    end
+    if Ro then Ro.drawBand(clock) end
+  end
+  -- (the reels' place and size, for Rotom, before anything of this frame is drawn)
+  local function setReels(rx, ry, cw, ch, rg)
+    geo.rx, geo.ry, geo.cw, geo.ch, geo.gap = rx, ry, cw, ch, rg
+    geo.rw, geo.rh, geo.sym = cw * NREELS + rg * (NREELS - 1), ch * 3, min(ch * 0.92, cw * 0.92)
+  end
+  -- the pay table's button, where there's no ladder to tap
+  local function drawTableButton(x, y, w, h)
+    local qb = K.R(x, y, w, h)
+    pane(qb, 3)
+    local t = T("slots.payTable")
+    local fs = K.fit(t, 4, w - 3)
+    K.text(t, x, y + (h - fs) / 2 - 0.4, fs, st.spinning and C.faint or C.gold, "center", w)
+    K.addHit(qb, "win", PAYTABLE)
+  end
+
+  -- it all, by the window's shape: pay ladder | marquee and reels | spin in a wide one (no ladder in a small one:
+  -- the Kanto Gear's panel), stacked in an upright one
   local function drawMachine(x, y, w, h, clock, portrait)
     local win = st.win
     if win and win.tier.shake > 0 then
@@ -1285,57 +1532,77 @@ return function(ctx, env)
       end
     end
     local hudH, gap, rg, frame = 15, 3, 1.2, 4.4
-    if not (portrait or w < 170) then
+    geo.ladOn = false
+    if not portrait and (w >= 170 or w >= h * 1.15) then
+      local small = w < 170
       local sideW = max(38, min(46, floor(w * 0.2)))
-      local ladW = max(44, min(58, floor(w * 0.23)))
+      local ladW = small and 0 or max(44, min(58, floor(w * 0.23)))
       local stageH = h - hudH - gap
-      local cx, cw0 = x + ladW + gap, w - ladW - sideW - gap * 2
-      local logoH = 10
-      local ch = (stageH - logoH - frame) / 3
-      -- (the lines' tags down both sides while each has room for its number)
-      mv.tags = ch / TAG.n >= 4.2
-      local side = mv.tags and (TAG_W + 4.4) * 2 + 1 or frame + 6
-      local cw = min((cw0 - side - rg * (NREELS - 1)) / NREELS, ch * 1.5)
+      local cx = x + ladW + (small and 0 or gap)
+      local cw0 = x + w - sideW - gap - cx
+      local ch = (stageH - BAND - frame) / 3
+      -- (the lines' tags down both sides while each has room for its number and the cells stay wide enough)
+      local cw = (cw0 - (TAG_W + 4.4) * 2 - 1 - rg * (NREELS - 1)) / NREELS
+      mv.tags = ch / TAG.n >= 4.2 and cw >= ch * 0.72
+      if not mv.tags then cw = (cw0 - frame - 6 - rg * (NREELS - 1)) / NREELS end
+      cw = min(cw, ch * 1.5)
+      ch = min(ch, cw * 1.4)
       local rw = cw * NREELS + rg * (NREELS - 1)
-      drawLadder(x, y, ladW, stageH, clock, false)
-      drawLogo(cx, y, cw0, logoH, clock)
-      drawReels(cx + (cw0 - rw) / 2, y + logoH + 2.2, cw, ch, rg, clock)
+      local ry = y + BAND + 2.2 + (stageH - BAND - frame - ch * 3) / 2
+      setReels(cx + (cw0 - rw) / 2, ry, cw, ch, rg)
+      if not small then drawLadder(x, y, ladW, stageH, clock, false) end
+      drawBand(cx, y, cw0, clock)
+      drawReels(geo.rx, ry, cw, ch, rg, clock)
       local sx = x + w - sideW
       drawLinesChoice(sx, y, sideW)
       drawAuto(sx, y + 15.5, sideW, 8, clock)
-      local room = stageH - 25
+      local top = 25
+      if small then
+        drawTableButton(sx, y + 25, sideW, 8)
+        top = 34.5
+      end
+      local room = stageH - top
       local d = min(sideW - 1, room - 1, 44)
-      drawSpin(sx + sideW / 2, y + 25 + room / 2, d, clock)
+      drawSpin(sx + sideW / 2, y + top + room / 2, d, clock)
       drawHud(x, y + h - hudH, w, hudH, clock)
     else
-      local logoH, spinH = 12, 44
-      local roomH = (h - logoH - frame - hudH - spinH - gap * 2) / 3
+      local spinH = max(28, min(44, floor(h * 0.25)))
+      local avail = h - BAND - 2.2 - frame - hudH - spinH - gap * 2
       local cw = (w - (TAG_W + 4.4) * 2 - 1 - rg * (NREELS - 1)) / NREELS
-      local ch = min(cw * 1.05, roomH)
+      -- (room for the ladder under the reels, the cells staying about square; else taller cells)
+      local ladH = avail - cw * 1.05 * 3 - gap
+      local ch
+      if ladH >= 34 then
+        ch = cw * 1.05
+      else
+        ladH = 0
+        ch = min(cw * 1.25, avail / 3)
+      end
       mv.tags = ch / TAG.n >= 4.2
       if not mv.tags then
         cw = (w - frame - 6 - rg * (NREELS - 1)) / NREELS
-        ch = min(cw * 1.05, roomH)
+        ch = min(cw * (ladH > 0 and 1.05 or 1.25), ladH > 0 and ch or avail / 3)
       end
       local rw = cw * NREELS + rg * (NREELS - 1)
       local rh = ch * 3 + frame
-      drawLogo(x, y, w, logoH, clock)
-      drawReels(x + (w - rw) / 2, y + logoH + 2.2, cw, ch, rg, clock)
       local spinY = y + h - hudH - gap - spinH
-      local ladY = y + logoH + rh + gap
-      if spinY - gap - ladY >= 30 then drawLadder(x, ladY, w, spinY - gap - ladY, clock, true) end
+      -- (what's left over goes round the reels)
+      local spare = max(0, spinY - gap - (y + BAND + 2.2 + rh) - (ladH > 0 and ladH + gap or 0))
+      local ry = y + BAND + 2.2 + spare * (ladH > 0 and 0 or 0.5)
+      setReels(x + (w - rw) / 2, ry, cw, ch, rg)
+      drawBand(x, y, w, clock)
+      drawReels(geo.rx, ry, cw, ch, rg, clock)
+      if ladH > 0 then drawLadder(x, ry + rh + gap - 1, w, spinY - gap - (ry + rh + gap - 1), clock, true) end
       local sideW = (w - spinH) / 2 - 4
-      drawLinesChoice(x, spinY + 6, sideW)
-      drawAuto(x, spinY + 22, sideW, 9, clock)
+      local cy0 = spinY + (spinH - 25) / 2
+      drawLinesChoice(x, cy0, sideW)
+      drawAuto(x, cy0 + 16, sideW, 9, clock)
       drawSpin(x + w / 2, spinY + spinH / 2, spinH, clock)
       -- (the pay table's button, for when there's no room for the ladder)
-      local qb = K.R(x + w - sideW, spinY + 14, sideW, 14)
-      pane(qb, 3)
-      local t = T("slots.payTable")
-      K.text(t, qb[1], qb[2] + 4.6, K.fit(t, 4, qb[3] - 3), st.spinning and C.faint or C.gold, "center", qb[3])
-      K.addHit(qb, "win", PAYTABLE)
+      drawTableButton(x + w - sideW, spinY + (spinH - 14) / 2, sideW, 14)
       drawHud(x, y + h - hudH, w, hudH, clock)
     end
+    if Ro then Ro.drawOver(clock) end
   end
 
   -- a big win takes the whole window: dimmed, rays turning behind it; then (over the coins) the
@@ -1388,6 +1655,13 @@ return function(ctx, env)
     if win.tickets > 0 then
       ticket(px + mw + 3, my + 3.2, 5.4, a)
       K.bold(plusTickets(win.tickets), px + mw + 12, my + 2.6, 6, C.gold, nil, nil, a)
+    end
+    -- (a Hot Streak's win: what it was multiplied by)
+    if win.heat then
+      local ht = T("slots.ev.heat")
+      local hw = K.width(ht, 4.6) + K.width(timesText(win.heat), 6.4) + 3
+      K.bold(ht, cx - hw / 2, my + 15.4, 4.6, C.hot, nil, nil, a)
+      K.bold(timesText(win.heat), cx + hw / 2 - K.width(timesText(win.heat), 6.4), my + 14.2, 6.4, C.goldTop, nil, nil, a)
     end
     G().pop()
     sparkle(cx - body[3] * 0.33, cy - size * 0.7, 3 + sin(clock * 9) * 1.4, C.white, a)
@@ -1453,35 +1727,36 @@ return function(ctx, env)
     G().pop()
   end
 
-  -- the pay table: three, four and five of each symbol (× the bet on a line, five's tickets), the
-  -- wild and the Bonus underneath
-  local function drawTable(x, y, w, h, clock)
-    K.auditLayer()
-    -- (it pops in: a card of smoked glass, a gold line round it, over the machine dimmed)
-    local age = clock - mv.tableAt
-    local f0 = K.getFade()
-    local fa = min(1, age / 0.16)
-    K.setFade(f0 * fa)
-    K.col(C.shade)
-    K.box("fill", K.R(x, y, w, h))
-    local tw, th = min(w - 8, 164), min(h - 6, 112)
-    local tx, ty = x + (w - tw) / 2, y + (h - th) / 2
-    local popped = age < 0.4
-    if popped then scaleAbout(tx + tw / 2, ty + th / 2, 0.88 + 0.12 * K.outBack(age / 0.3)) end
-    K.glass(K.R(tx, ty, tw, th), 6, 0.84, C.smoke, 0.45, 0.5)
-    K.ring(K.R(tx + 1.2, ty + 1.2, tw - 2.4, th - 2.4), 5, C.gold, 0.6, 0.5)
-    K.bold(T("slots.payTable"), tx, ty + 2.5, 5, C.gold, "center", tw)
-    K.text(T("slots.perLine"), tx + 4, ty + 3.4, 3.2, C.faint)
-    K.text(T("slots.ticketNote"), tx + tw - 44, ty + 3.4, 3.2, C.faint, "right", 40)
+  -- the pay table, two pages (its tabs; < > turn it): three, four and five of each symbol (× the bet on a line,
+  -- five's tickets) with the wild and the Bonus underneath, and Rotom's tricks -- each event, what it does
+  local TRICKS = { "nudge", "charge", "volt", "mow", "wash", "heat", "wind", "cold" }
+  local TRICK_NAME = { nudge = "slots.ev.nudge", charge = "slots.ev.charge", volt = "slots.ev.volt", mow = "slots.ev.mow",
+                       wash = "slots.ev.wash", heat = "slots.ev.heat", wind = "slots.ev.wind", cold = "slots.ev.cold" }
+  local TRICK_RULE = { nudge = "slots.rule.nudge", charge = "slots.rule.charge", volt = "slots.rule.volt", mow = "slots.rule.mow",
+                       wash = "slots.rule.wash", heat = "slots.rule.heat", wind = "slots.rule.wind", cold = "slots.rule.cold" }
+  local TRICK_FACE = { nudge = "rotom_f", charge = "rotom_f", volt = "rotom_f", mow = "rotom_mow_f", wash = "rotom_wash_f",
+                       heat = "rotom_heat_f", wind = "rotom_fan_f", cold = "rotom_frost_f" }
+  local TRICK_C = { nudge = C.gold, charge = C.volt, volt = C.cyan, mow = C.green, wash = C.blue, heat = C.hot, wind = C.cyan,
+                    cold = C.glass }
+  local ruleText = K.textCache(function(i)
+    local kind = TRICKS[i]
+    if kind == "charge" then return T.f(TRICK_RULE[kind], Sl.CHARGE_SPINS) end
+    if kind == "heat" then return T.f(TRICK_RULE[kind], Sl.HEAT_SPINS, Sl.HEAT_MAX) end
+    if kind == "cold" then return T.f(TRICK_RULE[kind], Sl.COLD_SPINS) end
+    return T(TRICK_RULE[kind])
+  end)
+  local function drawPays(tx, ty, tw, th)
+    K.text(T("slots.perLine"), tx + 4, ty + 10.2, 3.2, C.faint)
+    K.text(T("slots.ticketNote"), tx + tw - 44, ty + 10.2, 3.2, C.faint, "right", 40)
     local notes = 19
     local rows = #Sl.PAYS
-    local rh = (th - 14 - notes) / rows
+    local rh = (th - 20 - notes) / rows
     local s = min(rh - 0.6, 8.4)
     local col = tw * 0.17
     local cx0 = tx + 20
-    for k = 3, 5 do K.bold(numText(k), cx0 + (k - 3) * col, ty + 9, 3.8, C.soft, "right", col - 3) end
+    for k = 3, 5 do K.bold(numText(k), cx0 + (k - 3) * col, ty + 14.6, 3.8, C.soft, "right", col - 3) end
     for i = 1, rows do
-      local ry = ty + 13.5 + (i - 1) * rh
+      local ry = ty + 19.2 + (i - 1) * rh
       local sym = rows - i + 1
       symbol(sym, tx + 5, ry + (rh - s) / 2, s, 1)
       local top = i <= 2
@@ -1503,6 +1778,62 @@ return function(ctx, env)
     symbol(Sl.BONUS, tx + 4.5, ny + 8.2, 8, 1)
     local bn = bonusNote(1)
     K.text(bn, tx + 15, ny + 10.4, K.fit(bn, 3.9, tw - 19), C.text)
+  end
+  local function drawTricks(tx, ty, tw, th)
+    local n = #TRICKS
+    local rh = (th - 12.5) / n
+    local fs = min(rh - 1.2, 9.4)
+    for i = 1, n do
+      local kind = TRICKS[i]
+      local ry = ty + 11 + (i - 1) * rh
+      local c = TRICK_C[kind]
+      K.col(c, 0.1)
+      K.box("fill", K.R(tx + 3, ry + 0.3, tw - 6, rh - 0.6), 1.6)
+      K.col(c, 0.9)
+      K.box("fill", K.R(tx + 3, ry + 0.3, 0.9, rh - 0.6), 0.4)
+      if not (Ckit and Ckit.portrait(TRICK_FACE[kind], "Normal", tx + 5.4, ry + (rh - fs) / 2, fs, 1)) then
+        K.col(c, 0.5)
+        K.box("fill", K.R(tx + 5.4, ry + (rh - fs) / 2, fs, fs), 1)
+      end
+      local nx = tx + 7.4 + fs
+      local name = T(TRICK_NAME[kind])
+      local ns = min(4, rh * 0.42)
+      K.bold(name, nx, ry + rh * 0.24 - ns * 0.6, ns, c)
+      local rule = ruleText(i)
+      local rs = K.fit(rule, min(3.5, rh * 0.36), tx + tw - 5 - nx)
+      K.text(rule, nx, ry + rh * 0.68 - rs * 0.62, rs, C.text)
+    end
+  end
+  local function drawTable(x, y, w, h, clock)
+    K.auditLayer()
+    -- (it pops in: a card of smoked glass, a gold line round it, over the machine dimmed)
+    local age = clock - mv.tableAt
+    local f0 = K.getFade()
+    local fa = min(1, age / 0.16)
+    K.setFade(f0 * fa)
+    K.col(C.shade)
+    K.box("fill", K.R(x, y, w, h))
+    local tw, th = min(w - 8, 170), min(h - 6, 118)
+    local tx, ty = x + (w - tw) / 2, y + (h - th) / 2
+    local popped = age < 0.4
+    if popped then scaleAbout(tx + tw / 2, ty + th / 2, 0.88 + 0.12 * K.outBack(age / 0.3)) end
+    K.glass(K.R(tx, ty, tw, th), 6, 0.84, C.smoke, 0.45, 0.5)
+    K.ring(K.R(tx + 1.2, ty + 1.2, tw - 2.4, th - 2.4), 5, C.gold, 0.6, 0.5)
+    -- (the two pages' tabs)
+    local half = (tw - 10) / 2
+    for i = 1, 2 do
+      local b = K.R(tx + 4 + (i - 1) * (half + 2), ty + 2.6, half, 6.4)
+      local t = T(i == 1 and "slots.payTable" or "slots.tricks")
+      if st.page == i then
+        K.grad(b, 2, C.goldTop, C.goldDark)
+        K.bold(t, b[1], b[2] + 1.1, K.fit(t, 4.2, half - 3), C.bg, "center", half)
+      else
+        pane(b, 2, 0.12, 0.3)
+        K.text(t, b[1], b[2] + 1.1, K.fit(t, 4.2, half - 3), C.soft, "center", half)
+      end
+      K.addHit(b, "win", TABLE_PAGE + i)
+    end
+    if st.page == 1 then drawPays(tx, ty, tw, th) else drawTricks(tx, ty, tw, th) end
     if popped then G().pop() end
     K.setFade(f0)
   end
@@ -1608,6 +1939,7 @@ return function(ctx, env)
   function W.draw(body, clock, portrait)
     local x, y, w, h = body[1], body[2], body[3], body[4]
     st.bx, st.by, st.bw = x, y, w
+    geo.bx, geo.by, geo.bw, geo.bh = x, y, w, h
     gx = K.textScale() - 1
     limitTick()
     advance(now())
@@ -1633,6 +1965,31 @@ return function(ctx, env)
 
   -- (the reels start somewhere of their own)
   for r = 1, NREELS do st.pos[r], st.final[r] = r * 5, r * 5 end
+  -- Rotom: the host and its events' show (the Casino's kit and the tables' host, made here when the machine is
+  -- opened by itself)
+  if env.slotsRotom and (Ckit or env.casinoKit) then
+    if not Ckit then
+      Ckit = env.casinoKit(env)
+      env.ck = Ckit
+    end
+    -- (the tables' host kit, the Casino's: made here when this window is opened before the Casino's own)
+    if not env.casinoHs and env.casinoHost then env.casinoHs = env.casinoHost(env, Ckit) end
+    local Hs = env.casinoHs
+    local ok, got = pcall(env.slotsRotom, ctx, env, {
+      st = st, geo = geo, Sl = Sl, T = T, ck = Ckit, host = Hs, symbol = symbol, glow = glow, se = se,
+      lineAt = function(px, line) return lineAtX(px, geo.rx + geo.cw / 2, geo.cw + geo.gap, geo.ry, geo.ch, line) end,
+    })
+    if ok and type(got) == "table" then
+      Ro = got
+      if env.prewarm then
+        for _, group in ipairs(Ro.SOUNDS) do pcall(env.prewarm, group[2], group[1]) end
+      end
+      Ro.open(now(), st.final)
+    elseif env.log then
+      pcall(env.log, "slots: Rotom didn't come (%s)", tostring(got))
+    end
+  end
+  W.rotom = Ro
   limitTick(true)
   -- (free spins left from before: they carry on)
   if Sl.freeState() then st.nextAt = now() + 1 end

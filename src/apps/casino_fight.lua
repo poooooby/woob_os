@@ -1,5 +1,9 @@
--- Live Fights: two Pokémon in a ring, in real time, and a bet on one of them (the model is src/casino/fight.lua,
--- Cs.fight: the fighters, the odds, the bout's timeline; this window only shows it).
+-- Bone Club (once Live Fights): two Pokémon in a ring, in real time, and a bet on one of them (the model is
+-- src/casino/fight.lua, Cs.fight: the fighters, the odds, the bout's timeline; this window only shows it). Marowak
+-- calls it (src/apps/casino_host.lua: "host.fight.<event>.<n>", a variant for each event, made for the whole bout
+-- when it's bet on, each with the face it's said with): where the ring leaves room it sits ringside behind a
+-- commentator's desk in a pool of light (hopping at a critical hit, swinging its bone at a knockout), else its face
+-- is in a frame at the head of the commentary bar under the ring; the bar has its name on a crimson tab.
 --
 -- The card: three bouts, each two fighters facing each other (idling sprites, names, types, the IVs' grade as
 -- stars, the odds under each), the tale of the tape for the chosen one where there's room (HP, Attack and Speed
@@ -45,12 +49,14 @@ local TYPE_KEY = {
   [14] = "type.14", [15] = "type.15", [16] = "type.16", [17] = "type.17",
 }
 local KIND_KEY = { close = "fight.kind.close", clear = "fight.kind.clear", david = "fight.kind.david" }
-local SAY = {
-  nap = "fight.say.nap", idle = "fight.say.idle", showoff = "fight.say.showoff", fright = "fight.say.fright",
-  wake = "fight.say.wake", wind = "fight.say.wind", slip = "fight.say.slip", crowd = "fight.say.crowd",
-  splash = "fight.say.splash", counter = "fight.say.counter",
-}
-local HIT_SAY = { "fight.say.hit1", "fight.say.hit2", "fight.say.hit3", "fight.say.hit4" }
+-- (Marowak's events: host.fight.<event>; the event kinds it has a line of its own for)
+local SAY = { nap = true, idle = true, showoff = true, fright = true, wake = true, wind = true, slip = true, crowd = true,
+              splash = true, counter = true }
+-- (the face it says each with: PMD's portraits)
+local FACE = { start = "Shouting", hit = "Determined", crit = "Surprised", super = "Inspired", weak = "Sigh", free = "Happy",
+               miss = "Surprised", nap = "Sigh", idle = "Worried", showoff = "Happy", fright = "Worried", wake = "Determined",
+               wind = "Inspired", slip = "Pain", crowd = "Joyous", splash = "Sigh", flail = "Stunned", counter = "Surprised",
+               ko = "Shouting", upset = "Stunned", time = "Determined", won = "Joyous", lost = "Worried" }
 local REASON = { money = "reason.fight.money", busy = "reason.fight.busy", stake = "reason.fight.stake", bout = "reason.fight.bout" }
 local EFF_TEXT = { [0.25] = "×0.25", [0.5] = "×0.5", [1] = "×1", [2] = "×2", [4] = "×4" }
 local OUT_KIND = { nap = true, idle = true, showoff = true, fright = true }
@@ -87,9 +93,10 @@ return function(ctx, env)
     env.ck = Ck
   end
   local C, Fi = Ck.C, Cs.fight
+  local RK = Ck.ROCKET
   local F = Fi.F
   local LOOK = Ck.STAGE.fight
-  local W = { title = "Pit Cage", look = LOOK }
+  local W = { title = "Bone Club", look = LOOK }
   local function session() return ctx.session or (env.session and env.session()) end
   local function now() return env.now and env.now() or 0 end
   local function G() return K.graphics() end
@@ -99,6 +106,12 @@ return function(ctx, env)
   end
   -- (a bout left unsettled by a window that never closed: paid before anything else)
   if Fi.result() then Fi.settle(session()) end
+  -- Marowak, calling the bouts
+  local Hs = env.casinoHs
+  local host = Hs and Hs.new({ key = "marowak", words = "host.fight", name = "host.name.marowak", idle = false })
+  local function line(event, ...)
+    return host and Hs.pick(host, event, ...) or ""
+  end
 
   -- (st.fx: the two fighters as they're shown, for a test to look at)
   local st = {
@@ -107,6 +120,11 @@ return function(ctx, env)
     endAt = nil, paid = 0, tickets = 0, won = false, shown = false,
   }
   W.state = st
+  -- (a line made earlier, up now: the bar's words, Marowak's face and voice)
+  local function call(text, face, clock)
+    st.caption, st.capAt = text, clock
+    if host then Hs.show(host, text, face, 3, 600) end
+  end
   -- the motion (numbers only)
   local mv = { lastT = nil, clock = 0, dt = 0, cardAt = nil, tapeAt = -10, pays = nil, hype = 0.15, shake0 = -10, shakeAmp = 0,
                effShown = { 0, 0 }, bell = false, bob = 0, top = 0, left = 0, right = 0, look = nil }
@@ -182,20 +200,29 @@ return function(ctx, env)
       local e = ev[i]
       local who, k = e.who, e.kind
       local me, other = who == 1 and n1 or n2, who == 1 and n2 or n1
-      local text
+      local text, ev
       if k == "hit" then
         local free = (who == 1 and out2) or (who == 2 and out1)
         hits = hits + 1
-        if e.flail then text = T.f("fight.say.flail", me)
-        elseif free then text = T.f("fight.say.free", me)
-        elseif e.crit then text = T.f("fight.say.crit", me)
-        elseif e.eff > 1 and hits % 3 == 1 then text = T.f("fight.say.super", me)
-        elseif e.eff < 1 and hits % 3 == 1 then text = T.f("fight.say.weak", me)
-        else text = T.f(HIT_SAY[hits % #HIT_SAY + 1], me) end
-      elseif k == "miss" then text = T.f("fight.say.miss", other)
-      elseif k == "ko" then text = T.f("fight.say.ko", me, other)
-      elseif k == "time" then text = T.f("fight.say.time", other)
-      else text = T.f(SAY[k] or "fight.say.hit1", me) end
+        if e.flail then ev = "flail"
+        elseif free then ev = "free"
+        elseif e.crit then ev = "crit"
+        elseif e.eff > 1 and hits % 3 == 1 then ev = "super"
+        elseif e.eff < 1 and hits % 3 == 1 then ev = "weak"
+        else ev = "hit" end
+        text = line(ev, me)
+      elseif k == "miss" then ev, text = "miss", line("miss", other)
+      elseif k == "ko" then
+        -- (`who` is the one down: the winner the underdog -- the longer odds -- is an upset)
+        local o = b.odds
+        ev = (o and o[3 - who] > o[who]) and "upset" or "ko"
+        text = line(ev, me, other)
+      elseif k == "time" then ev, text = "time", line("time", other)
+      else
+        ev = SAY[k] and k or "hit"
+        text = line(ev, me)
+      end
+      e.face = FACE[ev]
       if OUT_KIND[k] then
         if who == 1 then out1 = true else out2 = true end
       elseif k == "wake" then
@@ -206,21 +233,23 @@ return function(ctx, env)
       e.lead = (k == "hit" or k == "miss" or k == "counter") and Ck.hitAt(key, "Attack") or (k == "splash" and 0.2 or 0)
       e.pre = e.t - e.lead
     end
-    return T.f("fight.say.start", n1, n2)
+    -- (the last word, once the result is in: the player's pick)
+    st.final = line(res.won and "won" or "lost")
+    return line("start", n1, n2)
   end
 
   local function finish()
     local paid, tickets = Fi.collect(session())
     st.paid, st.tickets, st.won = paid or 0, tickets or 0, st.res.won
     st.mode, st.endAt, st.shown = "over", now(), false
+    if st.final then call(st.final, FACE[st.won and "won" or "lost"], mv.clock) end
   end
 
   local function apply(e, quiet)
     local who, k = e.who, e.kind
     local X, Y = fx[who], fx[3 - who]
     fx[1].hpT, fx[2].hpT = e.hp1 / fx[1].hpMax, e.hp2 / fx[2].hpMax
-    st.caption = e.text
-    if not quiet then st.capAt = mv.clock end
+    if quiet then st.caption = e.text else call(e.text, e.face, mv.clock) end
     if k == "hit" or k == "counter" then
       local side = st.res.bout.side[who]
       if not quiet then
@@ -231,6 +260,7 @@ return function(ctx, env)
         mv.hype = max(mv.hype, e.crit and 0.9 or 0.5)
         if e.crit or e.flail then
           mv.shake0, mv.shakeAmp = mv.clock, e.flail and 2.2 or 1.4
+          if host then Hs.act(host, "Hop", true) end
           pop(T("fight.pop.crit"), Y.x, Y.head - 9, C.gold, 4.4, PL.gold)
           se("SE_M_MEGA_KICK")
         elseif k == "counter" then
@@ -290,6 +320,7 @@ return function(ctx, env)
     elseif k == "ko" or k == "time" then
       -- (who: the loser)
       if k == "ko" then X.ko0 = e.t else X.lost0 = e.t end
+      if host and not quiet then Hs.act(host, k == "ko" and "Swing" or "Hop", true) end
       X.out, Y.out = nil, nil
       Y.win0 = e.t
       mv.hype = 1
@@ -347,7 +378,7 @@ return function(ctx, env)
     if stake <= 0 then return toast(T("reason.fight.money"), true) end
     local res, why = Fi.bet(session(), st.bout, st.side, stake)
     if not res then return toast(T(REASON[why] or "reason.fight.bout"), true) end
-    st.caption, st.capAt = prepare(res), mv.clock
+    call(prepare(res), FACE.start, mv.clock)
     st.res, st.mode, st.t0, st.ft, st.at, st.pre, st.n = res, "fight", now(), 0, 1, 1, #res.events
     st.endAt, st.paid, st.tickets, st.won, st.shown = nil, 0, 0, false, false
     for i = 1, 2 do
@@ -1051,6 +1082,34 @@ return function(ctx, env)
     K.col(C.gold)
     K.box("fill", K.R(fx1 - 1.6, fy - ph * 1.15 - 1, 3.2, 1.6), 0.7)
     K.box("fill", K.R(fx2 - 1.6, fy - ph * 1.15 - 1, 3.2, 1.6), 0.7)
+    -- Marowak ringside, where the ring leaves the room: behind its desk (a crimson stripe, a microphone), lit
+    local side = (cx - rx * 1.03) - ax
+    mv.ringside = host ~= nil and side >= 22
+    if mv.ringside then
+      local mpx = Ck.snap(min(side * 0.72 / 24, h * 0.26 / 25))
+      local mx, mfoot = ax + side * 0.5, ay + h - 1.6
+      local nfs = 2.7
+      local dw, dh = min(side - 4, max(24 * mpx + 5, (host.name and K.width(host.name, nfs) or 0) + 12)), 5.4
+      Hs.spot(mx, mfoot - 1, dw * 0.75)
+      Hs.sprite(host, mx, mfoot - dh + 1.2, mpx)
+      -- (the desk: its front the name's plate, the voice's bars at its end; a microphone on it)
+      K.col(C.black, 0.4)
+      g.rectangle("fill", K.X(mx - dw / 2 + 0.6), K.Y(mfoot - dh + 0.8), dw * sc, dh * sc)
+      Ck.chamfer(K.R(mx - dw / 2, mfoot - dh, dw, dh), 1.4, RK.crimson, 1, RK.white, 0.3)
+      K.col(RK.gunmetal)
+      g.rectangle("fill", K.X(mx - dw / 2 - 0.8), K.Y(mfoot - dh - 0.9), (dw + 1.6) * sc, 1.1 * sc)
+      if host.name then K.bold(host.name, mx - dw / 2 + 2.2, mfoot - dh + (dh - nfs * 1.2) / 2, nfs, RK.white) end
+      local speaking = Hs.speaking(host)
+      local tt = clock - st.capAt
+      for i = 0, 2 do
+        local bh = speaking and (0.7 + 2.1 * (0.5 + 0.5 * sin(tt * (17 + i * 5) + i * 2.1))) or 0.7
+        K.col(RK.white, speaking and 0.95 or 0.5)
+        g.rectangle("fill", K.X(mx + dw / 2 - 5.2 + i * 1.25), K.Y(mfoot - 1.2 - bh), 0.7 * sc, bh * sc)
+      end
+      K.col(RK.amber, 0.95)
+      g.rectangle("fill", K.X(mx + dw * 0.3), K.Y(mfoot - dh - 3.4), max(1, 0.3 * sc), 2.6 * sc)
+      g.circle("fill", K.X(mx + dw * 0.3 + 0.15), K.Y(mfoot - dh - 3.6), 0.85 * sc)
+    end
     drawPops(clock)
     -- the clock, and the bet in the pick's corner
     local res = st.res
@@ -1157,28 +1216,51 @@ return function(ctx, env)
     K.bold(vs, x + hw, by + (bh - 3.2 * 1.2) / 2, min(3.2, K.fit(vs, 3.2, mid - 4)), C.white, "center", mid)
   end
 
-  -- the line under the ring: a slanted plate, its words sliding in as they change
+  -- the commentary bar under the ring: Marowak's face in its frame at the head (when it isn't sitting ringside), its
+  -- name on a crimson tab over the bar's edge (the voice's bars moving while it talks), the words sliding in
   local function drawCaption(x, y, w, h, clock)
     local text = st.caption
     local e = K.outCubic((clock - st.capAt) / 0.22)
+    local g = G()
+    local sc = K.sc
+    if host and not mv.ringside then
+      local cs = h
+      Hs.cam(host, x + 0.5, y, cs)
+      x, w = x + cs + 2, w - cs - 2
+    end
     if K.retro() then
       local fs = K.fit(text, 4.8, w - 6)
       Ck.pane(K.R(x, y, w, h), 2.6, 0.1, 0.3)
       K.bold(text, x + 3, y + (h - fs) / 2 - fs * 0.1 + (1 - e) * 1.6, fs, C.text, "center", w - 6, 0.25 + 0.75 * e)
-      return
+    else
+      local lean = min(4, h * 0.36)
+      local cb = K.R(x, y, w, h)
+      Ck.plate(cb, PL.dark[1], PL.dark[2], lean, 0.95)
+      -- (a tab in the stage's colour at its head, two stripes at its end)
+      K.col(LOOK.plateTop)
+      K.slant(K.R(x, y, 3 + lean, h), lean)
+      K.col(LOOK.plateTop, 0.55)
+      K.slant(K.R(x + w - 4 - lean, y, 2 + lean, h), lean)
+      K.col(LOOK.plateTop, 0.28)
+      K.slant(K.R(x + w - 6.6 - lean, y, 1.4 + lean, h), lean)
+      local fs = K.fit(text, 4.8, w - 22)
+      K.bold(text, x + 9 + (1 - e) * 10, y + (h - fs) / 2 - fs * 0.1 + (host and 0.6 or 0), fs, C.white, "center", w - 22, 0.1 + 0.9 * e)
     end
-    local lean = min(4, h * 0.36)
-    local cb = K.R(x, y, w, h)
-    Ck.plate(cb, PL.dark[1], PL.dark[2], lean, 0.95)
-    -- (a tab in the stage's colour at its head, two stripes at its end)
-    K.col(LOOK.plateTop)
-    K.slant(K.R(x, y, 3 + lean, h), lean)
-    K.col(LOOK.plateTop, 0.55)
-    K.slant(K.R(x + w - 4 - lean, y, 2 + lean, h), lean)
-    K.col(LOOK.plateTop, 0.28)
-    K.slant(K.R(x + w - 6.6 - lean, y, 1.4 + lean, h), lean)
-    local fs = K.fit(text, 4.8, w - 22)
-    K.bold(text, x + 9 + (1 - e) * 10, y + (h - fs) / 2 - fs * 0.1, fs, C.white, "center", w - 22, 0.1 + 0.9 * e)
+    -- the name's tab (ringside, the desk's front has it)
+    if host and host.name and not mv.ringside then
+      local th, fs = 4.2, 2.7
+      local tw = K.width(host.name, fs) + 10.5
+      local tx, ty = x + 7, y - th * 0.55
+      Ck.chamfer(K.R(tx, ty, tw, th), 1.2, RK.crimson, 1, RK.white, 0.25)
+      K.bold(host.name, tx + 2, ty + (th - fs * 1.2) / 2, fs, RK.white)
+      local speaking = Hs.speaking(host)
+      local tt = clock - st.capAt
+      for i = 0, 2 do
+        local bh = speaking and (0.7 + 1.9 * (0.5 + 0.5 * math.sin(tt * (17 + i * 5) + i * 2.1))) or 0.7
+        K.col(RK.white, speaking and 0.95 or 0.5)
+        g.rectangle("fill", K.X(tx + tw - 5.4 + i * 1.25), K.Y(ty + th - 0.9 - bh), 0.7 * sc, bh * sc)
+      end
+    end
   end
 
   local function drawFight(x, y, w, h, clock, upright)

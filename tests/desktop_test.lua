@@ -1391,6 +1391,10 @@ Sl.store = slotsSave
 slotsSave.cw = X._test.casino
 slotsSave.store0 = slotsSave.cw.store
 slotsSave.cw.store = slotsSave
+-- (Rotom's events have dice of their own: Sl.eventRng. Here they never roll one -- the most the dice can show --,
+-- so a spin is its five stops and nothing else; tests/casino/slots.lua plays the events)
+slotsSave.eventRng0 = Sl.eventRng
+Sl.eventRng = function(n) return n end
 do
   -- the machine's return, exactly: every way five reels can show (by how many of each symbol a
   -- reel has), the Bonus's pays and the free spins
@@ -1775,7 +1779,7 @@ draw(30)
 X._test.env.prewarm = prewarm0
 T.check(SW.state.id == "slots", "A: Rocket Slots, the lobby's first game")
 SW = SW.state.sub
-T.check(SW and SW.title == "Grinder Reels", "Grinder Reels opens")
+T.check(SW and SW.title == "Volt Switch Slots", "Volt Switch Slots opens")
 do
   local f = io.open("mods/woob_os/src/apps/slots.lua", "rb")
   local src = f and f:read("*a") or ""
@@ -2160,6 +2164,7 @@ do
 end
 draw(30)
 Sl.store, Sl.rng = slotsStore0, slotsRng0
+Sl.eventRng = slotsSave.eventRng0
 slotsSave.cw.store = slotsSave.store0
 
 -- ------- the GTS: strangers' Pokémon, the rules, Wonder Trade, deposits, listings (src/gts.lua), its window
@@ -3000,7 +3005,10 @@ T.check(en and en["app.items"] == "Items", "English loads (lang/en.lua)")
 -- every key the code names is in English: every .lua under src/ and main.lua, every first segment English has
 local missing, named = {}, 0
 do
-local NOT_WORDS = { ["game.ready"] = true, ["map.entered"] = true }   -- (engine events' names)
+-- (engine events' names; the Casino's hosts' families of lines -- "host.fight" .. "." .. event .. "." .. n)
+local NOT_WORDS = { ["game.ready"] = true, ["map.entered"] = true, ["host.blackjack"] = true, ["host.fight"] = true,
+                    ["host.holdem"] = true, ["host.roulette"] = true, ["host.race.pa"] = true, ["host.race.ci"] = true,
+                    ["host.slots"] = true }
 local function codeFiles()
   local out = { "main.lua" }
   local win = package.config:sub(1, 1) == "\\"
@@ -3050,7 +3058,7 @@ for _, file in ipairs(FILES) do
 end
 -- and every English key is used: named whole, or made from its own prefix ("casino.game." .. id), or one of the
 -- families made with a part in the middle
-local BUILT = { "news.story.", "news.crisis.", "news.storm." }
+local BUILT = { "news.story.", "news.crisis.", "news.storm.", "host.", "holdem.say." }
 do
   local all = table.concat(code, "\n")
   local unused = {}

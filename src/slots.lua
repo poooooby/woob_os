@@ -1,4 +1,4 @@
--- Grinder Reels (once Rocket Slots), the model behind the Casino's slot machine: a five-reel video slot played with
+-- Volt Switch Slots (once Rocket Slots), the model behind the Casino's slot machine: a five-reel video slot played with
 -- R-Chips (the Casino's wallet, Sl.wallet: src/casino.lua hands itself over; without it, the money), and a prize
 -- corner. 1, 5, 10 or 20 lines are played, the bet on each; a line pays for three, four or five of
 -- a kind from the left. Ditto is wild (it stands in for anything but Bonus; reels 2 to 4 only). Bonus
@@ -8,7 +8,7 @@
 -- the reels is only shown). Tickets, free spins and the machine's counts are kept in the save
 -- (mod.save "slots"), so they rewind with the money they came from.
 --
---   Sl = slots(engine, deps)   deps: save (mod.save), rng(n) -> 1..n, badges(s) -> 0..8
+--   Sl = slots(engine, deps)   deps: save (mod.save), rng(n) -> 1..n, eventRng(n) -> 1..n, badges(s) -> 0..8
 --   Sl.BETS { 1, 2, 5, 10, 20, 50, 100 } (R-Chips a line)   Sl.SYMBOLS   Sl.REELS (five strips of symbol numbers)
 --   Sl.WILD, Sl.BONUS, Sl.ROCKET   Sl.PAYS[sym] = { x = { 3, 4, 5 of a kind: × the bet }, t = { tickets for each 5 chips bet } } (a smaller
 --       bet's share kept in the save as `bits`, chips of bet, and counted with the next win: no ticket is lost to rounding)
@@ -17,6 +17,8 @@
 --   Sl.LINES (each line's row on each reel: -1 top, 0 middle, 1 bottom)   Sl.LINE_SETS { 1, 5, 10, 20 }
 --   Sl.at(r, stop, row) -> the symbol on reel r at that row when it stops at `stop`
 --   Sl.payout(a, b, c, d, e) -> × the bet, tickets per 5 chips, jackpot, the symbol, how many (the line)
+--   Sl.linePay(a, b, c, d, e) -> the same on the grid: with wilds in front (a Volt Switch's reel) they stand for the
+--       first symbol after them, or pay as Rotoms by themselves, whichever is more
 --   Sl.bonusOn(stops) -> how many Bonus show
 --   Sl.spin(s, level, lines) -> true, result | false, "money"   (the bet × the lines taken, nothing on
 --       a free spin, which keeps the bet that won it; the win held back until Sl.collect(s), when the
@@ -24,11 +26,43 @@
 --       result = { stops = { 1..30 x5 }, level, lines, won = { × per line } x20, count = { how many in
 --       a row } x20, sym = { the line's symbol } x20, symbol (the best paid), scatters, free (a free
 --       spin), mult, freeAdded, pays, tickets, jackpot, freeTotal (the last free spin: what they won) }
+--       and, with Rotom's events: grid0 / grid = { { top, middle, bottom } x5 } (what the reels land on -- the stops,
+--       the frozen cells over them -- and what they show after the event: the pays are counted on `grid`),
+--       base (what the spin would have paid without its event), event (false | "nudge" | "charge" | "volt" | "mow" |
+--       "wash" | "heat" | "wind" | "cold"), ev (the event's details: below), volt (a Volt Switch's respin: its own
+--       stops, grid0, grid, wild = { reel }, switched, won / count / sym, scatters, symbol, pays), charge (the symbol paying
+--       double this spin, or false), chargeLeft, heat (the Hot Streak's × on this spin; 1 without), heatNext (its ×
+--       for the next spin; 0: over), heatLeft, frozen = { 15 cells: frozen during this spin }, coldLeft
 --   Sl.collect(s) -> pays, tickets (the held win, paid once; 0, 0 without one) ; Sl.result (the last)
 --   Sl.bank(s) -> pays   the held win paid and counted at once (the game saving: the Casino's Cs.settleAll);
 --       Sl.collect then returns the same and pays nothing again
 --   Sl.cheat() (the window's code: Sl.CHEAT_SPINS free spins on the next spin, for this run) ; Sl.cheatArmed()
 --   Sl.freeState() -> { left, level, lines, total } | nil
+--   Rotom's events (at most one a spin, chosen as it starts and played back by the window; their dice are
+--   Sl.eventRng(n) -> 1..n, never Sl.rng: a spin's five stops stay five). What's kept is in the save beside the free
+--   spins: Sl.charged() -> { sym, left } | nil ; Sl.heat() -> { mult, left } | nil ; Sl.cold() -> { left, cells =
+--   { 15: a symbol or 0 } } | nil. Sl.RATE[event] = { chances in 10,000 spins where it can happen, by the lines
+--   played: 1 | 5 | 10 | 20 } (twice that in free spins); Sl.EVENTS their order on the dice.
+--   Sl.forceEvent(kind | nil) (tests, the preview: the next spin where it can happen has it)
+--     nudge  a reel one stop up or down would pay more (no Bonus moved): one of those ways, any of them, is pushed.
+--            ev.reel, ev.dir, ev.stop
+--     charge any spin, none running: one of the six better symbols (never cherries or Poké Balls) pays double for
+--            Sl.CHARGE_SPINS spins, this one the first. ev.sym
+--     volt   any spin: after it, a respin of its own (stops from the events' dice): Rotom takes one of the three
+--            middle reels (volt.switched), which turns wild whole, as does any of them a Rotom lands on (then it
+--            takes none); paid on top of the spin's own
+--     mow    a losing spin: 1 to 3 of the lines played, every cell on them spun again. ev.n, ev.lines[1..3]
+--     wash   a line one or two cells short of three in a row (its first symbol, then something else on reel 2,
+--            reel 3 or both; not frozen, not a Bonus, not part of a win): one of those lines, the cells that don't
+--            fit coming out its symbol at 1 in 2, else whatever the reel gives. ev.line, ev.sym, ev.n,
+--            ev.reels[1..2], ev.hit[1..2]
+--     heat   any spin, none running: Sl.HEAT_SPINS spins, this one the first, a win × 2, each win after another one
+--            more (Sl.HEAT_MAX at most), a loss one less (never under 2)
+--     wind   a losing spin: the low symbols (cherries, Poké Balls) blown off, the rest dropping, new ones falling in;
+--            up to Sl.GUSTS times, stopping at a win. ev.gusts, ev.g[k] (the grid after gust k), ev.blown[k][cell],
+--            ev.fall[k][cell] (rows it fell)
+--     cold   a Wild or a Rotom shows, none frozen: those cells stay for the next Sl.COLD_SPINS spins. ev.cells[cell]
+--     (a cell's number: (reel - 1) * 3 + row, rows 1 top .. 3 bottom)
 --   Sl.speciesOf(symbol) -> the engine's species for a Pokémon symbol (kept)
 --   Sl.prizes() -> { { kind = "item" | "mon", id, cost, name, level } ... }   (made once)
 --   Sl.redeem(s, i) -> true, where ("bag" | "party" | "pc") | false, reason
@@ -84,6 +118,22 @@ local LINES = {
 }
 local LINE_SETS = { 1, 5, 10, 20 }
 local NREELS = #REELS
+
+-- Rotom's events: their order on the dice, and each one's chances in 10,000 spins where it can happen, by the lines
+-- played (1 | 5 | 10 | 20: a line's events are worth more of a small bet, so they come less often there). Tuned by
+-- long simulations (40 million paid spins a column; tests/casino/slots.lua measures it again): each event's share of
+-- the return is about nudge 0.5%, charge 0.5%, volt 0.75%, mow 0.5%, wash 0.5%, heat 0.45%, wind 0.3%, cold 0.4% --
+-- the machine's own 95.9% and these make about 99.85%, whatever the lines
+local EVENTS = { "nudge", "charge", "volt", "mow", "wash", "heat", "wind", "cold" }
+local RATE = {
+  nudge = { 9, 15, 24, 35 }, charge = { 63, 65, 66, 66 }, volt = { 13, 13, 13, 13 },
+  mow = { 38, 55, 83, 128 }, wash = { 4, 15, 26, 37 }, heat = { 9, 8, 6, 5 },
+  wind = { 5, 9, 15, 29 }, cold = { 9, 9, 9, 9 },
+}
+local DICE = 10000
+local CHARGE_SPINS, HEAT_SPINS, HEAT_MAX, COLD_SPINS, GUSTS = 10, 4, 5, 3, 3
+local LOW = 2                        -- (the low symbols: cherries and Poké Balls, 1 and 2)
+local NCELLS = NREELS * 3
 
 -- the prize corner: items by id, Pokémon by National Dex number; tickets each
 local PRIZES = {
@@ -183,7 +233,9 @@ return function(engine, deps)
   deps = deps or {}
   local Sl = { BETS = BETS, SYMBOLS = SYMBOLS, REELS = REELS, PAYS = PAYS, ROCKET = ROCKET, WILD = WILD, BONUS = BONUS,
                BONUS_PAY = BONUS_PAY, FREE = FREE, FREE_MULT = FREE_MULT,
-               LINES = LINES, LINE_SETS = LINE_SETS, store = deps.save, rng = deps.rng,
+               LINES = LINES, LINE_SETS = LINE_SETS, store = deps.save, rng = deps.rng, eventRng = deps.eventRng,
+               EVENTS = EVENTS, RATE = RATE, CHARGE_SPINS = CHARGE_SPINS, HEAT_SPINS = HEAT_SPINS, HEAT_MAX = HEAT_MAX,
+               COLD_SPINS = COLD_SPINS, GUSTS = GUSTS, LOW = LOW,
                SPECIALS = SPECIALS, ANIV = ANIV, HIGH_MONS = HIGH_MONS, HIGH_ITEMS = HIGH_ITEMS, HIGH_ITEMS_GB = HIGH_ITEMS_GB,
                -- (tests: moveNum / battleBond stood in for)
                deps = deps }
@@ -285,11 +337,34 @@ return function(engine, deps)
     if W and W.log then pcall(W.log, kind, game, chips, extra) end
   end
 
-  local function newResult()
-    local r = { stops = {}, level = 1, lines = 1, won = {}, count = {}, sym = {}, symbol = nil, scatters = 0, free = false,
-                mult = 1, freeAdded = 0, pays = 0, tickets = 0, jackpot = false, freeTotal = nil, bits = 0, cost = 0 }
-    for i = 1, NREELS do r.stops[i] = 1 end
+  local function newGrid()
+    local g = {}
+    for r = 1, NREELS do g[r] = { 1, 1, 1 } end
+    return g
+  end
+  local function newFlags(v)
+    local f = {}
+    for k = 1, NCELLS do f[k] = v end
+    return f
+  end
+  local function newEval(r)
+    r.won, r.count, r.sym = {}, {}, {}
     for l = 1, #LINES do r.won[l], r.count[l], r.sym[l] = 0, 0, false end
+    return r
+  end
+  local function newResult()
+    local r = newEval({ stops = {}, level = 1, lines = 1, symbol = nil, scatters = 0, free = false,
+                        mult = 1, freeAdded = 0, pays = 0, tickets = 0, jackpot = false, freeTotal = nil, bits = 0, cost = 0,
+                        grid0 = newGrid(), grid = newGrid(), base = 0, event = false, charge = false, chargeLeft = 0,
+                        heat = 1, heatNext = 0, heatLeft = 0, frozen = newFlags(false), coldLeft = 0 })
+    for i = 1, NREELS do r.stops[i] = 1 end
+    -- (an event's details, and a Volt Switch's respin: made once, filled by the event)
+    r.ev = { reel = 0, dir = 0, stop = 0, sym = 0, n = 0, line = 0, lines = { 0, 0, 0 }, reels = { 0, 0 }, hit = { false, false },
+             gusts = 0, g = { newGrid(), newGrid(), newGrid() },
+             blown = { newFlags(false), newFlags(false), newFlags(false) }, fall = { newFlags(0), newFlags(0), newFlags(0) },
+             cells = newFlags(false) }
+    r.volt = newEval({ stops = { 1, 1, 1, 1, 1 }, grid0 = newGrid(), grid = newGrid(), wild = { false, false, false, false, false },
+                       switched = 0, scatters = 0, pays = 0, symbol = nil })
     return r
   end
   local result = newResult()
@@ -303,6 +378,21 @@ return function(engine, deps)
   function Sl.freeState()
     local f = data().free
     return type(f) == "table" and (tonumber(f.left) or 0) > 0 and f or nil
+  end
+  -- what Rotom's events keep (each nil once its spins are over)
+  local function kept(v) return type(v) == "table" and (tonumber(v.left) or 0) > 0 and v or nil end
+  function Sl.charged()
+    local c = kept(data().charge)
+    return c and PAYS[c.sym] and c or nil
+  end
+  function Sl.heat()
+    local h = kept(data().heat)
+    if h then h.mult = max(2, min(HEAT_MAX, floor(tonumber(h.mult) or 2))) end
+    return h
+  end
+  function Sl.cold()
+    local c = kept(data().cold)
+    return c and type(c.cells) == "table" and c or nil
   end
 
   -- (the held win paid and counted now, the reels still turning: the game saving. Collect hands back the same)
@@ -351,6 +441,301 @@ return function(engine, deps)
     return n
   end
 
+  -- ------- the grid: what the reels show (three cells a reel, top to bottom), and what it pays
+
+  -- (the events' dice: never the stops')
+  local function eroll(n)
+    if Sl.eventRng then return Sl.eventRng(n) end
+    local R = love and love.math and love.math.random
+    return R and R(1, n) or math.random(1, n)
+  end
+  -- a reel's three cells at a stop; the frozen ones (cells: 15, a symbol or 0) stay what they are
+  local function column(col, r, stop, cells)
+    local reel = REELS[r]
+    local n = #reel
+    for i = 1, 3 do
+      local f = cells and cells[(r - 1) * 3 + i] or 0
+      col[i] = f ~= 0 and f or reel[(stop + i - 3) % n + 1]
+    end
+  end
+  local function copyGrid(from, to)
+    for r = 1, NREELS do
+      local a, b = from[r], to[r]
+      b[1], b[2], b[3] = a[1], a[2], a[3]
+    end
+  end
+  -- a line on the grid: Sl.payout, and (a Volt Switch can make reel 1 wild) wilds in front standing for the first
+  -- symbol after them, or by themselves for Rotoms, whichever pays more
+  local function linePay(a, b, c, d, e)
+    if a ~= WILD then return Sl.payout(a, b, c, d, e) end
+    local k, s = 5, ROCKET
+    if b ~= WILD then k, s = 1, b elseif c ~= WILD then k, s = 2, c elseif d ~= WILD then k, s = 3, d
+    elseif e ~= WILD then k, s = 4, e end
+    local bx, bt, bj, bn = 0, 0, false, 0
+    if k >= 3 then
+      local pay = PAYS[ROCKET]
+      bx, bt, bj, bn = pay.x[k - 2], pay.t[k - 2], k == 5, k
+    end
+    if k < 5 and s ~= BONUS then
+      local x, t, j, sym, n = Sl.payout(s, b, c, d, e)
+      if x > bx then return x, t, j, sym, n end
+    end
+    if bn == 0 then return 0, 0, false, nil, 0 end
+    return bx, bt, bj, ROCKET, bn
+  end
+  Sl.linePay = linePay
+  -- the lines played on a grid, into out.won / count / sym (charge: a symbol paying double)
+  --   -> the lines' × summed, the tickets' worth (per bet), the jackpot, the best paid symbol, how many reels show a Bonus
+  local function evaluate(g, lines, out, charge)
+    local total, worth, jackpot, symbol, bestX = 0, 0, false, nil, 0
+    local won, count, sym = out.won, out.count, out.sym
+    local g1, g2, g3, g4, g5 = g[1], g[2], g[3], g[4], g[5]
+    for l = 1, #LINES do
+      if l <= lines then
+        local row = LINES[l]
+        local x, t, j, a, n = linePay(g1[row[1] + 2], g2[row[2] + 2], g3[row[3] + 2], g4[row[4] + 2], g5[row[5] + 2])
+        if x > 0 and a == charge then x = x * 2 end
+        won[l], count[l], sym[l] = x, n, a or false
+        total, worth = total + x, worth + t
+        if j then jackpot = true end
+        if x > bestX then symbol, bestX = a, x end
+      else
+        won[l], count[l], sym[l] = 0, 0, false
+      end
+    end
+    local sc = 0
+    for r = 1, NREELS do
+      local c = g[r]
+      if c[1] == BONUS or c[2] == BONUS or c[3] == BONUS then sc = sc + 1 end
+    end
+    return total, worth, jackpot, symbol, sc
+  end
+  -- (the lines' × alone: an event trying something out)
+  local function lineTotal(g, lines, charge)
+    local total = 0
+    local g1, g2, g3, g4, g5 = g[1], g[2], g[3], g[4], g[5]
+    for l = 1, lines do
+      local row = LINES[l]
+      local x, _, _, a = linePay(g1[row[1] + 2], g2[row[2] + 2], g3[row[3] + 2], g4[row[4] + 2], g5[row[5] + 2])
+      if x > 0 and a == charge then x = x * 2 end
+      total = total + x
+    end
+    return total
+  end
+  local function hasBonus(c) return c[1] == BONUS or c[2] == BONUS or c[3] == BONUS end
+
+  -- ------- Rotom's events. Each: can it happen on this grid? Then it changes result.grid and fills result.ev
+
+  local scratch = { 1, 1, 1 }
+  local mark = newFlags(false)
+  local E = {}
+  -- Nudge: a reel one stop up or down pays more (no Bonus moved in or out): one of those ways, any of them
+  function E.nudge(res, lines, cells, charge, base)
+    local g, stops, ev = res.grid, res.stops, res.ev
+    local pick = 0
+    -- (twice over the ten ways: counted, then the one drawn made)
+    for pass = 1, 2 do
+      local n = 0
+      for r = 1, NREELS do
+        local col = g[r]
+        local a, b, c = col[1], col[2], col[3]
+        local bonus = hasBonus(col)
+        for dir = -1, 1, 2 do
+          column(col, r, stops[r] + dir, cells)
+          if hasBonus(col) == bonus and lineTotal(g, lines, charge) > base then
+            n = n + 1
+            if n == pick then
+              ev.reel, ev.dir, ev.stop = r, dir, (stops[r] + dir - 1) % #REELS[r] + 1
+              return true
+            end
+          end
+        end
+        col[1], col[2], col[3] = a, b, c
+      end
+      if n == 0 then return false end
+      pick = eroll(n)
+    end
+    return false
+  end
+  -- Overcharge: a symbol of the pay ladder, double for a while (the caller keeps it)
+  function E.charge(res, lines, cells, charge)
+    if charge then return false end
+    res.ev.sym = LOW + eroll(#PAYS - LOW)
+    return true
+  end
+  -- Volt Switch: any spin (the respin itself is made by the spin, after this one is counted)
+  function E.volt() return true end
+  -- Mow: a losing spin; 1 to 3 of the lines played, their cells spun again (the frozen ones stay)
+  function E.mow(res, lines, cells, charge, base, scatters)
+    if base > 0 or scatters >= 3 then return false end
+    local g, ev = res.grid, res.ev
+    local n = min(lines, eroll(3))
+    for k = 1, NCELLS do mark[k] = false end
+    ev.n = n
+    for i = 1, 3 do ev.lines[i] = 0 end
+    for i = 1, n do
+      local l = eroll(lines)
+      for _ = 1, lines do
+        if l ~= ev.lines[1] and l ~= ev.lines[2] then break end
+        l = l % lines + 1
+      end
+      ev.lines[i] = l
+      local row = LINES[l]
+      for r = 1, NREELS do
+        local k = (r - 1) * 3 + row[r] + 2
+        if not mark[k] and not (cells and cells[k] ~= 0) then
+          mark[k] = true
+          g[r][row[r] + 2] = REELS[r][eroll(#REELS[r])]
+        end
+      end
+    end
+    return true
+  end
+  -- Wash: a line one or two cells short of three in a row -- its first symbol, then something else on reel 2,
+  -- reel 3 or both. One of those lines (any of them); the cells that don't fit come out its symbol at 1 in 2
+  local function washable(res, g, l, cells)
+    if res.won[l] > 0 then return 0 end
+    local row = LINES[l]
+    local s = g[1][row[1] + 2]
+    if s == BONUS or s == WILD then return 0 end
+    local off = 0
+    for r = 2, 3 do
+      local c = g[r][row[r] + 2]
+      if c ~= s and c ~= WILD then
+        local k = (r - 1) * 3 + row[r] + 2
+        if c == BONUS or mark[k] or (cells and cells[k] ~= 0) then return 0 end
+        off = off + 1
+      end
+    end
+    return off
+  end
+  function E.wash(res, lines, cells)
+    local g, ev = res.grid, res.ev
+    -- (the cells a win stands on: never washed)
+    for k = 1, NCELLS do mark[k] = false end
+    for l = 1, lines do
+      if res.won[l] > 0 then
+        local row = LINES[l]
+        for r = 1, res.count[l] do mark[(r - 1) * 3 + row[r] + 2] = true end
+      end
+    end
+    local n = 0
+    for l = 1, lines do if washable(res, g, l, cells) > 0 then n = n + 1 end end
+    if n == 0 then return false end
+    local pick, line = eroll(n), 0
+    for l = 1, lines do
+      if washable(res, g, l, cells) > 0 then
+        pick = pick - 1
+        if pick == 0 then line = l break end
+      end
+    end
+    local row = LINES[line]
+    local s = g[1][row[1] + 2]
+    ev.line, ev.sym, ev.n = line, s, 0
+    ev.reels[1], ev.reels[2], ev.hit[1], ev.hit[2] = 0, 0, false, false
+    for r = 2, 3 do
+      local c = g[r][row[r] + 2]
+      if c ~= s and c ~= WILD then
+        local i = ev.n + 1
+        ev.n = i
+        local hit = eroll(2) == 1
+        ev.reels[i], ev.hit[i] = r, hit
+        g[r][row[r] + 2] = hit and s or REELS[r][eroll(#REELS[r])]
+      end
+    end
+    return true
+  end
+  -- Hot Streak: any spin, none running (the caller keeps it)
+  function E.heat(res, lines, cells, charge, base, scatters, heat)
+    return not heat
+  end
+  -- Tailwind: a losing spin with something to blow; up to three gusts, stopping at a win
+  function E.wind(res, lines, cells, charge, base, scatters)
+    if base > 0 or scatters >= 3 then return false end
+    local g, ev = res.grid, res.ev
+    local function low()
+      for r = 1, NREELS do
+        for i = 1, 3 do
+          if g[r][i] <= LOW and not (cells and cells[(r - 1) * 3 + i] ~= 0) then return true end
+        end
+      end
+      return false
+    end
+    if not low() then return false end
+    ev.gusts = 0
+    for gust = 1, GUSTS do
+      local blown, fall = ev.blown[gust], ev.fall[gust]
+      for r = 1, NREELS do
+        local col = g[r]
+        local gone = 0
+        for i = 1, 3 do
+          local k = (r - 1) * 3 + i
+          blown[k] = col[i] <= LOW and not (cells and cells[k] ~= 0)
+          fall[k] = 0
+          if blown[k] then gone = gone + 1 end
+        end
+        if gone > 0 then
+          -- (what stays drops into the free cells from the bottom; new ones fall in over them)
+          local to = 3
+          for i = 3, 1, -1 do
+            local k = (r - 1) * 3 + i
+            if not blown[k] and not (cells and cells[k] ~= 0) then
+              while to > 1 and cells and cells[(r - 1) * 3 + to] ~= 0 do to = to - 1 end
+              scratch[to], fall[(r - 1) * 3 + to] = col[i], to - i
+              to = to - 1
+            end
+          end
+          for i = to, 1, -1 do
+            local k = (r - 1) * 3 + i
+            if not (cells and cells[k] ~= 0) then
+              scratch[i], fall[k] = REELS[r][eroll(#REELS[r])], gone
+            end
+          end
+          for i = 1, 3 do
+            if not (cells and cells[(r - 1) * 3 + i] ~= 0) then col[i] = scratch[i] end
+          end
+        end
+      end
+      copyGrid(g, ev.g[gust])
+      ev.gusts = gust
+      local sc = 0
+      for r = 1, NREELS do if hasBonus(g[r]) then sc = sc + 1 end end
+      if sc >= 3 or lineTotal(g, lines, charge) > 0 or not low() then break end
+    end
+    return true
+  end
+  -- Cold Storage: a Wild or a Rotom shows and nothing is frozen (the caller keeps the cells)
+  function E.cold(res, lines, cells)
+    if cells then return false end
+    local g, ev, any = res.grid, res.ev, false
+    for r = 1, NREELS do
+      for i = 1, 3 do
+        local c = g[r][i]
+        local on = c == WILD or c == ROCKET
+        ev.cells[(r - 1) * 3 + i] = on
+        any = any or on
+      end
+    end
+    return any
+  end
+
+  local force
+  function Sl.forceEvent(kind) force = E[kind] and kind or nil end
+  -- the spin's event: one roll of the events' dice, each event a band of it (twice as wide in free spins); the one
+  -- rolled happens if it can
+  local function pickEvent(lines, free)
+    if force then return force end
+    local u = eroll(DICE)
+    local at = lines <= 1 and 1 or (lines <= 5 and 2 or (lines <= 10 and 3 or 4))
+    local k = free and 2 or 1
+    local acc = 0
+    for i = 1, #EVENTS do
+      acc = acc + (Sl.RATE[EVENTS[i]][at] or 0) * k
+      if u <= acc then return EVENTS[i] end
+    end
+    return nil
+  end
+
   function Sl.spin(s, level, lines)
     Sl.collect(s)
     if not s then return false, "money" end
@@ -370,24 +755,67 @@ return function(engine, deps)
     local st = result.stops
     for r = 1, NREELS do st[r] = roll(#REELS[r]) end
     local mult = free and FREE_MULT or 1
-    local pays, worth, jackpot, symbol, bestX = 0, 0, false, nil, 0
-    local won, count, sym = result.won, result.count, result.sym
-    for l = 1, #LINES do
-      won[l], count[l], sym[l] = 0, 0, false
-      if l <= lines then
-        local row = LINES[l]
-        local x, t, j, a, n = Sl.payout(Sl.at(1, st[1], row[1]), Sl.at(2, st[2], row[2]), Sl.at(3, st[3], row[3]),
-          Sl.at(4, st[4], row[4]), Sl.at(5, st[5], row[5]))
-        won[l], count[l], sym[l] = x, n, a or false
-        pays, worth = pays + x * bet * mult, worth + t * bet
-        if j then jackpot = true end
-        if x > bestX then symbol, bestX = a, x end
-      end
+    -- (what's kept from spins before: frozen cells, a charged symbol, a hot streak)
+    local cold, charge, heat = Sl.cold(), Sl.charged(), Sl.heat()
+    local cells = cold and cold.cells or nil
+    local chargeSym = charge and charge.sym or false
+    local g = result.grid
+    for r = 1, NREELS do column(result.grid0[r], r, st[r], cells) end
+    copyGrid(result.grid0, g)
+    for k = 1, NCELLS do result.frozen[k] = cells ~= nil and cells[k] ~= 0 end
+    local total, worth, jackpot, symbol, scatters = evaluate(g, lines, result, chargeSym)
+    result.base = (total * bet + (BONUS_PAY[scatters] or 0) * bet * lines) * mult * (heat and heat.mult or 1)
+    -- the event: rolled, then only if it can happen on this spin
+    local kind = pickEvent(lines, free ~= nil)
+    if kind and not E[kind](result, lines, cells, chargeSym, total, scatters, heat) then kind = nil end
+    if kind == force then force = nil end
+    if kind == "charge" then
+      charge = { sym = result.ev.sym, left = CHARGE_SPINS }
+      d.charge, chargeSym = charge, charge.sym
+    elseif kind == "heat" then
+      heat = { mult = 2, left = HEAT_SPINS }
+      d.heat = heat
     end
+    if kind then total, worth, jackpot, symbol, scatters = evaluate(g, lines, result, chargeSym) end
+    local heatMult = heat and heat.mult or 1
+    local pays = total * bet
     -- (Bonus, on the whole bet)
-    local scatters = Sl.bonusOn(st)
     local added = FREE[scatters] or 0
-    if added > 0 then pays = pays + BONUS_PAY[scatters] * bet * lines * mult end
+    if added > 0 then pays = pays + BONUS_PAY[scatters] * bet * lines end
+    pays = pays * mult * heatMult
+    worth = worth * bet
+    -- (a Volt Switch: a respin of its own, counted the same way and paid on top)
+    local v = result.volt
+    v.pays = 0
+    if kind == "volt" then
+      local any = false
+      for r = 1, NREELS do
+        v.stops[r] = eroll(#REELS[r])
+        column(v.grid0[r], r, v.stops[r], cells)
+        local c = v.grid0[r]
+        v.wild[r] = r >= 2 and r <= 4 and (c[1] == ROCKET or c[2] == ROCKET or c[3] == ROCKET)
+        any = any or v.wild[r]
+      end
+      v.switched = 0
+      if not any then
+        v.switched = 1 + eroll(3)
+        v.wild[v.switched] = true
+      end
+      copyGrid(v.grid0, v.grid)
+      for r = 1, NREELS do
+        if v.wild[r] then
+          local c = v.grid[r]
+          c[1], c[2], c[3] = WILD, WILD, WILD
+        end
+      end
+      local vt, vw, vj, vs, vsc = evaluate(v.grid, lines, v, chargeSym)
+      local vp = vt * bet
+      local more = FREE[vsc] or 0
+      if more > 0 then vp = vp + BONUS_PAY[vsc] * bet * lines end
+      v.pays, v.scatters, v.symbol = vp * mult * heatMult, vsc, vs
+      pays, worth, added = pays + v.pays, worth + vw * bet, added + more
+      jackpot = jackpot or vj
+    end
     if cheat then
       cheat = false
       added = added + Sl.CHEAT_SPINS
@@ -396,12 +824,39 @@ return function(engine, deps)
       if free then free.left = free.left + added
       else d.free = { left = added, level = level, lines = lines, total = 0 } end
     end
+    -- (what's kept moves on a spin: the streak warmer for a win and cooler for a loss, the charge and the frost
+    -- one spin shorter; new frost for the spins after this one)
+    result.charge, result.chargeLeft = chargeSym, 0
+    if charge then
+      charge.left = charge.left - 1
+      result.chargeLeft = charge.left
+      if charge.left <= 0 then d.charge = nil end
+    end
+    result.heat, result.heatNext, result.heatLeft = heatMult, 0, 0
+    if heat then
+      heat.left = heat.left - 1
+      heat.mult = pays > 0 and min(HEAT_MAX, heat.mult + 1) or max(2, heat.mult - 1)
+      if heat.left <= 0 then d.heat = nil else result.heatNext, result.heatLeft = heat.mult, heat.left end
+    end
+    result.coldLeft = 0
+    if cold then
+      cold.left = cold.left - 1
+      result.coldLeft = cold.left
+      if cold.left <= 0 then d.cold = nil end
+    end
+    if kind == "cold" then
+      local kc = {}
+      for k = 1, NCELLS do kc[k] = result.ev.cells[k] and g[floor((k - 1) / 3) + 1][(k - 1) % 3 + 1] or 0 end
+      d.cold = { left = COLD_SPINS, cells = kc }
+      result.coldLeft = COLD_SPINS
+    end
     local sd = d.stats
     sd.spins, sd.bet, sd.won = (sd.spins or 0) + 1, (sd.bet or 0) + cost, (sd.won or 0) + pays
     if jackpot then sd.jackpots = (sd.jackpots or 0) + 1 end
     save(d)
     result.level, result.lines, result.symbol, result.scatters = level, lines, symbol, scatters
     result.free, result.mult, result.freeAdded, result.freeTotal = free ~= nil, mult, added, nil
+    result.event = kind or false
     -- (tickets for each 5 chips of a winning line's bet; what's short of one carried to the next)
     local bits = (tonumber(d.bits) or 0) + worth
     local tickets = floor(bits / TICKET_BET)

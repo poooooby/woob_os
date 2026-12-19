@@ -1,5 +1,8 @@
--- Blackjack, the Casino's table against the dealer (its window is src/apps/casino_blackjack.lua). One player,
--- a six-pack shoe shuffled for every hand (no counting). Face cards count 10, an Ace 1 or 11. A blackjack --
+-- Murder's Count, the Casino's blackjack table against the dealer (its window is src/apps/casino_blackjack.lua; Honchkrow
+-- deals, Murkrows keep the count from the rafters). One player, a two-deck shoe dealt down to a cut card (Bj.CUT
+-- cards) and shuffled again before the next deal; a player sitting down (Bj.sit) finds a fresh shoe with a few hands
+-- already dealt from it (0 to Bj.BURN cards: the count starts somewhere, and it's true). The count is Hi-Lo over every
+-- card seen face up: 2-6 +1, 7-9 0, a ten-card or an Ace -1 (the hole card once it's turned). Face cards count 10, an Ace 1 or 11. A blackjack --
 -- an Ace and a ten-card as the first two -- pays 3 to 2 (down to a whole chip: a 1-chip blackjack pays 2 back, a 3-chip one 7), a win 1 to 1, a push returns
 -- the stake. The dealer stands on every 17 (a soft one too) and peeks under an Ace or a ten-card: a dealer's
 -- blackjack ends the hand at once (the player's own then pushes), so a double or a split is never lost to it.
@@ -16,7 +19,11 @@
 --
 --   Bj = blackjack(Cs, deps)   (Cs.blackjack)
 --   Bj.STAKES   { 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000 } R-Chips ; Bj.MIN, Bj.MAX (any whole stake
---               between them is taken) ; Bj.DECKS 6
+--               between them is taken) ; Bj.DECKS 2 ; Bj.CUT 78 (the cut card) ; Bj.BURN 70
+--   Bj.sit(burn)  a fresh shoe and 0..Bj.BURN cards dealt from it before the player sat down (the window, as it
+--               opens; not while a hand is in play; burn: that many, for tests)
+--   Bj.count() -> the running count (Hi-Lo) of every card seen from this shoe ; Bj.hilo(card) -> +1, 0, -1 ;
+--   Bj.left() -> cards left in the shoe
 --   Bj.value(card) -> 2..11 (an Ace 11) ; Bj.total(cards, n) -> total, soft   (the first n cards, all without
 --               n; soft: an Ace counted 11)
 --   Bj.fit(s, stake) -> the biggest of Bj.STAKES no more than `stake` and the chips held, or nil (not even Bj.MIN)
@@ -35,6 +42,8 @@
 --       hidden  the hole card not yet to be shown (phase "player") ; peeked (the dealer looked under an Ace
 --               or a ten-card) ; dealerNatural ; dealerBust
 --       stake (each hand's, before a double) ; staked, paid (the round's) ; tickets (Cs.record's)
+--       countFrom  the count before this round's first card (the window adds each card as it shows it) ;
+--       shuffled   this round's deal began a fresh shoe (the cut card came out)
 --   Bj.collect(s) -> paid, tickets   pays the decided round and counts it, once (0, 0 without one)
 --   Bj.settle(s) -> paid, tickets    a round still open: the hands stand, the dealer plays; then collect
 --   Bj.bank(s) -> paid   the game saving (Cs.settleAll): a decided round paid and counted at once (Bj.collect then
@@ -50,10 +59,11 @@
 local floor = math.floor
 
 local STAKES = { 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000 }
-local MIN, MAX, DECKS = 1, 5000, 6
+local MIN, MAX, DECKS = 1, 5000, 2
+local CUT, BURN = 78, 70
 
 return function(Cs, deps)
-  local Bj = { STAKES = STAKES, MIN = MIN, MAX = MAX, DECKS = DECKS, last = nil, stacked = nil }
+  local Bj = { STAKES = STAKES, MIN = MIN, MAX = MAX, DECKS = DECKS, CUT = CUT, BURN = BURN, last = nil, stacked = nil }
 
   local function value(card)
     local r = Cs.rankOf(card)
@@ -76,13 +86,45 @@ return function(Cs, deps)
   local function newHand() return { cards = {}, stake = 0, doubled = false, split = false, natural = false, done = false, result = nil, paid = 0 } end
   local H1, H2 = newHand(), newHand()
   local S = { phase = "bet", n = 0, hands = {}, active = 0, dealer = { cards = {} }, hidden = false, peeked = false,
-              dealerNatural = false, dealerBust = false, stake = 0, staked = 0, paid = 0, tickets = 0 }
+              dealerNatural = false, dealerBust = false, stake = 0, staked = 0, paid = 0, tickets = 0, countFrom = 0,
+              shuffled = false }
   function Bj.state() return S end
 
-  local shoe, top = {}, 0
-  local function draw()
+  -- ------- the shoe and the count
+  local function hilo(card)
+    local r = Cs.rankOf(card)
+    if r <= 6 then return 1 elseif r <= 9 then return 0 end
+    return -1
+  end
+  Bj.hilo = hilo
+  local shoe, top, count, sat = {}, 0, 0, false
+  local function newShoe()
+    Cs.shuffle(shoe, DECKS)
+    top, count = 0, 0
+  end
+  local function seen(card)
+    count = count + hilo(card)
+    return card
+  end
+  -- (a card face down: counted when it's turned; the shoe run dry mid-round -- never at the cut card's depth, but
+  -- a rule's a rule -- is shuffled again from the start)
+  local function drawDown()
+    if top >= #shoe then
+      newShoe()
+      S.shuffled = true
+    end
     top = top + 1
     return shoe[top]
+  end
+  local function draw() return seen(drawDown()) end
+  function Bj.count() return count end
+  function Bj.left() return #shoe - top end
+  function Bj.sit(burn)
+    if S.phase == "player" then return false end
+    newShoe()
+    for _ = 1, burn or (Cs.rng(BURN + 1) - 1) do draw() end
+    sat = true
+    return true
   end
   local function clear(h, stake)
     local c = h.cards
@@ -99,6 +141,8 @@ return function(Cs, deps)
       h.done = true
       if h.result ~= "bust" and not h.natural then live = true end
     end
+    -- (the hole card turned: counted now -- a round is finished once)
+    seen(d[2])
     if live and not S.dealerNatural then
       while total(d) < 17 do d[#d + 1] = draw() end
     end
@@ -153,13 +197,19 @@ return function(Cs, deps)
     if stake < MIN or stake > MAX then return false, "stake" end
     if not Cs.take(s, stake) then return false, "money" end
     Cs.hold("blackjack", stake)
-    Cs.shuffle(shoe, DECKS)
+    -- (the cut card out: a fresh shoe first; a player who never sat down is sat now)
+    S.shuffled = false
+    if not sat then Bj.sit() end
+    if top >= CUT or #shoe - top < 20 then
+      newShoe()
+      S.shuffled = true
+    end
     local rig = Bj.stacked
     if rig then
-      for i = 1, #rig do shoe[i] = rig[i] end
+      for i = 1, #rig do shoe[top + i] = rig[i] end
       Bj.stacked = nil
     end
-    top = 0
+    S.countFrom = count
     clear(H1, stake)
     clear(H2, stake)
     local d = S.dealer.cards
@@ -171,7 +221,7 @@ return function(Cs, deps)
     H1.cards[1] = draw()
     d[1] = draw()
     H1.cards[2] = draw()
-    d[2] = draw()
+    d[2] = drawDown()
     -- (the peek: under an Ace or a ten-card)
     S.peeked = value(d[1]) >= 10
     S.dealerNatural = S.peeked and total(d) == 21

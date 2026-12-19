@@ -1,4 +1,11 @@
--- Blackjack: the Casino's table against the dealer (the model is src/casino/blackjack.lua, Cs.blackjack).
+-- Murder's Count: the Casino's blackjack table against the dealer (the model is src/casino/blackjack.lua,
+-- Cs.blackjack). Honchkrow deals and talks (src/apps/casino_host.lua): in a pool of light beside the dealer's cards
+-- where there's room, else its face in its panel. Over the table, the loft: a dark strip of the room above the felt,
+-- two lamps hanging in it, and a rafter (two, one behind the other, where the window is narrow) on which Murkrows
+-- keep the count -- Hi-Lo over every card shown since the shoe was fresh -- eight of them at 0, one more for each
+-- +1, one fewer for each -1 (none at -8 or below, all 24 perches at +16 or more): a card that turns over sends one
+-- flying in from the side (it lands with a little bounce) or off its perch, a beat apart, a feather or two left
+-- drifting down. Sitting down finds the shoe already dealt into (Bj.sit), so the flock is any size to start.
 --
 -- The show: a green felt table. The dealer's hand at the top, the player's below (two after a split: side by
 -- side, one over the other when the window is upright or small), each hand's total on a small slanted plate on
@@ -64,6 +71,23 @@ local GAP_MAX = 40    -- between the dealer's row and the player's at most
 local PLATE_TOP, PLATE_DEEP = { 70, 62, 100 }, { 24, 18, 44 }
 local PRINT = { 250, 214, 110 }
 local SPARKS = { -1.08, -0.9, 0.9, 1.1, -1.05, 1.9, -0.3, 1.5, 3.1, 0.82, 1.2, 4.4, -1.2, 0.7, 5.3, 0.25, -1.6, 2.6 }
+-- the rafters: perches (on one beam, or two of half as many where the table's narrow), the flock at a count of 0,
+-- a flight, the beat between two; a perched Murkrow's size in its sprite's pixels
+local PERCHES, FLOCK0 = 24, 8
+local BIRD_W, BIRD_H = 15, 19
+local FLY, FLOCK_GAP = 0.75, 0.15
+-- the order the perches fill in (spread along both beams: never a clump at one end)
+local ORDER = { 4, 17, 9, 22, 1, 14, 7, 20, 11, 24, 3, 16, 6, 19, 12, 13, 2, 21, 8, 15, 5, 23, 10, 18 }
+local BEAM_TOP, BEAM_FOOT = { 104, 72, 52 }, { 46, 28, 22 }
+local BACK_TOP, BACK_FOOT = { 62, 44, 40 }, { 30, 20, 20 }
+local LOFT_TOP, LOFT_FOOT = { 34, 24, 46 }, { 12, 9, 18 }
+local LAMP, BRASS, FEATHER = { 255, 196, 110 }, { 196, 150, 70 }, { 76, 84, 150 }
+local RIM = { 255, 214, 150 }
+local FEATHERS = 14
+-- Honchkrow's face for each line
+local FACE = { hello = "Normal", deal = "Normal", fresh = "Determined", big = "Inspired", blackjack = "Surprised",
+               dealerBlackjack = "Happy", bust = "Happy", dealerBust = "Sigh", win = "Worried", lose = "Happy",
+               push = "Normal", double = "Determined", split = "Surprised" }
 
 local NO_T = setmetatable({ list = function(l) return l end, f = string.format }, { __call = function(_, k) return k end })
 
@@ -77,7 +101,7 @@ return function(ctx, env)
   local C = Ck.C
   local Bj = Cs.blackjack
   local S = Bj.state()
-  local W = { title = "Executive 21", look = Ck.STAGE.cards }
+  local W = { title = "Murder's Count", look = Ck.STAGE.cards }
   local function session() return ctx.session or (env.session and env.session()) end
   local function now() return env.now and env.now() or 0 end
   local se = Ck.se
@@ -86,6 +110,25 @@ return function(ctx, env)
   end
   -- (a round left open by a window that never closed: settled before anything is shown)
   Bj.settle(session())
+  -- the shoe the player sits down at: already dealt into (the count anywhere); Honchkrow
+  Bj.sit()
+  local Hs = env.casinoHs
+  local host = Hs and Hs.new({ key = "honchkrow", words = "host.blackjack", name = "host.name.honchkrow" })
+  local function say(event, prio)
+    if host then Hs.say(host, event, FACE[event], prio) end
+  end
+  local function sayLater(event, at, prio)
+    if host then Hs.later(host, Hs.pick(host, event), FACE[event], prio or 2, at) end
+  end
+  -- the flock: each perch's bird (mode 0 none, 1 flying in, 2 perched, 3 flying off; since `at`; from / to `side`)
+  local perch = {}
+  for i = 1, PERCHES do perch[i] = { mode = 0, at = 0, side = 1 } end
+  local flock = { n = 0, nextAt = 0, base = Bj.count() }
+  -- (the feathers a flight leaves: a few, used again)
+  local feathers, nextFeather = {}, 1
+  for i = 1, FEATHERS do feathers[i] = { t0 = -10, x = 0, y = 0, k = 0 } end
+  -- (tests: the flock -- perch[i].mode 2 a bird sitting there -- and the count the table shows)
+  W.flock = { perch = perch, state = flock }
 
   -- a result's pill: its colours
   local POP_TOP = { win = C.goldTop, blackjack = C.goldTop, push = C.blue, lose = C.greyTop, bust = C.redTop }
@@ -178,6 +221,23 @@ return function(ctx, env)
     st.dealerPop, st.resultAt, st.peekAt, st.active = false, false, false, 0
   end
 
+  -- the round decided (the model's done): Honchkrow's line for it made now, shown as the results land
+  local function decided()
+    if not host or S.phase ~= "dealer" then return end
+    local net, ev = S.paid - S.staked, "lose"
+    local natural, busts = false, 0
+    for i = 1, S.n do
+      if S.hands[i].result == "blackjack" then natural = true end
+      if S.hands[i].result == "bust" then busts = busts + 1 end
+    end
+    if natural then ev = "blackjack"
+    elseif S.dealerNatural then ev = "dealerBlackjack"
+    elseif busts == S.n then ev = "bust"
+    elseif net > 0 then ev = S.dealerBust and "dealerBust" or "win"
+    elseif net == 0 then ev = "push" end
+    st.endText, st.endFace = Hs.pick(host, ev), FACE[ev]
+  end
+
   local function allowed(i)
     local ok, why = Bj.can(ACTION[i], session())
     return ok, (not ok) and why == "money"
@@ -209,6 +269,12 @@ return function(ctx, env)
       if h.result == "blackjack" then natural = true end
       if h.paid > h.stake then Ck.burst(L.hx[i], L.hy[i] + L.ch * 0.4, h.result == "blackjack" and 26 or 14) end
     end
+    -- (Honchkrow's line was made when the round was decided: shown now)
+    if host and st.endText then
+      Hs.show(host, st.endText, st.endFace, 2)
+      Hs.act(host, net < 0 and "Pose" or "Nod", true)
+      st.endText = nil
+    end
     st.dealerPop = S.dealerNatural and "blackjack" or (S.dealerBust and "bust" or false)
     st.popAt[0] = st.dealerPop and t or false
     if net > 0 then
@@ -228,8 +294,79 @@ return function(ctx, env)
     st.stake = Bj.fit(s, st.stake) or Bj.MIN
   end
 
+  -- a perch's place on its beam (the layout's): one rafter, or two (the first half of the perches on the one behind,
+  -- half a bird higher, the others between them on the one in front)
+  local function beamY(beam)
+    local y = L.ry + L.rh - 2.4
+    if L.beams == 2 and beam == 1 then y = y - BIRD_H * L.bs / (K.sc or 1) * 0.55 end
+    return y
+  end
+  local function perchAt(i)
+    local per = PERCHES / L.beams
+    local beam = (L.beams == 1 or i > per) and L.beams or 1
+    local step = (L.rw - 8) / (per + (L.beams == 2 and 0.5 or 0))
+    local x = L.rx + 4 + step * ((i - 1) % per + 0.5 + ((L.beams == 2 and beam == 2) and 0.5 or 0))
+    return x, beamY(beam)
+  end
+  local function feather(x, y, k)
+    local f = feathers[nextFeather]
+    nextFeather = nextFeather % FEATHERS + 1
+    f.t0, f.x, f.y, f.k = now(), x, y, k
+  end
+  -- the count as the table shows it: the round's start, and each card face up
+  local function shownCount(t)
+    local n = flock.base
+    for o = 0, 2 do
+      for i = 1, cur.n[o] do
+        local r = cur[o][i]
+        if r.turnAt and t >= r.turnAt + TURN * 0.5 then n = n + Bj.hilo(r.card) end
+      end
+    end
+    return n
+  end
+  -- birds in or off, a beat apart, till the flock is the count's size
+  local function stepFlock(t)
+    local want = max(0, min(PERCHES, FLOCK0 + shownCount(t)))
+    while flock.n ~= want and t >= flock.nextAt do
+      if flock.n < want then
+        flock.n = flock.n + 1
+        local p = perch[ORDER[flock.n]]
+        local x = perchAt(ORDER[flock.n])
+        p.mode, p.at, p.side = 1, t, x < L.rx + L.rw / 2 and -1 or 1
+      else
+        local p = perch[ORDER[flock.n]]
+        local x, y = perchAt(ORDER[flock.n])
+        flock.n = flock.n - 1
+        p.mode, p.at = 3, t
+        feather(x - 1, y - 3, 0.3)
+        feather(x + 1.5, y - 5, 1.7)
+      end
+      flock.nextAt = t + FLOCK_GAP
+    end
+    for i = 1, PERCHES do
+      local p = perch[i]
+      if (p.mode == 1 or p.mode == 3) and t >= p.at + FLY then
+        if p.mode == 1 then
+          local x, y = perchAt(i)
+          feather(x + 1, y - 4, 2.6)
+        end
+        p.mode = p.mode == 1 and 2 or 0
+      end
+    end
+  end
+  -- (sitting down: the birds already there)
+  do
+    local want = max(0, min(PERCHES, FLOCK0 + flock.base))
+    for k = 1, want do perch[ORDER[k]].mode = 2 end
+    flock.n = want
+  end
+  say("hello", 1)
+
+  W.flock.count = shownCount
   local function advance(t)
     seTick(t)
+    stepFlock(t)
+    if host then Hs.step(host) end
     for o = 0, 2 do
       for i = 1, cur.n[o] do
         local r = cur[o][i]
@@ -307,6 +444,13 @@ return function(ctx, env)
     end
     st.phase, st.chipAt, st.focus, st.active = "deal", t, 1, 0
     se("SE_VEND")
+    -- (the count from here: the round's start; a fresh shoe sends the flock back to its eight)
+    flock.base = S.countFrom
+    if S.shuffled then say("fresh", 2)
+    elseif stake >= 1000 then say("big", 1)
+    elseif Cs.rng(3) == 1 then say("deal", 1) end
+    if host then Hs.act(host, "Nod", true) end
+    decided()
   end
 
   local function act(i)
@@ -315,6 +459,8 @@ return function(ctx, env)
     local h = S.active
     local ok, why = Bj[ACTION[i]](s)
     if not ok then return refuse(why) end
+    if i == 3 then say("double", 1) elseif i == 4 then say("split", 1) end
+    decided()
     st.cardAt = max(st.cardAt, t)
     if i == 4 then
       -- (the pair's second card becomes the second hand's first, from where it lies)
@@ -355,6 +501,7 @@ return function(ctx, env)
   end
 
   function W.input(input, nav)
+    if host then Hs.tick(host) end
     local p = st.phase
     if p == "bet" or p == "done" then
       if input:wasPressed("b") then return false end
@@ -409,7 +556,19 @@ return function(ctx, env)
     local barH = two and BTN2 * 2 + GAPB or BTN_H
     L.two, L.stack = two, stack
     L.barX, L.barY, L.barW = x, y + h - barH, w
-    local fx, fy, fw, fh = x, y, w, h - barH - 2.5
+    -- (the loft over the table: one rafter of all the perches where the birds fit shoulder to shoulder, else two,
+    -- one behind the other; the birds as big as whole pixels allow in about a fifth of the height)
+    local sc = K.sc or 1
+    local room = h - barH - 2.5
+    local beams, bs = 2, 1
+    for s1 = 4, 1, -1 do
+      local bird = BIRD_H * s1 / sc
+      if (w - 8) / PERCHES >= BIRD_W * s1 / sc * 0.62 and bird + 2.5 <= room * 0.21 then beams, bs = 1, s1 break end
+      if (w - 8) / (PERCHES / 2) >= BIRD_W * s1 / sc * 0.62 and bird * 1.55 + 2.5 <= room * 0.2 then beams, bs = 2, s1 break end
+    end
+    local rh = BIRD_H * bs / sc * (beams == 2 and 1.55 or 1) + 2.5
+    L.rx, L.ry, L.rw, L.rh, L.beams, L.bs = x, y, w, rh, beams, bs
+    local fx, fy, fw, fh = x, y + rh + 1, w, room - rh - 1
     L.fx, L.fy, L.fw, L.fh = fx, fy, fw, fh
     local ix, iy, iw, ih = fx + 4.5, fy + 4, fw - 9, fh - 8
     L.ix, L.iy, L.iw, L.ih = ix, iy, iw, ih
@@ -643,21 +802,22 @@ return function(ctx, env)
     K.bold("R", x, y + (h - fs) / 2 - fs * 0.1, fs, C.red, "center", w)
   end
 
-  -- the felt's print: what a blackjack pays and the dealer's rule in a gold-lined plate, flat as print (beside
-  -- the dealer's hand where there's room, between the rows when upright)
+  -- the felt's print: what a blackjack pays and the dealer's rule in a gold-lined plate, flat as print (in the
+  -- felt's bottom left corner beside the player's hand where there's room, between the rows when upright -- put
+  -- away there while Honchkrow talks, its bubble in that place)
   local function drawPrint()
     local pays, rule = T("blackjack.pays"), T("blackjack.rule")
     local gx = K.textScale() - 1
     local h = 12.6 + gx * 5
     local x, y, w
     if L.stack then
-      if L.gap < h + 3 then return end
+      if L.gap < h + 3 or (host and Hs.alpha(host) > 0.01) then return end
       w = min(L.iw - 12, 96)
       x, y = L.ix + (L.iw - w) / 2, L.bandY + (L.gap - h) / 2
     else
-      w = min(86, L.hx[0] - L.cw * 1.9 - L.ix - 5)
+      w = min(86, L.hx[1] - L.room[1] / 2 - 4 * L.r - 10 - L.ix)
       if w < 46 then return end
-      x, y = L.ix + 2, L.iy + 0.4
+      x, y = L.ix + 2, L.iy + L.ih - h - 0.4
     end
     local lean = h * 0.3
     K.col(PRINT, 0.62)
@@ -726,6 +886,159 @@ return function(ctx, env)
     K.settle(e)
   end
 
+  -- the rafters: two beams of dark wood across the felt's top, a Murkrow on each perch the count fills, the ones
+  -- coming and going on the wing
+  local function drawLoft(t)
+    local g = K.graphics()
+    local x, y, w, h = L.rx, L.ry, L.rw, L.rh
+    local b = K.R(x, y, w, h)
+    local sc = K.sc or 1
+    local px = L.bs / sc
+    K.grad(b, 2.6, LOFT_TOP, LOFT_FOOT)
+    -- (the wall's boards, faint)
+    K.col(C.white, 0.035)
+    local boards = max(4, floor(w / 11))
+    for i = 1, boards - 1 do g.rectangle("fill", K.X(x + w * i / boards), K.Y(y + 0.6), max(1, 0.25 * sc), (h - 1.2) * sc) end
+    -- the lamps: a cord, a brass shade, the light under it (breathing a little)
+    local lamps = w >= 150 and 2 or 1
+    local sh = min(3.4, h * 0.2)
+    for i = 1, lamps do
+      local lx = lamps == 1 and x + w / 2 or x + w * (i == 1 and 0.27 or 0.73)
+      local ly = y + 1.4
+      local glow = 0.2 + 0.03 * sin(t * 1.7 + i * 2.3)
+      Ck.glow(lx, ly + sh, h * 2.6, h * 0.95, LAMP, glow)
+      Ck.glow(lx, ly + sh, h * 0.8, h * 0.5, LAMP, glow * 1.3)
+      K.col(BRASS, 0.8)
+      g.rectangle("fill", K.X(lx - 0.15), K.Y(y), max(1, 0.3 * sc), 1.4 * sc)
+      K.col(BRASS)
+      g.polygon("fill", K.X(lx - sh * 0.35), K.Y(ly), K.X(lx + sh * 0.35), K.Y(ly), K.X(lx + sh), K.Y(ly + sh * 0.7),
+        K.X(lx - sh), K.Y(ly + sh * 0.7))
+      K.col(LAMP)
+      g.rectangle("fill", K.X(lx - sh * 0.7), K.Y(ly + sh * 0.7), sh * 1.4 * sc, max(1, 0.4 * sc))
+    end
+    -- the rafters (the one behind darker), the Murkrows on them: the back row first
+    for beam = 1, L.beams do
+      local by = beamY(beam)
+      local back = L.beams == 2 and beam == 1
+      K.col(C.black, 0.4)
+      g.rectangle("fill", K.X(x + 1.5), K.Y(by + 1.9), (w - 3) * sc, 0.9 * sc)
+      K.grad(K.R(x + 1.5, by, w - 3, 2), 0.4, back and BACK_TOP or BEAM_TOP, back and BACK_FOOT or BEAM_FOOT)
+      K.col(C.white, back and 0.06 or 0.16)
+      g.rectangle("fill", K.X(x + 1.5), K.Y(by), (w - 3) * sc, max(1, 0.3 * sc))
+      -- (iron bands near its ends)
+      K.col(C.black, 0.5)
+      g.rectangle("fill", K.X(x + 4), K.Y(by - 0.2), 1.1 * sc, 2.4 * sc)
+      g.rectangle("fill", K.X(x + w - 5.1), K.Y(by - 0.2), 1.1 * sc, 2.4 * sc)
+      local per = PERCHES / L.beams
+      for i = (beam - 1) * per + 1, beam * per do
+        local p = perch[i]
+        if p.mode ~= 0 then
+          local bx, foot = perchAt(i)
+          local a = back and 0.82 or 1
+          if p.mode == 2 then
+            -- (just landed: a little bounce; a shadow on the wood under it)
+            local since = t - p.at - FLY
+            local hop = (since >= 0 and since < 0.26) and sin(since / 0.26 * pi) * 1.3 or 0
+            K.col(C.black, 0.45)
+            g.ellipse("fill", K.X(bx), K.Y(foot + 0.3), 3.6 * px * sc, 0.9 * px * sc)
+            Ck.sprite("murkrow", "Idle", t + i * 0.37, bx, foot - hop, px, i % 3 == 0, a)
+          else
+            -- (on the wing: from the side to its perch, or off it to the side, in an arc over the rafter)
+            local e = min(1, max(0, (t - p.at) / FLY))
+            local k = p.mode == 1 and K.outCubic(e) or 1 - e * e
+            local ox, oy = p.side < 0 and x - 12 or x + w + 12, y - 4
+            local fxp = ox + (bx - ox) * k
+            local fyp = oy + (foot - oy) * k - sin(k * pi) * BIRD_H * px * 0.7
+            local right = (p.side < 0) == (p.mode == 1)
+            Ck.sprite("murkrow", "FlapAround", t + i * 0.11, fxp, fyp + 2 * px, px, not right, a * min(1, k * 4))
+          end
+        end
+      end
+    end
+    -- (the feathers a flight left, drifting down)
+    for i = 1, FEATHERS do
+      local f = feathers[i]
+      local u = (t - f.t0) / 0.9
+      if u >= 0 and u < 1 then
+        local fxp = f.x + sin(u * 5 + f.k) * 1.6
+        local fyp = f.y + u * 7
+        local r = 0.9 * px * sc * 1.4
+        K.col(FEATHER, (1 - u) * 0.9)
+        g.polygon("fill", K.X(fxp), K.Y(fyp) - r * 1.6, K.X(fxp) + r * 0.7, K.Y(fyp), K.X(fxp), K.Y(fyp) + r * 1.6,
+          K.X(fxp) - r * 0.7, K.Y(fyp))
+      end
+    end
+    K.ring(b, 2.6, C.black, 0.6, 0.4)
+    K.ring(K.R(x + 0.5, y + 0.5, w - 1, h - 1), 2.2, RIM, 0.22, 0.3)
+  end
+  -- (the lamps' light falling on the felt's top)
+  local function drawLampLight(t)
+    local lamps = L.rw >= 150 and 2 or 1
+    for i = 1, lamps do
+      local lx = lamps == 1 and L.rx + L.rw / 2 or L.rx + L.rw * (i == 1 and 0.27 or 0.73)
+      Ck.glow(lx, L.fy + 2, L.fw * 0.2, L.fh * 0.3, LAMP, 0.07 + 0.01 * sin(t * 1.7 + i * 2.3))
+    end
+  end
+  -- Honchkrow: in a pool of light at the left of the dealer's cards wherever it fits; its panel in the felt's top
+  -- left where there's the room, else between the rows (its face in it when it has no room to stand)
+  -- (line: false the sprite, under the cards; true its panel, over everything but the win's band)
+  local function drawHost(t, line)
+    if not host then return end
+    local cw, ch = L.cw, L.ch
+    local fan = max(mv.on[0] and mv.fw[0] or 0, cw * 1.6)
+    local px = Ck.snap(ch * 0.92 / max(8, Ck.spriteH("honchkrow")))
+    local half = 13 * px
+    local cx = L.hx[0] - fan / 2 - half - 2.5
+    local left = L.ix + 1
+    local stands = cx - half >= left
+    if not line then
+      -- (its panel over its own corner -- the smallest tables, last frame -- while it talks: the panel's face is it)
+      if stands and not (mv.hostCorner and Hs.alpha(host) > 0.01) then
+        local foot = L.hy[0] + ch * 0.97
+        Hs.spot(cx, foot, half * 1.5)
+        Hs.sprite(host, cx, foot, px)
+      end
+      return
+    end
+    mv.hostCorner = false
+    if Hs.alpha(host) <= 0.01 then return end
+    local w = cx - half - left - 3.5
+    if stands and not L.stack and w >= 46 then
+      local fs = w < 64 and 3.4 or 3.8
+      local bh = min(Hs.bubbleH(host, w, fs), L.hy[0] + ch - L.iy - 3)
+      Hs.bubble(host, K.R(left, L.iy + 3, w, bh), cx - half * 0.7, L.iy + 3 + min(bh * 0.5, ch * 0.3), fs)
+      return
+    end
+    local w2 = min(L.iw - 4, 150)
+    local fs, face = 3.4, (not stands) and 11 or nil
+    local bh = Hs.bubbleH(host, w2, fs, face)
+    -- (between the rows when it fits clear of the totals' plates; else in the felt's corner beside the player's
+    -- hand, clear of its chips; else between the rows all the same)
+    local clear = L.gap - PILL_Z - PILL_H
+    if bh <= clear or L.stack and cur.n[2] > 0 then
+      local by = L.bandY + max(0, (L.gap - PILL_Z - bh) / 2)
+      Hs.bubble(host, K.R(L.ix + (L.iw - w2) / 2, by, w2, bh), stands and cx or nil, stands and (L.hy[0] + ch) or nil, fs, 1, face)
+      return
+    end
+    local cw2 = L.hx[1] - max(mv.on[1] and mv.fw[1] or 0, cw * 1.6) / 2 - 4 * L.r - 7 - L.ix
+    if cw2 >= 44 then
+      local w3 = min(cw2, 96)
+      local bh3 = Hs.bubbleH(host, w3, fs, face)
+      local foot = L.hy[1] + ch
+      Hs.bubble(host, K.R(L.ix + 1, max(L.bandY, foot - bh3), w3, bh3), nil, nil, fs, 1, face)
+      return
+    end
+    -- (the smallest tables: over Honchkrow's own corner beside the dealer's cards, its face in the panel)
+    local dw = L.hx[0] - fan / 2 - 2 - (L.ix + 1)
+    if dw >= 44 then
+      mv.hostCorner = true
+      local bh4 = min(Hs.bubbleH(host, dw, 3.1, 9), ch + 2)
+      Hs.bubble(host, K.R(L.ix + 1, L.hy[0] + (ch - bh4) / 2, dw, bh4), nil, nil, 3.1, 1, 9)
+      return
+    end
+    Hs.bubble(host, K.R(L.ix + (L.iw - w2) / 2, L.bandY + max(0, (L.gap - bh) / 2), w2, bh), nil, nil, fs, 1, face)
+  end
+
   function W.draw(body, clock, portrait)
     local x, y, w, h = body[1], body[2], body[3], body[4]
     local t = now()
@@ -736,6 +1049,8 @@ return function(ctx, env)
     K.themeHold(true)
     local felt = K.R(L.fx, L.fy, L.fw, L.fh)
     Ck.felt(felt, 5)
+    drawLampLight(t)
+    drawLoft(t)
     drawPrint()
     local cw, ch = L.cw, L.ch
     local playing = st.phase == "player" or st.phase == "wait"
@@ -753,6 +1068,7 @@ return function(ctx, env)
     end
     -- the cards: the last round's on their way out, then the dealer's and the player's; the shoe over them
     drawOld(t)
+    drawHost(t)
     for o = 0, 2 do drawHand(cur, o, t, dt) end
     drawShoe()
     if none then
@@ -802,6 +1118,7 @@ return function(ctx, env)
     if st.dealerPop and st.popAt[0] and cur.n[0] > 0 then
       pop(mv.hx[0], mv.hy[0] + ch * 0.45, st.dealerPop, st.popAt[0], t, max(30, L.room[0]))
     end
+    drawHost(t, true)
     drawBar(t, dt)
     Ck.particles(clock, body)
     if st.resultAt and t >= st.resultAt then

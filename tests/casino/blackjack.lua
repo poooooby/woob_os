@@ -45,7 +45,7 @@ return function(H)
   T.check(Bj.value(c(A)) == 11 and Bj.value(c(KING)) == 10 and Bj.value(c(JACK, 3)) == 10 and Bj.value(c(10, 4)) == 10
     and Bj.value(c(2)) == 2 and Bj.value(c(9, 2)) == 9, "a card's value: faces 10, an Ace 11")
   T.check(#Bj.STAKES >= 5 and Bj.STAKES[1] == 1 and Bj.STAKES[#Bj.STAKES] == 5000 and Bj.MIN == 1 and Bj.MAX == 5000
-    and Bj.DECKS == 6, "the stakes: 1 to 5,000 R-Chips, a six-pack shoe")
+    and Bj.DECKS == 2 and Bj.CUT == 78, "the stakes: 1 to 5,000 R-Chips, a two-deck shoe dealt to its cut card")
   for _, chip in ipairs(Cs.CHIPS) do
     local found = false
     for _, v in ipairs(Bj.STAKES) do found = found or v == chip end
@@ -309,7 +309,71 @@ return function(H)
     H.rng(nil)
   end
 
-  -- ------- the return: 200,000 hands of the basic strategy, a fresh six-pack shoe each
+  -- ------- the shoe and the count (Murder's Count's Murkrows): Hi-Lo over every card seen, the hole card once it's
+  -- turned, a fresh shoe at the cut card, a random count when the player sits down
+  do
+    chips(1000000)
+    -- (sat down at random: the count isn't always the same)
+    local counts0, lefts = {}, {}
+    for _ = 1, 24 do
+      Bj.sit()
+      counts0[Bj.count()] = true
+      lefts[Bj.left()] = true
+    end
+    local nc, nl = 0, 0
+    for _ in pairs(counts0) do nc = nc + 1 end
+    for _ in pairs(lefts) do nl = nl + 1 end
+    T.check(nc >= 3 and nl >= 6, ("sitting down: the shoe already dealt into, the count somewhere (%d counts, %d depths in 24)"):format(nc, nl))
+    T.check(Bj.left() >= 104 - Bj.BURN and Bj.left() <= 104, "sitting down: at most Bj.BURN cards gone (" .. Bj.left() .. " left)")
+    -- (no cards burnt: the count from 0, then every card the rounds showed)
+    Bj.sit(0)
+    T.check(Bj.count() == 0 and Bj.left() == 104, "a fresh shoe: the count 0, 104 cards")
+    -- the hole card: not counted until it's turned
+    local h = Bj.hilo
+    Bj.stacked = { c(5), c(9, 2), c(6, 3), c(2, 4) }
+    Bj.deal(s, 10)
+    T.check(S.phase == "player" and S.countFrom == 0, "the count before the round is kept (countFrom)")
+    T.eq(Bj.count(), h(c(5)) + h(c(9, 2)) + h(c(6, 3)), "dealt: the two cards and the dealer's up card counted, not the hole card")
+    Bj.stand(s)
+    T.eq(Bj.count(), h(c(5)) + h(c(9, 2)) + h(c(6, 3)) + h(c(2, 4)) + (function()
+      local n = 0
+      for i = 3, #S.dealer.cards do n = n + h(S.dealer.cards[i]) end
+      return n
+    end)(), "the hand done: the hole card turned and counted, the dealer's draws too")
+    Bj.collect(s)
+    T.check(h(c(2)) == 1 and h(c(6)) == 1 and h(c(7)) == 0 and h(c(9)) == 0 and h(c(10)) == -1 and h(c(KING)) == -1
+      and h(c(A)) == -1, "Hi-Lo: 2-6 +1, 7-9 0, a ten-card or an Ace -1")
+    -- hundreds of rounds at random: the count is always Hi-Lo over what showed since the last fresh shoe
+    local want, bad, fresh, deepest = Bj.count(), 0, 0, 0
+    for _ = 1, 400 do
+      deepest = math.max(deepest, 104 - Bj.left())
+      Bj.deal(s, 5)
+      if S.shuffled then
+        fresh = fresh + 1
+        want = 0
+      end
+      if S.countFrom ~= want then bad = bad + 1 end
+      local steps = 0
+      while S.phase == "player" and steps < 12 do
+        local acts = { "hit", "stand", "double", "split" }
+        local a = acts[Cs.rng(4)]
+        if Bj.can(a, s) then Bj[a](s) end
+        steps = steps + 1
+      end
+      if S.phase == "player" then Bj.settle(s) end
+      for i = 1, S.n do
+        for _, card in ipairs(S.hands[i].cards) do want = want + h(card) end
+      end
+      for _, card in ipairs(S.dealer.cards) do want = want + h(card) end
+      if Bj.count() ~= want then bad = bad + 1 end
+      Bj.collect(s)
+    end
+    T.eq(bad, 0, "400 rounds: the count is Hi-Lo over every card shown since the fresh shoe, before and after each round")
+    T.check(fresh >= 8, ("the cut card: a fresh shoe %d times in 400 rounds"):format(fresh))
+    T.check(deepest >= Bj.CUT and deepest < 104, ("the shoe dealt to its cut card (as deep as %d cards) and never run dry"):format(deepest))
+  end
+
+  -- ------- the return: 200,000 hands of the basic strategy, the shoe dealt to its cut card
   do
     local seed = 20261204
     local function lcg(n)
@@ -595,6 +659,15 @@ return function(H)
   if jit and jitOn then jit.on() end
   if os.getenv("BJ_KB") then print(("blackjack: whole rounds with the JIT off: %.3f KB a frame"):format(kb)) end
   T.check(kb < 0.3 and rounds > 8, ("whole rounds, dealt and shown: %.2f KB a frame (%d rounds)"):format(kb, rounds))
+  -- the Murkrows: once the birds have landed, one on a perch for each point of the count over -8 (24 at most)
+  H.draw(W, false, 120)
+  local fl = sub.flock
+  local perched = 0
+  for i = 1, #fl.perch do if fl.perch[i].mode == 2 then perched = perched + 1 end end
+  local shown = fl.count(H.now())
+  T.check(type(fl) == "table" and perched == math.max(0, math.min(24, 8 + shown)),
+    ("the rafters: %d Murkrows for a count of %d"):format(perched, shown))
+  T.eq(shown, Bj.count(), "the count the table shows is the model's once every card is turned")
   W.close()
   T.check(S.phase == "done" or S.phase == "bet", "closed: nothing left open")
 

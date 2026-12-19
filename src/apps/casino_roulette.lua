@@ -1,6 +1,10 @@
--- Roulette: the Casino's roulette table (the model is src/casino/roulette.lua, Cs.roulette). A European
--- wheel and the table beside it: chips go on any number of spots, the wheel is spun, the ball runs the other
--- way round and settles into the pocket the model drew when the spin started.
+-- Rapid Spin (once Roulette): the Casino's roulette table (the model is src/casino/roulette.lua, Cs.roulette). A
+-- European wheel and the table beside it: chips go on any number of spots, the wheel is spun, the ball runs the
+-- other way round and settles into the pocket the model drew when the spin started. Hitmontop hosts
+-- (src/apps/casino_host.lua, "host.roulette.*"; the result's line is made at the spin): wide, it has a stage under
+-- the wheel -- a brass disc in a pool of light, where it stands in the middle, steps aside to talk (its panel beside
+-- it) and twirls while the ball runs, rings of wind round its feet; upright it stands by the wheel and its panel
+-- shows over the last numbers (never over the bet), its face in it where it has no room to stand.
 --
 -- The show: the wheel always turning a little (its 37 wedges in the real order, the numbers written on them
 -- when it's big enough to read them), faster when it's spun; the ball on the track, slowing, dropping in
@@ -84,7 +88,7 @@ return function(ctx, env)
   end
   local C, Ro = Ck.C, Cs.roulette
   local CHIPS, WHEEL = Cs.CHIPS, Ro.WHEEL
-  local W = { title = "Rocket Roulette", look = Ck.STAGE.roulette,
+  local W = { title = "Rapid Spin", look = Ck.STAGE.roulette,
               HIT = { item = HIT, chip = HIT + CHIP0, undo = HIT + UNDO, clear = HIT + CLEAR, spin = HIT + SPIN, skip = SKIP, dismiss = DISMISS } }
   local LOOK = W.look
   local function session() return ctx.session or (env.session and env.session()) end
@@ -95,6 +99,13 @@ return function(ctx, env)
   end
   -- (a spin never collected -- a window that went without closing: paid before anything else)
   Ro.settle(session())
+  local Hs = env.casinoHs
+  local host = Hs and Hs.new({ key = "hitmontop", words = "host.roulette", name = "host.name.hitmontop" })
+  local FACE = { hello = "Happy", spin = "Normal", longshot = "Inspired", spread = "Happy", color = "Normal", zero = "Inspired",
+                 win = "Happy", big = "Inspired", back = "Normal", part = "Normal", lose = "Normal", near = "Normal",
+                 zeroHit = "Inspired" }
+  local function say(event, prio) if host then Hs.say(host, event, FACE[event], prio) end end
+  say("hello", 1)
 
   -- a pocket's colour on the wheel and the table, and the darker one where the ball lies
   local plateOf, plateLo = {}, {}
@@ -117,7 +128,7 @@ return function(ctx, env)
   -- the motion (numbers only): the wheel's speed, the takeover (small), the bet's readout, the focus gliding
   local mv = { lastT = nil, dt = 0, now = 0, w = W_IDLE, big = 0, total = 0, fx = nil, fy = 0, fw = 0, fh = 0, money = 0,
                -- (the chips' thumb, the bet as last drawn and when it changed, the plate's words for what came up)
-               chip = nil, bet = 0, betAt = -100, call = nil }
+               chip = nil, bet = 0, betAt = -100, call = nil, hostX = nil }
   -- the layout, made again each frame from the body; where each thing the pad goes over lies (units)
   local L = { wx = 0, wy = 0, wr = 10, bwx = 0, bwy = 0, bwr = 10, ix = 0, iy = 0, iw = 0, ih = 0,
               tx = 0, ty = 0, tw = 0, th = 0, kx = 0, ky = 0, kw = 0, kh = 0, bx = 0, by = 0, bw = 0, bh = 0 }
@@ -217,6 +228,39 @@ return function(ctx, env)
     st.n, st.idx, st.shown, st.lit, st.lastJ, st.tickAt = round.n, round.index, nil, nil, nil, 0
     st.ticketText = nil
     se("SE_BALL_TRAY_ENTER")
+    -- Hitmontop: what's on the table, and (made now, shown as the ball lands) what came of it
+    if host then
+      local numbers, spots, colours, other = 0, 0, 0, 0
+      for id = 1, NSPOTS do
+        if st.bets[id] > 0 then
+          spots = spots + 1
+          if id <= 37 then numbers = numbers + 1
+          elseif id == Ro.RED_SPOT or id == Ro.BLACK then colours = colours + 1
+          else other = other + 1 end
+        end
+      end
+      local ev = "spin"
+      if st.bets[Ro.NUMBER + 1] > 0 and Cs.rng(2) == 1 then ev = "zero"
+      elseif spots >= 8 then ev = "spread"
+      elseif numbers > 0 and numbers <= 3 and colours + other == 0 then ev = "longshot"
+      elseif colours > 0 and numbers + other == 0 then ev = "color" end
+      say(ev, 1)
+      Hs.act(host, "Twirl")
+      local paid, staked = Ro.payout(st.bets, round.n), round.staked
+      local out = "lose"
+      if paid >= staked * 10 and paid > staked then out = "big"
+      elseif paid > staked then out = "win"
+      elseif paid == staked then out = "back"
+      elseif paid > 0 then out = "part"
+      elseif round.n == 0 then out = "zeroHit"
+      else
+        -- (a number bet one pocket beside the one that came up)
+        local i = round.index
+        local l, r = Ro.WHEEL[(i - 2) % 37 + 1], Ro.WHEEL[i % 37 + 1]
+        if st.bets[Ro.NUMBER + l + 1] > 0 or st.bets[Ro.NUMBER + r + 1] > 0 then out = "near" end
+      end
+      st.endText, st.endFace = Hs.pick(host, out), FACE[out]
+    end
   end
   -- the ball has come to rest: the win paid, the result shown
   local function land()
@@ -224,6 +268,11 @@ return function(ctx, env)
     local paid, tickets = Ro.collect(s)
     local staked = Ro.result and Ro.result.staked or st.total
     st.phase, st.resultAt, st.shown, st.lit, st.paid = "bet", now(), st.n, st.n, paid
+    if host then
+      Hs.act(host, paid > staked and "Hop" or "Idle", paid > staked)
+      if st.endText then Hs.show(host, st.endText, st.endFace, 2) end
+      st.endText = nil
+    end
     if paid > staked then st.wordKey, st.tone = "roulette.win", "win"
     elseif paid == staked then st.wordKey, st.tone = "roulette.back", "push"
     elseif paid > 0 then st.wordKey, st.tone = "roulette.part", "lose"
@@ -309,6 +358,7 @@ return function(ctx, env)
   end
 
   function W.input(input, nav)
+    if host then Hs.tick(host) end
     if st.phase == "spin" then
       if input:wasPressed("a") or input:wasPressed("start") then skip() end
       return true
@@ -399,12 +449,26 @@ return function(ctx, env)
     local g = 2
     local side = w >= h * 1.35
     local small = not side and h < 150
-    st.small = small
+    st.small, L.side = small, side
+    L.x0, L.y0, L.h0 = x, y, h
     local px, pw, top, foot = x, w, y, y + h
     local rowH = (side or small) and 11 or 12
+    L.stageH = 0
     if side then
       local d = max(20, min(h - 2, w * 0.34))
       L.wr, L.wx, L.wy = d / 2, x + d / 2, y + h / 2
+      -- (the room under the wheel: Hitmontop's stage, the two centred in the height; a wheel that fills the
+      -- height gives up a little of it)
+      if host and h - d - 2 < 15 and h - 17 >= 60 then d = h - 17 end
+      local spare = h - d - 2
+      if host and spare >= 13 then
+        local sh = min(spare, 24)
+        L.wr, L.wx = d / 2, x + d / 2
+        px, pw = x + d + 4, w - d - 4
+        local top = y + (h - d - 2 - sh) / 2
+        L.wy = top + d / 2
+        L.stageX, L.stageY, L.stageW, L.stageH = x, top + d + 2, d, sh
+      end
       px, pw = x + d + 4, w - d - 4
       L.ix, L.iy, L.iw, L.ih = px, y, pw, 8
       top = y + 8 + g
@@ -870,6 +934,76 @@ return function(ctx, env)
     end
   end
 
+  -- Hitmontop. Wide: its stage under the wheel. Upright: by the wheel's foot, its panel over the last numbers
+  local STAGE_TOP, STAGE_FOOT = { 214, 170, 86 }, { 120, 84, 34 }
+  local function wind(cx, foot, r, t)
+    -- (twirling: two rings of wind widening round its feet)
+    local g = K.graphics()
+    g.setLineWidth(max(1, 0.35 * K.sc))
+    for i = 0, 1 do
+      local u = (t * 1.8 + i * 0.5) % 1
+      K.col(C.white, 0.5 * (1 - u))
+      g.ellipse("line", K.X(cx), K.Y(foot), r * (0.5 + u) * K.sc, r * (0.5 + u) * 0.3 * K.sc)
+    end
+  end
+  local function infoPanel(fs, face)
+    -- (over the last numbers: beside the bet in one row, under it in two)
+    local x, y, w, h = L.ix, L.iy, L.iw, L.ih
+    if h >= 20 then y, h = y + 10.5, h - 10.5 else w = w - min(w * 0.42, 46) - 2 end
+    local bh = Hs.bubbleH(host, w, fs, face)
+    Hs.bubble(host, K.R(x, y + 2.4, w, max(h - 2.4, bh)), nil, nil, fs, 1, face)
+  end
+  local function drawHost(t)
+    if not host then return end
+    local spinning = st.phase == "spin"
+    local talk = Hs.alpha(host) > 0.01 and mv.big < 0.5
+    if L.stageH > 0 then
+      local x, y, w, h = L.stageX, L.stageY, L.stageW, L.stageH
+      local px = Ck.snap(min(h - 3.5, 22) / 29)
+      local half = 12 * px
+      local foot = y + h - 2.2
+      -- (in the middle of its stage; aside while it talks)
+      -- (a stage too narrow for its panel: the panel over the last numbers, as upright)
+      local beside = w - half * 2 - 8 >= 44
+      local want = (talk and beside) and x + half + 3 or x + w / 2
+      mv.hostX = mv.hostX and K.approach(mv.hostX, want, mv.dt, 9) or want
+      local cx = mv.hostX
+      local g = K.graphics()
+      local dr = half * 1.35
+      K.col(C.black, 0.4)
+      g.ellipse("fill", K.X(cx), K.Y(foot + 1.1), dr * 1.06 * K.sc, dr * 0.3 * K.sc)
+      K.col(STAGE_FOOT)
+      g.ellipse("fill", K.X(cx), K.Y(foot + 0.7), dr * K.sc, dr * 0.28 * K.sc)
+      K.col(STAGE_TOP)
+      g.ellipse("fill", K.X(cx), K.Y(foot), dr * K.sc, dr * 0.28 * K.sc)
+      K.col(C.white, 0.35)
+      g.setLineWidth(max(1, 0.3 * K.sc))
+      g.ellipse("line", K.X(cx), K.Y(foot), dr * 0.72 * K.sc, dr * 0.2 * K.sc)
+      Hs.spot(cx, foot, dr * 1.2)
+      if spinning then wind(cx, foot, dr, t) end
+      Hs.sprite(host, cx, foot, px)
+      if talk and not beside then
+        infoPanel(3.3, nil)
+      elseif talk then
+        local bx = x + half * 2 + 8
+        local bw = x + w - bx
+        local fs = 3.4
+        local bh = min(h - 3, Hs.bubbleH(host, bw, fs))
+        Hs.bubble(host, K.R(bx, y + 2.6 + (h - 3 - bh) / 2, bw, bh), cx + half, foot - h * 0.4, fs)
+      end
+      return
+    end
+    local stands = not st.small and not L.side
+    if stands then
+      local px = Ck.snap(min(L.wr * 0.5, 24) / 29)
+      local cx, foot = max(L.x0 + 12 * px + 1, L.wx - L.wr - 4), L.wy + L.wr - 1
+      Hs.spot(cx, foot, 14 * px)
+      if spinning then wind(cx, foot, 13 * px, t) end
+      Hs.sprite(host, cx, foot, px)
+    end
+    if talk then infoPanel(3.3, (not stands) and 8 or nil) end
+  end
+
   function W.draw(body, clock, portrait)
     local x, y, w, h = body[1], body[2], body[3], body[4]
     local t = now()
@@ -894,6 +1028,7 @@ return function(ctx, env)
     local e = K.inOut(big)
     local R = L.wr + (L.bwr - L.wr) * e
     drawWheel(L.wx + (L.bwx - L.wx) * e, L.wy + (L.bwy - L.wy) * e, R, t, big > 0.5 and L.bwr or L.wr)
+    drawHost(t)
     drawResult(clock, t, x, y, w, h)
     Ck.particles(clock, body)
     K.themeHold(false)
