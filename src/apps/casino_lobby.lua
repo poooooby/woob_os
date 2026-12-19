@@ -110,6 +110,41 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
     feed.cut[i], feed.cutS[i], feed.cutW[i] = text, size, room
     return text
   end
+  -- (the drop's prize name: one line when it fits, else broken at a space into two -- "10th Anniversary" / "Latios":
+  -- an ellipsis would cut the Pokémon off -- the second cut short only if it still can't fit; made when the name, size
+  -- or room changes)
+  local dropCut = { name = false, size = -1, room = -1, l1 = "", l2 = "" }
+  local function cutTo(text, size, room)
+    if K.width(text, size) <= room then return text end
+    local n = #text
+    local out = text
+    repeat
+      n = n - 1
+      while n > 0 and text:byte(n + 1) and text:byte(n + 1) >= 0x80 and text:byte(n + 1) < 0xC0 do n = n - 1 end
+      out = text:sub(1, n) .. "…"
+    until n <= 1 or K.width(out, size) <= room
+    return out
+  end
+  local function dropLines(name, size, room)
+    local c = dropCut
+    if c.name == name and c.size == size and c.room == room then return c.l1, c.l2 end
+    c.name, c.size, c.room = name, size, room
+    if K.width(name, size) <= room then
+      c.l1, c.l2 = name, ""
+    else
+      -- (the last space that leaves a first line that fits; none: the whole name cut short on one line)
+      local at
+      for i = #name - 1, 2, -1 do
+        if name:byte(i) == 32 and K.width(name:sub(1, i - 1), size) <= room then at = i; break end
+      end
+      if at then
+        c.l1, c.l2 = name:sub(1, at - 1), cutTo(name:sub(at + 1), size, room)
+      else
+        c.l1, c.l2 = cutTo(name, size, room), ""
+      end
+    end
+    return c.l1, c.l2
+  end
   -- (the drop: the dearest of the day's limited prizes, else the dearest prize there is)
   local function refreshDrop()
     drop.p, drop.limited, drop.key = false, false, -1
@@ -792,9 +827,16 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
     K.themeHold(true)
     Ck.chamfer(db, 2.4, RK.obsidian, 0.94, RK.amber, 0.75)
     local word = T("casino.drop")
-    K.bold(word, db[1] + 3, db[2] + 2, K.fit(word, 3, db[3] * 0.5), RK.amber)
+    local wsz = K.fit(word, 3, db[3] * 0.5)
+    K.bold(word, db[1] + 3, db[2] + 2, wsz, RK.amber)
     if drop.limited and drop.text ~= "" then
-      K.text(drop.text, db[1] + 3, db[2] + 2.2, K.fit(drop.text, 2.8, db[3] * 0.48), RK.ash, "right", db[3] - 6)
+      -- (when it changes, beside the title only where both fit: K.fit stops at a floor, and a longer one wrapped onto the
+      -- prize's name -- Japanese; the Prize Vault says it too)
+      local room = db[3] - 9 - K.width(word, wsz)
+      local tsz = K.fit(drop.text, 2.8, room)
+      if K.width(drop.text, tsz) <= room then
+        K.text(drop.text, db[1] + 3, db[2] + 2.2, tsz, RK.ash, "right", db[3] - 6)
+      end
     end
     K.themeHold(false)
     local p = drop.p
@@ -808,10 +850,23 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
     K.themeHold(true)
     local tx = px + ps + 2.4
     local nm = p.name or "?"
-    K.bold(nm, tx, py + 0.4, K.fit(nm, 3.8, db[1] + db[3] - tx - 3), RK.white)
+    local room = db[1] + db[3] - tx - 3
+    local ns = K.fit(nm, 3.8, room)
+    local l1, l2 = dropLines(nm, ns, room)
+    local cy = py + 5.4
+    if l2 ~= "" then
+      -- (two lines: a little smaller, the cost under both)
+      ns = min(ns, 3.4)
+      l1, l2 = dropLines(nm, ns, room)
+      K.bold(l1, tx, py - 0.4, ns, RK.white)
+      if l2 ~= "" then K.bold(l2, tx, py - 0.4 + ns * 1.12, ns, RK.white) end
+      cy = py - 0.4 + ns * 2.3
+    else
+      K.bold(l1, tx, py + 0.4, ns, RK.white)
+    end
     local ct = numText(p.cost or 0)
-    ticket(tx, py + 6.3, 3)
-    K.text(ct, tx + 5.6, py + 5.4, 3.6, C.gold)
+    ticket(tx, cy + 0.9, 3)
+    K.text(ct, tx + 5.6, cy, 3.6, C.gold)
     K.themeHold(false)
     Ck.brackets(db, 2.4, RK.amber, 0.5)
     K.addHit(db, "win", PRIZES)

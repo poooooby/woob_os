@@ -1769,13 +1769,13 @@ end
 draw(30)
 -- (the app is the Casino: its lobby, Rocket Slots the first game there)
 local SW = D.window()
-T.check(SW and SW.title == "Casino" and SW.state.sub == nil, "the Casino opens at its lobby")
+T.check(SW and SW.title == "R//OCKET.EXE" and SW.state.sub == nil, "R//OCKET.EXE opens at its lobby")
 press("a")
 draw(30)
 X._test.env.prewarm = prewarm0
 T.check(SW.state.id == "slots", "A: Rocket Slots, the lobby's first game")
 SW = SW.state.sub
-T.check(SW and SW.title == "Slots", "Slots opens")
+T.check(SW and SW.title == "Grinder Reels", "Grinder Reels opens")
 do
   local f = io.open("mods/woob_os/src/apps/slots.lua", "rb")
   local src = f and f:read("*a") or ""

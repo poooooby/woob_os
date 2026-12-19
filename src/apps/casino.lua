@@ -45,7 +45,7 @@ return function(ctx, env)
   end
   local C = Ck.C
   local makers = env.casinoGames or {}
-  local W = { title = "Casino", pad = true }
+  local W = { title = "R//OCKET.EXE", pad = true }
   local function session() return ctx.session or (env.session and env.session()) end
   local function se(name) if env.se then pcall(env.se, name) end end
   if env.prewarm then

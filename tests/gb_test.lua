@@ -1410,7 +1410,7 @@ do
       local CW = id == "slots" and D.window()
       if CW and CW.open then
         local Cs = X._test.casino
-        T.check(CW.title == "Casino" and CW.state.sub == nil, "the Casino opens at its lobby")
+        T.check(CW.title == "R//OCKET.EXE" and CW.state.sub == nil, "R//OCKET.EXE opens at its lobby")
         T.check(Cs and Cs.has(25) and Cs.nameOf(25) == "Pikachu" and not Cs.has(GEN == 1 and 160 or 289),
           "its Pokémon: this game's own (" .. tostring(Cs and Cs.nameOf(25)) .. ")")
         for _, gid in ipairs(Cs and Cs.GAMES or {}) do

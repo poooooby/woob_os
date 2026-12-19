@@ -84,7 +84,7 @@ return function(ctx, env)
   end
   local C, Ro = Ck.C, Cs.roulette
   local CHIPS, WHEEL = Cs.CHIPS, Ro.WHEEL
-  local W = { title = "Roulette", look = Ck.STAGE.roulette,
+  local W = { title = "Rocket Roulette", look = Ck.STAGE.roulette,
               HIT = { item = HIT, chip = HIT + CHIP0, undo = HIT + UNDO, clear = HIT + CLEAR, spin = HIT + SPIN, skip = SKIP, dismiss = DISMISS } }
   local LOOK = W.look
   local function session() return ctx.session or (env.session and env.session()) end

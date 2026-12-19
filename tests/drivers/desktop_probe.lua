@@ -695,7 +695,7 @@ local function body(game, log)
   U.wait(10)
   local SW = D.window()
   -- (the app is the Casino: its lobby first, Rocket Slots the first game there)
-  check(SW and SW.title == "Casino", "the Casino: its lobby")
+  check(SW and SW.title == "R//OCKET.EXE", "R//OCKET.EXE: its lobby")
   if SW then
     U.wait(40)
     shot("d13_casino")
@@ -703,7 +703,7 @@ local function body(game, log)
     check(SW.state.id == "slots", "Rocket Slots opens from the lobby")
     SW = SW.state.sub
   end
-  check(SW and SW.title == "Slots", "Slots: its window")
+  check(SW and SW.title == "Grinder Reels", "Grinder Reels: its window")
   if SW then
     local ss = SW.state
     local money0, rng0 = s0.money, Sl.rng

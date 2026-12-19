@@ -88,7 +88,7 @@ return function(ctx, env)
   end
   local C, Hd = Ck.C, Cs.holdem
   local look = Ck.STAGE.poker
-  local W = { title = "Texas Hold'em", look = look }
+  local W = { title = "Backroom Hold 'Em", look = look }
   local function session() return ctx.session or (env.session and env.session()) end
   local function se(name) Ck.se(name) end
   local function now() return env.now and env.now() or 0 end

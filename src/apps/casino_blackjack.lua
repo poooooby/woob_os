@@ -77,7 +77,7 @@ return function(ctx, env)
   local C = Ck.C
   local Bj = Cs.blackjack
   local S = Bj.state()
-  local W = { title = "Blackjack", look = Ck.STAGE.cards }
+  local W = { title = "Executive 21", look = Ck.STAGE.cards }
   local function session() return ctx.session or (env.session and env.session()) end
   local function now() return env.now and env.now() or 0 end
   local se = Ck.se

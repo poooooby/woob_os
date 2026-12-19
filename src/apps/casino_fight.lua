@@ -89,7 +89,7 @@ return function(ctx, env)
   local C, Fi = Ck.C, Cs.fight
   local F = Fi.F
   local LOOK = Ck.STAGE.fight
-  local W = { title = "Live Fights", look = LOOK }
+  local W = { title = "Pit Cage", look = LOOK }
   local function session() return ctx.session or (env.session and env.session()) end
   local function now() return env.now and env.now() or 0 end
   local function G() return K.graphics() end

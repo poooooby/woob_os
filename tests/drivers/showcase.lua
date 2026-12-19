@@ -91,6 +91,18 @@ local function body(game, log, auto)
     if id then pcall(Flags.setFlag, Space.store, nil, id, true) end
   end
   local function seed()
+    -- (R//OCKET.EXE: chips bought at the Cage and a few rounds played, so its feed and tables have something to show;
+    -- in a stand-in for the Casino's part of the save, made again from the top)
+    local Cs = T and T.casino
+    if Cs then
+      local mem = {}
+      Cs.store = { get = function(_, k) return mem[k] end, set = function(_, k, v) mem[k] = v end }
+      s0.money = 999999
+      Cs.buyIn(s0, 25000)
+      for _, r in ipairs({ { "roulette", 50, 0 }, { "race", 100, 750 }, { "fight", 200, 538 } }) do
+        Cs.take(s0, r[2]); Cs.pay(s0, r[3]); Cs.record(r[1], r[2], r[3])
+      end
+    end
     s0.money = 999999
     s0.party = make({ 25, 6, 9, 3, 94, 29 }, 42)
     if s0.party[2] then s0.party[2].hp = math.floor((s0.party[2].maxHp or 10) * 0.4) end
@@ -306,14 +318,14 @@ local function body(game, log, auto)
         end
       end
     end),
-    app("slots", "Casino", "Team Rocket's games behind one door, all played with your money. A long shot's win gives prize tickets."),
-    app("slots", "Rocket Slots", "A five-reel video slot: wilds, free spins, Auto, and a prize corner.", nil,
+    app("slots", "R//OCKET.EXE", "Team Rocket's casino terminal, played with R-Chips from the Cage. A long shot's win gives prize tickets."),
+    app("slots", "Grinder Reels", "A five-reel video slot: wilds, free spins, Auto, and the Prize Vault.", nil,
       function(W) W.open("slots") end),
-    app("slots", "Roulette", "A European wheel: numbers, colours, dozens and columns.", nil, function(W) W.open("roulette") end),
-    app("slots", "Blackjack", "Beat the dealer to 21: hit, stand, double, split.", nil, function(W) W.open("blackjack") end),
-    app("slots", "Texas Hold'em", "No-limit hold'em against three players at the table.", nil, function(W) W.open("holdem") end),
+    app("slots", "Rocket Roulette", "A European wheel: numbers, colours, dozens and columns.", nil, function(W) W.open("roulette") end),
+    app("slots", "Executive 21", "Beat the dealer to 21: hit, stand, double, split.", nil, function(W) W.open("blackjack") end),
+    app("slots", "Backroom Hold 'Em", "No-limit hold'em against three players at the table.", nil, function(W) W.open("holdem") end),
     app("slots", "Rapidash Racing", "Six runners, Win or Place, the race run as you watch.", nil, function(W) W.open("race") end),
-    app("slots", "Live Fights", "Two Pokemon in the ring, odds from their IVs and types, and upsets.", nil, function(W) W.open("fight") end),
+    app("slots", "Pit Cage", "Two Pokemon in the ring, odds from their IVs and types, and upsets.", nil, function(W) W.open("fight") end),
     app("phone", "Phone", "Match Call's contacts, recents and favourites (Trainer's Eyes on Ruby and Sapphire)."),
     app("condition", "Condition", "The contest conditions on a radar. Compare two Pokemon and feed them Pokeblocks."),
     app("ribbons", "Ribbons", "A display case of every Pokemon with Ribbons, and what each one is for."),

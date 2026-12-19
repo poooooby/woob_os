@@ -154,7 +154,7 @@ return function(H)
     st.cursor = candy
     H.press(W, "a")
     H.drawIn(W, bw, bh, 3)
-    kb = H.garbageOf(20, frame)
+    kb = H.garbageOf(20, frame, 8)
     T.check(kb < 0.3, ("prizes (%s): the cheer and the confetti, %.2f KB a frame"):format(name, kb))
     W.close()
   end

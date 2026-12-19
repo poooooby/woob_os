@@ -19,7 +19,7 @@
 --   H.rng(list | fn | nil)       script the dice: a list is handed out in order through Cs.rng (clamped to
 --                                1..n), then the real dice; a function(n) is Cs.rng (n nil: Cs.random); nil:
 --                                the real ones again
---   H.garbageOf(n, fn) -> KB a call (the lowest of four)   H.readFile(path under the mod)
+--   H.garbageOf(n, fn [, most]) -> KB a call (the lowest of four; of up to `most`, done at the first quiet one)   H.readFile(path under the mod)
 --   H.sounds(id) -> missing, named   every "SE_..." src/apps/casino_<id>.lua names against what it queued
 --   H.words(files, prefixes) -> missing, named   every "prefix.key" the files name against English
 --   H.hits() -> this frame's "win" hit args ; H.hasHit(arg) ; H.now() the clock
@@ -173,17 +173,22 @@ function H.rng(src)
 end
 -- (headless the engine's glyph draw allocates -- no font: the money's sign is stubbed while measuring)
 local FrlgFont = require("src.ui.game3.frlg_font")
-function H.garbageOf(n, fn)
+function H.garbageOf(n, fn, most)
   local realGlyph = FrlgFont.drawGlyph
   FrlgFont.drawGlyph = function() return 7 end
+  -- (the lowest of four readings; `most`: of up to that many, done at the first quiet one -- late in the whole run
+  -- LuaJIT's code cache fills and is flushed, and the traces made again land on the heap for a while: a part alone
+  -- never shows it, as in gb_test; a draw that makes garbage each frame still shows it in every reading. Not for a
+  -- check that needs the window still in a passing state when it's done: more readings, more frames)
   local best = math.huge
-  for _ = 1, 4 do
+  for i = 1, most or 4 do
     collectgarbage("collect")
     collectgarbage("stop")
     local kb = collectgarbage("count")
     for _ = 1, n do fn() end
     best = math.min(best, (collectgarbage("count") - kb) / n)
     collectgarbage("restart")
+    if most and best < 0.05 then break end
   end
   FrlgFont.drawGlyph = realGlyph
   return best
@@ -349,7 +354,7 @@ if not ONLY then
 
   -- ------- the lobby
   local W = H.open()
-  T.check(W.title == "Casino" and W.state.sub == nil, "the Casino opens at its lobby")
+  T.check(W.title == "R//OCKET.EXE" and W.state.sub == nil, "R//OCKET.EXE opens at its lobby")
   H.draw(W, false, 30)
   T.check(H.hasHit(9001), "a tile for each game")
   T.check(not H.press(W, "b"), "B in the lobby: the window's to close")

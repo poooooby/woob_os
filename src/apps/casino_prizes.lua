@@ -52,7 +52,7 @@ return function(ctx, env)
     env.ck = Ck
   end
   local C = Ck.C
-  local W = { title = "Prize Center", look = Ck.STAGE.prizes or Ck.STAGE.lobby }
+  local W = { title = "Prize Vault", look = Ck.STAGE.prizes or Ck.STAGE.lobby }
   local function session() return ctx.session or (env.session and env.session()) end
   local function now() return env.now and env.now() or 0 end
   local se = Ck.se

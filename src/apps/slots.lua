@@ -103,7 +103,7 @@ return function(ctx, env)
   local K, Sl, T = env.K, env.slots, env.T or NO_T
   -- (ownHead: inside the Casino it draws its own stage and head; ctx.casinoOpen(id): the Casino opens another of its
   -- screens -- "prizes", the Prize Center)
-  local W = { title = "Slots", pad = true, ownHead = true }
+  local W = { title = "Grinder Reels", pad = true, ownHead = true }
   local function session() return ctx.session or (env.session and env.session()) end
   local function se(name) if env.se then pcall(env.se, name) end end
   local function now() return env.now and env.now() or 0 end
