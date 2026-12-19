@@ -48,6 +48,11 @@ local function body(game, log, auto)
   local Flags, Space = require("src.core.game3.scripting.flags"), require("src.core.game3.scripting.space")
   local s0 = Runtime.getSession()
   local X = game.mods.exports.woob_os
+  -- (Meowth's tour of the Casino: kept from playing here, and from marking the player's own Settings)
+  if X and X._test and X._test.env then
+    X._test.env.casinoTourSeen = function() return true end
+    X._test.env.casinoTourMark = function() end
+  end
   local T = X and X._test
   if not (T and T.desktop) then log("FAIL woob_os has no _test.desktop"); return end
   local D, Sh, Wt, Tm, Nt, M3 = T.desktop, T.shell, T.pad, T.townmap, T.notify, T.map3d

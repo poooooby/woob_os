@@ -105,7 +105,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
   local RK = Ck.ROCKET
   local Sl = env.slots
   local Hs = env.casinoHs
-  local L = { HIT = HIT, PRIZES = PRIZES, LAUNCH = LAUNCH, CAGE = CAGE, LEDGER = LEDGER, TILE = TILE, HOSTS = HOSTS }
+  local L = { HIT = HIT, PRIZES = PRIZES, LAUNCH = LAUNCH, CAGE = CAGE, LEDGER = LEDGER, TILE = TILE, HOSTS = HOSTS, MEOWTH = 9106 }
   local Sc, D = {}, {}    -- the monitor's scenes by game ; the lobby's parts
   local function G() return K.graphics() end
   local function now() return env.now and env.now() or 0 end
@@ -263,6 +263,17 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
       if (isLim or lim == 0) and (not drop.p or (p.cost or 0) > (drop.p.cost or 0)) then drop.p, drop.limited = p, isLim end
     end
   end
+  -- where each part was drawn this frame (Meowth's tour shows them: src/apps/casino_tour.lua): L.geo[name] = { x, y,
+  -- w, h, f (the frame it was drawn in) } for "games" (the drum or the six buttons), "feed", "cage", "vault",
+  -- "meowth" (his box in the ticker); L.geo.f the frame now
+  local geo = { f = 0 }
+  for _, k in ipairs({ "games", "feed", "cage", "vault", "meowth" }) do geo[k] = { 0, 0, 0, 0, f = -1 } end
+  L.geo = geo
+  local function mark(name, x, y, w, h)
+    local r = geo[name]
+    r[1], r[2], r[3], r[4], r.f = x, y, w, h, geo.f
+  end
+
   function L.refresh()
     local free = Sl and Sl.freeState and Sl.freeState()
     live.free = free and (tonumber(free.left) or 0) > 0 or false
@@ -292,7 +303,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
         end
       end
       nameA[id], nameB[id] = at and name:sub(1, at - 1) or name, at and name:sub(at + 1) or false
-      chText[i] = T.f("casino.ch", ("%02d"):format(i))
+      chText[i] = T.f("casino.ch", tostring(i))
       local hs = hosts[id]
       if hs and hs[1] and hs[1].name then
         hostOne[id] = hs[1].name
@@ -1377,10 +1388,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
       G().circle("fill", K.X(right - lw + 1.3), K.Y(cy + barH / 2), 1 * K.sc)
       K.bold(word, right - lw + 3.6, cy + (barH - 2.9 * z * 1.2) / 2, 2.9 * z, RK.white)
       right = right - lw - 2
-      if chText[i] then
-        K.bold(chText[i], tx, cy + (barH - 2.9 * z * 1.2) / 2, 2.9 * z, TILE[id] and K.light(TILE[id], 0.25) or RK.amber)
-        tx = tx + K.width(chText[i], 2.9 * z) + 2.6
-      end
+      -- (the channel's number is the picture's own, in its corner as the channel changes: not repeated here)
       local name = T(nameKey[id])
       local fs = K.fit(name, 4.1 * z, right - tx)
       if K.width(name, fs) <= right - tx then
@@ -1639,6 +1647,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
   function D.drum(b)
     local n = #games
     local x, y, w, h = b[1], b[2], b[3], b[4]
+    mark("games", x, y, w, h)
     Ck.chamfer(b, 2.4, RK.gunmetal, 0.92, RK.slate, 0.9)
     if n == 0 then return end
     local small = faceFit(max(6, min(10.6, w * 0.22, h / 5.2)))
@@ -1675,6 +1684,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
   function D.strip(b)
     local n = #games
     local x, y, w, h = b[1], b[2], b[3], b[4]
+    mark("games", x, y, w, h)
     local z = mv.z
     Ck.chamfer(b, 2.4, RK.gunmetal, 0.92, RK.slate, 0.9)
     if n == 0 then return end
@@ -1840,6 +1850,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
   -- the feed: its title, LEDGER, the rows there's room for
   function D.feed(b)
     local x, y, w, h = b[1], b[2], b[3], b[4]
+    mark("feed", x, y, w, h)
     local z = mv.z
     Ck.chamfer(b, 2.4, RK.gunmetal, 0.92, RK.slate, 0.9)
     local cap = T("casino.feed.title")
@@ -1885,6 +1896,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
   -- the feed on one line (no room for the rows): the newest entry, LEDGER
   function D.feedLine(b)
     local x, y, w, h = b[1], b[2], b[3], b[4]
+    mark("feed", x, y, w, h)
     local z = mv.z
     Ck.chamfer(b, 1.8, RK.gunmetal, 0.92, RK.slate, 0.9)
     local view = T("casino.feed.view")
@@ -2004,6 +2016,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
   function D.place(b, vault, sub, slot)
     local g = G()
     local x, y, w, h = b[1], b[2], b[3], b[4]
+    mark(vault and "vault" or "cage", x, y, w, h)
     local z = mv.z
     local s = faceFit(max(4, h - 2.4))
     if vault then
@@ -2060,6 +2073,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
   function D.ticker(x, y, w, h, clock)
     local z = mv.z
     local bw = min(13, h * 1.25)
+    mark("meowth", x, y, bw, h)
     Ck.chamfer(K.R(x, y, bw, h), 1.8, RK.obsidian, 0.95, RK.crimson, 0.85)
     local foot = y + h - 0.9
     local px = max(1, floor((h - 1.4) / Ck.spriteH("52") * K.sc)) / K.sc
@@ -2067,10 +2081,13 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
     local since = (K.t or 0) - mv.hopAt
     local ok
     clipIn(x, y - h, bw, h * 2)
-    if since >= 0 and since < Ck.animLen("52", "Hop") then ok = Ck.spriteOnce("52", "Hop", since, cx, foot, px, false)
+    if st.tourOut then
+      ok = true
+    elseif since >= 0 and since < Ck.animLen("52", "Hop") then ok = Ck.spriteOnce("52", "Hop", since, cx, foot, px, false)
     else ok = Ck.sprite("52", "Idle", clock, cx, foot, px, false) end
     clipOut()
     if not ok then monFallback(52, cx, foot + 1, h) end
+    K.addHit(K.R(x, y, bw, h), "win", L.MEOWTH)
     local b = K.R(x + bw + 1.6, y, w - bw - 1.6, h)
     if b[3] < 8 then return end
     Ck.chamfer(b, 1.8, RK.obsidian, 0.9, RK.slate, 0.9)
@@ -2127,6 +2144,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
   function L.draw(x, y, w, h, clock, portrait)
     local dt = mv.lastT and max(0, min(0.1, clock - mv.lastT)) or 0
     mv.lastT = clock
+    geo.f = geo.f + 1
     local n = #games
     if st.cursor > n then st.cursor = max(1, n) end
     local id = games[st.cursor]

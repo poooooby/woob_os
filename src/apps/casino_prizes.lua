@@ -26,7 +26,7 @@
 --               One that can't be: the button shakes, the bell rattles, a crimson plate says why (tickets missing,
 --               no room, already claimed). None of it waits: a press during it acts at once.
 --   buttons  the pad along the wall (L / R a page of it), A redeem, B back (to where the Vault was opened from)
---   touch    a prize (again: redeem it), Redeem, Gholdengo; the wheel or a drag scrolls the wall
+--   touch    a prize (chosen: never redeemed from the wall), Redeem, Gholdengo; the wheel or a drag scrolls the wall
 --
 --   window(ctx, env) -> win (hosted by src/apps/casino.lua; env.slots is the model, env.casinoHs the host kit)
 --   win.state: cursor, top, cols, rows (the wall), event / say (the keeper's last line: its moment, its words), mood
@@ -319,9 +319,9 @@ return function(ctx, env)
       return say("poke", "Happy", 2)
     end
     if arg > CELL and arg <= CELL + #prizes() then
-      local i = arg - CELL
-      if i == st.cursor then return redeem() end
-      choose(i)
+      -- (a prize only chosen, never redeemed: that's the Redeem button's alone -- a second tap while browsing
+      -- bought it by mistake)
+      choose(arg - CELL)
     end
   end
 
@@ -530,12 +530,14 @@ return function(ctx, env)
       local ts = fit(tt, fs, pb[3] - 6.4)
       local tw = K.width(tt, ts) + 4.6
       local tx = pb[1] + (pb[3] - tw) / 2
+      -- (a price tag on the alcove's dark sill, not a button: gold words where the tickets reach it)
       if can then
-        K.grad(pb, 0.8, V.brassHi, V.brass)
-        K.col(V.brassLo)
-        K.box("fill", K.R(pb[1] + 0.6, pb[2] + plateH - 0.55, pb[3] - 1.2, 0.55), 0)
-        ticket(tx, pb[2] + (plateH - 2.4) / 2, 2.4, V.brass)
-        K.bold(tt, tx + 4.6, ty + (fs - ts) * 0.5, ts, V.ink)
+        K.col(RK.obsidian, 0.55)
+        K.box("fill", pb, 0.8)
+        K.col(V.brass, 0.7)
+        K.box("fill", K.R(pb[1] + 1.2, pb[2], pb[3] - 2.4, 0.3), 0)
+        ticket(tx, pb[2] + (plateH - 2.4) / 2, 2.4, V.brassHi)
+        K.bold(tt, tx + 4.6, ty + (fs - ts) * 0.5, ts, V.brassHi)
       else
         K.col(V.steelDk)
         K.box("fill", pb, 0.8)

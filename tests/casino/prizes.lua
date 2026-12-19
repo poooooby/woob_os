@@ -237,7 +237,7 @@ return function(H)
       H.draw(W, false, 300)
     end
 
-    -- ------- by taps: a prize chosen, a tap again redeems; Gholdengo; Redeem
+    -- ------- by taps: a prize chosen (a tap again never redeems: only Redeem does); Gholdengo; Redeem
     Sl.setTickets(0)
     H.draw(W, false, 2)
     st.cursor = candy
@@ -247,8 +247,16 @@ return function(H)
     W.tap(CELL + other)
     T.eq(st.cursor, other, "prizes: a tap on a prize chooses it")
     st.note, st.mood = nil, nil
+    local tk0 = Sl.tickets()
+    Sl.setTickets(list[other].cost + 5)
     W.tap(CELL + other)
-    T.check(st.mood == "shake" and st.note ~= nil, "prizes: a tap on the chosen one redeems it (no tickets: refused)")
+    W.tap(CELL + other)
+    T.check(st.note == nil and st.mood ~= "shake" and Sl.tickets() == list[other].cost + 5 and not list[other].claimed,
+      "prizes: tapping the chosen prize again never redeems it (browsing can't buy by mistake)")
+    Sl.setTickets(0)
+    W.tap(REDEEM)
+    T.check(st.mood == "shake" and st.note ~= nil, "prizes: Redeem redeems the chosen one (no tickets: refused)")
+    Sl.setTickets(tk0 > 0 and tk0 or 0)
     sub.tap(KEEPER)
     T.check(st.event == "poke" and st.mood == "hop" and (not hasWords or variant(st.say, "poke")), "prizes: a tap on Gholdengo: a word from him")
     Sl.setTickets(list[candy].cost)

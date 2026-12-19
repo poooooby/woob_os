@@ -57,6 +57,11 @@ local function body(game, log)
   local s0 = Runtime.getSession()
   s0.money = 12345
   local X = game.mods.exports.woob_os
+  -- (Meowth's tour of the Casino: kept from playing here, and from marking the player's own Settings)
+  if X and X._test and X._test.env then
+    X._test.env.casinoTourSeen = function() return true end
+    X._test.env.casinoTourMark = function() end
+  end
   local D = X and X._test and X._test.desktop
   if not D then log("FAIL woob_os has no _test.desktop"); return end
   local Sh = X._test.shell

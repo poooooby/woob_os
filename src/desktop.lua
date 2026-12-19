@@ -2337,6 +2337,13 @@ return function(deps)
     -- (the whole screen, its rounded corners; the menu bar is drawn over its top)
     K.col(UI.grouped)
     K.box("fill", K.R(wb[1], wb[2] - 9, wb[3], wb[4] + 9), D.SCREEN_RADIUS)
+    -- (win.ownTitle: no title strip -- the window's body starts under the menu bar and draws its own, with its own
+    -- way out (a "win" hit it handles: ctx.closeWindow); the app's colour still its accent)
+    local own = r.win.ownTitle
+    if own then
+      local ac = r.winApp and r.winApp.color
+      K.accent(ac and K.accentOf(ac[1], ac[2], ac[3]) or nil)
+    else
     K.grad(tb, 0, UI.toolbar, UI.toolbarFoot)
     K.hairline(tb[1], tb[2] + tb[4] - 0.25, tb[3])
     if not K.retro() then drawWindowHead(L, clock, portrait) else
@@ -2368,7 +2375,8 @@ return function(deps)
     local title = labelOf(r.winApp) or r.win.title
     K.bold(title, tb[1], tb[2] + 2.5, 4.8, UI.label, "center", tb[3])
     end
-    local body = L.winBody
+    end
+    local body = own and wb or L.winBody
     local wa = r.winArea or {}
     r.winArea = wa
     wa[1], wa[2], wa[3], wa[4] = K.X(body[1]), K.Y(body[2]), body[3] * K.sc, body[4] * K.sc

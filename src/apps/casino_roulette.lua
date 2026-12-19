@@ -813,6 +813,8 @@ return function(ctx, env)
     K.themeHold(false)
     local slanted = Ck.tabs(x + lean / 2, y, w - lean, h, n, mv.chip or st.chip)
     K.themeHold(true)
+    -- (the focus on a chip takes the track's slanted shape: drawFocus)
+    L.chipLean = slanted and lean or false
     local gap = slanted and 0 or 1.5
     local tw = slanted and (w - lean - 1) / n or (w - gap * (n - 1)) / n
     local x0 = slanted and x + lean / 2 + 0.5 or x
@@ -870,6 +872,21 @@ return function(ctx, env)
       mv.fw, mv.fh = K.approach(mv.fw, FW[c], dt, 28), K.approach(mv.fh, FH[c], dt, 28)
     end
     local rad = c <= NSPOTS and 1.2 or (c <= CHIP0 + #CHIPS and 2.4 or 3.2)
+    -- (on the chips' slanted track: a slanted ring round the chip's own slanted tab, as the thumb is drawn)
+    local lean = L.chipLean
+    if lean and c > CHIP0 and c <= CHIP0 + #CHIPS then
+      local g = K.graphics()
+      local sc = K.sc
+      local x0, y0 = mv.fx - lean / 2 - 0.8, FY[c] + 0.5 - 0.8
+      local w0, h0 = mv.fw + lean + 1.6, FH[c] - 1 + 1.6
+      local l2 = lean * h0 / (FH[c] - 1)
+      K.col(C.white, 0.12)
+      K.slant(K.R(x0 + 0.8, y0 + 0.8, w0 - 1.6, h0 - 1.6), lean)
+      K.col(C.gold, 0.7 + 0.3 * K.pulse())
+      g.setLineWidth(max(1, 0.7 * sc))
+      g.polygon("line", K.X(x0 + l2), K.Y(y0), K.X(x0 + w0), K.Y(y0), K.X(x0 + w0 - l2), K.Y(y0 + h0), K.X(x0), K.Y(y0 + h0))
+      return
+    end
     local b = K.R(mv.fx + 0.35, mv.fy + 0.35, mv.fw - 0.7, mv.fh - 0.7)
     -- (what's chosen: a wash, two slanted bands of light, a light crossing it; white, as the game's red would
     -- be lost on the red numbers and muddy the felt)

@@ -1764,6 +1764,9 @@ X._test.env.prewarm = function(names, priority)
     if not queued[n] or priority < queued[n] then queued[n] = priority end
   end
 end
+-- (Meowth's tour of the Casino: seen -- its own checks are tests/casino_test.lua's; never the real Settings)
+X._test.env.casinoTourSeen = function() return true end
+X._test.env.casinoTourMark = function() end
 do
   local at
   for i, app in ipairs(st.grid) do if app.id == "slots" then at = i end end
@@ -3009,7 +3012,7 @@ do
 local NOT_WORDS = { ["game.ready"] = true, ["map.entered"] = true, ["host.blackjack"] = true, ["host.fight"] = true,
                     ["host.holdem"] = true, ["host.roulette"] = true, ["host.race.pa"] = true, ["host.race.ci"] = true,
                     ["host.slots"] = true, ["host.cage"] = true,
-                    ["host.prizes"] = true }
+                    ["host.prizes"] = true, ["host.tour"] = true }
 local function codeFiles()
   local out = { "main.lua" }
   local win = package.config:sub(1, 1) == "\\"

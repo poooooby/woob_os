@@ -1888,10 +1888,16 @@ return function(ctx, env)
   -- the head: the gold R, the Prize Center's button inside the Casino (the prizes the tickets reach counted on it),
   -- the tickets (they pop as more land)
   local function drawHead(x, y, w, clock)
-    K.grad(K.R(x, y + 1, 8, 8), 2, C.goldTop, C.goldDark)
-    K.bold("R", x, y + 1.9, 5.4, C.red, "center", 8)
-    glaze(K.R(x, y + 1, 8, 8), 2)
+    -- (inside the Casino its way back, [< LOBBY], is drawn over the head's left: ctx.casinoWayW its width; else the
+    -- gold R)
     local sx = x + 11
+    if ctx.casinoWayW then
+      sx = x + ctx.casinoWayW + 3
+    else
+      K.grad(K.R(x, y + 1, 8, 8), 2, C.goldTop, C.goldDark)
+      K.bold("R", x, y + 1.9, 5.4, C.red, "center", 8)
+      glaze(K.R(x, y + 1, 8, 8), 2)
+    end
     local label = T("casino.game.prizes")
     local sw = min(66, w * 0.45, K.width(label, 4.2) + 12)
     local tickets = Sl.tickets()

@@ -641,6 +641,7 @@ return function(mod)
     env.casinoKit = loadSibling(mod, "src/apps/casino_kit.lua")
     env.casinoLobby = loadSibling(mod, "src/apps/casino_lobby.lua")
     env.casinoHost = loadSibling(mod, "src/apps/casino_host.lua")
+    env.casinoTour = loadSibling(mod, "src/apps/casino_tour.lua")
     env.slotsRotom = loadSibling(mod, "src/apps/slots_rotom.lua")
     env.casino = (loadSibling(mod, "src/casino.lua") or function() end)(engine, {
       save = mod.save, slots = env.slots, pmd = env.pmdData, load = function(path) return loadSibling(mod, path) end,

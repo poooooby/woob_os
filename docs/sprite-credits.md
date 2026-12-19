@@ -14,6 +14,8 @@ The Pokémon in the Casino -- Bone Club's fighters, Flame Body Derby's racers, t
 | 034 | Nidoking | CHUNSOFT |
 | 039 | Jigglypuff | CHUNSOFT, JFain |
 | 052 | Meowth | CHUNSOFT |
+| 052 | Meowth (the lobby's guide) | CHUNSOFT |
+| 052 | Meowth (the lobby's guide, portraits) | CHUNSOFT, PhillipsYoung |
 | 053 | Persian (the Cage's cashier) | CHUNSOFT |
 | 053 | Persian (the Cage's cashier, portraits) | CHUNSOFT, baronessfaron, Emmuffin |
 | 053 | Persian (the Cage's cashier, portraits) | CHUNSOFT, baronessfaron, Emmuffin |

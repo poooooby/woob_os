@@ -194,6 +194,10 @@ function H.garbageOf(n, fn, most)
   return best
 end
 local casinoWindow = env.casinoWindow
+-- (Meowth's tour: seen, unless a check says otherwise -- never the real Settings)
+local tourSeen, tourMarks = true, 0
+env.casinoTourSeen = function() return tourSeen end
+env.casinoTourMark = function() tourMarks = tourMarks + 1 end
 local queued = {}
 function H.open(id)
   local ctx = { session = s, resume = id and { state = { game = id } } or nil }
@@ -394,6 +398,68 @@ if not ONLY then
   H.draw(W, false, 30)
   T.check(H.hasHit(9001), "a tile for each game")
   T.check(not H.press(W, "b"), "B in the lobby: the window's to close")
+  -- Meowth's tour: the first time the lobby's drawn, never again; A walks it through, B ends it; his box plays it again
+  do
+    tourSeen, tourMarks = false, 0
+    local W3 = H.open()
+    T.check(W3.tour ~= nil and not W3.tour.active(), "the tour: not before the lobby's been drawn")
+    H.draw(W3, false, 2)
+    local S3 = W3.tour._test.state
+    T.check(W3.tour.active() and tourMarks == 1 and W3.state.tourOut, "the tour: on at the first sight of the lobby, marked seen, Meowth out of his box")
+    local names = {}
+    for _, stop in ipairs(W3.tour._test.stops) do names[#names + 1] = stop.id end
+    T.eq(table.concat(names, " "), "hello cage vault feed games again bye", "the tour: its stops in order (wide: every part)")
+    T.check(not H.press(W3, "b") == false and W3.state.sub == nil, "the tour: B doesn't close the Casino")
+    H.draw(W3, false, 120)
+    T.check(not W3.tour.active() and not W3.state.tourOut, "the tour: B ends it, Meowth back in his box")
+    -- (again from his box, and walked through to the end by A)
+    T.check(H.hasHit(9106), "the tour: Meowth's box can be tapped")
+    W3.tap(9106)
+    H.draw(W3, false, 2)
+    T.check(W3.tour.active() and tourMarks == 1, "the tour: his box plays it again (still seen once)")
+    local presses, lit = 0, 0
+    while W3.tour.active() and presses < 40 do
+      H.draw(W3, false, 70)
+      if S3.hole then lit = lit + 1 end
+      H.press(W3, "a")
+      presses = presses + 1
+    end
+    H.draw(W3, false, 120)
+    T.check(not W3.tour.active() and presses >= 9 and lit >= 5, ("the tour: walked through by A (%d presses, %d parts lit)"):format(presses, lit))
+    T.check(H.press(W3, "a") and W3.state.sub ~= nil, "the tour over: the lobby's own buttons again")
+    W3.close()
+    -- (a second Casino: seen, it doesn't play)
+    local W4 = H.open()
+    tourSeen = true
+    H.draw(W4, false, 5)
+    T.check(not W4.tour.active(), "the tour: seen, never again on its own")
+    W4.close()
+    -- garbage while it plays
+    tourSeen = false
+    local W5 = H.open()
+    H.draw(W5, false, 90)
+    local kb = H.garbageOf(60, function() H.draw(W5, false) end)
+    T.check(W5.tour.active() and kb < 0.3, ("the tour: %.2f KB a frame while it plays"):format(kb))
+    W5.close()
+    tourSeen = true
+  end
+  -- the head in the title strip's place: [< EXIT] in the lobby closes the app; a game's is [< LOBBY]
+  T.check(W.ownTitle == true, "the Casino draws its own title strip (no desktop strip and close button over it)")
+  T.check(H.hasHit(9105) and not H.hasHit(9100), "the lobby's head: [< EXIT]")
+  do
+    local closed = 0
+    local ctx2 = { session = s, closeWindow = function() closed = closed + 1 end }
+    local W2 = casinoWindow(ctx2, env)
+    H.draw(W2, false, 5)
+    W2.tap(9105)
+    T.eq(closed, 1, "[< EXIT]: the app closes")
+    W2.open("roulette")
+    H.draw(W2, false, 5)
+    T.check(H.hasHit(9100) and not H.hasHit(9105), "a game's head: [< LOBBY]")
+    W2.tap(9100)
+    T.check(W2.state.sub == nil and closed == 1, "[< LOBBY]: back to the lobby, the app still open")
+    W2.close()
+  end
   -- Rocket Slots, by buttons; B there comes back
   T.check(H.press(W, "a") and W.state.id == "slots" and W.state.sub ~= nil, "A: the first game opens (Rocket Slots)")
   H.draw(W, false, 30)
