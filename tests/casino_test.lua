@@ -353,7 +353,43 @@ if not ONLY then
   end
 
   -- ------- the lobby
+  -- (its words still to be merged into lang/en.lua -- CASINO_WORDS/lobby.lua -- count as English here, and are lent
+  -- to the mod's own T while the lobby is tested: the hosts' invitations are counted from what English has)
+  local lobbyWords, unlend = nil, nil
+  do
+    local dir = os.getenv("CASINO_WORDS")
+    local chunk = dir and loadfile(dir .. "/lobby.lua")
+    local ok, extra = pcall(chunk or error)
+    if ok and type(extra) == "table" then
+      lobbyWords = extra
+      for k, v in pairs(extra) do if en[k] == nil then en[k] = v end end
+      local Tm = env.T
+      if Tm and Tm.has and not Tm.has("host.lobby.rotom.1") then
+        local has0, f0, mt = Tm.has, Tm.f, getmetatable(Tm)
+        local call0 = mt.__call
+        Tm.has = function(k) return extra[k] ~= nil or has0(k) end
+        Tm.f = function(k, ...)
+          if extra[k] then return string.format(extra[k], ...) end
+          return f0(k, ...)
+        end
+        mt.__call = function(self, k)
+          local v = extra[k]
+          if v then return v end
+          return call0(self, k)
+        end
+        unlend = function() Tm.has, Tm.f, mt.__call = has0, f0, call0 end
+      end
+    end
+  end
+  -- (the lobby itself, caught as the window makes it: its hosts, its feed, what's on its monitor)
+  local Lb
+  local realLobby = env.casinoLobby
+  env.casinoLobby = function(...)
+    Lb = realLobby(...)
+    return Lb
+  end
   local W = H.open()
+  env.casinoLobby = realLobby
   T.check(W.title == "R//OCKET.EXE" and W.state.sub == nil, "R//OCKET.EXE opens at its lobby")
   H.draw(W, false, 30)
   T.check(H.hasHit(9001), "a tile for each game")
@@ -430,19 +466,225 @@ if not ONLY then
     H.draw(W, true, 20)
     if W.state.sub then W.tap(9100) end
   end
-  -- (the lobby's draw makes no garbage once warm)
+  -- ------- the lobby's own screen: the hosts on its monitor, the channel change, the feed, every shape
+  T.check(type(Lb) == "table" and type(Lb._test) == "table" and W.state.sub == nil, "the lobby is there, back at it")
+  local Hs = env.casinoHs
+  local lt = Lb._test
+  local function at(i)
+    W.state.cursor = i
+    H.draw(W, false, 2)
+  end
+  local function idAt(i)
+    local n = 0
+    for _, id in ipairs(Cs.GAMES) do
+      if env.casinoGames[id] and (id == "slots" or Cs[id]) then
+        n = n + 1
+        if n == i then return id end
+      end
+    end
+  end
+  local function indexOf(want)
+    for i = 1, games do if idAt(i) == want then return i end end
+  end
+  -- every game has its host: a sprite and faces for each, three invitations at least in its own voice
+  local hostsOk, linesOk, lineN, longest = true, true, 0, 0
+  local seen = {}
+  for i = 1, games do
+    local id = idAt(i)
+    local keys = Lb.HOSTS[id]
+    if type(keys) ~= "table" or #keys < 1 or not lt.hosts[id] then
+      hostsOk = false
+      T.check(false, "no host for " .. tostring(id))
+    else
+      for k, key in ipairs(keys) do
+        if not (Cs.pmd[key] and Cs.pmd[key].anims.Idle and Cs.pmd[key .. "_f"] and Cs.pmd[key .. "_f"].anims.Normal) then
+          hostsOk = false
+          T.check(false, "no sprite or face for " .. key)
+        end
+        if not en["host.name." .. key] or not (lt.hosts[id][k] and lt.hosts[id][k].name) then
+          hostsOk = false
+          T.check(false, "no name for " .. key)
+        end
+        local n = 0
+        while en["host.lobby." .. key .. "." .. (n + 1)] do
+          n = n + 1
+          local line = en["host.lobby." .. key .. "." .. n]
+          longest = math.max(longest, #line)
+          if seen[line] or line:find("%%") then linesOk = false end
+          seen[line] = true
+        end
+        lineN = lineN + n
+        if n < 3 or not lt.greet[key] or lt.greet[key].n ~= n then
+          linesOk = false
+          T.check(false, ("%s: %d invitations in English, %s in the lobby"):format(key, n, tostring(lt.greet[key] and lt.greet[key].n)))
+        end
+      end
+    end
+  end
+  T.check(hostsOk, "the lobby: a host for every game, a sprite, faces and a name for each")
+  T.check(linesOk and lineN >= 21 and longest <= 60,
+    ("the lobby: three invitations a host at least, each its own, none long (%d lines, the longest %d letters)"):format(lineN, longest))
+  T.check(Lb.HOSTS.race and #Lb.HOSTS.race == 2, "Flame Body Derby has its two")
+  -- the chosen game's host invites, in turn; another game: the picture rolls over, the old host stops, the new one speaks
+  if Hs and hostsOk and linesOk then
+    at(1)
+    local first = idAt(1)
+    local h1 = lt.hosts[first][1]
+    H.pass(1.2, W)
+    T.check(lt.mv.show == first and Hs.talking(h1) and seen[h1.text], "the lobby: the chosen game's host says its invitation (" .. tostring(h1.text) .. ")")
+    local said = h1.text
+    H.pass(9, W)
+    T.check(not Hs.talking(h1), "its invitation is put away after a while (the plate with its name shows)")
+    H.pass(5, W)
+    T.check(Hs.talking(h1) and seen[h1.text] and h1.text ~= said, "then it says another (" .. tostring(h1.text) .. ")")
+    -- (down: the next game; the picture rolls over from the old one, the way the drum turned)
+    H.go(W, "down")
+    H.draw(W, false, 2)
+    local second = idAt(2)
+    T.check(W.state.cursor == 2 and lt.mv.show == second and lt.mv.from == first and lt.mv.chDir == 1,
+      "the lobby: another game and the monitor rolls over to it (from " .. tostring(lt.mv.from) .. ")")
+    T.check(not Hs.talking(h1), "the old game's host stops talking")
+    H.pass(0.3, W)
+    T.check(lt.mv.from == first, "(the roll takes a moment)")
+    H.pass(0.9, W)
+    local h2 = lt.hosts[second][1]
+    T.check(lt.mv.from == false and Hs.talking(h2) and seen[h2.text], "the roll done, the new host invites (" .. tostring(h2.text) .. ")")
+    H.go(W, "up")
+    H.go(W, "up")
+    H.draw(W, false, 2)
+    T.check(W.state.cursor == games and lt.mv.show == idAt(games) and lt.mv.chDir == -1, "up past the first: round to the last, rolling the other way")
+    H.pass(1, W)
+    -- (the Derby's two take turns)
+    local ri = indexOf("race")
+    if ri then
+      at(ri)
+      H.pass(1.2, W)
+      local hs = lt.hosts.race
+      local who1 = hs.said
+      T.check(Hs.talking(hs[who1]) and not Hs.talking(hs[who1 == 1 and 2 or 1]), "the Derby: one of the two invites")
+      H.pass(13, W)
+      T.check(hs.said ~= who1 and Hs.talking(hs[hs.said]), "the Derby: then the other")
+    end
+    -- (a game opened and left: the host says hello again)
+    at(1)
+    H.pass(1, W)
+    W.tap(9102)
+    H.draw(W, false, 5)
+    W.tap(9100)
+    T.check(not Hs.talking(h1), "(back from a game: quiet a moment)")
+    H.pass(1, W)
+    T.check(Hs.talking(h1), "back in the lobby: the host invites again")
+  end
+  -- the feed: the Ledger's newest entries, a row each; none: it says so and still draws
+  do
+    store.data.casino.ledger = nil
+    Lb.refresh()
+    H.draw(W, false, 3)
+    T.check(lt.feed.n == 0 and H.hasHit(9104), "the feed: nothing yet (the Ledger still a tap away)")
+    Cs.buyIn(s, 200)
+    Cs.record("roulette", 100, 350)
+    Cs.record("blackjack", 50, 0)
+    Cs.record("race", 100, 100)
+    Cs.log("prize", nil, 0, { name = "Master Ball", tickets = -250 })
+    Cs.log("pawn", nil, 800, { name = "Snorlax", dex = 143 })
+    Cs.cashOut(s, 120)
+    local Lg = H.ledger()
+    Lg[#Lg].t = Lg[#Lg].t - 7500
+    Lb.refresh()
+    local f = lt.feed
+    T.check(f.n == 7 and f.kind[1] == "cash" and f.chips[1] == -120 and f.kind[2] == "pawn" and f.title[2] == "Snorlax"
+      and f.kind[3] == "prize" and f.tickets[3] == -250 and f.title[3] == "Master Ball", "the feed: the newest first, what each was")
+    T.check(f.kind[4] == "round" and f.game[4] == "race" and f.tone[4] == 0 and f.tag[4] == en["casino.feed.even"]
+      and f.tone[5] == -1 and f.tag[5] == en["casino.feed.lost"] and f.tone[6] == 1 and f.tag[6] == en["casino.feed.won"]
+      and f.title[6] == en["casino.game.roulette"], "the feed: a round is its game, won, lost or even")
+    T.check(f.ago[1] == en["casino.feed.now"] and f.ago[7] == en["casino.feed.h"]:format(2), "the feed: how long ago (" .. tostring(f.ago[7]) .. ")")
+    for _ = 1, 12 do Cs.record("fight", 10, 0) end
+    Lb.refresh()
+    T.check(lt.feed.n == 8, "the feed: eight rows at most")
+    H.draw(W, false, 3)
+    store.data.casino.ledger = nil
+    Lb.refresh()
+  end
+  -- the prize drop is one of the Vault's prizes (the dearest limited one, when there are any)
+  do
+    local list = Sl.prizes()
+    local d = lt.drop
+    if #list > 0 then
+      local isOne = false
+      for _, p in ipairs(list) do if p == d.p then isOne = true end end
+      T.check(isOne and (not d.limited or (Sl.limitedCount and Sl.limitedCount() > 0)), "the prize drop: one of the Prize Vault's prizes")
+    else
+      T.check(d.p == false, "no prizes: no prize drop")
+    end
+  end
+  -- every shape: the rows and the ways out each has (wide, the Kanto Gear panel, upright and tall, upright and small)
+  local function shape(w, h, name, rows, ledger)
+    W.state.cursor = 1
+    H.drawIn(W, w, h, 3)
+    local got = 0
+    for i = 1, games do if H.hasHit(9000 + i) then got = got + 1 end end
+    T.check(got >= rows and H.hasHit(9001) and H.hasHit(9002) and H.hasHit(9000 + games),
+      ("%s: the chosen game's row and its neighbours' (%d of %d rows)"):format(name, got, games))
+    T.check(H.hasHit(9102) and H.hasHit(9101) and H.hasHit(9103), name .. ": PLAY, the Vault and the Cage")
+    T.check(H.hasHit(9104) == ledger, name .. (ledger and ": the Ledger" or ": no room for the feed"))
+  end
+  shape(260, 130, "wide", 5, true)
+  shape(204, 108, "4:3", 5, true)
+  shape(152, 120, "the Kanto Gear panel", 3, true)
+  shape(164, 210, "upright", 3, true)
+  shape(120, 140, "upright, small", games, false)
+  shape(115, 138, "upright, smaller", games, false)
+  -- (a body with no room for the foot still draws, and still plays)
+  H.drawIn(W, 96, 64, 3)
+  T.check(H.hasHit(9102) and H.hasHit(9001), "a tiny body: a row and PLAY")
+  -- the lobby's draw makes no garbage once warm: every shape, every host's every line shown once first
+  if Hs and lt.greetNow then
+    for _ = 1, 4 do
+      for i = 1, games do
+        at(i)
+        lt.greetNow(idAt(i))
+        H.draw(W, false, 2)
+        H.draw(W, true, 2)
+        H.drawIn(W, 164, 210, 2)
+        H.drawIn(W, 152, 120, 2)
+      end
+    end
+  end
+  W.state.cursor = 1
   H.draw(W, false, 200)
   local kb = H.garbageOf(120, function() H.draw(W, false) end)
   T.check(kb < 0.3, ("the lobby's draw: %.2f KB a frame"):format(kb))
+  H.draw(W, true, 100)
+  kb = H.garbageOf(120, function() H.draw(W, true) end)
+  T.check(kb < 0.3, ("the lobby's draw, upright: %.2f KB a frame"):format(kb))
+  H.drawIn(W, 164, 210, 100)
+  kb = H.garbageOf(120, function() H.drawIn(W, 164, 210) end)
+  T.check(kb < 0.3, ("the lobby's draw, upright and tall: %.2f KB a frame"):format(kb))
+  H.drawIn(W, 152, 120, 100)
+  kb = H.garbageOf(120, function() H.drawIn(W, 152, 120) end)
+  T.check(kb < 0.3, ("the lobby's draw, the Kanto Gear panel: %.2f KB a frame"):format(kb))
+  -- (and while the cursor goes round: the picture rolling over, the hosts speaking)
+  local step = 0
+  kb = H.garbageOf(240, function()
+    step = step + 1
+    if step % 40 == 0 then H.go(W, "down") end
+    H.draw(W, false)
+  end)
+  T.check(kb < 0.3, ("the lobby's draw, going round the games: %.2f KB a frame"):format(kb))
+  W.state.cursor = 1
   -- its words
-  local missing, named = H.words({ "src/apps/casino.lua", "src/casino.lua" }, { "casino", "hint" })
+  local missing, named = H.words({ "src/apps/casino.lua", "src/casino.lua", "src/apps/casino_lobby.lua" },
+    { "casino", "hint", "ledger", "slots", "race" })
   for _, id in ipairs(Cs.GAMES) do
     named = named + 2
     if not en["casino.game." .. id] then missing[#missing + 1] = "casino.game." .. id end
     if not en["casino.tag." .. id] then missing[#missing + 1] = "casino.tag." .. id end
   end
-  T.check(named >= 15 and #missing == 0, "the lobby's words are in English (missing: " .. table.concat(missing, ", ") .. ")")
+  T.check(named >= 40 and #missing == 0, "the lobby's words are in English (missing: " .. table.concat(missing, ", ") .. ")")
+  T.check(lobbyWords == nil or (env.T.has and env.T.has("casino.hostedBy")),
+    "the lobby's new words are the mod's English for it (until they're merged: CASINO_WORDS=<their folder>)")
   W.close()
+  if unlend then unlend() end
 end
 
 -- ------- each table

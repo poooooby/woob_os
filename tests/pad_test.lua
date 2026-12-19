@@ -87,8 +87,10 @@ local function garbageOf(n, setup, fn)
       fn()
     end
     best = math.min(best, (collectgarbage("count") - kb) / n)
+    if os.getenv("PAD_KB") then io.write(("%.2f "):format((collectgarbage("count") - kb) / n)) end
     collectgarbage("restart")
   end
+  if os.getenv("PAD_KB") then print() end
   return best
 end
 local function input(press, down)

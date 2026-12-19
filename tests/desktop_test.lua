@@ -3008,7 +3008,8 @@ do
 -- (engine events' names; the Casino's hosts' families of lines -- "host.fight" .. "." .. event .. "." .. n)
 local NOT_WORDS = { ["game.ready"] = true, ["map.entered"] = true, ["host.blackjack"] = true, ["host.fight"] = true,
                     ["host.holdem"] = true, ["host.roulette"] = true, ["host.race.pa"] = true, ["host.race.ci"] = true,
-                    ["host.slots"] = true }
+                    ["host.slots"] = true, ["host.cage"] = true,
+                    ["host.prizes"] = true }
 local function codeFiles()
   local out = { "main.lua" }
   local win = package.config:sub(1, 1) == "\\"
