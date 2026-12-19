@@ -1,11 +1,40 @@
 -- The Cage (src/cage.lua): R-Chips bought and cashed back, valuables traded in, Pokémon pawned and bought back or
--- forfeited, each in the ledger. Run by tests/casino_test.lua (`cage` alone: luajit ... casino_test.lua firered cage).
+-- forfeited, each in the ledger; and its window: Persian the cashier (the shared host: its line, its face for what
+-- was done, the tab's own line back after), what crosses the counter (a fixed pool, done within a second, never
+-- waited for), every tab at every shape. Run by tests/casino_test.lua (`cage` alone: luajit ... casino_test.lua
+-- firered cage). CASINO_WORDS=<dir>: the new words (cage.lua there) read as English, by the mod too, until merged.
 return function(H)
   local T, Cs, s, X = H.T, H.Cs, H.s, H.X
   local Cg = X._test.cage
   T.check(Cg ~= nil, "the Cage is made")
   if not Cg then return end
   local Nt = X._test.notify
+  -- (the words still to be merged into lang/en.lua: English for this part, and for the mod's own T)
+  local unpatch
+  do
+    local Tm = H.env.T
+    local dir = os.getenv("CASINO_WORDS")
+    local chunk = dir and loadfile(dir .. "/cage.lua")
+    local ok, extra = pcall(chunk or error)
+    if ok and type(extra) == "table" then
+      for k, v in pairs(extra) do if H.en[k] == nil then H.en[k] = v end end
+      if Tm and Tm.has and not Tm.has("host.cage.idle.1") then
+        local has0, f0, mt = Tm.has, Tm.f, getmetatable(Tm)
+        local call0 = mt.__call
+        Tm.has = function(k) return extra[k] ~= nil or has0(k) end
+        Tm.f = function(k, ...)
+          if extra[k] then return string.format(extra[k], ...) end
+          return f0(k, ...)
+        end
+        mt.__call = function(self, k)
+          local v = extra[k]
+          if v then return v end
+          return call0(self, k)
+        end
+        unpatch = function() Tm.has, Tm.f, mt.__call = has0, f0, call0 end
+      end
+    end
+  end
 
   -- ------- cash
   s.money = 10000
@@ -101,6 +130,22 @@ return function(H)
   T.check(cs.say.text == H.en["cage.say.hello"] and cs.say.face == "Happy", "window: the cashier says hello")
   H.draw(W, false, 2)
   T.check(H.hasHit(6050), "window: the cashier can be tapped")
+  -- ------- the cashier is Persian, the Casino's shared host: its line in the speech panel, a face for it
+  local Hs, tt = H.env.casinoHs, sub._test
+  local host = tt and tt.host
+  T.check(Hs ~= nil and host ~= nil and host.key == "persian" and host.faces == "persian_f", "the cashier: Persian, through the hosts' kit")
+  if not host then return end
+  T.check(host.name == H.en["host.name.persian"]:upper(), "the cashier: its name on the panel's tab")
+  T.check(host.text == H.en["cage.say.hello"] and Hs.face(host) == "Happy" and Hs.talking(host), "the cashier: hello in the panel, pleased")
+  T.check(H.env.pmdData and H.env.pmdData.persian and H.env.pmdData.persian.anims.Idle and H.env.pmdData.persian_f
+    and H.env.pmdData.persian_f.anims.Angry and H.env.pmdData.persian_f.anims.Determined, "the cashier: its sprite and faces are in the sprites' data")
+  local pool = tt.pool
+  local function flying()
+    local n = 0
+    for _, f in ipairs(pool) do if f.live then n = n + 1 end end
+    return n
+  end
+  T.check(#pool >= 20 and flying() == 0, "the counter: a fixed pool, nothing crossing yet (" .. #pool .. ")")
   -- ------- Cash: A buys the amount shown; across to Cash Out
   s.money = 10000
   H.chips(0)
@@ -109,18 +154,42 @@ return function(H)
   H.press(W, "a")
   T.check(H.chips() == 100 and s.money == 9000 and H.ledger()[1].kind == "buy", "cash: A buys 100 R-Chips for ₽1,000")
   T.check(cs.say.text == string.format(H.en["cage.say.bought"], 100) and cs.say.face == "Happy", "cash: the cashier says so, happy")
+  T.check(host.text == cs.say.text and Hs.face(host) == "Happy", "cash: in the panel, with its pleased face")
+  -- (what's seen: notes under the bars, chips back; from the pool, over within a second; a press never waits for it)
+  local n1 = flying()
+  T.check(n1 >= 4, "a buy: notes and chips cross the counter (" .. n1 .. " from the pool)")
+  local kinds = {}
+  for _, f in ipairs(pool) do if f.live then kinds[f.kind] = true end end
+  T.check(kinds[1] and kinds[2], "a buy: both notes and chips")
+  H.draw(W, false, 3)
+  H.press(W, "a")
+  T.check(H.chips() == 200 and s.money == 8000, "a buy: A again while they're crossing buys again at once")
+  T.check(flying() > n1 and #pool == #tt.pool, "a buy: more from the same pool")
+  for _ = 1, 40 do H.press(W, "a") end
+  T.check(#pool == #tt.pool and flying() <= #pool, "the counter: A held down never grows the pool (" .. flying() .. " of " .. #pool .. ")")
+  H.pass(1.0, W)
+  T.eq(flying(), 0, "the counter: all of it done within a second")
+  s.money = 9000
+  H.chips(100)
   H.go(W, "down")
   H.go(W, "right")
   T.eq(cs.col, 2, "cash: down to the buttons, across to Cash Out")
   H.press(W, "a")
   T.check(H.chips() == 0 and s.money == 9950, "cash: A cashes them out, the 5% kept")
+  T.check(cs.say.face == "Sigh" and Hs.face(host) == "Sigh", "cash: the cashier put out at a cash-out")
+  T.check(tt.mv.cutYen == 50 and flying() >= 5, "cash: the cut seen kept (₽" .. tostring(tt.mv.cutYen) .. " into the jar)")
+  H.pass(1.0, W)
   H.go(W, "up")
   H.go(W, "right")
   T.eq(cs.step, 4, "cash: up on the amount, right steps it up")
   s.money = 100
   H.press(W, "a")
-  T.check(H.chips() == 0 and cs.say.bad and cs.say.text == H.en["reason.cage.money"] and cs.say.face == "Worried",
-    "cash: short of Pokédollars, the cashier says so, worried")
+  T.check(H.chips() == 0 and cs.say.bad and cs.say.text == H.en["reason.cage.money"] and cs.say.face == "Angry",
+    "cash: short of Pokédollars, the cashier says so, sharply")
+  T.check(host.text == H.en["reason.cage.money"] and Hs.face(host) == "Angry" and flying() == 0, "cash: a no moves nothing across the counter")
+  -- (its time up, the tab's own line is back)
+  H.pass(7, W)
+  T.check(host.text == H.en["cage.say.cash"] and not cs.say.bad and Hs.talking(host), "the cashier: the tab's own line back after a while")
   H.draw(W, false, 2)
   T.check(not H.hasHit(6012), "cash: Buy off when it can't be paid")
   -- ------- Valuables: the Bag's, a count, Trade
@@ -138,6 +207,10 @@ return function(H)
   H.press(W, "a")
   local q = math.min(3, have)
   T.check(nug and Bag.get(s.bag, nug.id) == have - q and H.chips() == c0 + nug.each * q, "valuables: A trades them")
+  local item = false
+  for _, f in ipairs(pool) do if f.live and f.kind == 3 and f.v == nug.id then item = true end end
+  T.check(item and cs.say.face == "Joyous" and tt.mv.hopN >= 4, "valuables: the piece slides in, the cashier delighted")
+  H.pass(1.0, W)
   -- ------- Pawn: a Pokémon chosen, A asks, A again pawns; SELECT the ones held; bought back
   Party.giveMon(s, 16, 10)
   H.press(W, "r")
@@ -146,11 +219,17 @@ return function(H)
   T.check(H.hasHit(6201) and H.hasHit(6040) and H.hasHit(6031) and H.hasHit(6032), "pawn: the party, Pawn and the two lists")
   local nParty = #s.party
   H.press(W, "a")
-  T.check(#Cg.pawns() == 0 and cs.armed and not cs.say.bad and cs.say.face == "Surprised", "pawn: the first A, the cashier asks")
+  T.check(#Cg.pawns() == 0 and cs.armed and not cs.say.bad and cs.say.face == "Determined", "pawn: the first A, the cashier asks, slyly")
+  H.pass(8, W)
+  T.check(cs.armed and host.text == cs.say.text and Hs.talking(host), "pawn: the question stays up while it's open")
   T.check(H.press(W, "b") and not cs.armed, "pawn: B takes the question back")
   H.press(W, "a")
   H.press(W, "a")
   T.check(#Cg.pawns() == 1 and #s.party == nParty - 1, "pawn: A twice pawns it")
+  local ballIn = false
+  for _, f in ipairs(pool) do if f.live and f.kind == 4 then ballIn = true end end
+  T.check(ballIn and cs.say.face == "Joyous", "pawn: its Poké Ball crosses the counter")
+  H.pass(1.0, W)
   H.press(W, "select")
   T.eq(cs.sub, 2, "pawn: SELECT, the ones held")
   H.draw(W, false, 5)
@@ -168,6 +247,29 @@ return function(H)
   T.check(#H.ledger() > 0, "(the ledger has entries)")
   H.press(W, "r")
   T.eq(cs.tab, 1, "R past the last: Cash again")
+  -- ------- the cashier, tapped; and with nothing doing for a while, a remark of its own
+  if H.en["host.cage.poke.1"] and H.env.T.has("host.cage.poke.1") then
+    W.tap(6050)
+    T.check(host.text ~= H.en["cage.say.cash"] and host.text:find("%a") and Hs.face(host) == "Surprised", "the cashier: tapped, it says so")
+    local poked = false
+    for i = 1, 9 do if H.en["host.cage.poke." .. i] == host.text then poked = true end end
+    T.check(poked, "the cashier: one of its poke lines (" .. tostring(host.text) .. ")")
+    H.pass(7, W)
+    T.eq(host.text, H.en["cage.say.cash"], "the cashier: then the tab's line again")
+    local idle = false
+    for _ = 1, 60 * 40 do
+      H.draw(W)
+      sub.input(H.input(), H.NONE)
+      if host.text ~= H.en["cage.say.cash"] then idle = true break end
+    end
+    local known = false
+    for i = 1, 9 do if H.en["host.cage.idle." .. i] == host.text then known = true end end
+    T.check(idle and known and cs.say.text == H.en["cage.say.cash"], "the cashier: left alone, an idle line (" .. tostring(host.text) .. ")")
+    H.pass(8, W)
+    T.eq(host.text, H.en["cage.say.cash"], "the cashier: and back to the tab's line")
+  else
+    T.check(false, "the cashier's new words are English (CASINO_WORDS=<their folder> until they're merged)")
+  end
   T.check(not sub.input(H.input({ "b" }), H.NONE), "B: the Cage hands it back")
   T.check(H.press(W, "b") and W.state.sub == nil, "B: back to the lobby")
   W.close()
@@ -177,7 +279,9 @@ return function(H)
   Wn.close()
 
   -- ------- every body, every tab: draws, its taps inside
-  local SIZES = { { 264, 108, "wide" }, { 204, 108, "4:3" }, { 164, 210, "upright" }, { 120, 140, "small" } }
+  local SIZES = { { 264, 108, "wide" }, { 204, 108, "4:3" }, { 164, 210, "upright" }, { 120, 140, "small" },
+                  { 152, 120, "the Gear's panel" } }
+  local sideOf = { wide = true, ["4:3"] = true }
   s.money = 50000
   H.chips(500)
   Bag.add(s.bag, nug and nug.id or 0, 1)
@@ -199,6 +303,20 @@ return function(H)
         end
       end
       T.check(ok and inside and n >= 3, ("window (%s, tab %d): draws, %d taps inside%s"):format(name, tab, n, ok and "" or (": " .. tostring(err))))
+      -- (the booth beside the tabs where there's the width, a strip over them otherwise; never more than its share)
+      local Lo = sub._test.layout
+      if tab == 1 then
+        T.check(Lo.side == (sideOf[name] == true), ("window (%s): the booth %s"):format(name, Lo.side and "beside the tabs" or "a strip over them"))
+        T.check(Lo.side and Lo.bw <= bw * 0.36 or (not Lo.side and Lo.bh <= bh * 0.3),
+          ("window (%s): the booth keeps to its share (%d x %d of %d x %d)"):format(name, Lo.bw, Lo.bh, bw, bh))
+      end
+      -- (and something done there: it draws on, what crosses the counter stays in the body's reach)
+      if tab == 1 then
+        s.money = 50000
+        H.press(W, "a")
+        local okA, errA = pcall(H.drawIn, W, bw, bh, 30)
+        T.check(okA, ("window (%s): a buy plays (%s)"):format(name, tostring(errA)))
+      end
       W.close()
     end
   end
@@ -213,7 +331,46 @@ return function(H)
     H.drawIn(W, 264, 108, 200)
     local kb = H.garbageOf(100, frame)
     T.check(kb < 0.3, ("window (tab %d): %.2f KB a frame"):format(tab, kb))
+    if os.getenv("CAGE_KB") then print(("  cage: tab %d %.3f KB a frame"):format(tab, kb)) end
     W.close()
+  end
+  -- (and while things cross the counter: a buy and a cash-out every half second, drawn all the while)
+  do
+    W, sub = H.open("cage")
+    s.money = 500000
+    H.chips(5000)
+    local k = 0
+    local function busy()
+      k = k + 1
+      if k % 30 == 0 then sub.tap(k % 60 == 0 and 6012 or 6013) end
+      H.drawIn(W, 264, 108)
+    end
+    for _ = 1, 240 do busy() end
+    -- (each reading taken over the frames a buy's notes and chips are in the air and the balances roll; the buy
+    -- itself -- an action: its words, the ledger's entry and rows -- before the count starts. The money's sign
+    -- stubbed as H.garbageOf does: headless the engine's glyph draw allocates)
+    local FrlgFont = require("src.ui.game3.frlg_font")
+    local realGlyph = FrlgFont.drawGlyph
+    FrlgFont.drawGlyph = function() return 7 end
+    local function drawOnly() H.drawIn(W, 264, 108) end
+    local best = math.huge
+    for _ = 1, 4 do
+      sub.tap(6012)
+      drawOnly()
+      collectgarbage("collect")
+      collectgarbage("stop")
+      local kb0 = collectgarbage("count")
+      for _ = 1, 40 do drawOnly() end
+      best = math.min(best, (collectgarbage("count") - kb0) / 40)
+      collectgarbage("restart")
+      for _ = 1, 30 do drawOnly() end
+    end
+    FrlgFont.drawGlyph = realGlyph
+    T.check(best < 0.3, ("window (a buy crossing the counter): %.2f KB a frame"):format(best))
+    if os.getenv("CAGE_KB") then print(("  cage: a buy crossing the counter %.3f KB a frame"):format(best)) end
+    W.close()
+    H.chips(500)
+    s.money = 50000
   end
   H.env.se = realSe
   Cg.buyBack(s, 1, "cash")
@@ -222,8 +379,22 @@ return function(H)
   T.check(#missing == 0 and named >= 3, "window: every sound queued as it opens (" .. named .. " named; missing: " .. table.concat(missing, ", ") .. ")")
   missing, named = H.words({ "src/apps/casino_cage.lua", "src/cage.lua" }, { "cage", "ledger", "hint", "casino", "boxes", "gts", "notify" })
   T.check(#missing == 0 and named >= 30, "window: its words are in English (" .. named .. " named; missing: " .. table.concat(missing, ", ") .. ")")
+  -- the cashier's own lines: at least three of each, none over a panel's length; the fee's word takes a number
+  for _, ev in ipairs({ "idle", "poke" }) do
+    local n = 0
+    while H.en["host.cage." .. ev .. "." .. (n + 1)] do
+      n = n + 1
+      local line = H.en["host.cage." .. ev .. "." .. n]
+      if #line > 80 or line:find("%%") then T.check(false, "host.cage." .. ev .. "." .. n .. ": short, nothing to fill in") end
+    end
+    T.check(n >= 3, "the cashier's " .. ev .. " lines (" .. n .. ")")
+  end
+  T.check(H.en["cage.fee"] and select(2, H.en["cage.fee"]:gsub("%%s", "")) == 1 and string.format(H.en["cage.fee"], 5):find("5"),
+    "the fee's word takes the percent")
+  T.check(H.en["host.name.persian"] ~= nil, "the cashier's name")
   for _, why in ipairs({ "money", "chips", "full", "gone", "none", "slots", "no_room", "egg", "mail", "last", "national", "invalid" }) do
     if not H.en["reason.cage." .. why] then T.check(false, "reason.cage." .. why .. " in English") end
   end
   T.check(H.en["notify.cageSoon"] and H.en["notify.cageGone"], "its notifications' words")
+  if unpatch then unpatch() end
 end

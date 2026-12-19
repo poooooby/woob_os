@@ -14,6 +14,8 @@ The Pokémon in the Casino -- Bone Club's fighters, Flame Body Derby's racers, t
 | 034 | Nidoking | CHUNSOFT |
 | 039 | Jigglypuff | CHUNSOFT, JFain |
 | 052 | Meowth | CHUNSOFT |
+| 053 | Persian (the Cage's cashier) | CHUNSOFT |
+| 053 | Persian (the Cage's cashier, portraits) | CHUNSOFT, baronessfaron, Emmuffin |
 | 053 | Persian (the Cage's cashier, portraits) | CHUNSOFT, baronessfaron, Emmuffin |
 | 054 | Psyduck | CHUNSOFT |
 | 054 | Psyduck (Midnight Masquerade's guest) | CHUNSOFT |
@@ -129,3 +131,5 @@ The Pokémon in the Casino -- Bone Club's fighters, Flame Body Derby's racers, t
 | 815 | Cinderace (Flame Body Derby's announcer, portraits) | Emmuffin |
 | 908 | Meowscarada (Midnight Masquerade's dealer) | LazerBlitz |
 | 908 | Meowscarada (Midnight Masquerade's dealer, portraits) | distress |
+| 1000 | Gholdengo (the Prize Vault's keeper) | baronessfaron, G〜 |
+| 1000 | Gholdengo (the Prize Vault's keeper, portraits) | Emmuffin |
