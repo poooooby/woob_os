@@ -23,7 +23,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/apps/auction.lua` | The R-Bay window: Browse \| My Bids, the IVs, the max-bid stepper |
 | `src/gts.lua` | The GTS: strangers and their Pokémon (traded, their OT), the trade rules, Wonder Trade, the deposit and its match, the listings |
 | `src/apps/gts.lua` | The GTS window: Wonder Trade's picker, the globe search and the reveal; the listings; My Deposit |
-| `src/slots.lua` | Grinder Reels (was Rocket Slots): the reels, the pay table, spins (the win held until the reels stop), tickets and the prizes (R//OCKET.EXE's Prize Vault shows them) |
+| `src/slots.lua` | Volt Switch Slots (was Rocket Slots): the reels, the pay table, spins (the win held until the reels stop), Rotom's tricks, tickets and the prizes (R//OCKET.EXE's Prize Vault shows them) |
 | `src/pcgames.lua`, `src/apps/pcgames.lua` | The PC Games mod's screen kept in a window: catching its layer, the picture |
 | `src/apps/slots.lua` | The Slots window: the stage, the reels' roll, the pay ladder and table, free spins, Auto, Prizes |
 | `src/mart.lua` | The shop model: the badge-gated stock, buy / sell on the session's money and the engine's `Bag` |
@@ -580,9 +580,10 @@ loss whatever the bet, which prices the prizes (halved 2026-12-10: Rare Candy 8 
 
 The app that was Rocket Slots (2026-12-04), R//OCKET.EXE since 2026-12-18 (the owner's spec: a Team Rocket
 terminal). Its id is still `slots`, so the player's arrangement, the App Store's removed list and Kanto Gear's
-`woob_slots` tile carry over. The games' names changed with it (Grinder Reels, Rocket Roulette, Executive 21,
-Backroom Hold 'Em, Rapidash Racing, Pit Cage; the Prize Vault), the keys and save names did not; the names are
-brands and stay in English in every language. One window, `src/apps/casino.lua`: a lobby of games and the game
+`woob_slots` tile carry over. The games' names changed with it (on 2026-12-18 Grinder Reels, Rocket Roulette,
+Executive 21, Backroom Hold 'Em, Rapidash Racing, Pit Cage; on 2026-12-19, with their hosts, Volt Switch Slots,
+Rapid Spin, Murder's Count, Midnight Masquerade, Flame Body Derby, Bone Club; the Prize Vault), the keys and save
+names did not; the names are brands and stay in English in every language. One window, `src/apps/casino.lua`: a lobby of games and the game
 chosen, hosted inside it.
 
 - **The host.** `env.casinoGames[id]` are the games' window factories (`slots` the old Slots window; the tables'
@@ -590,11 +591,14 @@ chosen, hosted inside it.
   and its model (`Cs[id]`) are both there. A game is an ordinary app window (`draw / input / tap / scroll / pointer /
   hints / close`), made when it's opened (`open(id, back, arg)`: `ctx.casinoArg` is `arg` while it's made, so the
   Cage can open at its Ledger) and closed (`sub.close()`) when the player goes back. The host draws the stage (the
-  game's `look`, a `Ck.STAGE`), the head (`drawHead`: a gunmetal bar with `Ck.hazard` trim, `Ck.emblem` in the lobby
-  or the round way back in a game, the title, ROCKET CASINO in the lobby and a blinking LIVE while the game's
-  `live()` says a round is on; at the right the Rocket Tickets, the R-Chips rolling in amber and the Pokédollars
-  when there's room) and hands the body under it to the game's `draw`. Grinder Reels has `ownHead`: it gets the
-  whole body and only the round arrow is drawn over its corner's R. A `B` the game returns false for goes back to
+  game's `look`, a `Ck.STAGE`), the head (`drawHead`: a gunmetal bar with `Ck.hazard` trim; the way out at its
+  left, `[< EXIT]` in the lobby (hit 9105: `ctx.closeWindow`, else `ctx.done`) or `[< LOBBY]` in a game (9100), then
+  `Ck.emblem` in the lobby, the title, ROCKET CASINO in the lobby and a blinking LIVE while the game's `live()` says a
+  round is on; at the right the R-Chips rolling in amber and the Rocket Tickets -- never the Pokédollars, which WoobOS
+  shows by its clock) and hands the body under it to the game's `draw`. The window has `ownTitle`: the desktop and
+  WoobPad draw no title strip or close button over it, and its body starts under the menu bar (desktop.lua's
+  `drawWindow`; any window can ask for it). Volt Switch Slots has `ownHead`: it gets the whole body, leaves the way
+  back's width at its head's left (`ctx.casinoWayW`), and the host draws `[< LOBBY]` there. A `B` the game returns false for goes back to
   the lobby; the lobby's `B` closes the app. Hit args 9000..9199 are the host's (`9000 + i` a game's row, 9100 the
   way back, 9101 the Prize Vault, 9102 PLAY, 9103 the Cage, 9104 the Ledger). The lobby's buttons: Up / Down (and
   Left / Right) turn the directory round, A plays, START the Prize Vault, SELECT the Cage, R the Ledger; a tap on a
@@ -605,7 +609,7 @@ chosen, hosted inside it.
   the save; at most `Cs.MAX_CHIPS`), `Cs.cash / takeCash / payCash` the Pokédollars (the engine's `Prize.apply`,
   so a full wallet's rest goes to the Bank; the port's on the Game Boy games). `Cs.RATE` 10 (one chip = ₽10, an
   even number so nothing rounds), `Cs.buyIn(s, yen)`, `Cs.cashOut(s, chips)` keeping `Cs.CUT` (5%, rounded in the
-  house's favour), `Cs.cashFor(chips)`. Grinder Reels' wallet is the same chips (`Sl.wallet`, handed over by both
+  house's favour), `Cs.cashFor(chips)`. Volt Switch Slots' wallet is the same chips (`Sl.wallet`, handed over by both
   mains once `Cs` is made). Old saves move once, at the rate (`Cs.data()`'s `v`, `moveToChips`; Slots' `v = 3`):
   each game's counts divided by ten, Hold'em's seat (`stack`, `pot`, `bought`) rounded up to whole chips, a
   Blackjack stake still held from before (`open`) kept as `openYen` and given back in Pokédollars.
@@ -631,15 +635,17 @@ chosen, hosted inside it.
   says so.
 - **The Prize Vault** (2026-12-10 as the Prize Center; it was Rocket Slots' Prizes tab): `src/apps/casino_prizes.lua`,
   a game window like the tables (`env.casinoGames.prizes`, `Ck.STAGE.prizes`) but not one of `Cs.GAMES`. Its ways
-  in: START in the lobby, the Prize Vault button by the ticker, the lobby's prize drop (both 9101), and Grinder
-  Reels' L / R and head button (`ctx.casinoOpen("prizes")`). The host's `open(id, back)`: opened from a game,
-  `back` is that game and `leave()` reopens it (B at the Prize Vault goes back to Grinder Reels); nothing opens
-  while a game's `live()` says a round is on. The window: a wall of cubbies (`CELL + i`, the prices on tags,
-  Claimed ones stamped, the limited ones lit violet), the counter (the game's clerk, `env.clerk()`, hopping or
-  shaking its head; the ticket machine's readout; the sign), a glass case with the chosen prize turning on a
-  stand, and its card (`REDEEM`). The clerk's words (`prizes.say.*`) are made in actions; the bubble measures its
-  lines when the words or the size change. It opens on the dearest prize the tickets reach. Redeeming is
-  `Sl.redeem`, as the tab's was. Its checks: `tests/casino/prizes.lua`.
+  in: START in the lobby, the Prize Vault button by the ticker, the lobby's prize drop (both 9101), and Volt
+  Switch Slots' L / R and head button (`ctx.casinoOpen("prizes")`). The host's `open(id, back)`: opened from a game,
+  `back` is that game and `leave()` reopens it (B at the Prize Vault goes back to Volt Switch Slots); nothing opens
+  while a game's `live()` says a round is on. The window (2026-12-19, a vault): a steel wall of lit alcoves (`CELL +
+  i`, the price on a tag under each, the limited ones in crimson velvet first, claimed ones ticked), the ticket
+  counter's drums rolling, the vault's round door swinging open on the chosen prize under a glass bell, its card
+  (`REDEEM`), and Gholdengo (`gholdengo`, host kit words `host.prizes.*`) on its coins: a remark by what's under the
+  cursor once the pad rests, a hop and coins at a redeem, a head-shake at a refusal (Redeem is never dead: it says
+  why). A tap on a prize only chooses it; only Redeem (or A) redeems -- a second tap bought by mistake while
+  browsing. L / R page the wall. It opens on the dearest prize the tickets reach. Redeeming is `Sl.redeem`. Its
+  checks: `tests/casino/prizes.lua`.
 - **The lobby** (`src/apps/casino_lobby.lua`, `env.casinoLobby`, made by the host: `L.draw`, `L.refresh`,
   `L.moved`; rewritten 2026-12-18 as the terminal). Three zones sized from the body: the directory (a drum of the
   six names, the chosen in a crimson band in the middle, the rest dimmer, smaller and indented the farther they
@@ -673,8 +679,8 @@ chosen, hosted inside it.
   table's model is `src/casino/<id>.lua`, `return function(Cs, deps)`, made by `Cs` itself through `deps.load` and
   kept as `Cs.<id>`.
 - **The bets** (in R-Chips since 2026-12-18: the Pokédollar amounts of 2026-12-10 divided by ten): `Cs.CHIPS` 1 /
-  5 / 10 / 50 / 100 / 500 / 1,000 (roulette's tiles, the chips' colours in `Ck`'s `CHIP`); Executive 21's, the
-  race's and Pit Cage's `STAKES` 1 .. 5,000; Grinder Reels' `BETS` 1 .. 100 a line; Hold'em's tables 1 / 2, 5 / 10,
+  5 / 10 / 50 / 100 / 500 / 1,000 (roulette's tiles, the chips' colours in `Ck`'s `CHIP`); Murder's Count's, the
+  race's and Bone Club's `STAKES` 1 .. 5,000; Volt Switch Slots' `BETS` 1 .. 100 a line; Hold'em's tables 1 / 2, 5 / 10,
   25 / 50 and 100 / 200 (the ₽5 / ₽10 table became 1 / 2: half a chip can't be bet). The windows start a round at
   the stake they used to (roulette's chip 3, the racing / fights stepper's 7, Slots' bet 3).
 - **Tickets from every table**: `Cs.record` gives Rocket Tickets for a long shot (`Cs.ticketsFor`: a win of
@@ -693,7 +699,8 @@ chosen, hosted inside it.
 - **The shared drawing** (`src/apps/casino_kit.lua`, `Ck`, made once and kept as `env.ck`): the stage and its
   lights, glass, felt, chips by value, playing cards (suits are shapes: the fonts have none) turning over, the
   stake's stepper, buttons, the gold focus ring, the result's banner, a pool of coins, and the sprites.
-- **The sprites.** Pit Cage's and Rapidash Racing's Pokémon, and the Cage's Persian (a portrait), are PMD SpriteCollab's (CC BY-NC 4.0; the
+- **The sprites.** Bone Club's and Flame Body Derby's Pokémon, the tables' hosts, Midnight Masquerade's guests,
+  Meowth, Persian and Gholdengo are PMD SpriteCollab's (CC BY-NC 4.0; the
   owner's checkout at `GitHub/SpriteCollab`). `tools/build_pmd.py [checkout]` cuts one row (facing right) of
   Idle / Walk / Attack / Hurt / Sleep / Charge / Hop for each fighter in its `FIGHTERS` and Idle / Walk / Hop
   for Rapidash and Ponyta and their shiny coats, trims each row to what's drawn, stacks them into
@@ -706,20 +713,25 @@ chosen, hosted inside it.
   purpose (the owner, 2026-12-04): two atlas pages were tried (345 KB, fewer files) and dropped, as a whole
   2048-wide page sat in video memory (about 10 MB) for a few sprites on screen. A new fighter:
   its number in `FIGHTERS`, its stats and types in `src/casino/fighters.lua`, run the tool.
-- **Rocket Roulette** (`src/casino/roulette.lua`, `Ro`): `Ro.SPOTS` 1..49 (1..37 the numbers 0..36 at 35 to 1,
+- **Rapid Spin** (`src/casino/roulette.lua`, `Ro`): `Ro.SPOTS` 1..49 (1..37 the numbers 0..36 at 35 to 1,
   38..43 red / black / odd / even / low / high at 1 to 1, 44..46 the dozens and 47..49 the columns at 2 to 1;
   zero in no outside bet), every spot's return exactly 36/37 (the test walks the 37 pockets). 5,000 R-Chips a spot,
   20,000 a table. `Ro.spin(s, bets)` takes the stake and draws `Cs.rng(37) - 1`; `Ro.collect` pays and
   keeps `Ro.history` (twelve, memory). The window keeps the bets (they stay for the next spin), finds the
   pad's next item by where things are drawn (so one rule serves every layout), and lets the wheel take the
   small body over while it spins. Hit args `W.HIT`.
-- **Executive 21** (`src/casino/blackjack.lua`, `Bj`): six packs shuffled every hand, the dealer stands on every
+- **Murder's Count** (`src/casino/blackjack.lua`, `Bj`): a two-deck shoe dealt down to its cut card (`Bj.CUT` 78)
+  and shuffled before the next deal; `Bj.sit()` (the window, as it opens) a fresh shoe with 0..`Bj.BURN` cards already
+  dealt from it, so the count starts anywhere and is true; `Bj.count()` the Hi-Lo running count of every card seen
+  (2-6 +1, 7-9 0, ten-cards and Aces -1; the hole card once it's turned), `S.countFrom` the count before a round's
+  cards. The window's Murkrows (`W.flock`) are the count the table shows (each card as it turns): eight at 0, one
+  more for each +1, clamped to the rafter's 24 perches. The dealer stands on every
   17 and peeks under an Ace or a ten-card, a blackjack pays 3 to 2 (rounded down), double on any first two
   cards (after a split too), one split of equal ranks (split Aces one card each; 21 there pays 1 to 1), 21
   stands by itself. The dealer's play is decided when the last hand is done (phase "dealer"); the window turns
   the cards and then collects. `Bj.stacked` puts cards on top of the next shoe (tests). Basic strategy returns
   99.65% over 200,000 hands (the test's own count).
-- **Backroom Hold 'Em** (`src/casino/holdem.lua`, `Hd`): four seats (1 the player), `Hd.TABLES` (four; the smallest
+- **Midnight Masquerade** (`src/casino/holdem.lua`, `Hd`): four seats (1 the player), `Hd.TABLES` (four; the smallest
   table first since 2026-12-10, so a seat kept before it is moved one along once: the save's `v = 2`), the stack in the
   save while seated (`Cs.data().holdem = { table, stack, bought }`, rewritten whenever the player's chips
   move), `Hd.leave` pays it back and records the sitting once. No-limit rules with side pots, a short all-in
@@ -733,7 +745,7 @@ chosen, hosted inside it.
   The file turns the JIT off for itself (`jit.off(true, true)`): the tests' 32-bit LuaJIT kept retrying
   traces through the opponents' code, and interpreted it plays 5,000 hands a second. `Hd._test` holds the
   tests' seams. A careful player beats this table by about 9 big blinds a hundred hands.
-- **Rapidash Racing** (`src/casino/race.lua`, `Rc`): `STABLE` of twelve named racers (a coat "78" / "78s" /
+- **Flame Body Derby** (`src/casino/race.lua`, `Rc`): `STABLE` of twelve named racers (a coat "78" / "78s" /
   "77" / "77s", a class, a style, a consistency), six a race over 400 m in 0.1 s steps: a pack until 60% (the
   leader in the wind, the rest towed), then front-runners fade and closers kick; gusts, and once a second a
   chance to stumble, burst, be boxed in or charge late. Odds from 600 runs of the field (`0.88 / chance`,
@@ -741,7 +753,7 @@ chosen, hosted inside it.
   a frame (`Rc.draft` / `Rc.prepare(n, seconds)`: 600 runs are about 40 ms). `Rc.bet` runs the race into
   reused arrays (every position at every step, the events, the commentary's cues); the window plays it back.
   Win and Place both return about 88%. `Cs.data().race.n` is the race's number.
-- **Pit Cage** (`src/casino/fight.lua`, `Fi`; data `src/casino/fighters.lua`): the roster is every
+- **Bone Club** (`src/casino/fight.lua`, `Fi`; data `src/casino/fighters.lua`): the roster is every
   `F.STATS` number with a sprite that the game has. A fighter: level-50 stats from its base stats and six IVs
   (rolled in tiers so the star grades spread). A bout in seconds: each attacks on its own rhythm (Speed), with
   its better side through its best type against the other's (same-type bonus, the chart; a Normal hit, then a
@@ -753,6 +765,40 @@ chosen, hosted inside it.
   their own seeded by the matchup (`0.92 / chance`, 1.05 to 25); the card is a close fight, a clear favourite
   and a long shot. Both sides return about 92 to 93%. `Fi.bet(s, slot, side, stake)` records the timeline the
   window plays; captions are made in the window when the bet is placed.
+- **The hosts** (2026-12-19). `src/apps/casino_host.lua` (`env.casinoHs`, made by the host window -- not `env.host`,
+  which is the Game Boy games' screen host): `Hs.new{ key, words, name, idle }`, a line a variant of
+  `"<words>.<event>.<n>"` never one of the last three, made in actions (`Hs.pick` / `say`: `T.f`) and put up by
+  `Hs.show` / `later` / `step`, drawn by `Hs.sprite` (on its shadow, bobbing as it talks), `Hs.spot`, `Hs.cam` (the
+  face framed) and `Hs.bubble` (the gunmetal panel with a crimson name tab and three voice bars, the words wiped in).
+  The hosts' variants use dice of their own, never a table's. Honchkrow and the loft of Murkrows
+  (`casino_blackjack.lua`), Marowak's ringside desk (`casino_fight.lua`: a whole bout's lines made at the bet, a
+  face each), Hitmontop's stage under the wheel (`casino_roulette.lua`: the result's line made at the spin),
+  Meowscarada and fourteen Pokémon guests by style (`casino_holdem.lua`: `holdem.say.<style>.<event>.<n>`, faces by
+  what they do, never a word about their cards), Passimian and Cinderace's booth (`casino_race.lua`).
+- **The cheer** (Flame Body Derby). The race has its own dice: a seed drawn at the bet, a generator per lane;
+  `Rc.cheer(s, t)` runs it again from the seed with every cheer so far (before `t` the same, after it new), three
+  a race. In a stumble of its own it ends the stumble, in the final stretch (p >= 0.75) a burst of +0.3% for
+  1.2 s, elsewhere +0.12% for 1 s, within 2 s of the last a distraction of -2% for 1 s. Tuned on seeded bots: a
+  well-timed cheerer wins about 8% more often and gets about 96% back on Win bets (89% quiet); back to back about
+  9% less often. A cheers in the race, START skips.
+- **Rotom's tricks** (Volt Switch Slots). A spin's result carries `grid0` (the reels) and `grid` (after its event);
+  pays count on the grid. At most one event a spin, from `Sl.eventRng` (never `Sl.rng`: scripted tests still
+  take five stops a spin), a roll of 10,000 in bands by the lines played, twice as wide in free spins; kept state
+  (`charge`, `heat`, `cold`) in the "slots" save. Nudge, Overcharge (one of the six upper symbols x2 for 10 spins),
+  Volt Switch (a free respin, a middle reel wild), Mow (after a loss, 1-3 lines spun again), Wash (a line one or two
+  short of three in a row), Hot Streak (4 spins, x2 rising to x5), Tailwind (after a loss, cherries and Poké Balls
+  blown off, up to 3 gusts), Cold Storage (Wilds and Rotoms frozen 3 spins). The base game is still exactly 95.9%;
+  with the events about 99.8% (40 million seeded spins a line count). `Sl.forceEvent(kind)` for tests and drivers.
+  Rotom as an actor and each form's event: `src/apps/slots_rotom.lua` (`env.slotsRotom`).
+- **Meowth's tour** (`src/apps/casino_tour.lua`, `env.casinoTour`): the first time the lobby is drawn (Settings
+  `casinoTourSeen`, marked as it starts), and when Meowth's box in the ticker (9106) or L is pressed. The lobby
+  records where each part was drawn (`L.geo`: games, feed, cage, vault, meowth); the tour dims the body around the
+  part, traces a border round it and walks Meowth (`meowth`, words `host.tour.*`) there; a part not on screen is
+  passed over. A / a tap the next line, B ends it. Tests and drivers keep it off: `env.casinoTourSeen` /
+  `env.casinoTourMark` stand in for Settings.
+- **The lobby runs interpreted** (`jit.off` for its chunk, as Midnight Masquerade's window): its six live scenes
+  kept the JIT recording traces it couldn't finish, up to 6 KB a frame in bursts on the Kanto Gear panel
+  (pad_test's `PAD_KB=1` prints its readings).
 - **Tests**: `tests/casino_test.lua [game] [part]` (the shared pieces, the lobby, then
   `tests/casino/<part>.lua` for each table, a chunk returning `function(H)` over the harness the file's header
   describes). Without the engine: the scratchpad's `casinoshot/` (`CASINO_SCN=<scenario file> lovec

@@ -5,25 +5,45 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-19
+
 ### Added
 - **R-Chips.** The casino's tables no longer take money from your wallet: everything is played with R-Chips, so
-  you decide how much you bring to the tables. One R-Chip is ₽10, and bets start at 1 chip. A save's casino
-  records, Hold'em seat and free spins carry over, converted at that rate.
+  you decide how much you bring to the tables and the rest of your money stays safe. One R-Chip is ₽10, and bets
+  start at 1 chip. A save's casino records, Hold'em seat and free spins carry over, converted at that rate.
 - **The Cage.** Persian's exchange booth, where R-Chips are bought: with money, with valuables from your Bag
   (Nuggets, Pearls, Star Pieces and the like, at 60% of their shop price) or by pawning a Pokémon, at about what
-  it would fetch on R-Bay. A pawned Pokémon is held for seven days; buy it back for 10% more, in chips or in
-  money. You're told the day before it goes. Chips cash back out to money for a 5% cut.
-- **The Ledger.** Every chip that moved, newest first: chips bought and cashed out, each round at the tables,
-  trades, pawns and prizes, with totals.
+  it would fetch on R-Bay. A pawned Pokémon waits in a stall for seven days; buy it back for 10% more, in chips or
+  in money. You're told the day before it goes. Chips cash back out to money for a 5% cut.
+- **The Ledger.** Every chip that moved, newest first, on a till roll: chips bought and cashed out, each round at
+  the tables, trades, pawns and prizes, with totals.
+- **A host at every table.** Each table has a Pokémon running it, with plenty to say: Rotom at the slots,
+  Hitmontop at the roulette wheel, Honchkrow dealing blackjack, Meowscarada dealing Hold'em, Passimian and
+  Cinderace calling the races, and Marowak calling the fights.
+- **Rotom's tricks.** Every so often Rotom takes a hand at the slots, changing form for the job: Nudge, Overcharge,
+  Volt Switch, Mow, Wash, Hot Streak, Tailwind and Cold Storage. Rotom is the top symbol, and the pay table's
+  second page lists the tricks.
+- **The Murkrows keep count.** Blackjack deals from a two-deck shoe down to its cut card, and the Murkrows on the
+  rafter over the table keep the count: the more of them, the more high cards still to come.
+- **Cheer your pick on.** Three cheers a race: one pulls a stumbling runner together, and in the final stretch it
+  gives a little burst, but two too close together only put it off its stride.
+- **Hold'em's guests.** The three players at the table are Pokémon guests at a masked ball, each with a face that
+  shows how the hand is going and a voice of its own (careful, wild, calls a lot, or steady).
+- **Meowth's tour.** The first time you open the casino, Meowth walks you round the lobby. Tap him in his box (or
+  press L) to see it again.
 
 ### Changed
 - **The Casino is R//OCKET.EXE**, a Team Rocket terminal. The lobby lists the games down the left with the chosen
-  one playing on a monitor in the middle, your latest moves and a limited prize from the Prize Vault on the
-  right, and buttons to the Cage and the Prize Vault by Meowth's ticker. Every game has a new head (your R-Chips,
-  money and tickets, LIVE while a round is on) and a dark gunmetal floor.
-- **New names:** Rocket Slots is Grinder Reels, Roulette is Rocket Roulette, Blackjack is Executive 21, Texas
-  Hold'em is Backroom Hold 'Em, Live Fights is Pit Cage, and the Prize Center is the Prize Vault.
-- **Backroom Hold 'Em's smallest table** has blinds of 1 / 2 chips (₽10 / ₽20), as half a chip can't be bet.
+  one live on a monitor in the middle, its host inviting you in, your latest moves and a limited prize on the
+  right, and doors to the Cage and the Prize Vault by Meowth's ticker. The casino's own bar takes the place of the
+  window's title, with your R-Chips and tickets and a way back: [< EXIT] in the lobby, [< LOBBY] in a game.
+- **New names:** Rocket Slots is Volt Switch Slots, Roulette is Rapid Spin, Blackjack is Murder's Count, Texas
+  Hold'em is Midnight Masquerade, Rapidash Racing is Flame Body Derby, Live Fights is Bone Club, and the Prize
+  Center is the Prize Vault.
+- **The Prize Vault** is a vault: Gholdengo keeps it, the prizes sit in lit alcoves, and the one you choose is
+  shown inside the open vault. Choosing a prize never buys it; only Redeem does. L and R turn the wall a page.
+- **Midnight Masquerade's smallest table** has blinds of 1 / 2 chips (₽10 / ₽20), as half a chip can't be bet.
+- **Flame Body Derby:** A cheers during a race; START (or a tap on the track) skips to the finish.
 
 ## [1.0.2] - 2026-12-16
 
