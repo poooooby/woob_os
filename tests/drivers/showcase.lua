@@ -249,6 +249,10 @@ local function body(game, log, auto)
 
   -- ------- the scenes
 
+  -- (a key pressed into a window: what its input takes)
+  local function keyOf(k)
+    return { wasPressed = function(_, kk) return kk == k end, isDown = function() return false end }
+  end
   local function app(id, title, words, mode, after, before)
     return { title = title, words = words, enter = function()
       if before then before() end
@@ -324,13 +328,61 @@ local function body(game, log, auto)
       end
     end),
     app("slots", "R//OCKET.EXE", "Team Rocket's casino terminal, played with R-Chips from the Cage. A long shot's win gives prize tickets."),
-    app("slots", "Volt Switch Slots", "A five-reel video slot: wilds, free spins, Auto, and the Prize Vault.", nil,
-      function(W) W.open("slots") end),
-    app("slots", "Rapid Spin", "A European wheel: numbers, colours, dozens and columns.", nil, function(W) W.open("roulette") end),
-    app("slots", "Murder's Count", "Beat the dealer to 21: hit, stand, double, split.", nil, function(W) W.open("blackjack") end),
-    app("slots", "Midnight Masquerade", "No-limit hold'em against three players at the table.", nil, function(W) W.open("holdem") end),
-    app("slots", "Flame Body Derby", "Six runners, Win or Place, the race run as you watch.", nil, function(W) W.open("race") end),
-    app("slots", "Bone Club", "Two Pokemon in the ring, odds from their IVs and types, and upsets.", nil, function(W) W.open("fight") end),
+    -- (each table caught playing: a key to its window, a moment for it to happen)
+    app("slots", "Volt Switch Slots", "Rotom's machine: five reels, free spins, and eight tricks Rotom pulls to help.", nil,
+      function(W)
+        W.open("slots")
+        local Sl = X._test.slots
+        if Sl and Sl.forceEvent then Sl.forceEvent(os.getenv("SHOWCASE_SLOT_EVENT") or "volt") end
+        local untilT = love.timer.getTime() + 1.2
+        waitFor(function() return love.timer.getTime() > untilT end, 600)
+        W.input(keyOf("a"), {})
+        untilT = love.timer.getTime() + 2.2
+        waitFor(function() return love.timer.getTime() > untilT end, 600)
+      end),
+    app("slots", "Rapid Spin", "Hitmontop's roulette: numbers, colours, dozens and columns.", nil, function(W)
+      W.open("roulette")
+      local untilT = love.timer.getTime() + 1.0
+      waitFor(function() return love.timer.getTime() > untilT end, 600)
+      W.input(keyOf("a"), {})
+      W.input(keyOf("start"), {})
+    end),
+    app("slots", "Murder's Count", "Honchkrow deals; the Murkrows on the rafter keep the count.", nil, function(W)
+      W.open("blackjack")
+      local untilT = love.timer.getTime() + 1.0
+      waitFor(function() return love.timer.getTime() > untilT end, 600)
+      W.input(keyOf("a"), {})
+    end),
+    app("slots", "Midnight Masquerade", "Meowscarada deals no-limit hold'em to three masked guests.", nil, function(W)
+      W.open("holdem")
+      local untilT = love.timer.getTime() + 1.0
+      waitFor(function() return love.timer.getTime() > untilT end, 600)
+      W.input(keyOf("a"), {})
+      for _ = 1, 5 do
+        untilT = love.timer.getTime() + 0.9
+        waitFor(function() return love.timer.getTime() > untilT end, 600)
+        W.input(keyOf("a"), {})
+      end
+    end),
+    app("slots", "Flame Body Derby", "Passimian and Cinderace call the race; cheer your pick on.", nil, function(W)
+      W.open("race")
+      waitFor(function()
+        W.input(keyOf("start"), {})
+        local sub = W.state.sub
+        return sub and sub.state and sub.state.phase == "race"
+      end, 900)
+      local untilT = love.timer.getTime() + 2.5
+      waitFor(function() return love.timer.getTime() > untilT end, 600)
+      W.input(keyOf("a"), {})
+    end),
+    app("slots", "Bone Club", "Marowak calls the bouts from ringside: odds from IVs and types, and upsets.", nil, function(W)
+      W.open("fight")
+      local untilT = love.timer.getTime() + 1.0
+      waitFor(function() return love.timer.getTime() > untilT end, 600)
+      W.input(keyOf("start"), {})
+      untilT = love.timer.getTime() + 2.0
+      waitFor(function() return love.timer.getTime() > untilT end, 600)
+    end),
     app("phone", "Phone", "Match Call's contacts, recents and favourites (Trainer's Eyes on Ruby and Sapphire)."),
     app("condition", "Condition", "The contest conditions on a radar. Compare two Pokemon and feed them Pokeblocks."),
     app("ribbons", "Ribbons", "A display case of every Pokemon with Ribbons, and what each one is for."),

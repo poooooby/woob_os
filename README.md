@@ -69,20 +69,26 @@ turns over to your badges and your records.
 
 ### 🎰 Things to do
 
-Bid against Team Rocket on **R-Bay**, trade with strangers on the **GTS**, try your luck at **R//OCKET.EXE**, Team Rocket's casino
-(slots, roulette, blackjack, Texas Hold'em, Rapidash races and Pokémon fights, played with R-Chips from its Cage)
-for prizes that change every day, send your Pokémon on **Errands**, take on weekly **Challenges**, and keep up
-with the **News**, which reports on your battles and follows the region's story as it unfolds. The
-**Bank** holds whatever your wallet can't.
+Bid against Team Rocket on **R-Bay**, trade with strangers on the **GTS**, and try your luck at **R//OCKET.EXE**,
+Team Rocket's casino, where a Pokémon runs every table: Rotom's slots, Hitmontop's roulette, Honchkrow's blackjack
+with a rafter of Murkrows keeping count, Meowscarada's masked hold'em, a Rapidash derby called by Passimian and
+Cinderace, and Marowak's fight club. Meowth shows you round, Persian's Cage sells the R-Chips you play with, and
+Gholdengo guards a vault of prizes that change every day. Send your Pokémon on **Errands**, take on weekly
+**Challenges**, and keep up with the **News**, which reports on your battles and follows the region's story as it
+unfolds. The **Bank** holds whatever your wallet can't.
 
 <table>
   <tr>
     <td align="center" width="50%"><img src="docs/screenshots/r-bay.png" alt="R-Bay"><br><sub>R-Bay</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/slots.png" alt="Grinder Reels"><br><sub>Grinder Reels</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/casino.png" alt="R//OCKET.EXE"><br><sub>R//OCKET.EXE</sub></td>
   </tr>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/casino.png" alt="R//OCKET.EXE"><br><sub>R//OCKET.EXE</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/live-fights.png" alt="Pit Cage"><br><sub>Pit Cage</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/slots.png" alt="Volt Switch Slots"><br><sub>Volt Switch Slots</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/midnight-masquerade.png" alt="Midnight Masquerade"><br><sub>Midnight Masquerade</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/murders-count.png" alt="Murder's Count"><br><sub>Murder's Count</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/flame-body-derby.png" alt="Flame Body Derby"><br><sub>Flame Body Derby</sub></td>
   </tr>
 </table>
 
@@ -140,7 +146,7 @@ The Retro and Retro Dark themes dress the same screens after the GBA games' own 
   </tr>
   <tr>
     <td align="center" width="50%"><img src="docs/screenshots/retro-dark-party.png" alt="The Pokémon menu in Retro Dark"><br><sub>The Pokémon menu in Retro Dark</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/retro-dark-slots.png" alt="Grinder Reels in Retro Dark"><br><sub>Grinder Reels in Retro Dark</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/retro-dark-slots.png" alt="Volt Switch Slots in Retro Dark"><br><sub>Volt Switch Slots in Retro Dark</sub></td>
   </tr>
 </table>
 
@@ -210,7 +216,7 @@ The Pokémon Center's nurse: [InnerMobius](https://www.deviantart.com/innermobiu
 
 The type symbols: Elginive's [Pokémon type icons](https://github.com/Elginive/pokemon-type-icons).
 
-R//OCKET.EXE's fighters and racers, and the Cage's cashier: [PMD SpriteCollab](https://sprites.pmdcollab.org/), under
+R//OCKET.EXE's Pokémon (its hosts, guests, fighters and racers): [PMD SpriteCollab](https://sprites.pmdcollab.org/), under
 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). [Who drew each sprite](docs/sprite-credits.md).
 
 The menus' sounds: Romain Raynal's [Modern UI Vol. 1](https://romainraynal.fr/opensounds),
