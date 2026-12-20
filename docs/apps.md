@@ -135,7 +135,7 @@ win of ten times your stake or more, on a stake of 100 chips or more) also gives
   Cheer button) calls out your pick, three times a race: a cheer pulls a stumbling runner together, and in the
   final stretch it gives a little burst, but two cheers too close together only put it off its stride. START (or
   a tap on the track) skips to the finish.
-- 🥊 **Bone Club:** two Pokémon in the ring, fought out in real time, with Marowak calling it from ringside. There
+- 🥊 **Bone Club:** two Pokémon in the ring, fought out in real time, with Marowak calling it from his desk behind the ring. There
   are three bouts to choose from: a close fight, a clear favourite and a long shot. The odds come from each
   fighter's stats, its IVs (the stars) and how its types match up. Favourites don't always take it seriously: one
   may nod off, look the other way or play to the crowd, and the underdog gets free hits. A fighter nearly out

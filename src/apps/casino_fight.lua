@@ -50,13 +50,18 @@ local TYPE_KEY = {
 }
 local KIND_KEY = { close = "fight.kind.close", clear = "fight.kind.clear", david = "fight.kind.david" }
 -- (Marowak's events: host.fight.<event>; the event kinds it has a line of its own for)
+local BONE_ENDS = { -1, 1 }
+local MONITOR = { 120, 200, 255 }
 local SAY = { nap = true, idle = true, showoff = true, fright = true, wake = true, wind = true, slip = true, crowd = true,
               splash = true, counter = true }
 -- (the face it says each with: PMD's portraits)
 local FACE = { start = "Shouting", hit = "Determined", crit = "Surprised", super = "Inspired", weak = "Sigh", free = "Happy",
                miss = "Surprised", nap = "Sigh", idle = "Worried", showoff = "Happy", fright = "Worried", wake = "Determined",
                wind = "Inspired", slip = "Pain", crowd = "Joyous", splash = "Sigh", flail = "Stunned", counter = "Surprised",
-               ko = "Shouting", upset = "Stunned", time = "Determined", won = "Joyous", lost = "Worried" }
+               ko = "Shouting", upset = "Stunned", time = "Determined", won = "Joyous", lost = "Worried",
+               trade = "Shouting" }
+-- (the least time a line of the commentary is up before an exchange's next one may take its place)
+local READ, TRADE = 1.8, 4
 local REASON = { money = "reason.fight.money", busy = "reason.fight.busy", stake = "reason.fight.stake", bout = "reason.fight.bout" }
 local EFF_TEXT = { [0.25] = "×0.25", [0.5] = "×0.5", [1] = "×1", [2] = "×2", [4] = "×4" }
 local OUT_KIND = { nap = true, idle = true, showoff = true, fright = true }
@@ -233,6 +238,28 @@ return function(ctx, env)
       e.lead = (k == "hit" or k == "miss" or k == "counter") and Ck.hitAt(key, "Attack") or (k == "splash" and 0.2 or 0)
       e.pre = e.t - e.lead
     end
+    -- (an exchange quicker than a line can be read -- hits, misses and counters inside READ seconds of the last line
+    -- shown -- is one line: the first stays up, and when the other one answered, it's a trade of blows. A critical
+    -- hit, a knockout and the story's moments (a nap, the crowd, a slip ...) always have their own)
+    -- (a trade line no oftener than every TRADE seconds: between them an exchange keeps its first blow's own line;
+    -- a bigger moment landing right after an exchange's line takes its place, that line never seen)
+    local lastT, lastE, tradeT = -10, nil, -10
+    for i = 1, #ev do
+      local e = ev[i]
+      local k = e.kind
+      local exch = (k == "hit" and not e.crit and not e.flail) or k == "miss" or k == "counter"
+      if exch and lastE and lastE.exch and e.t - lastT < READ then
+        if lastE.who ~= e.who and not lastE.traded and lastT - tradeT >= TRADE then
+          lastE.text, lastE.face, lastE.traded = line("trade", n1, n2), FACE.trade, true
+          tradeT = lastT
+        end
+        e.text = nil
+      else
+        if not exch and lastE and lastE.exch and e.t - lastT < READ * 0.5 then lastE.text = nil end
+        e.exch, e.traded = exch, false
+        lastT, lastE = e.t, e
+      end
+    end
     -- (the last word, once the result is in: the player's pick)
     st.final = line(res.won and "won" or "lost")
     return line("start", n1, n2)
@@ -249,7 +276,10 @@ return function(ctx, env)
     local who, k = e.who, e.kind
     local X, Y = fx[who], fx[3 - who]
     fx[1].hpT, fx[2].hpT = e.hp1 / fx[1].hpMax, e.hp2 / fx[2].hpMax
-    if quiet then st.caption = e.text else call(e.text, e.face, mv.clock) end
+    -- (an event folded into the exchange before it says nothing of its own)
+    if e.text then
+      if quiet then st.caption = e.text else call(e.text, e.face, mv.clock) end
+    end
     if k == "hit" or k == "counter" then
       local side = st.res.bout.side[who]
       if not quiet then
@@ -1004,6 +1034,99 @@ return function(ctx, env)
     end
   end
 
+  -- Marowak at his commentary desk behind the ring, the back ropes crossing in front of it: a light cone from the
+  -- rig onto him; the desk's top (papers, the monitor's back with its glow on him, his microphone, an ON AIR lamp lit
+  -- while he talks) and its front (a gunmetal skirt, a crimson trim, crossed bones and BONE CLUB in amber, a footlight
+  -- along its foot) -- base: where the desk stands; ph the ring's post height
+  local function bone(x, y, s, c, a)
+    -- (a bone: a bar, two knobs at each end)
+    local g = G()
+    local sc = K.sc
+    K.col(c, a)
+    g.rectangle("fill", K.X(x - s * 0.5), K.Y(y - s * 0.09), s * sc, s * 0.18 * sc)
+    for _, ex in ipairs(BONE_ENDS) do
+      g.circle("fill", K.X(x + ex * s * 0.5), K.Y(y - s * 0.11), s * 0.12 * sc)
+      g.circle("fill", K.X(x + ex * s * 0.5), K.Y(y + s * 0.11), s * 0.12 * sc)
+    end
+  end
+  -- (fs: the fighters' whole-pixel scale -- he sits behind the ring, so a step smaller than they are, and the desk
+  -- fitted to him)
+  local function drawDesk(cx, base, ph, rx, clock, fs)
+    local g = G()
+    local sc = K.sc
+    mv.deskX, mv.deskY = cx, base
+    local ms = max(1, fs >= 4 and fs - 2 or fs - 1)
+    local mpx = ms / sc
+    local tall = max(8, Ck.spriteH("marowak")) * mpx
+    local dw, dh = min(rx * 0.6, max(30, tall * 2.5)), max(4.2, min(ph * 0.5, tall * 0.4))
+    local x0, top = cx - dw / 2, base - dh
+    local talking = Hs.speaking(host)
+    -- (the rig's light coming down on him)
+    K.col(CL.light, 0.06)
+    g.polygon("fill", K.X(cx - dw * 0.12), K.Y(top - tall * 2.2), K.X(cx + dw * 0.12), K.Y(top - tall * 2.2),
+      K.X(cx + dw * 0.42), K.Y(top), K.X(cx - dw * 0.42), K.Y(top))
+    Ck.glow(cx, top - tall * 0.45, dw * 0.5, tall * 0.9, RK.amber, 0.1)
+    -- (the monitor's glow on him, flickering a little)
+    local mw, mh = max(4, min(10, tall * 0.5)), max(3, min(6.5, tall * 0.36))
+    local mx = x0 + dw * 0.1
+    Ck.glow(mx + mw, top - mh * 0.6, mw * 1.6, mh * 1.4, MONITOR, 0.12 + 0.03 * sin(clock * 9))
+    -- him: seated, his foot under the desk's top
+    Hs.sprite(host, cx, top + dh * 0.32, mpx)
+    -- the desk's shadow on the floor behind the ring
+    K.col(C.black, 0.4)
+    g.ellipse("fill", K.X(cx), K.Y(base + 0.4), dw * 0.58 * sc, 1.6 * sc)
+    -- its front: the skirt, the trim, the crossed bones and the name, a footlight
+    Ck.chamfer(K.R(x0, top, dw, dh), 1.2, RK.gunmetal, 1, RK.slate, 1)
+    K.col(C.black, 0.25)
+    g.rectangle("fill", K.X(x0 + 1), K.Y(top + dh * 0.55), (dw - 2) * sc, dh * 0.45 * sc)
+    K.col(RK.crimson)
+    g.rectangle("fill", K.X(x0), K.Y(top), dw * sc, max(1, 0.9 * sc))
+    K.col(C.white, 0.14)
+    g.rectangle("fill", K.X(x0 + 0.8), K.Y(top + 0.9), (dw - 1.6) * sc, max(1, 0.28 * sc))
+    local word = T("casino.game.fight")
+    local fs = K.fit(word, min(3.1, dh * 0.48), dw - 14)
+    local ww = K.width(word, fs)
+    local bs = fs * 1.15
+    local lx = cx - (ww + bs + 2) / 2
+    bone(lx + bs / 2, top + dh * 0.55, bs, RK.white, 0.9)
+    K.bold(word, lx + bs + 2, top + dh * 0.55 - fs * 0.62, fs, RK.amber)
+    K.col(RK.amber, 0.5)
+    g.rectangle("fill", K.X(x0 + 2), K.Y(base - 0.7), (dw - 4) * sc, max(1, 0.35 * sc))
+    -- its top: papers at his left, the monitor's back, the microphone at his right, the ON AIR lamp at its end
+    K.col(C.white, 0.85)
+    g.polygon("fill", K.X(cx - dw * 0.3), K.Y(top - 0.2), K.X(cx - dw * 0.18), K.Y(top - 0.6),
+      K.X(cx - dw * 0.16), K.Y(top), K.X(cx - dw * 0.29), K.Y(top + 0.3))
+    K.col(RK.obsidian)
+    g.rectangle("fill", K.X(mx), K.Y(top - mh), mw * sc, mh * sc)
+    K.col(RK.slate)
+    g.rectangle("fill", K.X(mx + 0.5), K.Y(top - mh + 0.5), (mw - 1) * sc, max(1, 0.3 * sc))
+    g.rectangle("fill", K.X(mx + mw / 2 - 0.5), K.Y(top - 0.9), 1 * sc, 0.9 * sc)
+    local mr = max(1, mpx * 0.7)
+    local mxx, mtop = cx + dw * 0.16, top - 1 - mr * 3.2
+    K.col(RK.amber, 0.95)
+    g.rectangle("fill", K.X(mxx - 0.25), K.Y(mtop + mr), max(1, 0.5 * sc), (top - mtop - mr) * sc)
+    g.rectangle("fill", K.X(mxx - 1.3), K.Y(top - 0.45), 2.6 * sc, 0.45 * sc)
+    K.col(RK.obsidian)
+    g.circle("fill", K.X(mxx), K.Y(mtop), mr * sc)
+    K.col(RK.slate)
+    g.circle("fill", K.X(mxx), K.Y(mtop), mr * 0.72 * sc)
+    K.col(C.white, 0.55)
+    g.circle("fill", K.X(mxx - mr * 0.3), K.Y(mtop - mr * 0.3), mr * 0.22 * sc)
+    -- (the ON AIR lamp: a plate at the desk's right end, its words lit crimson while he talks)
+    local air = T("race.onAir")
+    local afs = 2.1
+    local aw = K.width(air, afs) + 2.6
+    local ax0 = x0 + dw - aw - 1
+    if ax0 > mxx + mr + 1 then
+      K.col(RK.obsidian)
+      g.rectangle("fill", K.X(ax0), K.Y(top - 3.4), aw * sc, 3 * sc)
+      K.col(talking and RK.crimson or RK.slate, talking and 1 or 0.8)
+      g.rectangle("fill", K.X(ax0 + 0.3), K.Y(top - 3.1), (aw - 0.6) * sc, 2.4 * sc)
+      K.bold(air, ax0, top - 3.1 + (2.4 - afs * 1.2) / 2, afs, talking and RK.white or RK.ash, "center", aw)
+      if talking then Ck.glow(ax0 + aw / 2, top - 1.9, aw * 0.9, 3.5, RK.crimson, 0.3) end
+    end
+  end
+
   local function drawArena(ax, ay, w, h, clock, ft)
     local g = G()
     local sc = K.sc
@@ -1036,6 +1159,15 @@ return function(ctx, env)
     g.polygon("fill", K.X(x + w * 0.16 - 2), K.Y(ay), K.X(x + w * 0.16 + 2), K.Y(ay), K.X(cx + rx * 0.5), K.Y(my), K.X(cx - rx * 0.9), K.Y(my))
     g.polygon("fill", K.X(x + w * 0.84 - 2), K.Y(ay), K.X(x + w * 0.84 + 2), K.Y(ay), K.X(cx + rx * 0.9), K.Y(my), K.X(cx - rx * 0.5), K.Y(my))
     Ck.glow(cx, my, rx * 1.1, ry * 2.4, CL.light, 0.2)
+    -- Marowak's commentary desk behind the ring, in the middle: drawn before the mat and the ropes, which cross in
+    -- front of it
+    if host then
+      -- (the fighters' scale, worked out as it is below, so he's drawn smaller than they are)
+      local room0 = (my - ry * 0.05) - (y + h * 0.1)
+      local tall0 = max(fx[1].h, fx[2].h, 26) + 4
+      local s0 = max(1, min(4, floor(room0 * sc / tall0), floor(rx * 1.25 * sc / (min(fx[1].w, 48) + min(fx[2].w, 48)))))
+      drawDesk(cx, my - ry * 0.98, ph, rx, clock, s0)
+    end
     -- the ring: its mat, the back ropes between their posts
     K.col(CL.matShade, 0.9)
     g.ellipse("fill", K.X(cx), K.Y(my + 1.4), rx * 1.03 * sc, ry * 1.08 * sc)
@@ -1082,34 +1214,6 @@ return function(ctx, env)
     K.col(C.gold)
     K.box("fill", K.R(fx1 - 1.6, fy - ph * 1.15 - 1, 3.2, 1.6), 0.7)
     K.box("fill", K.R(fx2 - 1.6, fy - ph * 1.15 - 1, 3.2, 1.6), 0.7)
-    -- Marowak ringside, where the ring leaves the room: behind its desk (a crimson stripe, a microphone), lit
-    local side = (cx - rx * 1.03) - ax
-    mv.ringside = host ~= nil and side >= 22
-    if mv.ringside then
-      local mpx = Ck.snap(min(side * 0.72 / 24, h * 0.26 / 25))
-      local mx, mfoot = ax + side * 0.5, ay + h - 1.6
-      local nfs = 2.7
-      local dw, dh = min(side - 4, max(24 * mpx + 5, (host.name and K.width(host.name, nfs) or 0) + 12)), 5.4
-      Hs.spot(mx, mfoot - 1, dw * 0.75)
-      Hs.sprite(host, mx, mfoot - dh + 1.2, mpx)
-      -- (the desk: its front the name's plate, the voice's bars at its end; a microphone on it)
-      K.col(C.black, 0.4)
-      g.rectangle("fill", K.X(mx - dw / 2 + 0.6), K.Y(mfoot - dh + 0.8), dw * sc, dh * sc)
-      Ck.chamfer(K.R(mx - dw / 2, mfoot - dh, dw, dh), 1.4, RK.crimson, 1, RK.white, 0.3)
-      K.col(RK.gunmetal)
-      g.rectangle("fill", K.X(mx - dw / 2 - 0.8), K.Y(mfoot - dh - 0.9), (dw + 1.6) * sc, 1.1 * sc)
-      if host.name then K.bold(host.name, mx - dw / 2 + 2.2, mfoot - dh + (dh - nfs * 1.2) / 2, nfs, RK.white) end
-      local speaking = Hs.speaking(host)
-      local tt = clock - st.capAt
-      for i = 0, 2 do
-        local bh = speaking and (0.7 + 2.1 * (0.5 + 0.5 * sin(tt * (17 + i * 5) + i * 2.1))) or 0.7
-        K.col(RK.white, speaking and 0.95 or 0.5)
-        g.rectangle("fill", K.X(mx + dw / 2 - 5.2 + i * 1.25), K.Y(mfoot - 1.2 - bh), 0.7 * sc, bh * sc)
-      end
-      K.col(RK.amber, 0.95)
-      g.rectangle("fill", K.X(mx + dw * 0.3), K.Y(mfoot - dh - 3.4), max(1, 0.3 * sc), 2.6 * sc)
-      g.circle("fill", K.X(mx + dw * 0.3 + 0.15), K.Y(mfoot - dh - 3.6), 0.85 * sc)
-    end
     drawPops(clock)
     -- the clock, and the bet in the pick's corner
     local res = st.res
@@ -1216,56 +1320,33 @@ return function(ctx, env)
     K.bold(vs, x + hw, by + (bh - 3.2 * 1.2) / 2, min(3.2, K.fit(vs, 3.2, mid - 4)), C.white, "center", mid)
   end
 
-  -- the commentary bar under the ring: Marowak's face in its frame at the head (when it isn't sitting ringside), its
-  -- name on a crimson tab over the bar's edge (the voice's bars moving while it talks), the words sliding in
+  -- the commentary under the ring: the panel the Derby's booth talks in (src/apps/casino_host.lua's Hs.bubble), his
+  -- name on its tab, his face beside the words; its words smaller when they'd not fit (measured once a line)
   local function drawCaption(x, y, w, h, clock)
-    local text = st.caption
-    local e = K.outCubic((clock - st.capAt) / 0.22)
-    local g = G()
-    local sc = K.sc
-    if host and not mv.ringside then
-      local cs = h
-      Hs.cam(host, x + 0.5, y, cs)
-      x, w = x + cs + 2, w - cs - 2
+    if not host then
+      local text = st.caption
+      Ck.pane(K.R(x, y, w, h), 2.4, 0.14)
+      K.bold(text, x + 3, y + (h - 4.4) / 2, K.fit(text, 4.4, w - 6), C.text, "center", w - 6)
+      return
     end
-    if K.retro() then
-      local fs = K.fit(text, 4.8, w - 6)
-      Ck.pane(K.R(x, y, w, h), 2.6, 0.1, 0.3)
-      K.bold(text, x + 3, y + (h - fs) / 2 - fs * 0.1 + (1 - e) * 1.6, fs, C.text, "center", w - 6, 0.25 + 0.75 * e)
-    else
-      local lean = min(4, h * 0.36)
-      local cb = K.R(x, y, w, h)
-      Ck.plate(cb, PL.dark[1], PL.dark[2], lean, 0.95)
-      -- (a tab in the stage's colour at its head, two stripes at its end)
-      K.col(LOOK.plateTop)
-      K.slant(K.R(x, y, 3 + lean, h), lean)
-      K.col(LOOK.plateTop, 0.55)
-      K.slant(K.R(x + w - 4 - lean, y, 2 + lean, h), lean)
-      K.col(LOOK.plateTop, 0.28)
-      K.slant(K.R(x + w - 6.6 - lean, y, 1.4 + lean, h), lean)
-      local fs = K.fit(text, 4.8, w - 22)
-      K.bold(text, x + 9 + (1 - e) * 10, y + (h - fs) / 2 - fs * 0.1 + (host and 0.6 or 0), fs, C.white, "center", w - 22, 0.1 + 0.9 * e)
-    end
-    -- the name's tab (ringside, the desk's front has it)
-    if host and host.name and not mv.ringside then
-      local th, fs = 4.2, 2.7
-      local tw = K.width(host.name, fs) + 10.5
-      local tx, ty = x + 7, y - th * 0.55
-      Ck.chamfer(K.R(tx, ty, tw, th), 1.2, RK.crimson, 1, RK.white, 0.25)
-      K.bold(host.name, tx + 2, ty + (th - fs * 1.2) / 2, fs, RK.white)
-      local speaking = Hs.speaking(host)
-      local tt = clock - st.capAt
-      for i = 0, 2 do
-        local bh = speaking and (0.7 + 1.9 * (0.5 + 0.5 * math.sin(tt * (17 + i * 5) + i * 2.1))) or 0.7
-        K.col(RK.white, speaking and 0.95 or 0.5)
-        g.rectangle("fill", K.X(tx + tw - 5.4 + i * 1.25), K.Y(ty + th - 0.9 - bh), 0.7 * sc, bh * sc)
+    if Hs.alpha(host) <= 0.01 then return end
+    if mv.capText ~= host.text or mv.capW ~= w or mv.capH ~= h then
+      local face = h >= 10 and min(12, h - 3) or nil
+      local size, bw = 3.9, w
+      for try = 1, 3 do
+        size = try == 1 and 3.9 or (try == 2 and 3.4 or 3)
+        bw = min(w, max(70, K.width(host.text, size) * 1.04 + 9 + (face and face + 2.5 or 0)))
+        if Hs.bubbleH(host, bw, size, face) <= h then break end
       end
+      mv.capText, mv.capW, mv.capH, mv.capSize, mv.capFace, mv.capBW = host.text, w, h, size, face or false, bw
     end
+    -- (centred under the ring, its tail up to him at his desk)
+    Hs.bubble(host, K.R(x + (w - mv.capBW) / 2, y, mv.capBW, h), mv.deskX, mv.deskY, mv.capSize, 1, mv.capFace or nil)
   end
 
   local function drawFight(x, y, w, h, clock, upright)
     local ft = st.ft
-    local barsH, capH, gap = 11.5, 10, 2
+    local barsH, capH, gap = 11.5, 12.5, 3
     local ah, ay, by, cy
     if upright then
       -- the ring above; the bars and the line under it

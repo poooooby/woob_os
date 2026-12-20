@@ -5,6 +5,17 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-19
+
+### Changed
+- **Bone Club's commentary desk.** Marowak calls the fights from a commentary desk behind the ring, the ropes in
+  front of it, with his microphone, a monitor and an ON AIR lamp that lights while he talks, at every screen size.
+  He's drawn a little smaller than the fighters, being further back. His words show in the same panel as the
+  Derby's announcers, with his name and face.
+- **Quick exchanges get one line.** Blows traded faster than a line can be read are called as one exchange ("trade
+  blows!") instead of a line for each hit; a critical hit, a knockout and the bout's big moments still get their
+  own.
+
 ## [1.1.0] - 2026-12-19
 
 ### Added

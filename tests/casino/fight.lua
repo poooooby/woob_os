@@ -559,11 +559,24 @@ return function(H)
     "A: the stake is taken in chips (the Pokédollars untouched) and the bout begins")
   T.check(sub.live() == true, "a bout is on: the window says so (W.live)")
   local res = st.res
-  local texts = true
+  -- (every event a line, made when the bet was placed -- but an exchange quicker than a line can be read is one
+  -- line: the later hits, misses and counters in it have none, and no two exchange lines come under 1.8 s apart)
+  local texts, quick, folded, last = true, true, 0, nil
   for _, e in ipairs(res.events) do
-    if type(e.text) ~= "string" or e.text == "" or type(e.pre) ~= "number" or e.pre > e.t then texts = false end
+    if type(e.pre) ~= "number" or e.pre > e.t then texts = false end
+    local exch = (e.kind == "hit" and not e.crit and not e.flail) or e.kind == "miss" or e.kind == "counter"
+    if e.text == nil then
+      if not exch then texts = false end
+      folded = folded + 1
+    elseif type(e.text) ~= "string" or e.text == "" then
+      texts = false
+    elseif exch then
+      if last and last.exch and e.t - last.t < 1.8 then quick = false end
+    end
+    if e.text then last = e end
   end
-  T.check(texts, "every event has its line, made when the bet was placed")
+  T.check(texts, "every event has its line, made when the bet was placed (only a quick exchange's later blows fold)")
+  T.check(quick, ("the commentary: no two exchange lines under 1.8 s apart (%d blows folded into the line before)"):format(folded))
   T.check(sub.input(H.input({ "b" }), H.NONE) == true and st.mode == "fight" and W.state.sub ~= nil, "B during a fight does nothing")
   H.draw(W, false, 30)
   T.check(H.hasHit(SKIP), "a tap anywhere skips")
