@@ -102,4 +102,8 @@ tests/casino/cage.lua
 tests/casino/slots.lua
 tools/build_pmd.py
 docs/screenshots/casino.png
+docs/screenshots/bone-club.png
+docs/screenshots/flame-body-derby.png
+docs/screenshots/midnight-masquerade.png
+docs/screenshots/murders-count.png
 docs/screenshots/live-fights.png

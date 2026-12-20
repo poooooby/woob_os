@@ -375,7 +375,7 @@ local function body(game, log, auto)
       waitFor(function() return love.timer.getTime() > untilT end, 600)
       W.input(keyOf("a"), {})
     end),
-    app("slots", "Bone Club", "Marowak calls the bouts from ringside: odds from IVs and types, and upsets.", nil, function(W)
+    app("slots", "Bone Club", "Marowak calls the bouts from his desk behind the ring: odds from IVs and types, and upsets.", nil, function(W)
       W.open("fight")
       local untilT = love.timer.getTime() + 1.0
       waitFor(function() return love.timer.getTime() > untilT end, 600)
