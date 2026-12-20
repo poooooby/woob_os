@@ -63,9 +63,14 @@ local function set(...)
   return out
 end
 local function range(t, a, b) for n = a, b do t[n] = true end return t end
-local LEGENDARY = set(144, 145, 146, 150, 243, 244, 245, 249, 250, 377, 378, 379, 380, 381, 382, 383, 384)
+-- (WoobleDex flags its own legends and myths, but not the Ultra Beasts or the Paradox Pokémon: the Ultra Beasts
+-- and the six Paradox legends -- Walking Wake, Iron Leaves, Gouging Fire, Raging Bolt, Iron Boulder, Iron Crown --
+-- sell as legends, the other Paradox Pokémon as prized)
+local LEGENDARY = set(144, 145, 146, 150, 243, 244, 245, 249, 250, 377, 378, 379, 380, 381, 382, 383, 384,
+                      793, 794, 795, 796, 797, 798, 799, 803, 804, 805, 806, 1009, 1010, 1020, 1021, 1022, 1023)
 local MYTHICAL = set(151, 251, 385, 386)
-local PRIZED = set(131, 143, 196, 197, 349, 350, 470, 471, 700)
+local PRIZED = set(131, 143, 196, 197, 349, 350, 470, 471, 700, 1005, 1006)
+range(PRIZED, 984, 995)
 for _, r in ipairs({ { 1, 9 }, { 152, 160 }, { 252, 260 }, { 387, 395 }, { 495, 503 }, { 650, 658 }, { 722, 730 },
                      { 810, 818 }, { 906, 914 }, { 147, 149 }, { 246, 248 }, { 371, 376 }, { 443, 445 },
                      { 633, 635 }, { 704, 706 }, { 782, 784 }, { 885, 887 }, { 996, 998 }, { 138, 142 },
