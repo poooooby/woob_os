@@ -5,6 +5,13 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-20
+
+### Fixed
+- **Ultra Beasts and Paradox Pokémon are worth what they should be.** With WoobleDex, an Ultra Beast was priced
+  like an everyday Pokémon on R-Bay and at the Cage (a Celesteela pawned for less than a Charmander). The Ultra
+  Beasts and the six Paradox legends are priced as legendary Pokémon, the other Paradox Pokémon as prized ones.
+
 ## [1.1.1] - 2026-12-19
 
 ### Changed
