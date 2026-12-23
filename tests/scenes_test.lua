@@ -198,7 +198,18 @@ do
   K.setTextScale(1)
   frame(1, "a")
   T.check(wst().phase == "learn", "A: on to the moves")
-  T.check(pressUntil(function() return not Sh.sceneOpen() end), "A through the words: closed")
+  local said, stray = {}, nil
+  T.check(pressUntil(function()
+    local w = Sh.sceneOpen() and wst() and wst().words
+    for _, p in ipairs(w and w.pages or {}) do
+      if not said[p] then
+        said[p], said[#said + 1] = true, p
+        if p:find("\\", 1, true) then stray = p end
+      end
+    end
+    return not Sh.sceneOpen()
+  end), "A through the words: closed")
+  T.check(#said > 0 and stray == nil, "the move's words without the game's codes (" .. tostring(stray or said[#said]) .. ")")
   T.eq(got[1], "evolved:true", "the game's onDone: evolved, with the Pokémon")
   T.check(#got == 1 and not ES.isOpen() and not Stack.has(Sh.SCENE_ID), "once; the game told it's shut, the layer gone")
   T.check(Sh.gearOpen("scene") == false, "and the Gear back after")

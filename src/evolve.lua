@@ -49,6 +49,9 @@ return function(engine, deps)
   function Ev.pages(text)
     local TextIR = engine("src.core.game3.scripting.text_ir")
     local raw = tostring(text or "")
+    -- (the game's lines made plain -- a move learned -- keep their codes as written: \p a new page, \n / \l a
+    -- line; shown as they were, a stray \p ended the line)
+    raw = raw:gsub("\\p", "\12"):gsub("\\[nl]", " ")
     local list = TextIR and call(TextIR.splitPages, raw, false) or { raw }
     local out = {}
     for _, page in ipairs(list or { raw }) do
