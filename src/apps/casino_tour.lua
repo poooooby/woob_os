@@ -6,13 +6,19 @@
 -- casino_host.lua); last, his own box (tap him for this again), a goodbye, and he scurries back as the dark lifts.
 -- A part the window has no room for (the feed on a small screen) is passed over. A or a tap: the next line (or, while
 -- he walks, there at once); B: the tour ends there (he goes home).
+-- His gifts (the chips: src/casino.lua's Cs.welcome / Cs.daily): the first tour, in a save he never welcomed, has a stop
+-- before the goodbye where he hands over Cs.WELCOME on the house (B on that tour goes straight to it; the window closed
+-- before it: given quietly); a tour asked for again has none. Any other first opening of the lobby on a day: Cs.DAILY,
+-- said from his box (no dark, nothing held up) with a spray of coins. env.casinoGifts == false: neither (the tests'
+-- and drivers' Casinos, beside the player's own save).
 --
---   tour = casinoTour(env, Ck, Hs, lobby, st)   (src/apps/casino.lua: lobby its L, whose L.geo says where each part
---                                                  was drawn; st the Casino's state: st.tourOut while he's out)
---   tour.first()    the tour, if it was never seen (marks it seen as it starts)
---   tour.start()    the tour now
+--   tour = casinoTour(env, Ck, Hs, lobby, st, session)   (src/apps/casino.lua: lobby its L, whose L.geo says where each
+--                                                  part was drawn; st the Casino's state: st.tourOut while he's out)
+--   tour.first()    the tour, if it was never seen (marks it seen as it starts); else the day's gift
+--   tour.start(first)  the tour now (first: the welcome's stop in it)
 --   tour.active() -> it's on ; tour.input(input) ; tour.tap(arg) ; tour.hints() ; tour.draw(body, clock)
---   tour._test = { state, stops }
+--   tour.close()    the window closing (a welcome not yet handed over: given)
+--   tour._test = { state, stops, host }
 -- Nothing is made in a draw: the stops are made when the tour starts, the lines are words already there (T(key)).
 
 local floor, max, min, sin, abs = math.floor, math.max, math.min, math.sin, math.abs
@@ -30,15 +36,21 @@ local STOPS = {
   { id = "feed", target = "feed", lines = 1, faces = { "Normal" } },
   { id = "games", target = "games", lines = 1, faces = { "Happy" } },
   { id = "again", target = "meowth", lines = 1, faces = { "Joyous" } },
+  { id = "gift", target = "chips", lines = 1, faces = { "Joyous" }, gift = true },
   { id = "bye", lines = 1, faces = { "Joyous" }, pose = true },
 }
+local DAILY_LINES = 3   -- host.tour.daily.1..3
+local DAILY_HOLD = 5
+local SAY_SIZES = { 3.8, 3.5, 3.2, 3.0 }
 local HINTS = { { "A", "hint.next" }, { "B", "hint.skip" } }
 
-return function(env, Ck, Hs, lobby, st)
+return function(env, Ck, Hs, lobby, st, session)
   local K, T = env.K, env.T
   local C, RK = Ck.C, Ck.ROCKET
+  local Cs = env.casino
   local function G() return K.graphics() end
   local function now() return env.now and env.now() or 0 end
+  local function sess() return session and session() or (env.session and env.session()) end
   local function se(name) if env.se then pcall(env.se, name) end end
   local geo = lobby and lobby.geo
   local host = Hs and Hs.new({ key = "meowth", name = "host.name.meowth", words = "host.tour", idle = false })
@@ -49,11 +61,12 @@ return function(env, Ck, Hs, lobby, st)
     on = false, phase = "off", t0 = 0, stop = 0, line = 0, said = 0, lineKey = nil,
     fx = 0, ffoot = 0, fpx = 0.2, tx = 0, tfoot = 0, tpx = 0.2, walkT0 = 0, walkLen = 0, arrived = true,
     dark = 0, darkTo = 0, holeA = 0, drawT0 = -10, hx = 0, hy = 0, hw = 0, hh = 0, hole = false,
-    endAt = 0, inited = false,
+    endAt = 0, inited = false, gift = false, paid = false, giftAt = 0, dailyWant = false, dailyAt = -10,
   }
   local stops = {}
   local lineKeys = {}
-  tour._test = { state = S, stops = stops }
+  local drawDaily
+  tour._test = { state = S, stops = stops, host = host }
 
   local function seen()
     if env.casinoTourSeen then return env.casinoTourSeen() end
@@ -66,6 +79,8 @@ return function(env, Ck, Hs, lobby, st)
 
   -- a part as the lobby drew it this frame (nil: not on screen)
   local function rectOf(name)
+    -- (the head's R-Chips: the Casino window's, where the welcome lands)
+    if name == "chips" then return st.chipsR and st.chipsR[3] > 0 and st.chipsR or nil end
     local r = geo and name and geo[name]
     if not r or r.f ~= geo.f or r[3] <= 0 then return nil end
     return r
@@ -123,7 +138,19 @@ return function(env, Ck, Hs, lobby, st)
     local stop = stops[S.stop]
     if not (stop and host) then return end
     local key = lineKeys[S.stop][S.line]
-    if key then Hs.show(host, T(key), stop.faces[S.line] or "Normal", 3, 600) end
+    if stop.gift then
+      -- (the welcome: handed over as he says so; the coins from him, the head's count rolling up)
+      local n = S.paid and Cs.WELCOME or (Cs and Cs.welcome and Cs.welcome(sess()) or 0)
+      if not S.paid and n > 0 then
+        S.paid, S.giftAt = true, now()
+        local mx, foot, px = tour.pos(S.giftAt)
+        Ck.burst(mx, foot - spriteH() * px * 0.6, 22)
+        if lobby and lobby.refresh then lobby.refresh() end
+        se("ui.money")
+      end
+      S.paid = true
+      if key then Hs.show(host, T.f(key, tostring(n > 0 and n or Cs.WELCOME)), stop.faces[S.line] or "Normal", 3, 600) end
+    elseif key then Hs.show(host, T(key), stop.faces[S.line] or "Normal", 3, 600) end
     -- (a flourish at the start and the end: his pose -- a hop at that size would leave a small screen)
     if stop.pose and S.line == 1 then Hs.act(host, "Pose", true) end
     S.said = S.line
@@ -135,13 +162,11 @@ return function(env, Ck, Hs, lobby, st)
     if not stop then return end
     if host then Hs.quiet(host) end
     S.hole = false
-    if stop.target then
-      local r = rectOf(stop.target)
-      if r then
-        local x, foot, px = partSpot(r)
-        goTo(x, foot, px, WALK)
-        S.hx, S.hy, S.hw, S.hh, S.hole = r[1], r[2], r[3], r[4], true
-      end
+    local r = stop.target and rectOf(stop.target)
+    if r then
+      local x, foot, px = partSpot(r)
+      goTo(x, foot, px, WALK)
+      S.hx, S.hy, S.hw, S.hh, S.hole = r[1], r[2], r[3], r[4], true
     else
       local x, foot, px = middleSpot()
       goTo(x, foot, px, i == 1 and OUT or WALK)
@@ -161,12 +186,15 @@ return function(env, Ck, Hs, lobby, st)
     se("ui.back")
   end
 
-  function tour.start()
+  function tour.start(first)
     if S.on then return end
+    -- (the welcome: the first tour's, in a save he never welcomed)
+    S.gift = first == true and env.casinoGifts ~= false and Cs ~= nil and Cs.welcome ~= nil and not Cs.data().welcomed
+    S.paid = false
     -- (the stops this window has room for: a part not drawn last frame is passed over)
     for i = #stops, 1, -1 do stops[i] = nil end
     for _, stop in ipairs(STOPS) do
-      if not stop.target or rectOf(stop.target) then
+      if (not stop.target or stop.gift or rectOf(stop.target)) and (S.gift or not stop.gift) then
         stops[#stops + 1] = stop
         local keys = lineKeys[#stops] or {}
         for n = 1, stop.lines do keys[n] = "host.tour." .. stop.id .. "." .. n end
@@ -184,8 +212,18 @@ return function(env, Ck, Hs, lobby, st)
   function tour.first()
     if S.inited then return end
     S.inited = true
-    if seen() then return end
+    if seen() then
+      S.dailyWant = env.casinoGifts ~= false
+      return
+    end
     S.want = true
+  end
+  -- (the window closing: a welcome not yet handed over is given all the same)
+  function tour.close()
+    if S.gift and not S.paid and Cs and Cs.welcome then
+      S.paid = true
+      Cs.welcome(sess())
+    end
   end
   function tour.active() return S.on end
 
@@ -208,8 +246,17 @@ return function(env, Ck, Hs, lobby, st)
     end
     if S.stop < #stops then enter(S.stop + 1) else finish() end
   end
+  -- (B: the tour ends -- on the first, after the welcome's stop)
+  local function skip()
+    if S.gift and not S.paid and S.phase ~= "out" then
+      for i, stop in ipairs(stops) do
+        if stop.gift and i > S.stop then return enter(i) end
+      end
+    end
+    finish()
+  end
   function tour.input(input)
-    if input:wasPressed("b") then finish()
+    if input:wasPressed("b") then skip()
     elseif input:wasPressed("a") or input:wasPressed("start") then nextStep() end
     return true
   end
@@ -309,14 +356,60 @@ return function(env, Ck, Hs, lobby, st)
     Hs.bubble(host, K.R(x, y, pw, ph), tailX, tailY, fs)
   end
 
+  -- the day's gift: asked for once the lobby's drawn (his box placed); said from his box, coins out of it
+  function drawDaily(b, clock)
+    if S.dailyWant and geo and geo.f > 0 then
+      S.dailyWant = false
+      local n = Cs and Cs.daily and Cs.daily(sess()) or 0
+      if n > 0 and host then
+        local mx, foot = boxSpot()
+        S.dailyAt = now()
+        Hs.show(host, T.f("host.tour.daily." .. (Cs.dayOf() % DAILY_LINES + 1),
+          tostring(n)), "Joyous", 3, DAILY_HOLD)
+        Hs.act(host, "Hop", true)
+        if lobby and lobby.moved then lobby.moved() end
+        if lobby and lobby.refresh then lobby.refresh() end
+        Ck.burst(mx, foot - 4, 14)
+        se("ui.money")
+      end
+    end
+    local on = now() - S.dailyAt <= DAILY_HOLD + 1.5
+    st.meowthSays = on and host ~= nil and Hs.alpha(host) > 0.01
+    if not on or st.sub then return end
+    local mx, foot, px = boxSpot()
+    K.themeHold(true)
+    -- (in the monitor host's place, his face in it, the tail down to his box; else over his box)
+    local r = rectOf("say")
+    if r and st.meowthSays then
+      local face = min(r[4] - 3, 12)
+      face = face >= 7 and face or nil
+      -- (the words' size: the largest that fits the panel, measured once a line and size of panel)
+      if S.sayW ~= r[3] or S.sayH ~= r[4] or S.sayText ~= host.text then
+        S.sayW, S.sayH, S.sayText = r[3], r[4], host.text
+        S.saySize = 2.8
+        for _, size in ipairs(SAY_SIZES) do
+          if Hs.bubbleH(host, r[3], size, face) <= r[4] then S.saySize = size break end
+        end
+      end
+      Hs.bubble(host, r, mx, foot - spriteH() * px, S.saySize, 1, face)
+    else
+      drawPanel(mx, foot, px)
+    end
+    K.themeHold(false)
+    Ck.particles(clock, b)
+  end
+
   function tour.draw(b, clock)
     body[1], body[2], body[3], body[4] = b[1], b[2], b[3], b[4]
     if S.want and geo and geo.f > 0 then
       S.want = false
       markSeen()
-      tour.start()
+      tour.start(true)
     end
-    if not S.on then return end
+    if not S.on then
+      drawDaily(b, clock)
+      return
+    end
     local t = now()
     local dt = S.lastT and max(0, min(0.1, t - S.lastT)) or 0
     S.lastT = t
@@ -346,6 +439,8 @@ return function(env, Ck, Hs, lobby, st)
     end
     if S.phase ~= "out" and S.arrived then drawPanel(mx, foot, px) end
     K.themeHold(false)
+    -- (the welcome's coins, out of him)
+    if S.giftAt > 0 and t - S.giftAt < 2 then Ck.particles(clock, b) end
     -- (over everything: a tap is the next line)
     K.addHit(b, "win", TAP_NEXT)
     -- (home again: the tour's done)

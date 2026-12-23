@@ -62,7 +62,9 @@ wallet: everything is played with **R-Chips**, bought at the Cage, so you choose
 tables and the rest of your money stays safe. One R-Chip is ₽10, and bets start at 1 chip.
 
 The first time you open it, Meowth shows you round: he walks to each part of the lobby while the rest goes dark
-and tells you what it's for. Tap Meowth in his box at the bottom left (or press L) to have him do it again.
+and tells you what it's for. At the end he hands you 500 R-Chips on the house to get you started. Tap Meowth in his
+box at the bottom left (or press L) to have him do the tour again. Come back on another day and he slips you 100 R-Chips
+for stopping by, once a day.
 
 The lobby lists the six games down the left; turn through them with Up and Down (or tap one). The monitor in
 the middle is a live channel, CH.1 to CH.6, showing the chosen table with its host at work, and under it the host

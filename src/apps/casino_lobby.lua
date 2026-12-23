@@ -63,7 +63,8 @@ local GREET_FACE = { rotom = { "Happy", "Inspired", "Joyous" }, hitmontop = { "H
                      passimian = { "Normal", "Normal", "Normal" }, cinderace = { "Happy", "Joyous", "Determined" },
                      marowak = { "Determined", "Shouting", "Happy" } }
 local FEED_KEY = { buy = "ledger.tag.buy", cash = "ledger.tag.cash", trade = "ledger.tag.trade", pawn = "ledger.tag.pawn",
-                   redeem = "ledger.tag.redeem", forfeit = "ledger.tag.forfeit", prize = "ledger.tag.prize" }
+                   redeem = "ledger.tag.redeem", forfeit = "ledger.tag.forfeit", prize = "ledger.tag.prize",
+                   gift = "ledger.tag.gift" }
 local AMBER, GOLD, GOLDHI, GOLDLO = { 255, 196, 84 }, { 252, 204, 60 }, { 255, 232, 130 }, { 170, 116, 16 }
 local RED, INK, GREEN = { 214, 36, 56 }, { 40, 36, 52 }, { 36, 150, 86 }
 local REDHI, INKHI, GREENHI = { 244, 86, 100 }, { 86, 80, 104 }, { 70, 200, 126 }
@@ -71,7 +72,8 @@ local WHITE, BLACK = { 255, 255, 255 }, { 0, 0, 0 }
 local SHADE0, SHADE1 = { 0, 0, 0, 0 }, { 0, 0, 0, 0.5 }
 -- the feed's icons: a kind's colour
 local KIND_C = { buy = { 34, 197, 94 }, cash = { 245, 158, 11 }, trade = { 80, 200, 230 }, pawn = { 217, 30, 54 },
-                 redeem = { 34, 197, 94 }, forfeit = { 139, 147, 167 }, prize = { 252, 204, 60 } }
+                 redeem = { 34, 197, 94 }, forfeit = { 139, 147, 167 }, prize = { 252, 204, 60 },
+                 gift = { 252, 204, 60 } }
 -- the rooms' colours, by game
 local PAL = {
   slots = { top = { 78, 40, 150 }, foot = { 26, 12, 62 }, floor = { 44, 22, 92 }, floorLo = { 20, 8, 48 }, line = { 180, 130, 255 },
@@ -190,6 +192,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
       else
         tag = FEED_KEY[kind] and T(FEED_KEY[kind]) or kind
         if kind == "buy" or kind == "cash" then title = T("casino.feed.chips")
+        elseif kind == "gift" then title = T(e.game == "daily" and "ledger.gift.daily" or "ledger.gift.welcome")
         else title = type(e.name) == "string" and e.name or tag end
         tone = (chips > 0 or kind == "redeem") and 1 or ((chips < 0 or kind == "forfeit") and -1 or 0)
       end
@@ -267,7 +270,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
   -- w, h, f (the frame it was drawn in) } for "games" (the drum or the six buttons), "feed", "cage", "vault",
   -- "meowth" (his box in the ticker); L.geo.f the frame now
   local geo = { f = 0 }
-  for _, k in ipairs({ "games", "feed", "cage", "vault", "meowth" }) do geo[k] = { 0, 0, 0, 0, f = -1 } end
+  for _, k in ipairs({ "games", "feed", "cage", "vault", "meowth", "say" }) do geo[k] = { 0, 0, 0, 0, f = -1 } end
   L.geo = geo
   local function mark(name, x, y, w, h)
     local r = geo[name]
@@ -1500,6 +1503,8 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
     end
     D.play(K.R(x + w - pw, py, pw, ph), id, clock)
     local bx, bw = x + cam + 1.8, w - cam - pw - 3.6
+    -- (the host's face and words: where Meowth says the day's gift, the host quiet meanwhile)
+    mark("say", x, py, w - pw - 1.8, ph)
     local up = h and Hs.alpha(h) or 0
     -- its plate while it isn't talking: who hosts, the game's line
     if up < 0.99 then
@@ -1527,7 +1532,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
       K.text(cut(40, tag, 3 * z, room), bx + 3.6, inLine(ty + lineOf(ns) + 0.4, 3 * z), 3 * z, RK.ash)
       K.setFade(f0)
     end
-    if h and up > 0.01 then
+    if h and up > 0.01 and not st.meowthSays then
       Hs.bubble(h, K.R(bx, py, bw, ph), x + cam, py + ph / 2, mv.hostSize or 3.3)
     end
   end
@@ -1765,6 +1770,10 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
       local d = buy and 1 or -1
       g.line(X - d * S * 0.2, Y + S * 0.3, X + d * S * 0.2, Y + S * 0.3)
       g.polygon("fill", X + d * S * 0.3, Y + S * 0.3, X + d * S * 0.14, Y + S * 0.2, X + d * S * 0.14, Y + S * 0.4)
+    elseif kind == "gift" then
+      -- (Meowth's: a chip, a sparkle over it)
+      Ck.chipMark(cx - s * 0.04, cy + s * 0.04, s * 0.5, 1)
+      K.sparkle(cx + s * 0.26, cy - s * 0.24, s * 0.16, GOLDHI, 0.9)
     elseif kind == "prize" then
       ticket(cx - s * 0.3, cy - s * 0.18, s * 0.4)
       K.sparkle(cx + s * 0.26, cy - s * 0.24, s * 0.16, GOLDHI, 0.9)

@@ -20,7 +20,9 @@
 --   The ledger: Cs.log(kind, game, chips, extra) one entry { t (os.time), kind, game, chips (+ / -), yen, tickets,
 --       name } at the front of Cs.data().ledger (Cs.LEDGER at most); kinds "round" (Cs.record: a round's net
 --       result), "buy" / "cash" (the Cage's cash), "trade" (valuables), "pawn" / "redeem" / "forfeit" (a pawned
---       Pokémon), "prize" (the Prize Vault: tickets spent). Cs.ledger() -> the entries, newest first
+--       Pokémon), "prize" (the Prize Vault: tickets spent), "gift" (Meowth's). Cs.ledger() -> the entries, newest first
+--   Meowth's gifts: Cs.welcome(s, t) (Cs.WELCOME, once a save: his first tour's end) ; Cs.daily(s, t) (Cs.DAILY, the
+--       lobby's first opening on a calendar day) -> the chips given, or 0 ; Cs.dayOf(t) -> yyyymmdd
 --   Cs.rng(n) -> 1..n ; Cs.random() -> [0, 1)   (love.math's; a test swaps either)
 --   Cards: a card is 1..52. Cs.rankOf(card) -> 2..14 (11 Jack, 12 Queen, 13 King, 14 Ace) ;
 --       Cs.suitOf(card) -> 1 spades, 2 hearts, 3 diamonds, 4 clubs ; Cs.card(rank, suit) ;
@@ -176,6 +178,33 @@ return function(engine, deps)
     local d = Cs.data()
     d.chips = min(MAX_CHIPS, d.chips + n)
     Cs.keep()
+  end
+
+  -- ------- Meowth's gifts, on the house: WELCOME at the end of his first tour (once a save: d.welcomed), DAILY the
+  -- first time the lobby opens on a day (d.giftDay, the device's calendar day; the welcome's day counts as given).
+  -- Each in the Ledger as kind "gift", its game "welcome" / "daily". -> the chips given, or 0
+  Cs.WELCOME, Cs.DAILY = 500, 100
+  local function dayOf(t)
+    local d = os.date("*t", tonumber(t) or os.time())
+    return d.year * 10000 + d.month * 100 + d.day
+  end
+  Cs.dayOf = dayOf
+  function Cs.welcome(s, t)
+    local d = Cs.data()
+    if not s or d.welcomed then return 0 end
+    d.welcomed, d.giftDay = true, dayOf(t)
+    Cs.pay(s, Cs.WELCOME)
+    Cs.log("gift", "welcome", Cs.WELCOME)
+    return Cs.WELCOME
+  end
+  function Cs.daily(s, t)
+    local d = Cs.data()
+    local day = dayOf(t)
+    if not s or d.giftDay == day then return 0 end
+    d.giftDay = day
+    Cs.pay(s, Cs.DAILY)
+    Cs.log("gift", "daily", Cs.DAILY)
+    return Cs.DAILY
   end
 
   -- ------- the ledger

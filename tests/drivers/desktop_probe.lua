@@ -61,6 +61,7 @@ local function body(game, log)
   if X and X._test and X._test.env then
     X._test.env.casinoTourSeen = function() return true end
     X._test.env.casinoTourMark = function() end
+    X._test.env.casinoGifts = false   -- (nor Meowth's chips into the player's own save)
   end
   local D = X and X._test and X._test.desktop
   if not D then log("FAIL woob_os has no _test.desktop"); return end

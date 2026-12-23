@@ -5,6 +5,17 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
+### Added
+- **Meowth's chips on the house.** At the end of his first tour of R//OCKET.EXE, Meowth hands over 500 R-Chips to get
+  you started (once a save; a tour asked for again gives nothing). After that, the first time you open the Casino on
+  a day, he slips you 100 more for coming back. Both show in the Ledger as gifts.
+
+### Fixed
+- **A move learned after an evolution** no longer ends its line with a stray `\p`; the same in the modern Pokémon
+  menu's lines.
+
 ## [1.1.2] - 2026-12-20
 
 ### Fixed

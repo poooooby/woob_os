@@ -52,10 +52,12 @@ local KIND = { buy = "ledger.buy", cash = "ledger.cash", trade = "ledger.trade",
                redeem = "ledger.redeem", forfeit = "ledger.forfeit", prize = "ledger.prize" }
 -- a ledger entry's tag: its word, its colour, its mark (drawn by `mark`)
 local TAG = { buy = "ledger.tag.buy", cash = "ledger.tag.cash", round = "ledger.tag.round", trade = "ledger.tag.trade",
-              pawn = "ledger.tag.pawn", redeem = "ledger.tag.redeem", forfeit = "ledger.tag.forfeit", prize = "ledger.tag.prize" }
+              pawn = "ledger.tag.pawn", redeem = "ledger.tag.redeem", forfeit = "ledger.tag.forfeit", prize = "ledger.tag.prize",
+              gift = "ledger.tag.gift" }
 local TAG_C = { buy = { 34, 160, 84 }, cash = { 200, 120, 10 }, round = { 70, 110, 190 }, trade = { 170, 110, 30 },
-                pawn = { 190, 26, 48 }, redeem = { 34, 160, 84 }, forfeit = { 96, 102, 120 }, prize = { 150, 90, 220 } }
-local MARK = { buy = 1, cash = 2, round = 3, trade = 4, pawn = 5, redeem = 6, forfeit = 7, prize = 8 }
+                pawn = { 190, 26, 48 }, redeem = { 34, 160, 84 }, forfeit = { 96, 102, 120 }, prize = { 150, 90, 220 },
+                gift = { 200, 146, 16 } }
+local MARK = { buy = 1, cash = 2, round = 3, trade = 4, pawn = 5, redeem = 6, forfeit = 7, prize = 8, gift = 8 }
 -- a round's mark takes its table's colour
 local GAME_C = { slots = { 226, 160, 20 }, roulette = { 214, 50, 70 }, blackjack = { 30, 150, 96 }, holdem = { 60, 120, 230 },
                  race = { 230, 124, 30 }, fight = { 200, 44, 56 } }
@@ -285,6 +287,7 @@ return function(ctx, env)
       local title
       if e.kind == "round" then title = T("casino.game." .. tostring(e.game))
       elseif e.kind == "trade" then title = T.f("ledger.trade", e.name or "?", e.n or 1)
+      elseif e.kind == "gift" then title = T(e.game == "daily" and "ledger.gift.daily" or "ledger.gift.welcome")
       elseif KIND[e.kind] then title = T.f(KIND[e.kind], e.name or "?")
       else title = tostring(e.kind) end
       local tickets, chips = tonumber(e.tickets) or 0, tonumber(e.chips) or 0

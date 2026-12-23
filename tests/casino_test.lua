@@ -408,15 +408,28 @@ if not ONLY then
     T.check(W3.tour.active() and tourMarks == 1 and W3.state.tourOut, "the tour: on at the first sight of the lobby, marked seen, Meowth out of his box")
     local names = {}
     for _, stop in ipairs(W3.tour._test.stops) do names[#names + 1] = stop.id end
-    T.eq(table.concat(names, " "), "hello cage vault feed games again bye", "the tour: its stops in order (wide: every part)")
+    T.eq(table.concat(names, " "), "hello cage vault feed games again gift bye", "the tour: its stops in order (wide: every part; the first: the welcome)")
+    local chips0, d0 = Cs.money(s), Cs.data()
     T.check(not H.press(W3, "b") == false and W3.state.sub == nil, "the tour: B doesn't close the Casino")
     H.draw(W3, false, 120)
+    T.check(W3.tour.active() and W3.tour._test.stops[S3.stop].id == "gift", "the first tour: B goes to the welcome")
+    T.eq(Cs.money(s) - chips0, Cs.WELCOME, "the welcome: Cs.WELCOME on the house, as he says so")
+    T.check(d0.welcomed == true and Cs.ledger()[1].kind == "gift" and Cs.ledger()[1].game == "welcome",
+            "the welcome: kept in the save, in the Ledger")
+    T.check(W3.tour._test.stops[S3.stop] and Cs.welcome(s) == 0, "the welcome: once a save")
+    H.press(W3, "b")
+    H.draw(W3, false, 120)
     T.check(not W3.tour.active() and not W3.state.tourOut, "the tour: B ends it, Meowth back in his box")
+    T.eq(Cs.money(s) - chips0, Cs.WELCOME, "the welcome: given once")
     -- (again from his box, and walked through to the end by A)
     T.check(H.hasHit(9106), "the tour: Meowth's box can be tapped")
     W3.tap(9106)
     H.draw(W3, false, 2)
     T.check(W3.tour.active() and tourMarks == 1, "the tour: his box plays it again (still seen once)")
+    names = {}
+    for _, stop in ipairs(W3.tour._test.stops) do names[#names + 1] = stop.id end
+    T.eq(table.concat(names, " "), "hello cage vault feed games again bye", "the tour again: no welcome")
+    local chips1 = Cs.money(s)
     local presses, lit = 0, 0
     while W3.tour.active() and presses < 40 do
       H.draw(W3, false, 70)
@@ -426,6 +439,7 @@ if not ONLY then
     end
     H.draw(W3, false, 120)
     T.check(not W3.tour.active() and presses >= 9 and lit >= 5, ("the tour: walked through by A (%d presses, %d parts lit)"):format(presses, lit))
+    T.eq(Cs.money(s), chips1, "the tour again: nothing given")
     T.check(H.press(W3, "a") and W3.state.sub ~= nil, "the tour over: the lobby's own buttons again")
     W3.close()
     -- (a second Casino: seen, it doesn't play)
@@ -441,7 +455,34 @@ if not ONLY then
     local kb = H.garbageOf(60, function() H.draw(W5, false) end)
     T.check(W5.tour.active() and kb < 0.3, ("the tour: %.2f KB a frame while it plays"):format(kb))
     W5.close()
+    -- (the first tour, the window closed before the welcome: given all the same)
+    local d = Cs.data()
+    d.welcomed = nil
+    local chips2 = Cs.money(s)
+    local W6 = H.open()
+    H.draw(W6, false, 2)
+    T.check(W6.tour.active(), "a first tour")
+    W6.close()
+    T.check(Cs.money(s) - chips2 == Cs.WELCOME and d.welcomed == true, "the window closed mid-tour: the welcome given")
     tourSeen = true
+    -- Meowth's day: the lobby's first opening on a day, Cs.DAILY from his box; not again that day
+    d.giftDay = Cs.dayOf(os.time() - 86400)
+    local chips3 = Cs.money(s)
+    local W7 = H.open()
+    H.draw(W7, false, 30)
+    T.check(not W7.tour.active() and Cs.money(s) - chips3 == Cs.DAILY and d.giftDay == Cs.dayOf(),
+            "a new day: Cs.DAILY on the house, the tour not played")
+    T.check(Cs.ledger()[1].kind == "gift" and Cs.ledger()[1].game == "daily", "the day's gift: in the Ledger")
+    local hs = W7.tour._test.host
+    T.check(hs and hs.text:find(tostring(Cs.DAILY), 1, true) ~= nil, "Meowth says so (" .. tostring(hs and hs.text) .. ")")
+    local kb7 = H.garbageOf(60, function() H.draw(W7, false) end)
+    T.check(kb7 < 0.3, ("the day's gift: %.2f KB a frame while he says so"):format(kb7))
+    W7.close()
+    local W8 = H.open()
+    H.draw(W8, false, 30)
+    T.eq(Cs.money(s) - chips3, Cs.DAILY, "the same day again: nothing more")
+    W8.close()
+    T.eq(Cs.daily(s, os.time()), 0, "Cs.daily: once a day")
   end
   -- the head in the title strip's place: [< EXIT] in the lobby closes the app; a game's is [< LOBBY]
   T.check(W.ownTitle == true, "the Casino draws its own title strip (no desktop strip and close button over it)")

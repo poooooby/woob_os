@@ -62,7 +62,7 @@ return function(ctx, env)
     if makers[id] and (id == "slots" or Cs[id]) then games[#games + 1] = id end
   end
   local st = { cursor = 1, sub = nil, id = nil, back = nil, openedAt = -10, bal = nil, cash = nil, lastT = nil,
-               toast = nil, movedAt = -10 }
+               toast = nil, movedAt = -10, chipsR = { 0, 0, 0, 0 } }
   W.state = st
   local nameKey, tagKey = {}, {}
   for _, id in ipairs(games) do nameKey[id], tagKey[id] = "casino.game." .. id, "casino.tag." .. id end
@@ -71,7 +71,7 @@ return function(ctx, env)
   local numText = K.textCache(function(n) return tostring(n) end)
   local lobby = env.casinoLobby(env, Ck, Cs, st, games, nameKey, tagKey, session)
   -- Meowth's tour of the lobby (src/apps/casino_tour.lua): the first time, and when his box is tapped (or L)
-  local tour = env.casinoTour and env.casinoTour(env, Ck, env.casinoHs, lobby, st) or nil
+  local tour = env.casinoTour and env.casinoTour(env, Ck, env.casinoHs, lobby, st, session) or nil
   W.tour = tour
 
   local open
@@ -212,6 +212,7 @@ return function(ctx, env)
   end
 
   function W.close()
+    if tour and tour.close then pcall(tour.close) end
     if st.sub and st.sub.close then pcall(st.sub.close) end
     st.sub, st.id, W.pointer = nil, nil, nil
     if env.pmd and env.pmd.release then env.pmd.release() end
@@ -290,6 +291,9 @@ return function(ctx, env)
     local mb = K.R(tb[1] - 2 - mw, y + 1.8, mw, 7.4)
     well(mb[1], mb[2], mw)
     Ck.money(shown, mb[1] + mb[3] - 3, mb[2] + 1.2, 4.6, RK.amber, "right")
+    -- (where the R-Chips are: Meowth's welcome lights them)
+    local cr = st.chipsR
+    cr[1], cr[2], cr[3], cr[4] = mb[1], mb[2], mb[3], mb[4]
     local left = mb[1]
     -- (the name, the badge)
     local room = left - 3 - tx

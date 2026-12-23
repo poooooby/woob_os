@@ -796,6 +796,14 @@ chosen, hosted inside it.
   part, traces a border round it and walks Meowth (`meowth`, words `host.tour.*`) there; a part not on screen is
   passed over. A / a tap the next line, B ends it. Tests and drivers keep it off: `env.casinoTourSeen` /
   `env.casinoTourMark` stand in for Settings.
+- **Meowth's gifts** (`Cs.welcome` / `Cs.daily` in src/casino.lua; `d.welcomed`, `d.giftDay` in the Casino's save, so
+  they rewind with it; the Ledger's kind `"gift"`, its game `"welcome"` / `"daily"`): the first tour (`tour.start(true)`,
+  in a save never welcomed) has a `gift` stop before the goodbye that lights the head's R-Chips (`st.chipsR`, set by
+  `drawHead`) and pays `Cs.WELCOME` (500) as its line shows; B on that tour goes to it, and `W.close` mid-tour pays it
+  quietly (`tour.close`). A tour asked for again has no gift stop. Otherwise the lobby's first draw on a calendar day
+  (the device's: `Cs.dayOf`) pays `Cs.DAILY` (100; the welcome's day counts as given): Meowth says it in the monitor
+  host's place (`L.geo.say`; `st.meowthSays` keeps that host quiet), coins out of his box, nothing held up.
+  `env.casinoGifts = false` turns both off: desktop_test, the probe and the showcase (the player's own save beside them).
 - **The lobby runs interpreted** (`jit.off` for its chunk, as Midnight Masquerade's window): its six live scenes
   kept the JIT recording traces it couldn't finish, up to 6 KB a frame in bursts on the Kanto Gear panel
   (pad_test's `PAD_KB=1` prints its readings).

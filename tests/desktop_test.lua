@@ -1767,6 +1767,7 @@ end
 -- (Meowth's tour of the Casino: seen -- its own checks are tests/casino_test.lua's; never the real Settings)
 X._test.env.casinoTourSeen = function() return true end
 X._test.env.casinoTourMark = function() end
+X._test.env.casinoGifts = false   -- (Meowth's chips: tests/casino_test.lua's; here the bets are counted to the chip)
 do
   local at
   for i, app in ipairs(st.grid) do if app.id == "slots" then at = i end end
