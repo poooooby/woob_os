@@ -5,6 +5,22 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-23
+
+### Added
+- **The Dojo** in R//OCKET.EXE, next to the Prize Vault (its glove plate, or SELECT there). Hitmonchan trains one
+  of your party's stats on a heavy bag for R-Chips: +10, +50 or as much as it takes, at 50 chips a point, to 252
+  a stat (510 in all on the GBA games; Stat Exp on the same scale on the Game Boy games). Reset EVs wipes every
+  stat for 2,500 chips, after a second press. Each set shows in the Ledger.
+
+### Changed
+- **Volt Switch Slots no longer has its own way to the Prize Vault** (the Prizes button in its head, L / R). The
+  Vault opens from the lobby: START, its door by the ticker, or the prize drop.
+
+### Fixed
+- **Rotom says hello once** when Volt Switch Slots opens: it finishes its line in the middle of the reels before it
+  goes to its corner, rather than saying it again once there.
+
 ## [1.2.0] - 2026-12-23
 
 ### Added

@@ -612,6 +612,13 @@ return function(mod, loadSibling, optionsRow, fontData)
       })
       env.casinoGames.cage = loadSibling(mod, "src/apps/casino_cage.lua")
     end
+    -- the Casino's Dojo: Stat Exp trained for R-Chips, on the EVs' scale (src/dojo.lua)
+    if env.casino and env.bx and env.casinoGames then
+      env.dojo = (loadSibling(mod, "src/dojo.lua") or function() end)({
+        casino = env.casino, gen = Port.gen, bx = env.bx, refresh = Port.restat,
+      })
+      env.casinoGames.dojo = env.dojo and loadSibling(mod, "src/apps/casino_dojo.lua") or nil
+    end
     env.swarm = makeSwarm and Play and makeSwarm(noEngine, {
       now = os.time, session = session, seed = seed, routes = Play.routes,
       day = function(t) return env.journal and env.journal.day(t) or math.floor(t / 86400) end,

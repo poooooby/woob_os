@@ -556,11 +556,12 @@ if not ONLY then
   W.tap(9101)
   T.check(W.state.id == "prizes", "a tap on the Vault's button: the Prize Vault")
   W.tap(9100)
-  -- (from Rocket Slots: its own button; back to it after)
+  -- (Volt Switch Slots has no way to the Vault of its own: R / L stay on the machine)
   W.tap(9001)
   H.draw(W, false, 10)
-  T.check(H.press(W, "r") and W.state.id == "prizes" and W.state.back == "slots", "Rocket Slots' R: the Prize Center")
-  T.check(H.press(W, "b") and W.state.id == "slots" and W.state.sub ~= nil, "B there: back to Rocket Slots")
+  H.press(W, "r")
+  H.press(W, "l")
+  T.check(W.state.id == "slots" and W.state.sub ~= nil, "Volt Switch Slots' L / R: still the machine")
   W.tap(9100)
   W.state.cursor = 1
   H.draw(W, true, 20)
@@ -795,7 +796,7 @@ if not ONLY then
 end
 
 -- ------- each table
-for _, part in ipairs({ "slots", "roulette", "blackjack", "holdem", "race", "fight", "prizes", "cage" }) do
+for _, part in ipairs({ "slots", "roulette", "blackjack", "holdem", "race", "fight", "prizes", "cage", "dojo" }) do
   if not ONLY or ONLY == part then
     local chunk = loadfile("mods/woob_os/tests/casino/" .. part .. ".lua")
     if chunk then

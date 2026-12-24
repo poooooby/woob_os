@@ -349,5 +349,26 @@ return function(H, Gd, deps)
     return Gd.level(mon) - before
   end
 
+  -- its stats made again from its level, DVs and Stat Exp (the Dojo's training); HP left to the caller
+  function Pt.restat(mon)
+    if not mon or Gd.isEgg(mon) then return end
+    local d = Gd.data()
+    if gen == 2 then
+      local Mon = engine("src.battle.gen2.Mon")
+      local hp = mon.hp
+      if Mon and Mon.refreshStats then pcall(Mon.refreshStats, mon, d) end
+      mon.hp = hp
+    else
+      local Stats = engine("src.pokemon.Stats")
+      local def = Gd.def(mon.species)
+      if not (Stats and def) then return end
+      local okS, st = pcall(Stats.calc, def, Gd.level(mon), mon.dvs, mon.statExp)
+      if okS and st then
+        mon.stats = st
+        if mon.maxHp ~= nil then mon.maxHp = st.hp end
+      end
+    end
+  end
+
   return Pt
 end

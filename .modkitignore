@@ -99,6 +99,7 @@ tests/casino/race.lua
 tests/casino/fight.lua
 tests/casino/prizes.lua
 tests/casino/cage.lua
+tests/casino/dojo.lua
 tests/casino/slots.lua
 tools/build_pmd.py
 docs/screenshots/casino.png

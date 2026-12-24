@@ -58,6 +58,8 @@ HOSTS = [
     ("gholdengo", "1000", [("Idle", DOWN), ("Hop", DOWN), ("Charge", DOWN), ("Swing", DOWN), ("Shoot", DOWN)], "the Prize Vault's keeper"),
     ("persian", "0053", [("Idle", DOWN), ("Hop", DOWN), ("Swing", DOWN), ("Charge", DOWN)], "the Cage's cashier"),
     ("meowth", "0052", [("Idle", DOWN), ("Walk", RIGHT), ("Hop", DOWN), ("Pose", DOWN)], "the lobby's guide"),
+    ("hitmonchan", "0107", [("Idle", DOWN), ("Punch", RIGHT), ("Uppercut", RIGHT), ("Double", RIGHT), ("Hop", DOWN),
+                            ("Charge", DOWN)], "the Dojo's sensei"),
 ]
 # Midnight Masquerade's guests (National Dex numbers): sitting facing the player, and their faces
 GUESTS = [571, 510, 553, 302, 65, 448, 395, 327, 143, 54, 202, 199, 115, 359]

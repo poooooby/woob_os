@@ -700,7 +700,7 @@ return function(H)
   local function framesIn(w, h, n) for _ = 1, n or 1 do host.input(H.input(), H.NONE) H.drawIn(host, w, h) end end
   do
     local okW = pcall(framesIn, 260, 130, 30)
-    local hitW = H.hasHit(2005) and H.hasHit(2003) and H.hasHit(2004) and H.hasHit(2008) and H.hasHit(2009) and H.hasHit(2006) and H.hasHit(2002)
+    local hitW = H.hasHit(2005) and H.hasHit(2003) and H.hasHit(2004) and H.hasHit(2008) and H.hasHit(2009) and H.hasHit(2006) and not H.hasHit(2002)
     local ladder = st.geo.ladOn
     local okU = pcall(framesIn, 115, 138, 30)
     local hitU = H.hasHit(2005) and H.hasHit(2003) and H.hasHit(2004) and H.hasHit(2008) and H.hasHit(2009) and H.hasHit(2006)
@@ -709,7 +709,7 @@ return function(H)
     local hitG = H.hasHit(2005) and H.hasHit(2003) and H.hasHit(2004) and H.hasHit(2008) and H.hasHit(2009) and H.hasHit(2006)
     local wideG = st.geo.rh > 40 and not st.geo.ladOn
     T.check(okW and okU and okT and okG, "draws wide, upright, tall and in the Kanto Gear's panel")
-    T.check(hitW and hitU and hitG and ladder, "SPIN, the bet's arrows, LINES, AUTO, the pay table and the Prize Vault's button in each")
+    T.check(hitW and hitU and hitG and ladder, "SPIN, the bet's arrows, LINES, AUTO and the pay table in each, no Prize Vault button")
     T.check(wideG, ("the Kanto Gear's panel: the reels beside their controls, tall enough (%.0f units)"):format(st.geo.rh))
     -- (the reels never under the controls: SPIN's and the reels' hits apart)
     framesIn(260, 130, 2)

@@ -93,14 +93,22 @@ win of ten times your stake or more, on a stake of 100 chips or more) also gives
   visitors. The prizes sit in lit alcoves along the wall, each over its price; choose one and it's shown inside
   the open vault with what it is and how many tickets it still needs. Only the Redeem button (or A) hands it over,
   so browsing never buys anything by mistake. L and R turn the wall a page. START in the lobby opens it (or its
-  door by the ticker, the prize drop, or the button at Volt Switch Slots, which brings you back to the machine
-  after). Four limited prizes change every day, in crimson at the top of the wall: a sought-after Pokémon, a held
+  door by the ticker, or the prize drop). Four limited prizes change every day, in crimson at the top of the wall: a sought-after Pokémon, a held
   item, a 10th Anniversary Pokémon, and a special: an event ticket (Eon, Mystic, Aurora or the Old Sea Map) that
   sails from the harbor like the real one, or an event Pokémon as it was given out (Aura Mew, Mystery Mew, Space
   Center Deoxys, Doel Deoxys). With WoobleDex, Ash-Greninja is one of the specials, as the Sun & Moon Special
   Demo gave it: OT Ash, ID 131017, level 36, Battle Bond, with Water Shuriken, Aerial Ace, Double Team and Night
   Slash. The 10th Anniversary Pokémon, the specials and the tickets are on FireRed, LeafGreen, Ruby, Sapphire
   and Emerald, each ticket on the games whose harbor takes it.
+- 🥊 **Dojo:** next door to the Prize Vault (the glove plate on the vault's wall, or SELECT there; B goes back),
+  where Hitmonchan trains your party's Pokémon on a heavy bag for R-Chips. Choose a Pokémon (L and R, or tap it),
+  a stat (up and down) and a pack (left and right): +10, +50 or Max, as much as the stat still takes, at 50
+  chips a point, then Train (or A). A ring beside the stats shows how the Pokémon's effort is shared out. Your
+  Pokémon punches the bag for every set, the bar fills as it lands, and its stats are worked
+  out again at once (HP it was missing stays missing). Each stat goes to 252 and, on FireRed, LeafGreen, Ruby,
+  Sapphire and Emerald, a Pokémon holds 510 in all. Reset EVs puts every stat back to 0 for 2,500 chips:
+  press it once and Hitmonchan asks, press again and his uppercut wipes the slate. On Red, Blue, Yellow, Gold,
+  Silver and Crystal it trains Stat Exp, shown on the same 0 to 252 scale. Eggs can't train.
 
 <img src="screenshots/slots.png" width="480" alt="Volt Switch Slots">
 

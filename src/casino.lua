@@ -34,7 +34,7 @@
 --   Cs.data() -> the kept table (a model keeps what must rewind with the save under its own name:
 --       Cs.data().holdem ...) ; Cs.keep() writes it
 --   Cs.speciesOf(dex) -> the game's species for a National Dex number, or nil (not on this game)
---   Cs.nameOf(dex) -> its name as shown ("Mr. Mime") ; Cs.has(dex)
+--   Cs.nameOf(dex) -> its name as shown ("Mr. Mime") ; Cs.has(dex) ; Cs.dexOf(species) -> its National Dex number
 --   Cs.pmd -> the sprites' data (src/pmd_data.lua) or {}
 --   Cs.roulette / Cs.blackjack / Cs.holdem / Cs.race / Cs.fight   the models (nil when a file is missing)
 --   Cs.store (the save: a test swaps it)
@@ -354,6 +354,24 @@ return function(engine, deps)
     return sp or nil
   end
   function Cs.has(dex) return Cs.speciesOf(dex) ~= nil end
+  -- (a species' dex number: its fighter's sprite, by the Dojo)
+  local dexFor = {}
+  function Cs.dexOf(sp)
+    sp = tonumber(sp)
+    if not sp then return nil end
+    local dex = dexFor[sp]
+    if dex == nil then
+      local ok, got
+      if Port then ok, got = pcall(Port.dex, sp)
+      else
+        local P = engine and engine("src.core.game3.pokemon")
+        ok, got = pcall(P and P.national or error, sp)
+      end
+      dex = ok and tonumber(got) or false
+      dexFor[sp] = dex
+    end
+    return dex or nil
+  end
   function Cs.nameOf(dex)
     local name = nameFor[dex]
     if name == nil then

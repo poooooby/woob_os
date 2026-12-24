@@ -99,6 +99,8 @@ local STAGE = {
            plate = { 150, 20, 38 }, plateTop = { 217, 30, 54 }, tint = { 217, 30, 54 } },
   prizes = { top = { 44, 20, 66 }, foot = { 10, 5, 22 }, { 252, 196, 60 }, { 80, 200, 240 }, { 255, 92, 170 },
              plate = { 170, 96, 10 }, plateTop = { 250, 170, 40 }, tint = { 255, 176, 40 } },
+  dojo = { top = { 60, 30, 16 }, foot = { 16, 8, 6 }, { 232, 70, 46 }, { 252, 196, 80 }, { 190, 178, 112 },
+           plate = { 150, 30, 26 }, plateTop = { 232, 70, 46 }, tint = { 232, 90, 50 } },
 }
 -- a chip's colour by its value (R-Chips), its edge marks'
 local CHIP = {

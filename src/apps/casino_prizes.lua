@@ -25,13 +25,17 @@
 --               spent rising off it), and a green plate on the card says where it went: the Bag, the party, the PC.
 --               One that can't be: the button shakes, the bell rattles, a crimson plate says why (tickets missing,
 --               no room, already claimed). None of it waits: a press during it acts at once.
---   buttons  the pad along the wall (L / R a page of it), A redeem, B back (to where the Vault was opened from)
---   touch    a prize (chosen: never redeemed from the wall), Redeem, Gholdengo; the wheel or a drag scrolls the wall
+--   The Dojo  a glove on a plate at the wall head's right end: Hitmonchan's Dojo next door (src/apps/casino_dojo.lua),
+--             B there comes back here
+--   buttons  the pad along the wall (L / R a page of it), A redeem, SELECT the Dojo, B back (to where the Vault was
+--            opened from)
+--   touch    a prize (chosen: never redeemed from the wall), Redeem, Gholdengo, the Dojo; the wheel or a drag scrolls
+--            the wall
 --
 --   window(ctx, env) -> win (hosted by src/apps/casino.lua; env.slots is the model, env.casinoHs the host kit)
 --   win.state: cursor, top, cols, rows (the wall), event / say (the keeper's last line: its moment, its words), mood
 --   ("hop" | "shake"), note / noteTone / noteIcon (the card's plate), redeemId ; win._test: mv (the motion), L, host
--- Hit args 5000..5901 (5000 + a prize's place, 5900 Redeem, 5901 the keeper). Every sound it plays is queued as it
+-- Hit args 5000..5902 (5000 + a prize's place, 5900 Redeem, 5901 the keeper, 5902 the Dojo). Every sound it plays is queued as it
 -- opens (env.prewarm). Nothing in a draw makes a table, a closure or a string: words are made when they change (a
 -- line said, a plate, the minute the limited ones change); a line's panel is measured when the line changes.
 
@@ -39,7 +43,7 @@ local floor, max, min, sin, cos, abs, pi, ceil = math.floor, math.max, math.min,
 
 local SOUNDS = { { 2, { "SE_SELECT", "SE_FAILURE", "SE_VEND" } }, { 3, { "SE_SHINY" } } }
 -- hit args
-local CELL, REDEEM, CLERK = 5000, 5900, 5901   -- CELL + the prize's place in the list ; CLERK: the keeper
+local CELL, REDEEM, CLERK, DOJO = 5000, 5900, 5901, 5902   -- CELL + the prize's place in the list ; CLERK: the keeper
 -- the prizes' rarity, by what they cost: its colour, a deep one of it
 local RARITY = {
   { upto = 12, key = "slots.rarity1", c = { 132, 182, 222 }, deep = { 40, 66, 92 } },
@@ -47,7 +51,8 @@ local RARITY = {
   { upto = 75, key = "slots.rarity3", c = { 182, 108, 255 }, deep = { 70, 28, 132 } },
   { upto = 99999, key = "slots.rarity4", c = { 255, 204, 64 }, deep = { 140, 88, 8 } },
 }
-local HINTS = { { "A", "hint.redeem" }, { "+", "hint.choose" }, { "L R", "hint.page" }, { "B", "hint.back" } }
+local HINTS = { { "A", "hint.redeem" }, { "+", "hint.choose" }, { "L R", "hint.page" }, { "SELECT", "hint.dojo" },
+                { "B", "hint.back" } }
 local KEEPER = "gholdengo"
 local OPEN = 1.96        -- the door's swing, radians (past edge-on: its inner face shows)
 local DOOR_T = 0.95      -- seconds from the screen opening until the door stands open
@@ -117,6 +122,16 @@ return function(ctx, env)
   -- (words made once: the tabs' capitals, a Pokémon's place)
   local function upper(s) return K.upper and K.upper(s) or tostring(s):upper() end
   local LIMITED, TICKETS, MON_DESC = upper(T("prizes.limited")), upper(T("prizes.tickets")), T("prizes.desc.mon")
+  local DOJO_WORD = upper(T("casino.game.dojo"))
+  -- (the Dojo next door: there while the Casino has it)
+  local function dojoOpen()
+    return env.casinoGames and env.casinoGames.dojo ~= nil and ctx.casinoOpen ~= nil
+  end
+  local function toDojo()
+    if not dojoOpen() then return false end
+    ctx.casinoOpen("dojo")
+    return true
+  end
   -- Gholdengo
   local host = Hs and Hs.new({ key = KEEPER, words = "host.prizes", name = "host.name.gholdengo", idle = { 14, 24 } }) or nil
 
@@ -306,13 +321,15 @@ return function(ctx, env)
       while to > n do to = to - st.cols end
       if to >= 1 and to <= n then choose(to) end
     end
-    if input:wasPressed("a") then redeem() end
+    if input:wasPressed("a") then redeem()
+    elseif input:wasPressed("select") then toDojo() end
     return true
   end
 
   function W.tap(arg)
     if type(arg) ~= "number" then return end
     if arg == REDEEM then return redeem() end
+    if arg == DOJO then return toDojo() end
     if arg == CLERK then
       move("hop", "Hop")
       se("ui.click")
@@ -332,11 +349,14 @@ return function(ctx, env)
     st.top = max(0, min(max(0, rows - st.rows), st.top - dy / max(1, L.ch)))
   end
 
-  function W.hints() return T.list(HINTS) end
+  local HINTS_NO_DOJO = { HINTS[1], HINTS[2], HINTS[3], HINTS[5] }
+  function W.hints() return T.list(dojoOpen() and HINTS or HINTS_NO_DOJO) end
   function W.live() return now() - st.redeemAt < LIVE_T end
   function W.close() end
 
   -- ------- drawing (no tables made here)
+
+  local glove   -- (the Dojo's mark: below)
 
   -- (a clip inside the window's own: the scissor there is narrowed, then put back -- K.scissor(nil) would drop it)
   local clip = { x = false, y = 0, w = 0, h = 0, on = false }
@@ -579,6 +599,19 @@ return function(ctx, env)
       K.bold(minusText(st.spent), left + 0.5, y + hh / 2 - 2.9 - e * 2, 4.6, C.redTop, nil, nil, 1 - e * e * e)
     end
     local right = x + w - 2.4
+    -- (the Dojo's plate: a glove, the word; at the right end)
+    if dojoOpen() then
+      local ds = 2.7
+      local dw = K.width(DOJO_WORD, ds) + 9.4
+      if right - dw - left > 6 then
+        local db = K.R(right - dw, y + hh / 2 - 2.8 - gx, dw, 5.6 + gx * 2)
+        Ck.chamfer(db, 1.4, V.ink, 0.95, V.brass, 0.9)
+        glove(db[1] + 3.6, db[2] + db[4] / 2, 2.7, clock)
+        K.bold(DOJO_WORD, db[1] + 6.6, db[2] + (db[4] - ds * 1.2 * K.textScale()) / 2, ds, V.brassHi)
+        K.addHit(db, "win", DOJO)
+        right = db[1] - 2
+      end
+    end
     local limN = Sl.limitedCount and Sl.limitedCount() or 0
     if limN > 0 and st.limitText then
       local ls = 3
@@ -676,6 +709,22 @@ return function(ctx, env)
       local th = max(5, sh * rows / total)
       K.grad(K.R(sx, gy + 0.5 + (sh - th) * max(0, min(1, mv.top / most)), 1.1, th), 0.5, V.brassHi, V.brassLo)
     end
+  end
+
+  -- a boxing glove, s across, turned a little: the Dojo's mark (its cuff, its thumb, a light on it)
+  function glove(cx, cy, s, clock)
+    local g = G()
+    local X, Y, S = K.X(cx), K.Y(cy), s * K.sc
+    local bob = sin(clock * 3) * 0.06 * S
+    K.col(V.brassDk)
+    g.rectangle("fill", X - S * 0.42, Y + S * 0.18 + bob, S * 0.62, S * 0.36)
+    K.col(C.white, 0.9)
+    g.rectangle("fill", X - S * 0.42, Y + S * 0.22 + bob, S * 0.62, S * 0.1)
+    K.col(C.redTop)
+    g.ellipse("fill", X, Y - S * 0.08 + bob, S * 0.5, S * 0.42)
+    g.ellipse("fill", X - S * 0.38, Y + S * 0.02 + bob, S * 0.18, S * 0.24)
+    K.col(C.white, 0.45)
+    g.ellipse("fill", X + S * 0.1, Y - S * 0.24 + bob, S * 0.18, S * 0.1)
   end
 
   -- rays behind the best prizes, turning

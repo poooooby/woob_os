@@ -15,10 +15,8 @@
 -- and JACKPOT take the whole window (rays, a shower of coins, the payout counting up), the winning
 -- lines then shown one after another. Free spins run by themselves; so does Auto.
 --   buttons  A spin (A again stops the next reel, or skips an event's show), < > the bet, ^ v the lines, SELECT
---            Auto, START the pay table (< > there: Rotom's tricks), L / R the Prize Center (inside the Casino:
---            ctx.casinoOpen), B close
---   touch    SPIN (a reel, to stop it), the bet's arrows, LINES, AUTO, the ladder for the pay table; the
---            Prize Center's button in the head
+--            Auto, START the pay table (< > there: Rotom's tricks), B close
+--   touch    SPIN (a reel, to stop it), the bet's arrows, LINES, AUTO, the ladder for the pay table
 --
 --   window(ctx, env) -> win (src/apps.lua)
 --
@@ -50,7 +48,7 @@ local LINE_SHOW = 1.1                -- seconds on each winning line
 local INTRO, OUTRO = 2.2, 2.6        -- the free spins' cards
 local PARTICLES = 90
 -- hit args
-local PRIZE_CENTER, BET_DOWN, BET_UP, SPIN, PAYTABLE, LINES_BTN, AUTO_BTN = 2002, 2003, 2004, 2005, 2006, 2008, 2009
+local BET_DOWN, BET_UP, SPIN, PAYTABLE, LINES_BTN, AUTO_BTN = 2003, 2004, 2005, 2006, 2008, 2009
 local REEL = 2100   -- + r
 local TABLE_PAGE = 2200   -- + 1 the pays, + 2 Rotom's tricks
 
@@ -103,7 +101,7 @@ local TIERS = {
 }
 
 local HINTS = {
-  slots = { { "A", "hint.spin" }, { "+", "hint.betLines" }, { "SELECT", "hint.auto" }, { "START", "hint.payTable" }, { "L R", "hint.prizes" } },
+  slots = { { "A", "hint.spin" }, { "+", "hint.betLines" }, { "SELECT", "hint.auto" }, { "START", "hint.payTable" } },
   spinning = { { "A", "hint.stop" }, { "SELECT", "hint.auto" } },
   table = { { "+", "hint.page" }, { "B", "hint.back" } },
 }
@@ -111,8 +109,7 @@ local NO_T = setmetatable({ list = function(l) return l end, f = string.format }
 
 return function(ctx, env)
   local K, Sl, T = env.K, env.slots, env.T or NO_T
-  -- (ownHead: inside the Casino it draws its own stage and head; ctx.casinoOpen(id): the Casino opens another of its
-  -- screens -- "prizes", the Prize Center)
+  -- (ownHead: inside the Casino it draws its own stage and head)
   local W = { title = "Volt Switch Slots", pad = true, ownHead = true }
   local function session() return ctx.session or (env.session and env.session()) end
   local function se(name) if env.se then pcall(env.se, name) end end
@@ -483,24 +480,6 @@ return function(ctx, env)
     end
   end
 
-  -- ------- the prizes
-
-  local function prizes() return Sl.prizes() end
-  -- (the limited prizes: made again when the day turns, looked at once a second, never per frame: the head counts
-  -- what the tickets reach)
-  local function limitTick(force)
-    if not Sl.refresh then return end
-    local t = now()
-    if not force and t < (st.limitAt or 0) then return end
-    st.limitAt = t + 1
-    Sl.refresh(session(), os.time())
-  end
-  -- (the Casino's Prize Center, when there's one to go to)
-  local function prizeCenter()
-    if st.spinning or not ctx.casinoOpen then return false end
-    ctx.casinoOpen("prizes")
-    return true
-  end
   local function setAuto(on)
     st.auto = on
     st.nextAt = on and not st.spinning and now() + 0.3 or st.nextAt
@@ -558,10 +537,6 @@ return function(ctx, env)
       if st.spinning then return true end
       return false
     end
-    if pressed("l") or pressed("r") then
-      prizeCenter()
-      return true
-    end
     do
       if pressed("a") then spin()
       elseif pressed("select") then setAuto(not st.auto)
@@ -588,7 +563,6 @@ return function(ctx, env)
       st.table = false
       return
     end
-    if arg == PRIZE_CENTER then return prizeCenter() end
     if arg == BET_DOWN then return setBet(st.bet - 1) end
     if arg == BET_UP then return setBet(st.bet + 1) end
     if arg == LINES_BTN then return setLines(st.lines + 1, true) end
@@ -1885,43 +1859,16 @@ return function(ctx, env)
     K.scissor(nil)
   end
 
-  -- the head: the gold R, the Prize Center's button inside the Casino (the prizes the tickets reach counted on it),
-  -- the tickets (they pop as more land)
+  -- the head: the gold R (inside the Casino, its way back), the tickets (they pop as more land)
   local function drawHead(x, y, w, clock)
-    -- (inside the Casino its way back, [< LOBBY], is drawn over the head's left: ctx.casinoWayW its width; else the
-    -- gold R)
-    local sx = x + 11
-    if ctx.casinoWayW then
-      sx = x + ctx.casinoWayW + 3
-    else
+    -- (inside the Casino its way back, [< LOBBY], is drawn over the head's left; else the gold R)
+    if not ctx.casinoWayW then
       K.grad(K.R(x, y + 1, 8, 8), 2, C.goldTop, C.goldDark)
       K.bold("R", x, y + 1.9, 5.4, C.red, "center", 8)
       glaze(K.R(x, y + 1, 8, 8), 2)
     end
-    local label = T("casino.game.prizes")
-    local sw = min(66, w * 0.45, K.width(label, 4.2) + 12)
-    local tickets = Sl.tickets()
-    if ctx.casinoOpen then
-      local b = K.R(sx, y + 1, sw, 8)
-      pane(b, 2.6, 0.14, 0.4)
-      ticket(sx + 2.2, y + 3.4, 3)
-      local fs = K.fit(label, 4.2, sw - 9)
-      K.bold(label, sx + 7, y + 2.3 + (4.2 - fs) * 0.5, fs, C.text)
-      K.addHit(b, "win", PRIZE_CENTER)
-    end
-    -- (how many prizes the tickets reach: a red count on the Prize Center's button)
-    local n = 0
-    for _, p in ipairs(prizes()) do if p.cost <= tickets and not p.claimed then n = n + 1 end end
-    if n > 0 and ctx.casinoOpen then
-      local g = G()
-      local bx, by = sx + sw - 1.5, y + 1.5
-      local k = 1 + 0.12 * abs(sin(clock * 3))
-      K.col(C.red)
-      g.circle("fill", K.X(bx), K.Y(by), 2.6 * k * K.sc)
-      K.text(numText(n), bx - 3, by - 1.6, 3.2, C.white, "center", 6)
-    end
     -- (the tickets shown catch up with the real count as the flying ones land)
-    local real = tickets
+    local real = Sl.tickets()
     local shown = st.shownTickets or real
     if shown < real then
       local flying = false
@@ -1947,7 +1894,6 @@ return function(ctx, env)
     st.bx, st.by, st.bw = x, y, w
     geo.bx, geo.by, geo.bw, geo.bh = x, y, w, h
     gx = K.textScale() - 1
-    limitTick()
     advance(now())
     motion(clock)
     drawStage(body, clock)
@@ -1996,7 +1942,6 @@ return function(ctx, env)
     end
   end
   W.rotom = Ro
-  limitTick(true)
   -- (free spins left from before: they carry on)
   if Sl.freeState() then st.nextAt = now() + 1 end
   return W

@@ -73,7 +73,8 @@ Bid against Team Rocket on **R-Bay**, trade with strangers on the **GTS**, and t
 Team Rocket's casino, where a Pokémon runs every table: Rotom's slots, Hitmontop's roulette, Honchkrow's blackjack
 with a rafter of Murkrows keeping count, Meowscarada's masked hold'em, a Rapidash derby called by Passimian and
 Cinderace, and Marowak's fight club. Meowth shows you round, Persian's Cage sells the R-Chips you play with, and
-Gholdengo guards a vault of prizes that change every day. Send your Pokémon on **Errands**, take on weekly
+Gholdengo guards a vault of prizes that change every day, next to Hitmonchan's dojo, where a heavy bag trains
+your Pokémon's EVs for chips. Send your Pokémon on **Errands**, take on weekly
 **Challenges**, and keep up with the **News**, which reports on your battles and follows the region's story as it
 unfolds. The **Bank** holds whatever your wallet can't.
 

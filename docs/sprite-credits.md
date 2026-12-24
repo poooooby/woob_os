@@ -41,6 +41,8 @@ The Pokémon in the Casino -- Bone Club's fighters, Flame Body Derby's racers, t
 | 105 | Marowak (Bone Club's host, portraits) | CHUNSOFT, Emmuffin |
 | 106 | Hitmonlee | CHUNSOFT |
 | 107 | Hitmonchan | CHUNSOFT |
+| 107 | Hitmonchan (the Dojo's sensei) | CHUNSOFT |
+| 107 | Hitmonchan (the Dojo's sensei, portraits) | CHUNSOFT |
 | 108 | Lickitung | CHUNSOFT |
 | 112 | Rhydon | CHUNSOFT |
 | 115 | Kangaskhan | CHUNSOFT |

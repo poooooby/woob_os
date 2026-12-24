@@ -681,6 +681,13 @@ return function(mod)
     })
     env.casinoGames.cage = loadSibling(mod, "src/apps/casino_cage.lua")
   end
+  -- the Casino's Dojo (off the Prize Vault): a party Pokémon's EVs trained for R-Chips, Hitmonchan the sensei
+  if env.casino and env.bx and env.casinoGames then
+    env.dojo = (loadSibling(mod, "src/dojo.lua") or function() end)({
+      casino = env.casino, gen = 3, bx = env.bx, pokemon = function() return engine("src.core.game3.pokemon") end,
+    })
+    env.casinoGames.dojo = env.dojo and loadSibling(mod, "src/apps/casino_dojo.lua") or nil
+  end
   -- the Bank: money kept beside the wallet; what the wallet can't hold goes there (the engine's
   -- Prize.apply, which every gain goes through, wrapped once per process: impl swapped per instance)
   if makeBank then

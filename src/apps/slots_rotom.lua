@@ -197,6 +197,14 @@ return function(ctx, env, D)
     local op = q.op
     q.op = false
     if op == "go" then go(q.a, q.b, q.c, t)
+    -- (the intro's way home: once the hello has been read (q.b the latest it waits), its line ended as it goes, so it
+    -- isn't said again at home -- the bubble hides while Rotom moves and came back with the same line)
+    elseif op == "helloHome" then
+      if h and Hs.talking(h) and t < q.b then later(t + 0.1, "helloHome", q.a, q.b)
+      else
+        if h then Hs.quiet(h) end
+        go("home", 0, q.a, t)
+      end
     elseif op == "act" then act(q.a, q.b, t)
     elseif op == "form" then transform(q.a, t)
     elseif op == "hide" then A.hidden = true
@@ -273,6 +281,7 @@ return function(ctx, env, D)
     if not A.intro then return end
     A.intro = nil
     clearLater()
+    if h then Hs.quiet(h) end
     if A.placed then go("home", 0, 0.4, t) end
   end
 
@@ -1064,7 +1073,7 @@ return function(ctx, env, D)
         A.pose, A.poseOnce = "Hop", true
         later(t + 0.5, "say", "hello", 2)
         later(t + 1.25, "act", "Hop", true)
-        later(t + 2.5, "go", "home", 0, 0.6)
+        later(t + 2.5, "helloHome", 0.6, t + 6)
         se("SE_M_CHARGE")
       else
         A.x, A.y = where("home")

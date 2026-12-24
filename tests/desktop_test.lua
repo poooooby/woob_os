@@ -1984,9 +1984,12 @@ end)
 draw(150)
 T.check(not sws.spinning, "(the last spin done)")
 press("r")
+T.check(D.window() and D.window().state.id == "slots", "R: Slots has no way to the Prize Center of its own")
+press("b")
+press("start")
 do
 local casinoW = D.window()
-T.check(casinoW and casinoW.state.id == "prizes" and casinoW.state.back == "slots", "R: the Casino's Prize Center")
+T.check(casinoW and casinoW.state.id == "prizes", "B, then START in the lobby: the Casino's Prize Center")
 local pws = casinoW.state.sub and casinoW.state.sub.state or {}
 draw(60)
 local perPrizes = garbageOf(120)
@@ -2007,14 +2010,12 @@ for _, shape in ipairs({ { 480, 320 }, { 320, 480 }, { 900, 320 } }) do
   T.check(not D.state().winFailed, "the Prize Center draws " .. shape[1] .. "x" .. shape[2])
   press("b")
   draw(2)
-  T.check(not D.state().winFailed and casinoW.state.id == "slots", "Slots draws " .. shape[1] .. "x" .. shape[2])
-  press("r")
+  T.check(not D.state().winFailed and casinoW.state.sub == nil, "the lobby draws " .. shape[1] .. "x" .. shape[2])
+  press("start")
 end
 VP.width, VP.height = 480, 320
 press("b")
-T.check(D.window() and D.window().state.id == "slots", "B: from the Prize Center back to Rocket Slots")
-press("b")
-T.check(D.window() and D.window().state.sub == nil, "B: back to the Casino's lobby")
+T.check(D.window() and D.window().state.sub == nil, "B: from the Prize Center back to the Casino's lobby")
 press("b")
 T.check(D.window() == nil, "B again closes the Casino")
 end
@@ -3013,7 +3014,7 @@ do
 local NOT_WORDS = { ["game.ready"] = true, ["map.entered"] = true, ["host.blackjack"] = true, ["host.fight"] = true,
                     ["host.holdem"] = true, ["host.roulette"] = true, ["host.race.pa"] = true, ["host.race.ci"] = true,
                     ["host.slots"] = true, ["host.cage"] = true,
-                    ["host.prizes"] = true, ["host.tour"] = true }
+                    ["host.prizes"] = true, ["host.tour"] = true, ["host.dojo"] = true }
 local function codeFiles()
   local out = { "main.lua" }
   local win = package.config:sub(1, 1) == "\\"

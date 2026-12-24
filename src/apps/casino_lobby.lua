@@ -64,7 +64,7 @@ local GREET_FACE = { rotom = { "Happy", "Inspired", "Joyous" }, hitmontop = { "H
                      marowak = { "Determined", "Shouting", "Happy" } }
 local FEED_KEY = { buy = "ledger.tag.buy", cash = "ledger.tag.cash", trade = "ledger.tag.trade", pawn = "ledger.tag.pawn",
                    redeem = "ledger.tag.redeem", forfeit = "ledger.tag.forfeit", prize = "ledger.tag.prize",
-                   gift = "ledger.tag.gift" }
+                   gift = "ledger.tag.gift", dojo = "ledger.tag.dojo" }
 local AMBER, GOLD, GOLDHI, GOLDLO = { 255, 196, 84 }, { 252, 204, 60 }, { 255, 232, 130 }, { 170, 116, 16 }
 local RED, INK, GREEN = { 214, 36, 56 }, { 40, 36, 52 }, { 36, 150, 86 }
 local REDHI, INKHI, GREENHI = { 244, 86, 100 }, { 86, 80, 104 }, { 70, 200, 126 }
@@ -73,7 +73,7 @@ local SHADE0, SHADE1 = { 0, 0, 0, 0 }, { 0, 0, 0, 0.5 }
 -- the feed's icons: a kind's colour
 local KIND_C = { buy = { 34, 197, 94 }, cash = { 245, 158, 11 }, trade = { 80, 200, 230 }, pawn = { 217, 30, 54 },
                  redeem = { 34, 197, 94 }, forfeit = { 139, 147, 167 }, prize = { 252, 204, 60 },
-                 gift = { 252, 204, 60 } }
+                 gift = { 252, 204, 60 }, dojo = { 232, 70, 46 } }
 -- the rooms' colours, by game
 local PAL = {
   slots = { top = { 78, 40, 150 }, foot = { 26, 12, 62 }, floor = { 44, 22, 92 }, floorLo = { 20, 8, 48 }, line = { 180, 130, 255 },
@@ -1770,6 +1770,13 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
       local d = buy and 1 or -1
       g.line(X - d * S * 0.2, Y + S * 0.3, X + d * S * 0.2, Y + S * 0.3)
       g.polygon("fill", X + d * S * 0.3, Y + S * 0.3, X + d * S * 0.14, Y + S * 0.2, X + d * S * 0.14, Y + S * 0.4)
+    elseif kind == "dojo" then
+      -- (the Dojo's: a red glove, its white cuff)
+      K.col(WHITE, 0.9)
+      g.rectangle("fill", X - S * 0.2, Y + S * 0.1, S * 0.3, S * 0.18)
+      K.col(col)
+      g.ellipse("fill", X + S * 0.02, Y - S * 0.06, S * 0.26, S * 0.22)
+      g.ellipse("fill", X - S * 0.2, Y - S * 0.02, S * 0.1, S * 0.13)
     elseif kind == "gift" then
       -- (Meowth's: a chip, a sparkle over it)
       Ck.chipMark(cx - s * 0.04, cy + s * 0.04, s * 0.5, 1)

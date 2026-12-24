@@ -635,10 +635,10 @@ chosen, hosted inside it.
   says so.
 - **The Prize Vault** (2026-12-10 as the Prize Center; it was Rocket Slots' Prizes tab): `src/apps/casino_prizes.lua`,
   a game window like the tables (`env.casinoGames.prizes`, `Ck.STAGE.prizes`) but not one of `Cs.GAMES`. Its ways
-  in: START in the lobby, the Prize Vault button by the ticker, the lobby's prize drop (both 9101), and Volt
-  Switch Slots' L / R and head button (`ctx.casinoOpen("prizes")`). The host's `open(id, back)`: opened from a game,
-  `back` is that game and `leave()` reopens it (B at the Prize Vault goes back to Volt Switch Slots); nothing opens
-  while a game's `live()` says a round is on. The window (2026-12-19, a vault): a steel wall of lit alcoves (`CELL +
+  in: START in the lobby, the Prize Vault button by the ticker, and the lobby's prize drop (both 9101); Volt
+  Switch Slots' L / R and head button went to it until 2026-12-23 (the owner took them out). The host's `open(id,
+  back)`: opened from another screen, `back` is that one and `leave()` reopens it (the Dojo's B goes back to the
+  Vault, its way-out button says VAULT: `BACK_KEY`); nothing opens while a game's `live()` says a round is on. The window (2026-12-19, a vault): a steel wall of lit alcoves (`CELL +
   i`, the price on a tag under each, the limited ones in crimson velvet first, claimed ones ticked), the ticket
   counter's drums rolling, the vault's round door swinging open on the chosen prize under a glass bell, its card
   (`REDEEM`), and Gholdengo (`gholdengo`, host kit words `host.prizes.*`) on its coins: a remark by what's under the
@@ -804,6 +804,26 @@ chosen, hosted inside it.
   (the device's: `Cs.dayOf`) pays `Cs.DAILY` (100; the welcome's day counts as given): Meowth says it in the monitor
   host's place (`L.geo.say`; `st.meowthSays` keeps that host quiet), coins out of his box, nothing held up.
   `env.casinoGifts = false` turns both off: desktop_test, the probe and the showcase (the player's own save beside them).
+- **The Dojo** (2026-12-23; `src/dojo.lua` Dj = `env.dojo`, window `src/apps/casino_dojo.lua` = `casinoGames.dojo`,
+  not a door: `ctx.casinoOpen("dojo")` from the Vault (its plate, hit 5902, or SELECT), B back to it). Dj trains a party
+  Pokémon's effort for R-Chips: `PER_EV` 50 a point, packs +10 / +50 / "max", `CAP` 252 a stat, `TOTAL` 510 on Gen 3
+  (`mon.evs`), none on the Game Boy games, where a stat's points are `floor(sqrt(statExp))` and training sets
+  `statExp = points^2` (the level-100 share of a stat is the same as that many EVs); `RESET` 2,500 to put all back.
+  After either, the stats are made again (Gen 3 `Pokemon.applyStats`; Game Boy `deps.refresh` = `Port.restat`) with
+  the HP missing kept the same, then `Bx.forget`. The Ledger's kind `"dojo"`, its game `"train"` / `"reset"`, the
+  name and the points (`n`); the Cage's Ledger and the lobby's feed show it. The window: a hall (`drawHall`: plank wall,
+  shoji, a scroll, Team Rocket's banner, the beam with lanterns, tatami), the bag on a chain swinging on a spring
+  (`mv.ang / vel`, `strike`: LÖVE turns clockwise, so a blow from the left is a negative turn), the trainee its Bone
+  Club fighter's sprite where there is one (`Cs.dexOf` -> key, its Attack played from the blow on each punch), else
+  `env.monPic`; Hitmonchan (`assets/pmd/hitmonchan.png`, the host kit) right of the bag, his Uppercut thrown into it on
+  a reset. A set is `punchesFor(n)` punches `GAP` apart, the points flying off in a fixed float pool, the bar filling
+  with them; the rest after the Cage: wide, a booth (the hall in a brass frame under a SENSEI sign, the line in a panel with
+  his face), upright, the hall on top with the line in it; the party's cubbies, the stats' pane (Reset its last row),
+  the stand (the effort gauge, `gauge`: arcs per stat; the packs' track; the button acting on the chosen row; Reset
+  armed for `ARM_T`). Hits 6000.. (party 6001.., rows 6101.., packs 6201.. choose, the button 6250, Reset's row 6300,
+  Hitmonchan and his sign 6301). One whole-pixel scale
+  for both sprites and the bag, from the hall's height and width. Tests `tests/casino/dojo.lua` (the model on Gen 3
+  and on a Gen 2 stand-in, the window); preview scratchpad `casino_scn/dojo.lua` (`scn.dojo`).
 - **The lobby runs interpreted** (`jit.off` for its chunk, as Midnight Masquerade's window): its six live scenes
   kept the JIT recording traces it couldn't finish, up to 6 KB a frame in bursts on the Kanto Gear panel
   (pad_test's `PAD_KB=1` prints its readings).

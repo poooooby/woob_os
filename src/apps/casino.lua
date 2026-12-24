@@ -13,8 +13,8 @@
 -- the whole body and only the way back is drawn over its corner. A B the game doesn't use goes back to the lobby; the
 -- lobby's B closes the app. The Prize Vault (src/apps/casino_prizes.lua, env.casinoGames.prizes) and the Cage
 -- (src/apps/casino_cage.lua) are hosted the same way but aren't games: START / SELECT, their buttons by the ticker,
--- the tickets (the Vault) and a game's own way (ctx.casinoOpen("prizes"): Volt Switch Slots' button) open them; the
--- Vault's B goes back to where it was opened from. R (and the feed's LEDGER) opens the Cage at its Ledger: a
+-- the tickets (the Vault) open them. The Dojo (src/apps/casino_dojo.lua) opens off the Vault (ctx.casinoOpen("dojo"))
+-- and its B goes back there. R (and the feed's LEDGER) opens the Cage at its Ledger: a
 -- screen opened with an `arg` finds it in ctx.casinoArg while it's made.
 --   buttons  the lobby: the pad a game (round from the last to the first), A play, SELECT the Cage, START the
 --            Prize Vault, R the Ledger, B close
@@ -68,6 +68,7 @@ return function(ctx, env)
   for _, id in ipairs(games) do nameKey[id], tagKey[id] = "casino.game." .. id, "casino.tag." .. id end
   nameKey.prizes = "casino.game.prizes"
   nameKey.cage = "casino.game.cage"
+  nameKey.dojo = "casino.game.dojo"
   local numText = K.textCache(function(n) return tostring(n) end)
   local lobby = env.casinoLobby(env, Ck, Cs, st, games, nameKey, tagKey, session)
   -- Meowth's tour of the lobby (src/apps/casino_tour.lua): the first time, and when his box is tapped (or L)
@@ -141,7 +142,10 @@ return function(ctx, env)
     open("prizes", st.id)
   end
   ctx.casinoOpen = function(id)
-    if id == "prizes" then prizes() else open(id) end
+    if id == "prizes" then prizes()
+    -- (the Dojo: off the Prize Vault, B back to it)
+    elseif id == "dojo" then open("dojo", st.id)
+    else open(id) end
   end
 
   function W.input(input, nav)
@@ -235,10 +239,13 @@ return function(ctx, env)
     K.box("fill", K.R(x + s * 0.45, y + s * 0.2, s * 0.6, s * 0.6), s * 0.1)
   end
   -- the way back: a round pane, an arrow
-  -- the way out at the head's left: [< EXIT] in the lobby (the app closes), [< LOBBY] in a game (back to the lobby);
+  -- the way out at the head's left: [< EXIT] in the lobby (the app closes), [< LOBBY] in a game (back to the lobby;
+  -- [< VAULT] in the Dojo, opened from there);
   -- a chamfered gunmetal plate, a crimson chevron, the word -> its width
+  -- (a screen opened from another goes back to it, and says so: the Dojo to the Vault)
+  local BACK_KEY = { prizes = "casino.toVault" }
   local function wayW(h)
-    local word = st.sub and T("casino.toLobby") or T("casino.exit")
+    local word = st.sub and T(BACK_KEY[st.back] or "casino.toLobby") or T("casino.exit")
     return K.width(word, h * 0.5) + h * 1.25 + 3, word
   end
   local function wayOut(x, y, h, clock)
