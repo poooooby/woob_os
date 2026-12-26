@@ -15,7 +15,7 @@
 -- TRANSITIONS_AUTO=1: each in turn by itself, closed again, then it quits, with SHOT_DIR/driver.log saying ok / FAIL:
 -- each screen whole within its way in (+ a margin), gone within its way out of when it started leaving, and each of
 -- our hosts' draws (wrapped here: the shell's push / pop would hide it at the frame's end) and every frame ending
--- with no canvas, scissor or shader left set (the field first, alone: the game's own frames); the dream's, the drawer's frosted glass's and the Pokemon Center's
+-- with no canvas, scissor or shader left set (the field first, alone: the game's own frames); the dream's, and the drawer's frosted glass's
 -- lighting shaders made (run once more with LOVE_GRAPHICS_USE_OPENGLES=1: Android's). AUDIT_TODO M54.
 -- TRANSITIONS_SLOW=<times>: every one of them that many times slower (4: an evolution's way in takes 2 s).
 
@@ -316,7 +316,7 @@ local function body(game, log, auto)
       clean("the drawer")
     end
 
-    -- (the Pokemon Center: its lighting pass, the nurse's own script started as talking to her does)
+    -- (the Pokemon Center: our monitor over the field, the nurse's own script started as talking to her does)
     local okW, errW = pcall(function()
       local Warp, Map, Profile = require("src.core.game3.warp"), require("src.core.game3.map"),
         require("src.core.game3.profile")
@@ -339,23 +339,28 @@ local function body(game, log, auto)
       if not nurse then return check(false, "the Pokemon Center: the nurse found") end
       stretch()
       Space.startScript(nurse.def.scriptKey, nurse.localId or nurse.def.localId, 2)
-      local up = waitFor(function() return Tm.isOpen() and Tm.state().ctx.app == "pokecenter" end, 180)
-      settle(1.2)
-      local Lt = X._test.env and X._test.env.lighting
-      local made = Lt and Lt.made and Lt.made()
-      check(up and made == true, "the Pokemon Center's lighting made (" .. tostring(made) .. ")")
-      local st = up and Tm.state().win.state or {}
-      waitFor(function() return st.menu end, 400)
-      U.tap(game, "down")
-      settle(0.3)
-      U.tap(game, "a")
-      for _ = 1, 20 do
-        if not Tm.isOpen() then break end
-        settle(0.5)
+      -- (her own words and YES / NO are the game's: A through them until her machine runs and our monitor is on)
+      local Hm = X._test.pokecenter
+      local on = false
+      for _ = 1, 40 do
+        if Hm and Hm.state().phase == "on" then on = true break end
         U.tap(game, "a")
+        settle(0.4)
       end
-      check(waitFor(function() return not Tm.isOpen() end, 300) and waitFor(function() return Sh.free(game) end, 300),
-        "the Pokemon Center: closed, the field free")
+      check(on, "the Pokemon Center: the monitor on while the machine runs")
+      settle(0.6)
+      local gone = false
+      for _ = 1, 60 do
+        if Hm and Hm.state().phase == "off" then gone = true break end
+        settle(0.25)
+      end
+      check(gone, "the Pokemon Center: the monitor away once it's done")
+      for _ = 1, 20 do
+        if Sh.free(game) then break end
+        U.tap(game, "a")
+        settle(0.4)
+      end
+      check(waitFor(function() return Sh.free(game) end, 300), "the Pokemon Center: the field free")
       settle(0.3)
       clean("the Pokemon Center")
     end)

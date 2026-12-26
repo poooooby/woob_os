@@ -1792,147 +1792,66 @@ do
   end
 end
 
--- ------- the Pokémon Center: the nurse's counter opens ours full screen; the machine heals the team as the
--- game's does, with the game's own side effects; the game goes on when ours closes
+-- ------- the Pokémon Center: the healing machine's monitor over the field while the game's own machine runs
+-- (src/healmon.lua, src/gb/pokecenter.lua); these games heal the party in the step that starts the machine, so
+-- the team shown is the one read the frame before
 do
-  local Tm, Pc = X._test.townmap, X._test.pokecenter
-  T.check(Pc ~= nil, "the Pokémon Center's takeover is made")
-  local function inp(k)
-    return { wasPressed = function(_, kk) return kk == k end, isDown = function() return false end }
-  end
-  local NONE = inp(nil)
-  local function f(n, key)
-    for i = 1, n do
+  local Hm = X._test.pokecenter
+  T.check(Hm ~= nil and type(Hm.draw) == "function", "the healing machine's monitor is made")
+  local st, TM = Hm.state(), Hm.TIMING
+  local field = GEN == 2 and world or overworld
+  local function f(n)
+    local shown = false
+    for _ = 1, n do
       clock = clock + 1 / 60
-      Tm.input(i == 1 and key and inp(key) or NONE)
-      Tm.draw(G, VP)
+      shown = Hm.draw(G, VP, clock)
     end
+    return shown
   end
-  local function hurt()
-    for _, m in ipairs(save.party) do m.hp = 1 end
-  end
-  local function full()
-    for _, m in ipairs(save.party) do
-      local max = GEN == 2 and m.maxHp or m.stats.hp
-      if m.hp ~= max then return false end
-    end
-    return true
-  end
-  -- (her greeting to the choice; Heal; the machine; her words to "anything else?"; B, her goodbye; A)
-  local function walk(st, label)
-    -- (it fades in from the field, the field shown under it, then her counter up from black)
-    local W = Tm.state().win
-    T.check(W.see() == true and st.scene == "in", label .. ": it opens over the field, fading to black")
-    f(80)
-    T.check(not W.see() and st.scene == "nurse", label .. ": then her counter")
-    for _ = 1, 10 do
-      if st.menu then break end
-      f(1, "a")
-      f(3)
-    end
-    T.check(st.menu and st.cursor == 1, label .. ": her greeting and the choice (" .. tostring(st.say and st.say.text) .. ")")
-    f(1, "a")
-    for _ = 1, 6 do
-      f(1, "a")
-      f(20)
-      if st.turnT or st.fadeT or st.scene == "machine" then break end
-    end
-    for _ = 1, 60 * 14 do
-      f(1)
-      if st.scene == "machine" and st.mc and st.mc.placed >= 1 and not st.seenBall then st.seenBall = true end
-      if st.seenBall and st.scene == "nurse" and st.black == 0 then break end
-    end
-    T.check(st.seenBall and st.scene == "nurse", label .. ": the machine, then back to her")
-    T.check(full(), label .. ": every HP full")
-    for _ = 1, 30 do
-      if st.menu then break end
-      f(1, "a")
-      f(3)
-    end
-    T.check(st.menu and st.say.text:find("anything else", 1, true) ~= nil, label .. ": anything else?")
-    local kb = math.huge
-    for _ = 1, 4 do
-      collectgarbage("collect")
-      collectgarbage("stop")
-      local k0 = collectgarbage("count")
-      for _ = 1, 120 do
-        clock = clock + 1 / 60
-        Tm.draw(G, VP)
-      end
-      kb = math.min(kb, (collectgarbage("count") - k0) / 120)
-      collectgarbage("restart")
-    end
-    T.check(kb < 0.5, ("%s: the counter's draw %.3f KB a frame"):format(label, kb))
-    f(1, "b")
-    f(40)
-    f(1, "a")
-    -- (her counter to black, then the field back up from it under us; closed once it's up)
-    local sawField = false
-    for _ = 1, 120 do
-      f(1)
-      if not Tm.isOpen() then break end
-      if W.see() then sawField = true end
-    end
-    T.check(sawField and not Tm.isOpen(), label .. ": out to black, the field back up, closed")
-  end
+  local function maxOf(m) return GEN == 2 and m.maxHp or m.stats.hp end
+  local kept = save.party
   save.party = { newMon(GEN == 2 and "CYNDAQUIL" or "PIKACHU", 10), newMon("PIDGEY", 6) }
-  hurt()
-  if GEN == 1 then
-    overworld.map = { id = "VIRIDIAN_POKECENTER" }
-    overworld.player = { cellX = 3, cellY = 4 }
-    overworld.lastOutdoor = { id = "VIRIDIAN_CITY", x = 23, y = 26 }
-    save.lastHeal, save.usedPokecenter = nil, nil
-    local done = 0
-    local npc = { facePlayer = noop }
-    overworld:nurseHeal(function() done = done + 1 end, npc)
-    T.check(Tm.isOpen() and Tm.state().ctx.app == "pokecenter", "the nurse: ours, full screen")
-    walk(Tm.state().win.state, "Red / Blue / Yellow")
-    T.check(not Tm.isOpen() and done == 1 and #stack.states == base, "closed: the field goes on (once)")
-    T.check(save.lastHeal and save.lastHeal.map == "VIRIDIAN_POKECENTER" and save.lastHeal.x == 3
-            and save.lastHeal.outdoor and save.lastHeal.outdoor.id == "VIRIDIAN_CITY", "the blackout point set here")
-    T.check(save.usedPokecenter == true, "\"used a Pokémon Center\"")
-    -- (Yellow's Pewter scene stays the game's)
-    overworld.map = { id = "PEWTER_POKECENTER" }
-    overworld.pikachuPewterSleepScene = true
-    T.check(Pc.open1(overworld, noop, npc) == false and not Tm.isOpen(), "Pewter's sleeping-Jigglypuff scene: the game's")
-    overworld.pikachuPewterSleepScene = nil
-  else
-    local Pokerus = require("src.core.gen2.Pokerus")
-    local events, flags, ran = { [810] = GAME == "crystal" }, {}, {}
-    local vm = { scriptVar = 0, getTimeOfDayFn = function() return 2 end,
-                 specials = { party = function() return save.party end } }
-    vm.healPartyFn = function() for _, m in ipairs(save.party) do m.hp = m.maxHp end end
-    function vm:resume(v)
-      local ok, err = coroutine.resume(self.co, v)
-      if not ok then error(err) end
-    end
-    local function nxt(_, op, _, row)
-      ran[#ran + 1] = op
-      if op == "checkevent" then vm.scriptVar = events[row.event] and 1 or 0
-      elseif op == "clearevent" then events[row.event] = false
-      elseif op == "checkphonecall" then vm.scriptVar = 0
-      elseif op == "checkflag" then vm.scriptVar = flags[row.flag] and 1 or 0
-      elseif op == "setflag" then flags[row.flag] = true
-      elseif op == "specialphonecall" then vm.call = row.args[1]
-      elseif op == "jumpstd" then vm.theirs = true end
-    end
-    local inParty = Pokerus.inParty
-    Pokerus.inParty = function() return true end
-    vm.co = coroutine.create(function()
-      Pc.command(nxt, { vm = vm }, "jumpstd", {}, { op = "jumpstd", std = "PokecenterNurseScript" })
-      vm.finished = true
-    end)
-    vm:resume()
-    Pokerus.inParty = inParty
-    T.check(Tm.isOpen() and Tm.state().ctx.app == "pokecenter" and not vm.finished, "her script held, ours open")
-    local st = Tm.state().win.state
-    T.eq(st.model.time, "night", "the game's time of day")
-    T.eq(st.model.greet, GAME == "crystal" and "pokecom" or nil, "Crystal's Pokécom Center welcome")
-    walk(st, "Gold / Silver / Crystal")
-    T.check(not Tm.isOpen() and vm.finished and not vm.theirs and #stack.states == base, "closed: her script ends, never run")
-    T.check(flags[13] == true and vm.call == 1, "Pokérus: flag 13 set, Prof. Elm's call")
-    if GAME == "crystal" then T.check(events[810] == false, "the Pokécom welcome cleared") end
+  for _, m in ipairs(save.party) do m.hp = 1 end
+  field.healAnim = nil
+  T.check(f(20) == false and st.phase == "off", "the machine idle: nothing over the field")
+  -- (the game's step: the party healed, the machine started)
+  for _, m in ipairs(save.party) do m.hp = maxOf(m) end
+  field.healAnim = { balls = 2, lit = 0, timer = 0 }
+  T.check(f(1) == true and st.phase == "on" and st.n == 2, "the machine starts: the monitor on, the two of them")
+  T.check(st.team[1].hp == 1 and st.team[1].max == maxOf(save.party[1]) and st.team[1].name ~= "",
+    "their health as it came in, though the game healed them in that step")
+  f(math.ceil((TM.line + TM.open) * 60) + 2)
+  field.healAnim.lit = 1
+  f(1)
+  T.check(st.lit == 1 and st.fillAt == nil, "a ball lit: its row, the bars waiting")
+  field.healAnim.lit = 2
+  f(1)
+  T.check(st.lit == 2 and st.fillAt ~= nil, "the last ball: the bars about to fill")
+  f(math.ceil((TM.wait + TM.fill * 0.5) * 60))
+  local kb = math.huge
+  for _ = 1, 4 do
+    collectgarbage("collect")
+    collectgarbage("stop")
+    local k0 = collectgarbage("count")
+    f(20)
+    kb = math.min(kb, (collectgarbage("count") - k0) / 20)
+    collectgarbage("restart")
   end
+  T.check(kb < 0.5, ("the monitor's draw %.3f KB a frame"):format(kb))
+  f(math.ceil((TM.fill + TM.step * 2) * 60))
+  T.check(Hm.healthOf(2, clock) == maxOf(save.party[2]) and st.team[2].fullAt ~= nil and st.offAt == nil, "full, the machine still running: it stays")
+  field.healAnim = nil
+  f(math.ceil(TM.linger * 60) + 4)
+  T.check(st.offAt ~= nil, "the machine done: it folds away")
+  T.check(f(math.ceil((TM.fold + TM.dot) * 60) + 3) == false and st.phase == "off", "gone: the field alone")
+  if GEN == 2 then
+    -- (the Hall of Fame's machine isn't a heal)
+    field.healAnim = { balls = 2, lit = 0, timer = 0, hof = true }
+    T.check(f(10) == false and st.phase == "off", "the Hall of Fame's machine: no monitor")
+    field.healAnim = nil
+  end
+  save.party = kept
+  f(2)
 end
 
 -- ------- Gen 3's item pictures (src/gb/gen3_icons.lua): these games' items matched to Gen 3's numbers

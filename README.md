@@ -48,8 +48,8 @@ in your way. Turn on Overworld GPS and a small arrow beside your trainer leads y
 
 ### 🎒 The game's own screens, modernised
 
-Talk to a nurse and you'll see her up close behind her counter while your Pokémon go into the healing
-machine. Talk to a shop clerk and the shop opens full screen, dressed for wherever you are. On FireRed,
+Let a nurse heal your team and the healing machine's monitor switches on over the room, showing each
+Pokémon's health filling back up. Talk to a shop clerk and the shop opens full screen, dressed for wherever you are. On FireRed,
 LeafGreen, Ruby, Sapphire and Emerald, the Bag, the Pokémon menu and each Pokémon's summary are redone in
 frosted glass too. An evolution plays full screen, the two Pokémon trading places as silhouettes in a swirl
 of sparkles until a flash of light shows the new one. A new catch shows its Pokédex page, and you type its
@@ -58,7 +58,7 @@ turns over to your badges and your records.
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/pokecenter.png" alt="The nurse at her counter"><br><sub>The Pokémon Center</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/pokecenter.png" alt="The healing machine's monitor over the Pokémon Center"><br><sub>The Pokémon Center</sub></td>
     <td align="center" width="50%"><img src="docs/screenshots/market-stall.png" alt="Slateport's market stall"><br><sub>A shop: Slateport's market</sub></td>
   </tr>
   <tr>
@@ -212,8 +212,6 @@ installed mods are sorted by kind, each marked On or Off.
 Made by Wooble. The touch-screen look grew out of WoobleDex's vending machines.
 
 Original sprites by Wooble: the News anchor, and Mom, Scott and Mr. Stone in the Phone.
-
-The Pokémon Center's nurse: [InnerMobius](https://www.deviantart.com/innermobius).
 
 The type symbols: Elginive's [Pokémon type icons](https://github.com/Elginive/pokemon-type-icons).
 

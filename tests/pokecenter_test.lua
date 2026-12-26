@@ -1,14 +1,13 @@
 -- Standalone: luajit mods/woob_os/tests/pokecenter_test.lua [game] (from the gen1recomp root; needs that
 -- cart imported, Emerald by default).
 --
--- The Pokémon Center (src/pokecenter.lua, src/apps/pokecenter.lua, its view): the nurse's shared script
--- found in the cart's own scripts (by its flow reaching the healing machine); a map's nurse run through a
--- stand-in VM with our script.command catch: her `call` runs, ours opens inside it, the VM is taken back
--- out (her `return`) and held until ours closes, her last words' box skipped, her `release` after; the
--- window walked by buttons (the greeting, the choice, the machine's beats, the team healed, "anything
--- else?", the goodbye); the game's side effects (HP / status / PP, the game stat, Pokérus explained
--- once on Ruby / Sapphire / Emerald, Emerald's Gold Card); the game's own nurse when ours can't open;
--- next to no garbage; the text at 130%.
+-- The Pokémon Center (src/healmon.lua, src/pokecenter.lua): the healing machine's monitor over the field. The
+-- nurse and her machine stay the game's: in the cart's own scripts the machine (dofieldeffect 25) runs before
+-- the heal, so the party read as it starts is the team as it came in. The engine's machine stood in for: nothing
+-- shown while it's idle, the monitor on as it starts with the team's health as it was (though the party is healed
+-- under it), a row lit for each ball on the tray, the bars filling to full, each topped up, the screen folding
+-- away once the machine is done and never before the bars are; an Egg, one Pokémon alone, no party; next to no
+-- garbage; the text at 130%.
 package.path = "./?.lua;./?/init.lua;" .. package.path
 
 local T = require("tests.modkit")
@@ -63,25 +62,19 @@ if X and X._test and X._test.desktop and X._test.desktop.FADE then
   X._test.desktop.FADE.IN = 0
   if X._test.pad and X._test.pad.SLIDE then X._test.pad.SLIDE.IN, X._test.pad.SLIDE.OUT = 0, 0 end
 end
-local Sh, Tm, D, K, env = X._test.shell, X._test.townmap, X._test.desktop, X._test.kit, X._test.env
-local Pc = X._test.pokecenter
-local Stack = require("src.ui.game3.stack")
-T.check(Pc ~= nil and Tm ~= nil, "the Pokémon Center's takeover and the full-screen host are made")
+local K, env = X._test.kit, X._test.env
+local Hm = X._test.pokecenter
+T.check(Hm ~= nil and type(Hm.draw) == "function", "the healing machine's monitor is made")
 
-local function input(press, down)
-  local p, d = {}, {}
-  for _, k in ipairs(press or {}) do p[k] = true end
-  for _, k in ipairs(down or {}) do d[k] = true end
-  return { wasPressed = function(_, k) return p[k] == true end, isDown = function(_, k) return d[k] == true end }
-end
-local VP = { width = 480, height = 320 }
-local NONE = input()
-local function frame(n, press)
-  for i = 1, n or 1 do
+-- (the field's picture: 240 x 160 at twice its size)
+local VP = { width = 480, height = 320, gameX = 0, gameY = 0, gameWidth = 480, gameHeight = 320, scale = 2 }
+local function frame(n)
+  local shown = false
+  for _ = 1, n or 1 do
     clock = clock + 1 / 60
-    Tm.input(i == 1 and press and input({ press }) or NONE)
-    Tm.draw(G, VP)
+    shown = Hm.draw(G, VP, clock)
   end
+  return shown
 end
 local function garbageOf(n)
   local best = math.huge
@@ -91,7 +84,7 @@ local function garbageOf(n)
     local kb = collectgarbage("count")
     for _ = 1, n do
       clock = clock + 1 / 60
-      Tm.draw(G, VP)
+      Hm.draw(G, VP, clock)
     end
     best = math.min(best, (collectgarbage("count") - kb) / n)
     collectgarbage("restart")
@@ -124,266 +117,154 @@ end
 hurt()
 T.eq(#s.party, 3, "a team of three")
 
--- ------- the cart's own scripts: her shared one found by its flow
-local scripts = dofile(GAME .. "/data/generated/gba/scripts/scripts.lua")
-if type(scripts.scripts) == "table" then scripts = scripts.scripts end
-local Flags = require("src.core.game3.scripting.flags")
-local store = { flags = {}, vars = {} }
-local vm = { scripts = scripts, store = store }
-local perMap, common
-for key, list in pairs(scripts) do
-  if type(list) == "table" then
-    for _, r in ipairs(list) do
-      if r.op == "call" and Pc.isNurse(vm, r.target or r[1]) and #list <= 6 then
-        perMap, common = key, r.target or r[1]
-        break
+-- ------- the cart's own scripts: the machine runs before the heal (the party as it starts is as it came in)
+do
+  local scripts = dofile(GAME .. "/data/generated/gba/scripts/scripts.lua")
+  if type(scripts.scripts) == "table" then scripts = scripts.scripts end
+  local lists, before = 0, 0
+  for _, list in pairs(scripts) do
+    if type(list) == "table" then
+      local at
+      for i, r in ipairs(list) do
+        if r.op == "dofieldeffect" and tonumber(r[1]) == 25 then at = i end
+      end
+      if at then
+        lists = lists + 1
+        for i = 1, at - 1 do
+          if list[i].op == "special" and tonumber(list[i][1]) == 0 then before = before + 1 end
+        end
       end
     end
   end
-  if perMap then break end
-end
-T.check(perMap ~= nil, "a map's nurse found (" .. tostring(perMap) .. " calls " .. tostring(common) .. ")")
--- (only her shared script: the heal machine's own list and an ordinary script aren't hers)
-local healList
-for key, list in pairs(scripts) do
-  if type(list) == "table" then
-    for _, r in ipairs(list) do
-      if r.op == "dofieldeffect" and tonumber(r[1]) == 25 then healList = key end
-    end
-  end
-end
-T.check(healList and not Pc.isNurse(vm, healList), "the machine's own list isn't her script")
--- (headless nothing counts the fanfare down)
-require("src.core.game3.audio").isFanfareFinished = function() return true end
-
--- ------- the stand-in VM: rows run through our catch; `call` / `return` as the game's
-local log = {}
-local function newVm()
-  local v = { scripts = scripts, store = store, ctx = { pc = { listKey = perMap, index = 1 }, stack = {} } }
-  v.adapters = {
-    nurseHeal = function(done) Party.healAll(s.party); if done then done() end end,
-    log = noop,
-  }
-  return v
-end
-local function vanilla(v)
-  return function(_, op, row)
-    log[#log + 1] = op
-    local pc = v.ctx.pc
-    if op == "call" then
-      v.ctx.stack[#v.ctx.stack + 1] = { listKey = pc.listKey, index = pc.index }
-      pc.listKey, pc.index = row.target or row[1], 1
-    elseif op == "return" then
-      local f = table.remove(v.ctx.stack)
-      if f then pc.listKey, pc.index = f.listKey, f.index end
-    elseif op == "end" then
-      v.ended = true
-    end
-    return false
-  end
-end
--- runs until it yields or ends -> "yield" | "end"
-local function runVm(v)
-  local nxt = vanilla(v)
-  for _ = 1, 200 do
-    local pc = v.ctx.pc
-    local list = scripts[pc.listKey]
-    local row = list and list[pc.index]
-    if not row then return "end" end
-    pc.index = pc.index + 1
-    local yield = Pc.command(nxt, { runner = v, vm = v }, row.op, row)
-    if yield == true then return "yield" end
-    if v.ended then return "end" end
-  end
-  return "runaway"
+  T.check(lists >= 1, "the cart's healing machine found (" .. lists .. " list(s))")
+  T.eq(before, 0, "no heal before the machine in its own list")
 end
 
-local v = newVm()
-local got = runVm(v)
-T.eq(got, "yield", "her script held")
-T.check(Tm.isOpen() and Tm.state().ctx.app == "pokecenter" and Stack.has(Sh.MAP_ID), "ours open, full screen")
-T.check(v.ctx.pc.listKey == perMap and #v.ctx.stack == 0, "taken back out of her shared script (her `return`)")
-T.check(v.ctx.mode == "native" and v.ctx.nativePoll and not v.ctx.nativePoll(), "the VM waits on ours")
-local W = Tm.state().win
-local st = W.state
-T.check(Tm.state().opts.chrome == false and Tm.state().opts.noHints == true, "no toolbar, no hints")
--- (it fades in from the field: the field drawn under it going to black, then her counter up from black)
-T.check(W.see() == true and not Stack.fullscreen() and st.scene == "in", "it opens over the field, fading to black")
-frame(1, "a")
-T.eq(st.scene, "in", "A does nothing while it fades in")
-frame(40)
-T.check(not W.see() and Stack.fullscreen() and st.scene == "nurse", "then her counter, the field no longer drawn under it")
-frame(40)
+-- ------- the engine's machine, stood in for
+local Heal = require("src.core.game3.pokecenter_heal")
+T.check(type(Heal.isActive) == "function", "the engine's machine can be asked")
+local st = Hm.state()
+local TM = Hm.TIMING
+Heal._fx = nil
+T.check(frame(30) == false and st.phase == "off", "the machine idle: nothing over the field")
 
--- ------- the window, by buttons
+local was = {}
+for i, mon in ipairs(s.party) do was[i] = mon.hp end
+Heal._fx = { placed = 0 }
+T.check(frame(1) == true and st.phase == "on", "the machine starts: the monitor comes on")
+T.eq(st.n, 3, "the team of three on it")
+T.check(st.team[1].hp == was[1] and st.team[1].max == s.party[1].maxHp, "its health as it came in")
+T.check(st.team[1].name ~= "" and st.team[1].mon == s.party[1], "by name")
+-- (the game heals under it: the monitor still shows what they had)
+Party.healAll(s.party)
 frame(2)
-T.check(st.say and st.say.text:find("Pokémon Center", 1, true) and st.after == "menu", "her greeting: " .. tostring(st.say and st.say.text))
-frame(1, "a")
+T.check(st.team[1].hp == was[1] and Hm.healthOf(1, clock) == was[1], "the party healed under it: still as it came in")
+T.eq(st.lit, 0, "no ball on the tray yet: no row lit")
+frame(math.ceil((TM.line + TM.open) * 60) + 2)
+Heal._fx.placed = 1
 frame(1)
-T.check(st.full and st.menu, "A: all of it, and the choice")
-T.check(st.cursor == 1, "Heal first")
-frame(1, "down")
-T.eq(st.cursor, 2, "Down: I'm all good")
-frame(1, "up")
-T.eq(st.cursor, 1, "Up: back to Heal")
-local g0 = s.gameStats[15] or 0
-frame(1, "a")
-T.check(st.say.text:find("Pokémon", 1, true) and st.after == "machine", "Heal: she takes them: " .. st.say.text)
-frame(60)
-frame(1, "a")
-T.eq(st.face, "left", "she turns to the machine")
-for _ = 1, 60 do
-  frame(1)
-  if st.scene == "machine" then break end
-end
-T.eq(st.scene, "machine", "the machine, after the fade")
-local placedAt = {}
-local healed = false
-for _ = 1, 60 * 9 do
-  frame(1)
-  if st.mc then placedAt[st.mc.placed] = placedAt[st.mc.placed] or clock end
-  if st.mc and st.mc.healed and not healed then
-    healed = true
-    local ok = true
-    for _, mon in ipairs(s.party) do
-      if mon.hp ~= mon.maxHp then ok = false end
-    end
-    T.check(ok, "healed in the glow: every HP full")
-  end
-  if st.scene == "nurse" and st.black == 0 then break end
-end
-T.check(placedAt[3] ~= nil and placedAt[1] < placedAt[3], "a ball for each one, one after another")
-T.check(healed, "the machine healed them")
-T.eq(s.gameStats[15] or 0, g0 + 1, "the game's \"used a Pokémon Center\" stat")
-T.check(st.scene == "nurse" and st.say and st.say.text:find("rest of your team", 1, true),
-  "back to her: " .. tostring(st.say and st.say.text))
--- (the rest of what she says, to "anything else?")
-for _ = 1, 30 do
-  if st.menu then break end
-  frame(1, "a")
-  frame(3)
-end
-T.check(st.menu and st.say.text:find("anything else", 1, true), "anything else? and the choice again")
-local ng = garbageOf(120)
-T.check(ng < 0.5, ("the counter's draw: %.3f KB a frame"):format(ng))
-frame(1, "b")
-T.check(st.say.text:find("again", 1, true) and st.after == "close", "B: I'm all good, her goodbye")
-frame(60)
-frame(1, "a")
-T.check(Tm.isOpen() and st.closed and not v.ctx.nativePoll(), "A: her counter fades to black, the VM still held")
-local sawField = false
-for _ = 1, 120 do
-  frame(1)
-  if not Tm.isOpen() then break end
-  if W.see() and not Stack.fullscreen() then sawField = true end
-end
-T.check(sawField, "the field fades back in from black under it")
-T.check(not Tm.isOpen() and not Stack.has(Sh.MAP_ID), "then closed")
-T.check(not Stack.fullscreen(), "the field drawn")
-T.check(v.ctx.nativePoll(), "the VM goes on")
-log = {}
-got = runVm(v)
-T.check(got == "end", "her script ends (" .. got .. ")")
-local ops = table.concat(log, " ")
-T.check(not ops:find("waitmessage", 1, true) and not ops:find("waitbuttonpress", 1, true), "her last words' box skipped (" .. ops .. ")")
-T.check(ops:find("release", 1, true) ~= nil, "her release, as hers")
-
--- ------- a soft reset or a quick-load while she's up: her layer taken away, ours closed through its own close -- the
--- nurse's held script let go, not left waiting on a window that's gone (AUDIT_TODO S3)
+T.eq(st.lit, 1, "a ball on the tray: its row lit")
+T.check(st.fillAt == nil, "the bars wait for the last ball")
+Heal._fx.placed = 3
+frame(1)
+T.check(st.lit == 3 and st.fillAt ~= nil, "the last ball: the bars about to fill")
+frame(math.ceil((TM.wait + TM.fill * 0.5) * 60))
 do
-  local v2 = newVm()
-  runVm(v2)
-  frame(40)
-  T.check(Tm.isOpen() and not v2.ctx.nativePoll(), "open again, her script held")
-  Stack.clear()
-  -- (the shell's frame -- the HUD's draw -- is where a layer gone is noticed)
-  Sh.frame(nil, VP)
-  T.check(not Tm.isOpen() and v2.ctx.nativePoll(), "reset while she's up: ours gone, her script let go (open "
-    .. tostring(Tm.isOpen()) .. ", let go " .. tostring(v2.ctx.nativePoll()) .. ")")
-  T.check(not Stack.has(Sh.MAP_ID), "and no layer of ours left")
+  local hp = Hm.healthOf(1, clock)
+  T.check(hp > was[1] and hp < s.party[1].maxHp, ("the first bar on its way (%.1f)"):format(hp))
 end
+frame(math.ceil((TM.fill + TM.step * 3) * 60))
+T.check(Hm.healthOf(3, clock) == s.party[3].maxHp and st.team[3].fullAt ~= nil, "every bar full, each topped up")
+T.check(st.offAt == nil, "it stays while the machine runs")
+frame(120)
+T.check(st.phase == "on" and st.offAt == nil, "and for as long as it does")
+-- (warmed up by then: LuaJIT's first traces of its draw land on the heap once)
+local perShown = garbageOf(60)
+Heal._fx = nil
+frame(2)
+T.check(st.endAt ~= nil and st.offAt == nil, "the machine done: it stays a moment")
+frame(math.ceil(TM.linger * 60) + 2)
+T.check(st.offAt ~= nil, "then folds away")
+T.check(frame(math.ceil((TM.fold + TM.dot) * 60) + 3) == false and st.phase == "off", "gone: the field alone")
+T.check(perShown < 0.5, ("the monitor's draw makes next to no garbage (%.3f KB a frame)"):format(perShown))
 
--- ------- the machine's draw, and the text at 130%
+-- ------- a machine quicker than the bars: they finish before it goes
 hurt()
-v = newVm()
-runVm(v)
-W = Tm.state().win
-st = W.state
+frame(2)
+Heal._fx = { placed = 3 }
+frame(3)
+Heal._fx = nil
+Party.healAll(s.party)
+frame(math.ceil((TM.line + TM.open + TM.wait) * 60) + 4)
+T.check(st.phase == "on" and st.offAt == nil and st.fillAt ~= nil, "a machine done early: the bars still fill")
+frame(math.ceil((TM.fill + TM.step * 3 + TM.linger) * 60) + 4)
+T.check(st.offAt ~= nil and st.team[1].fullAt ~= nil, "full, then away")
 frame(60)
-st.say, st.after = { text = "x", t = clock, n = 1 }, "machine"
-st.full = true
-frame(1, "a")
-for _ = 1, 120 do
-  frame(1)
-  if st.scene == "machine" and st.mc and st.mc.placed >= 2 then break end
-end
-local mg = garbageOf(120)
-T.check(mg < 0.5, ("the machine's draw: %.3f KB a frame"):format(mg))
-K.setTextScale(1.3)
-local okD = pcall(frame, 30)
-T.check(okD, "the text at 130%")
-K.setTextScale(1)
-Tm.state().ctx.done()
-T.check(not Tm.isOpen(), "closed")
+T.eq(st.phase, "off", "gone")
 
--- ------- Pokérus, explained once (Ruby / Sapphire / Emerald); Emerald's Gold Card
-if RSE then
-  hurt()
-  s.party[1].pokerus = 0x13
-  Flags.setFlag(store, nil, 273, false)
-  local m = Pc.make(newVm(), s)
-  T.check(m.heal() == true and Flags.getFlag(store, nil, 273), "Pokérus: explained, FLAG_POKERUS_EXPLAINED set")
-  T.check(m.heal() == false, "only once")
-  s.party[1].pokerus = 0
-end
-if GAME == "emerald" then
-  local FieldRse = require("src.core.game3.scripting.natives_field_rse")
-  local stars = FieldRse.countTrainerStars
-  FieldRse.countTrainerStars = function() return 4 end
-  Flags.setFlag(store, nil, 345, false)
-  local m = Pc.make(newVm(), s)
-  T.check(m.greet == "gold" and not Flags.getFlag(store, nil, 345) and m.goldSaid ~= nil,
-    "the Gold Card: her words the first time, the flag left until ours opens")
-  m.goldSaid()
-  T.check(Flags.getFlag(store, nil, 345), "said: FLAG_NURSE_MENTIONS_GOLD_CARD set")
-  m = Pc.make(newVm(), s)
-  T.eq(m.greet, "usual", "the usual, after")
-  FieldRse.countTrainerStars = stars
-end
-
--- ------- the option off: her own script, ours never opens
+-- ------- an Egg, one Pokémon alone, no party
 do
-  local o = run.loader.modOptions.woob_os or {}
-  run.loader.modOptions.woob_os = o
-  o.pokecenter = false
-  v = newVm()
-  log = {}
-  got = runVm(v)
-  T.check(got ~= "yield" and not Tm.isOpen(), "Pokémon Center off: ours stays closed")
-  T.check(table.concat(log, " "):find("callstd", 1, true) or table.concat(log, " "):find("message", 1, true),
-          "and her own script runs (" .. table.concat(log, " "):sub(1, 80) .. ")")
-  o.pokecenter = nil
+  local keep = s.party
+  local egg = keep[3]
+  local isEgg = P.isEgg
+  P.isEgg = function(mon) return mon == egg or isEgg(mon) end
+  hurt()
+  frame(2)
+  Heal._fx = { placed = 3 }
+  local ok = pcall(frame, 90)
+  T.check(ok and st.team[3].egg == true and st.team[2].egg == false, "an Egg on the tray: shown as one")
+  Heal._fx = nil
+  frame(400)
+  P.isEgg = isEgg
+  s.party = { keep[1] }
+  frame(2)
+  Heal._fx = { placed = 1 }
+  ok = pcall(frame, 120)
+  T.check(ok and st.n == 1 and st.phase == "on", "one Pokémon alone")
+  Heal._fx = nil
+  frame(400)
+  s.party = {}
+  frame(2)
+  Heal._fx = { placed = 0 }
+  T.check(frame(10) == false and st.phase == "off", "no party: no monitor")
+  Heal._fx = nil
+  s.party = keep
+  frame(2)
 end
 
--- ------- ours can't open (the desktop's up): her own script
-require("src.ui.game3.pc_menu").show({ session = s, startMode = "select", onClose = noop })
-T.check(D.isOpen(), "the desktop open")
-v = newVm()
-log = {}
-got = runVm(v)
-T.check(got ~= "yield" and not Tm.isOpen() and table.concat(log, " "):find("callstd", 1, true) or
-  table.concat(log, " "):find("message", 1, true), "her own script runs (" .. table.concat(log, " "):sub(1, 80) .. ")")
+-- ------- the text at 130%, a narrow picture (a Game Boy's 160)
+do
+  hurt()
+  frame(2)
+  K.setTextScale(1.3)
+  Heal._fx = { placed = 3 }
+  local ok, err = pcall(frame, 200)
+  T.check(ok, "the monitor at 130% (" .. tostring(err) .. ")")
+  K.setTextScale(1)
+  local vp = VP
+  VP = { width = 480, height = 432, gameX = 0, gameY = 0, gameWidth = 480, gameHeight = 432, scale = 3 }
+  ok, err = pcall(frame, 60)
+  T.check(ok, "the monitor on a 160-wide picture (" .. tostring(err) .. ")")
+  VP = vp
+  Heal._fx = nil
+  frame(400)
+  T.eq(st.phase, "off", "gone")
+end
 
--- (Emerald: ours not opening leaves her Gold Card words to her own script -- AUDIT_TODO S22)
-if GAME == "emerald" then
-  local FieldRse = require("src.core.game3.scripting.natives_field_rse")
-  local stars = FieldRse.countTrainerStars
-  FieldRse.countTrainerStars = function() return 4 end
-  Flags.setFlag(store, nil, 345, false)
-  v = newVm()
-  runVm(v)
-  T.check(not Tm.isOpen() and not Flags.getFlag(store, nil, 345), "ours couldn't open: her Gold Card words left for her")
-  FieldRse.countTrainerStars = stars
+-- ------- every WoobOS theme: the monitor in its colours
+do
+  local was = K.themeName()
+  for _, th in ipairs({ "light", "dark", "oled", "retro", "retroDark" }) do
+    K.setTheme(th)
+    hurt()
+    frame(2)
+    Heal._fx = { placed = 3 }
+    local ok, err = pcall(frame, 150)
+    T.check(ok and st.theme == th, "the monitor in " .. th .. " (" .. tostring(err) .. ")")
+    Heal._fx = nil
+    frame(400)
+  end
+  K.setTheme(was)
 end
 
 T.finish("woob_os pokecenter (" .. GAME .. ")")

@@ -758,7 +758,7 @@ return function(mod, deps)
   -- src/pokenav.lua; the START menu's Pokédex); onClose() when it closes -> true when it opened.
   -- o: { mode (ctx.mode, "pokenav" by default), backKey (the toolbar's way back), classic (the game's
   -- own screen instead: ctx.classic() closes ours and calls it), shop (a real shop counter's model,
-  -- src/shop.lua: the Mart in shop mode, ctx.shop), nurse (the Pokémon Center's model, ctx.nurse),
+  -- src/shop.lua: the Mart in shop mode, ctx.shop),
   -- chrome (false: no toolbar, the window the whole screen), noHints }
   local openOnGear
   function Sh.openFull(appId, s, onClose, state, o)
@@ -774,7 +774,7 @@ return function(mod, deps)
     if not (app and app.window) then return false end
     o = o or {}
     local ctx = { session = s, mode = o.mode or "pokenav", family = familyOf(gameId()), rows = {}, app = appId,
-                  shop = o.shop, nurse = o.nurse, menu = o.menu, notice = o.notice, pick = o.pick, full = true }
+                  shop = o.shop, menu = o.menu, notice = o.notice, pick = o.pick, full = true }
     if state then ctx.resume = { app = appId, state = state } end
     function ctx.row() return nil end
     local closed = false
@@ -1366,8 +1366,8 @@ return function(mod, deps)
     local gone
     if H then gone = h ~= nil and not H.has(id) else gone = h and Stack and Stack.has and not Stack.has(id) end
     if gone then
-      -- (one Sh.openFull made -- a modern menu, the Pokémon Center, a shop, the update notice: closed through its own
-      -- close, so the game hears back (a shop's model, the nurse's held script) and the field stops showing through;
+      -- (one Sh.openFull made -- a modern menu, a shop, the update notice: closed through its own
+      -- close, so the game hears back (a shop's model) and the field stops showing through;
       -- anything else just closes. AUDIT_TODO S3)
       local r = h == Tm and Tm.state and Tm.state() or nil
       if r and r.ctx and r.ctx.full and r.opts and r.opts.cancel then

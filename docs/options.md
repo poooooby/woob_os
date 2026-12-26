@@ -21,7 +21,7 @@ whichever place you changed last is the one that counts.
 | WoobPad | On / Off | On | Off: no WoobPad and no notification banners over the field (the PC still shows them), and the START menu's PokéNav (Ruby, Sapphire, Emerald) and Pokégear (Gold, Silver, Crystal) are the game's own. |
 | Pokégear | On / Off | On | Gold, Silver and Crystal. Off: the game's own Pokégear. |
 | Real Shops | On / Off | On | Off: every shop counter opens the game's own shop menu. |
-| Pokémon Center | On / Off | On | Off: the nurse's counter is the game's own. |
+| Pokémon Center | On / Off | On | The healing machine's monitor over the room while your team heals. Off: the game's machine alone. |
 | Modern Menus | On / Off | On | WoobOS's look for the game's menus, each with its own switch below (shown while it's on). Off: the game's own, every one. |
 | - Pokédex | On / Off | On | Off: the game's own Pokédex, and no Pokédex app. Shown while Modern Menus is on. |
 | - Bag | On / Off | On | The Bag, from the START menu and in battle; on FireRed, LeafGreen, Ruby, Sapphire and Emerald also choosing from it (planting a Berry, the Berry Blender, the PC's items, selling, the Battle Pyramid). Off: the game's own Bag. Shown while Modern Menus is on. |

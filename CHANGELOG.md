@@ -5,6 +5,16 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-26
+
+### Changed
+- **The Pokémon Center is a monitor over the room**, in place of the full-screen counter. The nurse, her words and
+  her machine are the game's own again; as she sets your Poké Balls on the machine, its monitor switches on over
+  the field like a screen powering up, with your party as it came in, each row lighting as its ball lands and
+  every health bar filling to full under the jingle, a heartbeat line beside each name. It wears your WoobOS
+  theme, stands at the right of a wide screen and above the room on a tall one, and folds away by itself once the
+  machine is done, on every game. The Pokémon Center option switches it.
+
 ## [1.3.0] - 2026-12-23
 
 ### Added

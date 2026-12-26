@@ -3115,9 +3115,6 @@ for _, k in ipairs({ "firered", "leafgreen", "ruby", "sapphire", "emerald", "red
                      "silver", "crystal" }) do
   if not en["game." .. k] then missing[#missing + 1] = "game." .. k end
 end
-for _, k in ipairs({ "morning", "day", "night" }) do
-  if not en["nurse.hello." .. k] then missing[#missing + 1] = "nurse.hello." .. k end
-end
 for _, k in ipairs(Wall.BUILTIN) do
   if not en["wall." .. k] then missing[#missing + 1] = "wall." .. k end
 end

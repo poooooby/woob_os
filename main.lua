@@ -165,13 +165,11 @@ return function(mod)
   local makeSpawnArea = loadSibling(mod, "src/spawn_area.lua")
   local makeDecorate, decorateWindow = loadSibling(mod, "src/decorate.lua"), loadSibling(mod, "src/apps/decorate.lua")
   local makePokenav = loadSibling(mod, "src/pokenav.lua")
-  -- the Pokémon Center: the nurse's counter full screen (src/pokecenter.lua the takeover and the game's
-  -- side effects; the window and its look; the nurse's sprite)
-  local makePokecenter, pokecenterWindow = loadSibling(mod, "src/pokecenter.lua"), loadSibling(mod, "src/apps/pokecenter.lua")
-  local pokecenterView, makeNurseArt = loadSibling(mod, "src/apps/pokecenter_view.lua"), loadSibling(mod, "src/nurse_art.lua")
+  -- the Pokémon Center: the healing machine's monitor over the field (src/healmon.lua) and what it asks of the
+  -- game (src/pokecenter.lua)
+  local makePokecenter, makeHealmon = loadSibling(mod, "src/pokecenter.lua"), loadSibling(mod, "src/healmon.lua")
   local makeSizeArt = loadSibling(mod, "src/size_art.lua")
   local stallView = loadSibling(mod, "src/apps/stall_view.lua")
-  local makeLighting = loadSibling(mod, "src/lighting.lua")
   if not (makeKit and makeApps and makeDesktop and makeShell) then return end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
@@ -872,7 +870,6 @@ return function(mod)
     end
     return anchorArt[key] or nil
   end
-  env.nurse = makeNurseArt and makeNurseArt(mod) or nil
   -- the G-Max Factor's mark (assets/gmax.png, from Lucidious89's Dynamax plugin), loaded the first time it's
   -- drawn: centred on cx, its foot at `foot`, `h` units tall -> its width in units (0 with no picture)
   local gmaxArt = nil
@@ -926,7 +923,6 @@ return function(mod)
   env.sceneFx = SC.fx and env.K and SC.fx(env.K, T) or nil
   env.keyboard = SC.keyboard and env.K and SC.keyboard(env.K, T) or nil
   env.stallView = stallView or nil
-  env.lighting = makeLighting and makeLighting({ log = function(fmt, ...) mod.log:warn(fmt, ...) end }) or nil
   -- (a species by the game's own name for it, "KYOGRE")
   local function speciesNamed(id)
     local Constants = engine("src.core.game3.constants")
@@ -1746,7 +1742,10 @@ return function(mod)
                         registerOwned = registerOwned,
                         padOn = function() return env.padOption() end,
                         pokenavOn = function() return not Settings or Settings.get("pokenavApps", true) ~= false end,
-                        fieldDraw = Gps and Gps.arrow and function(G, vp, free, t) Gps.arrow.draw(G, vp, free, t) end or nil,
+                        fieldDraw = function(G, vp, free, t)
+                          if Gps and Gps.arrow then Gps.arrow.draw(G, vp, free, t) end
+                          if env.pokecenter then env.pokecenter.draw(G, vp, t) end
+                        end,
                         watchRow = function() return not Settings or Settings.get("watchRow", true) ~= false end,
                         watchLabel = function() return T and T("watch.start") or "WATCH" end })
   Sh.enabled = function() return option("desktop", true) ~= false end
@@ -1777,19 +1776,15 @@ return function(mod)
       return RealShop.command(nxt, ctx, op, row, ...)
     end)
   end
-  -- the Pokémon Center: the nurse's counter full screen (src/pokecenter.lua; the window is an app that's
-  -- never on the home screen: Sh.openFull opens it by id)
-  if makePokecenter and pokecenterWindow and pokecenterView then
-    Apps.register({ id = "pokecenter", labelKey = "nurse.title", label = "Pokémon Center", glyph = "pokeball",
-                    color = { 236, 80, 110 }, order = 99, pad = false, available = function() return false end,
-                    window = function(ctx, e) return pokecenterWindow(ctx, e, pokecenterView) end })
-    env.pokecenter = makePokecenter(engine, {
-      Sh = Sh, on = function() return option("pokecenter", true) ~= false end, titled = T and T.titled,
-      log = function(fmt, ...) mod.log:warn(fmt, ...) end,
+  -- the Pokémon Center: the healing machine's monitor, drawn over the field while the game's own machine runs
+  -- (the shell's fieldDraw; the option "pokecenter")
+  if makePokecenter and makeHealmon then
+    env.pokecenter = makeHealmon({
+      K = env.K, T = T, now = env.now, monIconOf = env.monIconOf,
+      on = function() return option("pokecenter", true) ~= false end,
+      probe = makePokecenter(engine, { titled = T and T.titled,
+        info = function(mon) return env.bx and env.bx.info and env.bx.info(mon, T) or nil end }),
     })
-    mod.hooks:wrap("script.command", function(nxt, ctx, op, row, ...)
-      return env.pokecenter.command(nxt, ctx, op, row, ...)
-    end)
   end
   -- the modern menus (src/menus.lua): the game's Summary, party menu and Bag, in our glass (the option
   -- "modernMenus"; src/party.lua the party's rules, src/apps/party.lua + party_view.lua its screen;

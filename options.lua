@@ -80,7 +80,7 @@ return {
     label = "Pokémon Center",
     type = "toggle",
     default = true,
-    description = "The nurse's counter opens a close-up of the nurse, and your team heals in the healing machine. Off: the game's own nurse.",
+    description = "While a nurse heals your team, the healing machine's monitor shows over the room: your party and its health filling back up. Off: the game's machine alone.",
   },
   {
     key = "modernMenus",

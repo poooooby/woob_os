@@ -2776,77 +2776,58 @@ cards' held item is a small mark (`heldMark`, blue for mail). `itemIcon` returns
 
 ## The Pokémon Center
 
-The nurse's counter opens `src/apps/pokecenter.lua` (+ `_view.lua`, the view passed as the window's third
-argument) full screen: `Sh.openFull("pokecenter", s, onClose, nil, { nurse = model, chrome = false,
-noHints = true })`. `pokecenter` is a registered app that's never on the grid (`available` false), so
-`openFull` finds its window by id; `chrome = false` is the host without its toolbar (the window is the
-whole page). The model (`ctx.nurse`) is the generation's: `team` (as it came in: `mon`, `name`, `hp`, `max`,
-`egg`), `lead`, `time`, `greet` (nil / `gold` / `usual` / `pokecom`), `heal()` -> Pokérus to explain,
-`ball(i)`, `jingle()`, `jingleDone()`, `after()`, `pikachu`. The option `pokecenter`; off, or ours not
-opening (another host up), or anything failing: the game's own nurse.
+Since 2026-12-26 the Pokémon Center is one thing: the healing machine's monitor, drawn over the field while the
+game's own machine runs (the option `pokecenter`). The full-screen counter that came before it (2026-11-16: the
+nurse's close-up, the lit room, the machine from above; `src/apps/pokecenter.lua`, its view, `src/lighting.lua`,
+`src/nurse_art.lua`, `assets/nurse.png`) is gone, and with it every takeover of the nurse: nothing in a script
+is caught, held or skipped, and what her script does besides talking (Pokérus, the Gold Card, the blackout
+point, Prof. Elm's call) is simply the game's again.
 
-| Game | Caught at | Held / handed back |
-|---|---|---|
-| FireRed / LeafGreen / Ruby / Sapphire / Emerald (`src/pokecenter.lua`) | `script.command`: a `call` whose target's flow reaches `dofieldeffect 25` (FLDEFF_POKECENTER_HEAL; breadth first, a few jumps: Emerald's Gold Card branch reaches the heal one deeper) and isn't that list itself; ours opens at the first command inside it after `lock` / `faceplayer` (FireRed's starts with `special 391`) | `nxt(ctx, "return", ...)` back to the map's script, then `Natives.yieldHost` until ours closes; the `waitmessage` / `waitbuttonpress` after the call (Emerald / Ruby / Sapphire) skipped; the map's own `release` |
-| Red / Blue / Yellow (`src/gb/pokecenter.lua`) | `OverworldState.nurseHeal(self, onDone, npc)` wrapped once per process (`__woobOsNurse`: `__woobOs` is the PC's), at game.ready | `onDone()` (the field unfreezes); Pewter's sleeping-Jigglypuff scene stays the game's |
-| Gold / Silver / Crystal (same file) | `script.command`: `jumpstd` with `cmd.std == "PokecenterNurseScript"` (every map's nurse is that one row) | `Specials.block(vm, ...)` until ours closes; the `jumpstd` never runs, the map's script ends |
-
-What the game's nurse does besides talking, done with the game's own pieces:
-- **Gen 3**: the heal is `Natives.special({}, 0, vm.adapters)` (HealPlayerParty: FireRed / LeafGreen /
-  Emerald through the adapters' `nurseHeal`, Ruby / Sapphire synchronous); game stat 15 + 1 (as
-  `incrementgamestat`); FireRed / LeafGreen's quest log (`special 361`); Ruby / Sapphire / Emerald's
-  Pokérus words once (flag 273, `Pokemon.checkPartyPokerus(party, 0x3F)`); Emerald's Gold Card
-  (`FieldRse.countTrainerStars` 4: flag 345 set with the first visit's words -- by `m.goldSaid()` from `Pc.take` once ours has opened, so a counter
-  that stays the game's still says them -- "the usual" after). Flags by
-  number on `vm.store` (the cart's scripts' own numbers). Sounds: `SE_BALL`, `Audio.playFanfare(role
-  "heal")`, done at `isFanfareFinished` (headless nothing counts it down: the test stubs it).
-- **Gen 1**: `Pokemon.heal` each one after `Music.stop()`; `save.lastHeal` (SetLastBlackoutMap: the map,
-  the player's cell, `lastOutdoor`), `save.usedPokecenter`; `Healing_Machine` a ball, `Music_PkmnHealed`
-  (`Music.playOnce` restores the map's music; `restoreMap` when it couldn't play).
-- **Gen 2**: her own rows run through `nxt` (the VM's handlers): Crystal's `checkevent` / `clearevent 810`
-  (the Pokécom Center's welcome), `checkphonecall`, `checkflag 13`, then `Specials.ALL.CheckPokerus`; on
-  close `setflag 13` and `specialphonecall 1` (Prof. Elm). `Specials.ALL.HealParty`; the time from
-  `vm.getTimeOfDayFn` (0 morning, 1 day, 2 night); `Sfx_SecondPartOfItemfinder` a ball, `Music_HealPokemon`,
-  `RestartMapMusic` only when the jingle couldn't play.
-
-The window steps its beats from `input` (every frame it's open): the menu once the words are out, the turn
-(`TURN`), the fades, the machine (`TIMING`: a ball every 0.42 s, the tray in, the heal and the jingle at the
-glow, held until the jingle ends, at most 7 s). The nurse's sheet (`assets/nurse.png`, by InnerMobius;
-`src/nurse_art.lua`, `env.nurse()`): 4 x 4 frames of 34 x 36, rows down / left / right / up; the owner's
-2x sheet halved frame by frame (each frame sat on its own pixel grid). The view's colours are one table
-`C` (the factory passed LuaJIT's 60 upvalues).
-
-The look is lit: `src/lighting.lua` (`env.lighting`, both mains) catches the scene in a canvas (as
-`src/frost.lua` does: the target set back before the push) and puts it back through one fragment shader:
-a key light round a point (the nurse's head; the machine's middle), a vignette, warmth in the shadows, a
-soft S-curve, and bloom (a quarter-size copy of what's past a threshold, nine taps). The looks are
-`C.LOOK_ROOM` / `C.LOOK_MACHINE`. The words, the choice and the machine's team screen are drawn after
-the pass, sharp (the game's icons drawn inside the canvas left holes in its alpha: squares). No stencil
-anywhere (the canvas has none): the hood's arch is one thick stroke. Two meshes made once: a soft shadow
-(contact shadows, the machine's footprint) and a sphere's shading (the balls, the button).
-The machine is three-quarters from above: the base's top and front, the hood's thickness (its top drawn
-set back), the cavity, the tray in perspective sliding back into it (smaller, shadowed), the glow behind
-the tray so the balls stay dark against it. Without canvases or shaders (headless) it's drawn unlit. The
-counter's room is Emerald's own Pokémon Center redrawn smooth (from an in-game shot of Oldale's): an orange
-wall of upright slats (`slatWall`, centred on her) under a cream trim, the big rounded window behind her
-(`drawWindow`: a grey frame, blue-grey glass, slanting glints kept clear of the corners); the counter an
-open rectangle round her (`L` its half width, `WING` its sides, `BACK` / `BTOP` its back against the wall):
-its top cream all round, the inside in shade; the healing machine on its back on her right (`drawHealer`:
-the close-up's machine small, its tray out and empty), her PC on its desk inside beside her on her left,
-turned to her (`drawPC`: the monitor's side); past its ends the floor's tiles (`drawFloor`), the magazine
-rack (`drawRack`) and the players' PC (`drawPlayerPC`), cut by the screen's edges; the front a cream top
-with the white pad in front of her, a tan edge, white in shadow with grey panels, a big Poké Ball on each
-corner turned 45 degrees about its upright to face it (`turnedBall`: the band level, the button off to
-that side). It fades in from the field and back out to it: `Sh.openFull(..., { fade = true })` pushes its layer so
-the field can draw under it (Gen 3: the stack's `fullscreen` a function of the shell's `seeField`; the Game Boy
-games: `H.opaque(id, yes)`, the state's `isOpaque` read each frame), `ctx.seeField(on)` turns that on and off,
-and the host skips its black fill while `win.see()` says so. The window's scenes "in" (the field to black,
-then her counter up from black) and "out" (her counter to black, then the field up from it; `ctx.done()` once
-it's up, so the game stays held until then). No sign. The choice sits above her PC
-(`pcTop`, set by `drawRoom` each frame). The machine stands against the same slatted wall on the same cream counter: the wall meets it just
-behind the base, the hood's shadow and the machine's light on the slats. A preview renderer
-(no engine) is the scratchpad's `pcshot/`. Tests: `tests/pokecenter_test.lua` (a stand-in VM over the
-cart's own scripts), `gb_test`'s Pokémon Center section.
+- **The monitor** (`src/healmon.lua`, `env.pokecenter`, `X._test.pokecenter`): `Hm.draw(G, vp, clock)` is called
+  every frame from the shell's `fieldDraw` (main.lua and src/gb/main.lua, after the GPS's arrow; only while none
+  of our hosts is open), placed in the game's pixels with `K.place` as the field's banner is. `Hm.watch(t)` is
+  its look at the machine: while idle it keeps the party as it stands (`snap`: six fixed records, a name made
+  again only when the Pokémon in a slot changes); when the probe says the machine started it freezes that into
+  `team` and comes on. The Game Boy games heal the party in the same step that starts their machine, and Gen 3's
+  script heals after it: the party read the frame BEFORE is the team as it came in on every game, which is why
+  no script hook is needed.
+- **The probes** (`src/pokecenter.lua` Gen 3, `src/gb/pokecenter.lua` Game Boy): `active()`, `lit()` (balls on the
+  machine so far), `party()`, `read(mon) -> hp, max, egg`, `name(mon)`. Gen 3: the engine's
+  `src.core.game3.pokecenter_heal` (`isActive()`, `_fx.placed`). Red / Blue / Yellow: `game.overworld.healAnim`;
+  Gold / Silver / Crystal: `game.world.healAnim` (not the Hall of Fame's, `hof`); `lit` on both. Where `lit`
+  can't be read the rows light by the clock (`TIMING.ball`). Any machine lights it: Elm's lab's too.
+- **Its timeline** (`Hm.TIMING`): the tube on (a line of light across, `line`, then open with a small overshoot,
+  `open`), a row lit as its ball lands, the bars filling `wait` after the last ball (`fill` each, `step` apart,
+  the numbers counting, a bright tip, a flash as each tops up), then `linger` after BOTH the machine is done and
+  the bars are full, and off (`fold` to a line, `dot` to nothing). `cap` is the longest it stays whatever the
+  machine says. It never blocks: the nurse's next words come up under it.
+- **Its look** (the owner, 2026-12-26: on par with the rest of WoobOS, in the theme the player chose): made of
+  the kit's own pieces, so the theme dresses it as it does every screen -- an aluminium body (`K.panel` "float"
+  in the Retro themes), `K.backdrop` in the centre's pink and a clinic's teal (`BACK`; the pink is the screen's
+  accent, the scissor it sets clips the screen as the tube opens), the centre's cross, its name on
+  `K.titlePlate`, the machine's word on a capsule with a lamp (green with `K.shine` once all are healed), and a
+  glass card a Pokémon as the party's are: its picture on a tile of its type's colour (`probe.type`, Boxes'
+  `info(mon).types[1]`, asked once as the machine starts), its name, its heartbeat (`trace`: fainted a shallow
+  grey one, to a fifth a small red one, to half yellow, above it strong and green), its numbers and bar. A card
+  is an empty pane with a Poké Ball's mark turning (`K.ballMark`) until its own ball lands (`litAt`), then
+  slides in with its health run up to what it had (`TIMING.load`); fainted: a red wash; topped up: a tick on
+  its tile and a light crossing the card. Scan lines and a drifting band over it all (`tube`). Colours meant as
+  they are (a bar, a type's tile, the tick) go under `K.themeHold`. No table, closure or string is made in the
+  draw (the numbers through `K.textCache`).
+- **With a 3D field** (checked in the game 2026-12-26, each in a game folder of its own -- scratchpad `sbx.sh`,
+  `heal3d_driver.lua`): Papermon on FireRed and SuperVoxel69 on Emerald both draw their 3D room under it. A
+  driver's frames skip `core.update`, where SuperVoxel69 builds its cache: the driver steps its exported
+  `lib.full.step(game)` and waits for its own status to say `3d`, or the shots are its flat fallback.
+- **Where it sits** (the owner, 2026-12-26): a window at least as wide as tall gets it upright in the window's
+  right third, one Pokémon a row (rows as tall as the room above the words' box allows, 12 to 17), the player and
+  the nurse in view beside it; a taller window gets the wide screen, two across as the machine's tray holds them,
+  above the picture in the window's empty part (into the picture's top where that part is short; over the
+  field's middle where there's none). `st.upright`.
+- **Tests**: `tests/pokecenter_test.lua` (Gen 3: the cart's own scripts never heal before the machine in its
+  list; the engine's machine stood in for by setting `pokecenter_heal._fx`), gb_test's section (a stand-in
+  `healAnim`, the party healed in the same step). Preview without the engine: scratchpad `hmshot/`. In the
+  game: scratchpad `heal3_driver.lua` (Gen 3) and `healgb_driver.lua` (crystal; red needs WoobOS switched on
+  for it) under `run_drv_shared.sh`.
 
 ## Red / Blue / Yellow's Fly and TOWN MAP (2026-12-07)
 

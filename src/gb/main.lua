@@ -57,14 +57,12 @@ return function(mod, loadSibling, optionsRow, fontData)
   -- Gold / Silver / Crystal's GPS: the walk graph over every map, the waypoint's route, the field's arrow
   local makeGpsGraph, makeGpsRoute = loadSibling(mod, "src/gps/graph.lua"), loadSibling(mod, "src/gps/route.lua")
   local makeGpsArrow, makeGpsReader = loadSibling(mod, "src/gps/arrow.lua"), loadSibling(mod, "src/gps/read2.lua")
-  -- the Pokémon Center: the nurse's counter full screen
-  local makePokecenter, pokecenterWindow = loadSibling(mod, "src/gb/pokecenter.lua"), loadSibling(mod, "src/apps/pokecenter.lua")
-  local pokecenterView, makeNurseArt = loadSibling(mod, "src/apps/pokecenter_view.lua"), loadSibling(mod, "src/nurse_art.lua")
+  -- the Pokémon Center: the healing machine's monitor over the field and what it asks of the game
+  local makePokecenter, makeHealmon = loadSibling(mod, "src/gb/pokecenter.lua"), loadSibling(mod, "src/healmon.lua")
   local makeSizeArt = loadSibling(mod, "src/size_art.lua")
   local stallView = loadSibling(mod, "src/apps/stall_view.lua")
   local summaryCtl = loadSibling(mod, "src/apps/summary_ctl.lua")
   local typeArt = loadSibling(mod, "src/apps/type_art.lua")
-  local makeLighting = loadSibling(mod, "src/lighting.lua")
   -- (the modern screens over the game's own: OPTIONS, and the scene host's moments -- kept in one table)
   local SC = { optScreen = loadSibling(mod, "src/options_screen.lua"), optWindow = loadSibling(mod, "src/apps/options.lua"),
                modsScreen = loadSibling(mod, "src/mods_screen.lua"),
@@ -804,7 +802,6 @@ return function(mod, loadSibling, optionsRow, fontData)
     end
     return anchorArt[key] or nil
   end
-  env.nurse = makeNurseArt and makeNurseArt(mod) or nil
   -- (the Pokédex's Size tab: the trainer it measures against, and a picture's drawn pixels)
   env.sizeArt = makeSizeArt and makeSizeArt(mod, Kit) or nil
   -- (the Size tab's heights: WoobleDex's measured ones (exports.artHeights, its data/art_heights.lua: each
@@ -835,7 +832,6 @@ return function(mod, loadSibling, optionsRow, fontData)
   env.stallView = stallView or nil
   env.summaryCtl = summaryCtl or nil
   env.typeArt = typeArt and env.K and typeArt(env.K) or nil
-  env.lighting = makeLighting and makeLighting({ log = function(fmt, ...) mod.log:warn(fmt, ...) end }) or nil
   -- (the staged scenes' shared pieces, and the keyboard)
   env.sceneFx = SC.fx and env.K and SC.fx(env.K, T) or nil
   env.keyboard = SC.keyboard and env.K and SC.keyboard(env.K, T) or nil
@@ -1076,7 +1072,10 @@ return function(mod, loadSibling, optionsRow, fontData)
   Sh = makeShell(mod, { require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         notify = Nt, tick = tick, session = session, townmap = TownMap, host = Host, frame = frame,
                         scenes = SC.host,
-                        fieldDraw = Gps and Gps.arrow and function(G, vp, free, t) Gps.arrow.draw(G, vp, free, t) end or nil,
+                        fieldDraw = function(G, vp, free, t)
+                          if Gps and Gps.arrow then Gps.arrow.draw(G, vp, free, t) end
+                          if env.pokecenter then env.pokecenter.draw(G, vp, t) end
+                        end,
                         map3d = env.map3d, padOn = function() return env.padOption() end,
                         -- (Settings' 3D Town Map: off, the game's own Fly / town map)
                         map3dOn = function() return not Settings or Settings.get("map3d", true) ~= false end,
@@ -1095,18 +1094,15 @@ return function(mod, loadSibling, optionsRow, fontData)
     local okS, errS = pcall(env.realShop.install)
     if not okS then mod.log:warn("the shops keep their own screens: %s", tostring(errS)) end
   end
-  -- the Pokémon Center: the nurse's counter (src/gb/pokecenter.lua; the window is an app that's never on
-  -- the home screen: Sh.openFull opens it by id)
-  if makePokecenter and pokecenterWindow and pokecenterView and Gd then
-    Apps.register({ id = "pokecenter", labelKey = "nurse.title", label = "Pokémon Center", glyph = "pokeball",
-                    color = { 236, 80, 110 }, order = 99, pad = false, available = function() return false end,
-                    window = function(ctx, e) return pokecenterWindow(ctx, e, pokecenterView) end })
-    env.pokecenter = makePokecenter(Host, Gd, {
-      Sh = Sh, hooks = mod.hooks, on = function() return option("pokecenter", true) ~= false end, titled = T and T.titled,
-      log = function(fmt, ...) mod.log:warn(fmt, ...) end,
+  -- the Pokémon Center: the healing machine's monitor, drawn over the field while the game's own machine runs
+  -- (the shell's fieldDraw; the option "pokecenter")
+  if makePokecenter and makeHealmon and Gd then
+    env.pokecenter = makeHealmon({
+      K = env.K, T = T, now = env.now, monIconOf = env.monIconOf,
+      on = function() return option("pokecenter", true) ~= false end,
+      probe = makePokecenter(Host, Gd, { titled = T and T.titled,
+        info = function(mon) return env.bx and env.bx.info and env.bx.info(mon, T) or nil end }),
     })
-    -- (Gold / Silver / Crystal: the nurse's script, caught as it starts; Red / Blue / Yellow: at game.ready)
-    if gen == 2 then pcall(env.pokecenter.install) end
   end
   -- Red / Blue / Yellow: Oak takes his parcel though the Bag holds our Mart's Poké Balls or two species are
   -- owned (src/gb/parcel.lua: his script asks about those first; wrapped at game.ready)
@@ -1258,10 +1254,6 @@ return function(mod, loadSibling, optionsRow, fontData)
     if SC.options then
       local okO, errO = pcall(SC.options.wrap)
       if not okO then mod.log:warn("the mod manager keeps its own options pages: %s", tostring(errO)) end
-    end
-    if env.pokecenter and gen == 1 then
-      local okP, errP = pcall(env.pokecenter.install)
-      if not okP then mod.log:warn("the nurse keeps her own counter: %s", tostring(errP)) end
     end
     if SC.parcel then
       local okQ, gotQ = pcall(SC.parcel.install)

@@ -17,15 +17,17 @@ a trader who takes something other than money, keeps the game's own shop screen.
 
 ## 🏥 The Pokémon Center
 
-<img src="screenshots/pokecenter.png" width="480" alt="The nurse at her counter">
+<img src="screenshots/pokecenter.png" width="480" alt="The healing machine's monitor over the Pokémon Center">
 
-Talk to the nurse and she greets you in a close-up behind her counter, in a room drawn after Emerald's
-own Pokémon Center, its window showing the sky for the time of day: sun by day, a warm sunset in the
-evening, stars at night. Choose to heal and your Pokémon go into the healing machine: a ball for each,
-the machine's glow and its jingle, and their health filling back up.
-
-Everything the game's own nurse does still happens, such as Pokérus, Emerald's Gold Card and where you
-return after a loss.
+The nurse, her words and her machine are the game's own. When you agree to a heal and she sets your Poké
+Balls on the machine, its monitor switches on over the room like a screen powering up: each Pokémon
+loading onto it as its ball lands, with its health as it came in and a heartbeat line beside its name (grey
+and shallow when fainted, red, yellow, then strong and green). Then every health bar fills to full under the
+jingle, the numbers counting up with it. Each Pokémon has a glass card of its own, its picture on a tile in its type's colour, ticked
+once it's topped up. The monitor wears your WoobOS theme, glass in Light, Dark and OLED, flat panels in Retro
+and Retro Dark. On a wide screen it stands in the right third, beside you and the
+nurse; on a tall one it sits above the room. Once the machine is done the screen folds away by itself; it
+never holds the game up, so the nurse carries on under it.
 
 ## 🎒 The Bag
 
