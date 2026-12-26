@@ -17,17 +17,19 @@ a trader who takes something other than money, keeps the game's own shop screen.
 
 ## 🏥 The Pokémon Center
 
-<img src="screenshots/pokecenter.png" width="480" alt="The healing machine's monitor over the Pokémon Center">
+<img src="screenshots/pokecenter.png" width="480" alt="The healing machine's monitor beside the counter, the team's health filling back up">
 
-The nurse, her words and her machine are the game's own. When you agree to a heal and she sets your Poké
-Balls on the machine, its monitor switches on over the room like a screen powering up: each Pokémon
-loading onto it as its ball lands, with its health as it came in and a heartbeat line beside its name (grey
-and shallow when fainted, red, yellow, then strong and green). Then every health bar fills to full under the
-jingle, the numbers counting up with it. Each Pokémon has a glass card of its own, its picture on a tile in its type's colour, ticked
-once it's topped up. The monitor wears your WoobOS theme, glass in Light, Dark and OLED, flat panels in Retro
-and Retro Dark. On a wide screen it stands in the right third, beside you and the
-nurse; on a tall one it sits above the room. Once the machine is done the screen folds away by itself; it
-never holds the game up, so the nurse carries on under it.
+The nurse, her words and her machine are the game's own. When she sets your Poké Balls on the machine, its
+monitor powers on over the room, and each Pokémon appears on it as its ball lands: a glass card with its
+picture on a tile in its type's colour, its health as you brought it in, and a heartbeat beside its name.
+The heartbeat is faint and grey when it has fainted, red when it's in trouble, yellow around the middle, and
+strong and green when it's well.
+
+Once the last ball is down, every health bar fills under the jingle and each Pokémon gets a tick as it tops
+up. Then the monitor folds away by itself. It never holds the game up: the nurse carries on talking under it.
+
+On a wide screen it stands at the right, beside you and the nurse; on a tall one it sits above the room. It
+wears your WoobOS theme, glass in Light, Dark and OLED, framed panels in Retro and Retro Dark.
 
 ## 🎒 The Bag
 

@@ -48,9 +48,9 @@ in your way. Turn on Overworld GPS and a small arrow beside your trainer leads y
 
 ### 🎒 The game's own screens, modernised
 
-Let a nurse heal your team and the healing machine's monitor switches on over the room, showing each
-Pokémon's health filling back up. Talk to a shop clerk and the shop opens full screen, dressed for wherever you are. On FireRed,
-LeafGreen, Ruby, Sapphire and Emerald, the Bag, the Pokémon menu and each Pokémon's summary are redone in
+Let a nurse heal your team and the healing machine's monitor flickers on beside the counter: each Pokémon
+appears as its ball lands, with a heartbeat of its own, and their health fills back up to the jingle. Talk to
+a shop clerk and the shop opens full screen, dressed for wherever you are. On FireRed, LeafGreen, Ruby, Sapphire and Emerald, the Bag, the Pokémon menu and each Pokémon's summary are redone in
 frosted glass too. An evolution plays full screen, the two Pokémon trading places as silhouettes in a swirl
 of sparkles until a flash of light shows the new one. A new catch shows its Pokédex page, and you type its
 nickname on a phone-style keyboard. Your trainer card is a foil card in glass, coloured by your progress, that
@@ -58,7 +58,7 @@ turns over to your badges and your records.
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/pokecenter.png" alt="The healing machine's monitor over the Pokémon Center"><br><sub>The Pokémon Center</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/pokecenter.png" alt="The healing machine's monitor beside the counter, the team's health filling back up"><br><sub>The Pokémon Center</sub></td>
     <td align="center" width="50%"><img src="docs/screenshots/market-stall.png" alt="Slateport's market stall"><br><sub>A shop: Slateport's market</sub></td>
   </tr>
   <tr>
