@@ -5,6 +5,16 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-27
+
+### Added
+- **Swipe between Pokémon.** On a Pokémon's summary (from the Pokémon menu, in battle, in Boxes) swipe left for the
+  next one and right for the one before; on a Pokédex page the same, on whichever tab you're reading. By touch or
+  with the mouse.
+
+### Fixed
+- Dragging up or down on a summary in Boxes scrolls it, as it does from the Pokémon menu.
+
 ## [1.4.0] - 2026-12-26
 
 ### Changed

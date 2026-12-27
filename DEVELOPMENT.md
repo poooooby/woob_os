@@ -190,7 +190,9 @@ WoobPad alike, where `finish` and `row` have no PC script to go back to.
 A window instead of `open`: `window = function(ctx, env) return win end`, where `win` has `title`,
 `draw(body, clock, portrait)` (body in units; hits as `K.addHit(rect, "win", arg)`),
 `input(input, nav)` (true when handled; a B it leaves closes the window), `tap(arg, x, y)`,
-`scroll(dy, x, y)`, `hints()` and `close()`. A list the wheel or a drag scrolls keeps its top as a
+`scroll(dy, x, y)`, `hints()` and `close()`; `swipe(phase, dx, x, y)` for a finger sideways (`"begin"` ->
+true to take it, then `"moved"`, `"released"` / `"cancelled"`: the hosts' half is the kit's `K.swipeMove` /
+`K.swipeEnd`, the window's `K.swipeTo` / `K.swipeX`; the summary and the Pokédex's page turn by it). A list the wheel or a drag scrolls keeps its top as a
 fraction of a row (it stays where it was left): draw from `floor(top) + 1`, each row at
 `(i - 1 - top) * ROW_H`, under a scissor of the list with its hits clipped to it (`K.addHit(rb,
 "win", i, area)`); a loop from `top + 1` misses every row once the top is a fraction (the Phone,

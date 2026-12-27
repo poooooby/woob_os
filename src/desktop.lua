@@ -941,6 +941,24 @@ return function(deps)
       end
       return true
     end
+    -- (sideways over a window that takes it: its page follows the finger, and its own pointer lets go)
+    if press and press.id == ev.id and press.win and not press.pulling and r.win then
+      local dx, dy = (x - press.x) / K.sc, (y - press.y) / K.sc
+      local ux, uy = (x - K.ox) / K.sc, (y - K.oy) / K.sc
+      if ev.phase == "moved" then
+        if K.swipeMove(press, r.win, dx, dy, ux - dx, uy - dy) then
+          if press.own then
+            winPointer("cancelled", x, y, ev.id)
+            press.own = false
+          end
+          press.moved, press.drag = true, true
+          return true
+        end
+      elseif (ev.phase == "released" or ev.phase == "cancelled") and K.swipeEnd(press, r.win, ev.phase, dx, ux, uy) then
+        r.press = nil
+        return true
+      end
+    end
     -- (pulled down from the top of the screen: the drawer comes with it)
     if press and press.id == ev.id and press.top and Nd then
       local dy = (y - press.y) / K.sc

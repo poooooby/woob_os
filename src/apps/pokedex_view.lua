@@ -1072,8 +1072,12 @@ return function(K, env, T, st, A, KINDS)
     local e, pg = st.entry, st.page
     st.detailVis = h
     pageArea = K.R(x, y, w, h)
+    -- (with a finger sideways, and in from its side)
+    local slid = K.swipeX(st, clock)
+    if slid ~= 0 then K.slide(pageArea, slid) end
     K.scissor(pageArea)
     if not e then
+      if slid ~= 0 then K.slideEnd() end
       K.scissor(bodyNow)
       return
     end
@@ -1138,6 +1142,7 @@ return function(K, env, T, st, A, KINDS)
     st.detailTop = max(0, min(st.detailTop, max(0, st.detailH - h)))
     K.scissor(bodyNow)
     K.scrollbar(x + w + 1.4, y, h, mv.page, h, max(h, st.detailH))
+    if slid ~= 0 then K.slideEnd() end
   end
 
   -- the narrow page's way back: an arrow and a word, in the accent

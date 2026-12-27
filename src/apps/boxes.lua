@@ -622,7 +622,15 @@ return function(ctx, env, makeView, makeSummary)
     local P = st.ptr
     -- (the summary: taps through its hits, drags scroll it; the box under it untouched)
     if st.sum then
-      P.down, P.dragging, P.rect = false, false, false
+      P.dragging, P.rect = false, false
+      if phase == "pressed" then P.down, P.moved, P.sy, P.ly = true, false, y, y
+      elseif phase == "moved" and P.down then
+        if abs(y - P.sy) > 4 then P.moved = true end
+        if P.moved then
+          W.scroll(y - P.ly)
+          P.ly = y
+        end
+      elseif phase ~= "hover" then P.down = false end
       return false
     end
     if phase == "hover" then
@@ -680,6 +688,16 @@ return function(ctx, env, makeView, makeSummary)
       st.rect = nil
     end
     return false
+  end
+
+  -- (a finger sideways on the summary: another of the box's, or of the party's)
+  function W.swipe(phase, dx)
+    local S = st.sum
+    if phase == "begin" then
+      st.swiped = S
+      return S ~= nil and Ctl.swipe(S, phase, dx)
+    end
+    if S and S == st.swiped then Ctl.swipe(S, phase, dx) end
   end
 
   function W.tap(arg)

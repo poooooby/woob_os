@@ -74,6 +74,7 @@ Rare Candy's new stats. So do items given to hold, choosing a Pokémon for the D
 choosing a team for the Battle Tower and Frontier, and the Move Tutor.
 
 A Pokémon's summary is the same glass as in Boxes: its picture, info, stats with IVs and EVs, and moves.
+Up and Down go to the next Pokémon; by touch, swipe left or right, or tap the arrows at the top.
 With WoobleDex, a Pokémon whose ability is its hidden one (from an Ability Patch, or Ash-Greninja's Battle
 Bond) has a purple HIDDEN badge by the ability's name, in its summary, on the lead's card in the Pokémon menu
 and in Boxes.

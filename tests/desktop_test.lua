@@ -2870,6 +2870,29 @@ do
   local S = bst.sum
   T.check(S ~= nil and S.rec and S.rec.mon == first and D.window() == BW, "Summary: our own page, in the window")
   if S then
+    -- (a finger sideways through the desktop: another of the box's; up and down, the page scrolled)
+    do
+      local tab0, i0, n = S.tab, S.i, #S.list
+      local wb, K = D.state().winArea, X._test.kit
+      local x, y = wb[1] + wb[3] * 0.4, wb[2] + wb[4] * 0.6
+      local function drag(dx, dy)
+        D.pointer({ id = 8, phase = "pressed", x = x, y = y })
+        D.pointer({ id = 8, phase = "moved", x = x + dx * K.sc / 2, y = y + dy * K.sc / 2 })
+        D.pointer({ id = 8, phase = "moved", x = x + dx * K.sc, y = y + dy * K.sc })
+        D.pointer({ id = 8, phase = "released", x = x + dx * K.sc, y = y + dy * K.sc })
+      end
+      if n > 1 then
+        drag(-40, 0)
+        T.eq(S.i, i0 % n + 1, "a swipe left: the box's next (of " .. n .. ")")
+        drag(40, 0)
+      end
+      T.check(S.i == i0 and S.tab == tab0 and bst.sum == S, "and back")
+      local h, vis = S.h, S.vis
+      S.h, S.vis, S.top = 200, 100, 0
+      drag(0, -30)
+      T.check(S.top > 20, "a finger up: the page scrolled")
+      S.h, S.vis, S.top = h, vis, 0
+    end
     local R = S.rec
     T.check(#R.rows == 6 and R.rows[1].iv == 31 and R.rows[6].ev == 252 and R.evTotal == 510 and R.rows[2].iv == 20,
       "each stat with its IV and EV, the EV total")

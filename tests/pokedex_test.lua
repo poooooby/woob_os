@@ -378,6 +378,53 @@ if okO and W then
   W.tap(W.A.CELL + caughtAt)
   drawWin(W, true)
   T.check(st.detail, "a tap: the page in the grid's place")
+  -- (a finger sideways on the page: the next Pokémon with a page, the tab kept; short, the same one)
+  do
+    local function swipe(dx)
+      local took = W.swipe("begin", 0, 60, 60)
+      if took then
+        W.swipe("moved", dx, 60, 60)
+        drawWin(W, true)
+        W.swipe("released", dx, 60, 60)
+        drawWin(W, true)
+      end
+      return took
+    end
+    local function pageAt(d)
+      local i = st.sel + d
+      while st.list[i] do
+        local e = st.list[i]
+        local rows = not e.seen and Dx.where(e)
+        if e.seen or (rows and #rows > 0) then return i end
+        i = i + d
+      end
+    end
+    W.tap(W.A.TAB + 3)
+    local from, tabId = st.sel, st.tabId
+    T.eq(tabId, "info", "on Info")
+    T.check(swipe(-10) and st.sel == from, "a short swipe: the same one")
+    local d = pageAt(1) and 1 or -1
+    local to = pageAt(d)
+    T.check(swipe(-40 * d) and st.sel == to and st.detail and st.entry == st.list[to], "a swipe: the next with a page")
+    local back = pageAt(-d)
+    swipe(40 * d)
+    T.check(st.sel == back, "the other way: back")
+    if back == from then T.eq(st.tabId, tabId, "its tab kept past one without it") end
+    local n = 0
+    while pageAt(-1) and n < 500 do
+      n = n + 1
+      swipe(40)
+    end
+    local first = st.sel
+    swipe(40)
+    T.check(st.sel == first and st.dragX == nil, "at the end of the list: stays")
+    W.tap(W.A.BACK)
+    drawWin(W, true)
+    T.check(not W.swipe("begin", 0, 60, 60), "over the grid: none")
+    W.tap(W.A.CELL + caughtAt)
+    if not st.detail then W.input(input({ "a" }), NONE) end
+    drawWin(W, true)
+  end
   W.input(input({ "b" }), NONE)
   drawWin(W, true)
   T.check(not st.detail, "B: the grid again")

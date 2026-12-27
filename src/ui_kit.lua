@@ -1731,6 +1731,47 @@ return function(deps)
     MV.slideN = n - 1
     K.unclip()
   end
+  -- ------- a finger sideways over a window (win.swipe(phase, dx, x, y), units): "begin" -> true when the window
+  -- takes one starting at x, y; then "moved", and "released" or "cancelled". The hosts' half (src/desktop.lua,
+  -- src/townmap.lua): t is the finger's own record; its first 4 units say which way it goes, for good -- up or
+  -- down stays a scroll. -> true while the finger is a swipe's
+  function K.swipeMove(t, win, dx, dy, x, y)
+    if not t.axis then
+      local ax, ay = math.abs(dx), math.abs(dy)
+      if ax <= 4 and ay <= 4 then return false end
+      t.axis = "y"
+      if win.swipe and ax > ay * 1.3 then
+        local ok, took = pcall(win.swipe, "begin", 0, x, y)
+        if ok and took then t.axis = "x" end
+      end
+    end
+    if t.axis ~= "x" then return false end
+    pcall(win.swipe, "moved", dx, x, y)
+    return true
+  end
+  function K.swipeEnd(t, win, phase, dx, x, y)
+    if t.axis ~= "x" then return false end
+    if win and win.swipe then pcall(win.swipe, phase, dx, x, y) end
+    return true
+  end
+  -- the window's half: o keeps the page's offset (K.swipeX, for the draw). Let go past 24 units, turn(1 the next |
+  -- -1 the one before) -> true when it turned: the new page comes in from that side; else it springs back
+  function K.swipeTo(o, phase, dx, clock, turn)
+    if phase == "moved" then
+      o.dragX = dx
+      return
+    end
+    o.dragX = nil
+    local d = phase == "released" and (dx <= -24 and 1 or dx >= 24 and -1) or nil
+    o.slideFrom, o.slideAt = d and turn(d) and d * 48 or dx, clock
+  end
+  function K.swipeX(o, clock)
+    if o.dragX then return o.dragX end
+    if not o.slideAt then return 0 end
+    local e = K.outCubic((clock - o.slideAt) / 0.22)
+    if e >= 1 then return 0 end
+    return o.slideFrom * (1 - e)
+  end
   function K.mute(on) MV.mute = max(0, MV.mute + (on and 1 or -1)) end
   -- (the vignette: a ring of black from clear in the middle to dark at the edges, over an even dim; the edge's
   -- shade a strip from clear to dark. Flat without meshes and in the retro themes)

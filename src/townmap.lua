@@ -429,7 +429,14 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
       local t = r.touch[id]
       if t and (abs(x - t.x) > 4 * sc or abs(y - t.y) > 4 * sc) then t.drag = true end
       if stop then
-        if t then t.ly = y end
+        if t then
+          t.ly = y
+          if K.swipeEnd(t, w, "cancelled", 0, ux, uy) then t.axis = "y" end
+        end
+      elseif t and K.swipeMove(t, w, (x - t.x) / sc, (y - t.y) / sc, units(t.x, t.y)) then
+        -- (sideways: the window's page follows it; its own pointer lets go)
+        if w.pointer and not t.let then pcall(w.pointer, "cancelled", ux, uy, id) end
+        t.let = true
       elseif w.pointer then
         pcall(w.pointer, "moved", ux, uy, id)
       elseif t and t.drag and w.scroll then
@@ -440,6 +447,7 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
     elseif ev.phase == "released" or ev.phase == "cancelled" then
       local t = r.touch[id]
       r.touch[id] = nil
+      if t and K.swipeEnd(t, w, stop and "cancelled" or ev.phase, (x - t.x) / sc, ux, uy) then return true end
       local ok, used = false, false
       if w.pointer then
         -- (locked meanwhile: still let go for the window, as a cancel -- a held button stops stepping)

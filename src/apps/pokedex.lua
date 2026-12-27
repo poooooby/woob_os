@@ -12,7 +12,8 @@
 --            form's page back to the base one), SELECT the regional or National dex, B back,
 --            START the game's own Pokédex (when it was opened in its place); Up from the grid's top row the
 --            search (A opens its keyboard: the D-pad a key, A types it, B deletes, START goes)
---   touch    a tap picks; the tabs, the moves' chips, the picture (its cry); drag or wheel scrolls; the
+--   touch    a tap picks; the tabs, the moves' chips, the picture (its cry); drag or wheel scrolls, sideways on
+--            the page turns to the next Pokémon; the
 --            magnifier the search, its keys typed by a tap, a tap outside it puts it away
 --   search   a name (only the seen: an unseen one's name stays hidden) or a number, matched as it's typed:
 --            the first whose name starts so, else holds it, else the nearest spelling; a number the entry with
@@ -177,6 +178,7 @@ return function(ctx, env, makeView)
 
   -- a Pokémon chosen: its page made (an action, never a draw), its picture's animation started
   local function choose(i, quiet)
+    st.wantTab = nil
     local n = #st.list
     if n == 0 then return end
     i = max(1, min(n, i))
@@ -240,6 +242,7 @@ return function(ctx, env, makeView)
     if n < 2 then return end
     st.tab = (t - 1) % n + 1
     st.tabId = st.tabs[st.tab]
+    st.wantTab = nil
     st.detailTop = min(st.detailTop, max(0, st.detailH - st.detailVis))
     se("ui.page")
   end
@@ -258,6 +261,7 @@ return function(ctx, env, makeView)
       if not (rows and #rows > 0) then return se("ui.deny") end
       hint = { where = rows }
     end
+    st.wantTab = nil
     st.formAt, st.entry, st.hint = k, e, hint
     st.page = e.seen and Dx.page(e) or nil
     setTabs(e)
@@ -276,6 +280,27 @@ return function(ctx, env, makeView)
     if n < 2 then return end
     st.formSel = (st.formSel - 1 + d) % n + 1
     se("ui.move")
+  end
+
+  -- the page turned by a finger: the next Pokémon in the list with a page (seen, or somewhere to look for it); the
+  -- same tab kept past one that hasn't got it (st.wantTab). -> true when there was one
+  local function turnPage(d)
+    local i = st.sel + d
+    while st.list[i] do
+      local e = st.list[i]
+      local rows = not e.seen and Dx.where and Dx.where(e)
+      if e.seen or (rows and #rows > 0) then
+        local want = st.wantTab or st.tabId
+        st.tabId = want
+        choose(i)
+        st.wantTab = want
+        cry()
+        return true
+      end
+      i = i + d
+    end
+    se("ui.deny")
+    return false
   end
 
   local function setKind(k)
@@ -451,11 +476,19 @@ return function(ctx, env, makeView)
   end
 
   -- the wheel and drags: the pane under the pointer (the page from st.pageX on, else the grid)
+  local function onPage(x)
+    if st.narrow then return st.detail end
+    return x ~= nil and st.pageX ~= nil and x >= st.pageX
+  end
+  -- (a finger sideways on the page: the next Pokémon, or the one before)
+  function W.swipe(phase, dx, x)
+    if phase == "begin" then return not st.kb and not st.dragX and st.entry ~= nil and onPage(x) end
+    K.swipeTo(st, phase, dx, now(), turnPage)
+  end
   function W.scroll(dy, x)
     -- (the keyboard up: the grid under it stays where the words put it)
     if st.kb then return end
-    local onPage = st.narrow and st.detail or (not st.narrow and x and st.pageX and x >= st.pageX)
-    if onPage then
+    if onPage(x) then
       st.detailTop = max(0, min(max(0, st.detailH - st.detailVis), st.detailTop - dy))
     else
       st.follow = false

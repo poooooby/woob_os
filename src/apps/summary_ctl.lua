@@ -15,6 +15,7 @@
 --                                       key: choosing one of its moves) ; back (the top's word) -> the state the
 --                                       view draws (st.sum)
 --   Ctl.show(S, i, quiet) ; Ctl.input(S, input, nav) -> "close" when it's done ; Ctl.tap(S, arg) -> the same ;
+--   Ctl.swipe(S, phase, dx) (a finger sideways: the next or the one before) ;
 --   Ctl.hints(S) -> the hint list ; Ctl.stop() (the picture's animation)
 
 local HINTS = {
@@ -213,6 +214,17 @@ return function(env, T, A, TABS)
     if arg > A.SUM_TAB and arg <= A.SUM_TAB + #TABS then return tab(S, arg - A.SUM_TAB) end
     if arg > A.SUM_MOVE and arg <= A.SUM_MOVE + 4 then return move(S, arg - A.SUM_MOVE) end
     return nil
+  end
+
+  -- a finger sideways (the kit's K.swipeTo): left the list's next, right the one before; not while a move is being
+  -- chosen or held
+  function Ctl.swipe(S, phase, dx)
+    if phase == "begin" then return #S.list > 1 and not (S.learn or S.choose or S.swap or S.dragX) end
+    env.K.swipeTo(S, phase, dx, now(), function(d)
+      if S.learn or S.choose or S.swap then return false end
+      Ctl.show(S, S.i + d)
+      return true
+    end)
   end
 
   function Ctl.hints(S)

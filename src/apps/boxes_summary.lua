@@ -807,6 +807,9 @@ return function(K, env, T, st, A, TABS)
     local ah = y + h - M - top
     pageArea = K.R(x, top, w, ah + M)
     mv.top = approach(mv.top, S.top, dt, 18)
+    -- (with a finger sideways, and in from its side: the page, not the lights behind it)
+    local slid = K.swipeX(S, clock)
+    if slid ~= 0 then K.slide(pageArea, slid) end
     -- (wide: the Pokémon's pane gives up height down to HERO_MIN so its column fits; past that, one column)
     local vh = vitalsH(R)
     local heroH = max(HERO_MIN, min(HERO_H, ah - (vh > 0 and vh + GAP or 0)))
@@ -834,6 +837,7 @@ return function(K, env, T, st, A, TABS)
       follow(S, top, ah)
       K.scissor(bodyNow)
       K.scrollbar(x + w - M + 0.4, top, ah, mv.top, ah, max(ah, th))
+      if slid ~= 0 then K.slideEnd() end
       return
     end
     -- (narrow: one column, all of it scrolling)
@@ -866,6 +870,7 @@ return function(K, env, T, st, A, TABS)
     follow(S, top, ah)
     K.scissor(bodyNow)
     K.scrollbar(x + w - M + 0.4, top, ah, mv.top, ah, max(ah, S.h))
+    if slid ~= 0 then K.slideEnd() end
   end
 
   return V

@@ -128,6 +128,47 @@ frame(1, "down")
 T.eq(S.i, 1, "round to the first")
 frame(1, "r")
 T.eq(S.tab, 2, "R: the next tab")
+-- (a finger sideways: another Pokémon, the page with it and in from its side; a short one springs back; up and
+-- down stays a scroll; the arrows and Down as before)
+do
+  local function drag(dx, dy)
+    local x, y = K.X(60), K.Y(60)
+    Tm.pointer({ id = 7, phase = "pressed", x = x, y = y })
+    Tm.pointer({ id = 7, phase = "moved", x = x + dx * K.sc / 2, y = y + dy * K.sc / 2 })
+    Tm.pointer({ id = 7, phase = "moved", x = x + dx * K.sc, y = y + dy * K.sc })
+    local held = S.dragX
+    frame(1)
+    Tm.pointer({ id = 7, phase = "released", x = x + dx * K.sc, y = y + dy * K.sc })
+    return held
+  end
+  local held = drag(-40, 3)
+  T.check(held and math.abs(held + 40) < 0.01, "a finger sideways: the page goes with it")
+  T.check(S.i == 2 and S.tab == 2 and S.dragX == nil and S.slideFrom > 0, "swiped left: the next, in from the right, the same tab")
+  frame(2)
+  drag(40, -3)
+  T.check(S.i == 1 and S.slideFrom < 0, "swiped right: the one before")
+  drag(40, 0)
+  T.eq(S.i, 3, "round past the first")
+  drag(-40, 0)
+  T.eq(S.i, 1, "and back")
+  drag(-14, 0)
+  T.eq(S.i, 1, "a short one: the same one")
+  T.eq(drag(-30, 34), nil, "more down than sideways: no swipe")
+  T.eq(S.i, 1, "and nobody turned")
+  Tm.pointer({ id = 7, phase = "pressed", x = K.X(60), y = K.Y(60) })
+  Tm.pointer({ id = 7, phase = "moved", x = K.X(20), y = K.Y(60) })
+  Tm.pointer({ id = 7, phase = "cancelled", x = K.X(20), y = K.Y(60) })
+  T.check(S.i == 1 and S.dragX == nil, "a finger taken away: back where it was")
+  local slides = 0
+  local slide0, end0 = K.slide, K.slideEnd
+  K.slide = function(...) slides = slides + 1 return slide0(...) end
+  K.slideEnd = function(...) slides = slides - 1 return end0(...) end
+  S.slideFrom, S.slideAt = 48, love.timer.getTime() + 1000
+  frame(1)
+  K.slide, K.slideEnd = slide0, end0
+  S.slideAt = nil
+  T.check(slides == 0 and not Tm.state().winFailed, "drawn while it slides, every slide ended")
+end
 local kb = garbageOf(60)
 T.check(kb < 0.5, ("the summary: next to no garbage (%.3f KB a frame)"):format(kb))
 K.setTextScale(1.3)

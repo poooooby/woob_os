@@ -242,6 +242,19 @@ return function(ctx, env, makeSummary, makeParty, makeBag)
     if not S then return end
     S.top = max(0, min(max(0, S.h - S.vis), S.top - dy))
   end
+  -- (a finger sideways on a summary, its own or the party's: another Pokémon)
+  function W.swipe(phase, dx)
+    local S = nil
+    if st.closed then S = nil
+    elseif st.page == "party" and not st.forgetFor then S = st.party.view == "summary" and st.party.sum or nil
+    elseif st.page == "summary" or st.forgetFor then S = st.sum end
+    if phase == "begin" then
+      st.swiped = S
+      return S ~= nil and Ctl.swipe(S, phase, dx)
+    end
+    -- (gone meanwhile, by a button: nothing to turn)
+    if S and S == st.swiped then Ctl.swipe(S, phase, dx) end
+  end
   -- ------- moving between its screens: the one opened (the party over the Bag, the Bag over the party, a summary
   -- over either) comes in as a drawer from the right over the one it came from, which darkens and gives a little;
   -- back out the same backwards (the kit's K.turn / K.slide / K.vignette). What's on screen is told apart by its
