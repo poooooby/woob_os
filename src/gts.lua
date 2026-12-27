@@ -5,9 +5,9 @@
 -- Wonder Trade: one of yours goes, a stranger's comes back at once (any tier, legends rarely).
 -- GTS: post one of yours asking for a species and level; a stranger answers in real time when the
 -- ask is fair (never when it's absurd); collect it when it's traded. Or browse the strangers' own
--- listings (ten each half hour, from the save's seed) and give them what they ask.
+-- listings (ten each half hour, from the save's seed, each a fair trade) and give them what they ask.
 -- Kept in the save (mod.save "gts"): the deposit (the Pokémon itself while it's posted), the
--- listings already traded, the last trades.
+-- half hour's listings and those already traded, the last trades.
 --
 --   Gx = gts(engine, deps)  deps: save (mod.save), now() -> epoch seconds, rng(n) -> 1..n,
 --                           seed(s), pools() / tierOf(sp) / minLevel(sp) (R-Bay's), frlg() -> bool,
@@ -47,6 +47,7 @@ local HELD = { 139, 142, 141, 13, 68, 110, 94, 95, 96, 97, 98 }
 -- Wonder Trade's tiers (weights of 1000)
 local WEIGHTS = { { "common", 450 }, { "uncommon", 300 }, { "rare", 150 }, { "prized", 80 }, { "legendary", 15 }, { "mythical", 5 } }
 local RANK = { common = 1, uncommon = 2, rare = 3, prized = 4, legendary = 5, mythical = 6 }
+local TIERS = { "common", "uncommon", "rare", "prized", "legendary", "mythical" }
 -- the level ranges a request may ask for (1: any)
 local LEVELS = { { 1, 100 }, { 1, 10 }, { 11, 20 }, { 21, 30 }, { 31, 40 }, { 41, 50 }, { 51, 60 }, { 61, 70 },
                  { 71, 80 }, { 81, 90 }, { 91, 100 } }
@@ -344,10 +345,12 @@ return function(engine, deps)
     if not ok then return false, why end
     local mon = Gx.takeOut(s, addr)
     if not mon then return false, "gone" end
-    -- (how fair the ask is: a rarer species, a higher level, take longer; an absurd one never comes)
+    -- (how fair the ask is: a rarer species, a higher level, take longer; an absurd one never comes. The level: the
+    -- range's least, or the least the species is found at; a step for each ten past the first ten above yours)
     local range = LEVELS[levels] or LEVELS[1]
     local fair = tierRank(species) - tierRank(spOf(mon))
-    if levels ~= 1 and range[1] > (tonumber(mon.level) or 1) + 10 then fair = fair + 1 end
+    local above = max(range[1], deps.minLevel and deps.minLevel(species) or 0) - (tonumber(mon.level) or 1)
+    if above > 10 then fair = max(0, fair) + math.ceil((above - 10) / 10) end
     local matchAt = false
     if fair <= 0 then matchAt = now + 300 + roll(3300)
     elseif fair == 1 then matchAt = now + 3600 + roll(10800)
@@ -426,61 +429,130 @@ return function(engine, deps)
 
   -- ------- the GTS: the strangers' listings
 
-  -- the species the player has (the party and every box): asked for by some listings
+  -- (a level's request range: ten levels wide, never "any")
+  local function bandOf(level) return floor((max(1, min(100, level)) - 1) / 10) + 2 end
+  local function minOf(sp) return deps.minLevel and deps.minLevel(sp) or 0 end
+  -- the species the player has (the party and every box), each at its highest level: asked for by some listings;
+  -- and the party's highest level
   local function owned(s)
-    local seen, out = {}, {}
+    local at, out, top = {}, {}, 5
     local function add(mon)
-      if mon and not isEgg(mon) then
-        local sp = spOf(mon)
-        if sp and not seen[sp] then seen[sp], out[#out + 1] = true, sp end
+      if not mon or isEgg(mon) then return 0 end
+      local sp, lv = spOf(mon), tonumber(mon.level) or 1
+      if sp and Gx.allowed(s, sp) then
+        if not at[sp] then
+          at[sp] = { sp = sp, level = lv }
+          out[#out + 1] = at[sp]
+        elseif lv > at[sp].level then at[sp].level = lv end
       end
+      return lv
     end
-    for _, m in ipairs(Bx.party(s)) do add(m) end
+    for _, m in ipairs(Bx.party(s)) do top = max(top, add(m)) end
     for b = 1, Bx.BOXES do for i = 1, Bx.SLOTS do add(Bx.get(s, Bx.addr("box", i, b))) end end
-    table.sort(out)
-    return out
+    table.sort(out, function(x, y) return tostring(x.sp) < tostring(y.sp) end)
+    return out, top
   end
-  local cache = { wnd = nil, sig = nil, list = nil }
+  local cache = { key = nil, list = nil }
   local dice = { x = 1 }
   local function droll(n) return nextRand(dice) % n + 1 end
+  -- a species a listing offers: found at a level near `near`, its tier's rank from lo to hi -> sp | nil
+  local function offered(s, near, lo, hi)
+    for _ = 1, 24 do
+      local sp = pickSpecies(s, pickTier())
+      local rank = sp and tierRank(sp) or 0
+      if sp and rank >= lo and rank <= hi and minOf(sp) <= near + 8 then return sp end
+    end
+    return nil
+  end
+  -- one listing, a fair trade both ways: what's asked for is within the offer's own ten levels (any level only
+  -- when the offer is Lv. 10 or less) and as rare as it, one tier less a quarter of the time
+  local function listing(s, have, top)
+    local L = { who = droll(#STRANGERS) }
+    local slack = droll(4) == 1 and 1 or 0
+    if #have > 0 and droll(10) <= 4 then
+      -- (for one the player has: offered at its level)
+      local mine = have[droll(#have)]
+      local rank = tierRank(mine.sp)
+      local sp = offered(s, mine.level, max(1, rank - 1), rank + slack)
+      if sp and sp ~= mine.sp then
+        local band = bandOf(mine.level)
+        local lv = levelOf(mine.level + droll(7) - 4, sp)
+        lv = max(LEVELS[band][1], min(LEVELS[band][2], lv))
+        if lv >= minOf(sp) then L.sp, L.ask, L.level = sp, mine.sp, max(2, lv) end
+      end
+    end
+    if not L.sp then
+      -- (else around the party's own strength)
+      local near = max(3, top + 4 - droll(15))
+      local sp = offered(s, near, 1, 6)
+      if not sp then return nil end
+      L.level = levelOf(near, sp)
+      local want, last = tierRank(sp), LEVELS[bandOf(L.level)][2]
+      for _ = 1, 12 do
+        local ask = pickSpecies(s, TIERS[max(1, want - slack)])
+        if ask and ask ~= sp and tierRank(ask) >= want - slack and minOf(ask) <= last then
+          L.sp, L.ask = sp, ask
+          break
+        end
+      end
+      if not L.sp then return nil end
+    end
+    L.levels = bandOf(L.level)
+    if L.level <= 10 and droll(3) > 1 then L.levels = 1 end
+    -- (the dice rolled either way; Red / Blue / Yellow have no Shinies)
+    local sh = droll(Gx.SHINY) == 1
+    L.shiny = sh and not (Port and not Port.shinyOk) or false
+    return L
+  end
+  local function known(list)
+    for _, L in ipairs(list) do
+      if not (STRANGERS[L.who] and LEVELS[L.levels] and deps.tierOf and deps.tierOf(L.sp) and deps.tierOf(L.ask)) then
+        return false
+      end
+    end
+    return true
+  end
+  -- (made once a half hour from the party and boxes as they are then, and kept in the save: a catch or a level
+  -- gained doesn't change them)
   function Gx.offers(s, now)
     now = now or Gx.now()
     local wnd = floor(now / WINDOW)
-    local have = owned(s)
-    local sig = table.concat(have, ",")
+    local seed = tonumber(deps.seed and deps.seed(s)) or 1
     local d = data()
-    if cache.wnd ~= wnd or cache.sig ~= sig then
-      local seed = tonumber(deps.seed and deps.seed(s)) or 1
-      dice.x = (seed * 7919 + wnd * 104729) % M31
-      if dice.x == 0 then dice.x = 1 end
-      for _ = 1, 3 do nextRand(dice) end
-      local saved = Gx.rng
-      Gx.rng = droll
+    local key = seed .. ":" .. wnd
+    if cache.key ~= key then
+      local kept = type(d.offers) == "table" and d.offers.key == key and d.offers.list or nil
+      if not (kept and known(kept)) then
+        kept = {}
+        local have, top = owned(s)
+        dice.x = (seed * 7919 + wnd * 104729) % M31
+        if dice.x == 0 then dice.x = 1 end
+        for _ = 1, 3 do nextRand(dice) end
+        local saved = Gx.rng
+        Gx.rng = droll
+        local ok, err = pcall(function()
+          for _ = 1, OFFERS * 3 do
+            if #kept >= OFFERS then break end
+            kept[#kept + 1] = listing(s, have, top)
+          end
+        end)
+        Gx.rng = saved
+        if not ok then error(err, 0) end
+        d.offers = { key = key, list = kept }
+      end
       local list = {}
-      for i = 1, OFFERS do
-        local L = { key = wnd .. ":" .. i }
-        L.who = STRANGERS[droll(#STRANGERS)]
-        L.tier = pickTier()
-        L.sp = pickSpecies(s, L.tier)
-        L.level = levelOf(5 + droll(45), L.sp or 1)
-        if droll(10) <= 4 and #have > 0 then
-          L.ask = have[droll(#have)]
-        else
-          L.ask = pickSpecies(s, droll(3) == 1 and "uncommon" or "common")
-        end
-        L.levels = droll(3) == 1 and (droll(5) + 1) or 1
-        -- (the dice rolled either way, so the listings stay the same; Red / Blue / Yellow have no Shinies)
-        local sh = droll(Gx.SHINY) == 1
-        L.shiny = sh and not (Port and not Port.shinyOk)
-        if L.shiny and L.sp then L.picMon = { species = L.sp, isShiny = true } end
-        if L.sp and L.ask and L.ask ~= L.sp then list[#list + 1] = L end
+      for i, K in ipairs(kept) do
+        local L = { key = wnd .. ":" .. i, who = STRANGERS[K.who], tier = deps.tierOf and deps.tierOf(K.sp) or "common",
+                    sp = K.sp, level = K.level, ask = K.ask, levels = K.levels, shiny = K.shiny == true }
+        if L.shiny then L.picMon = { species = L.sp, isShiny = true } end
+        list[i] = L
       end
-      Gx.rng = saved
-      cache.wnd, cache.sig, cache.list = wnd, sig, list
+      cache.key, cache.list = key, list
       -- (listings of past windows forgotten)
-      for key in pairs(d.done) do
-        if tonumber(key:match("^(%d+):")) ~= wnd then d.done[key] = nil end
+      for k in pairs(d.done) do
+        if tonumber(k:match("^(%d+):")) ~= wnd then d.done[k] = nil end
       end
+      save(d)
     end
     for _, L in ipairs(cache.list) do
       L.done = d.done[L.key] == true

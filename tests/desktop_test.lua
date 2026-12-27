@@ -2300,6 +2300,64 @@ do
   for _, M in ipairs(list) do if M.key == L.key then done = M.done end end
   T.check(done, "and that listing is done")
 end
+-- fair both ways, whatever the player has: a low Rattata never buys a Lv. 49 Magmar
+do
+  local party0, n, fair, near, mine = gs.party, 0, true, true, 0
+  local RANKS = { common = 1, uncommon = 2, rare = 3, prized = 4, legendary = 5, mythical = 6 }
+  local function rank(sp) return RANKS[Au.tierOf(sp) or "uncommon"] end
+  -- (the boxes empty: what's in one is asked for at its own level)
+  local boxed = Storage.ensure(gs).boxes[1].mons
+  Storage.ensure(gs).boxes[1].mons = {}
+  for _, lv in ipairs({ 5, 27, 60, 100 }) do
+    gs.party = {}
+    for _, nat in ipairs({ 16, 19, 50 }) do Party.giveMon(gs, spOf(nat), lv) end
+    for k = 1, 60 do
+      local list = Gx.offers(gs, gnow + (lv * 100 + k) * 1800)
+      for _, L in ipairs(list) do
+        if os.getenv("GTS_LIST") and k <= 1 then print(lv, Gx.name(L.sp), L.tier, L.level, "<-", Gx.name(L.ask), L.levels, L.canDo) end
+        n = n + 1
+        local r = Gx.LEVELS[L.levels]
+        if L.levels == 1 and L.level > 10 or L.levels ~= 1 and (L.level < r[1] or L.level > r[2])
+          or rank(L.sp) > rank(L.ask) + 1 then
+          fair = false
+          print("unfair", L.sp, L.level, L.ask, L.levels)
+        end
+        if L.level > math.max(lv, 5) + 11 then near = false end
+        if L.canDo then mine = mine + 1 end
+      end
+    end
+  end
+  T.check(n > 2000 and fair, "every listing asks for the offer's own ten levels and at most a tier less (" .. n .. ")")
+  T.check(near, "and none far above the party")
+  T.check(mine > n * 0.1, "some of them for Pokémon the player has (" .. mine .. " of " .. n .. ")")
+  -- (kept for the half hour: a catch, a level gained, change nothing)
+  local at = gnow + 99999 * 1800
+  local function sig()
+    local out = {}
+    for i, L in ipairs(Gx.offers(gs, at)) do out[i] = L.sp .. ":" .. L.level .. ":" .. L.ask .. ":" .. L.levels end
+    return table.concat(out, " ")
+  end
+  local one = sig()
+  local kept = gtsSave.data.gts.offers
+  Party.giveMon(gs, spOf(129), 50)
+  T.eq(sig(), one, "a catch changes nothing until the next half hour")
+  -- (the game started again: read back from the save)
+  Gx.offers(gs, at + 1800)
+  gtsSave.data.gts.offers = kept
+  T.eq(sig(), one, "nor does starting the game again")
+  gs.party = party0
+  Storage.ensure(gs).boxes[1].mons = boxed
+end
+-- a deposit's ask far above its level: nobody answers
+do
+  Party.giveMon(gs, spOf(19), 5)
+  local addr = BxG.addr("party", #gs.party)
+  T.check(Gx.deposit(gs, addr, pidgey, #Gx.LEVELS, gnow) and Gx.posted().matchAt == false, "a Lv. 5 for a Lv. 91-100: nobody answers")
+  Gx.withdraw(gs)
+  T.check(Gx.deposit(gs, addr, pidgey, 2, gnow) and Gx.posted().matchAt, "for a Lv. 1-10: answered")
+  Gx.withdraw(gs)
+  table.remove(gs.party)
+end
 -- a trade evolution: Kadabra
 do
   local kad = Gx.make(gs, spOf(64), 30, Gx.STRANGERS[2], 0x0BCD2345)

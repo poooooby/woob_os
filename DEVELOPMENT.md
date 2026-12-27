@@ -871,12 +871,16 @@ never the player's).
 - **Wonder Trade:** a tier by weight (45 / 30 / 15 / 8 / 1.5 / 0.5 %), a species from R-Bay's pools
   (`Au.pools`, `Au.tierOf`, `Au.minLevel`), the level within 5 of yours.
 - **Your deposit:** the Pokémon itself kept in `mod.save` "gts".deposit while posted. `matchAt` from
-  the ask's fairness (the tier rank asked minus given, +1 for a level range well above): within an
+  the ask's fairness (the tier rank asked minus given, +1 for each ten levels past the first ten the ask is above it, the range's or
+  the species' own least level): within an
   hour, within four, a 30% chance within six, or never. `Gx.settle` (the shell's tick,
   `save.loaded`) makes the stranger's Pokémon when it's time (a "gts" notification);
   `Gx.collect` places it.
-- **Listings:** ten per half hour from the save's seed (R-Bay's `Au.seedOf`), 40% asking for a species
-  the player owns; `done` keys per window.
+- **Listings:** ten per half hour from the save's seed (R-Bay's `Au.seedOf`), up to 40% asking for a species
+  the player owns; `done` keys per window. Each is fair both ways (`listing`): the ask's level range is the offer's own ten levels
+  (`bandOf`; "any" only for an offer of Lv. 10 or less), its tier the offer's, or one less a quarter of the time; the
+  offer is near the owned one's level, else near the party's highest. Made once from the party and boxes as they are
+  and kept in the save (`d.offers`), so a catch doesn't change them.
 - **Trade evolution:** `Gx.evolveTarget` (`Evolution.tradeTarget`), then the window's reveal opens
   `Gx.openEvolution` (the game's `EvolutionScene`) through `ctx.over` and comes back via `ctx.resume`.
 - **Tests** swap `Gx.store`, `Gx.rng`, `Gx.now`; the probe scripts `Gx.rng` for a legendary and a

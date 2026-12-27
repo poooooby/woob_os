@@ -5,6 +5,14 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-27
+
+### Fixed
+- **Fair trades on the GTS.** Other Trainers' listings no longer swap a Lv. 49 Magmar for a Rattata of any level:
+  they ask for a Pokémon in the same ten levels as theirs and about as rare, and offer Pokémon near your party's
+  level. "Any level" is left to offers of Lv. 10 or less. The half hour's listings stay put when you catch
+  something. A deposit asking for far more levels than it gives waits longer, or is never answered.
+
 ## [1.5.0] - 2026-12-27
 
 ### Added
