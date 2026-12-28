@@ -298,7 +298,8 @@ return function(K, env, T, A, partyView)
     mv.top = approach(mv.top, B.top or 0, dt, 18)
     K.scissor(inner)
     local e = outCubic((clock - B.pageAt) / 0.28)
-    local slide = (1 - e) * 14 * (B.dir or 0)
+    -- (with a finger sideways, and in from its side)
+    local slide = (1 - e) * 14 * (B.dir or 0) + K.swipeX(B, clock)
     local yy = y + 1.5 - mv.top
     local selY = yy + (B.cur - 1) * rh
     mv.selY = mv.selY and approach(mv.selY, selY, dt, 22) or selY
@@ -340,7 +341,7 @@ return function(K, env, T, A, partyView)
         K.addHit(K.R(x + 1, ry, w - 2, rh), "win", A.ROW + k, inner)
       end
     end
-    if n == 0 then K.text(T("bag.empty"), x, y + h / 2 - 3, 4.4, C.soft, "center", w) end
+    if n == 0 then K.text(T("bag.empty"), x + slide, y + h / 2 - 3, 4.4, C.soft, "center", w) end
     K.scissor(V.body)
     K.scrollbar(x + w - 1.5, y + 2, h - 4, mv.top, B.vis, max(B.vis, B.h))
     return rh
