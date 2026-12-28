@@ -3223,4 +3223,25 @@ if GEN == 1 then
   T.check(ctx.save.inventory.POKE_BALL == 5 and ctx.save.inventory.OAKS_PARCEL == 1, "nothing taken from the Bag")
 end
 
+-- ------- a translation mod's place names: Gen 2's landmarks patched, Gen 1's Town Map names in the strings catalogue
+
+do
+  local S = require("src.core.Strings")
+  local makePlay = assert(loadfile("mods/woob_os/src/gb/play.lua"))()
+  local P2 = makePlay(X._test.host, Gd, { placeWord = X._test.i18n.place })
+  local d = Gd.data()
+  if GEN == 2 then
+    local lm = d.gen2Landmarks.landmarks.LANDMARK_NEW_BARK_TOWN
+    local was = lm.name
+    lm.name = "BOURG\nGÉON"
+    T.eq(P2.place("NEW_BARK_TOWN"), "Bourg Géon", "a translated landmark, its accents small")
+    lm.name = was
+  else
+    local loc = d.field.townMap.locations.VIRIDIAN_FOREST
+    S.load({ strings = { [loc.name] = "FORÊT DE JADE" } })
+    T.eq(P2.place("VIRIDIAN_FOREST"), "Forêt De Jade", "the Town Map's name in the translation's words")
+    S.load({})
+  end
+end
+
 T.finish("woob_os gb (" .. GAME .. ")")

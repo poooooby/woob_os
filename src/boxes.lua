@@ -525,7 +525,7 @@ return function(engine, deps)
     local ok, info = pcall(MS and MS.getInfo or error, sec, nil, 0)
     if ok and type(info) == "table" and info.resolved then
       local n = info.rawName or info.name
-      if type(n) == "string" and n ~= "" then return titled(n) end
+      if type(n) == "string" and n ~= "" then return (deps.placeWord or titled)(n) end
     end
     return nil
   end

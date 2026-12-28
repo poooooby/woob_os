@@ -5,6 +5,12 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Fixed
+- **Place names with a translation mod.** Where a Pokémon is found, where it was met, the News, the Phone and the map
+  show the translation's names on every game; they stayed English on all but Gold, Silver and Crystal. Accented
+  capitals are written properly ("Ciudad Orquídea", not "Ciudad OrquÍdea"), in every name.
+- The 3D map on Ruby, Sapphire and Emerald keeps its Pokémon Centers, Marts and Gyms with a translation mod on.
+
 ## [1.5.1] - 2026-12-27
 
 ### Fixed

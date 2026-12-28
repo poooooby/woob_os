@@ -19,7 +19,8 @@ for _, n in ipairs({ "BROCK", "MISTY", "LT_SURGE", "ERIKA", "KOGA", "SABRINA", "
   LEADERS[n] = true
 end
 
-return function(H, Gd)
+return function(H, Gd, deps)
+  deps = deps or {}
   local engine = H.engine
   local gen = H.gen
   local Pl = {}
@@ -91,7 +92,7 @@ return function(H, Gd)
       name = loc and loc.name or nil
     end
     name = name or tostring(mapId):gsub("_%d*F$", ""):gsub("_", " ")
-    got = Gd.title(tostring(name):gsub("\n", " "))
+    got = deps.placeWord and deps.placeWord(name) or Gd.title((tostring(name):gsub("\n", " ")))
     names[mapId] = got
     return got
   end

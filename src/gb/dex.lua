@@ -24,13 +24,7 @@ local METHOD_ORDER = { grass = 1, surf = 2, rock = 3, old = 4, good = 5, super =
 -- (the types Gen 1 / 2 count physical)
 local PHYSICAL = { NORMAL = true, FIGHTING = true, FLYING = true, POISON = true, GROUND = true, ROCK = true, BUG = true,
                    GHOST = true, STEEL = true, BIRD = true }
-local KEEP = { HP = true, PP = true, TM = true, HM = true }
-local function unshout(text)
-  return (text:gsub("[%a\195\169]+", function(w)
-    if #w < 2 or w:find("%l") or KEEP[w] then return w end
-    return w:sub(1, 1) .. w:sub(2):lower()
-  end))
-end
+local unshout = tostring   -- (the words' T.unshout, set when the model is made)
 local function paragraph(text)
   if type(text) ~= "string" then return "" end
   text = text:gsub("<NEXT>", " "):gsub("{[^}]*}", ""):gsub("[\r\n\f\v]+", " "):gsub("%s+", " ")
@@ -40,6 +34,7 @@ end
 return function(H, Gd, deps)
   deps = deps or {}
   local T = deps.T
+  unshout = T and T.unshout or unshout
   local gen = H.gen
   -- (Dx.spawnArea: WoobleSpawns' places; the tests swap it)
   local Dx = { spawnArea = deps.spawnArea }

@@ -3231,6 +3231,19 @@ do
   T.eq(tt("TM24 THUNDERBOLT") .. "|" .. tt("HO-OH") .. "|" .. tt("MR. MIME") .. "|" .. tt("PROF.ELM") .. "|"
        .. tt("HP UP") .. "|" .. tt("Mr. Mime"), "TM24 Thunderbolt|Ho-Oh|Mr. Mime|Prof.Elm|HP Up|Mr. Mime",
        "titled: digits and HP / PP / TM / HM kept, hyphens and dots split words, a cased name left alone")
+  -- (a translation mod's names: accented capitals made small, the first letter kept big, an article's name big too)
+  T.eq(tt("ÉTANG GELÉ") .. "|" .. tt("CIUDAD ORQUÍDEA") .. "|" .. tt("SILBERHÖHLE") .. "|" .. tt("RUINES D'ALPHA") .. "|"
+       .. tt("L'OCEANE") .. "|" .. tt("FARFETCH'D") .. "|" .. tt("KNOFENSA-TURM") .. "|" .. tt("ワカバタウン") .. "|" .. tt("금빛시티"),
+       "Étang Gelé|Ciudad Orquídea|Silberhöhle|Ruines D'Alpha|L'Oceane|Farfetch'd|Knofensa-Turm|ワカバタウン|금빛시티",
+       "titled: accented capitals, run-on articles, Japanese and Korean left alone")
+  T.eq(I18n.unshout("Le POKéMON À côté d'ÉVOLI a 5 HP."), "Le Pokémon À côté d'Évoli a 5 HP.", "unshout: accented names too")
+  do
+    local S = require("src.core.Strings")
+    S.load({ strings = { ["VIRIDIAN FOREST"] = "FORÊT DE JADE" } })
+    T.eq(I18n.place("VIRIDIAN FOREST") .. "|" .. I18n.place("ROUTE 1") .. "|" .. I18n.place("NEW BARK\nTOWN"),
+         "Forêt De Jade|Route 1|New Bark Town", "place: a translation mod's name where it has one, else the game's")
+    S.load({})
+  end
   T.eq(I18n.commas(1234567) .. " " .. I18n.commas(999) .. " " .. I18n.commas(-1000), "1,234,567 999 -1,000",
        "commas: thousands grouped")
   local Kt = X._test.kit

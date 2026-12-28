@@ -459,7 +459,9 @@ return function(engine, deps)
       return tostring(Ms and call(Ms.name, def and def.regionMapSectionId) or "")
     end
     local Sections = engine("src.import.gba.map_sections_extract")
-    return tostring(Sections and call(Sections.getPlaceName, mapId, def and def.regionMapSectionId) or "")
+    local name = Sections and call(Sections.getPlaceName, mapId, def and def.regionMapSectionId)
+    local Strings = engine("src.core.Strings")
+    return tostring(name and Strings and call(Strings.lookup, name) or name or "")
   end
 
   function Pt.fieldMove(c, i, act, ui)

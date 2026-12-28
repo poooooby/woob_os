@@ -10,14 +10,31 @@
 --   T.languages() -> { { code, name } }, English first ; T.set(code) -> true | false ; T.code()
 --   T.has(key) (English has it)
 --   T.titled(name) -> a name in the game's capitals in a name's case (the one way every model does it)
+--   T.place(name) -> a place's name, titled, in a translation mod's words where one has it (the engine's catalogue
+--       of strings, keyed by the game's English: T.strings() -> src.core.Strings, set by main.lua)
+--   T.unshout(text) -> a sentence's shouted names alone in a name's case
 --   T.commas(n) -> a whole number with its thousands grouped, "1,234,567"
 
 -- (a word of a name: an abbreviation -- HP, PP, TM, HM -- or one with a digit -- TM24, HM01 -- kept as it is)
 local TITLE_KEEP = { HP = true, PP = true, TM = true, HM = true }
-local function titleWord(a, rest)
-  local w = a .. rest
+-- (small letters, the accented Latin ones too: UTF-8's C3 80..9E -> C3 A0..BE, but the multiplication sign; and
+-- C5 92, the OE. A C3 or a C5 only ever starts a letter, so no other script's bytes are touched)
+local function low(ch)
+  local c = ch:byte()
+  return c == 151 and "\195\151" or "\195" .. string.char(c + 32)
+end
+local function lower(s)
+  return (s:lower():gsub("\195([\128-\158])", low):gsub("\197\146", "\197\147"))
+end
+local function titleWord(w)
   if TITLE_KEEP[w] or w:find("%d") then return w end
-  return a:upper() .. rest:lower()
+  -- (an article run on, "L'OCEANE", "D'ALPHA": the name's own first letter big too)
+  local art, name = w:match("^(%a')([%a\195\197].*)$")
+  if not art then art, name = w:match("^(%a\226\128\153)([%a\195\197].*)$") end
+  if art then return art .. titleWord(name) end
+  -- (the first letter whole: two bytes for an accented one, "ILE" spelled with its accent)
+  local n = w:find("^[\195\197]") and 2 or 1
+  return w:sub(1, n) .. lower(w:sub(n + 1))
 end
 -- "PEWTER CITY" -> "Pewter City", "POKéMON LEAGUE" -> "Pokémon League" (é inside a word: a byte past 127 is part of
 -- it), "TM24 THUNDERBOLT" -> "TM24 Thunderbolt", "HO-OH" -> "Ho-Oh", "MR. MIME" -> "Mr. Mime", "PROF.ELM" ->
@@ -25,7 +42,14 @@ end
 local function titled(s)
   s = tostring(s or "")
   if s:find("%l") then return s end
-  return (s:gsub("(%a)([%w'\128-\255]*)", titleWord))
+  return (s:gsub("[%a\128-\255][%w'\128-\255]*", titleWord))
+end
+-- (the shouted names in a text -- BULBASAUR, POKéMON -- in a name's case; HP, PP, TM, HM and lone letters kept)
+local function unshout(text)
+  return (text:gsub("[%a\195\128-\191]+", function(w)
+    if w:find("%l") or #w < 2 or (#w == 2 and w:find("^\195")) then return w end
+    return titleWord(w)
+  end))
 end
 
 -- 1234567 -> "1,234,567" (a whole number, its thousands grouped)
@@ -100,6 +124,16 @@ return function(deps)
 
   function T.has(key) return en.strings[key] ~= nil end
   T.titled = titled
+  T.unshout = unshout
+  function T.place(name)
+    name = tostring(name or "")
+    local S = T.strings and T.strings()
+    if S and name ~= "" then
+      local ok, got = pcall(S.lookup, name)
+      if ok and type(got) == "string" and got ~= "" then name = got end
+    end
+    return titled((name:gsub("%s*\n%s*", " ")))
+  end
   T.commas = commas
   function T.code() return cur.code end
 

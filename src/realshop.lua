@@ -57,6 +57,11 @@ return function(engine, deps)
     local MS = engine("src.import.gba.map_sections_extract")
     local okI, info = pcall(MS and MS.getInfo or error, secId, mapId, floorNum)
     local name = okI and type(info) == "table" and info.resolved ~= false and info.name or nil
+    -- (the place in a translation mod's words, the floor after it as it was)
+    local raw = name and info.rawName
+    if raw and deps.T and deps.T.place and name:sub(1, #raw) == raw then
+      return mapId, deps.T.place(raw) .. titled(name:sub(#raw + 1)), floorNum
+    end
     -- (else the save menu's name for it, as the News has it)
     if not name and deps.place then
       local okP, n = pcall(deps.place, mapId)

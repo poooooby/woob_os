@@ -122,6 +122,7 @@ return function(mod, loadSibling, optionsRow, fontData)
                                padOn = function() return not env or env.padOption() end,
                                enabled = function() return option("desktop", true) ~= false end })
   local engine = Host.engine
+  if T then T.strings = function() return engine("src.core.Strings") end end
   -- (the typeface: Inter, or the one Settings > Display chose while it has the language's letters; src/typefaces.lua)
   local Tf = loadSibling(mod, "src/typefaces.lua")
   Tf = type(Tf) == "function" and Tf({
@@ -354,7 +355,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   end
   local Port = Gd and makePort and makePort(Host, Gd, { bank = function() return env.bank end,
                                                          bx = function() return env.bx end }) or nil
-  local Play = Gd and makePlay and makePlay(Host, Gd) or nil
+  local Play = Gd and makePlay and makePlay(Host, Gd, { placeWord = T and T.place }) or nil
   env.port = Port
   env.log = warn
   -- (the map's markers: the save's own)

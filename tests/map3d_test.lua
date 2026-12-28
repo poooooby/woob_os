@@ -959,5 +959,43 @@ do
   end
 end
 
+-- ------- a translation mod's names: shown, but nothing worked out from them (a place's kind, its Center, Mart, Gym)
+
+do
+  local S = require("src.core.Strings")
+  local id = RSE and "hoenn" or "kanto"
+  local function facts(r)
+    local out, n = {}, 0
+    for _, p in ipairs(r and r.places or {}) do
+      out[p.id] = table.concat({ tostring(p.sym), tostring(p.kind), tostring(p.census), tostring(p.center), tostring(p.mart),
+                                 tostring(p.hasGym) }, "/")
+      n = n + 1
+    end
+    return out, n
+  end
+  local a, nA = facts(Mdl.region(id))
+  local names = {}
+  if RSE then
+    local Ms = require("src.ui.game3.rse.mapsec")
+    for sec = 0, Ms.count() - 1 do
+      local e = Ms.entry(sec)
+      if e and e.name and e.name ~= "" then names[e.name] = "ÎLE " .. sec end
+    end
+  else
+    for sym, name in pairs(require("src.import.gba.region_map_extract").SECTION_NAMES) do names[name] = "ÎLE " .. #sym end
+  end
+  S.load({ strings = names })
+  Mdl.forget(id)
+  local r = Mdl.region(id)
+  S.load({})
+  local b, nB = facts(r)
+  local bad, shown
+  for k, v in pairs(a) do if b[k] ~= v then bad = v .. " -> " .. tostring(b[k]) end end
+  for _, p in ipairs(r and r.places or {}) do if not p.name:find("^Île ") then shown = p.name end end
+  T.check(nA > 10 and nA == nB and not bad, "translated names: the same places, kinds, Centers, Marts and Gyms (" .. tostring(bad) .. ")")
+  T.check(not shown, "and shown in the translation's words (" .. tostring(shown) .. ")")
+  Mdl.forget(id)
+end
+
 T.finish("woob_os map3d (" .. GAME .. ")")
 run.release()

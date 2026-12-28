@@ -708,4 +708,54 @@ end
 T.check(hasRow2, "the option on: the Pokédex's row in Settings again")
 if w then w.orig = realOrig end
 
+-- ------- a translation mod (the engine's strings catalogue, by the game's English): the places in its words
+
+do
+  local S = require("src.core.Strings")
+  -- (the cart's maps, as the running game has them: a map's section is read from there)
+  local Runtime, Dataset = require("src.core.game3.runtime"), require("src.core.game3.dataset")
+  local prevGame, prevRoot = Runtime._game, Dataset.cacheRootOverride
+  Dataset.cacheRootOverride = GAME .. "/data/generated/gba"
+  local okM, maps = pcall(Dataset.buildMaps)
+  Dataset.cacheRootOverride = prevRoot
+  T.check(okM and type(maps) == "table" and next(maps) ~= nil, "the cart's maps (" .. tostring(not okM and maps or "") .. ")")
+  Runtime._game = { data = { maps = okM and maps or {} } }
+  local function placesNow()
+    Dx.reset()
+    local out, n = {}, 0
+    for sp1 = 1, 411 do
+      for _, r in ipairs(Dx.where({ sp = sp1 })) do
+        if not out[r.place] then out[r.place], n = true, n + 1 end
+      end
+    end
+    return out, n
+  end
+  local names = {}
+  if GAME == "firered" or GAME == "leafgreen" then
+    local MS = require("src.import.gba.map_sections_extract")
+    MS.ensureGenerated()
+    for _, info in pairs(MS.SECTIONS) do if info.name then names[info.name] = "É" .. info.name .. " ÎLE" end end
+  else
+    local Ms = require("src.ui.game3.rse.mapsec")
+    for sec = 0, Ms.count() - 1 do
+      local e = Ms.entry(sec)
+      if e and e.name and e.name ~= "" then names[e.name] = "É" .. e.name .. " ÎLE" end
+    end
+  end
+  local _, before = placesNow()
+  S.load({ strings = names })
+  local after, n = placesNow()
+  local bad
+  for p in pairs(after) do
+    if p:sub(1, 2) ~= "É" or not p:find("Île", 1, true) then bad = p end
+  end
+  S.load({})
+  T.check(before > 20 and n == before and not bad, "every place in the translation's words, none merged (" .. before .. " / " .. n
+    .. ", " .. tostring(bad) .. ")")
+  local back = placesNow()
+  T.check(back["Route 1"] or back["Route 101"], "without it, the game's own")
+  Runtime._game = prevGame
+  Dx.reset()
+end
+
 T.finish("woob_os pokedex (" .. GAME .. ")")

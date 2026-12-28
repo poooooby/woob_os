@@ -47,13 +47,7 @@ local function nameOf(raw)
   return titled(raw), sex
 end
 -- (the game's shouted names -- BULBASAUR, GRASS, POKéMON -- in a sentence's case; HP, PP, TM, HM kept)
-local KEEP = { HP = true, PP = true, TM = true, HM = true }
-local function unshout(text)
-  return (text:gsub("[%a\195\169]+", function(w)
-    if #w < 2 or w:find("%l") or KEEP[w] then return w end
-    return w:sub(1, 1) .. w:sub(2):lower()
-  end))
-end
+local unshout = tostring   -- (the words' T.unshout, set when the model is made)
 -- (a dex text: one paragraph, as the game's lines run on)
 local function paragraph(text)
   if type(text) ~= "string" then return "" end
@@ -64,6 +58,7 @@ return function(engine, deps)
   deps = deps or {}
   local T = deps.T
   titled = T and T.titled or titled
+  unshout = T and T.unshout or unshout
   -- (Dx.wooble: WoobleDex's exports; Dx.spawnArea / speciesId / mapGroupNum: WoobleSpawns' places; the tests
   -- swap them)
   local Dx = { wooble = deps.wooble, spawnArea = deps.spawnArea, speciesId = deps.speciesId,
@@ -77,8 +72,10 @@ return function(engine, deps)
   end
 
   local pages, prevOf, whereOf, entriesPack, formIndex = {}, nil, nil, nil, nil
+  local places = {}   -- (a map's name, kept: placeAt)
   function Dx.reset()
     pages, prevOf, whereOf, entriesPack, formIndex = {}, nil, nil, nil, nil
+    places = {}
   end
 
   local function family()
@@ -305,7 +302,6 @@ return function(engine, deps)
   end
 
   -- (a map's name by its group and number, `key` when the game has none; kept)
-  local places = {}
   local function placeAt(group, num, key)
     local MC = engine("src.import.gba.map_catalog")
     local id

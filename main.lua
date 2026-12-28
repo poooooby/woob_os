@@ -208,6 +208,7 @@ return function(mod)
     engineMods[name] = m
     return m or nil
   end
+  if T then T.strings = function() return engine("src.core.Strings") end end
   -- (the typeface: Inter, or the one Settings > Display chose while it has the language's letters; src/typefaces.lua)
   local Tf = loadSibling(mod, "src/typefaces.lua")
   Tf = type(Tf) == "function" and Tf({
@@ -489,7 +490,7 @@ return function(mod)
     haptic = function(kind) if SC.hp then SC.hp.play(kind) end end,
     itemIcon = itemIcon, monIcon = monIcon,
     prewarm = function(names, priority) if Sh then Sh.prewarm(names, priority) end end,
-    inv = makeInv and makeInv(engine, { titled = T and T.titled }), mb = makeMb and makeMb(engine), bx = makeBx and makeBx(engine, { titled = T and T.titled }),
+    inv = makeInv and makeInv(engine, { titled = T and T.titled }), mb = makeMb and makeMb(engine), bx = makeBx and makeBx(engine, { titled = T and T.titled, placeWord = T and T.place }),
     mart = makeMart and makeMart(engine, { save = mod.save }),
     monIconOf = monIconOf, monPic = monPic, forgetMon = forgetMon, log = warn, boxWall = boxWall, boxWallCount = boxWallCount, itemName = itemName,
     T = T, wall = Wall, gameId = gameId, wallpaper = wallpaper,
@@ -790,7 +791,7 @@ return function(mod)
     local ok, n = pcall(SaveMenu and SaveMenu.locationName or error, probe)
     -- (PALLET TOWN is also what a map with no section reads as: believed only for Pallet's own maps)
     if ok and type(n) == "string" and n ~= ""
-       and (n ~= "PALLET TOWN" or tostring(mapId):upper():find("PALLET", 1, true)) then return titled(n) end
+       and (n ~= "PALLET TOWN" or tostring(mapId):upper():find("PALLET", 1, true)) then return T and T.place(n) or titled(n) end
     return titled((tostring(mapId or "?"):gsub("^%u%u_", ""):gsub("_", " ")))
   end
   -- the Mart's clerk: the game's own overworld sprite (FireRed / LeafGreen's clerk, Ruby / Sapphire /
@@ -1018,7 +1019,7 @@ return function(mod)
       cache = mod.cache, loadData = T and T.loadData, version = version, engine = Version and Version.engine,
       data = love and love.data, log = warn }) or nil
     local Model = makeMapModel(engine, { pixels = pixels, gameId = gameId, maps = mapDefs, world = World, log = warn,
-      titled = T and T.titled,
+      titled = T and T.titled, placeWord = T and T.place,
                                          mapCache = MapCache })
     -- (the places' objectives, the mod option Map Objectives: the story's beats, gyms, key items, people, shops)
     if SC.objectives and SC.objectivesView then
@@ -1161,7 +1162,7 @@ return function(mod)
   -- the PokéNav's apps: the Phone (its contacts, the game's calls, recents and favourites in the
   -- save) and Condition (the contest conditions, the Pokéblock case)
   if makePhone then
-    env.phone = makePhone(engine, { save = mod.save, now = os.time, titled = T and T.titled,
+    env.phone = makePhone(engine, { save = mod.save, now = os.time, titled = T and T.titled, placeWord = T and T.place,
                                     image = function(path) return mod.assets:image(path) end })
   end
   if makeCondition and env.bx then env.condition = makeCondition(engine, { bx = env.bx, titled = T and T.titled }) end

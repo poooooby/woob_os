@@ -84,6 +84,15 @@ return function(engine, deps)
   -- "PEWTER CITY" -> "Pewter City" ; "POKéMON TOWER" -> "Pokémon Tower" ; "S.S. ANNE" kept dotted
   local titled = deps.titled or tostring
   M.titled = titled
+  local placeWord = deps.placeWord or titled
+  -- (Ruby / Sapphire / Emerald: a section's name in the game's English, for what's worked out from it -- its kind,
+  -- its maps' names; RM.mapName's is a translation mod's where there is one)
+  local function englishName(sec, shown)
+    local Ms = engine("src.ui.game3.rse.mapsec")
+    local ok, e = pcall(Ms and Ms.entry or error, sec)
+    local n = ok and type(e) == "table" and e.name
+    return type(n) == "string" and n ~= "" and n or tostring(shown or "")
+  end
   -- "MAPSEC_PEWTER_CITY" or "PEWTER CITY" -> "PewterCity" (the game's map names)
   local function camel(s)
     s = tostring(s or ""):gsub("^MAPSEC_", ""):gsub("_POKECENTER$", "")
@@ -441,9 +450,10 @@ return function(engine, deps)
         if m ~= NONE then
           local okN, raw = pcall(RM.mapName, m)
           local name = okN and raw or ""
-          local sym = symOf[m] or tostring(name):upper():gsub("[^%w]+", "_"):gsub("_$", "")
-          local kind = (m >= first and m <= last) and "town" or (tostring(name):find("^ROUTE") and "route" or "landmark")
-          addCell(places, byId, m, c, r + 1, { sym = sym, kind = kind, name = titled(name), census = camel(name),
+          local en = englishName(m, name)
+          local sym = symOf[m] or en:upper():gsub("[^%w]+", "_"):gsub("_$", "")
+          local kind = (m >= first and m <= last) and "town" or (en:find("^ROUTE") and "route" or "landmark")
+          addCell(places, byId, m, c, r + 1, { sym = sym, kind = kind, name = placeWord(name), census = camel(en),
             peak = PEAKS[sym] })
         end
       end
@@ -763,9 +773,10 @@ return function(engine, deps)
         local okN, raw = pcall(RM and RM.mapName or error, sec)
         local name = okN and type(raw) == "string" and raw or ""
         if name == "" then return nil end
-        local sym = symOf[sec] or name:upper():gsub("[^%w]+", "_"):gsub("_$", "")
-        local kind = (sec >= first and sec <= last) and "town" or (name:find("^ROUTE") and "route" or "landmark")
-        p = { id = sec, cells = {}, sym = sym, kind = kind, name = titled(name), census = camel(name), peak = PEAKS[sym] }
+        local en = englishName(sec, name)
+        local sym = symOf[sec] or en:upper():gsub("[^%w]+", "_"):gsub("_$", "")
+        local kind = (sec >= first and sec <= last) and "town" or (en:find("^ROUTE") and "route" or "landmark")
+        p = { id = sec, cells = {}, sym = sym, kind = kind, name = placeWord(name), census = camel(en), peak = PEAKS[sym] }
       end
       bySec[sec] = p
       all[#all + 1] = p

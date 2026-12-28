@@ -207,7 +207,7 @@ return function(engine, deps)
       local okB, nearby = pcall(MC.shouldDoNearbyMessage, s, e)
       local c = { key = (e.isSpecialTrainer and "h" or "t") .. tostring(e.headerId), entry = e,
                   name = okN and titled(name) or "?", desc = okN and titled(desc) or "",
-                  pic = okP and tonumber(pic) or -1, place = okM and place and titled(place) or "",
+                  pic = okP and tonumber(pic) or -1, place = okM and place and (deps.placeWord or titled)(place) or "",
                   rematch = okR and rematch == true, nearby = okB and nearby == true, canCall = true, check = {} }
       if e.isSpecialTrainer and c.pic < 0 then
         local okH, h = pcall(MC.header, e.headerId)
@@ -241,7 +241,7 @@ return function(engine, deps)
       info = okT and info or {}
       local c = { key = "r" .. tostring(row.rematchTableIdx), row = row, name = titled(info.name or "?"),
                   desc = titled(info.className or ""), pic = tonumber(info.pic) or -1,
-                  place = okR and titled(Data.sectionName(region, row.regionMapSectionId)) or "",
+                  place = okR and (deps.placeWord or titled)(Data.sectionName(region, row.regionMapSectionId)) or "",
                   rematch = (tonumber(row.rematchNo) or 0) ~= 0, nearby = false, canCall = false, check = {} }
       local lines = man.descriptions and man.descriptions[row.descriptionId]
       local st = man.strings or {}
