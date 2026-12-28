@@ -468,6 +468,16 @@ do
     if okP then nMarts = Marts.install(pack) end
   end
   T.check((tonumber(nMarts) or 0) > 0, "the cart's shops' stocks (" .. tostring(nMarts) .. ")")
+  -- (every class's name another language's, as a translation mod has them: the leaders told by its number)
+  do
+    local Tr = require("src.core.game3.scripting.trainers")
+    local get0 = Tr.get
+    Tr.get = function(id)
+      local t = get0(id)
+      if t then t.className = "KLASSE " .. tostring(t.class) end
+      return t
+    end
+  end
   local Ob = dofile(MOD .. "map3d/objectives.lua")(engine, {
     shopKind = dofile(MOD .. "map3d/shop_kind.lua")(),
     maps = function() return maps end, gameId = function() return GAME end, T = Words, log = print,

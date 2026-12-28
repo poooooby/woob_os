@@ -63,7 +63,8 @@ local PEOPLE = {
 local ONCE = { trade = true }
 local PEOPLE_ORDER = { "tutor", "relearner", "deleter", "nameRater", "daycare", "trade", "lottery" }
 -- (the Champion is the story's own beat there: its rival's name is the player's choice)
-local TRAINER_KIND = { LEADER = "gym", ELITE_FOUR = "elite", ["ELITE FOUR"] = "elite" }
+-- (by the class's number: its name is the language's, with a translation mod)
+local TRAINER_KIND = { TRAINER_CLASS_LEADER = "gym", TRAINER_CLASS_ELITE_FOUR = "elite" }
 -- (people known by their house's map: Ruby / Sapphire / Emerald's Name Rater calls nothing of its own)
 local HOUSE = { NAME_RATER = "nameRater", MOVE_DELETER = "deleter", DAYCARE = "daycare" }
 -- (and by their own script's name: Ruby / Sapphire's Name Rater lives in a house numbered like any other)
@@ -99,6 +100,11 @@ return function(engine, deps)
     local Constants = engine("src.core.game3.constants")
     local C = Constants and call(Constants.of, gid)
     local specials = C and C.specials and C.specials.byId or {}
+    local kindOfClass = {}
+    for name, kind in pairs(TRAINER_KIND) do
+      local cls = C and tonumber(call(C.id, C, "trainer_classes", name))
+      if cls then kindOfClass[cls] = kind end
+    end
     local okF, Flags = pcall(engine, "src.core.game3.constants." .. cgame .. ".flags")
     -- (a flag's name by its number: from the names, which have the system flags -- the Badges -- byId lacks)
     local flagName = {}
@@ -316,7 +322,7 @@ return function(engine, deps)
               for _, v in pairs(cmd) do if type(v) == "string" and B.scripts[v] then add(v) end end
               local tid = tonumber(cmd.trainer or cmd[1])
               local info = tid and Tr and call(Tr.get, tid)
-              local kind = type(info) == "table" and TRAINER_KIND[info.className]
+              local kind = type(info) == "table" and kindOfClass[tonumber(info.class) or -1]
               -- (one each: a rematch's team is the same person)
               local who = kind and ("t" .. kind .. tostring(info.name))
               if kind and not b.seen[who] then

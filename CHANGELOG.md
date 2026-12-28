@@ -8,6 +8,9 @@ All notable changes to this mod are documented here, in
 ### Fixed
 - **Department stores with a translation mod**: a floor keeps the colours of what it sells (medicine, TMs, battle
   items) in any language, on every game.
+- **Map Objectives with a translation mod** (FireRed, LeafGreen, Ruby, Sapphire, Emerald): Gym Leaders and the Elite
+  Four are listed in any language.
+- **Emerald's phone calls in Spanish**: who's calling is shown, with their picture.
 
 ## [1.5.4] - 2026-12-28
 

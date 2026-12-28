@@ -494,6 +494,10 @@ end
 do
   local name, text = Fc.parse("\226\128\166 \226\128\166\n\226\128\166 Beep!\n\nSCOTT: Hiya, WOS!\n\nBye: now.")
   T.check(name == "SCOTT" and text == "Hiya, WOS!\n\nBye: now.", "the beep and the name off the front, nothing else")
+  name, text = Fc.parse("\194\161Bip!\n\nBLASCO: \194\161Hey, hola!\n\nAdi\195\179s.")
+  T.check(name == "BLASCO" and text == "\194\161Hey, hola!\n\nAdi\195\179s.", "Spanish's beep, a word with no dots")
+  name, text = Fc.parse("\194\161Bip!\n\nHola.")
+  T.check(name == nil and text == "\194\161Bip!\n\nHola.", "a word like it with no name after: left")
   name, text = Fc.parse("Hello there.\n\nIt's me: MAY.")
   T.check(name == nil and text == "Hello there.\n\nIt's me: MAY.", "no name to take off: the words as they are")
   name, text = Fc.parse("")

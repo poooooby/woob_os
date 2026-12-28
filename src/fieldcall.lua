@@ -66,11 +66,14 @@ return function(deps)
 
   -- ------- the words
 
-  -- a script's words as the game has them: "… … … … Beep!", then "SCOTT: Hiya!"
+  -- a script's words as the game has them: "… … … … Beep!", then "SCOTT: Hiya!" (in Spanish "¡Bip!" alone, or
+  -- "¡Bip, bip!": a short word or two before a name)
   function Fc.parse(text)
     text = tostring(text or ""):gsub("\r", "")
     local first, rest = text:match("^(.-)\n\n(.*)$")
     if first and first:gsub("^%s+", ""):sub(1, #DOTS) == DOTS and not first:find(":", 1, true) and rest:find("%S") then
+      text = rest
+    elseif first and #first <= 16 and first:sub(-1) == "!" and not first:find("[:\n]") and rest:find("^%s*[^:\n]+:%s") then
       text = rest
     end
     local name, after = text:match("^%s*([^:\n]+):%s*(.*)$")
