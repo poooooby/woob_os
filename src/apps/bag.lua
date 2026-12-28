@@ -8,7 +8,7 @@
 --   Bc = bag(env, T, A, Pc)            Pc: the party's controller (its prompts' input)
 --   B = Bc.open(m, ctx)                m: ctx.menu ({ kind = "bag", battle, location, ... }) -> the state
 --   Bc.input(B, input, nav) / Bc.tap(B, arg) -> "close" | "party" (the party to open over it: B.wantParty)
---     | nil ; Bc.tick(B, clock) ; Bc.hints(B) ; Bc.refresh(B) ; Bc.ui(B)
+--     | nil ; Bc.swipe(B, phase, dx) (a finger sideways: another pocket) ; Bc.tick(B, clock) ; Bc.hints(B) ; Bc.refresh(B) ; Bc.ui(B)
 
 local max, min, floor = math.max, math.min, math.floor
 
@@ -238,8 +238,21 @@ return function(env, T, A, Pc)
   Bc.turn = turn
   local function toPocket(B, i)
     if i == B.pi or not B.pockets[i] then return end
+    local d = i > B.pi and 1 or -1
     turn(B, i - B.pi)
-    B.dir = i > B.pi and 1 or -1
+    B.dir = d
+  end
+  -- a finger sideways (the kit's K.swipeTo): left the next pocket, right the one before, the list going with it;
+  -- only over the plain list, never with a menu, words or an item being moved
+  function Bc.swipe(B, phase, dx)
+    local free = not (B.done or B.pd or B.wait or B.prompt or B.m.demo or B.m.tmDemo) and B.view == "list" and #B.pockets > 1
+    if phase == "begin" then return free end
+    env.K.swipeTo(B, phase, dx, now(), function(d)
+      if not free then return false end
+      turn(B, d)
+      B.dir = 0   -- (the swipe's own slide brings it in)
+      return true
+    end)
   end
 
   local function qtyFor(B, kind, row, cap)

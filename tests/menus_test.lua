@@ -954,6 +954,43 @@ bframe(1, "right")
 T.check(B.pi ~= pi0, "Right: the next pocket")
 bframe(1, "left")
 T.eq(B.pi, pi0, "Left: back")
+-- (by touch: a finger sideways turns the pocket, the list going with it; short or up and down it doesn't; not
+-- under an item's menu; a tab tapped, the list in from its side)
+do
+  local function drag(dx, dy)
+    local x, y = K.X(90), K.Y(80)
+    Tm.pointer({ id = 7, phase = "pressed", x = x, y = y })
+    Tm.pointer({ id = 7, phase = "moved", x = x + dx * K.sc / 2, y = y + dy * K.sc / 2 })
+    Tm.pointer({ id = 7, phase = "moved", x = x + dx * K.sc, y = y + dy * K.sc })
+    local held = B.dragX
+    bframe(1)
+    Tm.pointer({ id = 7, phase = "released", x = x + dx * K.sc, y = y + dy * K.sc })
+    return held
+  end
+  local n = #B.pockets
+  local held = drag(-40, 3)
+  T.check(held and math.abs(held + 40) < 0.01, "a finger sideways on the Bag: the list goes with it")
+  T.check(B.pi == pi0 % n + 1 and B.slideFrom > 0, "swiped left: the next pocket, in from the right")
+  bframe(2)
+  drag(40, -3)
+  T.check(B.pi == pi0 and B.slideFrom < 0, "swiped right: the one before")
+  drag(-14, 0)
+  T.eq(B.pi, pi0, "a short one: the same pocket")
+  T.eq(drag(-30, 34), nil, "more down than sideways: a scroll")
+  T.eq(B.pi, pi0, "and the same pocket")
+  toRow(B, POTION)
+  local at = B.pi
+  bframe(1, "a")
+  T.eq(drag(-40, 0), nil, "no swipe under an item's menu")
+  T.check(B.pi == at and B.view == "menu", "the menu still up")
+  bframe(1, "b")
+  -- (pockets are 800 on: a tap on a tab further on, and back)
+  local W2, other = Tm.state().win, pi0 < n and pi0 + 1 or 1
+  for i = 1, n do if i ~= other and B.pi ~= other then W2.tap(800 + other) end end
+  T.check(B.pi == other and B.dir == (other > at and 1 or other < at and -1 or B.dir), "a tab tapped: that pocket, in from its side")
+  for _ = 1, 8 do if B.pi == pi0 then break end bframe(1, "right") end
+  T.check(not Tm.state().winFailed, "drawn all along")
+end
 -- (a Potion used: the party over the Bag, then back to it)
 T.check(toRow(B, POTION), "the Potions found")
 bframe(1, "a")

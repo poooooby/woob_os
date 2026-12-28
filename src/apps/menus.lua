@@ -242,9 +242,17 @@ return function(ctx, env, makeSummary, makeParty, makeBag)
     if not S then return end
     S.top = max(0, min(max(0, S.h - S.vis), S.top - dy))
   end
-  -- (a finger sideways on a summary, its own or the party's: another Pokémon)
+  -- (a finger sideways: on a summary, its own or the party's, another Pokémon; on the Bag another pocket)
   function W.swipe(phase, dx)
     local S = nil
+    if st.page == "bag" and st.bag and not st.closed and not st.forgetFor then
+      if phase == "begin" then
+        st.swiped = st.bag
+        return Bc.swipe(st.bag, phase, dx)
+      end
+      if st.swiped == st.bag then Bc.swipe(st.bag, phase, dx) end
+      return
+    end
     if st.closed then S = nil
     elseif st.page == "party" and not st.forgetFor then S = st.party.view == "summary" and st.party.sum or nil
     elseif st.page == "summary" or st.forgetFor then S = st.sum end

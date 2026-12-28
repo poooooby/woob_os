@@ -9,6 +9,12 @@ All notable changes to this mod are documented here, in
 - **Department stores with a translation mod**: a floor keeps the colours of what it sells (medicine, TMs, battle
   items) in any language, on every game.
 
+## [1.5.4] - 2026-12-28
+
+### Fixed
+- **The Bag by touch**: swipe left for the next pocket and right for the one before, on every game. A pocket's tab
+  tapped brings its list in from the side it's on.
+
 ## [1.5.3] - 2026-12-28
 
 ### Fixed
