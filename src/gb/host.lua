@@ -818,11 +818,15 @@ return function(mod, deps)
   function H.startRows(list, row)
     if type(list) ~= "table" then return list end
     local at, gear = nil, nil
+    -- (Red / Blue / Yellow's rows are their words: SAVE as a translation mod has it too)
+    local Strings = gen == 1 and H.engine("src.core.Strings") or nil
+    local okW, saveWord = pcall(Strings and Strings.lookup or error, "SAVE")
+    if not okW then saveWord = nil end
     for i, e in ipairs(list) do
       if type(e) == "table" then
         if e.woobOs then return list end
         local id = e.value or e.id or e.label
-        if type(id) == "string" and id:upper() == "SAVE" and not at then at = i end
+        if type(id) == "string" and (id:upper() == "SAVE" or id == saveWord) and not at then at = i end
         if type(id) == "string" and id:lower() == "pokegear" then gear = i end
       end
     end

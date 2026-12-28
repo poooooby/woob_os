@@ -3244,4 +3244,17 @@ do
   end
 end
 
+-- (Gen 1's START rows are their words: WoobPad's found its place by "SAVE", and was lost with a translation mod on)
+if GEN == 1 then
+  local S = require("src.core.Strings")
+  S.load({ strings = { SAVE = "SAUVER" } })
+  local list = require("src.ui.StartMenu").new(game).items
+  S.load({})
+  local at, sv
+  for i, e in ipairs(list) do
+    if e.label == "WOOBPAD" then at = i elseif e.label == "SAUVER" then sv = i end
+  end
+  T.check(at ~= nil and sv == at + 1, "a translated START menu: WoobPad's row still above SAVE (" .. tostring(at) .. ", " .. tostring(sv) .. ")")
+end
+
 T.finish("woob_os gb (" .. GAME .. ")")

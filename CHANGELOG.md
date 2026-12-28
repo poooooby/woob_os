@@ -5,7 +5,10 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-27
+
 ### Fixed
+- Red, Blue and Yellow: WoobPad stays in the START menu with a translation mod on.
 - **Place names with a translation mod.** Where a Pokémon is found, where it was met, the News, the Phone and the map
   show the translation's names on every game; they stayed English on all but Gold, Silver and Crystal. Accented
   capitals are written properly ("Ciudad Orquídea", not "Ciudad OrquÍdea"), in every name.
