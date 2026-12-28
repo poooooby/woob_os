@@ -41,6 +41,14 @@ return function(engine, deps)
     return ok and id or nil
   end
 
+  -- an item's constant as a name ("SUPER POTION"): what a shelf holds is told by it, not by the item's own
+  -- name, which a translation mod changes; nil: a mod's item
+  local function constName(s, id)
+    local Constants, Profile = engine("src.core.game3.constants"), engine("src.core.game3.profile")
+    local ok, name = pcall(function() return Constants.of(Profile.forSession(s).id).items.byId.ITEM_[tonumber(id)] end)
+    return ok and type(name) == "string" and (name:gsub("^ITEM_", ""):gsub("_", " ")) or nil
+  end
+
   -- "CELADON CITY" -> "Celadon City" (the game's capitals as a name)
   local function titled(s)
     s = tostring(s or ""):gsub("{[^}]*}", "")
@@ -161,7 +169,7 @@ return function(engine, deps)
       end
       if row then
         rows[#rows + 1] = row
-        names[#names + 1] = row.name
+        names[#names + 1] = not decor and constName(s, id) or row.name
       end
     end
     if #rows == 0 then return nil end

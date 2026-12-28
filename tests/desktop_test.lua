@@ -4233,6 +4233,22 @@ do
     end
   end
   T.check(Rs ~= nil, "the real shops are made")
+  -- (a department store's floor takes its look from what's on its shelves, whatever language the names are in)
+  do
+    local Map, Items = require("src.core.game3.map"), require("src.core.game3.items_data")
+    local def0, info0 = Map.currentDef, Items.info
+    Map.currentDef = function() return { id = "FR_CELADON_DEPARTMENT_STORE_2F" } end
+    local en = Rs.make({ items = { POTION }, session = s })
+    Items.info = function(id)
+      local info = info0(id)
+      if info and id == POTION then info.name = "ZTRANK" end
+      return info
+    end
+    local other = Rs.make({ items = { POTION }, session = s })
+    Items.info, Map.currentDef = info0, def0
+    T.check(en and other and en.theme and other.theme == en.theme, "a translated Potion's floor keeps its look")
+    T.check(other and other.tabs()[1].rows[1].name == "ZTRANK", "its name is the translation's")
+  end
   local closedN = 0
   s.money = 5000
   local balls0 = Bag.get(s.bag, 4) or 0

@@ -129,7 +129,8 @@ return function(H, Gd, deps)
           if has(s, id) then row.soldOut = true end
         end
         rows[#rows + 1] = row
-        names[#names + 1] = name
+        -- (what the shelf holds by the ids: a translation mod changes the names)
+        names[#names + 1] = it and type(id) == "string" and id:gsub("_", " ") or name
       end
     end
     if #rows == 0 then return nil end
