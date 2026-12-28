@@ -398,8 +398,16 @@ return function(engine, deps)
   local function whereNow(sp)
     local cart = where()[sp] or {}
     local Sa = Dx.spawnArea
-    local id = Sa and Dx.speciesId and Dx.speciesId(sp)
-    local rows = id and Sa.rows(id)
+    local rows
+    if Sa then
+      -- (its National number too, a base species' only: a translation mod changes the ids, not the numbers)
+      local Pk = engine("src.core.game3.pokemon")
+      local okN, nat = pcall(Pk and Pk.national or error, sp)
+      local okB, base = pcall(Pk and Pk.speciesFromNational or error, okN and nat or nil)
+      nat = okN and okB and base == sp and nat or nil
+      local id = Dx.speciesId and Dx.speciesId(sp)
+      rows = (id or nat) and Sa.rows(id, nat)
+    end
     if not rows then return cart end
     local list, byKey = {}, {}
     for _, r in ipairs(cart) do

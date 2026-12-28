@@ -1185,7 +1185,8 @@ return function(mod)
   -- (the WoobPad option: off, no START row, and the game's own PokéNav)
   env.padOption = function() return option("woobpad", true) ~= false end
   -- (WoobleSpawns, modern_spawns: the wild Pokémon it places, for the Where tab; its species by id, a
-  -- slot's id from the content registry, read once; a map's group and number from its encounter record)
+  -- slot's id from the content registry, read once and again after the species pack is (on Gen 3 an id is made
+  -- from the name, which a translation mod changes); a map's group and number from its encounter record)
   local function registry(name)
     local reg = mod.content and mod.content[name]
     return type(reg) == "table" and reg or nil
@@ -1231,7 +1232,7 @@ return function(mod)
                                 wooble = wooble, gameId = gameId, spawnArea = spawnArea, speciesId = speciesId,
                                 mapGroupNum = mapGroupNum })
     local P = engine("src.core.game3.pokemon")
-    if P and P.onReload then pcall(P.onReload, function() env.dex.reset() end, "woob_os_dex") end
+    if P and P.onReload then pcall(P.onReload, function() idOfSlot = nil env.dex.reset() end, "woob_os_dex") end
     env.cry = function(sp)
       local Audio = engine("src.core.game3.audio")
       if Audio and Audio.playCry then pcall(Audio.playCry, sp) end

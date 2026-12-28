@@ -257,6 +257,25 @@ do
     tod = "on"
     sea = rowOf(page(129).where, "Sea B", "surf")
     T.check(sea and sea.when == "night", "TIME OF DAY SPAWNS: each period asked, only at night says so")
+    -- (a translation mod: the engine's id is made from the name, so Magikarp is MAGICARPE to us while
+    -- WoobleSpawns' tables were made with MAGIKARP, the id its candidates give for National number 129)
+    tod, useEnc = "off", true
+    local plain = page(129).where
+    local wasId, wasSpawns = Dx.speciesId, Sa.spawns
+    local ex = wasSpawns()
+    ex.candidates = function()
+      return { { id = "MAGIKARP_GALAR", dex = 129, form = "GALAR", baseSpecies = "MAGIKARP" }, { id = "MAGIKARP", dex = 129 },
+               { id = "PIDGEY", dex = 16 } }
+    end
+    Dx.speciesId = function(s) return s == karpSp and "MAGICARPE" or nil end
+    Sa.spawns = function() return ex end
+    for _, enc in ipairs({ true, false }) do
+      ex.encounters = enc and encounters or nil
+      w = page(129).where
+      T.eq(#w, #plain, "a translated name: every place still there" .. (enc and "" or " (worked out from its tables)"))
+      T.check(rowOf(w, "Lake A", "grass") and rowOf(w, "Sea B", "surf"), "a translated name: its own rows among them")
+    end
+    Dx.speciesId, Sa.spawns = wasId, wasSpawns
     tod, useEnc = "off", false
     on = false
     local back = page(129).where

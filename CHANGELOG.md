@@ -5,6 +5,12 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-28
+
+### Fixed
+- **The Pokédex's Where with WoobleSpawns and a translation mod** (FireRed, LeafGreen, Ruby, Sapphire, Emerald): a
+  Pokémon whose name the translation changes shows its places, in place of "not found in the wild".
+
 ## [1.5.2] - 2026-12-27
 
 ### Fixed

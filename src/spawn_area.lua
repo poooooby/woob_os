@@ -10,9 +10,13 @@
 --
 --   Sa = SpawnArea({ spawns = fn -> exports | nil, gen = 1 | 2 | 3 })
 --   Sa.active() -> the exports while it's on, else nil (read when a page is made, never per frame)
---   Sa.rows(id) -> { { mapId, method, lo, hi, chance (0..100), rare?, when? ("day" | "night") } } | nil
+--   Sa.rows(id, nat) -> { { mapId, method, lo, hi, chance (0..100), rare?, when? ("day" | "night") } } | nil
 --                  (nil: it's off; `id` its species id, "PIKACHU"; `rare`: a legendary's home, met
 --                  1 in 1024 or so; `when`: only then, with TIME OF DAY SPAWNS on)
+--                  `id` may be a list of ids; `nat`: a species' own National number (nil for a form). On Gen 3
+--                  the engine makes a species' id from its name, so with a translation mod WEEDLE is ASPICOT
+--                  from the moment the names are read again, while WoobleSpawns' tables keep the ids they were
+--                  made with: the id it knows the number by (its candidates) is asked for too
 --   Sa.replaces(method) -> true for a method whose cart rows its own stand in for
 
 local floor, max, min = math.floor, math.max, math.min
@@ -58,9 +62,10 @@ return function(deps)
 
   function Sa.replaces(method) return REPLACES[gen][method] == true end
 
-  local function has(list, id)
+  -- (`ids`: a set of the species' ids)
+  local function has(list, ids)
     for _, v in ipairs(list) do
-      if v == id then return true end
+      if ids[v] then return true end
     end
     return false
   end
@@ -70,8 +75,23 @@ return function(deps)
     return ok and got or nil
   end
 
-  -- the share of one table (and its pools) that is `id`, percent, and its levels; nil when no slot is
-  local function matchSlots(slots, weights, pools, id, poolBase)
+  -- WoobleSpawns' own id for each National number (forms left out), read once: its pool is made once
+  local natOf, natFrom
+  local function ownId(ex, nat)
+    if natFrom ~= ex then
+      local list = call(ex.candidates, { includeSpecial = true })
+      if type(list) ~= "table" or #list == 0 then return nil end
+      natOf, natFrom = {}, ex
+      for _, c in ipairs(list) do
+        local n = tonumber(c.dex)
+        if n and c.id and not c.form and not c.baseSpecies and not natOf[n] then natOf[n] = c.id end
+      end
+    end
+    return natOf[nat]
+  end
+
+  -- the share of one table (and its pools) that is one of `ids`, percent, and its levels; nil when no slot is
+  local function matchSlots(slots, weights, pools, ids, poolBase)
     local chance, lo, hi = 0, nil, nil
     local allLo, allHi
     for i, s in ipairs(slots) do
@@ -82,8 +102,8 @@ return function(deps)
       local pool = pools and pools[(poolBase or 0) + i]
       local share = 0
       if type(pool) == "table" and #pool > 0 then
-        if has(pool, id) then share = w / #pool end
-      elseif s.species == id then
+        if has(pool, ids) then share = w / #pool end
+      elseif ids[s.species] then
         share = w
       end
       if share > 0 then
@@ -96,7 +116,7 @@ return function(deps)
 
   -- one map's kind at one period -> chance, lo, hi (chance 0: it isn't in the table: a legendary's home),
   -- the table's own level range for that case
-  local function oneKind(ex, mapId, kind, period, id)
+  local function oneKind(ex, mapId, kind, period, ids)
     local t = call(ex.tableFor, mapId, kind, period)
     if type(t) ~= "table" then return nil end
     local pools = call(ex.poolFor, mapId, kind, period)
@@ -107,7 +127,7 @@ return function(deps)
       for k, time in ipairs(G2_TIMES) do
         local slots = type(t.slots) == "table" and t.slots[time]
         if type(slots) == "table" then
-          local c, l, h, al, ah = matchSlots(slots, G2_LAND, pools, id, (k - 1) * 7)
+          local c, l, h, al, ah = matchSlots(slots, G2_LAND, pools, ids, (k - 1) * 7)
           if c > best then best, lo, hi = c, l, h end
           aLo, aHi = min(aLo or al or 0, al or 0), max(aHi or ah or 0, ah or 0)
         end
@@ -122,7 +142,7 @@ return function(deps)
         local c = tonumber(r.chance) or prev
         local l = tonumber(r.level) or 0
         aLo, aHi = min(aLo or l, l), max(aHi or l, l)
-        if r.species == id then
+        if ids[r.species] then
           chance = chance + max(0, c - prev) * 100 / 256
           lo, hi = min(lo or l, l), max(hi or l, l)
         end
@@ -137,7 +157,7 @@ return function(deps)
       for _, r in ipairs(list) do
         local l = tonumber(r.level) or 0
         aLo, aHi = min(aLo or l, l), max(aHi or l, l)
-        if r.species == id then
+        if ids[r.species] then
           hit = hit + 1
           lo, hi = min(lo or l, l), max(hi or l, l)
         end
@@ -147,7 +167,7 @@ return function(deps)
     local slots = type(t.slots) == "table" and t.slots or nil
     if not slots then return nil end
     local weights = WEIGHTS[gen] and WEIGHTS[gen][kind] or G2_WATER
-    local c, l, h, al, ah = matchSlots(slots, weights, pools, id, 0)
+    local c, l, h, al, ah = matchSlots(slots, weights, pools, ids, 0)
     return c, l or al, h or ah
   end
 
@@ -169,7 +189,7 @@ return function(deps)
   -- for (the Old Rod and Rock Smash stay the cart's rows); Gen 2's morning, day and night sections the best
   -- of the three; a map locate names with no slot of the species its home (Rare)
   local FROM_EXPORT = { grass = "grass", cave = "grass", surf = "surf", good = "good", super = "super" }
-  local function fromEncounters(ex, id, maps, periods)
+  local function fromEncounters(ex, ids, maps, periods)
     local out, byKey = {}, {}
     local function rowFor(mapId, method)
       local key = tostring(mapId) .. "|" .. method
@@ -192,19 +212,20 @@ return function(deps)
         for _, sec in ipairs(type(enc) == "table" and type(enc.sections) == "table" and enc.sections or {}) do
           local method = FROM_EXPORT[sec.method]
           if method and REPLACES[gen][method] then
-            local hit, secLo, secHi
+            local chance, lo, hi, secLo, secHi = 0, nil, nil, nil, nil
             for _, m in ipairs(type(sec.mons) == "table" and sec.mons or {}) do
               local l = tonumber(m.minLevel) or 0
               local h = tonumber(m.maxLevel) or l
               secLo, secHi = min(secLo or l, l), max(secHi or h, h)
-              if m.id == id and (tonumber(m.chance) or 0) > 0 then hit = m end
+              if ids[m.id] and (tonumber(m.chance) or 0) > 0 then
+                chance = chance + tonumber(m.chance)
+                lo, hi = min(lo or l, l), max(hi or h, h)
+              end
             end
-            if hit then
+            if lo then
               local r = rowFor(mapId, method)
-              local l = tonumber(hit.minLevel) or 0
-              local h = tonumber(hit.maxLevel) or l
-              r.chance = max(r.chance, tonumber(hit.chance))
-              r.lo, r.hi = min(r.lo or l, l), max(r.hi or h, h)
+              r.chance = max(r.chance, chance)
+              r.lo, r.hi = min(r.lo or lo, lo), max(r.hi or hi, hi)
               if period then r.seenIn[period] = true end
             elseif want[method] and secLo then
               local r = rowFor(mapId, method)
@@ -221,16 +242,31 @@ return function(deps)
     return finish(out, periods)
   end
 
-  function Sa.rows(id)
+  function Sa.rows(id, nat)
     local ex = Sa.active()
-    if not ex or id == nil then return nil end
-    local maps = call(ex.locate, id)
-    if type(maps) ~= "table" then return nil end
+    if not ex then return nil end
+    local ids = {}
+    for _, v in ipairs(type(id) == "table" and id or { id }) do ids[v] = true end
+    local own = nat and ownId(ex, nat)
+    if own then ids[own] = true end
+    -- (every place under any of its ids)
+    local maps
+    for one in pairs(ids) do
+      local here = call(ex.locate, one)
+      if type(here) == "table" then
+        maps = maps or {}
+        for mapId, kinds in pairs(here) do
+          maps[mapId] = maps[mapId] or {}
+          for kind in pairs(type(kinds) == "table" and kinds or {}) do maps[mapId][kind] = true end
+        end
+      end
+    end
+    if not maps then return nil end
     -- (TIME OF DAY SPAWNS: a roster each for the day and the night; off, the one)
     local settings = call(ex.settings)
     local tod = type(settings) == "table" and settings.timeOfDay
     local periods = (tod and tod ~= "off" and tod ~= false) and { "day", "night" } or { false }
-    if type(ex.encounters) == "function" then return fromEncounters(ex, id, maps, periods) end
+    if type(ex.encounters) == "function" then return fromEncounters(ex, ids, maps, periods) end
     local out, byKey = {}, {}
     for mapId, kinds in pairs(maps) do
       for kind in pairs(type(kinds) == "table" and kinds or {}) do
@@ -238,7 +274,7 @@ return function(deps)
         if method then
           local key = tostring(mapId) .. "|" .. method
           for _, period in ipairs(periods) do
-            local chance, lo, hi = oneKind(ex, mapId, kind, period or nil, id)
+            local chance, lo, hi = oneKind(ex, mapId, kind, period or nil, ids)
             if chance then
               local r = byKey[key]
               if not r then
