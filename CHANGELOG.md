@@ -5,6 +5,8 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+## [1.5.5] - 2026-12-28
+
 ### Fixed
 - **Department stores with a translation mod**: a floor keeps the colours of what it sells (medicine, TMs, battle
   items) in any language, on every game.
