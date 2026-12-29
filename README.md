@@ -168,7 +168,7 @@ switch each for the Pokédex, the Bag, the Pokémon menu, the summary, OPTIONS, 
 trainer card and the battle menus.
 The options also hold the theme (Light, Dark or OLED in glass, or Retro and Retro Dark after the GBA games' own
 menus), the text size, a 24-hour clock, Overworld GPS, and,
-with Kanto Gear, a battle's menus on its screen.
+with Kanto Gear, a battle's menus on its screen; on a phone held upright, a battle's commands as big touch buttons.
 Find them under OPTIONS > WOOBOS in the game, or MODS > WoobOS. [Every option](docs/options.md)
 
 OPTIONS and MODS are in glass on every game. Each mod's settings get a page of their own, and the
@@ -223,7 +223,12 @@ The menus' sounds: Romain Raynal's [Modern UI Vol. 1](https://romainraynal.fr/op
 Essential UI SFX, and Universfield from Pixabay. [Which is which](assets/sfx/credits.txt).
 
 The typefaces, each under the SIL Open Font License: [Inter](https://github.com/rsms/inter) by Rasmus Andersson and
-the Inter Project Authors ([licence](assets/fonts/inter/LICENSE.txt)); [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans)
+the Inter Project Authors ([licence](assets/fonts/inter/LICENSE.txt)); [Goldman](https://github.com/magictype/goldman)
+by the Goldman Project Authors ([licence](assets/fonts/goldman/OFL.txt)); [M PLUS 1p](https://mplusfonts.github.io) by the
+M+ Project Authors ([licence](assets/fonts/mplus/OFL.txt)); [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P)
+by the Press Start 2P Project Authors ([licence](assets/fonts/pressstart/OFL.txt));
+[x8y12pxDenkiChip](https://github.com/hicchicc/x8y12pxDenkiChip) by hicchicc
+([licence](assets/fonts/denkichip/OFL.txt)); [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans)
 by the Pixelify Sans Project Authors ([licence](assets/fonts/pixelify/OFL.txt));
 [DotGothic16](https://github.com/fontworks-fonts/DotGothic16) by Fontworks and the DotGothic16 Project Authors
 ([licence](assets/fonts/dotgothic16/OFL.txt)); [Nunito](https://github.com/googlefonts/nunito) by the Nunito Project

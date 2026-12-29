@@ -75,6 +75,8 @@ local X = run.loader.exports.woob_os
 local K, env, Cs, Sl = X._test.kit, X._test.env, X._test.casino, X._test.slots
 local Settings = X._test.settings
 Settings.cache = { read = function() return nil end, write = function() end }
+-- (the theme its own, not the local options': the Retro themes' counters change at once)
+K.setTheme("light")
 
 local Storage, Bag = require("src.core.game3.storage"), require("src.core.game3.bag")
 local ItemsData = require("src.core.game3.items_data")

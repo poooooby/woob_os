@@ -5,6 +5,23 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Added
+- **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
+  battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your
+  Pokémon on it, the Bag, Pokémon and Run; your moves in their types' colours with their PP; whom to aim at in a double
+  battle; Yes and No; a Safari battle's own commands. Tap anywhere to go on through the words. The game's box keeps its
+  words, both teams' Poké Balls show who's left, and a controller works on it too. In every theme and language, with
+  WoobleView or without. Under Modern Menus in WoobOS's options and in Settings > Features; not offered with Kanto Gear.
+  WoobleDex's Mega Evolution, Z-Power, Ultra Burst and Terastallization and Galar Rising's Dynamax get a button by BACK,
+  with one more to switch between them; hold a move to put it in another's place; HP shows the numbers in a double
+  battle. The panel stays up through their scenes, and a tap skips one. With OmniUI on, the buttons come up under its
+  console.
+- **Type Matchup**, under it: how well each move does, on its button. Detailed (4×, 2×, 1×, 0.5×, 0.25×, 0×), Limited
+  (Super effective, Not very effective, No effect, for species you've battled before or caught) or Off.
+
+### Fixed
+- **Meowth's tour of the Casino** makes its sound as it starts.
+
 ## [1.5.5] - 2026-12-28
 
 ### Fixed

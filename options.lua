@@ -175,6 +175,23 @@ return {
     description = "In a battle, the Bag, the Pokémon menu and the summary in glass (each as its own switch says). Off: the game's own in every battle.",
   },
   {
+    key = "touchBattle",
+    label = "- Touch Battle",
+    type = "toggle",
+    default = false,
+    visible_if = { key = "modernMenus", equals = true },
+    description = "FireRed, LeafGreen, Ruby, Sapphire and Emerald, on a phone held upright: a battle's commands as big buttons in the space under the picture, for playing by touch (a controller works too). The game's own box keeps its words. Not with Kanto Gear, whose screen has a battle's commands.",
+  },
+  {
+    key = "touchMatchup",
+    label = "- Type Matchup",
+    type = "choice",
+    default = "limited",
+    choices = { { "Detailed", "detailed" }, { "Limited", "limited" }, { "Off", "off" } },
+    visible_if = { key = "touchBattle", equals = true },
+    description = "How well each move does, on Touch Battle's buttons. Detailed: the number (4×, 2×, 1×, 0.5×, 0.25×, 0×), always. Limited: Super effective, Not very effective or No effect, once you've met the species in an earlier battle or caught it. By the types alone.",
+  },
+  {
     key = "gearMenus",
     label = "- Kanto Gear Battle Menus",
     type = "toggle",

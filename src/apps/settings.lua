@@ -83,9 +83,16 @@ local FEATURES = {
   { key = "modernMenus", label = "settings.opt.modernMenus", opt = true },
 }
 local MENU_ROWS = {}
-for _, k in ipairs({ "pokedex", "menuBag", "menuParty", "menuSummary", "menuBattle", "gearMenus", "menuOptions",
+for _, k in ipairs({ "pokedex", "menuBag", "menuParty", "menuSummary", "menuBattle", "touchBattle", "touchMatchup", "gearMenus", "menuOptions",
                      "menuMods", "menuEvolution", "menuCatch", "menuTrainerCard" }) do
-  MENU_ROWS[#MENU_ROWS + 1] = { key = k, label = "settings.opt." .. k, opt = true, under = true }
+  local r = { key = k, label = "settings.opt." .. k, opt = true, under = true }
+  -- (the touch battle panel: off unless turned on; its tags a choice)
+  if k == "touchBattle" then r.default = false end
+  if k == "touchMatchup" then
+    r.choices, r.default = { "detailed", "limited", "off" }, "limited"
+    r.words = { detailed = "settings.opt.effDetailed", limited = "settings.opt.effLimited", off = "settings.opt.effOff" }
+  end
+  MENU_ROWS[#MENU_ROWS + 1] = r
 end
 local FEATURE_TOGGLES = {}
 local NAV_TOGGLES = {
@@ -199,7 +206,11 @@ return function(ctx, env)
     if not env.option or env.option("modernMenus", true) ~= false then
       for _, t in ipairs(MENU_ROWS) do
         -- (Kanto Gear Battle Menus: only with Kanto Gear there to put them on)
-        if t.key ~= "gearMenus" or (env.gearBound and env.gearBound()) then
+        -- (Touch Battle only where there's a panel to have -- a GBA game, no Kanto Gear -- its tags while it's on)
+        local touch = t.key == "touchBattle" or t.key == "touchMatchup"
+        local here = not touch or (env.touchBattle ~= nil and env.touchBattle()
+          and (t.key == "touchBattle" or env.option("touchBattle", false) == true))
+        if here and (t.key ~= "gearMenus" or (env.gearBound and env.gearBound())) then
           FEATURE_TOGGLES[#FEATURE_TOGGLES + 1] = t
         end
       end
@@ -353,7 +364,7 @@ return function(ctx, env)
         if env.haptic then env.haptic("select") end
       end
       -- (Modern Menus: its own switches come or go under it)
-      if t and t.key == "modernMenus" then featureRows() end
+      if t and (t.key == "modernMenus" or t.key == "touchBattle") then featureRows() end
     elseif section() == "language" then
       local l = st.langs[st.langCursor]
       if l and env.setLanguage then env.setLanguage(l.code) end

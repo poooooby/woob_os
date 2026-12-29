@@ -124,7 +124,10 @@ return function(mod)
                objectivesView = loadSibling(mod, "src/map3d/objectives_view.lua"),
                shopKind = loadSibling(mod, "src/map3d/shop_kind.lua"),
                trainerCard = loadSibling(mod, "src/trainercard.lua"),
-               trainerCardWindow = loadSibling(mod, "src/apps/trainercard.lua") }
+               trainerCardWindow = loadSibling(mod, "src/apps/trainercard.lua"),
+               battlePad = loadSibling(mod, "src/battlepad.lua"), battleView = loadSibling(mod, "src/apps/battlepad_view.lua"),
+               battleWords = loadSibling(mod, "src/battle_words.lua"), battleGimmicks = loadSibling(mod, "src/battle_gimmicks.lua"),
+               battleShaders = loadSibling(mod, "src/battle_shaders.lua") }
   local Arrange = loadSibling(mod, "src/arrange.lua")
   local makeMart, martWindow = loadSibling(mod, "src/mart.lua"), loadSibling(mod, "src/apps/mart.lua")
   -- the real shops: every shop counter opens the Mart full screen (src/realshop.lua; src/shop.lua the
@@ -1281,7 +1284,9 @@ return function(mod)
     end
     env.dexSprite = {
       -- (chosen: the game's animation from the start, where the game has one)
-      start = function(sp, shiny)
+      -- (`calm`: only the picture's own frames -- with a sprite pack's, not the game's moves on top of them; draw's
+      -- `calm` neither breathes nor hops)
+      start = function(sp, shiny, calm)
         anim.sp, anim.sprite, anim.acc, anim.last, anim.shiny = sp, nil, 0, nil, shiny == true
         anim.pack, anim.packAt, anim.packPic = false, -1, nil
         local ex = spritePack()
@@ -1291,6 +1296,7 @@ return function(mod)
           local okH, has = pcall(ex.hasSprite, okN and nat or sp, "front")
           anim.pack = okH and has == true
         end
+        if calm and anim.pack then return end
         local MA = engine("src.core.game3.mon_anim")
         local okE, on = pcall(MA and MA.enabled or error)
         if not (okE and on) then return end
@@ -1328,7 +1334,7 @@ return function(mod)
       -- pictures kept here and drawn without the engine's per-draw tables; done, or none, the still
       -- picture breathing from its feet, with a hop just after it's chosen; `scale` and `alpha` the
       -- Pokédex's pop as it's chosen; `shiny` its shiny colours, as started)
-      draw = function(sp, cx, cy, size, clock, chosenAt, scale, alpha, shiny)
+      draw = function(sp, cx, cy, size, clock, chosenAt, scale, alpha, shiny, _, calm)
         local base
         shiny = shiny == true
         if anim.pack and anim.sp == sp and anim.shiny == shiny then
@@ -1383,6 +1389,7 @@ return function(mod)
         local t = clock - (chosenAt or -10)
         local hop = (t >= 0 and t < 0.45) and math.sin(t / 0.45 * math.pi) * 2.5 * Kit.sc or 0
         local b = 1 + 0.022 * math.sin(clock * 2.3)
+        if calm then hop, b = 0, 1 end
         G.setColor(1, 1, 1, alpha)
         G.draw(base.image, px, py + 32 * k0 - hop, 0, k * (2 - b), k * b, 32, 64)
       end,
@@ -1732,7 +1739,87 @@ return function(mod)
     bridge = function() return engine("src.render.SecondScreen") end,
     log = function(fmt, ...) mod.log:warn(fmt, ...) end,
   }) or nil
-  Sh = makeShell(mod, { sfx = SC.ui, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+  -- a battle's touch panel (src/battlepad.lua; the option "touchBattle", under Modern Menus). Kanto Gear's screen has a
+  -- battle's commands already: with it on there's no panel, and no option for one
+  SC.dropOptions = function(m, rows)
+    local keep = {}
+    for _, r in ipairs(rows) do
+      if r.key ~= "touchBattle" and r.key ~= "touchMatchup" then keep[#keep + 1] = r end
+    end
+    m.options:define(keep)
+  end
+  -- (asked once every mod's loaded, then kept: mod.find makes a handle a call)
+  SC.other = function(id)
+    SC.others = SC.others or {}
+    if SC.others[id] ~= nil then return SC.others[id] end
+    local ok, m = pcall(mod.find, id)
+    m = ok and m or false
+    if SC.allLoaded then SC.others[id] = m end
+    return m
+  end
+  SC.kantoGear = function() return SC.other("kanto_gear") ~= false end
+  if SC.battlePad and SC.battleView and SC.battleWords and SC.battleShaders and T then
+    local okB, errB = pcall(function()
+      local say = function(fmt, ...) mod.log:warn(fmt, ...) end
+      local words = SC.battleWords(Kit, { shaders = SC.battleShaders, log = say,
+        font = function(rel) return fontData(mod, mod.assets:path(rel)) end,
+        fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
+      local view = SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = say })
+      SC.padView = view
+      SC.pad = SC.battlePad(engine, { K = Kit, T = T, view = view, now = env.now, typeName = env.typeName,
+        on = function() return option("modernMenus", true) ~= false and option("touchBattle", false) == true end,
+        eff = function() return option("touchMatchup", "limited") end,
+        -- (OmniUI's overlay on: it keeps the battle's bar away for its own console, which takes no touches)
+        omni = function()
+          if not SC.other("omni_ui") then return false end
+          local g = Sh.game()
+          local o = g and g.mods and g.mods.modOptions and g.mods.modOptions.omni_ui
+          return not (type(o) == "table" and o.overlay == false)
+        end,
+        gimmicks = SC.battleGimmicks and SC.battleGimmicks(engine, { other = SC.other, log = say,
+          hosting = function() return SC.pad ~= nil and SC.pad.hosting() end }) or nil,
+        gear = SC.kantoGear, save = mod.save, sprite = env.dexSprite, haptic = env.haptic,
+        se = function(name, alt) Sh.se(name, alt) end,
+        tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end,
+        -- (where WoobleView put the game's picture on the screen this frame)
+        uiMap = function()
+          local hd = SC.other("gen3-hd-sprites")
+          local f = hd and hd.exports and hd.exports.uiMap
+          return f and f() or nil
+        end,
+        -- (outside every other mod's drawing, for as long as a gimmick's scene plays over the window)
+        over = function(fn)
+          return mod.hooks:wrap("render.hud", function(nxt, game, viewport)
+            local res = nxt(game, viewport)
+            local G = love.graphics
+            G.push("all")
+            G.origin()
+            G.setScissor()
+            G.setShader()
+            G.setBlendMode("alpha")
+            local okO, errO = pcall(fn, G)
+            G.pop()
+            if not okO and not SC.overFailed then
+              SC.overFailed = true
+              say("the battle panel over a scene: %s", tostring(errO))
+            end
+            return res
+          end, 2000)
+        end,
+        -- (and which rows it's to leave the panel)
+        reserve = function(y)
+          local hd = SC.other("gen3-hd-sprites")
+          local f = hd and hd.exports and hd.exports.reserveBottom
+          if f then f("woob_os", y) end
+        end, log = say })
+    end)
+    if not okB then
+      SC.pad = nil
+      mod.log:warn("no touch battle panel: %s", tostring(errB))
+    end
+  end
+  env.touchBattle = function() return SC.pad ~= nil and not SC.kantoGear() end
+  Sh = makeShell(mod, { sfx = SC.ui, battlePad = SC.pad, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         gearPanel = GearPanel,
                         notify = Nt, tick = tick, frame = frame, session = session,
                         townmap = TownMap, scenes = SC.host, map3d = env.map3d, pokenav = Pokenav,
@@ -1940,6 +2027,13 @@ return function(mod)
     env.trainerCard = SC.tc
   end
   mod.events:on("game.ready", function()
+    SC.allLoaded, SC.others = true, nil
+    if SC.pad then
+      local okB, errB = pcall(SC.pad.wrap)
+      if not okB then mod.log:warn("the battle keeps its own menu: %s", tostring(errB)) end
+    end
+    -- (Kanto Gear on: the touch panel's options out of the list -- MODS, OPTIONS, the launcher's)
+    if not env.touchBattle() then pcall(SC.dropOptions, mod, loadSibling(mod, "options.lua")) end
     if SC.tc then
       local okT, errT = pcall(SC.tc.wrap)
       if not okT then mod.log:warn("the game keeps its own trainer card: %s", tostring(errT)) end
@@ -2129,7 +2223,7 @@ return function(mod)
     end
     return { pick = pick, isOpen = function() return picking ~= nil end }
   end)()
-  mod.exports._test = { post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
+  mod.exports._test = { battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
                         mart = env.mart, auction = env.auction, slots = env.slots, casino = env.casino, cage = env.cage, pcgames = env.pcgames, gts = env.gts,
                         bank = env.bank, journal = env.journal, challenges = env.challenges, errands = env.errands,
                         swarm = env.swarm, news = env.news, story = env.story, pokecenter = env.pokecenter, menus = env.menus, scenes = SC.scenes, sceneHost = SC.host, optionsScreen = SC.options, modsScreen = env.modsScreen, objectives = env.objectives,

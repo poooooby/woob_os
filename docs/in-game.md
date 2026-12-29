@@ -43,6 +43,22 @@ In a wild battle, each Poké Ball shows its chance to catch the Pokémon in fron
 game's own way: its HP and status, and each Ball's own rules (a Net Ball on a Water or Bug type, a Timer Ball
 as the turns go by, and so on).
 
+On a phone held upright, the **Touch Battle** option puts a battle's commands in the space under the picture as big
+buttons: Fight with your Pokémon on it, the Bag, Pokémon and Run, then your moves in their types' colours with their
+PP. In a double battle, tap the Pokémon to aim at. Questions get Yes and No, a Safari battle its own commands, and a
+tap anywhere goes on through the words. The Poké Balls along the top are your team and the other trainer's: gold for a
+status problem, grey for fainted. A controller works on it too. It's off until you turn it on, on FireRed, LeafGreen,
+Ruby, Sapphire and Emerald.
+
+What takes a button press on a controller has its place too. With WoobleDex or Galar Rising, a Pokémon that can Mega
+Evolve, use Z-Power, Ultra Burst, Terastallize or Dynamax has that button beside Back: tap it to light it, then choose a
+move. The round arrows beside it switch between them when there's more than one. Hold a move until it stays down, then
+tap another, and the two change places. In a double battle, HP at the top shows your team's HP as numbers.
+
+**Type Matchup**, under it, tags each move with how well it does. Limited says Super effective, Not very effective or
+No effect once you've battled that species before or caught it; Detailed gives the number every time. Both go by the
+types alone, so an Ability such as Levitate isn't counted.
+
 With Kanto Gear showing its own screen, a battle's Bag, Pokémon menu and summary open there instead, laid out
 for its shape with larger text, while the battle stays on the game's screen. **Kanto Gear Battle Menus** turns
 this off. A catch's page and the nickname keyboard stay on the game's screen.

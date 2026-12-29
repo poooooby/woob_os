@@ -117,6 +117,13 @@ if not (X and X._test and X._test.host) then return T.finish("woob_os gb (" .. G
 local Sh, D, Wt, H, Settings = X._test.shell, X._test.desktop, X._test.watch, X._test.host, X._test.settings
 Settings.cache = { read = function() return nil end, write = noop }
 T.eq(H.gen, GEN, "the host's generation")
+do
+  -- (game.ready takes the GBA games' touch battle panel out of the options)
+  run.loader.events:emit("game.ready", {})
+  local rows, touch = run.loader.optionSchemas.woob_os, false
+  for _, r in ipairs(rows or {}) do if r.key == "touchBattle" or r.key == "touchMatchup" then touch = true end end
+  T.check(type(rows) == "table" and #rows > 20 and not touch, "no touch battle panel in the options here")
+end
 T.eq(H.gameId(), GAME, "the game's id")
 
 -- ------- a game: the real stack, a save, the input

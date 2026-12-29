@@ -75,6 +75,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/menus.lua`, `src/apps/menus.lua`, `src/apps/summary_ctl.lua`, `src/apps/boxes_summary.lua` | The modern menus' takeover (Summary, Party, Bag) and their host window; the summary's controller and drawing, shared with Boxes |
 | `src/party.lua`, `src/apps/party.lua`, `src/apps/party_view.lua` | The Pokémon menu: its rules, its state and input, its drawing |
 | `src/bag_rules.lua`, `src/apps/bag.lua`, `src/apps/bag_view.lua` | The Bag: its rules (use, give, toss, sell, the catch chance), its pages, its drawing |
+| `src/battlepad.lua`, `src/battle_gimmicks.lua`, `src/apps/battlepad_view.lua`, `src/battle_words.lua`, `src/battle_shaders.lua` | The touch battle panel: when it's up and its presses in the game's menu, its drawing, its lettering, its shaders |
 | `src/scenes.lua`, `src/evolve.lua`, `src/caught.lua`, `src/keyboard.lua`, `src/apps/evolution.lua`, `src/apps/caught.lua`, `src/apps/scene_fx.lua` | The staged scenes: an evolution, a first catch's page, the nickname keyboard; their windows and shared effects |
 | `src/trainercard.lua`, `src/apps/trainercard.lua` | The trainer card's takeover and its window (tiers, pages, the turn; the trainer's picture trimmed to its drawn pixels once, `Tc._trimmed`, through a canvas at `dpiscale = 1`: Android is always high-density, and a canvas whose pixels are read back, or that keeps pixel art, must say so (desktop_test lists the few that don't), its scale floored only when that loses under 15%, `Tc.fill`) |
 | `src/options_row.lua`, `src/options_screen.lua`, `src/mods_screen.lua`, `src/controls_screen.lua`, `src/apps/options.lua` | OPTIONS > WOOBOS, the OPTIONS / MODS / CONTROLS screens over the engine's own, drawn by one window |
@@ -2389,6 +2390,61 @@ scenes block.
   Ball catch to the PC, the nickname on our page reaching the battle), `evobattle_driver.lua` (a level-up
   evolution at a battle's end).
 
+### The touch battle panel (the option `touchBattle`, off by default)
+
+FireRed, LeafGreen, Ruby, Sapphire, Emerald, an upright window: a battle's commands under its picture, after
+HeartGold / SoulSilver's lower screen.
+
+- **When** (`src/battlepad.lua` `wanted` / `room`): the option and Modern Menus on, a battle up, none of the game's own
+  screens or ours over it, no touch skin, and at least 0.30 of the window's width in height between the picture's foot
+  and the last safe row. A gimmick's scene (WoobleDex's `_gimmicks._state.scene.active()`, Galar Rising's
+  `_test.dmaxUi.sceneOn()`: `Gm.scene`) covers the window after our render.hud: `deps.over` holds a second render.hud wrap
+  (priority 2000) for the scene and `LIFT` seconds after, put on from the battle's draw (never inside the hook walk),
+  and the panel is drawn there instead; its tap is A, which skips either mod's. FIGHT's Pokémon plays its picture's own
+  frames only (`env.dexSprite` `calm`). WoobleView is told which rows are ours for the whole battle (`reserve` -> its
+  `exports.reserveBottom("woob_os", y)`, each frame: 0.47 of the height the 3:2 picture leaves, at most 0.75 of the
+  width; from about 1.31 tall for 1 wide), else it centres the picture by the foe's HP box and a big Pokémon sinks it
+  into the panel's room (a WoobleView without it: the panel may stand aside for one). The foot is WoobleView's `exports.uiMap()` while it places the picture, else
+  `Renderer:frameRects()` (`uoy + uvph`): the hud's own viewport is laid out for the touch pad on an upright screen and
+  is wrong for a battle. Never while `Ui.bottomUIVisible()` says no (another mod has the battle's menu), nor with Kanto
+  Gear on: main.lua's `SC.kantoGear`, which also takes both options out of the list (`mod.options:define` at game.ready)
+  and out of Settings (`env.touchBattle`).
+- **It decides nothing.** A press puts the game's own cursor on it (`_menuIndex`, `_moveIndex`, `_target.cursor`,
+  `Choice.cursor`) and hands the game's `Ui.handleInput` one A (or B): its rules, refusals and words are the game's.
+  Words are tapped along with a real A (`mod.input:tap`). A quick second tap carries out the first at once; a finger
+  slid off does nothing. A controller's directions go where they point on the panel (`NAV`, `SPOT`).
+- **The bar**: `Ui._mode` reads "none" from inside `Ui.draw` (its first question, `Ui.statusHUDVisible`: other mods' wraps
+  round the draw still see the menu that's open) to `Ui.voiceoverDim` (called right after the menus), so the game and WoobleView draw their one-window bar; our `drawMenuFrames` wrap writes the question in it. It is put back
+  before `battle.overlay` (Galar Rising's DYNAMAX button is drawn there and takes its own taps) and if a draw fails. The
+  tutorials that play themselves (the Old Man, Wally, the Pokédude) keep the game's menu; the panel only waits.
+- **Other mods' moves**: Galar Rising's Max Moves and WoobleDex's Z-Moves stand in the Pokémon's moves only while the
+  menu is drawn, so the buttons' names, types and PP are read there (`Bp.onDim`).
+- **What a button press did**: R and L are `src/battle_gimmicks.lua` (Gm): WoobleDex's `Ui.__ndxGimmickUi` hub (`U.card`
+  / `offers` / `press` / `cycle`; not a public API: every field is checked, its own button used without it), else Galar
+  Rising's `exports.dynamaxButton`. Called straight, not by a made-up R: whose `Ui.handleInput` wrap is outside whose
+  isn't known. While `Bp.hosting()`, theirs is neither drawn nor tapped (under OmniUI it's in its console, and stays).
+  SELECT is a move held for `HELD` seconds (the game's `Ui._swap`, `MoveSwap.canStart`; not with a gimmick picked);
+  START the pill between the balls (HP in a double battle; START when a mod takes `battle.menu_auxiliary`).
+- **OmniUI** hides the battle's bar for its own console, which takes no touches: the panel comes up under it all the same
+  (`deps.omni`, its overlay on), the console the info. Any other mod that hides the bar has the battle to itself.
+- **Type Matchup** (`touchMatchup`): the type chart alone, as the party's matchups; set-damage moves only whether they
+  hit; an unidentified ghost nothing; a double battle's move only when both foes say the same, each target its own.
+  Limited goes by `mod.save` "met" (National numbers), species met in battles before this one: the Pokédex's "seen" is
+  set as a battle starts, and by WoobleSpawns for one spotted on a route. A save without it starts from its Pokédex.
+- **The look** (`src/apps/battlepad_view.lua`): one quad a button. `GLASS` works out the bevel and the light sweep a
+  pixel at a time, every button handed the same line, so it's one light crossing the panel, turned at each edge;
+  `PIXEL` the same on a grid of texels for the Retro themes. Places are taken from the vertex stage (`vPos`, window
+  units), not `screen_coords` (device pixels: two or three a unit on a phone).
+- **The lettering** (`src/battle_words.lua`): each word painted once (outline, gradient, shadow) into a canvas at the
+  device's own pixels and kept, 140 at most. Goldman, M PLUS 1p Black for Japanese; Retro: Press Start 2P (its accented
+  capitals drawn at full height with dots of our own, `MARK`) and x8y12pxDenkiChip. `tools/build_battle_fonts.py` cuts
+  M PLUS to the letters Japanese games use.
+- **Words**: the commands from the game's own text (`gText_BattleMenu`, `gText_SafariZoneMenu`), so a translation mod's
+  show; the English ones in WoobOS's language (`touch.*`).
+- **Tests:** `tests/touchbattle_test.lua` (every Gen 3 game). Drivers in the scratchpad: `touchreal_driver.lua` (a wild
+  battle by taps), `touchgim_driver.lua` (Z-Power, Terastallization, Mega Evolution, a move held), `touchreal2_driver.lua` (a trainer, a double battle, the Safari Zone; `TB_THEME`, `TB_LANG`, `TB_EFF`,
+  `TB_DPI`), `TM_W` / `TM_H` the window; Android's shaders with `LOVE_GRAPHICS_USE_OPENGLES=1`.
+
 ### A battle's menus on the Kanto Gear's screen (the option `gearMenus`), and the catch chance
 
 - **Taking the Gear's screen.** Kanto Gear offers other mods no drawing; its one lever is a registered spec's
@@ -3151,6 +3207,7 @@ luajit mods/woob_os/tests/world_test.lua [firered|leafgreen|ruby|sapphire|emeral
 luajit mods/woob_os/tests/world3d_test.lua [firered|leafgreen|ruby|sapphire|emerald]
 luajit mods/woob_os/tests/menus_test.lua [firered|leafgreen|ruby|sapphire|emerald]
 luajit mods/woob_os/tests/scenes_test.lua [emerald|firered]
+luajit mods/woob_os/tests/touchbattle_test.lua [emerald|firered|leafgreen|ruby|sapphire]
 luajit mods/woob_os/tests/pokedex_test.lua [emerald|firered]
 luajit mods/woob_os/tests/optscreen_test.lua
 luajit mods/woob_os/tests/casino_test.lua [firered|...] [roulette|blackjack|holdem|race|fight]

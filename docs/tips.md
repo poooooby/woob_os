@@ -14,6 +14,8 @@
 - **Notifications** wait until you're free to move, and aren't kept after you close the game.
 - **Swiping:** on a Pokémon's summary or a Pokédex page, swipe left for the next Pokémon and right for the one
   before. In the Bag, the same swipe goes from pocket to pocket.
+- **Battles by touch:** hold the phone upright and turn on Touch Battle (OPTIONS > WOOBOS, under Modern Menus, or
+  Settings > Features) for big battle buttons under the picture.
 - **Playing by touch:** hold - or + in the Mart and R-Bay to count faster, and tap the number for the most
   you can. On a phone with no controller, the game's buttons stay up wherever a button is needed: the Town
   Map and Fly map, PC Games, and the game's own screens (an evolution, a letter) over the Bag or the

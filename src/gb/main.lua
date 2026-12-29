@@ -1244,6 +1244,14 @@ return function(mod, loadSibling, optionsRow, fontData)
   local okI, errI = pcall(Sh.install)
   if not okI then mod.log:warn("the desktop's hooks failed: %s", tostring(errI)) end
   mod.events:on("game.ready", function(ev)
+    -- (the touch battle panel is the GBA games': its options out of the list here)
+    pcall(function()
+      local keep = {}
+      for _, r in ipairs(loadSibling(mod, "options.lua")) do
+        if r.key ~= "touchBattle" and r.key ~= "touchMatchup" then keep[#keep + 1] = r end
+      end
+      mod.options:define(keep)
+    end)
     if ev and ev.game then Host.bind(ev.game) end
     local ok, err = pcall(Sh.ready)
     if not ok then mod.log:warn("the PC keeps its own menu: %s", tostring(err)) end

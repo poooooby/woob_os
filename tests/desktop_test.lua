@@ -3636,7 +3636,7 @@ do
     local em = X._test.env.phone.family() == "emerald"
     local dn = em and 1 or 0
     T.eq(list, "desktop,woobpad," .. (em and "fieldCalls," or "") .. "realShops,pokecenter,modernMenus,pokedex,menuBag,menuParty,menuSummary,menuBattle,"
-      .. "gearMenus,menuOptions,menuMods,menuEvolution,menuCatch,menuTrainerCard",
+      .. "touchBattle,gearMenus,menuOptions,menuMods,menuEvolution,menuCatch,menuTrainerCard",
       "Features: the takeovers, Modern Menus' switches under it (no Pokégear on a GBA game)")
     T.check(feat.toggles[6 + dn].under and not feat.toggles[5 + dn].under, "(its switches drawn under it)")
     if em then
@@ -3655,9 +3655,30 @@ do
     local ok = pcall(draw, 2)
     T.check(ok and not D.state().winFailed, "Features draws")
     press("a")
-    T.check(opts.modernMenus == true and #feat.toggles == 16 + dn, "A: on, its switches back")
+    T.check(opts.modernMenus == true and #feat.toggles == 17 + dn, "A: on, its switches back")
+    -- (Type Matchup under Touch Battle, while that's on; neither where there's no panel to have)
+    go("features", 11 + dn)
+    T.eq(feat.toggles[11 + dn].key, "touchBattle", "Touch Battle, under Battle Menus")
+    press("a")
+    T.check(opts.touchBattle == true and feat.toggles[12 + dn].key == "touchMatchup", "A: Touch Battle on, Type Matchup under it")
+    go("features", 12 + dn)
+    press("right")
+    T.eq(opts.touchMatchup, "off", "Right: Off")
+    press("left")
+    press("left")
+    T.eq(opts.touchMatchup, "detailed", "Left twice: Detailed")
+    go("features", 11 + dn)
+    press("a")
+    T.check(opts.touchBattle == false and #feat.toggles == 17 + dn, "A: off again, its row gone")
+    opts.touchBattle, opts.touchMatchup = nil, nil
+    local tb0 = envS.touchBattle
+    envS.touchBattle = function() return false end
+    SW.featureRows()
+    T.eq(#feat.toggles, 16 + dn, "with Kanto Gear: no Touch Battle row")
+    envS.touchBattle = tb0
+    SW.featureRows()
     envS.gearBound = gb0
-    go("features", 16 + dn)
+    go("features", 17 + dn)
     press("a")
     T.check(opts.menuTrainerCard == false, "A on the last: the Trainer Card off")
     -- (every row's label in its room and every value in its capsule, at 100% and 130%)

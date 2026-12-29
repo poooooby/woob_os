@@ -12,6 +12,8 @@ tests/pokedex_test.lua
 tests/pokecenter_test.lua
 tests/menus_test.lua
 tests/scenes_test.lua
+tests/touchbattle_test.lua
+tools/build_battle_fonts.py
 tests/optscreen_test.lua
 tests/run_all.lua
 tests/sfx_test.lua
