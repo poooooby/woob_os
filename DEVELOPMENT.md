@@ -76,6 +76,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/menus.lua`, `src/apps/menus.lua`, `src/apps/summary_ctl.lua`, `src/apps/boxes_summary.lua` | The modern menus' takeover (Summary, Party, Bag) and their host window; the summary's controller and drawing, shared with Boxes |
 | `src/party.lua`, `src/apps/party.lua`, `src/apps/party_view.lua` | The Pokémon menu: its rules, its state and input, its drawing |
 | `src/bag_rules.lua`, `src/apps/bag.lua`, `src/apps/bag_view.lua` | The Bag: its rules (use, give, toss, sell, the catch chance), its pages, its drawing |
+| `src/startpad.lua`, `src/apps/startpad_view.lua` | The touch START menu: the game's rows as keys, their order, its presses; its drawing over an instance of the battle panel's buttons |
 | `src/battlepad.lua`, `src/battle_gimmicks.lua`, `src/apps/battlepad_view.lua`, `src/battle_words.lua`, `src/battle_shaders.lua` | The touch battle panel: when it's up and its presses in the game's menu, its drawing, its lettering, its shaders |
 | `src/scenes.lua`, `src/evolve.lua`, `src/caught.lua`, `src/keyboard.lua`, `src/apps/evolution.lua`, `src/apps/caught.lua`, `src/apps/scene_fx.lua` | The staged scenes: an evolution, a first catch's page, the nickname keyboard; their windows and shared effects |
 | `src/trainercard.lua`, `src/apps/trainercard.lua` | The trainer card's takeover and its window (tiers, pages, the turn; the trainer's picture trimmed to its drawn pixels once, `Tc._trimmed`, through a canvas at `dpiscale = 1`: Android is always high-density, and a canvas whose pixels are read back, or that keeps pixel art, must say so (desktop_test lists the few that don't), its scale floored only when that loses under 15%, `Tc.fill`) |
@@ -2117,6 +2118,32 @@ The mod option `realShops`; with it off, or anything failing, the game's own scr
   the scratchpad's `stallshot/`. In-game, Slateport's two decoration stalls opened no shop at all in the
   driver's runs (the engine runs `pokemartdecoration` only with the VM's `specialLayout` family "rse");
   the vitamin stall (the Energy Guru) opens ours; the TM stall's vendor isn't there in a new game.
+
+## The touch START menu
+
+Option `touchStart` (off; under Modern Menus), Gen 3. `src/startpad.lua` (Sp, `X._test.startPad`) wraps the engine's
+`start_menu` functions once per process (`StartMenu.__woobOsStart = { own, impl }`): `draw` draws nothing while ours is
+up (the game's again within half a second should ours stop being drawn; for good after an error), `move` / `confirm` /
+`cancel` / `update` take the buttons.
+
+- **It decides nothing:** a key sets `StartMenu.cursor` and calls the game's own `confirm`, in the game's step (`todo`,
+  carried out from `update`), never from the touch. So link rooms, the Safari Zone, the Pyramid, SAVE and every mod's
+  `onSelect` are as they were. Emerald's PokéNav lesson (`_tutorial`: its script waits on a row by its place) and
+  OmniUI's overlay keep the game's menu.
+- **The rows** are `StartMenu.ENTRIES` after `ui.start_menu.items`, so another mod's is there whenever it was added.
+  POKéMON, SAVE and an EXIT that only closes (Ruby / Sapphire) have places of their own; an EXIT that asks to leave
+  (`exitConfirms`) is the TITLE SCREEN key. `STYLE` has the known ids' colours and pictures; any other row gets a
+  stand-in (the cube, a colour of `OTHER` by its key). **For other mods:** a row may carry `glyph` (a name from
+  `exports.apps.icons()`) and `color` (`{ r, g, b }`, 0..255) and is drawn with those.
+- **The order:** Settings `startOrder`, ids joined by commas (a row without an id: `=` and its words). `arrange` puts a
+  row it doesn't name after the one it follows in the game's list; `keep` leaves rows not here now where they were.
+- **The drawing** (`src/apps/startpad_view.lua`): a second instance of the battle panel's view lends its buttons,
+  lettering and ground (`V.begin / button / word / ground`); `kind = "glyph"` is an app's picture, its holes let
+  through. A sheet over the foot of an upright window, a panel at the right of a wide one (`P.layout`); three rows of
+  three, then it scrolls.
+- **The shell** draws it as it does the battle panel (the touch pad off meanwhile) and gives it every touch.
+- **Checks:** `tests/startpad_test.lua [game]`; in the game, scratchpad `start_driver.lua` (NaviPlay as the third
+  party; `PADCHECK=1` with `POKEPORT_TOUCH=1` for the touch pad -- NaviPlay hides the pad itself while its panel shows).
 
 ## The modern menus
 

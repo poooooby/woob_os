@@ -192,6 +192,14 @@ return {
     description = "How well each move does, on Touch Battle's buttons. Detailed: the number (4×, 2×, 1×, 0.5×, 0.25×, 0×), always. Limited: Super effective, Not very effective or No effect, once you've met the species in an earlier battle or caught it. By the types alone.",
   },
   {
+    key = "touchStart",
+    label = "- Touch START",
+    type = "toggle",
+    default = false,
+    visible_if = { key = "modernMenus", equals = true },
+    description = "FireRed, LeafGreen, Ruby, Sapphire and Emerald: the START menu as big keys in Touch Battle's look, at the foot of an upright screen or down the side of a wide one. Everything on it is the game's own menu, other mods' entries too. Hold a key to put it elsewhere (SELECT with buttons). Not while OmniUI draws the menu.",
+  },
+  {
     key = "gearMenus",
     label = "- Kanto Gear Battle Menus",
     type = "toggle",

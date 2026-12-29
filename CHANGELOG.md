@@ -18,6 +18,12 @@ All notable changes to this mod are documented here, in
   console.
 - **Type Matchup**, under it: how well each move does, on its button. Detailed (4×, 2×, 1×, 0.5×, 0.25×, 0×), Limited
   (Super effective, Not very effective, No effect, for species you've battled before or caught) or Off.
+- **Touch START Menu** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): START as big keys in
+  Touch Battle's look, at the foot of an upright screen where your thumbs are, or down the side of a wide one. POKéMON
+  carries your party with its HP; everything else on the game's menu has a key, other mods' entries too. Hold a key to
+  move it somewhere else (SELECT with a controller): your order is kept. Swipe the menu down or tap the field to put it
+  away. The on-screen buttons stand aside while it's open. Under Modern Menus in WoobOS's options and in Settings >
+  Features. With OmniUI drawing the menu, OmniUI's stays.
 - **R-Bay and the GTS show what you already have**: a small Poké Ball by the name of a Pokémon whose species is in
   your party or Boxes. On every game.
 

@@ -127,7 +127,8 @@ return function(mod)
                trainerCardWindow = loadSibling(mod, "src/apps/trainercard.lua"),
                battlePad = loadSibling(mod, "src/battlepad.lua"), battleView = loadSibling(mod, "src/apps/battlepad_view.lua"),
                battleWords = loadSibling(mod, "src/battle_words.lua"), battleGimmicks = loadSibling(mod, "src/battle_gimmicks.lua"),
-               battleShaders = loadSibling(mod, "src/battle_shaders.lua") }
+               battleShaders = loadSibling(mod, "src/battle_shaders.lua"),
+               startPad = loadSibling(mod, "src/startpad.lua"), startView = loadSibling(mod, "src/apps/startpad_view.lua") }
   local Arrange = loadSibling(mod, "src/arrange.lua")
   local makeMart, martWindow = loadSibling(mod, "src/mart.lua"), loadSibling(mod, "src/apps/mart.lua")
   -- the real shops: every shop counter opens the Mart full screen (src/realshop.lua; src/shop.lua the
@@ -1775,24 +1776,26 @@ return function(mod)
     return m
   end
   SC.kantoGear = function() return SC.other("kanto_gear") ~= false end
+  SC.omniOn = function()
+    if not SC.other("omni_ui") then return false end
+    local g = Sh.game()
+    local o = g and g.mods and g.mods.modOptions and g.mods.modOptions.omni_ui
+    return not (type(o) == "table" and o.overlay == false)
+  end
   if SC.battlePad and SC.battleView and SC.battleWords and SC.battleShaders and T then
     local okB, errB = pcall(function()
       local say = function(fmt, ...) mod.log:warn(fmt, ...) end
+      SC.say = say
       local words = SC.battleWords(Kit, { shaders = SC.battleShaders, log = say,
         font = function(rel) return fontData(mod, mod.assets:path(rel)) end,
         fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
       local view = SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = say })
-      SC.padView = view
+      SC.padView, SC.padWords = view, words
       SC.pad = SC.battlePad(engine, { K = Kit, T = T, view = view, now = env.now, typeName = env.typeName,
         on = function() return option("modernMenus", true) ~= false and option("touchBattle", false) == true end,
         eff = function() return option("touchMatchup", "limited") end,
         -- (OmniUI's overlay on: it keeps the battle's bar away for its own console, which takes no touches)
-        omni = function()
-          if not SC.other("omni_ui") then return false end
-          local g = Sh.game()
-          local o = g and g.mods and g.mods.modOptions and g.mods.modOptions.omni_ui
-          return not (type(o) == "table" and o.overlay == false)
-        end,
+        omni = SC.omniOn,
         gimmicks = SC.battleGimmicks and SC.battleGimmicks(engine, { other = SC.other, log = say,
           hosting = function() return SC.pad ~= nil and SC.pad.hosting() end }) or nil,
         gear = SC.kantoGear, save = mod.save, sprite = env.dexSprite, haptic = env.haptic,
@@ -1836,7 +1839,44 @@ return function(mod)
     end
   end
   env.touchBattle = function() return SC.pad ~= nil and not SC.kantoGear() end
-  Sh = makeShell(mod, { sfx = SC.ui, battlePad = SC.pad, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+  -- the START menu for touch (src/startpad.lua; the option "touchStart", under Modern Menus): the same buttons, a view
+  -- of its own
+  if SC.startPad and SC.startView and SC.padWords then
+    local okS, errS = pcall(function()
+      local keys = SC.battleView(Kit, env, { words = SC.padWords, shaders = SC.battleShaders, log = SC.say, glyph = Desktop.glyph })
+      local view = SC.startView(Kit, env, { V = keys, words = SC.padWords })
+      SC.startPadView = view
+      local P3 = function() return engine("src.core.game3.pokemon") end
+      SC.start = SC.startPad(engine, { K = Kit, T = T, view = view, now = env.now, haptic = env.haptic, omni = SC.omniOn,
+        on = function() return option("modernMenus", true) ~= false and option("touchStart", false) == true end,
+        se = function(name) Sh.se(name) end, log = SC.say,
+        glyphs = function(name) return Icons ~= nil and Icons.has(name) end,
+        order = function() return Settings and Settings.get("startOrder", nil) or nil end,
+        saveOrder = function(text) if Settings then Settings.set("startOrder", text) end end,
+        place = function()
+          -- (as the game's save screen says it)
+          local SaveMenu, s = engine("src.ui.game3.save_menu"), session()
+          local n = SaveMenu and s and SaveMenu.locationName(s)
+          return type(n) == "string" and n ~= "" and T.place(n) or nil
+        end,
+        money = function()
+          local s = session()
+          return s and "₽" .. (T.commas and T.commas(tonumber(s.money) or 0) or tostring(s.money or 0)) or nil
+        end,
+        hp = function(mon) return tonumber(mon.hp) or 0, tonumber(mon.maxHp or mon.maxHP or (mon.stats and mon.stats.hp)) or 0 end,
+        egg = function(mon) return P3().isEgg(mon) end,
+        safe = function()
+          local SA = engine("src.core.SafeArea")
+          if SA and SA.windowRect then return SA.windowRect() end
+        end })
+    end)
+    if not okS then
+      SC.start = nil
+      mod.log:warn("no touch START menu: %s", tostring(errS))
+    end
+  end
+  env.touchStart = function() return SC.start ~= nil end
+  Sh = makeShell(mod, { sfx = SC.ui, battlePad = SC.pad, startPad = SC.start, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         gearPanel = GearPanel,
                         notify = Nt, tick = tick, frame = frame, session = session,
                         townmap = TownMap, scenes = SC.host, map3d = env.map3d, pokenav = Pokenav,
@@ -2049,6 +2089,10 @@ return function(mod)
       local okB, errB = pcall(SC.pad.wrap)
       if not okB then mod.log:warn("the battle keeps its own menu: %s", tostring(errB)) end
     end
+    if SC.start then
+      local okS, errS = pcall(SC.start.wrap)
+      if not okS then mod.log:warn("the START menu keeps its own look: %s", tostring(errS)) end
+    end
     -- (Kanto Gear on: the touch panel's options out of the list -- MODS, OPTIONS, the launcher's)
     if not env.touchBattle() then pcall(SC.dropOptions, mod, loadSibling(mod, "options.lua")) end
     if SC.tc then
@@ -2240,7 +2284,7 @@ return function(mod)
     end
     return { pick = pick, isOpen = function() return picking ~= nil end }
   end)()
-  mod.exports._test = { battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
+  mod.exports._test = { startPad = SC.start, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
                         mart = env.mart, auction = env.auction, slots = env.slots, casino = env.casino, cage = env.cage, pcgames = env.pcgames, gts = env.gts,
                         bank = env.bank, journal = env.journal, challenges = env.challenges, errands = env.errands,
                         swarm = env.swarm, news = env.news, story = env.story, pokecenter = env.pokecenter, menus = env.menus, scenes = SC.scenes, sceneHost = SC.host, optionsScreen = SC.options, modsScreen = env.modsScreen, objectives = env.objectives,

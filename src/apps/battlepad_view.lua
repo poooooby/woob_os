@@ -7,6 +7,9 @@
 --   V.draw(G, vp, area, m, t)   area { x, y, w, h } window units, the panel's own to its last safe row ; vp the window
 --   V.hitAt(x, y) -> id | nil   window units: a button's id (the scene's own, below) ; V.inside(x, y)
 --   V.flush()
+--   the same buttons for another panel (src/apps/startpad_view.lua, an instance of its own): V.begin(G, vp, area, m, t,
+--   page) -> pw, ph ; V.button / V.word / V.ground / V.hit / V.frameAt(top) ; m as below (sel, focus, pressId, pressK,
+--   enter, sweep, c1, c2)
 --
 -- m, the state drawn (kept by the caller, the same table every frame):
 --   scene "command" | "moves" | "target" | "choice" | "wait" ; sel (1..n), focus (its ring shown: buttons in use)
@@ -23,7 +26,7 @@
 --      11 the gimmick ; 12 the next one ; 13 START
 
 local floor, max, min, sqrt, pi = math.floor, math.max, math.min, math.sqrt, math.pi
-local WHITE, NIGHT = { 255, 255, 255 }, { 16, 16, 26 }
+local WHITE, NIGHT, BLACK = { 255, 255, 255 }, { 16, 16, 26 }, { 0, 0, 0 }
 local RED, GOLD, GREEN, BLUE, GREY = { 244, 44, 54 }, { 255, 160, 0 }, { 20, 186, 92 }, { 30, 116, 255 }, { 88, 100, 128 }
 local OFF = { 128, 136, 156 }
 -- (Normal's own colour turns olive when it's made brighter)
@@ -142,6 +145,8 @@ return function(K, env, deps)
           G.polygon("fill", x, n / 2 - h, x + w, n / 2 - h, x + w + t, n / 2, x + t, n / 2)
           G.polygon("fill", x + t, n / 2, x + w + t, n / 2, x + w, n / 2 + h, x, n / 2 + h)
         end
+      elseif kind == "glyph" then
+        if deps.glyph then deps.glyph(G, id, n / 2, n / 2, n * 1.34, 1, BLACK) end
       elseif env.typeArt then
         -- (the kit's units, about this square's middle)
         local cx, cy, s = (n / 2 - K.ox) / K.sc, (n / 2 - K.oy) / K.sc, n * 0.94 / K.sc
@@ -153,6 +158,18 @@ return function(K, env, deps)
     G.pop()
     K.rescissor()
     if not ok then log("the battle panel's picture: %s", tostring(err)) end
+    -- (an app's picture paints its holes in its tile's colour: black here, then let through)
+    if kind == "glyph" then
+      local okD, im = pcall(function()
+        local d = c:newImageData()
+        d:mapPixel(function(_, _, r, _, _, a) return 1, 1, 1, a * r end)
+        return G.newImage(d)
+      end)
+      if okD and im then
+        c:release()
+        c = im
+      end
+    end
     local f = n < 80 and "nearest" or "linear"
     c:setFilter(f, f)
     of[n] = c
@@ -297,15 +314,16 @@ return function(K, env, deps)
     end
   end
 
-  -- ------- the ground: the whole of the window under the picture, `full` units down to its foot
+  -- ------- the ground: the whole of the window under the picture, `full` units down to its foot (from `y0`, or 0)
   local C1, C2 = { 0, 0, 0 }, { 0, 0, 0 }
-  local function ground(m, x0, w, full, ph, tall)
+  local function ground(m, x0, w, full, ph, tall, y0)
+    y0 = y0 or 0
     local G = love.graphics
     local c1, c2 = m.c1, m.c2
     local s = K.retro() and shader("GROUND")
     if s then
       local px = Wd.texel()
-      RECT[1], RECT[2], RECT[3], RECT[4] = K.X(x0), K.Y(0), w * K.sc, full * K.sc
+      RECT[1], RECT[2], RECT[3], RECT[4] = K.X(x0), K.Y(y0), w * K.sc, full * K.sc
       for i = 1, 3 do C1[i], C2[i] = c1[i] / 255, c2[i] / 255 end
       s:send("px", px)
       s:send("rect", RECT)
@@ -320,12 +338,12 @@ return function(K, env, deps)
       G.setShader()
       return
     end
-    K.backdrop(K.R(x0, 0, w, full), clock, c1[1] / 255, c1[2] / 255, c1[3] / 255, c2[1] / 255, c2[2] / 255, c2[3] / 255)
+    K.backdrop(K.R(x0, y0, w, full), clock, c1[1] / 255, c1[2] / 255, c1[3] / 255, c2[1] / 255, c2[2] / 255, c2[3] / 255)
     K.scissor()
     if K.retro() then return end
     K.ballMark(x0 + w / 2, ph * 0.56, min(ph * 0.6, 78), 0, K.UI.label, 0.045)
     K.themeHold(true)
-    K.grad(K.R(x0, 0, w, 4), 0, V.SEAM, V.CLEAR, 1)
+    K.grad(K.R(x0, y0, w, 4), 0, V.SEAM, V.CLEAR, 1)
     K.themeHold(false)
   end
   V.SEAM, V.CLEAR = { 0, 0, 0, 0.3 }, { 0, 0, 0, 0 }
@@ -599,6 +617,22 @@ return function(K, env, deps)
     SCENES[m.scene](m, x0, w, ph, tall)
     V.sc, V.pw, V.ph = sc, pw, ph
   end
+
+  function V.begin(G, vp, area, m, t, page)
+    cur, clock, nHits, nKey = m, t, 0, 0
+    enter = m.enter or 1
+    VP.width, VP.height, VP.area = vp.width, vp.height, area
+    local pw, ph = K.frame(G, VP, page or PAGE, t)
+    keyDrop, keyE = 0, 1
+    local lean = K.retro() and 0.5 or 0.55
+    sweepAt = m.sweep and K.X(0) + K.Y(0) * lean + (-40 + m.sweep * (pw + ph * lean + 90)) * K.sc or -1e5
+    return pw, ph
+  end
+  V.button, V.word, V.ground, V.hit = button, word, ground, hit
+  function V.setBounds(x, y, w, h) bounds[1], bounds[2], bounds[3], bounds[4] = x, y, w, h end
+  -- (how far down the last button's words go with it, and how clear it is)
+  function V.key() return keyDrop, keyE end
+  function V.plain() keyDrop, keyE = 0, 1 end
 
   function V.inside(x, y)
     return x >= bounds[1] and y >= bounds[2] and x < bounds[1] + bounds[3] and y < bounds[2] + bounds[4]

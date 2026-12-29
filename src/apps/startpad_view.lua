@@ -1,0 +1,227 @@
+-- The START menu's drawing (its state and the game's side of it: src/startpad.lua), in the touch battle panel's look
+-- (src/apps/battlepad_view.lua's buttons, lettering and ground): POKéMON across the top with the party on it, the rest
+-- of the game's rows as keys under it, three across, SAVE and CLOSE at the foot. On an upright screen a sheet over
+-- the foot of the field, under the thumbs; on a wide one a panel down its right side.
+--
+--   P = view(K, env, deps)   deps: V (an instance of battlepad_view's) ; words (Wd)
+--   P.layout(ww, wh, safe) -> lay   { side, x, y, w, h (the keys' room, window units), gx, gy, gw, gh (the ground's) }
+--   P.draw(G, vp, lay, m, t) ; P.hitAt(x, y) -> id | nil ; P.inside(x, y) ; P.at(id) ; P.slotAt(x, y) -> the place in
+--     the order nearest a point ; P.unit(x, y) -> its units ; P.flush()
+--
+-- m: scene "menu" | "quit" ; slide 0..1 (how far in it is) ; sel, focus, pressId, pressK, enter, sweep, c1, c2 (as the
+--   battle's) ; place, money, note (words; note: the Safari's or the Pyramid's own, in the money's place) ; party (a key
+--   or nil: { label }), mons, bars[i] { k, c } ; tiles[i] { label, color, glyph, other, cx, cy (kept here) }, nTiles ;
+--   top (the first row shown, eased) ; held (the tile picked up), hx, hy (the finger, units; nil: by buttons) ;
+--   save, close, ask, yes, no (words; save nil: none)
+-- Ids: PARTY, SAVE, CLOSE, YES, NO ; TILE + i
+
+local floor, max, min, ceil = math.floor, math.max, math.min, math.ceil
+local WHITE = { 255, 255, 255 }
+local GREEN, BLUE, GREY, RED = { 20, 186, 92 }, { 30, 116, 255 }, { 88, 100, 128 }, { 244, 44, 54 }
+local PARTY, SAVE, CLOSE, YES, NO, TILE = 1, 2, 3, 4, 5, 100
+local COLS, M, GAP = 3, 8, 5
+local MOST_ROWS = 3
+local PAGE = { portraitAspect = 99, portraitWidth = 180, portraitHeight = 156, height = 100, minWidth = 180, maxWidth = 180 }
+local CONTENT = 208
+local DARK, DUSK = { 4, 44, 26 }, { 34, 32, 52 }
+local HP = { { 176, 255, 96 }, { 255, 214, 40 }, { 255, 96, 84 } }
+
+return function(K, env, deps)
+  local V, Wd = deps.V, deps.words
+  local P = { PARTY = PARTY, SAVE = SAVE, CLOSE = CLOSE, YES = YES, NO = NO, TILE = TILE, COLS = COLS }
+  local g = { x = 0, y = 0, w = 1, h = 1, tw = 1, th = 1, rows = 1 }   -- (the tiles' room, for slotAt)
+
+  local lay = {}
+  function P.layout(ww, wh, sx, sy, sw, sh)
+    local side = ww > wh * 0.95
+    lay.side = side
+    if side then
+      -- (as wide as the keys want, never half the screen's field gone)
+      local w = min(sw * 0.44, sh * 0.98)
+      lay.x, lay.y, lay.w, lay.h = sx + sw - w, sy, w, sh
+      lay.gx, lay.gy, lay.gw, lay.gh = lay.x, 0, ww - lay.x, wh
+    else
+      local foot = sy + sh
+      local h = min(wh * 0.47, sh * 0.6)
+      lay.x, lay.y, lay.w, lay.h = sx, foot - h, sw, h
+      lay.gx, lay.gy, lay.gw, lay.gh = 0, foot - h, ww, wh - (foot - h)
+    end
+    return lay
+  end
+
+  -- the field under it: dimmed a little, darker towards the menu's edge
+  local function shade(G, vp, side, gx, gy, k)
+    G.setColor(0, 0, 0, 0.16 * k)
+    G.rectangle("fill", 0, 0, vp.width, vp.height)
+    local n, reach = 20, (side and vp.width or vp.height) * 0.11
+    for i = 1, n do
+      G.setColor(0, 0, 0, 0.034 * k * (i / n))
+      local d = reach * (1 - (i - 1) / n)
+      if side then G.rectangle("fill", gx - d, 0, d, vp.height) else G.rectangle("fill", 0, gy - d, vp.width, d) end
+    end
+  end
+
+  local cur
+  local function tileLabel(i) return cur.tiles[i].label end
+
+  local function party(m, x0, w, y, h)
+    V.button(m, PARTY, x0 + M, y, w - M * 2, h, 8, GREEN, "ball", nil, h * 1.5, 0.86, 0.5, K.retro() and 0.18 or 0.13)
+    V.word(m.party.label, x0 + M + 7, y + h * 0.24, h * 0.27, GREEN, nil, nil, w * 0.6, true)
+    local drop, e = V.key()
+    local n = m.mons and #m.mons or 0
+    if n == 0 then return end
+    local iw = (w - M * 2 - 10) / 6
+    local s = min(iw * 1.02, h * 0.56)
+    local foot = y + h - h * 0.13 + drop
+    for i = 1, min(6, n) do
+      local cx = x0 + M + 5 + (i - 0.5) * iw
+      local b = m.bars[i]
+      if env.monIconOf then
+        env.monIconOf(m.mons[i], cx - s / 2, foot - s - h * 0.03, s, b.k > 0 and m.step or 0, e * (b.k > 0 and 1 or 0.5))
+      end
+      if not b.egg then
+        local bw, bh = iw - 5, max(2.2, h * 0.07)
+        K.themeHold(true)
+        K.col(DARK, 0.9 * e)
+        K.box("fill", K.R(cx - bw / 2 - 0.6, foot - 0.6, bw + 1.2, bh + 1.2), (bh + 1.2) / 2)
+        if b.k > 0 then
+          K.col(b.k > 0.5 and HP[1] or b.k > 0.2 and HP[2] or HP[3], e)
+          K.box("fill", K.R(cx - bw / 2, foot, max(bh, bw * b.k), bh), bh / 2)
+        end
+        K.themeHold(false)
+      end
+    end
+    K.rescissor()
+  end
+
+  -- (one key: its picture over its word; another mod's without a look of its own on the placeholder's)
+  local function tile(m, t, id, x, y, w, h, size, down)
+    local c = t.color
+    local s = min(h * 0.60, w * 0.46)
+    V.button(m, id, x, y, w, h, 7, c, "glyph", t.glyph, s, 0.5, 0.36, 0.96, down, down)
+    V.word(t.label, x, y + h * 0.80, size, c, "center", w, w - 4)
+  end
+
+  local function tiles(m, x0, w, y, h, dt)
+    local n = m.nTiles
+    local all = ceil(n / COLS)
+    local rows = max(1, min(MOST_ROWS, all))
+    local tw = (w - M * 2 - GAP * (COLS - 1)) / COLS
+    local th = min((h - GAP * (rows - 1)) / rows, tw * 0.95)
+    g.x, g.y, g.w, g.h, g.tw, g.th, g.rows, g.all, g.top = x0 + M, y, w - M * 2, h, tw, th, rows, all, m.top
+    local size = Wd.fit(min(9, th * 0.27), tw - 5, tileLabel, n)
+    local clip = all > rows
+    if clip then K.scissor(K.R(x0, y - 2, w, rows * (th + GAP) + 1)) end
+    local held
+    for i = 1, n do
+      local t = m.tiles[i]
+      local tx = x0 + M + ((i - 1) % COLS) * (tw + GAP)
+      local ty = y + floor((i - 1) / COLS) * (th + GAP)
+      -- (gliding to its place as the others make room)
+      if t.w0 ~= w or not t.cx then t.cx, t.cy, t.w0 = tx, ty, w end
+      t.cx, t.cy = K.approach(t.cx, tx, dt, 20), K.approach(t.cy, ty, dt, 20)
+      if m.held == t and m.hx then
+        held = t
+        if K.retro() then K.panel(K.R(tx, ty - m.top * (th + GAP), tw, th), "sunk")
+        else K.glass(K.R(tx, ty - m.top * (th + GAP), tw, th), 7, 0.25) end
+      else
+        local yy = t.cy - m.top * (th + GAP)
+        if yy > y - th and yy < y + rows * (th + GAP) then
+          -- (one half out of the room isn't pressed)
+          local whole = yy > y - th * 0.4 and yy < y + rows * (th + GAP) - th * 0.6
+          tile(m, t, whole and TILE + i or nil, t.cx, yy, tw, th, size, m.held == t)
+        end
+      end
+    end
+    if clip then
+      K.scissor()
+      K.scrollbar(x0 + w - 1, y, rows * (th + GAP) - GAP, m.top, rows, all)
+    end
+    if held then
+      local x, yy = m.hx - tw / 2, m.hy - th * 0.62
+      K.themeHold(true)
+      K.shadow(K.R(x, yy + 4, tw, th), 8, 3.4, 0.4)
+      K.themeHold(false)
+      tile(m, held, nil, x, yy, tw, th, size, false)
+      -- (what it's over isn't pressed by it: its place stays where it was drawn)
+      held.cx, held.cy = x, yy + m.top * (th + GAP)
+    end
+  end
+
+  local VP = { width = 0, height = 0 }
+  local AREA = { 0, 0, 1, 1 }
+  local last = nil
+  function P.draw(G, vp, l, m, t)
+    cur = m
+    local dt = last and max(0, min(0.1, t - last)) or 0
+    last = t
+    local off = 1 - (m.slide or 1)
+    local dx, dy = l.side and off * l.gw or 0, l.side and 0 or off * l.gh
+    shade(G, vp, l.side, l.gx + dx, l.gy + dy, m.slide or 1)
+    VP.width, VP.height = vp.width, vp.height
+    AREA[1], AREA[2], AREA[3], AREA[4] = l.x + dx, l.y + dy, l.w, l.h
+    local pw, ph = V.begin(G, VP, AREA, m, t, PAGE)
+    V.setBounds(l.gx + dx, l.gy + dy, l.gw, l.gh)
+    local sc = K.sc
+    -- (the ground: from the window's edge to its other, past the last safe row)
+    V.ground(m, (l.gx + dx - K.ox) / sc, l.gw / sc, l.gh / sc, ph, true, (l.gy + dy - K.oy) / sc)
+    local w = min(pw, CONTENT)
+    local x0 = (pw - w) / 2
+    local retro = K.retro()
+    local ink = K.themeName() == "light" and DUSK or WHITE
+    -- the head: where you are, your money (or what the Safari Zone says)
+    local hy = retro and 7 or 8.5
+    if not l.side and not retro then
+      K.col(K.UI.label, 0.28)
+      K.box("fill", K.R(pw / 2 - 9, 2, 18, 1.5), 0.75)
+    end
+    V.plain()
+    local right = m.note or m.money
+    local rw = right and min(Wd.width(right, 6.2), w * 0.5) or 0
+    if right then Wd.draw(right, x0 + M, hy, 6.2, nil, "right", w - M * 2, w * 0.5, false, 1, ink) end
+    if m.place then Wd.draw(m.place, x0 + M + 1, hy, 6.2, nil, nil, nil, w - M * 2 - rw - 6, false, 0.8, ink) end
+    local top, foot = 15, ph - (l.side and 9 or 8)
+    if m.scene == "quit" then
+      local h = foot - top
+      Wd.draw(m.ask, x0 + M, top + h * 0.2, 10, nil, "center", w - M * 2, w - M * 2 - 8, false, 1, ink)
+      local bw, bh = (w - M * 2 - 8) / 2, min(h * 0.42, 46)
+      local y = top + h * 0.36
+      V.button(m, YES, x0 + M, y, bw, bh, 9, RED, "ball", nil, bh * 1.1, 0.78, 0.64, 0.16)
+      V.word(m.yes, x0 + M, y + bh / 2, 15, RED, "center", bw, bw - 8, true)
+      V.button(m, NO, x0 + M + bw + 8, y, bw, bh, 9, BLUE, "ball", nil, bh * 1.1, 0.78, 0.64, 0.16)
+      V.word(m.no, x0 + M + bw + 8, y + bh / 2, 15, BLUE, "center", bw, bw - 8, true)
+      P.sc = sc
+      return
+    end
+    local fh = 19
+    local ky = top
+    if m.party then
+      local kh = min(48, (foot - top - fh) * 0.36)
+      party(m, x0, w, top, kh)
+      ky = top + kh + GAP + 2
+    end
+    if m.nTiles > 0 then tiles(m, x0, w, ky, foot - fh - GAP - 2 - ky, dt) end
+    local y = foot - fh
+    local cw = m.save and (w - M * 2) * 0.34 or w - M * 2
+    if m.save then
+      local sw = w - M * 2 - cw - GAP
+      V.button(m, SAVE, x0 + M, y, sw, fh, 7, BLUE, "glyph", "database", fh * 0.72, 0.9, 0.5, 0.5)
+      V.word(m.save, x0 + M, y + fh / 2, 11, BLUE, "center", sw, sw * 0.62)
+    end
+    V.button(m, CLOSE, x0 + w - M - cw, y, cw, fh, 7, GREY)
+    V.word(m.close, x0 + w - M - cw, y + fh / 2, 9, GREY, "center", cw, cw - 6)
+    P.sc = sc
+  end
+
+  function P.unit(x, y) return (x - K.ox) / (P.sc or 1), (y - K.oy) / (P.sc or 1) end
+  function P.slotAt(x, y, n)
+    local c = max(0, min(COLS - 1, floor((x - g.x + GAP / 2) / (g.tw + GAP))))
+    local r = max(0, min((g.all or 1) - 1, floor((y - g.y + GAP / 2) / (g.th + GAP) + (g.top or 0))))
+    return max(1, min(n, r * COLS + c + 1))
+  end
+  -- (the tiles' rows that fit, all of them, one's height with its gap: the model scrolls by them)
+  function P.grid() return g.rows, g.all or 1, g.th + GAP, g.y end
+  P.hitAt, P.inside, P.at = V.hitAt, V.inside, V.at
+  function P.flush() V.flush() end
+  return P
+end

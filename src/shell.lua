@@ -1413,27 +1413,35 @@ return function(mod, deps)
     end
     -- (a battle's touch panel, under the picture on an upright screen: src/battlepad.lua; the touch pad, whose place
     -- it takes, put away while it's up)
-    if deps.battlePad and G and type(viewport) == "table" then
+    -- (and the START menu's keys, over the field: src/startpad.lua)
+    for i = 1, 2 do
+      local panel = i == 1 and deps.battlePad or i == 2 and deps.startPad or nil
       local up = false
-      if not h then
+      if panel and G and type(viewport) == "table" and not h then
         local d0 = Gs.depth(G)
         G.push("all")
         G.origin()
         G.setScissor()
         G.setShader()
         G.setBlendMode("alpha")
-        local okB, got = pcall(deps.battlePad.frame, G, viewport, t)
+        local okB, got = pcall(panel.frame, G, viewport, t)
         Gs.unwind(d0 and d0 + 1, G)
         G.pop()
         up = okB and got == true
         if not okB and log and not battleFailed then
           battleFailed = true
-          log:warn("the battle panel failed: %s", tostring(got))
+          log:warn("a touch panel failed: %s", tostring(got))
         end
-        if up then pad(true, false, true) elseif battleUp then pad(false) end
       end
-      battleUp = up
-      if up then return end
+      if up then
+        pad(true, false, true)
+        battleUp = true
+        return
+      end
+    end
+    if battleUp then
+      battleUp = false
+      if not h then pad(false) end
     end
     -- (over the field, nothing of ours open: the GPS's arrow, the WoobPad option or not)
     if not h and deps.fieldDraw and G and type(viewport) == "table" then
@@ -1489,6 +1497,10 @@ return function(mod, deps)
     if h then return h.pointer(ev) end
     if deps.battlePad then
       local used = deps.battlePad.pointer(ev)
+      if used ~= nil then return used end
+    end
+    if deps.startPad then
+      local used = deps.startPad.pointer(ev)
       if used ~= nil then return used end
     end
     if deps.calls and deps.calls.isOpen() then return deps.calls.pointer(ev) end
