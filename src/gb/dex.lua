@@ -5,7 +5,10 @@
 -- the dex's words, evolutions, egg groups and the rest (Gen 2), its moves (level, TM / HM, egg, tutor) and
 -- where it's found (grass, water, Gen 1's rods). No abilities on these games. Read only.
 --
---   Dx = dex(host, Gd, deps)   deps: T ; place(mapId) -> its name; spawnArea (src/spawn_area.lua: WoobleSpawns'
+-- With WoobleDex the lists stay the game's own -- Kanto's 151, Johto's 251 -- and the National one holds the rest;
+-- its forms (Gd.formOf) are in none of them: each is on its base's Forms tab, with a page of its own.
+--
+--   Dx = dex(host, Gd, deps)   deps: T ; wooble() -> WoobleDex's exports (its forms' names) ; place(mapId) -> its name; spawnArea (src/spawn_area.lua: WoobleSpawns'
 --                              places, while it's on; its ids are the game's own, as these are)
 --   (the interface: src/dex.lua's header; a page's noGender: Gen 1's Pokémon have none)
 
@@ -25,9 +28,21 @@ local METHOD_ORDER = { grass = 1, surf = 2, rock = 3, old = 4, good = 5, super =
 local PHYSICAL = { NORMAL = true, FIGHTING = true, FLYING = true, POISON = true, GROUND = true, ROCK = true, BUG = true,
                    GHOST = true, STEEL = true, BIRD = true }
 local unshout = tostring   -- (the words' T.unshout, set when the model is made)
+-- (a word the cart broke at a line's end put back together, "luxur-" "ious"; a real compound keeps its hyphen:
+-- its second half one of these, or a number before it)
+local HYPHEN = {}
+for w in ("like type types colored coloured white blue filled pitched smelling moving headed cupped patterned evolved " ..
+          "volt bump scarred resistant être il elle ils elles on même mêmes ci là dessus dessous"):gmatch("%S+") do
+  HYPHEN[w] = true
+end
+local function rejoin(head, tail)
+  local word = tail:match("^[%a\128-\255]+")
+  if not word or head:match("[%d%-]$") or HYPHEN[word:lower()] then return head .. "-" .. tail end
+  return head .. tail
+end
 local function paragraph(text)
   if type(text) ~= "string" then return "" end
-  text = text:gsub("<NEXT>", " "):gsub("{[^}]*}", ""):gsub("[\r\n\f\v]+", " "):gsub("%s+", " ")
+  text = text:gsub("<NEXT>", "\n"):gsub("([^%s%-]+)%-[\r\n\f\v]+([^%s]+)", rejoin):gsub("{[^}]*}", ""):gsub("[\r\n\f\v]+", " "):gsub("%s+", " ")
   return unshout((text:gsub("^%s+", ""):gsub("%s+$", "")))
 end
 
@@ -36,6 +51,7 @@ return function(H, Gd, deps)
   local T = deps.T
   unshout = T and T.unshout or unshout
   local gen = H.gen
+  local OWN = gen == 1 and 151 or 251   -- (the cart's own Pokémon)
   -- (Dx.spawnArea: WoobleSpawns' places; the tests swap it)
   local Dx = { spawnArea = deps.spawnArea }
   local function word(key, ...)
@@ -45,7 +61,10 @@ return function(H, Gd, deps)
   end
 
   local pages, prevOf, whereOf, tmTag = {}, nil, nil, nil
-  function Dx.reset() pages, prevOf, whereOf, tmTag = {}, nil, nil, nil end
+  function Dx.reset()
+    pages, prevOf, whereOf, tmTag = {}, nil, nil, nil
+    if Dx.clearForms then Dx.clearForms() end
+  end
   Dx.titled = Gd.title
 
   function Dx.available(s)
@@ -77,25 +96,36 @@ return function(H, Gd, deps)
     local book = { modes = {}, lists = {}, counts = {} }
     local seenSet, caughtSet = sets(s)
     local all = Gd.species()
-    local national = {}
+    local national, kanto = {}, {}
     for _, sp in ipairs(all) do
       local n = Gd.dex(sp)
-      if n >= 1 then national[#national + 1] = entry(sp, n, seenSet, caughtSet) end
+      if n >= 1 and not Gd.formOf(sp) then
+        local e = entry(sp, n, seenSet, caughtSet)
+        national[#national + 1] = e
+        if gen == 1 and n <= OWN then kanto[#kanto + 1] = e end
+      end
     end
     if gen == 2 then
       local d = Gd.data()
       local order = d and d.gen2Pokedex and d.gen2Pokedex.newOrder
       local johto = {}
       for i, sp in ipairs(type(order) == "table" and order or {}) do
-        if Gd.def(sp) then johto[#johto + 1] = entry(sp, i, seenSet, caughtSet) end
+        -- (the engine puts every species a mod adds at the order's end: not Johto's)
+        local n = Gd.dex(sp)
+        if n >= 1 and n <= OWN then johto[#johto + 1] = entry(sp, i, seenSet, caughtSet) end
       end
       if #johto > 0 then
         book.modes[#book.modes + 1] = "johto"
         book.lists.johto = johto
       end
     end
-    book.modes[#book.modes + 1] = gen == 1 and "kanto" or "national"
-    book.lists[book.modes[#book.modes]] = national
+    if gen == 1 then
+      book.modes[1], book.lists.kanto = "kanto", kanto
+    end
+    if gen == 2 or #national > #kanto then
+      book.modes[#book.modes + 1] = "national"
+      book.lists.national = national
+    end
     for mode, list in pairs(book.lists) do
       local seen, caught = 0, 0
       for _, e in ipairs(list) do
@@ -365,6 +395,78 @@ return function(H, Gd, deps)
     return e and e.sp and whereNow(e.sp) or {}
   end
 
+  -- ------- the forms (WoobleDex's: species of their own, each naming its base)
+
+  local formIndex, formIndexFor = nil, nil
+  local function formsByBase()
+    local d = Gd.data()
+    if formIndex and formIndexFor == d then return formIndex end
+    formIndex, formIndexFor = {}, d
+    for _, sp in ipairs(Gd.species()) do
+      local base = Gd.formOf(sp)
+      if base then
+        formIndex[base] = formIndex[base] or {}
+        table.insert(formIndex[base], sp)
+      end
+    end
+    return formIndex
+  end
+  function Dx.clearForms() formIndex, formIndexFor = nil, nil end
+  local function formName(sp)
+    local def = Gd.def(sp)
+    local _, _, form = Gd.formOf(sp)
+    local wd = deps.wooble and deps.wooble()
+    local label = nil
+    if wd and wd.formLabel and def and def.slot then
+      local ok, got = pcall(wd.formLabel, def.slot)
+      label = ok and type(got) == "string" and got ~= "" and got or nil
+    end
+    return Gd.title(label or (tostring(form):gsub("_", " ")))
+  end
+  -- (a form's marks: WoobleDex keeps them in its own save data, so the game's counts see the base alone -- back in
+  -- the game's tables while a battle runs)
+  local function formState(s, sp)
+    local seenSet, caughtSet = sets(s)
+    local bag = s and type(s.modData) == "table" and s.modData.national_dex_gen3
+    local marks = type(bag) == "table" and type(bag.formDex) == "table" and bag.formDex or {}
+    local caught = caughtSet[sp] == true or (type(marks.caught) == "table" and marks.caught[sp] == true)
+    return caught or seenSet[sp] == true or (type(marks.seen) == "table" and marks.seen[sp] == true), caught
+  end
+  function Dx.forms(e, s)
+    local list = e and formsByBase()[e.sp]
+    if not list then return {} end
+    -- (the base's own mark is there for any form's too: WoobleDex's rule)
+    local out = { { sp = e.sp, name = e.name, base = true, seen = e.seen, caught = e.caught } }
+    for _, sp in ipairs(list) do
+      local seen, caught = formState(s, sp)
+      out[#out + 1] = { sp = sp, name = formName(sp), seen = seen, caught = caught }
+    end
+    return out
+  end
+  -- (a form's own entry, src/dex.lua's: the base's number and name, the form's species)
+  function Dx.formEntry(base, f)
+    if not (base and f) then return nil end
+    if f.base then return base end
+    local t = Gd.typesOf(f.sp)
+    return { sp = f.sp, nat = base.nat, num = base.num, name = base.name, form = f.name,
+             numText = f.seen and (base.numText .. "  ·  " .. tostring(f.name)) or base.numText,
+             seen = f.seen, caught = f.caught, t1 = t[1] and t[1].id or base.t1, baseEntry = base }
+  end
+  -- (one species' entry, a form's too: a catch's page)
+  function Dx.entryOf(s, sp)
+    local book = Dx.open(s)
+    local base = Gd.formOf(sp)
+    for _, mode in ipairs(book.modes) do
+      for _, e in ipairs(book.lists[mode]) do
+        if e.sp == (base or sp) then
+          if not base then return e end
+          return Dx.formEntry(e, { sp = sp, name = formName(sp), seen = true, caught = true })
+        end
+      end
+    end
+    return nil
+  end
+
   function Dx.page(e)
     local sp = e and e.sp
     if not sp then return nil end
@@ -378,16 +480,20 @@ return function(H, Gd, deps)
     local d = Gd.data()
     pg = {}
     local kind, inches, tenths, text
+    local form = Gd.formOf(sp)
     if gen == 2 then
-      local de = d and d.gen2Pokedex and d.gen2Pokedex.entries and d.gen2Pokedex.entries[sp] or {}
+      local de = d and d.gen2Pokedex and d.gen2Pokedex.entries and d.gen2Pokedex.entries or {}
+      -- (a form without an entry of its own: its base's, as on the GBA games)
+      local own = de[sp]
+      if form and not (own and (tonumber(own.height) or 0) > 0) then own = de[form] end
+      de = own or {}
       kind = de.kind
       local h = tonumber(de.height) or 0
       inches = floor(h / 100) * 12 + h % 100
       tenths = de.weight
-      local one, two = paragraph(de.text), paragraph(de.text2)
-      text = two ~= "" and (one .. " " .. two) or one
+      text = paragraph((de.text or "") .. (de.text2 and "\n" .. de.text2 or ""))
     else
-      local de = def.dexEntry or {}
+      local de = def.dexEntry or (form and (Gd.def(form) or {}).dexEntry) or {}
       kind = de.kind
       inches = (tonumber(de.heightFt) or 0) * 12 + (tonumber(de.heightIn) or 0)
       tenths = de.weight

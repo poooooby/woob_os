@@ -235,7 +235,10 @@ return function(deps)
         end
       end
       for m in pairs(want) do
-        if REPLACES[gen][m] and not byKey[tostring(mapId) .. "|" .. m] then rowFor(mapId, m) end
+        -- (a rod's table on a map with nowhere to fish -- Ice Path, Dark Cave -- isn't a place: its encounters
+        -- leave it out)
+        local rod = m == "old" or m == "good" or m == "super"
+        if REPLACES[gen][m] and not rod and not byKey[tostring(mapId) .. "|" .. m] then rowFor(mapId, m) end
       end
     end
     for _, r in ipairs(out) do r.lo, r.hi = r.lo or 0, r.hi or r.lo or 0 end

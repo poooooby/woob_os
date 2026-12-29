@@ -1324,10 +1324,90 @@ if Dx then
               tostring(grass and grass.chanceText) .. ")")
       T.check(rodRow and rodRow.chanceText == "30%" and rodRow.lo == 5, "its Super Rod's odds")
     end
+    -- (a rod's table where there's nowhere to fish: its encounters leave it out, and so does the tab)
+    local spawnsWas = Sa.spawns
+    Sa.spawns = function()
+      local ex = spawnsWas()
+      ex.locate = function(id)
+        if id ~= "PIDGEY" then return {} end
+        if GEN == 2 then return { ICE_PATH_1F = { ["fish.super"] = true } } end
+        return { ROUTE_12 = { superRod = true } }
+      end
+      ex.encounters = function(mapId) return { mapId = mapId, sections = {} } end
+      return ex
+    end
+    T.eq(#(Sa.rows("PIDGEY") or {}), 0, "a rod's table with nowhere to fish: no row")
+    Sa.spawns = spawnsWas
     useEnc = false
     on = false
     T.eq(#Dx.page(pidgey).where, #wp.where, "WoobleSpawns off: the cart's own again")
     Sa.spawns = prevS
+  end
+  -- (the words: a word broken at a line's end whole again, a compound's hyphen kept; a type in the words' language)
+  for _, sp in ipairs({ "VULPIX", "PIKACHU", "CATERPIE", "DROWZEE", "DITTO" }) do
+    local w = Dx.page({ sp = sp })
+    T.check(w and not w.description:find("%a%- %a"), sp .. ": no word broken in two (" .. tostring(w and w.description) .. ")")
+  end
+  do
+    local code = X._test.i18n.code()
+    X._test.env.setLanguage("fr")
+    T.eq(X._test.gd.typesOf("VULPIX")[1].name, "Feu", "a type in French")
+    T.eq(Dx.page({ sp = "VULPIX" }).types[1].name, "Feu", "and on its page")
+    X._test.env.setLanguage(code)
+    T.eq(Dx.page({ sp = "VULPIX" }).types[1].name, X._test.i18n("type.10"), "back in the first language")
+    local place = X._test.i18n.place
+    local prevS = X._test.i18n.strings
+    X._test.i18n.strings = function()
+      return { lookup = function(s) return s == "CHERRYGROVE CITY" and "VILLE GRIOTTE" or s end }
+    end
+    T.eq(place("CHERRYGROVE\nCITY"), "Ville Griotte", "a place's name listed without its line break")
+    X._test.i18n.strings = prevS
+  end
+  -- (WoobleDex: a later species at the end of Johto's order, as the engine adds it, and a regional form, a species
+  -- of its own past every number: the game's own list as it was, the National one longer, the form on its base's tab)
+  do
+    local d = game.data
+    local before, own = book.modes[1], #book.lists[book.modes[1]]
+    local function like(sp, over)
+      local c = {}
+      for k, v in pairs(d.pokemon[sp]) do c[k] = v end
+      c.dexEntry = nil
+      for k, v in pairs(over) do c[k] = v end
+      return c
+    end
+    d.pokemon.TREECKO_T = like("BULBASAUR", { name = "TREECKO", dex = 252 })
+    d.pokemon.VULPIX_ALOLA = like("VULPIX", { dex = 20037, baseSpecies = "VULPIX", baseDex = 37, form = "ALOLA",
+                                              evolutions = {} })
+    local order = GEN == 2 and d.gen2Pokedex.newOrder or nil
+    if order then order[#order + 1] = "TREECKO_T" order[#order + 1] = "VULPIX_ALOLA" end
+    X._test.gd.resetSpecies()
+    Dx.reset()
+    local md, dexWas = save.modData, save.pokedex
+    save.pokedex = { seen = { VULPIX = true }, caught = { VULPIX = true }, owned = { VULPIX = true } }
+    save.modData = { national_dex_gen3 = { formDex = { seen = { VULPIX_ALOLA = true }, caught = { VULPIX_ALOLA = true } } } }
+    local b2 = Dx.open(save)
+    T.eq(b2.modes[1], before, "with WoobleDex: the game's own list first")
+    T.eq(b2.modes[2], "national", "with WoobleDex: a National list")
+    T.eq(#b2.lists[before], own, "with WoobleDex: the game's own list as long as it was")
+    T.eq(#b2.lists.national, (GEN == 2 and 251 or 151) + 1, "with WoobleDex: the National list has the species, not the form")
+    local vulpix
+    for _, e in ipairs(b2.lists.national) do if e.sp == "VULPIX" then vulpix = e end end
+    local fs = Dx.forms(vulpix, save)
+    T.check(#fs == 2 and fs[1].base and fs[2].sp == "VULPIX_ALOLA" and fs[2].caught and fs[2].seen,
+            "Vulpix's forms: itself and the one caught")
+    T.eq(#Dx.forms(b2.lists.national[1], save), 0, "no Forms tab without forms")
+    save.modData = nil
+    T.check(not Dx.forms(vulpix, save)[2].seen, "one not met: not seen")
+    local fe = Dx.entryOf(save, "VULPIX_ALOLA")
+    T.check(fe and fe.nat == 37 and fe.sp == "VULPIX_ALOLA" and not fe.numText:find("20037"), "the form's entry: its base's number")
+    local fp, bp = Dx.page(fe), Dx.page(vulpix)
+    T.check(fp and fp.category == bp.category and fp.heightText == bp.heightText and fp.description == bp.description,
+            "the form's page: its base's words and size")
+    d.pokemon.TREECKO_T, d.pokemon.VULPIX_ALOLA = nil, nil
+    if order then order[#order], order[#order - 1] = nil, nil end
+    save.modData, save.pokedex = md, dexWas
+    X._test.gd.resetSpecies()
+    Dx.reset()
   end
   -- (the START menu's Pokédex: ours, the game's flow after)
   local Tm = X._test.townmap

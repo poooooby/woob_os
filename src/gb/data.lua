@@ -92,14 +92,24 @@ return function(H)
   local TYPE_ID = {
     NORMAL = 0, FIGHTING = 1, FLYING = 2, POISON = 3, GROUND = 4, ROCK = 5, BUG = 6, GHOST = 7, STEEL = 8,
     FIRE = 10, WATER = 11, GRASS = 12, ELECTRIC = 13, PSYCHIC = 14, PSYCHIC_TYPE = 14, ICE = 15, DRAGON = 16,
-    DARK = 17, BIRD = 2, CURSE_TYPE = 9, CURSE = 9,
+    DARK = 17, FAIRY = 18, BIRD = 2, CURSE_TYPE = 9, CURSE = 9,
   }
   function Gd.typeId(t)
     t = tostring(t or "")
     return TYPE_ID[t] or TYPE_ID[t:gsub("_TYPE$", "")] or 0
   end
   local typeNames = {}
+  local typesOf = {}
+  -- (a type in the words' language: Gd.typeWord(id) -> the word | nil, and Gd.wordsCode() the language now, set by
+  -- src/gb/main.lua)
+  Gd.typeWord, Gd.wordsCode = nil, nil
+  local typesIn = nil
+  local function typeWords()
+    local code = Gd.wordsCode and Gd.wordsCode() or nil
+    if code ~= typesIn then typeNames, typesOf, typesIn = {}, {}, code end
+  end
   function Gd.typeName(t)
+    typeWords()
     t = tostring(t or "")
     local got = typeNames[t]
     if got then return got end
@@ -112,12 +122,13 @@ return function(H)
       local ok, n = pcall(TC and TC.displayName or error, t, d)
       raw = ok and n or nil
     end
-    got = Gd.title(raw or t:gsub("_TYPE$", ""))
+    local id = Gd.typeId(t)
+    got = Gd.typeWord and id and (id ~= 0 or t == "NORMAL") and Gd.typeWord(id) or Gd.title(raw or t:gsub("_TYPE$", ""))
     typeNames[t] = got
     return got
   end
-  local typesOf = {}
   function Gd.typesOf(sp)
+    typeWords()
     local got = typesOf[sp]
     if got then return got end
     got = {}
@@ -233,8 +244,24 @@ return function(H)
     return n
   end
 
+  -- a species that's another's form (WoobleDex's regional forms and the rest: its record names its base) -> the
+  -- base's id, its National Dex number, the form's own word ("ALOLA"); nil for any other. Its own dex number is
+  -- only a place past every list (20001 on)
+  function Gd.formOf(sp)
+    local def = Gd.def(sp)
+    local base = def and def.baseSpecies
+    if type(base) ~= "string" or base == sp then return nil end
+    return base, tonumber(def.baseDex) or Gd.dex(base), tostring(def.form or "")
+  end
+  -- (the number to show)
+  function Gd.dexShown(sp)
+    local _, nat = Gd.formOf(sp)
+    return nat or Gd.dex(sp)
+  end
+
   -- every species, National Dex order (made once per data)
   local list, listFor = nil, nil
+  function Gd.resetSpecies() list, listFor = nil, nil end
   function Gd.species()
     local d = Gd.data()
     if list and listFor == d then return list end

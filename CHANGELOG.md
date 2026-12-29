@@ -19,7 +19,18 @@ All notable changes to this mod are documented here, in
 - **Type Matchup**, under it: how well each move does, on its button. Detailed (4×, 2×, 1×, 0.5×, 0.25×, 0×), Limited
   (Super effective, Not very effective, No effect, for species you've battled before or caught) or Off.
 
+## [1.5.6] - 2026-12-29
+
+### Added
+- **Forms in the Pokédex on the Game Boy games** with WoobleDex: a Pokémon with regional or other forms has a Forms
+  tab, each form with a page of its own, as on the GBA games.
+
 ### Fixed
+- **The Pokédex on the Game Boy games with WoobleDex**: Johto's list ends at Celebi and Kanto's at Mew, with the later
+  Pokémon in the National one, and forms are no longer listed as extra numbers past 20000.
+- **The Pokédex on the Game Boy games**: types are in your language, and words the game breaks at the end of a line
+  are whole again ("luxurious", not "luxur- ious").
+- **Where, with WoobleSpawns**: places with nowhere to fish are no longer listed for a rod, at level 0.
 - **Meowth's tour of the Casino** makes its sound as it starts.
 
 ## [1.5.5] - 2026-12-28

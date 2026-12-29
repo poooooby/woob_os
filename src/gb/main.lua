@@ -199,6 +199,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     language = function() return T and T.code() or "en" end,
     setLanguage = function(code)
       if T and T.set(code) and Settings then Settings.set("language", code) end
+      if env.dex and env.dex.reset then env.dex.reset() end
       if Tf and Tf.refresh() then Kit.resetFaces() end
     end,
     typefaces = function() return Tf and Tf.choices() or nil end,
@@ -258,6 +259,11 @@ return function(mod, loadSibling, optionsRow, fontData)
       end
       return Gd.typeName(t)
     end
+    Gd.typeWord = function(id)
+      local key = "type." .. tostring(id)
+      return T and T.has and T.has(key) and T(key) or nil
+    end
+    Gd.wordsCode = function() return T and T.code and T.code() or nil end
     Gd.eggName = function() return T and T("sum.egg") or "Egg" end
     -- a TM's move where the game has no words for it (Red / Blue / Yellow): "Fighting · Power 75 · Acc. 100% · PP 15"
     Gd.moveLine = function(_, m)
@@ -673,7 +679,11 @@ return function(mod, loadSibling, optionsRow, fontData)
         return m and m.exports or nil
       end,
     })
-    env.dex = makeDex(Host, Gd, { T = T, place = Play and Play.place or nil, spawnArea = spawnArea })
+    env.dex = makeDex(Host, Gd, { T = T, place = Play and Play.place or nil, spawnArea = spawnArea,
+      wooble = function()
+        local nd = mod.find("national_dex_gen3")
+        return nd and nd.exports or nil
+      end })
     env.cry = function(sp)
       local g, Sound = Host.game(), engine("src.core.Sound")
       if g and g.data and Sound and Sound.playCry then pcall(Sound.playCry, g.data, sp) end
@@ -1214,20 +1224,14 @@ return function(mod, loadSibling, optionsRow, fontData)
     -- (the Pokédex's words for a species' page)
     local function dexInfo(sp)
       if not (env.dex and env.dex.open and env.dex.page) then return nil end
-      local book = env.dex.open(session())
-      for _, mode in ipairs(book and book.modes or {}) do
-        for _, en in ipairs(book.lists and book.lists[mode] or {}) do
-          if en.sp == sp then
-            local pg = env.dex.page(en)
-            if type(pg) == "table" then
-              return { numText = en.numText, category = pg.category, heightText = pg.heightText,
-                       weightText = pg.weightText, description = pg.description }
-            end
-            return { numText = en.numText }
-          end
-        end
+      local en = env.dex.entryOf(session(), sp)
+      if not en then return nil end
+      local pg = env.dex.page(en)
+      if type(pg) == "table" then
+        return { numText = en.numText, category = pg.category, heightText = pg.heightText,
+                 weightText = pg.weightText, description = pg.description }
       end
-      return nil
+      return { numText = en.numText }
     end
     SC.gbScenes = SC.scenes(Host, Gd, Art, {
       Sh = Sh, T = T, kit = Kit, screens = mod.content and mod.content.screens, dexInfo = dexInfo,
