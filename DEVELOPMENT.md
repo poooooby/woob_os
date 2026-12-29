@@ -20,6 +20,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/apps/mail.lua` | The Mail window: folders, list, the open letter, the party picker |
 | `src/apps/settings.lua` | The Settings window: Language, Wallpaper, Watch (the START row, the banners), Map (the 3D Town Map) |
 | `src/auction.lua` | R-Bay's market: auctions worked out from the save's seed and the clock, eBay proxy bidding, bids / results in `mod.save` |
+| `src/owned.lua` | Which species are in the party or the boxes now (read once a second while a window draws): R-Bay's and the GTS's Poké Ball by a name (`K.haveMark`) |
 | `src/apps/auction.lua` | The R-Bay window: Browse \| My Bids, the IVs, the max-bid stepper |
 | `src/gts.lua` | The GTS: strangers and their Pokémon (traded, their OT), the trade rules, Wonder Trade, the deposit and its match, the listings |
 | `src/apps/gts.lua` | The GTS window: Wonder Trade's picker, the globe search and the reveal; the listings; My Deposit |

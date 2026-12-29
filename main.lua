@@ -655,6 +655,15 @@ return function(mod)
     end
     env.casinoWindow = env.casino and env.casinoKit and env.casinoLobby and loadSibling(mod, "src/apps/casino.lua") or nil
   end
+  -- (what the player has, party and boxes: R-Bay's and the GTS's mark, src/owned.lua)
+  if env.bx then
+    env.owned = (loadSibling(mod, "src/owned.lua") or function() end)({ bx = env.bx, now = env.now,
+      isEgg = function(mon)
+        local P = engine("src.core.game3.pokemon")
+        local ok, yes = pcall(P and P.isEgg or error, mon)
+        return ok and yes == true or mon.isEgg == true
+      end })
+  end
   -- the GTS: strangers' Pokémon (R-Bay's species and tiers), the deposit kept in the save
   if makeGts and env.auction and env.bx then
     env.gts = makeGts(engine, {

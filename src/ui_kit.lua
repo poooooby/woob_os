@@ -21,6 +21,7 @@
 --   K.mix / light / dark / fade ; K.WHITE / BLACK
 --   K.sprite(name, cx, cy, size, turn, c, a) -> false without the atlas (assets/ui_atlas.png) ;
 --   K.ballMark(cx, cy, r, turn, c, a): a Poké Ball's outline, the atlas's or drawn
+--   K.haveMark(cx, cy, r, a): a small red and white one, the same in every theme (yours already)
 --   K.drawLogo(cx, cy, size, accent, a, soft) (window pixels: the W)
 --   K.hints(list, box, keyInk, center, wordColor, keyFill) (wordColor nil: white, shadowed)
 --   K.toast(state, clock, area, badColor, goodColor) ; K.repeater(start, every) -> fn(input, key, held)
@@ -689,6 +690,25 @@ return function(deps)
     G.polygon("fill", x - sa * s, y + ca * s, x - ca * w, y - sa * w, x + sa * s, y - ca * s, x + ca * w, y + sa * w)
   end
   -- a Poké Ball's outline, r units round cx, cy, turned (the watermark behind a page): the atlas's, else drawn
+  local HAVE = { red = { 226, 58, 60 }, white = { 252, 252, 252 }, line = { 34, 34, 42 } }
+  function K.haveMark(cx, cy, r, a)
+    K.themeHold(true)
+    local px, py, pr = X(cx), Y(cy), r * sc
+    -- (its dark edge a filled disc under it: no line's width to get lost at this size)
+    col(HAVE.line, a)
+    G.circle("fill", px, py, pr)
+    local pi = r * sc * 0.84
+    col(HAVE.red, a)
+    G.arc("fill", px, py, pi, math.pi, 2 * math.pi)
+    col(HAVE.white, a)
+    G.arc("fill", px, py, pi, 0, math.pi)
+    col(HAVE.line, a)
+    G.rectangle("fill", px - pi, py - pr * 0.1, pi * 2, pr * 0.2)
+    G.circle("fill", px, py, pr * 0.36)
+    col(HAVE.white, a)
+    G.circle("fill", px, py, pr * 0.2)
+    K.themeHold(false)
+  end
   function K.ballMark(cx, cy, r, turn, c, a)
     if K.sprite("ball", cx, cy, r * 2, turn, c, a) then return end
     local pr = r * sc
@@ -2180,6 +2200,13 @@ return function(deps)
     text(s, x, y, size, c, align, w, a)
     -- (retro: texts sit on whole pixels, so the second a whole one along)
     return text(s, x + (retroOn and 1 or 0.55) / sc, y, size, c, align, w, a)
+  end
+  -- (K.bold's own width: the SemiBold runs a little wider than K.width's face)
+  function K.boldWidth(s, size)
+    heavy = hasBold()
+    local ok, w = pcall(width, s, size)
+    heavy = false
+    return ok and w or 0
   end
   -- a one-pixel rule (a list's separator), across or down
   function K.hairline(x, y, w, c, a)

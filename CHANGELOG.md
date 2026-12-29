@@ -18,6 +18,8 @@ All notable changes to this mod are documented here, in
   console.
 - **Type Matchup**, under it: how well each move does, on its button. Detailed (4×, 2×, 1×, 0.5×, 0.25×, 0×), Limited
   (Super effective, Not very effective, No effect, for species you've battled before or caught) or Off.
+- **R-Bay and the GTS show what you already have**: a small Poké Ball by the name of a Pokémon whose species is in
+  your party or Boxes. On every game.
 
 ## [1.5.6] - 2026-12-29
 

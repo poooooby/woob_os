@@ -1080,8 +1080,11 @@ return function(ctx, env)
       K.col(TYPE[L.t1] or C.slate, 0.26 * a)
       G.circle("fill", K.X(x + 9), K.Y(ry + 6.3 + dm), 5.4 * K.sc)
       if env.monIcon then pcall(env.monIcon, L.sp, x + 3.5, ry + 0.8 + dm, 11, i == st.lcursor and frame or 0, 1, 1, 1, ia) end
-      local ns = K.fit(L.offerName, 4.6, half - 16)
+      -- (one you have already, in the party or a box: a Poké Ball after its name)
+      local mine = env.owned ~= nil and env.owned.has(L.sp)
+      local ns = K.fit(L.offerName, 4.6, half - 16 - (mine and 4.6 or 0))
       K.bold(L.offerName, x + 15, ry + 1.6, ns, C.ink, nil, nil, a)
+      if mine then K.haveMark(x + 15 + K.boldWidth(L.offerName, ns) + 3.2, ry + 4.4, 1.6, a) end
       -- (the tier, level and Shiny stop short of the arrows: back towards 100% if they must)
       local tier, lv = T(TIER_KEY[L.tier] or TIER_KEY.common), levelText(L.level)
       local k = 1
@@ -1507,6 +1510,7 @@ return function(ctx, env)
     st.lrowH = LROW_H + gx * 10
     local dt = mv.lastT and max(0, min(0.1, clock - mv.lastT)) or 0
     mv.lastT = clock
+    if env.owned then env.owned.look(session()) end
     advance(now())
     notice(clock, dt)
     K.backdrop(body, clock, mv.r, mv.g, mv.b, mv.r2, mv.g2, mv.b2)
