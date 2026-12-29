@@ -15,7 +15,7 @@
 - **Swiping:** on a Pokémon's summary or a Pokédex page, swipe left for the next Pokémon and right for the one
   before. In the Bag, the same swipe goes from pocket to pocket.
 - **START by touch:** turn on Touch START (OPTIONS > WOOBOS, under Modern Menus, or Settings > Features). Hold a
-  key to put it where you like it; swipe down or tap the field to close.
+  key to put it where you like it; swipe down or tap the field to close. SAVE asks on the same menu.
 - **Battles by touch:** hold the phone upright and turn on Touch Battle (OPTIONS > WOOBOS, under Modern Menus, or
   Settings > Features) for big battle buttons under the picture.
 - **Playing by touch:** hold - or + in the Mart and R-Bay to count faster, and tap the number for the most

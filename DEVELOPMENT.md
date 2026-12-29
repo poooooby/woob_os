@@ -76,6 +76,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/menus.lua`, `src/apps/menus.lua`, `src/apps/summary_ctl.lua`, `src/apps/boxes_summary.lua` | The modern menus' takeover (Summary, Party, Bag) and their host window; the summary's controller and drawing, shared with Boxes |
 | `src/party.lua`, `src/apps/party.lua`, `src/apps/party_view.lua` | The Pokémon menu: its rules, its state and input, its drawing |
 | `src/bag_rules.lua`, `src/apps/bag.lua`, `src/apps/bag_view.lua` | The Bag: its rules (use, give, toss, sell, the catch chance), its pages, its drawing |
+| `src/savepad.lua`, `src/apps/savepad_view.lua` | The touch save screen: the game's SAVE as a page of that sheet |
 | `src/startpad.lua`, `src/apps/startpad_view.lua` | The touch START menu: the game's rows as keys, their order, its presses; its drawing over an instance of the battle panel's buttons |
 | `src/battlepad.lua`, `src/battle_gimmicks.lua`, `src/apps/battlepad_view.lua`, `src/battle_words.lua`, `src/battle_shaders.lua` | The touch battle panel: when it's up and its presses in the game's menu, its drawing, its lettering, its shaders |
 | `src/scenes.lua`, `src/evolve.lua`, `src/caught.lua`, `src/keyboard.lua`, `src/apps/evolution.lua`, `src/apps/caught.lua`, `src/apps/scene_fx.lua` | The staged scenes: an evolution, a first catch's page, the nickname keyboard; their windows and shared effects |
@@ -2142,6 +2143,13 @@ up (the game's again within half a second should ours stop being drawn; for good
   through. A sheet over the foot of an upright window, a panel at the right of a wide one (`P.layout`); three rows of
   three, then it scrolls.
 - **The shell** draws it as it does the battle panel (the touch pad off meanwhile) and gives it every touch.
+- **SAVE** (`src/savepad.lua` Sv, `X._test.savePad`; its page `src/apps/savepad_view.lua`, drawn by `P.draw` for scene
+  "save"): the engine's `save_menu` wrapped the same way (`SaveMenu.__woobOsSave`), whoever opened it (START, a link
+  room, the Frontier). The game asks, writes and goes on; the page follows `SaveMenu._phase`. FireRed / LeafGreen write
+  inside the overwrite question's Yes: that press is held (`writing`) until "Saving" has been drawn (`DRAWN` frames,
+  `WAIT` at most), then passed on; Ruby / Sapphire / Emerald's `saving_msg` waits for the same. A write that takes long
+  doesn't bring the game's box back (`shownAt` set after it). The answers are where SAVE and CLOSE were. Tests
+  `tests/savepad_test.lua [game]` (`saveGame` stood in for: nothing written).
 - **Checks:** `tests/startpad_test.lua [game]`; in the game, scratchpad `start_driver.lua` (NaviPlay as the third
   party; `PADCHECK=1` with `POKEPORT_TOUCH=1` for the touch pad -- NaviPlay hides the pad itself while its panel shows).
 

@@ -128,7 +128,8 @@ return function(mod)
                battlePad = loadSibling(mod, "src/battlepad.lua"), battleView = loadSibling(mod, "src/apps/battlepad_view.lua"),
                battleWords = loadSibling(mod, "src/battle_words.lua"), battleGimmicks = loadSibling(mod, "src/battle_gimmicks.lua"),
                battleShaders = loadSibling(mod, "src/battle_shaders.lua"),
-               startPad = loadSibling(mod, "src/startpad.lua"), startView = loadSibling(mod, "src/apps/startpad_view.lua") }
+               startPad = loadSibling(mod, "src/startpad.lua"), startView = loadSibling(mod, "src/apps/startpad_view.lua"),
+               savePad = loadSibling(mod, "src/savepad.lua"), saveView = loadSibling(mod, "src/apps/savepad_view.lua") }
   local Arrange = loadSibling(mod, "src/arrange.lua")
   local makeMart, martWindow = loadSibling(mod, "src/mart.lua"), loadSibling(mod, "src/apps/mart.lua")
   -- the real shops: every shop counter opens the Mart full screen (src/realshop.lua; src/shop.lua the
@@ -1847,7 +1848,7 @@ return function(mod)
       local view = SC.startView(Kit, env, { V = keys, words = SC.padWords })
       SC.startPadView = view
       local P3 = function() return engine("src.core.game3.pokemon") end
-      SC.start = SC.startPad(engine, { K = Kit, T = T, view = view, now = env.now, haptic = env.haptic, omni = SC.omniOn,
+      local padDeps = { K = Kit, T = T, view = view, now = env.now, haptic = env.haptic, omni = SC.omniOn,
         on = function() return option("modernMenus", true) ~= false and option("touchStart", false) == true end,
         se = function(name) Sh.se(name) end, log = SC.say,
         glyphs = function(name) return Icons ~= nil and Icons.has(name) end,
@@ -1868,15 +1869,21 @@ return function(mod)
         safe = function()
           local SA = engine("src.core.SafeArea")
           if SA and SA.windowRect then return SA.windowRect() end
-        end })
+        end }
+      SC.start = SC.startPad(engine, padDeps)
+      -- (SAVE, on the same sheet)
+      if SC.savePad and SC.saveView then
+        view.page = SC.saveView(Kit, env, { V = keys, words = SC.padWords, P = view })
+        SC.save = SC.savePad(engine, padDeps)
+      end
     end)
     if not okS then
-      SC.start = nil
+      SC.start, SC.save = nil, nil
       mod.log:warn("no touch START menu: %s", tostring(errS))
     end
   end
   env.touchStart = function() return SC.start ~= nil end
-  Sh = makeShell(mod, { sfx = SC.ui, battlePad = SC.pad, startPad = SC.start, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+  Sh = makeShell(mod, { sfx = SC.ui, battlePad = SC.pad, startPad = SC.start, savePad = SC.save, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         gearPanel = GearPanel,
                         notify = Nt, tick = tick, frame = frame, session = session,
                         townmap = TownMap, scenes = SC.host, map3d = env.map3d, pokenav = Pokenav,
@@ -2091,6 +2098,7 @@ return function(mod)
     end
     if SC.start then
       local okS, errS = pcall(SC.start.wrap)
+      if okS and SC.save then okS, errS = pcall(SC.save.wrap) end
       if not okS then mod.log:warn("the START menu keeps its own look: %s", tostring(errS)) end
     end
     -- (Kanto Gear on: the touch panel's options out of the list -- MODS, OPTIONS, the launcher's)
@@ -2284,7 +2292,7 @@ return function(mod)
     end
     return { pick = pick, isOpen = function() return picking ~= nil end }
   end)()
-  mod.exports._test = { startPad = SC.start, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
+  mod.exports._test = { startPad = SC.start, savePad = SC.save, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
                         mart = env.mart, auction = env.auction, slots = env.slots, casino = env.casino, cage = env.cage, pcgames = env.pcgames, gts = env.gts,
                         bank = env.bank, journal = env.journal, challenges = env.challenges, errands = env.errands,
                         swarm = env.swarm, news = env.news, story = env.story, pokecenter = env.pokecenter, menus = env.menus, scenes = SC.scenes, sceneHost = SC.host, optionsScreen = SC.options, modsScreen = env.modsScreen, objectives = env.objectives,

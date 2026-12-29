@@ -8,7 +8,7 @@
 --   P.draw(G, vp, lay, m, t) ; P.hitAt(x, y) -> id | nil ; P.inside(x, y) ; P.at(id) ; P.slotAt(x, y) -> the place in
 --     the order nearest a point ; P.unit(x, y) -> its units ; P.flush()
 --
--- m: scene "menu" | "quit" ; slide 0..1 (how far in it is) ; sel, focus, pressId, pressK, enter, sweep, c1, c2 (as the
+-- m: scene "menu" | "quit" | "save" (P.page(m, x0, w, top, foot, ink, t): src/apps/savepad_view.lua) ; slide 0..1 (how far in it is) ; sel, focus, pressId, pressK, enter, sweep, c1, c2 (as the
 --   battle's) ; place, money, note (words; note: the Safari's or the Pyramid's own, in the money's place) ; party (a key
 --   or nil: { label }), mons, bars[i] { k, c } ; tiles[i] { label, color, glyph, other, cx, cy (kept here) }, nTiles ;
 --   top (the first row shown, eased) ; held (the tile picked up), hx, hy (the finger, units; nil: by buttons) ;
@@ -169,6 +169,8 @@ return function(K, env, deps)
     local x0 = (pw - w) / 2
     local retro = K.retro()
     local ink = K.themeName() == "light" and DUSK or WHITE
+    -- (Retro's head is a dark strip, its page a pale one)
+    local pageInk = K.themeName() == "retro" and DUSK or ink
     -- the head: where you are, your money (or what the Safari Zone says)
     local hy = retro and 7 or 8.5
     if not l.side and not retro then
@@ -181,9 +183,14 @@ return function(K, env, deps)
     if right then Wd.draw(right, x0 + M, hy, 6.2, nil, "right", w - M * 2, w * 0.5, false, 1, ink) end
     if m.place then Wd.draw(m.place, x0 + M + 1, hy, 6.2, nil, nil, nil, w - M * 2 - rw - 6, false, 0.8, ink) end
     local top, foot = 15, ph - (l.side and 9 or 8)
+    if m.scene == "save" and P.page then
+      P.page(m, x0, w, top, foot, pageInk, t)
+      P.sc = sc
+      return
+    end
     if m.scene == "quit" then
       local h = foot - top
-      Wd.draw(m.ask, x0 + M, top + h * 0.2, 10, nil, "center", w - M * 2, w - M * 2 - 8, false, 1, ink)
+      Wd.draw(m.ask, x0 + M, top + h * 0.2, 10, nil, "center", w - M * 2, w - M * 2 - 8, false, 1, pageInk)
       local bw, bh = (w - M * 2 - 8) / 2, min(h * 0.42, 46)
       local y = top + h * 0.36
       V.button(m, YES, x0 + M, y, bw, bh, 9, RED, "ball", nil, bh * 1.1, 0.78, 0.64, 0.16)

@@ -197,7 +197,7 @@ return {
     type = "toggle",
     default = false,
     visible_if = { key = "modernMenus", equals = true },
-    description = "FireRed, LeafGreen, Ruby, Sapphire and Emerald: the START menu as big keys in Touch Battle's look, at the foot of an upright screen or down the side of a wide one. Everything on it is the game's own menu, other mods' entries too. Hold a key to put it elsewhere (SELECT with buttons). Not while OmniUI draws the menu.",
+    description = "FireRed, LeafGreen, Ruby, Sapphire and Emerald: the START menu as big keys in Touch Battle's look, at the foot of an upright screen or down the side of a wide one. Everything on it is the game's own menu, other mods' entries too, and SAVE is a page of it. Hold a key to put it elsewhere (SELECT with buttons). Not while OmniUI draws the menu.",
   },
   {
     key = "gearMenus",

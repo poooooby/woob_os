@@ -1413,9 +1413,9 @@ return function(mod, deps)
     end
     -- (a battle's touch panel, under the picture on an upright screen: src/battlepad.lua; the touch pad, whose place
     -- it takes, put away while it's up)
-    -- (and the START menu's keys, over the field: src/startpad.lua)
-    for i = 1, 2 do
-      local panel = i == 1 and deps.battlePad or i == 2 and deps.startPad or nil
+    -- (and the START menu's keys and SAVE's page, over the field: src/startpad.lua, src/savepad.lua)
+    for i = 1, 3 do
+      local panel = i == 1 and deps.battlePad or i == 2 and deps.startPad or i == 3 and deps.savePad or nil
       local up = false
       if panel and G and type(viewport) == "table" and not h then
         local d0 = Gs.depth(G)
@@ -1501,6 +1501,10 @@ return function(mod, deps)
     end
     if deps.startPad then
       local used = deps.startPad.pointer(ev)
+      if used ~= nil then return used end
+    end
+    if deps.savePad then
+      local used = deps.savePad.pointer(ev)
       if used ~= nil then return used end
     end
     if deps.calls and deps.calls.isOpen() then return deps.calls.pointer(ev) end

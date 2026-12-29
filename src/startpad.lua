@@ -35,7 +35,7 @@ local STYLE = {
 local OTHER = { { 232, 74, 150 }, { 0, 150, 200 }, { 116, 104, 232 }, { 236, 92, 60 }, { 214, 120, 20 }, { 178, 72, 200 } }
 local STAND_IN = "cube"
 -- the game's own English words: ours then, in WoobOS's language; anything else is a translation mod's, kept
-local OURS = { ["POKéDEX"] = "start.pokedex", ["POKéMON"] = "start.pokemon", BAG = "start.bag", SAVE = "start.save",
+local OURS = { ["POKéDEX"] = "start.pokedex", BAG = "start.bag", SAVE = "start.save",
                OPTION = "start.option", EXIT = "start.exit", MODS = "start.mods", RETIRE = "start.retire",
                ["POKéNAV"] = "start.pokenav", REST = "start.rest" }
 local OPEN, SHUT, ENTER = 0.24, 0.16, 0.34
@@ -184,7 +184,7 @@ return function(engine, deps)
     made = arrange(made)
     M.tiles, M.nTiles = made, #made
     if not saveAt then M.save = nil end
-    M.party = party and { label = words(list[party]) } or nil
+    M.party = party and { label = shout(T("party.title")) } or nil
     M.close, M.ask, M.yes, M.no = shout(T("start.close")), T("start.ask"), shout(T("touch.yes")), shout(T("touch.no"))
     madeOf, madeN = list, #list
   end

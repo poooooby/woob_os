@@ -152,7 +152,7 @@ T.check(not frames(1), "Modern Menus off: not up")
 o.modernMenus = nil
 T.check(frames(5), "up again")
 T.eq(keys(), "pokedex " .. (keys():find("woob_watch") and "bag woob_watch trainer" or "bag trainer") .. " option exit", "the game's rows, in its order")
-T.eq(m.party.label .. "|" .. m.save, "POKÉMON|SAVE", "POKéMON and SAVE have places of their own")
+T.eq(m.party.label .. "|" .. m.save, "PARTY|SAVE", "the party and SAVE have places of their own")
 T.check(m.bars[1].k == 1 and m.bars[2].k == 0.15 and m.bars[3].k == 0, "the party's HP")
 T.eq(m.tiles[#m.tiles].label, "TITLE SCREEN", "an EXIT that leaves the game says so")
 for _, id in ipairs({ V.PARTY, V.SAVE, V.CLOSE, V.TILE + 1, V.TILE + m.nTiles }) do
