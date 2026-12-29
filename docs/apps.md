@@ -43,11 +43,13 @@ Everything on the WoobOS desktop, and on WoobPad. Some apps are only on some gam
 ## Trading, shopping and money
 
 - 🌐 **GTS:** Wonder Trade, other Trainers' offers, and a deposit of your own. Traded Pokémon act like
-  real trades: they can evolve on arrival and may not obey without enough Badges.
+  real trades: they can evolve on arrival and may not obey without enough Badges. A Poké Ball by an offered
+  Pokémon's name means you have one in your party or Boxes.
 - 🛒 **Mart:** buy and sell from the PC, with more stock for each Badge. Hold - or + to count faster, or
   tap the number for as many as you can buy (or all you have, selling).
 - 🚀 **R-Bay:** Team Rocket's Pokémon auctions. They run on your device's clock, even while the game is
-  off. Hold - or + to raise your maximum faster, or tap the amount for the most you can bid.
+  off. Hold - or + to raise your maximum faster, or tap the amount for the most you can bid. A Poké Ball
+  by a name means you have one in your party or Boxes.
 - 🎰 **R//OCKET.EXE:** Team Rocket's casino, played with R-Chips from its Cage, a Pokémon at every table:
   Volt Switch Slots, Rapid Spin, Murder's Count, Midnight Masquerade, Flame Body Derby and Bone Club.
   [More below](#rocketexe).

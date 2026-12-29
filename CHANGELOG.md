@@ -5,6 +5,10 @@ All notable changes to this mod are documented here, in
 
 ## [Unreleased]
 
+### Added
+- **R-Bay and the GTS show what you already have**: a small Poké Ball by the name of a Pokémon whose species is in
+  your party or Boxes. On every game.
+
 ## [1.5.6] - 2026-12-29
 
 ### Added

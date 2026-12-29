@@ -718,6 +718,20 @@ for _, l in ipairs(ls or {}) do
   if not L or Au.minBid(l) < Au.minBid(L) then L = l end
 end
 T.check(L and type(L.sp) == "string" and Gd.def(L.sp) ~= nil, "R-Bay: a listing of this game's Pokémon (" .. tostring(L and L.sp) .. ")")
+do
+  local Ow, Bx2 = X._test.env.owned, X._test.env.bx
+  local box = Bx2.boxMons(save, Bx2.BOXES)
+  local n = #box
+  box[n + 1] = { species = "SNORLAX", level = 30, hp = 10 }
+  Ow.forget()
+  Ow.look(save)
+  T.check(Ow.has("SNORLAX") and Ow.has(save.party[1].species) and not Ow.has("MEWTWO"),
+          "what's in the last box and the party is known as yours")
+  box[n + 1] = nil
+  Ow.forget()
+  Ow.look(save)
+  T.check(not Ow.has("SNORLAX"), "and not once it's gone")
+end
 if L then
   local before = money()
   local okBid = Au.bid(save, L, math.min(money(), Au.minBid(L) + 100000), now0)

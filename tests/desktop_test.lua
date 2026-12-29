@@ -1232,6 +1232,35 @@ if chosen.leader == 0 then
   T.check(live > 0, "in the lead: confetti")
 end
 draw(2)
+-- (the Poké Ball by a name: that species in the party or a box now; an Egg of it doesn't say so)
+do
+  local Ow, Bx2, Kt = X._test.env.owned, X._test.env.bx, X._test.kit
+  local L = rs.rows[1]
+  local marks, mark0 = 0, Kt.haveMark
+  Kt.haveMark = function(...) marks = marks + 1 return mark0(...) end
+  local box = Bx2.boxMons(s, Bx2.BOXES)
+  local slot = Bx2.SLOTS
+  local was, party0 = box[slot], {}
+  for i, m in ipairs(s.party) do party0[i] = m.species end
+  local function seen(mon)
+    box[slot] = mon
+    Ow.forget()
+    marks = 0
+    draw(1)
+    return Ow.has(L.sp), marks
+  end
+  local had = seen(nil)
+  local yes, n = seen({ species = L.sp, level = 5, hp = 10 })
+  T.check(yes and n >= 1, "R-Bay: a species in the last box has its Poké Ball (" .. n .. ")")
+  if not had then
+    T.check(not seen({ species = L.sp, level = 5, hp = 10, isEgg = true }), "an Egg of it doesn't")
+    T.check(not seen(nil), "nor once it's gone")
+  end
+  T.check(#s.party == 0 or Ow.has(s.party[1].species), "the party counts too")
+  box[slot] = was
+  Kt.haveMark = mark0
+  Ow.forget()
+end
 T.check(rs.hotKey ~= nil, "a Hot Auction picked")
 press("select")
 T.check(rs.key == rs.hotKey and rs.rows[rs.cursor].key == rs.hotKey, "SELECT: to the Hot Auction")

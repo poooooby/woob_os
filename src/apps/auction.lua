@@ -78,6 +78,9 @@ local NO_T = setmetatable({ list = function(l) return l end, f = string.format }
 return function(ctx, env)
   local K, Au, T = env.K, env.auction, env.T or NO_T
   local W = { title = "R-Bay" }
+  -- (one you have already, in the party or a box: a Poké Ball after its name)
+  local Ow = env.owned
+  local function yours(L) return Ow ~= nil and Ow.has(L.sp) end
   local function session() return ctx.session or (env.session and env.session()) end
   local function se(name) if env.se then pcall(env.se, name) end end
   local function now() return env.now and env.now() or 0 end
@@ -721,8 +724,10 @@ return function(ctx, env)
     K.grad(tb, 2.7, C.flameOut, C.red)
     flame(tb[1] + 3, tb[2] + 4.8, 4.2, clock)
     K.bold(tag, tb[1] + 5.5, tb[2] + 0.9, 3.4, C.white)
-    local ns = K.fit(L.name, 5.6, tw - tgw - 2)
+    local mine = yours(L)
+    local ns = K.fit(L.name, 5.6, tw - tgw - 2 - (mine and 6.4 or 0))
     K.bold(L.name, tx, y + 2.6 + (5.6 - ns) * 0.5, ns, C.text)
+    if mine then K.haveMark(tx + K.boldWidth(L.name, ns) + 3.8, y + 6, 1.9) end
     local fl = flashing(L, clock)
     -- (the tier, level and Shiny stop short of the price beside them on a short card)
     local tier, lv = T(TIER_KEY[L.tier]), levelText(L.level)
@@ -791,9 +796,15 @@ return function(ctx, env)
     local pw = money(L.price, x + w - 4, ry + 1.8 + d1, 4.6, fl and C.gold or C.text, true)
     if fl then upArrow(x + w - 7.5 - pw, ry + 2.6 + d1, 2.6, C.green, 1 - (clock - L.flashT) / 0.9) end
     local hot = L.key == st.hotKey
-    local ns = K.fit(L.name, 4.6, w - 26 - pw - (hot and 4 or 0))
+    local mine = yours(L)
+    local ns = K.fit(L.name, 4.6, w - 26 - pw - (hot and 4 or 0) - (mine and 5.6 or 0))
     K.bold(L.name, x + 15, ry + 1.8 + d1 + (4.6 - ns) * 0.5, ns, C.text)
-    if hot then flame(x + 17 + K.width(L.name, ns) + 1.5, ry + 6 + d1, 3.6, clock) end
+    local nx = x + 15 + K.boldWidth(L.name, ns)
+    if mine then
+      K.haveMark(nx + 3.2, ry + 4.6 + d1, 1.6)
+      nx = nx + 5.2
+    end
+    if hot then flame(nx + 3.5, ry + 6 + d1, 3.6, clock) end
     local left = L.finish - t
     local urgent = left < 600
     local lt = leftText(leftKey(left))
@@ -908,8 +919,10 @@ return function(ctx, env)
     local drawn = monPic(L.sp, x + 3, y + 3, ps, L.picMon)
     if not drawn then monIcon(L.sp, x + 3 + ps * 0.1, y + 3 + ps * 0.1, ps * 0.8) end
     local tx = x + ps + 6
-    local ns = K.fit(L.name, 5.4, w - (tx - x) - 3)
+    local mine = yours(L)
+    local ns = K.fit(L.name, 5.4, w - (tx - x) - 3 - (mine and 6.4 or 0))
     K.bold(L.name, tx, y + 3.5 + (5.4 - ns) * 0.5, ns, C.text)
+    if mine then K.haveMark(tx + K.boldWidth(L.name, ns) + 3.8, y + 6.8, 1.9) end
     local tier, lv = T(TIER_KEY[L.tier]), levelText(L.level)
     local k = pillsK(tier, lv, L.shiny, nil, w - (tx - x) - 3, 3.6, 4)
     local pw = pill(tier, tx, y + 10.3, 3.6 * k, tc)
@@ -1275,6 +1288,7 @@ return function(ctx, env)
     K.holdStep(hold, stepping)
     K.holdBegin(hold)
     local t = clockNow()
+    if Ow then Ow.look(session()) end
     seTick(now())
     -- (what changed since the last frame starts its motion)
     local dt = mv.lastT and max(0, min(0.1, clock - mv.lastT)) or 0
