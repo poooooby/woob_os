@@ -1014,6 +1014,10 @@ screenshots each. Settings changed by hand during it are the real ones.
   (indexed once, `formIndex`, cleared by `Dx.reset`). `Dx.formEntry(base, f)`: an entry for a form (its
   `sp`, the base's number and name, `numText` "052  ·  Alolan" once seen, `baseEntry`), opened like any
   (`Dx.page` / `Dx.where`; a form without words of its own takes its base's description).
+  The Game Boy games' model (`src/gb/dex.lua`) has the same `Dx.forms` / `Dx.formEntry`: there a form's record names
+  its base (`Gd.formOf`: `baseSpecies`, `baseDex`, `form`; its own dex number is past 20000), its marks are in
+  WoobleDex's save data (`formDex`; back in the game's tables during a battle), and no list has it. The Johto / Kanto
+  lists stop at the cart's own 251 / 151: the engine adds a mod's species to the end of Gen 2's `newOrder`.
 - **WoobleSpawns** (`modern_spawns`, the owner's; `src/spawn_area.lua` Sa, both dex models, every game): while
   its `isActive()`, a page's Where is made again each time it's asked (`whereNow`: its tables change with the
   seed, the mode and EVERY MAP's visits). `Sa.rows(id)`: its exports `locate(id)` (maps -> kinds), then each

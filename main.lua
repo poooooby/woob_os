@@ -1233,6 +1233,14 @@ return function(mod)
                                 mapGroupNum = mapGroupNum })
     local P = engine("src.core.game3.pokemon")
     if P and P.onReload then pcall(P.onReload, function() idOfSlot = nil env.dex.reset() end, "woob_os_dex") end
+    -- (its pages hold words: made again in another language)
+    do
+      local set = env.setLanguage
+      env.setLanguage = function(code)
+        set(code)
+        env.dex.reset()
+      end
+    end
     env.cry = function(sp)
       local Audio = engine("src.core.game3.audio")
       if Audio and Audio.playCry then pcall(Audio.playCry, sp) end

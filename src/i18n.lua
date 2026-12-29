@@ -130,6 +130,10 @@ return function(deps)
     local S = T.strings and T.strings()
     if S and name ~= "" then
       local ok, got = pcall(S.lookup, name)
+      -- (Gold / Silver / Crystal's names carry the town map's line break: a translation may list them without it)
+      if ok and got == name and name:find("\n", 1, true) then
+        ok, got = pcall(S.lookup, (name:gsub("%s*\n%s*", " ")))
+      end
       if ok and type(got) == "string" and got ~= "" then name = got end
     end
     return titled((name:gsub("%s*\n%s*", " ")))

@@ -206,7 +206,7 @@ return function(env, Ck, Hs, lobby, st, session)
     local x, foot, px = boxSpot()
     S.fx, S.ffoot, S.fpx, S.tx, S.tfoot, S.tpx, S.walkLen, S.arrived = x, foot, px, x, foot, px, 0, true
     enter(1)
-    se("ui.open")
+    se("ui.appOpen")
   end
   -- (the first time: started from the next draw, which knows the window's size and where the lobby's parts are)
   function tour.first()

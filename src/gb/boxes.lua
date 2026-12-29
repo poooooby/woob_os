@@ -581,7 +581,7 @@ return function(H, Gd, Art, deps)
     monOf[got] = mon
     setmetatable(got, WEAKMON)
     got.speciesName = Gd.speciesName(sp)
-    local nat = tonumber(Gd.dex(sp)) or 0
+    local nat = tonumber(Gd.dexShown(sp)) or 0
     got.dexText = nat > 0 and ("No. %03d"):format(nat) or "No. ---"
     local rows = got.info
     local function row(label, value, tint) rows[#rows + 1] = { label = label, value = tostring(value or ""), tint = tint } end
