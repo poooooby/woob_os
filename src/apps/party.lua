@@ -14,6 +14,12 @@
 --   P.swap = { a, b, oldA, oldB, at, T }: two that have just traded places (SWITCH) and the cards they were;
 --                                     the view plays it (T = Pc.SWAP, its seconds), the party already in its new
 --                                     order ; nil again once it's over
+--   Pc.pointer(P, phase, x, y, id) -> used: a card dragged onto another (a finger or the mouse), the two trading
+--                                     places as SWITCH does. P.drag = { i, x, y (the finger, units), gx, gy (where on
+--                                     the card it was taken), over (the card under it | nil) } ; P.glide = { a, b,
+--                                     bx, by (where b's card was let go), at, T } while the two go to their places
+--                                     (b == a: nowhere to go, back to its own). The view keeps each card's place in
+--                                     P.gx, P.gy, P.gw, P.gh
 --   Pc.giveFromBag(P, item, source, after) (the game's bag gave one while ours waited)
 
 local max, min, floor = math.max, math.min, math.floor
@@ -404,6 +410,86 @@ return function(env, T, A, Ctl)
     end
   end
 
+  -- ------- a card dragged onto another
+
+  local GLIDE = 0.2
+  -- (only where the game offers SWITCH: START's party, two or more, nothing asked, not in the Battle Pike)
+  local function canDrag(P, i)
+    if P.base ~= "list" or P.c.battle or P.view ~= "pick" or P.prompt or P.anim or P.pd or P.done then return false end
+    if not (P.cards[i] and P.n > 1) then return false end
+    local ok, rows = pcall(Pt.actions, P.c, i)
+    if not (ok and rows) then return false end
+    for k = 1, #rows do if rows[k].act == "SWITCH" then return true end end
+    return false
+  end
+  local function cardAt(P, x, y)
+    if not P.gx then return nil end
+    for i = 1, P.n do
+      if x >= P.gx[i] and x < P.gx[i] + P.gw[i] and y >= P.gy[i] and y < P.gy[i] + P.gh[i] then return i end
+    end
+    return nil
+  end
+  -- (let go: onto another, the two trade; anywhere else, back to its place)
+  local function drop(P, onto)
+    local d = P.drag
+    P.drag = nil
+    if not d then return end
+    local a, b = d.i, onto and d.over or nil
+    local bx, by = d.x - d.gx, d.y - d.gy
+    if not b then
+      se("ui.put")
+      P.glide = { a = a, b = a, bx = bx, by = by, at = now(), T = GLIDE }
+      return
+    end
+    se("ui.swap")
+    swap(P, a, b)
+    P.cur, P.m.cursor = b, b
+    -- (cards of one size slide to their places; the lead's big one, wide, trades as SWITCH's do)
+    if P.swap and P.gw[a] == P.gw[b] and P.gh[a] == P.gh[b] then
+      P.swap = nil
+      P.glide = { a = a, b = b, bx = bx, by = by, at = now(), T = GLIDE }
+    end
+  end
+  function Pc.pointer(P, phase, x, y, id)
+    if phase == "pressed" then
+      -- (a second finger: the first one's card goes back)
+      if P.drag then drop(P, false) end
+      P.press = nil
+      local i = cardAt(P, x, y)
+      if i and canDrag(P, i) then P.press = { i = i, x = x, y = y, id = id } end
+      return false
+    end
+    local p = P.press
+    if not p or p.id ~= id then return false end
+    if phase == "moved" then
+      local d = P.drag
+      if not d then
+        if math.abs(x - p.x) <= 4 and math.abs(y - p.y) <= 4 then return false end
+        if not canDrag(P, p.i) then P.press = nil return false end
+        d = { i = p.i, gx = p.x - P.gx[p.i], gy = p.y - P.gy[p.i], x = x, y = y, at = now() }
+        P.drag, P.glide = d, nil
+        P.cur, P.m.cursor = p.i, p.i
+        se("ui.pick")
+        haptic("select")
+      end
+      d.x, d.y = x, y
+      local over = cardAt(P, x, y)
+      if over == d.i then over = nil end
+      if over ~= d.over then
+        d.over = over
+        if over then haptic("tick") end
+      end
+      return true
+    end
+    P.press = nil
+    if not P.drag then return false end
+    -- (where it's let go, not the last card passed over)
+    P.drag.over = cardAt(P, x, y)
+    if P.drag.over == P.drag.i then P.drag.over = nil end
+    drop(P, phase == "released")
+    return true
+  end
+
   -- A on a card, by what the menu is for
   local function act(P, i)
     local c = P.c
@@ -554,6 +640,14 @@ return function(env, T, A, Ctl)
   function Pc.input(P, input, nv)
     if P.done then return "close" end
     local function pressed(k) return input:wasPressed(k) end
+    -- (a card in the hand: a button puts it back, and nothing else)
+    if P.drag then
+      if pressed("a") or pressed("b") or pressed("start") then
+        drop(P, false)
+        P.press = nil
+      end
+      return Pc.result(P)
+    end
     -- (the Pokédude's: its own presses only; B stops it)
     if P.pd and not P.pdFeeding then
       if pressed("b") and not P.prompt then
@@ -738,6 +832,11 @@ return function(env, T, A, Ctl)
     end
     local a = P.anim
     if a and clock - a.t0 >= a.dur then finishAnim(P) end
+    local gl = P.glide
+    if gl and clock - gl.at >= gl.T then
+      P.glide = nil
+      if gl.a ~= gl.b then haptic("land") end
+    end
     local s = P.swap
     if s then
       local t = clock - s.at

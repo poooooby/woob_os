@@ -620,11 +620,11 @@ return function(ctx, env)
   end
   -- (theta: the turn, -pi/2 .. pi/2 (0 face on); the card's rect in units)
   -- (an arrow beside the card, turning it)
-  local function cardArrow(ax, cy, dir, arg)
-    local ar = 5
+  local function cardArrow(ax, cy, dir, arg, r)
+    local ar = r or 5
     local b = K.R(ax - ar, cy - ar, ar * 2, ar * 2)
     K.glass(b, ar, 0.16, C.white, 0.5, 0.5)
-    K.chevron(ax + (dir > 0 and 0.4 or -0.4), cy, 2.4, C.white, dir, 0.9)
+    K.chevron(ax + (dir > 0 and 0.4 or -0.4), cy, r and 4 or 2.4, C.white, dir, 0.9)
     K.addHit(b, "win", arg)
   end
   local function drawTurned(pg, bx, by, cw, ch, clock, theta, fade)
@@ -717,6 +717,21 @@ return function(ctx, env)
       cardArrow(bx + cw + 9, cy, 1, A.NEXT)
     end
     -- (the close button)
+    -- (a phone: the round Close every other screen has at its right, and the pages' arrows by the dots)
+    local big = K.tall()
+    if big then
+      local label = T("hint.close")
+      local bh = K.navH(9)
+      local bw = K.pillW(label, bh)
+      local cb = K.R(x + w - 3 - bw, y + 3, bw, bh)
+      K.glass(cb, bh / 2, 0.18, C.white, 0.5, 0.6)
+      K.text(label, cb[1], cb[2] + (bh - 5.6 * 1.2) / 2, 5.6, C.white, "center", bw)
+      K.addHit(cb, "win", A.CLOSE)
+      if NP > 1 then
+        cardArrow(x + w / 2 - 20, by + ch + 6, -1, A.PREV, bh / 2)
+        cardArrow(x + w / 2 + 20, by + ch + 6, 1, A.NEXT, bh / 2)
+      end
+    else
     local cb = K.R(x + 4, y + 3.5, 9, 9)
     K.glass(cb, 4.5, 0.18, C.white, 0.5, 0.6)
     G.setLineWidth(max(1, 0.55 * K.sc))
@@ -724,6 +739,7 @@ return function(ctx, env)
     G.line(K.X(x + 6.6), K.Y(y + 6.1), K.X(x + 10.4), K.Y(y + 9.9))
     G.line(K.X(x + 10.4), K.Y(y + 6.1), K.X(x + 6.6), K.Y(y + 9.9))
     K.addHit(cb, "win", A.CLOSE)
+    end
     -- (the dots under the card, the tier's name at the foot)
     local dw = 4.2
     local dx0 = x + w / 2 - (NP - 1) * dw / 2

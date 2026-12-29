@@ -12,7 +12,7 @@
 --
 --   window(ctx, env) -> win (src/apps.lua)   env.ribbons, env.bx, env.dexSprite
 
-local floor, max, min, sin, cos, pi = math.floor, math.max, math.min, math.sin, math.cos, math.pi
+local floor, ceil, max, min, sin, cos, pi = math.floor, math.ceil, math.max, math.min, math.sin, math.cos, math.pi
 
 local ROW_H, M, GAP, PER_ROW = 11, 3, 2, 9
 local RIBBON = 2000   -- + its place
@@ -50,20 +50,25 @@ return function(ctx, env)
   local function se(name) if env.se then pcall(env.se, name) end end
   local function now() return env.now and env.now() or 0 end
 
-  local st = { rows = {}, cursor = 1, top = 0, visible = 6, focus = "list", pick = 1, pickT = -10 }
+  -- (rowH, per: a row's height and the Ribbons across as drawn -- a phone's rows taller, its Ribbons fewer and
+  -- bigger)
+  local st = { rows = {}, cursor = 1, top = 0, visible = 6, focus = "list", pick = 1, pickT = -10,
+               rowH = ROW_H, per = PER_ROW }
   W.state = st
 
   local numText = K.textCache(function(n) return tostring(n) end)
 
-  -- a row's Ribbons with their places in the grid, made once (normal rows of nine, the gifts below)
+  -- a row's Ribbons with their places in the grid, made once (normal rows of st.per, the gifts below)
   local function fill(r)
-    if r.items then return r end
+    local per = st.per
+    if r.items and r.per == per then return r end
+    r.per = per
     local s = session()
     local normal, gift = Rb.ids(r.mon)
     r.items, r.colOf, r.rowOf = {}, {}, {}
     local rows = 0
     for i, id in ipairs(normal) do
-      r.items[i], r.colOf[i], r.rowOf[i] = id, (i - 1) % PER_ROW, floor((i - 1) / PER_ROW)
+      r.items[i], r.colOf[i], r.rowOf[i] = id, (i - 1) % per, floor((i - 1) / per)
       rows = r.rowOf[i] + 1
     end
     r.giftRow = rows
@@ -182,7 +187,7 @@ return function(ctx, env)
 
   function W.scroll(dy)
     st.free = true
-    st.top = max(0, min(max(0, #st.rows - st.visible), st.top - dy / ROW_H))
+    st.top = max(0, min(max(0, #st.rows - st.visible), st.top - dy / st.rowH))
   end
 
   function W.hints() return T.list(HINTS[st.focus]) end
@@ -247,7 +252,11 @@ return function(ctx, env)
 
   -- ------- the list: a pane of glass, the highlight gliding, the rows rising in as it opens
   local function drawList(x, y, w, h, clock, dt)
-    st.visible = max(1, floor((h - 2) / ROW_H))
+    -- (a phone: taller rows, what's in them down the middle)
+    local rowH = K.tap(ROW_H)
+    local mid = (rowH - ROW_H) / 2
+    st.rowH = rowH
+    st.visible = max(1, floor((h - 2) / rowH))
     clamp()
     K.glass(K.R(x, y, w, h), 4, 0.55)
     local focused = st.focus == "list"
@@ -260,7 +269,7 @@ return function(ctx, env)
     K.scissor(area)
     -- (the chosen row's highlight, gliding from row to row)
     if mv.selY == nil then mv.selY = st.cursor else mv.selY = K.approach(mv.selY, st.cursor, dt, 24) end
-    local hb = K.R(x + 1.2, y + 1 + (mv.selY - 1 - top) * ROW_H + 0.4, w - 2.4, ROW_H - 0.8)
+    local hb = K.R(x + 1.2, y + 1 + (mv.selY - 1 - top) * rowH + 0.4, w - 2.4, rowH - 0.8)
     if focused then
       K.col(C.accent)
       K.box("fill", hb, 3)
@@ -273,22 +282,22 @@ return function(ctx, env)
     local first = floor(top) + 1
     for i = first, min(#st.rows, first + st.visible) do
       local r = fill(st.rows[i])
-      local ry = y + 1 + (i - 1 - top) * ROW_H
+      local ry = y + 1 + (i - 1 - top) * rowH
       local on = i == st.cursor
       local e = K.outCubic((since - (i - first) * 0.035) / 0.3)
       K.rise(e, 4)
       local ink = (on and focused) and C.white or C.ink
-      if env.monIconOf then pcall(env.monIconOf, r.mon, x + 1, ry - 0.5, 11, nil, K.getFade()) end
+      if env.monIconOf then pcall(env.monIconOf, r.mon, x + 1, ry - 0.5, rowH, nil, K.getFade()) end
       local count = numText(r.count)
       local pw = max(7, K.width(count, 4) + 4)
       local name = r.info and r.info.name or "?"
-      K.text(name, x + 13, ry + 3, K.fit(name, 4.6, w - 18 - pw), ink)
-      local pill = K.R(x + w - pw - 3, ry + 2.3, pw, 6.4)
+      K.text(name, x + rowH + 2, ry + 3 + mid, K.fit(name, 4.6, w - 7 - rowH - pw), ink)
+      local pill = K.R(x + w - pw - 3, ry + 2.3 + mid, pw, 6.4)
       K.grad(pill, 3.2, C.goldTop, C.goldDark)
       K.ring(pill, 3.2, C.white, 0.6, 0.3)
       K.bold(count, pill[1], pill[2] + 0.9, 4, C.goldInk, "center", pw)
-      if i > first and not on and i - 1 ~= st.cursor then K.hairline(x + 13, ry, w - 15) end
-      K.addHit(K.R(x, ry, w, ROW_H), "win", i, area)
+      if i > first and not on and i - 1 ~= st.cursor then K.hairline(x + rowH + 2, ry, w - rowH - 4) end
+      K.addHit(K.R(x, ry, w, rowH), "win", i, area)
       K.settle(e)
     end
     if psx then G.setScissor(psx, psy, psw, psh) else G.setScissor() end
@@ -370,7 +379,7 @@ return function(ctx, env)
     K.bold(r.countText, cb[1], cb[2] + 0.6 + gs * 1.9, K.fit(r.countText, 3.8, cb[3] - 3), C.goldInk, "center", cb[3])
     K.setFade(f0)
     if tracksW > 0 then
-      local rowH = min(5.5, (h - 4) / 5)
+      local rowH = min(K.tall() and 6.8 or 5.5, (h - 4) / 5)
       drawTracks(r, x + w - tracksW - 3, y + (h - rowH * 5) / 2, tracksW, rowH, t)
     end
   end
@@ -378,8 +387,9 @@ return function(ctx, env)
   -- the case: the Ribbons on glass, rising in as the Pokémon is shown, the highlight gliding between them
   local function drawCase(r, x, y, w, h, clock, dt)
     K.glass(K.R(x, y, w, h), 4, 0.42)
-    local cs = min((w - 5) / PER_ROW, 14, (h - 3) / max(1, r.rows))
-    local gx = x + (w - cs * PER_ROW) / 2
+    local per = st.per
+    local cs = min((w - 5) / per, K.tall() and 17 or 14, (h - 3) / max(1, r.rows))
+    local gx = x + (w - cs * per) / 2
     local gy = y + 1.5
     if st.pick > #r.items then st.pick = 1 end
     local p = st.pick
@@ -423,14 +433,17 @@ return function(ctx, env)
     local id = r.items[st.pick]
     K.glass(K.R(x, y, w, h), 4, 0.6)
     if not id then return end
-    local cx, cy = x + 11, y + h / 2
+    -- (a phone: a bigger Ribbon, bigger words down the middle)
+    local tall = K.tall()
+    local lead = tall and 15 or 11
+    local cx, cy = x + lead, y + h / 2
     local c = colorOf(id)
     local t = clock - mv.pickAt
     local e = K.outCubic(t / 0.3)
     G.intersectScissor(K.X(x), K.Y(y), w * K.sc, h * K.sc)
     rays(cx, cy, 13, clock, c, 0.2 * e)
     K.glow(cx, cy, 12, 11, c, 0.45 * e)
-    local s = min(16.5, h - 3) * (0.8 + 0.2 * K.outBack(t / 0.4))
+    local s = min(tall and 23 or 16.5, h - 3) * (0.8 + 0.2 * K.outBack(t / 0.4))
     drawIcon(id, cx, cy, s, true, sin(clock * 2.2) * 0.1)
     -- (a shine crossing the words now and then: the rest of the time it waits past the pane's edge, clipped)
     K.col(C.white, 0.35)
@@ -439,14 +452,20 @@ return function(ctx, env)
     local f0 = K.getFade()
     local fs = h < 18 and 3.4 or 3.8
     local words = r.descs[st.pick]
+    if tall then
+      local tw = w - lead - 17.5
+      local n = max(1, min(4, ceil(K.width(words, 5) * 1.06 / tw)))
+      K.text(words, x + lead + 14.5 + (1 - e) * 6, y + max(2.5, (h - n * K.lineH(5) * 1.22) / 2 + 0.4), 5, C.ink, "left", tw, e * f0)
+      return
+    end
     K.text(words, x + 23 + (1 - e) * 6, y + 2.5, paraFit(descFit, words, fs, w - 26, h - 3), C.ink, "left", w - 26, e * f0)
   end
 
   local function drawDetail(x, y, w, h, clock, dt)
     local r = current()
     if not r then return end
-    local heroH = h >= 90 and 34 or 26
-    local spotH = h >= 90 and 22 or 18
+    local heroH = K.tall() and 40 or h >= 90 and 34 or 26
+    local spotH = K.tall() and 28 or h >= 90 and 22 or 18
     local open = K.outCubic((clock - mv.openAt) / 0.4)
     K.rise(open, 6)
     hero(r, x, y, w, heroH, clock)
@@ -470,6 +489,7 @@ return function(ctx, env)
     local dt = mv.lastT and max(0, min(0.1, clock - mv.lastT)) or 0
     mv.lastT = clock
     if not mv.openAt then mv.openAt = clock end
+    st.per = K.tall() and 7 or PER_ROW
     local r = current()
     -- (what changed since the last frame starts its motion: another Pokémon, another Ribbon)
     if r ~= mv.rec then
@@ -500,7 +520,7 @@ return function(ctx, env)
       return
     end
     if portrait then
-      local dh = min(h * 0.62, 130)
+      local dh = K.tall() and min(h * 0.7, 158) or min(h * 0.62, 130)
       drawDetail(x + M, y + M, w - M * 2, dh, clock, dt)
       local o = K.outCubic((clock - mv.openAt - 0.16) / 0.4)
       K.rise(o, 7)

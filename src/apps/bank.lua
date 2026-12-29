@@ -211,7 +211,9 @@ return function(ctx, env)
     K.scissor(st.clip)
     K.ring(b, 6, WHITE, 0.6, 0.4)
     -- (the chip, the waves)
-    local cb = K.R(x + 5, y + 11, 10, 7)
+    -- (a phone's taller card: the chip lower, the balance bigger)
+    local d = K.tall() and 2 or 0
+    local cb = K.R(x + 5, y + 11 + d, 10, 7)
     K.grad(cb, 1.8, GOLD, GOLD_FOOT)
     K.col(GOLD_FOOT, 0.8)
     K.box("fill", K.R(cb[1], cb[2] + 3.3, cb[3], 0.35))
@@ -219,31 +221,32 @@ return function(ctx, env)
     G.setLineWidth(max(1, 0.45 * K.sc))
     for i = 1, 3 do
       K.col(WHITE, 0.55 - i * 0.12)
-      G.arc("line", "open", K.X(x + 17.5), K.Y(y + 14.5), (1.2 + i * 1.1) * K.sc, -0.7, 0.7, 10)
+      G.arc("line", "open", K.X(x + 17.5), K.Y(y + 14.5 + d), (1.2 + i * 1.1) * K.sc, -0.7, 0.7, 10)
     end
     K.bold(T("bank.name"), x + 5, y + 4.5, 4.4, WHITE)
-    K.text(T("bank.balance"), x + 5, y + h - 15.5, 3.4, CARD_SOFT)
+    K.text(T("bank.balance"), x + 5, y + h - 15.5 - d * 2, 3.4, CARD_SOFT)
     -- (the balance, counting up to what it is)
     local target = Bk.balance()
     st.shown = st.shown and K.approach(st.shown, target, mv.dt, 6) or target
     if math.abs(target - st.shown) < 1 then st.shown = target end
     local pulse = max(0, 1 - (now() - st.flash) / 0.6)
-    local size = K.fit("000,000,000", 8, w - 10) * (1 + 0.08 * pulse)
+    local size = K.fit("000,000,000", 8 + d, w - 10) * (1 + 0.08 * pulse)
     -- (bigger text: a little lower, clear of the label over it)
-    money(floor(st.shown + 0.5), x + 5, y + h - 11 + (K.textScale() - 1) * 2.5, size, WHITE)
+    money(floor(st.shown + 0.5), x + 5, y + h - 11 - d * 1.6 + (K.textScale() - 1) * 2.5, size, WHITE)
     st.cardX, st.cardY = x + w * 0.5, y + h * 0.5
   end
 
   -- the wallet: a ring for how full, what's in it, its cap
   local function drawWallet(x, y, w, clock)
     local G = K.graphics()
-    local b = K.R(x, y, w, 15)
+    local d = K.tall() and 1.5 or 0
+    local b = K.R(x, y, w, 15 + d * 2)
     K.glass(b, 4, 0.55)
     local s = session()
     local m = env.money(s)
     local cap = Bk.wallet()
     local k = min(1, m / max(1, cap))
-    local cx, cy, r = x + 8, y + 7.5, 4.6
+    local cx, cy, r = x + 8, y + 7.5 + d, 4.6
     G.setLineWidth(max(1, 1.3 * K.sc))
     K.col(SHADE, 0.08)
     G.circle("line", K.X(cx), K.Y(cy), r * K.sc)
@@ -253,8 +256,8 @@ return function(ctx, env)
       K.col(OVER_C, 0.2 + 0.15 * math.sin(clock * 4))
       G.circle("fill", K.X(cx), K.Y(cy), (r - 1.4) * K.sc)
     end
-    K.text(T("bank.wallet"), x + 16, y + 2.4, 3.4, SOFT)
-    money(m, x + 16, y + 7, 4.8, INK)
+    K.text(T("bank.wallet"), x + 16, y + 2.4 + d * 0.5, 3.4, SOFT)
+    money(m, x + 16, y + 7 + d * 1.4, 4.8, INK)
     st.walletX, st.walletY = cx, cy
   end
 
@@ -270,18 +273,23 @@ return function(ctx, env)
   end
 
   local function drawAmount(x, y, w, clock)
-    drawSwitch(x, y, w, 9)
-    local ab = K.R(x, y + 11, w, 22)
+    -- (sh the tabs, ah the amount's pane, ch the chips, bh the button: a phone's taller; ay the digits' top)
+    local sh, ch, bh = K.tabH(9), K.tabH(8), K.tap(11)
+    local d = K.tall() and 2 or 0
+    local ah = 22 + d * 2
+    local ab = K.R(x, y + sh + 2, w, ah)
+    local ay = y + sh + 5 + d * 0.5
+    drawSwitch(x, y, w, sh)
     K.glass(ab, 5, 0.6)
-    local size = K.fit("000,000,000", 8.5, w - 18)
+    local size = K.fit("000,000,000", 8.5 + d, w - 18)
     -- (a change bumps it a little)
     if st.amount ~= st.lastAmount then st.lastAmount, st.bumpAt = st.amount, now() end
     local bump = max(0, 1 - (now() - (st.bumpAt or -10)) / 0.25)
     local s2 = size * (1 + 0.07 * bump)
     local aw = measure(st.amount, s2)
     local ax = x + (w - aw) / 2
-    money(st.amount, ax, y + 14 - (s2 - size) * 0.6, s2, st.amount > 0 and INK or FAINT)
-    st.amountX, st.amountY = x + w / 2, y + 20
+    money(st.amount, ax, ay - (s2 - size) * 0.6, s2, st.amount > 0 and INK or FAINT)
+    st.amountX, st.amountY = x + w / 2, ay + 6
     -- (the digit the buttons change: a glowing bar under it)
     if st.keys and env.amount then
       local sw = measure(0, size) - K.width("0", size)
@@ -289,44 +297,52 @@ return function(ctx, env)
       local cx = ax + sw + placeAt(st.amount * 16 + st.place) * size / 10
       K.col(MINT_DEEP, 0.6 + 0.4 * sin(clock * 6))
       -- (bigger text: as much lower as the digits' foot came down)
-      K.box("fill", K.R(cx, y + 14 + size * 1.15 + (K.textScale() - 1) * size * 0.45, digitW, 0.8), 0.4)
+      K.box("fill", K.R(cx, ay + size * 1.15 + (K.textScale() - 1) * size * 0.45, digitW, 0.8), 0.4)
     end
-    K.text(upToText(most()), x, y + 27.5, 3.4, SOFT, "center", w)
+    K.text(upToText(most()), x, y + sh + ah - 3.5 - d * 0.75, 3.4, SOFT, "center", w)
     -- (the chips: +1,000 +10,000 +100,000 All, clear glass tinted mint, and Clear)
-    local cy = y + 35
+    local cy = y + sh + ah + 4
     local n = #CHIPS + 2
-    local cw = (w - (n - 1) * 1.6) / n
+    local gap, pad = d > 0 and 1.2 or 1.6, d > 0 and 1 or 2
+    local cw1 = (w - (n - 1) * gap) / n
+    local cr = ch / 2
+    local cx = x
     for i = 1, n do
-      local cb = K.R(x + (i - 1) * (cw + 1.6), cy, cw, 8)
+      -- (a phone's: the longer amounts wider)
+      local cw = cw1
+      if d > 0 then cw = cw1 * (i <= #CHIPS and 0.88 + i * 0.12 or 0.82) end
+      local cb = K.R(d > 0 and cx or x + (i - 1) * (cw + gap), cy, cw, ch)
+      cx = cx + cw + gap
       local label = i <= #CHIPS and chipText[i] or (i == #CHIPS + 1 and T("hint.all") or T("bank.clear"))
       local last = i == n
       K.col(WHITE, 0.45)
-      K.box("fill", cb, 4)
+      K.box("fill", cb, cr)
       if not last then
         K.col(MINT, 0.26)
-        K.box("fill", cb, 4)
+        K.box("fill", cb, cr)
       end
-      K.ring(cb, 4, WHITE, 0.8, 0.3)
-      local fs = K.fit(label, 3.6, cw - 2)
-      K.text(label, cb[1], cb[2] + (8 - fs * 1.2) / 2, fs, last and SOFT or MINT_INK, "center", cw)
+      K.ring(cb, cr, WHITE, 0.8, 0.3)
+      local fs = K.fit(label, 3.6, cw - pad)
+      K.text(label, cb[1], cb[2] + (ch - fs * 1.2) / 2, fs, last and SOFT or MINT_INK, "center", cw)
       K.addHit(cb, "win", last and CLEAR or CHIP + i)
     end
     -- (the button: lit and breathing when there's something to move, clear glass when there isn't)
-    local gb = K.R(x, cy + 10, w, 11)
+    local gb = K.R(x, cy + ch + 2, w, bh)
+    local br = bh / 2
     local on = st.amount > 0
     if on then
       K.col(MINT_DEEP, 0.14 + 0.1 * sin(clock * 3))
-      K.box("fill", K.R(gb[1] - 1, gb[2] - 1, gb[3] + 2, gb[4] + 2), 6.5)
-      K.grad(gb, 5.5, BTN_TOP, BTN_FOOT)
-      K.ring(gb, 5.5, WHITE, 0.45, 0.35)
+      K.box("fill", K.R(gb[1] - 1, gb[2] - 1, gb[3] + 2, gb[4] + 2), br + 1)
+      K.grad(gb, br, BTN_TOP, BTN_FOOT)
+      K.ring(gb, br, WHITE, 0.45, 0.35)
     else
-      K.glass(gb, 5.5, 0.4)
+      K.glass(gb, br, 0.4)
     end
-    if st.keys then K.focusRing(gb, 5.5) end
+    if st.keys then K.focusRing(gb, br) end
     local label = T(st.mode == "in" and "bank.deposit" or "bank.withdraw")
-    K.bold(label, gb[1], gb[2] + (11 - 5 * 1.2) / 2, K.fit(label, 5, w - 6), on and WHITE or FAINT, "center", w)
+    K.bold(label, gb[1], gb[2] + (bh - 5 * 1.2) / 2, K.fit(label, 5, w - 6), on and WHITE or FAINT, "center", w)
     K.addHit(gb, "win", GO)
-    return cy + 21 - y
+    return cy + ch + 2 + bh - y
   end
 
   -- the activity: a line each, a coloured badge (in, out, overflow, interest), the amount; a new line
@@ -365,6 +381,11 @@ return function(ctx, env)
     local ROW_H = ROW_H + g * 6
     st.rowH = ROW_H
     st.visible = max(1, floor((lb[4] - 1) / ROW_H))
+    -- (a phone's: whole lines to the foot once it scrolls)
+    if K.tall() and #log > st.visible then
+      ROW_H = (lb[4] - 1) / st.visible
+      st.rowH = ROW_H
+    end
     st.top = max(0, min(st.top, max(0, #log - st.visible)))
     -- (a new line at the top: it slides in)
     local e1 = log[1]
@@ -472,17 +493,20 @@ return function(ctx, env)
       K.setFade(f0)
     else
       local cw = w - M * 2
+      -- (a phone's: the card and the wallet taller, when the screen has the room)
+      local ch = K.tall() and max(34, min(46, h - 168)) or 34
+      local at = ch + 21 + (K.tall() and 3 or 0)
       e, f0 = enter(0)
-      drawCard(x + M, y + M + (1 - e) * 5, cw, 34, clock)
+      drawCard(x + M, y + M + (1 - e) * 5, cw, ch, clock)
       K.setFade(f0)
       e, f0 = enter(1)
-      drawWallet(x + M, y + M + 37 + (1 - e) * 5, cw, clock)
+      drawWallet(x + M, y + M + ch + 3 + (1 - e) * 5, cw, clock)
       K.setFade(f0)
       e, f0 = enter(2)
-      local used = drawAmount(x + M, y + M + 55 + (1 - e) * 5, cw, clock)
+      local used = drawAmount(x + M, y + M + at + (1 - e) * 5, cw, clock)
       K.setFade(f0)
       e, f0 = enter(3)
-      drawActivity(x + M, y + M + 57 + used + (1 - e) * 5, cw, h - M * 2 - 57 - used, clock)
+      drawActivity(x + M, y + M + at + 2 + used + (1 - e) * 5, cw, h - M * 2 - at - 2 - used, clock)
       K.setFade(f0)
     end
     drawCoins(clock)

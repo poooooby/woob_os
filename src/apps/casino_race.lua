@@ -821,7 +821,7 @@ return function(ctx, env)
     Ck.pane(K.R(x, y, w, h), 3, 0.12)
     K.col(TR.dirtA, 0.5)
     K.box("fill", K.R(x + 2, y + h - 6, w - 4, 4.2), 1.6)
-    local px = fitPx(h - 7, min(1.1, w * 0.3 / 36))
+    local px = fitPx(h - 7, min(K.tall() and 1.6 or 1.1, w * (K.tall() and 0.42 or 0.3) / 36))
     local cx = x + 4 + 18 * px
     local foot = y + h - 3.4
     Ck.shadow(r.key, cx, foot + 0.3, px)
@@ -969,14 +969,17 @@ return function(ctx, env)
       Ck.button(K.R(x, cy, w, 12), T("race.bet"), "gold", st.focus == "bet", BET, off)
       Ck.button(K.R(x, cy + 14, w, 9.5), T("race.next"), "glass", st.focus == "next", NEXT)
     else
-      drawSwitch(x, y, w, 9.5, dt)
+      -- (a thumb's heights on a phone; drawCard leaves their sum)
+      local kh, sh, bh = K.tabH(9.5), K.tap(10), K.tap(11.5)
+      local y1, y2 = y + kh + 5.5, y + kh + 5.5 + sh + 2.5
+      drawSwitch(x, y, w, kh, dt)
       local sw = floor(w * 0.54)
-      Ck.stepper(K.R(x, y + 15, sw, 10), stake, st.focus == "stake", STAKE_DOWN, STAKE_UP)
-      wellWord("race.stake", x, y + 15, sw)
-      drawPays(x + sw + 2, y + 15, w - sw - 2, 10, t, pays)
+      Ck.stepper(K.R(x, y1, sw, sh), stake, st.focus == "stake", STAKE_DOWN, STAKE_UP)
+      wellWord("race.stake", x, y1, sw)
+      drawPays(x + sw + 2, y1, w - sw - 2, sh, t, pays)
       local bw = floor(w * 0.58)
-      Ck.button(K.R(x, y + 27.5, bw, 11.5), T("race.bet"), "gold", st.focus == "bet", BET, off)
-      Ck.button(K.R(x + bw + 2, y + 27.5, w - bw - 2, 11.5), T("race.next"), "glass", st.focus == "next", NEXT)
+      Ck.button(K.R(x, y2, bw, bh), T("race.bet"), "gold", st.focus == "bet", BET, off)
+      Ck.button(K.R(x + bw + 2, y2, w - bw - 2, bh), T("race.next"), "glass", st.focus == "next", NEXT)
     end
   end
 
@@ -988,7 +991,7 @@ return function(ctx, env)
       return
     end
     -- (upright: the rows, the chosen one out for a walk where there's the height, the controls at the foot)
-    local ch = 39
+    local ch = K.tabH(9.5) + K.tap(10) + K.tap(11.5) + 8
     local room = h - ch - 2
     local rowsH = min(room, 6.5 + LANES * 19)
     local hero = room - rowsH - 2
@@ -1044,8 +1047,11 @@ return function(ctx, env)
   local function drawBooth(bx, by, bw, bh, clock)
     local g = G()
     local sc = K.sc
-    local roofH = 2.9
-    local deskH = max(4.6, min(6, bh * 0.26))
+    -- (a phone: words this small are drawn bigger, so the roof and the desk are taller, and the desk has one name
+    -- across it, the last to talk)
+    local tall = K.tall()
+    local roofH = tall and 5.4 or 2.9
+    local deskH = tall and 7.6 or max(4.6, min(6, bh * 0.26))
     local wx, wy = bx + 1.4, by + roofH + 0.5
     local ww, wh = bw - 2.8, bh - roofH - 0.5 - deskH
     local live = false
@@ -1089,16 +1095,18 @@ return function(ctx, env)
     g.rectangle("fill", K.X(bx + 0.5), K.Y(dy), (bw - 1) * sc, 0.9 * sc)
     K.col(BOOTH.desk)
     g.rectangle("fill", K.X(bx + 0.5), K.Y(dy + 0.9), (bw - 1) * sc, (deskH - 1.3) * sc)
-    local half = (bw - 3.8) / 2
+    local half = tall and bw - 3 or (bw - 3.8) / 2
     local ph = deskH - 2.5
+    local named = tall and max(1, min(2, tonumber(vo.who) or 1)) or 0
     for who = 1, 2 do
       local h = host[who]
-      local x0 = bx + 1.5 + (who - 1) * (half + 0.8)
+      local x0 = bx + 1.5 + (tall and 0 or (who - 1) * (half + 0.8))
       local on = h ~= nil and vo.who == who and Hs.talking(h)
-      Ck.chamfer(K.R(x0, dy + 1.5, half, ph), 0.8, on and RK.crimson or RK.slate, 1, RK.white, on and 0.4 or 0.14)
-      if h and h.name then
+      local shown = not tall or named == who
+      if shown then Ck.chamfer(K.R(x0, dy + 1.5, half, ph), 0.8, on and RK.crimson or RK.slate, 1, RK.white, on and 0.4 or 0.14) end
+      if shown and h and h.name then
         local room = half - (on and 5.4 or 1.8)
-        local fs = min(2.7, ph * 0.72)
+        local fs = tall and 3 or min(2.7, ph * 0.72)
         local nw = K.width(h.name, fs)
         if nw > room and nw > 0 then fs = fs * room / nw end
         K.bold(h.name, x0 + 0.9, dy + 1.5 + (ph - fs * 1.2) / 2, fs, RK.white, nil, nil, on and 1 or 0.62)
@@ -1123,18 +1131,19 @@ return function(ctx, env)
     g.rectangle("fill", K.X(bx - 1), K.Y(by), (bw + 2) * sc, roofH * sc)
     K.col(RK.amber, 0.9)
     g.rectangle("fill", K.X(bx - 1), K.Y(by + roofH - 0.4), (bw + 2) * sc, max(1, 0.4 * sc))
-    Ck.chamfer(K.R(bx + 0.4, by + 0.3, 2.2, 2.2), 0.5, RK.crimson, 1)
-    K.bold("R", bx + 0.4, by + 0.3 + (2.2 - 1.7 * 1.2) / 2, 1.7, RK.white, "center", 2.2)
+    local rs = roofH - 0.7   -- (2.2)
+    Ck.chamfer(K.R(bx + 0.4, by + 0.3, rs, rs), 0.5, RK.crimson, 1)
+    K.bold("R", bx + 0.4, by + 0.3 + (rs - 1.7 * 1.2) / 2, 1.7, RK.white, "center", rs)
     local word = T("race.onAir")
-    local fs = 1.8
+    local fs = tall and 2.8 or 1.8
     local lw = K.width(word, fs) + 3.6
     local lx = bx + bw - lw - 0.2
-    if live then Ck.glow(lx + lw / 2, by + 1.4, lw * 0.8, 3.4, RK.crimson, 0.5 + 0.2 * sin(clock * 5)) end
+    if live then Ck.glow(lx + lw / 2, by + roofH / 2 - 0.05, lw * 0.8, 3.4, RK.crimson, 0.5 + 0.2 * sin(clock * 5)) end
     K.col(live and RK.crimson or RK.gunmetal)
-    K.box("fill", K.R(lx, by + 0.3, lw, 2.2), 0.6)
+    K.box("fill", K.R(lx, by + 0.3, lw, rs), 0.6)
     K.col(live and C.white or RK.ash, live and 1 or 0.6)
-    g.circle("fill", K.X(lx + 1.3), K.Y(by + 1.4), 0.5 * sc)
-    K.bold(word, lx + 2.3, by + 0.3 + (2.2 - fs * 1.2) / 2, fs, RK.white, nil, nil, live and 1 or 0.5)
+    g.circle("fill", K.X(lx + 1.3), K.Y(by + roofH / 2 - 0.05), 0.5 * sc)
+    K.bold(word, lx + 2.3, by + 0.3 + (rs - fs * 1.2) / 2, fs, RK.white, nil, nil, live and 1 or 0.5)
   end
 
   -- what a cheer did to the player's runner, round it (`age` seconds since, in the race's time): sparks flying
@@ -1221,7 +1230,7 @@ return function(ctx, env)
     local g = G()
     local sc = K.sc
     local S = max(2.3, min(4.4, tw / 60))                 -- units a metre
-    local backH = max(21, min(30, th * 0.33))
+    local backH = max(21, min(K.tall() and 36 or 30, th * 0.33))
     local railH = max(4, min(6.5, th * 0.065))
     local lanesY, lanesH = ty + backH, th - backH - railH
     local laneH = lanesH / LANES
@@ -1515,9 +1524,11 @@ return function(ctx, env)
         hh = Hs.bubbleH(h, bw, size, face)
         if hh <= maxH then break end
       end
-      mv.spText, mv.spW, mv.spMax, mv.spSize, mv.spBW, mv.spH, mv.spFace = h.text, w, maxH, size, bw, min(hh, maxH), face or false
+      -- (a phone: a long line's panel hangs a little over the lanes)
+      local most = K.tall() and maxH + 9 or maxH
+      mv.spText, mv.spW, mv.spMax, mv.spSize, mv.spBW, mv.spH, mv.spFace = h.text, w, maxH, size, bw, min(hh, most), face or false
     end
-    Hs.bubble(h, K.R(x, y + (maxH - mv.spH) * 0.4, mv.spBW, mv.spH), tailX, tailY, mv.spSize, 1, mv.spFace or nil)
+    Hs.bubble(h, K.R(x, y + (K.tall() and max(0, maxH - mv.spH) or maxH - mv.spH) * 0.4, mv.spBW, mv.spH), tailX, tailY, mv.spSize, 1, mv.spFace or nil)
   end
 
   -- a megaphone, s high from x, y
@@ -1727,8 +1738,9 @@ return function(ctx, env)
     local runners = race.card.runners
     local bet = race.bet
     local e = K.outCubic(min(1, (t - st.finAt) / 0.3))
-    local rh = max(7.5, min(16, (h - 8.5 - 10 - 11.5 - 5) / 3))
-    h = min(h, 8.5 + rh * 3 + 27)
+    local more = K.tap(11.5) - 11.5
+    local rh = max(7.5, min(K.tall() and 19 or 16, (h - 8.5 - 10 - 11.5 - 5 - more) / 3))
+    h = min(h, 8.5 + rh * 3 + 27 + more)
     local b = K.R(x, y, w, h)
     K.rise(e, 6)
     K.col(C.smoke, 0.88)
@@ -1804,7 +1816,7 @@ return function(ctx, env)
     -- the tickets a long shot gave, and on to the next race
     local bw = min(iw, max(46, iw * 0.45))
     local fy = by + 12
-    local fh = min(11.5, y + h - 1.5 - fy)
+    local fh = min(11.5 + more, y + h - 1.5 - fy)
     if st.tickets > 0 then
       local tt = ticketText(st.tickets)
       if retro then K.bold(tt, ix + 1, mid(fy, fh, 3.8), K.fit(tt, 3.8, iw - bw - 4), C.gold)
@@ -1831,9 +1843,10 @@ return function(ctx, env)
         drawStrip(x, by, w, 9.5)
         drawMoment(x, by, w, 9.5, rt)
         local sw = min(30, max(24, w * 0.2))
-        drawCheer(K.R(x, by + 11.5, w - sw - 2, 13), t, rt, clock)
-        Ck.button(K.R(x + w - sw, by + 11.5, sw, 13), T("hint.skip"), "glass", false, SKIP)
-        drawOrder(x, by + 26.5, w, y + h - by - 26.5, dt)
+        local bh = K.tap(13)
+        drawCheer(K.R(x, by + 11.5, w - sw - 2, bh), t, rt, clock)
+        Ck.button(K.R(x + w - sw, by + 11.5, sw, bh), T("hint.skip"), "glass", false, SKIP)
+        drawOrder(x, by + 13.5 + bh, w, y + h - by - 13.5 - bh, dt)
       end
     else
       -- (wide: the strip and Skip on top; the track under them, its band the booth, the line and Cheer)

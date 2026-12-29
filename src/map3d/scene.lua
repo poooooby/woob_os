@@ -1462,12 +1462,12 @@ return function(ctx, env, opts)
     local hx, hy = Rd.project(m.x, h0, m.z)
     local ux, uy = hx and U(hx) or body[1] + body[3] / 2, hy and V(hy) or body[2] + body[4] / 2
     local g = K.textScale() - 1
-    local rowH = MENU_ROW + g * 4
+    local rowH = K.tap(MENU_ROW + g * 4)
     local w, h
     if m.pick then
       w, h = 84 + g * 20, 36 + g * 8
     else
-      w, h = MENU_W + g * 22, m.n * rowH + 4
+      w, h = MENU_W + (K.textScale() - 1) * 22, m.n * rowH + 4
     end
     local x = ux + 8
     if x + w > body[1] + body[3] - M then x = ux - 8 - w end
@@ -1632,7 +1632,8 @@ return function(ctx, env, opts)
       end
     end
     if fw > 0 then
-      local fb = K.R(b[1] + b[3] - fw - 4, b[2] + 4, fw, 11)
+      local fh = K.tap(11)
+      local fb = K.R(b[1] + b[3] - fw - 4, b[2] + 4, fw, fh)
       if p.canFly then
         K.col(ACCENT)
         K.box("fill", fb, 5.5)
@@ -1813,11 +1814,14 @@ return function(ctx, env, opts)
     local name = d and T(d.key) or ""
     local many = #st.regions > 1
     local tw = K.width(name, 4.6) + (many and 14 or 9)
-    local b = K.R(x + M, y + M, tw, 10)
-    glass(b, 5)
-    K.bold(name, b[1] + 4.5, b[2] + 2, 4.6, WHITE)
+    -- (a phone: a finger's height, all of them)
+    local ch = K.navH(10)
+    local o = (ch - 10) / 2
+    local b = K.R(x + M, y + M, tw, ch)
+    glass(b, ch / 2)
+    K.bold(name, b[1] + 4.5, b[2] + 2 + o, 4.6, WHITE)
     if many then
-      K.chevron(b[1] + b[3] - 5, b[2] + 5, 3.4, SOFT, 1)
+      K.chevron(b[1] + b[3] - 5, b[2] + ch / 2, 3.4, SOFT, 1)
       K.addHit(b, "win", A_REGION)
     end
     if mode == "fly" then
@@ -1828,26 +1832,26 @@ return function(ctx, env, opts)
     end
     local right = x + w - M
     if st.player then
-      local mb = K.R(right - 10, y + M, 10, 10)
-      glass(mb, 5)
+      local mb = K.R(right - ch, y + M, ch, ch)
+      glass(mb, ch / 2)
       K.col(BEAM)
-      G.circle("fill", K.X(mb[1] + 5), K.Y(mb[2] + 5), 1.7 * K.sc)
+      G.circle("fill", K.X(mb[1] + ch / 2), K.Y(mb[2] + ch / 2), 1.7 * K.sc)
       K.col(WHITE, 0.9)
       G.setLineWidth(max(1, 0.5 * K.sc))
-      G.circle("line", K.X(mb[1] + 5), K.Y(mb[2] + 5), 3 * K.sc)
+      G.circle("line", K.X(mb[1] + ch / 2), K.Y(mb[2] + ch / 2), 3 * K.sc)
       K.addHit(mb, "win", A_ME)
-      right = right - 12
+      right = right - ch - 2
     end
     -- (3D | 2D: the flat map and back)
-    local fb = K.R(right - 13, y + M, 13, 10)
-    glass(fb, 5, st.flat and 0.55 or 0.4, st.flat and ACCENT or nil)
-    K.bold(st.flat and "2D" or "3D", fb[1], fb[2] + 2.2, 4.4, WHITE, "center", fb[3])
+    local fb = K.R(right - ch - 3, y + M, ch + 3, ch)
+    glass(fb, ch / 2, st.flat and 0.55 or 0.4, st.flat and ACCENT or nil)
+    K.bold(st.flat and "2D" or "3D", fb[1], fb[2] + 2.2 + o, 4.4, WHITE, "center", fb[3])
     K.addHit(fb, "win", A_FLAT)
-    right = right - 15
+    right = right - ch - 5
     if st.flat then return end
     -- (the compass: the needle points where north is on the screen)
-    local cb = K.R(right - 10, y + M, 10, 10)
-    glass(cb, 5)
+    local cb = K.R(right - ch, y + M, ch, ch)
+    glass(cb, ch / 2)
     local c = st.cam
     local ax, ay = Rd.project(c.x, c.y, c.z)
     local nx, ny = Rd.project(c.x, c.y, c.z - 1)
@@ -1855,7 +1859,7 @@ return function(ctx, env, opts)
       local dx, dy = nx - ax, ny - ay
       local l = sqrt(dx * dx + dy * dy)
       if l > 0 then dx, dy = dx / l, dy / l end
-      local cx, cy, r = K.X(cb[1] + 5), K.Y(cb[2] + 5), 3.6 * K.sc
+      local cx, cy, r = K.X(cb[1] + ch / 2), K.Y(cb[2] + ch / 2), 0.36 * ch * K.sc
       local px, py = -dy * r * 0.32, dx * r * 0.32
       K.col(BEAM)
       G.polygon("fill", cx + dx * r, cy + dy * r, cx + px, cy + py, cx - px, cy - py)

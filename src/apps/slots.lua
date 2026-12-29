@@ -35,7 +35,7 @@ local SOUNDS = {
   { 4, { "SE_SELECT", "SE_FAILURE", "SE_VEND", "SE_BAG_CURSOR" } },
 }
 
-local HEAD_H, M = 10, 3
+local HEAD_H, M = 10, 3   -- (the head's: more of it on a phone, W.draw)
 local BAND = 17                      -- the marquee over the reels: Rotom's dock, the sign
 local NREELS = 5
 local SPEED = 26                     -- reel stops a second, spinning
@@ -1454,11 +1454,13 @@ return function(ctx, env)
     money(bet, w3 + third / 2, y + 6.6 + (5.6 - ts) * 0.5, ts, C.goldTop, "center")
     local cy = y + h / 2
     local locked = st.spinning or Sl.freeState() ~= nil
+    -- (a phone: each arrow's reach a thumb's, up to the number)
+    local aw = max(11, min(K.tap(11), third * 0.4))
     for k = -1, 1, 2 do
       local cx = k < 0 and w3 + 6 or w3 + third - 6
       glassDisc(cx, cy, 4, locked and 0.06 or 0.2)
       K.chevron(cx + (k < 0 and -0.3 or 0.3), cy, 3.6, locked and C.faint or C.gold, k)
-      K.addHit(K.R(cx - 5.5, y, 11, h), "win", k < 0 and BET_DOWN or BET_UP)
+      K.addHit(K.R(k < 0 and w3 + 0.5 or w3 + third - 0.5 - aw, y, aw, h), "win", k < 0 and BET_DOWN or BET_UP)
     end
   end
 
@@ -1568,9 +1570,10 @@ return function(ctx, env)
       drawReels(geo.rx, ry, cw, ch, rg, clock)
       if ladH > 0 then drawLadder(x, ry + rh + gap - 1, w, spinY - gap - (ry + rh + gap - 1), clock, true) end
       local sideW = (w - spinH) / 2 - 4
-      local cy0 = spinY + (spinH - 25) / 2
+      local ah = K.tap(9)
+      local cy0 = spinY + (spinH - 16 - ah) / 2
       drawLinesChoice(x, cy0, sideW)
-      drawAuto(x, cy0 + 16, sideW, 9, clock)
+      drawAuto(x, cy0 + 16, sideW, ah, clock)
       drawSpin(x + w / 2, spinY + spinH / 2, spinH, clock)
       -- (the pay table's button, for when there's no room for the ladder)
       drawTableButton(x + w - sideW, spinY + (spinH - 14) / 2, sideW, 14)
@@ -1787,7 +1790,10 @@ return function(ctx, env)
     K.setFade(f0 * fa)
     K.col(C.shade)
     K.box("fill", K.R(x, y, w, h))
-    local tw, th = min(w - 8, 170), min(h - 6, 118)
+    -- (a phone: tabs a thumb's height, the rest under them lower by it, and a taller card)
+    local tabH = K.tabH(6.4)
+    local more = tabH - 6.4
+    local tw, th = min(w - 8, 170), min(h - 6, K.tall() and 168 or 118)
     local tx, ty = x + (w - tw) / 2, y + (h - th) / 2
     local popped = age < 0.4
     if popped then scaleAbout(tx + tw / 2, ty + th / 2, 0.88 + 0.12 * K.outBack(age / 0.3)) end
@@ -1796,18 +1802,18 @@ return function(ctx, env)
     -- (the two pages' tabs)
     local half = (tw - 10) / 2
     for i = 1, 2 do
-      local b = K.R(tx + 4 + (i - 1) * (half + 2), ty + 2.6, half, 6.4)
+      local b = K.R(tx + 4 + (i - 1) * (half + 2), ty + 2.6, half, tabH)
       local t = T(i == 1 and "slots.payTable" or "slots.tricks")
       if st.page == i then
         K.grad(b, 2, C.goldTop, C.goldDark)
-        K.bold(t, b[1], b[2] + 1.1, K.fit(t, 4.2, half - 3), C.bg, "center", half)
+        K.bold(t, b[1], b[2] + 1.1 + more / 2, K.fit(t, 4.2, half - 3), C.bg, "center", half)
       else
         pane(b, 2, 0.12, 0.3)
-        K.text(t, b[1], b[2] + 1.1, K.fit(t, 4.2, half - 3), C.soft, "center", half)
+        K.text(t, b[1], b[2] + 1.1 + more / 2, K.fit(t, 4.2, half - 3), C.soft, "center", half)
       end
       K.addHit(b, "win", TABLE_PAGE + i)
     end
-    if st.page == 1 then drawPays(tx, ty, tw, th) else drawTricks(tx, ty, tw, th) end
+    if st.page == 1 then drawPays(tx, ty + more, tw, th - more) else drawTricks(tx, ty + more, tw, th - more) end
     if popped then G().pop() end
     K.setFade(f0)
   end
@@ -1878,6 +1884,7 @@ return function(ctx, env)
       shown = max(real, shown - max(1, floor((shown - real) / 6)))
     end
     st.shownTickets = shown
+    y = y + (K.navH(7.4) - 7.4) / 2
     local tt = numText(shown)
     local tw = K.width(tt, 5)
     local popK = clock - st.ticketPop < 0.25 and 1 + 0.35 * (1 - (clock - st.ticketPop) / 0.25) or 1
@@ -1898,7 +1905,7 @@ return function(ctx, env)
     motion(clock)
     drawStage(body, clock)
     drawHead(x + M, y + 1, w - M * 2, clock)
-    local top = y + HEAD_H + 1.5
+    local top = y + HEAD_H + 1.5 + K.navH(7.4) - 7.4
     local bodyH = y + h - M - top
     drawMachine(x + M, top, w - M * 2, bodyH, clock, portrait)
     K.scissor(body)

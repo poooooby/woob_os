@@ -409,8 +409,10 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
   -- most of the way with the words
   local function lineOf(size) return K.lineH(size) * 1.2 end
   local function inLine(top, size) return top + (K.lineH(size) - size) * 0.6 end
-  local function onBase(big, small) return (big - small) * (0.6 + 0.37 * K.lineH(1)) end
-  local function grown(v) return v * (1 + (K.lineH(1) - 1) * 0.8) end
+  -- (a phone lifts small words the most: there the scale is what the lobby's own sizes get, not a tiny one's)
+  local function scaleNow() return K.tall() and K.textScale() or K.lineH(1) end
+  local function onBase(big, small) return (big - small) * (0.6 + 0.37 * scaleNow()) end
+  local function grown(v) return v * (1 + (scaleNow() - 1) * 0.8) end
   -- the scissor narrowed to a box, and put back (one deep; K.scissor would drop the picture's own)
   local function clipIn(x, y, w, h)
     local g = G()
@@ -1445,11 +1447,15 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
     local cap = grown(17.5 * z)
     local need = needH(bw, 3.3 * z)
     local size = 3.3 * z
+    -- (a phone: the row as tall as its words need, within reason)
+    if K.tall() then cap = max(cap, min(need, 34)) end
     if need > cap then
       size = 2.9 * z
       need = needH(bw, size)
     end
     mv.hostSize = size
+    -- (a phone: PLAY a thumb's height under the least it takes)
+    if K.tall() then need = max(need, K.tap(0) + lineOf(3.3 * z) + 0.8) end
     return 2.6 + max(cam, min(cap + 2, need))
   end
   function D.play(b, id, clock)
@@ -1658,7 +1664,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
     local small = faceFit(max(6, min(10.6, w * 0.22, h / 5.2)))
     if 40 / K.sc > small * 1.02 and 40 / K.sc <= min(14, w * 0.2, h / 4.6) then small = 40 / K.sc end
     local big = max(small, faceFit(min(18.6, w * 0.27, h * 0.3)))
-    local rowH, heroH = small + 2.2, big + 5
+    local rowH, heroH = K.tap(small + 2.2), big + 5
     local cy = y + h / 2
     local clip = K.R(x + 0.6, y + 0.8, w - 1.2, h - 1.6)
     K.scissor(clip)
@@ -2182,8 +2188,8 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
       -- the two places as tiles over the ticker
       local mh = h
       if foot then
-        local tile = faceFit(13.4) + 3
-        local tk = grown(8.6 * mv.z)
+        local tile = K.tap(faceFit(13.4) + 3)
+        local tk = K.tap(grown(8.6 * mv.z))
         mh = h - tile - tk - GAP * 2
         local half = (w - GAP) / 2
         D.place(K.R(x, y + mh + GAP, half, tile), false, T("casino.place.cage"), 30)
@@ -2204,6 +2210,14 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
         local dh = (drop.p and lh >= 60) and max(26, min(34, lh * 0.42)) or 0
         D.feed(K.R(x + dw + GAP, ly, rw, lh - (dh > 0 and dh + GAP or 0)))
         if dh > 0 then D.drop(K.R(x + dw + GAP, ly + lh - dh, rw, dh), clock) end
+      elseif K.tall() and mh >= 170 then
+        -- a phone: the monitor, the host's row, the drum across it (every game by its name, a thumb's row each)
+        local hh = D.hostH(w)
+        local drumH = min(112, (mh - hh - GAP * 2) * 0.56)
+        local monH = mh - hh - drumH - GAP * 2
+        D.monitor(K.R(x, y, w, monH), clock, id)
+        D.host(K.R(x, y + monH + GAP - 0.4, w, hh + 0.4), id, clock)
+        D.drum(K.R(x, y + mh - drumH, w, drumH))
       else
         -- small: the monitor, the host's row, the six buttons
         local hh = D.hostH(w)

@@ -6,9 +6,11 @@
 --   Bp = BattlePad(engine, deps)   deps: K, T, view (V), on() -> the option ; eff() -> "detailed" | "limited" | "off" ;
 --     gear() -> Kanto Gear's on ; typeName(id) ; se(name) ; haptic(kind) ; now() ; tap(btn) (a real press, for the
 --     next step) ; uiMap() -> where WoobleView put the game's picture, or nil ; sprite { start(sp, shiny), stop() } ;
+--     reserve(y) -> false when WoobleView's there but can't keep rows free (before 0.21.0) ;
 --     gimmicks (src/battle_gimmicks.lua) ; save (mod.save) ; log(fmt, ...)
 --   Bp.wrap()                    the game's pieces it stands in, once per process (game.ready)
 --   Bp.frame(G, vp, t) -> true   while it's up (the shell: render.hud, nothing else of ours open)
+--   Bp.keepsPad() -> true: the touch pad to be left in its place, unseen, while it's up
 --   Bp.pointer(ev) -> true | nil ; Bp.isUp() ; Bp.state() (tests, drivers)
 --
 -- It decides nothing: a button sets the game's own cursor and presses A (or B) in the game's own menu, so PP, Choice
@@ -359,6 +361,21 @@ return function(engine, deps)
   -- WoobleView told which rows are the panel's, a whole battle long (the Bag over it too: no jump coming back). Without it
   -- its picture stands centred by the foe's HP box, and a big Pokémon, pushing that up, sinks the bar into the panel
   local reserved = false
+  -- A mod may lay the battle out by the touch pad (above it while it's there, down to the window's foot when it isn't):
+  -- the pad put away for the panel then takes the panel's room, the panel goes, the pad's back, and so on every frame.
+  -- `padStays`: the pad left in its place, unseen (the shell) -- at once under a WoobleView that can't keep rows free,
+  -- else from the first time the room goes right after the panel came. Still no room then: not in this battle
+  local padStays, lostAt, noRoomFor = false, -10, nil
+  function Bp.keepsPad() return padStays end
+  local function lostRoom(b, t)
+    if t - lostAt > 1.5 then
+      lostAt = t
+    elseif not padStays then
+      padStays, lostAt = true, -10
+    else
+      noRoomFor = b
+    end
+  end
   local function reserve(vp)
     if not deps.reserve then return end
     local ww, wh = tonumber(vp.width) or 0, tonumber(vp.height) or 0
@@ -371,7 +388,7 @@ return function(engine, deps)
       local share = min(MOST_ROOM, ((low - high) / ww - 2 / 3) * SHARE)
       if not (Skin and Skin.active) and share >= MIN_ROOM then y = floor(low - share * ww) end
     end
-    if y or reserved then deps.reserve(y) end
+    if (y or reserved) and deps.reserve(y) == false then padStays = true end
     reserved = y ~= nil
   end
   -- whether it goes up, and where: the window's width under the picture, down to the last safe row
@@ -521,8 +538,10 @@ return function(engine, deps)
     end
     reserve(vp)
     local b, Ui = wanted()
-    local area = b and room(vp, t, omni)
+    if noRoomFor and noRoomFor ~= b then noRoomFor = nil end
+    local area = b and noRoomFor ~= b and room(vp, t, omni)
     if not area then
+      if b and st == b and noRoomFor ~= b then lostRoom(b, t) end
       if st then drop() end
       return false
     end

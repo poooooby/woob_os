@@ -79,6 +79,7 @@ but the Old Man's.
 On every game, the Pokémon menu is six glass cards over lights in the chosen Pokémon's colours: the lead's
 picture, and every Pokémon's level, HP, status and held item. Each one's menu has its summary, its field
 moves, Switch and its item or mail (Red, Blue and Yellow's Pokémon hold none); in battle, Shift or Send Out.
+Drag a Pokémon onto another with a finger or the mouse and the two trade places.
 
 Choosing who to switch in, each Pokémon shows two chips beside its types: a sword, the best its own attacks do
 against the foe (2x, 4x, 0.5x, 0x...), and a shield, the most the foe's types do to it. Green is good for you,

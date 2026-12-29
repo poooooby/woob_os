@@ -2432,6 +2432,12 @@ scenes block.
 
 ### The touch battle panel (the option `touchBattle`, off by default)
 
+**The pad's ghost.** WoobleView lays the battle out above the engine's touch pad while that's there, else down to the
+window's foot. Before its 0.21.0 it has no `reserveBottom`, so putting the pad away for the panel took the panel's room,
+the panel went, the pad came back, every frame (a player's report, 2026-12-29). `Bp.keepsPad()`: the pad is left
+`enabled` but neither drawn nor pressed (shell.lua `ghostPad`) -- from the start when `deps.reserve` says false, else
+once the room goes twice in 1.5 s right after the panel came; still no room: not in that battle.
+
 FireRed, LeafGreen, Ruby, Sapphire, Emerald, an upright window: a battle's commands under its picture, after
 HeartGold / SoulSilver's lower screen.
 
@@ -2676,6 +2682,56 @@ with `K.outBack`) and `mv.words` (everything else on the card), the second slot 
 crossing from the old type's to the new. `Pc.tick` plays the `land` haptic at `LAND` and drops it at `ALL`; input
 isn't held up meanwhile. The Game Boy games have it too (the same window). Tests: menus_test, gb_test. Driver:
 scratchpad `swap_driver.lua`.
+
+### The party on a phone held upright
+
+`party_view.lua`: `P.tall` when the page is narrow and each of the six rows gets `TALL_MIN` units (more at a bigger text
+size); never on the Kanto Gear's screen (`P.compact`). `tallCard` in place of `rowCard`; the top's buttons, the menu, the
+prompts are bigger with it. The Bag's `B.tall` does the same for its rows and menu; the summary draws itself zoomed
+(`K.textZoom`, `ZOOM` / `ROOMY` in boxes_summary.lua).
+
+**Dragging a card** (`Pc.pointer`, from `W.pointer` in menus.lua, which also does the Bag's and the summary's scrolling
+now that the window has a pointer of its own): past 4 units a card is in the hand (`P.drag`), only where the game's own
+menu offers SWITCH for it (`Pt.actions`: START's party, two or more, not the Battle Pike); let go on another, `swap` as
+SWITCH's; anywhere else, a button, a second finger or a cancelled touch puts it back. Cards of one size slide to
+their places (`P.glide`, `GLIDE` seconds); wide, the lead's big card and a row trade as SWITCH shows it (`P.swap`).
+The view hands the cards' places over in `P.gx .. P.gh`.
+
+### The pages' width upright
+
+`Tm.PAGE.portraitWidth` 132 and the PC's / WoobPad's 146 (they were 160 and 180 until 2026-12-29: players found the UI
+small on phones). The page's height still has to fit, so only a tall screen gets them: 9:16 is about 146 / 182 units
+across, 9:20 132 / 146; a tablet is as before. Check a new window at 540 x 1200: scratchpad `phone_menus.lua`,
+`phone_show.lua` (the showcase in a phone's window) through `carno.sh`.
+
+### A phone's sizes: the shared parts
+
+A page with `phone = true` (`Tm.PAGE`, `D.PAGE`, `D.PAD_PAGE`; not the Kanto Gear's, nor the battle and START panels) turns
+the kit's phone sizes on: `K.tall()` upright and past 1.6 times as tall as wide, `K.big()` also a phone on its side played
+by touch (`K.setPhone`). Everywhere else each of these gives back what it was given, so a wide screen is unchanged.
+
+| Part | What it does on a phone |
+|---|---|
+| text | sizes under 6.4 units lifted, the smallest most (`eff`); `K.textAt(s)` for an exact one, `K.textZoom(z)` for a block |
+| `K.tap(h)` | a row, a button, a menu's row: 14 units at least (44 dp on a 412 dp phone) |
+| `K.tabH(h)` | tabs and chips: 12 at least |
+| `K.navH(h)` | the top row's buttons: 13 |
+| `K.pill` / `K.pillW` / `K.arrowPill` | the one Back / Close / action button and previous / next arrow |
+| `K.menuGlass` | a menu over other words: nothing shows through |
+| `K.hitAt` | a tap beside a small target (under 16 units) still finds it; a direct hit wins |
+
+A window uses these, never sizes of its own. Its row height is in its draw, its hits and its scrolling: change all of them.
+The windows' strip and menu bar are `D.screenLayout`'s (`tall` ones). `page.tallWidth`: the PC's and WoobPad's bezels are
+thinner on a phone and the page narrower by as much. Measure with scratchpad `one_show.sh <tag> <scenes>` / `phone_menus.lua`:
+`audit.txt` has each picture's smallest text and targets in dp, clips and overlaps.
+
+### Button Hints
+
+Option `buttonHints` (auto / on / off), read with the text size (`SC.hintMode`) and at once from Settings.
+`K.setHintsShown(fn)` / `K.hintsShown()`: the hosts leave out their strip while it's false (townmap.lua `foot()`, the
+desktop's upright chin, WoobPad's foot, a phone call's keys) and the window gets the room. Auto is
+`Hk.touchOnly()`: no controller connected, and the touch pad the last thing pressed, or a phone where no key has
+been. `K.hints` draws a list too long for its one row smaller (down to 0.66) before it lets one drop.
 
 ### The party's look (round two)
 

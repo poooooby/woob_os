@@ -336,7 +336,7 @@ return function(K, env, T, st, A, KINDS)
 
   local function drawGrid(x, y, w, h, clock, dt)
     local book, list = st.book, st.list
-    local hh = 9
+    local hh = K.tabH(9)
     local counts = book.counts[book.modes[st.mi]]
     local swW = min(w * 0.58, 84, w - 46)
     if #book.modes > 1 then
@@ -353,16 +353,16 @@ return function(K, env, T, st, A, KINDS)
       local cx = x + w
       local cw = K.width(num(counts.caught), 4)
       cx = cx - cw
-      K.bold(num(counts.caught), cx, y + 2.4, 4, C.ink)
-      ballMark(cx - 3, y + 4.8, 2)
+      K.bold(num(counts.caught), cx, y + hh / 2 - 2.1, 4, C.ink)
+      ballMark(cx - 3, y + hh / 2 + 0.3, 2)
       cx = cx - 9
       local sw2 = K.width(num(counts.seen), 4)
       cx = cx - sw2
-      K.bold(num(counts.seen), cx, y + 2.4, 4, C.ink)
+      K.bold(num(counts.seen), cx, y + hh / 2 - 2.1, 4, C.ink)
       K.col(C.soft)
       G.setLineWidth(max(1, 0.3 * K.sc))
-      G.circle("line", K.X(cx - 3), K.Y(y + 4.8), 1.8 * K.sc)
-      G.circle("fill", K.X(cx - 3), K.Y(y + 4.8), 0.8 * K.sc)
+      G.circle("line", K.X(cx - 3), K.Y(y + hh / 2 + 0.3), 1.8 * K.sc)
+      G.circle("fill", K.X(cx - 3), K.Y(y + hh / 2 + 0.3), 0.8 * K.sc)
     end
     -- (the dex's progress: seen pale, caught full, filling as it opens)
     local py = y + hh + 2
@@ -383,7 +383,8 @@ return function(K, env, T, st, A, KINDS)
     end
     local gy = py + 4
     local gh = y + h - gy
-    local cols = max(2, floor((w + GAP) / (CELL_MIN + GAP)))
+    -- (a phone upright: three across, not four)
+    local cols = max(2, floor((w + GAP) / ((K.tall() and 34 or CELL_MIN) + GAP)))
     local cw = (w - (cols - 1) * GAP) / cols
     local ch = max(22, cw * 1.08)
     st.cols, st.cellH = cols, ch + GAP
@@ -717,7 +718,7 @@ return function(K, env, T, st, A, KINDS)
 
   -- the moves' list (the chosen kind's)
   local function moveRows(x, y, w, pg, clock, dt)
-    local chipH, ky = 6, y
+    local chipH, ky = K.tabH(6), y
     local cx = x
     -- (the chips' words smaller when, grown, they'd run past the card; never under their 100% size)
     local cs = 3.5
@@ -1049,11 +1050,12 @@ return function(K, env, T, st, A, KINDS)
     local n = #list
     if n >= 2 then
       mv.tabX = approach(mv.tabX, st.tab, dt, 18)
-      K.glassSwitch(x, yy, w, 8, mv.tabX, "win", A.TAB + 1, word(TAB_WORD[list[1]]), A.TAB + 2, word(TAB_WORD[list[2]]),
+      local th = K.tabH(8)
+      K.glassSwitch(x, yy, w, th, mv.tabX, "win", A.TAB + 1, word(TAB_WORD[list[1]]), A.TAB + 2, word(TAB_WORD[list[2]]),
         n >= 3 and A.TAB + 3 or nil, n >= 3 and word(TAB_WORD[list[3]]) or nil, 4.3,
         n >= 4 and A.TAB + 4 or nil, n >= 4 and word(TAB_WORD[list[4]]) or nil,
         n >= 5 and A.TAB + 5 or nil, n >= 5 and word(TAB_WORD[list[5]]) or nil)
-      yy = yy + 11
+      yy = yy + th + 3
     else
       K.bold(word(TAB_WORD[list[1] or "where"]), x + 1, yy + 1, 4.2, C.ink)
       yy = yy + 8
@@ -1148,6 +1150,7 @@ return function(K, env, T, st, A, KINDS)
   -- the narrow page's way back: an arrow and a word, in the accent
   local function backButton(x, y)
     local label = word("dex.back")
+    if K.tall() then return K.pill(label, x, y, K.navH(7), "win", A.BACK, true) end
     local bb = K.R(x, y, K.width(label, 4.2) + 7, 7)
     K.chevron(x + 2, y + 3.5, 4.2, C.accent, -1)
     K.text(label, x + 4.6, y + 1, 4.2, C.accent)
@@ -1226,7 +1229,8 @@ return function(K, env, T, st, A, KINDS)
         backdrop(body, clock)
         backButton(x + M, y + M)
         st.pageX = x
-        drawPage(x + M, y + M + 9, w - M * 2, h - M * 2 - 9, clock, dt)
+        local bh = K.tall() and K.navH(7) + 2 or 9
+        drawPage(x + M, y + M + bh, w - M * 2, h - M * 2 - bh, clock, dt)
         if sh then
           K.mute(false)
           G.pop()

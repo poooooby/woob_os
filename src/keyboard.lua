@@ -170,7 +170,8 @@ return function(K, T)
   -- (the sheet: the field over four rows of keys)
   local function sizes()
     local g = K.textScale() - 1
-    return 9 + g * 3, 1.8, 12 + g * 3
+    -- (a phone's keys: as tall as they are wide, near enough)
+    return K.tall() and max(13, 9 + g * 3) or 9 + g * 3, 1.8, 12 + g * 3
   end
   function Kb.height(w)
     local kh, gap, fh = sizes()

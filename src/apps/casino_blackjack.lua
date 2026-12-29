@@ -553,7 +553,8 @@ return function(ctx, env)
   local function layout(x, y, w, h, portrait, dt)
     local two = w < 130
     local stack = portrait or w < 150
-    local barH = two and BTN2 * 2 + GAPB or BTN_H
+    L.bh = two and K.tap(BTN2) or BTN_H
+    local barH = two and L.bh * 2 + GAPB or BTN_H
     L.two, L.stack = two, stack
     L.barX, L.barY, L.barW = x, y + h - barH, w
     -- (the loft over the table: one rafter of all the perches where the birds fit shoulder to shoulder, else two,
@@ -843,7 +844,7 @@ return function(ctx, env)
       local can = Cs.money(session()) >= Bj.MIN
       local sb, db
       if L.two then
-        sb, db = K.R(x, y, w, BTN2), K.R(x, y + BTN2 + GAPB, w, BTN2)
+        sb, db = K.R(x, y, w, L.bh), K.R(x, y + L.bh + GAPB, w, L.bh)
       else
         local tw = min(w, 200)
         local x0 = x + (w - tw) / 2
@@ -869,7 +870,7 @@ return function(ctx, env)
       local tw = L.two and w or min(w, 216)
       local x0 = x + (w - tw) / 2
       local bw = (tw - (cols - 1) * 2) / cols
-      local bh = L.two and BTN2 or BTN_H
+      local bh = L.bh
       local f = K.getFade()
       for i = 1, 4 do
         local ok, money = false, false

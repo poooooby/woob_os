@@ -437,7 +437,7 @@ return function(ctx, env)
   end
 
   local ROW_H = 13
-  local function rowH() return ROW_H + (K.textScale() - 1) * 4 end
+  local function rowH() return K.tall() and 15.5 or ROW_H + (K.textScale() - 1) * 4 end
 
   local function drawRow(p, i, r, x, y, w, h, sel, clock)
     local depth = r.depth or 0
@@ -529,7 +529,7 @@ return function(ctx, env)
       -- (the value between arrows; a text option's value alone)
       local vw = min(b[3] * 0.45, K.width(vt, 4.6) + 2)
       local arrows = kind ~= "text" and r.step ~= nil
-      local aw = arrows and 6 or 0
+      local aw = arrows and (K.tall() and 8 or 6) or 0
       local vx = right - aw - vw
       local vs = K.fit(vt, 4.6, vw)
       local sw = st.swipe
@@ -550,8 +550,8 @@ return function(ctx, env)
       if arrows then
         K.chevron(right - 1.5, y + h / 2, 2.4, sel and C.accent or C.faint, 1)
         K.chevron(vx - 4.5, y + h / 2, 2.4, sel and C.accent or C.faint, -1)
-        K.addHit(K.R(right - aw - 1, y, aw + 2, h), "win", A.INC + i)
-        K.addHit(K.R(vx - aw - 1, y, aw + 2, h), "win", A.DEC + i)
+        K.addHit(K.R(right - aw - 1, y, aw + 5, h), "win", A.INC + i)
+        K.addHit(K.R(vx - aw - (K.tall() and 5 or 1), y, aw + (K.tall() and 6 or 2), h), "win", A.DEC + i)
         cw = vw + aw * 2 + 1
       else
         cw = vw
@@ -627,13 +627,33 @@ return function(ctx, env)
     local x, y, w, h = body[1], body[2], body[3], body[4]
     if K.backdrop then K.backdrop(body, clock, 0.35, 0.55, 0.95, 0.65, 0.45, 0.9) end
     -- (the top: back, the page's title, its place under the others)
-    K.chevron(x + 6, y + TOP_H / 2, 3.4, C.accent, -1)
     local backWord = backWordOf(p)
-    K.text(backWord, x + 9.5, y + TOP_H / 2 - 2.9, K.fit(backWord, 4.8, w * 0.3), C.accent)
-    K.addHit(K.R(x, y, 12 + K.width(backWord, 4.8), TOP_H), "win", A.BACK)
     local title = p.title or ""
-    if not (K.titlePlate and K.titlePlate(title, x + w * 0.25, y + TOP_H / 2 - 4.5, w * 0.5, 9, 5.4, "center")) then
-      K.bold(title, x, y + TOP_H / 2 - 3.4, K.fit(title, 5.8, w * 0.5), C.ink, "center", w)
+    local tall = K.tall()
+    local TOP_H = tall and 17 or TOP_H
+    -- (where the title goes: the middle, or on a phone what the way back leaves)
+    local tx, tw, side = x + w * 0.25, w * 0.5, "center"
+    if tall then
+      local ph = K.navH(TOP_H)
+      -- (another page's name can be long: the arrow alone then)
+      local bw = K.pillW(backWord, ph, true)
+      if bw > w * 0.42 then
+        K.arrowPill("left", x + M, y + 2, ph, "win", A.BACK)
+        bw = ph
+      else
+        K.pill(backWord, x + M, y + 2, ph, "win", A.BACK, true)
+      end
+      tx = x + M + bw + 4
+      tw = x + w - M - tx
+      side = "right"
+    else
+      K.chevron(x + 6, y + TOP_H / 2, 3.4, C.accent, -1)
+      K.text(backWord, x + 9.5, y + TOP_H / 2 - 2.9, K.fit(backWord, 4.8, w * 0.3), C.accent)
+      K.addHit(K.R(x, y, 12 + K.width(backWord, 4.8), TOP_H), "win", A.BACK)
+    end
+    if not (K.titlePlate and K.titlePlate(title, tx, y + TOP_H / 2 - 4.5, tw, tall and 10 or 9, 5.4, "center")) then
+      if tall then K.bold(title, tx, y + TOP_H / 2 - 3.4, K.fit(title, 5.8, tw), C.ink, side, tw)
+      else K.bold(title, x, y + TOP_H / 2 - 3.4, K.fit(title, 5.8, w * 0.5), C.ink, "center", w) end
     end
     -- (the chosen row's own description, in a card along the foot, when it has one: never another row's)
     local r0 = p.rows[p.cur]
@@ -829,7 +849,7 @@ return function(ctx, env)
         local lines = math.ceil(K.width(sh.text, 4.2) * 1.12 / max(20, sw - 14)) + select(2, sh.text:gsub("\n", ""))
         sh.forW, sh.forTS, sh.textH = sw, K.textScale(), lines * K.lineH(4.2) * 1.06
       end
-      local bh = 11 + (K.textScale() - 1) * 3
+      local bh = K.tap(11 + (K.textScale() - 1) * 3)
       local shH = 8 + sh.textH + 5 + bh + 6
       local k = K.outBack(min(1, (clock - sh.at) / 0.22))
       local sb = K.R(x + (w - sw) / 2, y + (h - shH) / 2 + (1 - k) * 8, sw, shH)

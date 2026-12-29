@@ -586,7 +586,8 @@ return function(ctx, env)
     -- (one whole-pixel scale for both sprites and the bag: a sprite about a third of the hall's height)
     local foot = iy + ih - max(2.5, ih * 0.07)
     -- (and narrow halls: the trainee, the bag and Hitmonchan side by side take about 80 sprite pixels)
-    local sp = max(1, min(5, floor(ih * K.sc * 0.3 / 33), floor(iw * K.sc / 84)))
+    -- (a phone's low hall: up to nearly half of it)
+    local sp = max(1, min(5, floor(ih * K.sc * (K.tall() and 0.45 or 0.3) / 33), floor(iw * K.sc / 84)))
     local px = sp / K.sc
     -- (the bag hanging to a fighter's knee: the trainee at its left, Hitmonchan right)
     local bagW, bagH = 17 * px, 44 * px
@@ -723,7 +724,7 @@ return function(ctx, env)
     local on = st.row == i
     local fs = min(3.6, h * 0.48)
     rectA(c, on and 1 or 0.75, x + 0.8, y + h * 0.22, 0.9, h * 0.56, 0.3)
-    local lw = min(w * 0.3, 21)
+    local lw = min(w * 0.3, K.tall() and 29 or 21)
     local ly = y + (h - K.lineH(fs)) / 2
     if on then K.bold(LABEL_UP[i], x + 3, ly, fitS(LABEL_UP[i], fs, lw - 3.4), RK.white)
     else K.text(LABEL_UP[i], x + 3, ly, fitS(LABEL_UP[i], fs, lw - 3.4), RK.ash) end
@@ -863,9 +864,12 @@ return function(ctx, env)
 
   -- what the chosen row does: the stat now and after (or what Reset does), the packs, the price, the button (DO_H
   -- over it: the price clear of the button and of the brass ring round it when armed)
+  -- (a phone's packs are a thumb's height, all under them lower by it: doMore)
   local DO_H = 23.5
+  local function doMore() return K.tabH(7) - 7 end
   local function drawDo(x, y, w, p, bh)
     local fs = 3.5
+    local more = doMore()
     if st.row <= NS then
       local i = st.row
       local c = STAT_C[STATS[i].id] or STAT_C.atk
@@ -877,19 +881,19 @@ return function(ctx, env)
       K.bold(at, x + w - aw, y - 0.3, fs + 0.6, n > 0 and c or RK.ash)
       K.chevron(x + w - aw - 2.4, y + K.lineH(fs) * 0.5, 1.2, RK.ash, 1)
       K.text(vt, x + w - aw - 4.4 - K.width(vt, fs), y, fs, RK.ash)
-      drawPacks(x, y + 5.6, w, 7, p)
+      drawPacks(x, y + 5.6, w, 7 + more, p)
       local poor = n > 0 and Cs.money(session()) < cost
-      K.text(COST_W, x, y + 15, 3.2, RK.ash)
-      if n > 0 then Ck.money(cost, x + w, y + 14.6, 4, poor and C.redTop or RK.amber, "right") end
-      Ck.button(K.R(x, y + DO_H, w, bh), TRAIN_W, "red", true, DO, n <= 0 or (p and p.egg))
+      K.text(COST_W, x, y + 15 + more, 3.2, RK.ash)
+      if n > 0 then Ck.money(cost, x + w, y + 14.6 + more, 4, poor and C.redTop or RK.amber, "right") end
+      Ck.button(K.R(x, y + DO_H + more, w, bh), TRAIN_W, "red", true, DO, n <= 0 or (p and p.egg))
     else
       local armed = now() - st.armAt < ARM_T
       local can = p and Dj.resetCost(p.mon) ~= nil
       K.bold(RESET_W, x, y, fitS(RESET_W, fs, w), C.redTop)
       K.text(INFO_W, x, y + 5.4, fitS(INFO_W, 3.2, w), RK.ash)
-      K.text(COST_W, x, y + 15, 3.2, RK.ash)
-      Ck.money(Dj.RESET, x + w, y + 14.6, 4, Cs.money(session()) < Dj.RESET and C.redTop or RK.amber, "right")
-      local bb = K.R(x, y + DO_H, w, bh)
+      K.text(COST_W, x, y + 15 + more, 3.2, RK.ash)
+      Ck.money(Dj.RESET, x + w, y + 14.6 + more, 4, Cs.money(session()) < Dj.RESET and C.redTop or RK.amber, "right")
+      local bb = K.R(x, y + DO_H + more, w, bh)
       Ck.button(bb, armed and CONFIRM_W or RESET_W, "red", true, DO, not can)
       if armed then K.ring(K.R(bb[1] - 1.2, bb[2] - 1.2, bb[3] + 2.4, bb[4] + 2.4), 3.6, D.brassTop, 0.5 + 0.5 * K.pulse(), 0.5) end
     end
@@ -902,12 +906,13 @@ return function(ctx, env)
     Ck.brackets(b, 3, RK.amber, 0.6)
     if not p then return end
     local x, y, w, h = b[1] + 3, b[2] + 2.6, b[3] - 6, b[4] - 5.2
-    local bh = min(10, max(7, h * 0.12))
+    local bh = K.tap(min(10, max(7, h * 0.12)))
+    local doH = DO_H + doMore()
     if h >= w * 1.05 then
       -- (tall: the name, the gauge under a lamp, the rest at the foot)
       K.bold(p.name, x, y, K.fit(p.name, 4.6, w), RK.white, "center", w)
       K.text(p.levelT, x, y + 5.4, 3.2, RK.ash, "center", w)
-      local foot = y + h - bh - DO_H
+      local foot = y + h - bh - doH
       local top = y + 10
       local r = max(6, min(w * 0.34, (foot - top) * 0.5 - 1.5))
       local cy = top + (foot - top) / 2
@@ -922,8 +927,8 @@ return function(ctx, env)
       gauge(x + gw / 2, y + 5 + (h - 5) / 2, r, p)
       local dx = x + gw + 2
       local dw = w - gw - 2
-      bh = min(bh, h - DO_H - 0.6)
-      drawDo(dx, y + h - bh - DO_H, dw, p, bh)
+      bh = min(bh, h - doH - 0.6)
+      drawDo(dx, y + h - bh - doH, dw, p, bh)
     end
   end
 
@@ -986,11 +991,16 @@ return function(ctx, env)
     else
       -- (upright: the hall on top with his line in it, the party, the stats, the stand as a strip by the thumb)
       local sh = max(44, min(96, h * 0.32))
+      local ph = K.tap(min(14, max(10, h * 0.07)))
+      local stH = min(46, max(36, h * 0.22))
+      if K.tall() then
+        -- (a phone: a thumb's height for each stat and Reset and for the stand's button first, the hall what's left)
+        stH = 6 + DO_H + doMore() + K.tap(10)
+        sh = max(44, min(96, h - 4 - ph - 3.4 - (K.tap(10) * (NS + 1) + 2) - 2.4 - stH))
+      end
       drawScene(x, y + 1, w, sh, clock, true)
-      local ph = min(14, max(10, h * 0.07))
       local py = y + sh + 4
       drawParty(x, py, w, ph, clock)
-      local stH = min(46, max(36, h * 0.22))
       local ry = py + ph + 3.4
       drawRows(x, ry, w, y + h - stH - 2.4 - ry, clock, p)
       drawStand(K.R(x, y + h - stH, w, stH), clock, p)

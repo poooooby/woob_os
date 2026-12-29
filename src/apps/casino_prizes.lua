@@ -579,7 +579,9 @@ return function(ctx, env)
     K.shadow(K.R(x, y, w, h), 2, 1, 0.3)
     Ck.chamfer(K.R(x, y, w, h), 2.6, V.wall, 1, RK.slate, 0.95)
     -- (the head: the counter at the left, the limited ones' tab at the right)
-    local hh = 9.4 + gx * 3
+    -- (a phone: a thumb's height for the Dojo's plate, the small words a step bigger)
+    local tall = K.tall()
+    local hh = tall and K.tap(0) + 1 or 9.4 + gx * 3
     local fs = 4.6
     K.col(RK.obsidian, 0.5)
     K.box("fill", K.R(x + 2.4, y + 0.5, w - 2.9, hh), 0)
@@ -601,27 +603,28 @@ return function(ctx, env)
     local right = x + w - 2.4
     -- (the Dojo's plate: a glove, the word; at the right end)
     if dojoOpen() then
-      local ds = 2.7
+      local ds = tall and 3.6 or 2.7
       local dw = K.width(DOJO_WORD, ds) + 9.4
       if right - dw - left > 6 then
-        local db = K.R(right - dw, y + hh / 2 - 2.8 - gx, dw, 5.6 + gx * 2)
+        local dh = tall and K.tabH(0) or 5.6 + gx * 2
+        local db = K.R(right - dw, tall and y + (hh - dh) / 2 + 0.2 or y + hh / 2 - 2.8 - gx, dw, dh)
         Ck.chamfer(db, 1.4, V.ink, 0.95, V.brass, 0.9)
         glove(db[1] + 3.6, db[2] + db[4] / 2, 2.7, clock)
-        K.bold(DOJO_WORD, db[1] + 6.6, db[2] + (db[4] - ds * 1.2 * K.textScale()) / 2, ds, V.brassHi)
+        K.bold(DOJO_WORD, db[1] + 6.6, db[2] + (db[4] - ds * 1.2 * (tall and 1 or K.textScale())) / 2, ds, V.brassHi)
         K.addHit(db, "win", DOJO)
         right = db[1] - 2
       end
     end
     local limN = Sl.limitedCount and Sl.limitedCount() or 0
     if limN > 0 and st.limitText then
-      local ls = 3
+      local ls, ms = 3, tall and 3 or 2.6
       local lw = K.width(st.limitText, ls) + 4
-      local tw = K.width(LIMITED, 2.6) + 4.2
+      local tw = K.width(LIMITED, ms) + 4.2
       if right - (lw + tw) - left > 2 then
         local tb = K.R(right - lw - tw, y + hh / 2 - 2.6 - gx, lw + tw, 5.2 + gx * 2)
         Ck.chamfer(tb, 1.4, RK.obsidian, 0.9, RK.crimson, 0.9)
         Ck.chamfer(K.R(tb[1], tb[2], tw, tb[4]), 1.4, RK.crimson, 1)
-        K.bold(LIMITED, tb[1], tb[2] + (tb[4] - 2.6 * 1.2 * K.textScale()) / 2, 2.6, RK.white, "center", tw)
+        K.bold(LIMITED, tb[1], tb[2] + (tb[4] - ms * 1.2 * K.textScale()) / 2, ms, RK.white, "center", tw)
         K.text(st.limitText, tb[1] + tw, tb[2] + (tb[4] - ls * 1.2 * K.textScale()) / 2, ls, RK.amber, "center", lw)
         right = tb[1] - 2
       elseif right - lw - left > 2 then
@@ -1216,7 +1219,7 @@ return function(ctx, env)
     K.box("fill", K.R(x + 2.8, y + 0.35, w * 0.36, 0.75), 0)
     if p.limited then Ck.hazard(K.R(x + 3.6 + w * 0.36, y + 0.35, w * 0.22, 0.75), 0.7) end
     -- (the foot's row: the tickets towards it, Redeem)
-    local rowH = 9 + gx * 3
+    local rowH = K.tap(9 + gx * 3)
     local by = y + h - rowH - 2
     local bw = max(30, min(60, w * 0.47))
     local lw = w - bw - 8.4
@@ -1350,7 +1353,7 @@ return function(ctx, env)
     if portrait or w < h * 1.15 then
       -- (upright: the vault's mouth on top, the wall under it, the card and Redeem at the foot, by the thumb)
       local sh = max(34, min(58, h * 0.275))
-      local ch = max(31, min(44, h * 0.225)) + gx * 22
+      local ch = max(31, min(44, h * 0.225)) + gx * 22 + K.tap(9 + gx * 3) - (9 + gx * 3)
       drawStage(x, y, w, sh, clock)
       drawWall(x, y + sh + gap, w, h - sh - ch - gap * 2, clock)
       drawCard(x, y + h - ch, w, ch, clock)

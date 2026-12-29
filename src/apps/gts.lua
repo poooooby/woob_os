@@ -87,6 +87,8 @@ return function(ctx, env)
     search = nil, reveal = nil, toast = nil, request = nil, depKey = nil, dep = {},
   }
   W.state = st
+  -- (a row's height, the head's: taller on a phone upright; set each frame)
+  local rowH, headH = ROW_H, HEAD_H
   -- (back from the game's evolution scene: the tab it was on)
   local resume = ctx.resume
   if resume and resume.app == ctx.app and type(resume.state) == "table" then
@@ -606,11 +608,13 @@ return function(ctx, env)
 
   function W.scroll(dy)
     if st.sheet == "species" then
-      st.stop = max(0, min(max(0, #st.species - 8), st.stop - dy / ROW_H))
+      -- (scrolled by hand: as the lists)
+      st.sfree = true
+      st.stop = max(0, min(max(0, #st.species - (st.svis or 8)), st.stop - dy / rowH))
     elseif st.tab == "wonder" or st.picking then
       -- (scrolled by hand: the list stays where it's put until the cursor moves -- the draw won't pull it back)
       st.free = true
-      st.top = max(0, min(max(0, #st.rows - st.visible), st.top - dy / ROW_H))
+      st.top = max(0, min(max(0, #st.rows - st.visible), st.top - dy / rowH))
     elseif st.tab == "browse" then
       st.lfree = true
       st.ltop = max(0, min(max(0, #st.listings - st.visible), st.ltop - dy / st.lrowH))
@@ -744,7 +748,7 @@ return function(ctx, env)
     K.col(fill)
     K.box("fill", b, rad)
     if focused then K.focusRing(b, rad) end
-    local fs = K.fit(label, 4.6, b[3] - 3)
+    local fs = K.fit(label, K.tall() and b[4] >= 12 and 5.6 or 4.6, b[3] - 3)
     local ink = kind == "off" and C.faint or (kind == "gray" and C.ink or C.white)
     K.bold(label, b[1], b[2] + (b[4] - fs * 1.2) / 2, fs, ink, "center", b[3])
   end
@@ -899,20 +903,29 @@ return function(ctx, env)
     local top = y + 1
     local since = clock - mv.listAt
     if not accept then
-      K.chevron(x + 5, y + 5.3, 4, C.accent, -1)
-      K.addHit(K.R(x, y, 12, 10), "win", BOX_PREV)
-      K.chevron(x + w - 5, y + 5.3, 4, C.accent, 1)
-      K.addHit(K.R(x + w - 12, y, 12, 10), "win", BOX_NEXT)
+      local hh = 10
+      if K.tall() then
+        local ah = K.navH(10)
+        hh = ah + 3
+        K.arrowPill("left", x + 2, y + 1.5, ah, "win", BOX_PREV)
+        K.arrowPill("right", x + w - 2 - ah, y + 1.5, ah, "win", BOX_NEXT)
+      else
+        K.chevron(x + 5, y + 5.3, 4, C.accent, -1)
+        K.addHit(K.R(x, y, 12, 10), "win", BOX_PREV)
+        K.chevron(x + w - 5, y + 5.3, 4, C.accent, 1)
+        K.addHit(K.R(x + w - 12, y, 12, 10), "win", BOX_NEXT)
+      end
       local name = st.box == 0 and T("boxes.party") or Bx.boxName(session(), st.box) or ""
-      local ns = K.fit(name, 4.6, w - 26)
+      local bs = hh > 10 and 5.6 or 4.6
+      local ns = K.fit(name, bs, hh > 10 and w - 36 or w - 26)
       -- (the box's name sliding in from the side it turned to)
       local e = mv.listDir ~= 0 and K.outCubic(since / 0.28) or 1
-      K.bold(name, x + 12 + (1 - e) * mv.listDir * 8, y + 2.7 + (4.6 - ns) * 0.5, ns, C.ink, "center", w - 24, e)
-      K.hairline(x + 2, y + 10, w - 4)
-      top = y + 10.5
+      K.bold(name, x + 12 + (1 - e) * mv.listDir * 8, y + 2.7 + (hh - 10) / 2 + (4.6 - ns) * 0.5, ns, C.ink, "center", w - 24, e)
+      K.hairline(x + 2, y + hh, w - 4)
+      top = y + hh + 0.5
     end
     local lh = y + h - 1 - top
-    st.visible = max(1, floor(lh / ROW_H))
+    st.visible = max(1, floor(lh / rowH))
     if st.cursor ~= st.followed then st.followed, st.free = st.cursor, false end
     if not st.free then
       if st.cursor > st.top + st.visible then st.top = st.cursor - st.visible end
@@ -925,13 +938,14 @@ return function(ctx, env)
     if #st.rows > 0 then
       if mv.curPrev == nil then mv.curY = st.cursor end
       mv.curY, mv.curPrev = K.approach(mv.curY, st.cursor, dt, 22), st.cursor
-      highlight(x + 1.5, top, w - 3, ROW_H, mv.curY - mv.top, 2.5)
+      highlight(x + 1.5, top, w - 3, rowH, mv.curY - mv.top, 2.5)
     end
     local first = floor(mv.top) + 1
     local frame = floor(clock * 3) % 2
+    local dm = (rowH - ROW_H) / 2
     for i = first, min(#st.rows, first + st.visible + 1) do
       local r = st.rows[i]
-      local ry0 = top + (i - 1 - mv.top) * ROW_H
+      local ry0 = top + (i - 1 - mv.top) * rowH
       local e = rowIn(since, i - first)
       local ry, dx = ry0 + (1 - e) * (mv.listDir == 0 and 3 or 0), (1 - e) * mv.listDir * 10
       local f0 = K.getFade()
@@ -939,18 +953,18 @@ return function(ctx, env)
       local a = r.ok and 1 or 0.45
       -- (its icon on a soft disc of its type's colour)
       K.col(TYPE[r.t1] or C.slate, 0.24 * a)
-      G.circle("fill", K.X(x + 8.5 + dx), K.Y(ry + 6), 4.8 * K.sc)
-      if env.monIconOf then pcall(env.monIconOf, r.mon, x + 3 + dx, ry + 0.5, 11, i == st.cursor and frame or 0, a * f0 * e) end
+      G.circle("fill", K.X(x + 8.5 + dx), K.Y(ry + dm + 6), 4.8 * K.sc)
+      if env.monIconOf then pcall(env.monIconOf, r.mon, x + 3 + dx, ry + dm + 0.5, 11, i == st.cursor and frame or 0, a * f0 * e) end
       local ns = K.fit(r.name, 4.6, w - 40)
-      K.text(r.name, x + 15 + dx, ry + ((r.why or r.where) and 1.2 - gx * 1.5 or 3.4), ns, r.ok and C.ink or C.faint)
-      K.text(levelText(r.level), x + w - 4 - 20 + dx, ry + 3.4, 4, C.soft, "right", 20)
+      K.text(r.name, x + 15 + dx, ry + dm + ((r.why or r.where) and 1.2 - gx * 1.5 or 3.4), ns, r.ok and C.ink or C.faint)
+      K.text(levelText(r.level), x + w - 4 - 20 + dx, ry + dm + 3.4, 4, C.soft, "right", 20)
       -- (why it can't go: at the size it has at 100%, so a long reason takes no more lines than it did)
-      if r.why then K.text(r.why, x + 15 + dx, ry + 6.6, 3.2 / (1 + gx), C.red, "left", w - 40) end
+      if r.why then K.text(r.why, x + 15 + dx, ry + dm + 6.6, 3.2 / (1 + gx), C.red, "left", w - 40) end
       -- (answering a listing: where it is, the party or its box)
-      if r.where and not r.why then K.text(r.where, x + 15 + dx, ry + 6.6, K.fit(r.where, 3.2 / (1 + gx), w - 40), C.soft) end
-      if r.shiny then sparkle(x + 13.5 + dx, ry + 2.2, 1.4, C.gold, 0.9) end
+      if r.where and not r.why then K.text(r.where, x + 15 + dx, ry + dm + 6.6, K.fit(r.where, rowH > ROW_H and 3.2 or 3.2 / (1 + gx), w - 40), C.soft) end
+      if r.shiny then sparkle(x + 13.5 + dx, ry + dm + 2.2, 1.4, C.gold, 0.9) end
       K.setFade(f0)
-      K.addHit(K.R(x + 1.5, ry0 + 0.4, w - 3, ROW_H - 0.8), "win", ROW + i, clip)
+      K.addHit(K.R(x + 1.5, ry0 + 0.4, w - 3, rowH - 0.8), "win", ROW + i, clip)
     end
     if #st.rows == 0 then K.text(T("gts.emptyBox"), x, top + lh / 2 - 3, 4.4, C.faint, "center", w) end
     K.scrollbar(x + w, top, lh, mv.top, st.visible, #st.rows)
@@ -964,7 +978,8 @@ return function(ctx, env)
     local t = clock - mv.pickAt
     local pop = 0.82 + 0.18 * K.outBack(t / 0.38)
     local fa = K.outCubic(t / 0.16)
-    local ps = min(h - 2, 30)
+    local tall = K.tall()
+    local ps = min(h - 2, tall and 36 or 30)
     local pcx, pcy = x + 2 + ps / 2, y + h / 2
     K.glow(pcx, pcy, ps * 0.6, ps * 0.55, C.white, 0.3 * fa)
     picture(r.sp, r.mon, pcx, pcy, ps, clock, mv.pickAt, pop, fa * (r.ok and 1 or 0.55), r.shiny)
@@ -978,7 +993,8 @@ return function(ctx, env)
     K.label(r.name, tx + ox, ty, ns, C.white, nil, nil, e)
     if r.shiny then sparkle(tx + ox + K.width(r.name, ns) + 2.5, ty + 2.6, 1.8 + 0.4 * sin(clock * 5), C.goldTop, e) end
     K.label(levelText(r.level), tx + ox, ty + 6 + gx * 2, 3.6, C.white, nil, nil, 0.9 * e)
-    if h >= 18 and r.t1 and pillsW(r, 3.2, 5) <= tw then pills(r, tx + ox, ty + 11.5 + gx * 3, 5, 3.2, e, true) end
+    local bh = tall and 6.5 or 5
+    if h >= 18 and r.t1 and pillsW(r, 3.2, bh) <= tw then pills(r, tx + ox, ty + 11.5 + gx * 3 + (bh - 5) / 2, bh, 3.2, e, true) end
   end
 
   -- the picker's right card: what's being done, the chosen Pokémon, the button
@@ -989,8 +1005,12 @@ return function(ctx, env)
     local headH
     -- (choosing which Pokémon, by touch: the way back, as B)
     if st.picking then
-      K.chevron(x + 4.5, y + 5, 3.2, C.accent, -1)
-      K.addHit(K.R(x, y, 12, 10), "win", PICK_BACK)
+      if K.tall() then
+        K.arrowPill("left", x + 2, y + 2, K.navH(10), "win", PICK_BACK)
+      else
+        K.chevron(x + 4.5, y + 5, 3.2, C.accent, -1)
+        K.addHit(K.R(x, y, 12, 10), "win", PICK_BACK)
+      end
     end
     if h < 74 then
       -- (a short card, a small window's: the title alone above the Pokémon and its button)
@@ -1006,7 +1026,9 @@ return function(ctx, env)
     elseif purpose == "wonder" then
       globe(x + w / 2, y + 13 + sin(clock * 1.6) * 0.6, 9, clock, false)
       K.bold(T("gts.wonder"), x, y + 25, 5.2, C.ink, "center", w)
-      K.text(T("gts.wonderBlurb"), x + 4, y + 31.5, 3.4, C.soft, "center", w - 8)
+      -- (a phone: never more than the two lines there's room for, whatever the language or the text size)
+      local words = T("gts.wonderBlurb")
+      K.text(words, x + 4, y + 31.5, K.tall() and K.fit(words, 3.4, (w - 8) * 1.8) or 3.4, C.soft, "center", w - 8)
       headH = 46
     elseif purpose == "accept" then
       local L = st.picking.listing
@@ -1017,15 +1039,18 @@ return function(ctx, env)
       K.text(T("gts.pickGive"), x + 4, y + 34, 3.8, C.teal, "center", w - 8)
       headH = 41
     else
-      K.bold(T("gts.depositTitle"), x, y + 4, 5, C.ink, "center", w)
-      K.text(T("gts.depositBlurb"), x + 4, y + 11, 3.6, C.soft, "center", w - 8)
-      headH = 30
+      -- (on a phone: clear of the way back's round button)
+      local title, dn = T("gts.depositTitle"), K.tall() and 7 or 0
+      K.bold(title, x, y + 4 + dn * 0.2, dn > 0 and K.fit(title, 5, w - 36) or 5, C.ink, "center", w)
+      K.text(T("gts.depositBlurb"), x + 4, y + 11 + dn, 3.6, C.soft, "center", w - 8)
+      headH = 30 + dn
     end
     if r then
-      local mh = y + h - 15 - (y + headH)
+      local bh = K.tap(10)
+      local mh = y + h - 5 - bh - (y + headH)
       if mh >= 10 then drawChosen(r, x + 3, y + headH, w - 6, mh, clock) end
       local label = T(purpose == "wonder" and "gts.send" or (purpose == "accept" and "gts.trade" or "gts.next"))
-      local bb = K.R(x + 4, y + h - 13, w - 8, 10)
+      local bb = K.R(x + 4, y + h - 3 - bh, w - 8, bh)
       button(bb, label, false, r.ok and "go" or "off", clock)
       K.addHit(bb, "win", GO)
     end
@@ -1088,14 +1113,17 @@ return function(ctx, env)
       -- (the tier, level and Shiny stop short of the arrows: back towards 100% if they must)
       local tier, lv = T(TIER_KEY[L.tier] or TIER_KEY.common), levelText(L.level)
       local k = 1
+      -- (on a phone there's no room for the word Shiny: its star alone, as in the picker)
+      local star = L.shiny and K.tall()
       if gx > 0 then
-        local grows = K.width(tier, 3.2) + K.width(lv, 3.6) + (L.shiny and shinyW(3.2) - 3 or 0)
+        local grows = K.width(tier, 3.2) + K.width(lv, 3.6) + (L.shiny and not star and shinyW(3.2) - 3 or 0)
         local room = half - 14 - 5 - (L.shiny and 6 or 0)
         if grows > room then k = max(1 / (1 + gx), room / grows) end
       end
       local pw = chip(tier, x + 15, ry + 7.2 + dg, 3.2 * k, tc, a)
       K.text(lv, x + 17 + pw, ry + 7.2 + dg, 3.6 * k, C.soft, nil, nil, a)
-      if L.shiny then shinyBadge(x + 15 + pw + 3 + K.width(lv, 3.6 * k), ry + 7.2 + dg, 3.2 * k, clock, a) end
+      if star then sparkle(x + 20 + pw + K.width(lv, 3.6 * k), ry + 9.2 + dg, 1.8, C.gold, 0.9 * a)
+      elseif L.shiny then shinyBadge(x + 15 + pw + 3 + K.width(lv, 3.6 * k), ry + 7.2 + dg, 3.2 * k, clock, a) end
       K.text(L.whoText, x + 15, ry + 11.6 + dg * 2, 3.2, C.faint, nil, nil, a)
       -- (the swap arrows, then what they want)
       local mx = x + 5 + half
@@ -1137,22 +1165,25 @@ return function(ctx, env)
     local fa = K.outCubic(t / 0.2)
     local e1, e2 = K.outCubic((t - 0.08) / 0.32), K.outCubic((t - 0.16) / 0.32)
     local cx = x + w / 2
+    -- (its button's height and top)
+    local bh, tall = K.tap(10), K.tall()
+    local gy = y + h - 4 - bh
     if not dep then
-      globe(cx, y + h * 0.34 + sin(clock * 1.6) * 0.8, min(16, h * 0.2) * pop, clock, false)
+      globe(cx, y + h * 0.34 + sin(clock * 1.6) * 0.8, min(tall and 26 or 16, h * 0.2) * pop, clock, false)
       K.rise(e1, 4)
       -- (a bigger text size: the words a little higher when the button under them is near)
-      local up = gx > 0 and min(gx * 4, max(0, y + h * 0.62 + 11.6 + gx * 4.6 - (y + h - 14.5))) or 0
+      local up = gx > 0 and min(gx * 4, max(0, y + h * 0.62 + 11.6 + gx * 4.6 - (gy - 0.5))) or 0
       K.bold(T("gts.depositTitle"), x, y + h * 0.62 - up, 5.4, C.ink, "center", w)
       K.text(T("gts.depositBlurb"), x + 8, y + h * 0.62 + 7 - up, 3.8, C.soft, "center", w - 16)
       K.settle(e1)
-      local go = K.R(cx - 30, y + h - 14, 60, 10)
+      local go = K.R(cx - (tall and 40 or 30), gy, tall and 80 or 60, bh)
       button(go, T("gts.depositBtn"), false, "go", clock)
       K.addHit(go, "win", GO)
       return
     end
     local d = st.dep
     local py = y + h * 0.34
-    local r = min(17, h * 0.22)
+    local r = min(tall and 30 or 17, h * 0.22)
     if dep.received then
       rays(cx, py, r * 2.2, clock, C.gold, 0.18 * fa)
       K.col(C.gold, (0.5 + 0.3 * sin(clock * 5)) * fa)
@@ -1173,7 +1204,7 @@ return function(ctx, env)
     local ty = py + r + 3
     -- (at a bigger text size the lines move apart, as far as there's room above the button: dg each)
     local dg = 0
-    if gx > 0 then dg = max(0, min(gx * 1.7, (y + h - 14 - (ty + 21.5)) / 3)) end
+    if gx > 0 then dg = max(0, min(gx * (tall and 5 or 1.7), (gy - (ty + 21.5)) / 3)) end
     K.rise(e1, 4)
     if dep.received then
       K.bold(d.traded, x, ty, 5, C.goldDark, "center", w)
@@ -1182,11 +1213,12 @@ return function(ctx, env)
       sparkle(cx + r + 3, py + r * 0.4, 1.2 + 0.8 * abs(sin(clock * 4)), C.goldTop, 0.9)
     else
       local nw = K.width(d.name, 5)
-      local pw = pillsW(d, 3.2, 5)
+      local ph = tall and 6.5 or 5
+      local pw = pillsW(d, 3.2, ph)
       if pw > 0 and nw + pw + 2 > w - 8 then pw = 0 end
       local nx = cx - (nw + (pw > 0 and pw + 2 or 0)) / 2
       K.bold(d.name, nx, ty, 5, C.ink)
-      if pw > 0 then pills(d, nx + nw + 2, ty + 0.4, 5, 3.2) end
+      if pw > 0 then pills(d, nx + nw + 2, ty + 2.9 - ph / 2, ph, 3.2) end
       K.text(d.seek, x, ty + 6.5 + dg, 3.8, C.teal, "center", w)
     end
     K.settle(e1)
@@ -1203,7 +1235,7 @@ return function(ctx, env)
       K.text(agoText(mins), x, ty + 17 + dg * 3, 3.4, C.faint, "center", w)
       K.settle(e2)
     end
-    local go = K.R(cx - 30, y + h - 14, 60, 10)
+    local go = K.R(cx - (tall and 40 or 30), gy, tall and 80 or 60, bh)
     if dep.received then button(go, T("gts.collect"), false, "ok", clock)
     else button(go, T("gts.withdraw"), false, "gray", clock) end
     K.addHit(go, "win", GO)
@@ -1320,84 +1352,106 @@ return function(ctx, env)
 
   -- a sheet over the window: the species list (with its letters) or the level ranges
   local function drawSheetCard(x, y, w, h, clock, dt)
-    local sw, sh = min(w - 16, 130), min(h - 12, 92)
+    local species = st.sheet == "species"
+    local tall = K.tall()
+    -- (hh: the card's head)
+    local hh = tall and 17 or 10
+    local sw, sh = min(w - (tall and 8 or 16), 130), min(h - 12, tall and (species and 172 or 114) or 92)
     local sx, sy = x + (w - sw) / 2, y + (h - sh) / 2
     K.sheet(K.R(sx, sy, sw, sh), 6)
     -- (the card takes its own taps; the dim round it is the way back; and its corner, for touch: Cancel /
     -- the chevron back to the species)
     K.addHit(K.R(sx, sy, sw, sh), "win", CARD)
-    local species = st.sheet == "species"
     local back = species and T("button.cancel") or nil
     local bkw = back and min(K.width(back, 3.6) + 4, sw * 0.3) or 9
-    if back then
-      K.text(back, sx + 2.5, sy + 3.4, K.fit(back, 3.6, bkw - 2), C.accent)
+    if tall then
+      local nh = K.navH(10)
+      if back then bkw = K.pill(back, sx + 2.5, sy + 2, nh, "win", NO) + 2.5
+      else K.arrowPill("left", sx + 2.5, sy + 2, nh, "win", NO) end
     else
-      K.chevron(sx + 5, sy + 5.4, 3.2, C.accent, -1)
+      if back then
+        K.text(back, sx + 2.5, sy + 3.4, K.fit(back, 3.6, bkw - 2), C.accent)
+      else
+        K.chevron(sx + 5, sy + 5.4, 3.2, C.accent, -1)
+      end
+      K.addHit(K.R(sx, sy, bkw + 3, 10), "win", NO)
     end
-    K.addHit(K.R(sx, sy, bkw + 3, 10), "win", NO)
     if species then
-      K.bold(T("gts.pickSpecies"), sx + bkw, sy + 3, K.fit(T("gts.pickSpecies"), 4.8, sw - 2 * bkw - 4), C.ink, "center", sw - 2 * bkw)
-      local top = sy + 10
-      local vis = floor((sh - 12) / ROW_H)
-      if st.scursor > st.stop + vis then st.stop = st.scursor - vis end
-      if st.scursor <= st.stop then st.stop = st.scursor - 1 end
+      -- (on a phone: all the room beside the way back's)
+      local tw = tall and sw - bkw - 2 or sw - 2 * bkw
+      K.bold(T("gts.pickSpecies"), sx + bkw, sy + 3 + (hh - 10) * 0.4, K.fit(T("gts.pickSpecies"), 4.8, tw - 4), C.ink, "center", tw)
+      local top = sy + hh
+      local lh = sh - hh - 2
+      local vis = floor(lh / rowH)
+      st.svis = vis
+      -- (scrolled by hand: it stays where it's put until the cursor moves)
+      if st.scursor ~= st.sfollowed then st.sfollowed, st.sfree = st.scursor, false end
+      if not st.sfree then
+        if st.scursor > st.stop + vis then st.stop = st.scursor - vis end
+        if st.scursor <= st.stop then st.stop = st.scursor - 1 end
+      end
       st.stop = max(0, min(st.stop, max(0, #st.species - vis)))
       mv.stop = K.approach(mv.stop, st.stop, dt, 18)
       K.hairline(sx, top - 0.6, sw)
-      local clip = K.R(sx, top, sw, sh - 12)
+      local clip = K.R(sx, top, sw, lh)
       K.scissor(clip)
       if #st.species > 0 then
         if mv.scurPrev == nil then mv.scurY = st.scursor end
         mv.scurY, mv.scurPrev = K.approach(mv.scurY, st.scursor, dt, 22), st.scursor
-        highlight(sx + 2, top, sw - 4, ROW_H, mv.scurY - mv.stop, 2.5)
+        highlight(sx + 2, top, sw - 4, rowH, mv.scurY - mv.stop, 2.5)
       end
       local first = floor(mv.stop) + 1
+      local dm = (rowH - ROW_H) / 2
       for i = first, min(#st.species, first + vis + 1) do
         local sp = st.species[i]
-        local ry = top + (i - 1 - mv.stop) * ROW_H
-        local rb = K.R(sx + 2, ry + 0.4, sw - 4, ROW_H - 0.8)
-        if env.monIcon then pcall(env.monIcon, sp, sx + 4, ry + 0.5, 11, 0, 1, 1, 1, K.getFade()) end
-        K.text(Gx.name(sp), sx + 17, ry + 3.2, 4.6, i == st.scursor and C.accent or C.ink)
+        local ry = top + (i - 1 - mv.stop) * rowH
+        local rb = K.R(sx + 2, ry + 0.4, sw - 4, rowH - 0.8)
+        if env.monIcon then pcall(env.monIcon, sp, sx + 4, ry + dm + 0.5, 11, 0, 1, 1, 1, K.getFade()) end
+        K.text(Gx.name(sp), sx + 17, ry + dm + 3.2, 4.6, i == st.scursor and C.accent or C.ink)
         K.addHit(rb, "win", SHEET_ROW + i, clip)
       end
       if #st.species == 0 then K.text(T("gts.noneSeen"), sx, top + 20, 4, C.faint, "center", sw) end
-      K.scrollbar(sx + sw, top, sh - 12, mv.stop, vis, #st.species)
+      K.scrollbar(sx + sw, top, lh, mv.stop, vis, #st.species)
       K.scissor(bodyNow)
     else
-      K.bold(T("gts.pickLevels"), sx, sy + 3, 4.8, C.ink, "center", sw)
+      local dn = hh - 10
+      K.bold(T("gts.pickLevels"), sx, sy + 3 + dn * 0.4, 4.8, C.ink, "center", sw)
       local a1 = Gx.types and (Gx.types(st.request.species)) or nil
-      disc(sx + sw / 2, sy + 18, 8, a1, 1)
-      if env.monIcon then pcall(env.monIcon, st.request.species, sx + sw / 2 - 8, sy + 10, 16, floor(clock * 3) % 2, 1, 1, 1, K.getFade()) end
-      K.text(Gx.name(st.request.species), sx, sy + 28, 4.4, C.teal, "center", sw)
-      -- (the ranges as chips, two rows)
+      disc(sx + sw / 2, sy + 18 + dn, 8, a1, 1)
+      if env.monIcon then pcall(env.monIcon, st.request.species, sx + sw / 2 - 8, sy + 10 + dn, 16, floor(clock * 3) % 2, 1, 1, 1, K.getFade()) end
+      K.text(Gx.name(st.request.species), sx, sy + 28 + dn, 4.4, C.teal, "center", sw)
+      -- (the ranges as chips, two rows; three on a phone)
       local n = #Gx.LEVELS
-      local per = 6
+      local per = tall and 4 or 6
+      local step = tall and 15 or 10
+      local chh = step - 1.6
       local cw = (sw - 8) / per
       for i = 1, n do
         local col, row = (i - 1) % per, floor((i - 1) / per)
-        local cb = K.R(sx + 4 + col * cw + 0.5, sy + 36 + row * 10, cw - 1, 8.4)
+        local cb = K.R(sx + 4 + col * cw + 0.5, sy + 36 + dn + row * step, cw - 1, chh)
         local on = i == st.levels
         K.col(on and C.accent or C.fill)
         K.box("fill", cb, 2.5)
         local label = rangeText(i)
-        local fs = K.fit(label, 3.4, cb[3] - 1.5)
-        K.text(label, cb[1], cb[2] + 2.3, fs, on and C.white or C.ink, "center", cb[3])
+        local fs = K.fit(label, tall and 4.2 or 3.4, cb[3] - 1.5)
+        K.text(label, cb[1], tall and cb[2] + (chh - fs * 1.2) / 2 or cb[2] + 2.3, fs, on and C.white or C.ink, "center", cb[3])
         K.addHit(cb, "win", LEVEL + i)
       end
-      local go = K.R(sx + 6, sy + sh - 13, sw - 12, 10)
+      local go = K.R(sx + 6, sy + sh - 3 - K.tap(10), sw - 12, K.tap(10))
       button(go, T("gts.next"), false, "go", clock)
       K.addHit(go, "win", GO)
     end
   end
   local function drawConfirmCard(x, y, w, h, clock)
     local c = st.confirm
-    local sw, sh = min(w - 20, 120), 34
+    local bh, tall = K.tap(10), K.tall()
+    local sw, sh = min(w - (tall and 12 or 20), 120), tall and 48 or 34
     local sx, sy = x + (w - sw) / 2, y + (h - sh) / 2
     K.sheet(K.R(sx, sy, sw, sh), 6)
     K.addHit(K.R(sx, sy, sw, sh), "win", CARD)
     K.text(c.text, sx + 4, sy + 4, 4.4, C.ink, "center", sw - 8)
     local bw = (sw - 12) / 2
-    local yb, nb = K.R(sx + 4, sy + sh - 13, bw, 10), K.R(sx + 8 + bw, sy + sh - 13, bw, 10)
+    local yb, nb = K.R(sx + 4, sy + sh - 3 - bh, bw, bh), K.R(sx + 8 + bw, sy + sh - 3 - bh, bw, bh)
     button(nb, T("button.cancel"), not st.yes, "gray", clock)
     button(yb, T(c.kind == "withdraw" and "gts.withdraw" or "button.ok"), st.yes, "go", clock)
     K.addHit(yb, "win", YES)
@@ -1422,11 +1476,13 @@ return function(ctx, env)
 
   -- the head: the globe, the three tabs (a count on My Deposit when a trade waits)
   local function drawHead(x, y, w, clock, dt)
-    globe(x + 4, y + 5, 3.4, clock, false)
-    local sx, sw = x + 11, min(150, w - 13)
+    -- (on a phone: the tabs alone, right across)
+    local tall = K.tall()
+    if not tall then globe(x + 4, y + 5, 3.4, clock, false) end
+    local sx, sw = tall and x or x + 11, tall and w or min(150, w - 13)
     local idx = st.tab == "wonder" and 1 or (st.tab == "browse" and 2 or 3)
     mv.tabX = K.approach(mv.tabX, idx, dt, 18)
-    K.glassSwitch(sx, y + 1, sw, 8, mv.tabX, "win", TAB + 1, T(TAB_KEY[1]), TAB + 2, T(TAB_KEY[2]),
+    K.glassSwitch(sx, y + 1, sw, K.tabH(8), mv.tabX, "win", TAB + 1, T(TAB_KEY[1]), TAB + 2, T(TAB_KEY[2]),
       TAB + 3, T(TAB_KEY[3]), 4.2)
     if Gx.waiting() > 0 then
       local k = 1 + 0.15 * abs(sin(clock * 3))
@@ -1460,7 +1516,7 @@ return function(ctx, env)
     local sk = st.confirm and "confirm" or st.sheet
     if sk ~= mv.sheetKey then
       if sk then mv.sheetAt = clock end
-      mv.sheetKey, mv.scurPrev = sk, nil
+      mv.sheetKey, mv.scurPrev, st.sfollowed = sk, nil, nil
     end
     -- (the picker's chosen one: its picture pops up, animated as the Pokédex's)
     local rv, r = st.reveal, nil
@@ -1508,6 +1564,8 @@ return function(ctx, env)
     gx = K.textScale() - 1
     -- (the listings' rows taller with the text size, their three lines apart)
     st.lrowH = LROW_H + gx * 10
+    local tall = K.tall()
+    rowH, headH = K.tap(ROW_H), tall and 14.5 or HEAD_H
     local dt = mv.lastT and max(0, min(0.1, clock - mv.lastT)) or 0
     mv.lastT = clock
     if env.owned then env.owned.look(session()) end
@@ -1519,11 +1577,11 @@ return function(ctx, env)
     local covered = st.reveal or (st.search and now() - st.search.t0 >= 0.3)
     if not covered then
       drawHead(x + M, y + 1, w - M * 2, clock, dt)
-      local top = y + HEAD_H + 1.5
+      local top = y + headH + 1.5
       local bodyH = y + h - M - top
       if st.tab == "wonder" or st.picking then
         if portrait then
-          local ch = min(92, bodyH * 0.5)
+          local ch = min(tall and 98 or 92, bodyH * 0.5)
           drawPicker(x + M, top, w - M * 2, bodyH - ch - M, clock, dt)
           K.scissor(body)
           drawPickCard(x + M, top + bodyH - ch, w - M * 2, ch, clock)

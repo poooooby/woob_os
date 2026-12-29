@@ -32,14 +32,18 @@ local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 return function(deps)
   local K, T = deps.kit, deps.T
   local Tm = {}
-  -- (any shape: the map fills the window; the hints along its foot)
-  Tm.PAGE = { height = 160, minWidth = 200, maxWidth = 400, portraitWidth = 160, portraitHeight = 260,
-              portraitAspect = 0.9 }
+  -- (any shape: the map fills the window; the hints along its foot. Upright, the taller the screen the narrower the
+  -- page -- 9:16 about 146 units across, a phone's 9:20 the 132 -- so everything on it is bigger in the hand)
+  Tm.PAGE = { height = 160, minWidth = 200, maxWidth = 400, portraitWidth = 132, portraitHeight = 260,
+              portraitAspect = 0.9, phone = true }
   Tm.REPEAT_START, Tm.REPEAT_EVERY = 20, 4
   Tm.FOOT = 14
+  -- (the strip for the hints: none while they're not shown -- the option, or playing by touch: K.hintsShown)
+  local function foot() return K.hintsShown() and Tm.FOOT or 0 end
   local repeated = K.repeater(Tm.REPEAT_START, Tm.REPEAT_EVERY)
   local INK, KEY, BAR = { 255, 255, 255 }, { 36, 36, 40 }, { 28, 28, 32 }
-  local TOOL = 13
+  -- (an app's toolbar: a phone's as tall as the shared pills need)
+  local TOOL_H = 13
 
   local r = nil
   local function now() return love and love.timer and love.timer.getTime() or 0 end
@@ -51,7 +55,7 @@ return function(deps)
   function Tm.open(ctx, opts)
     ctx.app = opts.app or "map"
     -- (the map's card keeps clear of the hints' glass along the foot)
-    if not opts.maker then opts.footer = Tm.FOOT end
+    if not opts.maker then opts.footer = foot() end
     local ok, w
     if opts.maker then ok, w = pcall(opts.maker, ctx, deps.env) else ok, w = pcall(deps.scene, ctx, deps.env, opts) end
     if not (ok and type(w) == "table") then
@@ -393,16 +397,9 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
   end
   local function hitAt(x, y)
     if deps.keepHits then
-      for i = keptN, 1, -1 do
-        if K.inside(kept[i], x, y) then return kept[i] end
-      end
-      return nil
+      return K.hitAt(kept, keptN, x, y, keptSc)
     end
-    local hits = K.hits
-    for i = #hits, 1, -1 do
-      local h = hits[i]
-      if K.inside(h, x, y) then return h end
-    end
+    return K.hitAt(K.hits, nil, x, y)
   end
   local function units(x, y)
     if deps.keepHits then return (x - keptOx) / keptSc, (y - keptOy) / keptSc end
@@ -505,6 +502,9 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
       end
     end
     local pw, ph = K.frame(G, vp, Tm.PAGE, clock - r.t0)
+    local FOOT = foot()
+    local TOOL = K.tall() and 17 or TOOL_H
+    if not r.opts.maker then r.opts.footer = FOOT end
     local b = r.body
     local w = r.win
     -- (the host's veil: only the black over the field while it's under it)
@@ -545,15 +545,26 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
       -- (the window's own colour, as it left it a frame ago: the way back, its title's plate)
       if K.accent then K.accent(r.acc) end
       local back = T and T(r.opts.backKey or "pokenav.back") or "PokeNav"
-      K.chevron(5, TOOL / 2, 3.6, UI.accent, -1)
-      K.text(back, 8, TOOL / 2 - 2.8, 4.8, UI.accent)
-      local bw = K.width(back, 4.8) + 14
-      K.addHit(K.R(0, 0, bw, TOOL), "back")
+      local bw
+      local pillH, py = K.navH(TOOL), 0
+      if K.tall() then
+        py = (TOOL - pillH) / 2
+        bw = K.pill(back, 3, py, pillH, "back", nil, true) + 5
+      else
+        K.chevron(5, TOOL / 2, 3.6, UI.accent, -1)
+        K.text(back, 8, TOOL / 2 - 2.8, 4.8, UI.accent)
+        bw = K.width(back, 4.8) + 14
+        K.addHit(K.R(0, 0, bw, TOOL), "back")
+      end
       -- (the window's own action at the toolbar's right, when it has one: win.toolbar() -> its words, its
       -- tap's arg -- the Pokédex's Classic)
       if w.toolbar then
         local okA, label, arg = pcall(w.toolbar)
-        if okA and label and arg then
+        if okA and label and arg and K.tall() then
+          local lw = K.pillW(label, pillH)
+          K.pill(label, pw - 3 - lw, py, pillH, "win", arg)
+          bw = max(bw, lw + 5)
+        elseif okA and label and arg then
           local lw = K.width(label, 4.8)
           K.text(label, pw - 5 - lw, TOOL / 2 - 2.8, 4.8, UI.accent)
           K.addHit(K.R(pw - lw - 10, 0, lw + 10, TOOL), "win", arg)
@@ -572,10 +583,10 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
         local fs = K.fit(title, 5, tw)
         K.bold(title, (pw - tw) / 2, TOOL / 2 - 2.9 + (5 - fs) * 0.6, fs, UI.label, "center", tw)
       end
-      b[1], b[2], b[3], b[4] = 0, TOOL + 0.5, pw, ph - TOOL - 0.5 - (r.opts.noHints and 0 or Tm.FOOT)
+      b[1], b[2], b[3], b[4] = 0, TOOL + 0.5, pw, ph - TOOL - 0.5 - (r.opts.noHints and 0 or FOOT)
     else
       -- (no toolbar: the whole page; an app's above its hints when it has some -- the map keeps clear itself)
-      b[1], b[2], b[3], b[4] = 0, 0, pw, ph - ((r.opts.noHints or not r.opts.maker) and 0 or Tm.FOOT)
+      b[1], b[2], b[3], b[4] = 0, 0, pw, ph - ((r.opts.noHints or not r.opts.maker) and 0 or FOOT)
     end
     local app = r.ctx.app
     local d0 = K.depth(G)
@@ -598,7 +609,7 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
     end
     -- (the hints: in a glass capsule floating along the map's foot; on a dark bar under an app)
     local okH, hints = true, nil
-    if not r.opts.noHints then okH, hints = pcall(w.hints) end
+    if not r.opts.noHints and FOOT > 0 then okH, hints = pcall(w.hints) end
     if okH and hints then
       local hb = K.R(3, ph - Tm.FOOT + 1, pw - 6, Tm.FOOT - 4)
       if w.glass then

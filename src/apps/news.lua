@@ -17,6 +17,7 @@ local M = 3
 local CARD, CARD_BACK = 2001, 2002   -- (the card: the next story; its left edge: the one before)
 local CPS = 52
 local SIZE, LINE = 4.1, 5.4
+local TALL_SIZE, TALL_LINE = 5, 6           -- a phone held upright: the words bigger
 local MARK_W, MARK_SIZE = 9, 3.1     -- a beat's turn, in a pill before its first line
 local UTF8 = "[%z\1-\127\194-\244][\128-\191]*"
 local HINTS = { main = { { "A", "news.next" }, { "<", "hint.back" }, { "B", "hint.close" } } }
@@ -31,6 +32,7 @@ local HOLD = 1.6
 
 return function(ctx, env)
   local K, Nw, T = env.K, env.news, env.T or NO_T
+  local SIZE, LINE = SIZE, LINE             -- (the last draw's)
   local W = { title = T("app.news") }
   local function session() return ctx.session or (env.session and env.session()) end
   local function se(name) if env.se then pcall(env.se, name) end end
@@ -344,7 +346,8 @@ return function(ctx, env)
     end
     top = top + g * 3.3
     -- (the picture in a spotlight, popping up after the card)
-    local ps = min(26, h * 0.32)
+    local tall = K.tall()
+    local ps = min(tall and 32 or 26, h * 0.32)
     local px, py = cx + w - ps - 4, top + 7
     local pk = K.outBack((t - 0.12) / 0.4)
     local pa = ease((t - 0.12) / 0.2)
@@ -365,12 +368,15 @@ return function(ctx, env)
     -- (the headline, two lines at most, rising in)
     local hw = w - 8 - ps - 4
     local he = ease((t - 0.06) / 0.32)
-    K.bold(story.head, cx + 4, top + 7 + (1 - he) * 3, K.fit(story.head, 5.4, hw * 2), INK, "left", hw, he)
+    K.bold(story.head, cx + 4, top + 7 + (1 - he) * 3, K.fit(story.head, tall and 6.2 or 5.4, hw * 2), INK, "left", hw, he)
     -- (the words, typed out)
     local tw2 = w - 8
-    if not st.lines or st.linesW ~= floor(tw2) or st.linesI ~= st.i or st.linesS ~= g then
-      st.lines, st.linesW, st.linesI, st.linesS = linesOf(story, tw2), floor(tw2), st.i, g
+    SIZE, LINE = tall and TALL_SIZE or 4.1, tall and TALL_LINE or 5.4
+    if not st.lines or st.linesW ~= floor(tw2) or st.linesI ~= st.i or st.linesS ~= g + SIZE then
+      st.lines, st.linesW, st.linesI, st.linesS = linesOf(story, tw2), floor(tw2), st.i, g + SIZE
     end
+    -- (a phone's: round arrows at the card's foot, the words over them)
+    local nav = tall and K.navH(9) + 3 or 0
     local L = st.lines
     local total = shown()
     local left = total
@@ -378,7 +384,7 @@ return function(ctx, env)
     local nl = #L.lines
     local step = LINE + g * LINE
     st.lineH = step
-    st.cap = max(1, floor((b[2] + h - 3 - y0) / step))
+    st.cap = max(1, floor((b[2] + h - 3 - nav - y0) / step))
     -- (while typing, the line being typed kept in view; all there (A shows the rest), the last lines,
     -- then where they scroll it)
     if total < L.n then
@@ -434,9 +440,13 @@ return function(ctx, env)
       K.col(SHADE, 0.22)
       K.box("fill", K.R(b[1] + w - 2.2, y0 + (sh - bh) * (st.top / max(1, nl - st.cap)), 1, bh), 0.5)
     end
-    if total >= L.n then K.chevron(cx + w - 6, b[2] + h - 5, 2, tagC, 1, K.pulse()) end
+    if tall then
+      local ah = nav - 3
+      K.arrowPill("right", cx + w - ah - 3, b[2] + h - ah - 3, ah, "win", CARD)
+      if #cast.stories > 1 then K.arrowPill("left", cx + 3, b[2] + h - ah - 3, ah, "win", CARD_BACK) end
+    elseif total >= L.n then K.chevron(cx + w - 6, b[2] + h - 5, 2, tagC, 1, K.pulse()) end
     -- (its left edge goes back a story)
-    if #cast.stories > 1 then K.chevron(b[1] + 2.2, b[2] + h / 2, 1.6, SHADE, -1, 0.3) end
+    if #cast.stories > 1 and not tall then K.chevron(b[1] + 2.2, b[2] + h / 2, 1.6, SHADE, -1, 0.3) end
     K.setFade(f0)
     K.scissor(st.clip)
   end
@@ -482,7 +492,7 @@ return function(ctx, env)
       closeUp(x + M, y + M + 2, lw, ah - M * 2 - 2, clock)
       drawCard(x + lw + M * 2, y + M + 2, w - lw - M * 3, ah - M * 2 - 2, clock)
     else
-      local chH = min(56, floor(ah * 0.4))
+      local chH = min(K.tall() and 82 or 56, floor(ah * 0.4))
       closeUp(x + M, y + M, w - M * 2, chH, clock)
       drawCard(x + M, y + M * 2 + chH, w - M * 2, ah - M * 3 - chH, clock)
     end

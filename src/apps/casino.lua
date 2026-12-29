@@ -243,42 +243,60 @@ return function(ctx, env)
   -- [< VAULT] in the Dojo, opened from there);
   -- a chamfered gunmetal plate, a crimson chevron, the word -> its width
   -- (a screen opened from another goes back to it, and says so: the Dojo to the Vault)
+  -- (a phone's is a thumb's height, K.navH, and no wider for it: its parts keep the size WAY gives them)
   local BACK_KEY = { prizes = "casino.toVault" }
-  local function wayW(h)
+  local WAY = 7.4
+  local function wayWord() return K.tall() and 4.4 or WAY * 0.5 end
+  local function wayW()
     local word = st.sub and T(BACK_KEY[st.back] or "casino.toLobby") or T("casino.exit")
-    return K.width(word, h * 0.5) + h * 1.25 + 3, word
+    return K.width(word, wayWord()) + WAY * 1.25 + 3, word
   end
-  local function wayOut(x, y, h, clock)
-    local w, word = wayW(h)
+  -- (how much taller the head's parts are than WAY)
+  local function headMore() return K.navH(WAY) - WAY end
+  local function wayOut(x, y, clock)
+    local w, word = wayW()
+    local h, fs = K.navH(WAY), wayWord()
     local b = K.R(x, y, w, h)
     local hot = st.wayAt and clock - st.wayAt < 0.15
     K.themeHold(true)
     Ck.chamfer(b, 1.6, hot and RK.crimson or RK.obsidian, 0.95, RK.crimson, 0.95)
     K.col(RK.crimson, 0.9)
     G().rectangle("fill", K.X(x + 0.5), K.Y(y + 1.2), 0.7 * K.sc, (h - 2.4) * K.sc)
-    K.chevron(x + h * 0.55 + 0.6, y + h / 2, h * 0.42, RK.white, -1)
-    K.bold(word, x + h * 0.95 + 1.4, y + (h - h * 0.5 * 1.2 * K.textScale()) / 2, h * 0.5, RK.white)
+    K.chevron(x + WAY * 0.55 + 0.6, y + h / 2, WAY * 0.42, RK.white, -1)
+    K.bold(word, x + WAY * 0.95 + 1.4, y + (h - fs * 1.2 * (K.tall() and 1 or K.textScale())) / 2, fs, RK.white)
     K.themeHold(false)
     K.addHit(K.R(x - 1, y - 1, w + 2, h + 2), "win", st.sub and BACK or EXIT)
     return w
   end
   -- a counter in the head: a dark chamfered well, what's in it drawn by the caller
-  local function well(x, y, w)
-    Ck.chamfer(K.R(x, y, w, 7.4), 1.6, RK.obsidian, 0.9, RK.slate, 0.9)
+  local function well(x, y, w, h)
+    Ck.chamfer(K.R(x, y, w, h), 1.6, RK.obsidian, 0.9, RK.slate, 0.9)
   end
+  -- (a long name's two lines, broken at the space nearest its middle: a phone's head has the height for them)
+  local function breakAt(s)
+    local at, best = nil, nil
+    for i = 2, #s - 1 do
+      if s:sub(i, i) == " " and (not best or math.abs(i - #s / 2) < best) then at, best = i, math.abs(i - #s / 2) end
+    end
+    return at
+  end
+  local line1 = K.textCache(function(s) local at = breakAt(s) return at and s:sub(1, at - 1) or s end)
+  local line2 = K.textCache(function(s) local at = breakAt(s) return at and s:sub(at + 1) or "" end)
 
   -- the head (in the window's title strip's place): a gunmetal bar, hazard trim along its foot; the way out
   -- ([< EXIT] / [< LOBBY]), the Rocket R (the lobby), the name, a badge (the lobby: ROCKET CASINO; a game: LIVE while a
   -- round's on), then at the right the R-Chips and the tickets (the Pokédollars are WoobOS's own, by the clock)
   local function drawHead(x, y, w, clock, dt)
     K.themeHold(true)
-    local bar = K.R(x - 1, y + 0.6, w + 2, 9.8)
+    local more = headMore()
+    local nh, o = WAY + more, more / 2
+    local bar = K.R(x - 1, y + 0.6, w + 2, 9.8 + more)
     Ck.chamfer(bar, 2.2, RK.gunmetal, 0.96, RK.slate, 0.9)
     Ck.hazard(K.R(bar[1] + 3, bar[2] + bar[4] - 1.1, bar[3] * 0.38, 0.8), 0.55)
     K.themeHold(false)
-    local tx = x + 0.4 + wayOut(x + 0.4, y + 1.8, 7.4, clock) + 2.5
+    local tx = x + 0.4 + wayOut(x + 0.4, y + 1.8, clock) + 2.5
     if not st.sub then
-      Ck.emblem(tx, y + 1.8, 7.4, clock)
+      Ck.emblem(tx, y + 1.8 + o, 7.4, clock)
       tx = tx + 9.6
     end
     -- (the right: the tickets, the R-Chips)
@@ -286,18 +304,18 @@ return function(ctx, env)
     local tickets = Cs.tickets()
     local tt = numText(tickets)
     local tw = K.width(tt, 4.2) + 10.5
-    local tb = K.R(x + w - tw, y + 1.8, tw, 7.4)
-    well(tb[1], tb[2], tw)
-    ticket(tb[1] + 2.2, tb[2] + 2.3, 2.9)
-    K.text(tt, tb[1] + 7.6, tb[2] + 1.4, 4.2, C.gold)
+    local tb = K.R(x + w - tw, y + 1.8, tw, nh)
+    well(tb[1], tb[2], tw, nh)
+    ticket(tb[1] + 2.2, tb[2] + 2.3 + o, 2.9)
+    K.text(tt, tb[1] + 7.6, tb[2] + 1.4 + o, 4.2, C.gold)
     if st.id ~= "prizes" and not (st.sub and st.sub.live and st.sub.live()) then K.addHit(tb, "win", PRIZES) end
     local s = session()
     st.bal = Ck.roll(st.bal, Cs.money(s), dt)
     local shown = floor(st.bal + 0.5)
     local mw = Ck.moneyW(shown, 4.6) + 6
-    local mb = K.R(tb[1] - 2 - mw, y + 1.8, mw, 7.4)
-    well(mb[1], mb[2], mw)
-    Ck.money(shown, mb[1] + mb[3] - 3, mb[2] + 1.2, 4.6, RK.amber, "right")
+    local mb = K.R(tb[1] - 2 - mw, y + 1.8, mw, nh)
+    well(mb[1], mb[2], mw, nh)
+    Ck.money(shown, mb[1] + mb[3] - 3, mb[2] + 1.2 + o, 4.6, RK.amber, "right")
     -- (where the R-Chips are: Meowth's welcome lights them)
     local cr = st.chipsR
     cr[1], cr[2], cr[3], cr[4] = mb[1], mb[2], mb[3], mb[4]
@@ -309,12 +327,20 @@ return function(ctx, env)
     local badge
     if not st.sub then badge = T("casino.badge") elseif live then badge = T("casino.live") end
     local bw = badge and K.width(badge, 2.8) + (live and 7 or 4.5) or 0
-    if room > 16 then
+    local second = more > 0 and K.width(title, 5) * 1.04 > room and line2(title) or ""
+    if room > 16 and second ~= "" then
+      -- (a phone: a name too long for its room on two lines, the badge left to the game's own signs)
+      local first = line1(title)
+      local fs = min(K.fit(first, 4.4, room * 0.96), K.fit(second, 4.4, room * 0.96))
+      local mid = y + 1.8 + nh / 2
+      K.bold(first, tx, mid - 3 - fs * 0.6, fs, RK.white)
+      K.bold(second, tx, mid + 3 - fs * 0.6, fs, RK.white)
+    elseif room > 16 then
       local fs = K.fit(title, 5.6, max(10, room - (room - bw > 40 and bw + 3 or 0)))
-      K.bold(title, tx, y + 5.5 - fs * 0.62, fs, RK.white)
+      K.bold(title, tx, y + 5.5 + o - fs * 0.62, fs, RK.white)
       local nx = tx + K.width(title, fs) + 3
       if badge and nx + bw <= left - 2 then
-        local bb = K.R(nx, y + 3.2, bw, 4.4)
+        local bb = K.R(nx, y + 3.2 + o, bw, 4.4)
         if live then
           Ck.chamfer(bb, 1.2, RK.crimson, 0.9)
           K.col(RK.green, floor(clock * 2) % 2 == 0 and 1 or 0.3)
@@ -337,17 +363,18 @@ return function(ctx, env)
     st.clip = body
     if sub and sub.ownHead then
       -- (Volt Switch Slots: its own stage and head, which leaves the way back's room at its left: ctx.casinoWayW)
-      ctx.casinoWayW = wayW(7.4)
+      ctx.casinoWayW = wayW()
       sub.draw(body, clock, portrait)
       K.scissor(body)
-      wayOut(x + 3, y + 2, 7.4, clock)
+      wayOut(x + 3, y + 2, clock)
     else
       K.themeHold(true)
       Ck.stage(body, clock, sub and sub.look or Ck.STAGE.lobby)
       K.themeHold(false)
       Ck.accent(sub and sub.look or Ck.STAGE.lobby)
       drawHead(x + 3, y, w - 6, clock, dt)
-      local inner = K.R(x + 3, y + HEAD, w - 6, h - HEAD - 3)
+      local head = HEAD + headMore()
+      local inner = K.R(x + 3, y + head, w - 6, h - head - 3)
       if sub then
         sub.draw(inner, clock, portrait)
         K.scissor(body)

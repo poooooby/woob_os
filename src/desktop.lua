@@ -85,11 +85,11 @@ return function(deps)
   -- the shelf under the monitor (units): the page is the monitor (160 tall) and the shelf
   -- (the item on the pad and the ball in its cradle: `item` units across)
   D.SHELF = { h = 28, item = 18 }
-  D.PAGE = { height = 160 + D.SHELF.h, minWidth = 220, maxWidth = 300, portraitWidth = 180,
-             portraitHeight = 300 + D.SHELF.h, portraitAspect = 1.15 }
+  D.PAGE = { height = 160 + D.SHELF.h, minWidth = 220, maxWidth = 300, portraitWidth = 146,
+             portraitHeight = 300 + D.SHELF.h, portraitAspect = 1.15, phone = true, tallWidth = 138 }
   -- (the pad: its body and the hints under it; the screen 130-odd units tall, edge to edge)
-  D.PAD_PAGE = { height = 160, minWidth = 230, maxWidth = 300, portraitWidth = 180, portraitHeight = 290,
-                 portraitAspect = 1.0 }
+  D.PAD_PAGE = { height = 160, minWidth = 230, maxWidth = 300, portraitWidth = 146, portraitHeight = 290,
+                 portraitAspect = 1.0, phone = true, tallWidth = 140 }
   D.BEZEL = 6
   if PAD then D.PAGE = D.PAD_PAGE end
   -- the item pad (seconds): its light coming on / off; an item going out (dropping onto it,
@@ -199,6 +199,7 @@ return function(deps)
   -- them fit the row (never smaller than at 100%), so none drops off its end that 100% shows
   local function hintsWidth(list) return K.hintsWidth(list) end
   local function drawHints(list, hb, keyInk, center, wordColor, keyFill)
+    if not K.hintsShown() then return end
     local ts = K.textScale()
     if ts > 1 then
       local s = ts
@@ -206,11 +207,11 @@ return function(deps)
         local need = hintsWidth(list)
         if need <= hb[3] or s <= 1 then break end
         s = max(1, s * min(0.99, hb[3] / need))
-        K.setTextScale(s)
+        K.textAt(s)
       end
     end
     K.hints(list, hb, keyInk, center, wordColor, keyFill)
-    if ts > 1 then K.setTextScale(ts) end
+    K.textAt(nil)
   end
   local ANY_KEY = { "a", "b", "start", "select", "l", "r", "up", "down", "left", "right" }
 
@@ -836,12 +837,7 @@ return function(deps)
   -- ------- touch and mouse (window pixels, against the last draw's rectangles)
 
   local function hitAt(x, y)
-    local hits = r.hit
-    for i = #hits, 1, -1 do
-      local h = hits[i]
-      if K.inside(h, x, y) then return h end
-    end
-    return nil
+    return K.hitAt(r.hit, nil, x, y)
   end
   local function tap(x, y)
     local h = hitAt(x, y)
@@ -2215,10 +2211,11 @@ return function(deps)
     -- the clock, the money (right to left, while they fit); the player's name by the W, as the
     -- signed-in user
     local x = mb[1] + mb[3] - 4
+    local ty = mb[2] + 1.6 + (mb[4] - 9) / 2
     local ct = clockNow(clock)
     if ct then
       local w = K.width(ct, 5)
-      K.text(ct, x - w, mb[2] + 1.6, 5, C.ink)
+      K.text(ct, x - w, ty, 5, C.ink)
       x = x - w - 6
     end
     local s = deps.session and deps.session()
@@ -2241,8 +2238,8 @@ return function(deps)
       local dw = K.width(digits, 5)
       local sw2 = sign(0, 0, 5, C.ink, true)
       if x - dw - sw2 > mb[1] + 40 then
-        K.text(digits, x - dw, mb[2] + 1.6, 5, C.ink)
-        sign(x - dw - sw2, mb[2] + 1.6, 5, C.ink)
+        K.text(digits, x - dw, ty, 5, C.ink)
+        sign(x - dw - sw2, ty, 5, C.ink)
         x = x - dw - sw2 - 6
       end
     end
@@ -2253,8 +2250,8 @@ return function(deps)
     if type(name) == "string" and name ~= "" then
       local nx = wb[1] + wb[3] + 3
       local ns = K.fit(name, 5, x - nx)
-      K.text(name, nx, mb[2] + 1.6 + (5 - ns) * 0.5, ns, C.ink)
-      if named then K.text(name, nx + 0.25, mb[2] + 1.6 + (5 - ns) * 0.5, ns, C.ink) end
+      K.text(name, nx, ty + (5 - ns) * 0.5, ns, C.ink)
+      if named then K.text(name, nx + 0.25, ty + (5 - ns) * 0.5, ns, C.ink) end
     end
   end
 
@@ -2317,13 +2314,14 @@ return function(deps)
     K.themeHold(false)
     K.scissor(nil)
     -- the close button
-    local cx, cy, cr = tb[1] + tb[3] - 7, tb[2] + tb[4] / 2, 3.3
+    local big = tb[4] > 12
+    local cx, cy, cr = tb[1] + tb[3] - (big and 9 or 7), tb[2] + tb[4] / 2, big and 5.6 or 3.3
     local hover = r.hover == "winclose"
     K.col(hover and UI.red or UI.fillOn)
     G.circle("fill", K.X(cx), K.Y(cy), cr * K.sc)
     K.ink(hover and K.WHITE or UI.secondary)
     G.setLineWidth(max(1, 0.55 * K.sc))
-    local px, py, d = K.X(cx), K.Y(cy), 1.15 * K.sc
+    local px, py, d = K.X(cx), K.Y(cy), (big and 1.9 or 1.15) * K.sc
     G.line(px - d, py - d, px + d, py + d)
     G.line(px - d, py + d, px + d, py - d)
     K.addHit(K.R(cx - cr - 2, tb[2], cr * 2 + 4, tb[4]), "winclose")
@@ -2354,7 +2352,7 @@ return function(deps)
     local wb, tb = L.win, L.winTitle
     -- (the whole screen, its rounded corners; the menu bar is drawn over its top)
     K.col(UI.grouped)
-    K.box("fill", K.R(wb[1], wb[2] - 9, wb[3], wb[4] + 9), D.SCREEN_RADIUS)
+    K.box("fill", K.R(wb[1], L.screen[2], wb[3], L.screen[4]), D.SCREEN_RADIUS)
     -- (win.ownTitle: no title strip -- the window's body starts under the menu bar and draws its own, with its own
     -- way out (a "win" hit it handles: ctx.closeWindow); the app's colour still its accent)
     local own = r.win.ownTitle
@@ -2368,13 +2366,17 @@ return function(deps)
     -- (only the red one does anything: the window is the whole screen)
     local cb = L.winClose
     local cx, cy = cb[1] + cb[3] / 2, cb[2] + cb[4] / 2
-    for i = 1, 3 do
+    -- (a phone: the close alone, at the right where every screen has it, big enough for a finger)
+    local big = tb[4] > 12
+    if big then cx = tb[1] + tb[3] - 9 end
+    local half = big and 5 or 2.1
+    for i = 1, big and 1 or 3 do
       local c = i == 1 and UI.red or (i == 2 and UI.yellow or UI.green)
       local lx = cx + (i - 1) * 6.2
       K.col(c)
       if K.retro() then
         -- (retro: square lights, a darker line round each)
-        local lb = K.R(lx - 2.1, cy - 2.1, 4.2, 4.2)
+        local lb = K.R(lx - half, cy - half, half * 2, half * 2)
         K.box("fill", lb)
         K.ring(lb, 0, dark(c, 0.35), 1, 0.5)
       else
@@ -2386,12 +2388,13 @@ return function(deps)
     end
     K.col(dark(UI.red, 0.55), 0.75)
     G.setLineWidth(max(1, 0.45 * K.sc))
-    local px, py, d = K.X(cx), K.Y(cy), 0.95 * K.sc
+    local px, py, d = K.X(cx), K.Y(cy), (big and 1.9 or 0.95) * K.sc
     G.line(px - d, py - d, px + d, py + d)
     G.line(px - d, py + d, px + d, py - d)
-    K.addHit(K.R(cb[1] - 2, cb[2] - 1, cb[3] + 4, cb[4] + 2), "winclose")
+    if big then K.addHit(K.R(cx - 8, tb[2], 16, tb[4]), "winclose")
+    else K.addHit(K.R(cb[1] - 2, cb[2] - 1, cb[3] + 4, cb[4] + 2), "winclose") end
     local title = labelOf(r.winApp) or r.win.title
-    K.bold(title, tb[1], tb[2] + 2.5, 4.8, UI.label, "center", tb[3])
+    K.bold(title, tb[1], tb[2] + 2.5 + (tb[4] - 10) / 2, 4.8, UI.label, "center", tb[3])
     end
     end
     local body = own and wb or L.winBody
@@ -2561,14 +2564,14 @@ return function(deps)
     end
     K.ring(mb, 4, BLACK, 0.12, 0.5)
     for i, label in ipairs(T.list(TEXT.menu)) do
-      local row = K.R(mb[1] + 2, mb[2] + 2 + (i - 1) * 10, mb[3] - 4, 10)
+      local row = K.R(mb[1] + 2, mb[2] + 2 + (i - 1) * K.tap(10), mb[3] - 4, K.tap(10))
       if i == r.menuCursor then
         K.col(C.accent)
         K.box("fill", row, 2.5)
       end
       -- (at a bigger text size, kept inside the menu)
       local ms = K.textScale() > 1 and K.fit(label, 5, row[3] - 6) or 5
-      K.text(label, row[1] + 4, row[2] + 2.4 + (5 - ms) * 0.5, ms, i == r.menuCursor and WHITE or C.ink)
+      K.text(label, row[1] + 4, row[2] + 2.4 + (row[4] - 10) / 2 + (5 - ms) * 0.5, ms, i == r.menuCursor and WHITE or C.ink)
       K.addHit(row, "menuRow", i)
     end
   end
@@ -2629,9 +2632,10 @@ return function(deps)
         r.aboutCode = T.code()
       end
       K.text(r.aboutLine, ab[1], ab[2] + 37, 5, C.soft, "center", ab[3])
-      local b = K.R(ab[1] + (ab[3] - 44) / 2, ab[2] + ab[4] - 18, 44, 13)
-      K.grad(b, 6.5, light(C.accent, 0.15), dark(C.accent, 0.08))
-      K.label(T("button.ok"), b[1], b[2] + 3, 6, WHITE, "center", b[3])
+      local bh = K.tap(13)
+      local b = K.R(ab[1] + (ab[3] - 44) / 2, ab[2] + ab[4] - 5 - bh, 44, bh)
+      K.grad(b, bh / 2, light(C.accent, 0.15), dark(C.accent, 0.08))
+      K.label(T("button.ok"), b[1], b[2] + 3 + (bh - 13) / 2, 6, WHITE, "center", b[3])
       K.ring(K.R(b[1] - 1.2, b[2] - 1.2, b[3] + 2.4, b[4] + 2.4), 7.5, C.accent, K.pulse(), 1)
       K.addHit(b, "ok")
       return
@@ -2641,20 +2645,20 @@ return function(deps)
     local body = T("logoff.body")
     local bs = K.fit(body, 4.8, ab[3] - 10)
     K.text(body, ab[1] + 4, ab[2] + 30, bs, C.soft, "center", ab[3] - 8)
-    local bw = (ab[3] - 20) / 2
+    local bw, bh = (ab[3] - 20) / 2, K.tap(13)
     for i = 1, 2 do
       local yes = i == 2
-      local b = K.R(ab[1] + 8 + (i - 1) * (bw + 4), ab[2] + ab[4] - 19, bw, 13)
+      local b = K.R(ab[1] + 8 + (i - 1) * (bw + 4), ab[2] + ab[4] - 6 - bh, bw, bh)
       local on = yes == r.sheetYes
       local tint = yes and C.bad or C.soft
       if on then
         K.grad(b, 6.5, light(tint, 0.15), dark(tint, 0.08))
-        K.label(T(yes and "button.logoff" or "button.cancel"), b[1], b[2] + 3, 6, WHITE, "center", b[3])
+        K.label(T(yes and "button.logoff" or "button.cancel"), b[1], b[2] + 3 + (bh - 13) / 2, 6, WHITE, "center", b[3])
         K.ring(K.R(b[1] - 1.2, b[2] - 1.2, b[3] + 2.4, b[4] + 2.4), 7.5, tint, K.pulse(), 1)
       else
         K.col(BLACK, 0.07)
         K.box("fill", b, 6.5)
-        K.text(T(yes and "button.logoff" or "button.cancel"), b[1], b[2] + 3, 6, C.ink, "center", b[3])
+        K.text(T(yes and "button.logoff" or "button.cancel"), b[1], b[2] + 3 + (bh - 13) / 2, 6, C.ink, "center", b[3])
       end
       K.addHit(b, yes and "yes" or "no")
     end
@@ -2700,13 +2704,17 @@ return function(deps)
   function D.layout(pw, ph, portrait)
     if PAD then return D.padLayout(pw, ph, portrait) end
     local L = { pw = pw, ph = ph, portrait = portrait }
-    local chinH = portrait and 34 or 22
+    -- (upright the hints have a row of their own on the chin: a shorter chin while they're not shown)
+    local chinH = portrait and K.hintsShown() and 34 or 22
     -- the monitor above the shelf
     local mh = ph - D.SHELF.h
     L.mh = mh
-    L.body = { 2.5, 2.5, pw - 5, mh - 5 }
-    L.glassB = { 6, 6, pw - 12, mh - 6 - chinH }
-    L.screen = { 10, 10, pw - 20, L.glassB[4] - 8 }
+    -- (a phone's bezels are thinner at the sides: D.PAGE.tallWidth's units go to the screen, not to them)
+    local thin = K.tall()
+    local bx, gx, sx = thin and 1 or 2.5, thin and 3 or 6, thin and 6 or 10
+    L.body = { bx, 2.5, pw - bx * 2, mh - 5 }
+    L.glassB = { gx, 6, pw - gx * 2, mh - 6 - chinH }
+    L.screen = { sx, 10, pw - sx * 2, L.glassB[4] - 8 }
     -- (the glass's colour by the screen's top and foot corners: what covers them)
     local gb, sbx = L.glassB, L.screen
     L.glassAtTop = mix(C.glass, C.glassFoot, (sbx[2] + 2 - gb[2]) / gb[4])
@@ -2736,8 +2744,9 @@ return function(deps)
   -- the pad: its body above the hints, a thin bezel round the screen
   function D.padLayout(pw, ph, portrait)
     local L = { pw = pw, ph = ph, portrait = portrait, pad = true }
-    local bz = D.BEZEL
-    L.body = { 3, 3, pw - 6, ph - 16 }
+    local thin = K.tall()
+    local bz, m = thin and D.BEZEL - 1 or D.BEZEL, thin and 1 or 3
+    L.body = { m, 3, pw - m * 2, ph - (K.hintsShown() and 16 or 6) }
     L.glassB = { L.body[1] + 1.1, L.body[2] + 1.1, L.body[3] - 2.2, L.body[4] - 2.2 }
     L.screen = { L.body[1] + bz, L.body[2] + bz, L.body[3] - bz * 2, L.body[4] - bz * 2 }
     L.glassAtTop, L.glassAtFoot = C.glass, C.glassFoot
@@ -2749,22 +2758,24 @@ return function(deps)
   -- (the screen's own pieces, the same on both)
   function D.screenLayout(L)
     local sb = L.screen
-    L.menubar = { sb[1], sb[2], sb[3], 9 }
-    L.wbutton = { sb[1] + 2, sb[2] + 0.5, 11, 8 }
-    L.menuB = { sb[1] + 2, sb[2] + 9.5, 72, 34 }
+    -- (a phone: the bar, the title strip, its close button and the menu's rows as tall as a finger asks)
+    local mh, th = K.tall() and 12 or 9, K.tall() and 15 or 10
+    L.menubar = { sb[1], sb[2], sb[3], mh }
+    L.wbutton = { sb[1] + 2, sb[2] + 0.5, mh + 2, mh - 1 }
+    L.menuB = { sb[1] + 2, sb[2] + mh + 0.5, 72, 4 + 3 * K.tap(10) }
     -- (the notifications: a sheet down from the top)
     local nw = min(150, sb[3] - 16)
-    L.notesB = { sb[1] + (sb[3] - nw) / 2, sb[2] + 11, nw, sb[4] - 22 }
+    L.notesB = { sb[1] + (sb[3] - nw) / 2, sb[2] + mh + 2, nw, sb[4] - 13 - mh }
     -- an app's window: the screen under the menu bar, a title strip, its body
-    L.win = { sb[1], sb[2] + 9, sb[3], sb[4] - 9 }
-    L.winTitle = { sb[1], sb[2] + 9, sb[3], 10 }
-    L.winClose = { sb[1] + 2, sb[2] + 9.5, 9, 9 }
-    L.winBody = { sb[1], sb[2] + 19, sb[3], sb[4] - 19 }
+    L.win = { sb[1], sb[2] + mh, sb[3], sb[4] - mh }
+    L.winTitle = { sb[1], sb[2] + mh, sb[3], th }
+    L.winClose = { sb[1] + 2, sb[2] + mh + (th - 9) / 2, 9, 9 }
+    L.winBody = { sb[1], sb[2] + mh + th, sb[3], sb[4] - mh - th }
     local aw = min(140, sb[3] - 20)
     L.sheetB = { sb[1] + (sb[3] - aw) / 2, sb[2] + (sb[4] - 74) / 2, aw, 74 }
     -- the dock along the foot of the screen, the grid above it
     L.dockY = sb[2] + sb[4] - 27
-    local top = sb[2] + 9 + 6
+    local top = sb[2] + mh + 6
     local gridH = L.dockY - 8 - top
     local cell = D.CELL
     L.cols = max(2, floor((sb[3] - 12) / cell.w))
@@ -2840,9 +2851,11 @@ return function(deps)
       K.transform(K.sc, K.ox, K.oy + floor((1 - e) * (ph + 6) * K.sc + 0.5))
     end
     local L = layoutKey.L
-    if not (L and layoutKey.pw == pw and layoutKey.ph == ph and layoutKey.portrait == portrait) then
+    local shown = K.hintsShown()
+    if not (L and layoutKey.pw == pw and layoutKey.ph == ph and layoutKey.portrait == portrait
+        and layoutKey.shown == shown) then
       L = D.layout(pw, ph, portrait)
-      layoutKey.L, layoutKey.pw, layoutKey.ph, layoutKey.portrait = L, pw, ph, portrait
+      layoutKey.L, layoutKey.pw, layoutKey.ph, layoutKey.portrait, layoutKey.shown = L, pw, ph, portrait, shown
     end
     r.layout, r.hit = L, K.hits
     -- (back from one of the game's screens: the window that opened it, at once)

@@ -59,7 +59,8 @@ local WALL_TINT = {
   { { 180, 170, 160 }, { 120, 110, 104 } }, { { 236, 130, 90 }, { 170, 70, 60 } },
   { { 220, 236, 250 }, { 160, 190, 220 } }, { { 150, 130, 110 }, { 90, 76, 70 } },
 }
-local HEAD_H = 10
+-- (the box's name strip and the modes' under it: a phone's as tall as a finger asks, set as the window's drawn)
+local HEAD_H, FOOT_H = 10, 9
 -- (the room between the header and the box, and beside it, for the bezel)
 local GAP = 3
 
@@ -263,7 +264,7 @@ return function(K, env, T, Bx, st, A)
     local G = K.graphics()
     G.push()
     G.translate((1 - e) * mv.boxDir * 10 * K.sc, 0)
-    K.bold(name, x + 12, y + 2.4 + (4.8 - ns) * 0.5, ns, C.ink, "center", w - 24, e)
+    K.bold(name, x + 12, y + 2.4 + (HEAD_H - 10) / 2 + (4.8 - ns) * 0.5, ns, C.ink, "center", w - 24, e)
     G.pop()
     K.addHit(K.R(x + 12, y, w - 24, HEAD_H), "win", A.NAME)
   end
@@ -374,27 +375,27 @@ return function(K, env, T, Bx, st, A)
     if st.pick then
       local fs = K.fit(modeName, 4.2, w - 40)
       local pw = min(w - 28, K.width(modeName, fs) + 15)
-      local pb = K.R(x, y, pw, 9)
+      local pb = K.R(x, y, pw, FOOT_H)
       K.col(C.black, 0.1)
       K.box("fill", K.R(x + 0.5, y + 0.9, pw - 1, 8), 4)
       K.col(C.accent)
       K.box("fill", K.R(x + 0.5, y + 0.5, pw - 1, 8), 4)
       K.ring(pb, 4.5, C.white, 0.7, 0.3)
-      modeIcon(G, 1, x + 5.2, y + 4.5, 5.6, K.WHITE, 1)
-      K.text(modeName, x + 9.6, y + 2.2, fs, K.WHITE)
+      modeIcon(G, 1, x + 5.2, y + FOOT_H / 2, 5.6, K.WHITE, 1)
+      K.text(modeName, x + 9.6, y + 2.2 + (FOOT_H - 9) / 2, fs, K.WHITE)
       local n = Bx.count(session(), st.box)
-      K.text(countText(n), x + w - 24, y + 2.2, 4.4, C.soft, "right", 24)
+      K.text(countText(n), x + w - 24, y + 2.2 + (FOOT_H - 9) / 2, 4.4, C.soft, "right", 24)
       return
     end
     mv.mode = approach(mv.mode, m, mv.dt, 18)
     local lw = K.width(modeName, 4.2)
     local onW = min(w * 0.42, lw + 14)
-    local offW = 10
+    local offW = FOOT_H > 9 and 14 or 10
     local tw = onW + offW * 2
-    local tb = K.R(x, y, tw, 9)
+    local tb = K.R(x, y, tw, FOOT_H)
     K.col(C.white, 0.32)
-    K.box("fill", tb, 4.5)
-    K.ring(tb, 4.5, C.white, 0.7, 0.3)
+    K.box("fill", tb, FOOT_H / 2)
+    K.ring(tb, FOOT_H / 2, C.white, 0.7, 0.3)
     -- (the thumb between the segments' places as it slides)
     local k0 = max(1, min(3, floor(mv.mode)))
     local k1 = min(3, k0 + 1)
@@ -402,22 +403,22 @@ return function(K, env, T, Bx, st, A)
     local thX = segX(x, m, onW, offW, k0) + (segX(x, m, onW, offW, k1) - segX(x, m, onW, offW, k0)) * f
     local mc = V.modeColor[m]
     K.col(C.black, 0.1)
-    K.box("fill", K.R(thX + 0.5, y + 0.9, onW - 1, 8), 4)
+    K.box("fill", K.R(thX + 0.5, y + 0.9, onW - 1, FOOT_H - 1), (FOOT_H - 1) / 2)
     K.col(mc)
-    K.box("fill", K.R(thX + 0.5, y + 0.5, onW - 1, 8), 4)
+    K.box("fill", K.R(thX + 0.5, y + 0.5, onW - 1, FOOT_H - 1), (FOOT_H - 1) / 2)
     for k = 1, 3 do
       local sx = segX(x, m, onW, offW, k)
       if k == m then
-        modeIcon(G, k, sx + 5.2, y + 4.5, 5.6, K.WHITE, 1)
-        K.text(modeName, sx + 9.6, y + 2.2, K.fit(modeName, 4.2, onW - 11.5), K.WHITE)
-        K.addHit(K.R(sx, y, onW, 9), "win", A.MODE + m % 3 + 1)
+        modeIcon(G, k, sx + 5.2, y + FOOT_H / 2, 5.6, K.WHITE, 1)
+        K.text(modeName, sx + 9.6, y + 2.2 + (FOOT_H - 9) / 2, K.fit(modeName, 4.2, onW - 11.5), K.WHITE)
+        K.addHit(K.R(sx, y, onW, FOOT_H), "win", A.MODE + m % 3 + 1)
       else
-        modeIcon(G, k, sx + offW / 2, y + 4.5, 6, V.modeColor[k], 1)
-        K.addHit(K.R(sx, y, offW, 9), "win", A.MODE + k)
+        modeIcon(G, k, sx + offW / 2, y + FOOT_H / 2, 6, V.modeColor[k], 1)
+        K.addHit(K.R(sx, y, offW, FOOT_H), "win", A.MODE + k)
       end
     end
     local n = Bx.count(session(), st.box)
-    K.text(countText(n), x + w - 24, y + 2.2, 4.4, C.soft, "right", 24)
+    K.text(countText(n), x + w - 24, y + 2.2 + (FOOT_H - 9) / 2, 4.4, C.soft, "right", 24)
   end
 
   -- ------- where the carried Pokémon would land: green when they fit, red when not
@@ -600,7 +601,8 @@ return function(K, env, T, Bx, st, A)
     local title = sh.extra and sh.extra.title or ""
     if sh.kind == "release" then
       -- an alert: the question, Cancel | Release
-      local cb = K.R(x + (w - cw) / 2, y + (h - 40) / 2, cw, 40)
+      local bh = K.tap(10)
+      local cb = K.R(x + (w - cw) / 2, y + (h - 30 - bh) / 2, cw, 30 + bh)
       K.sheet(cb, 6)
       K.addHit(cb, "win", -1)
       K.bold(title, cb[1] + 4, cb[2] + 5, K.fit(title, 5.2, cw - 8), C.ink, "center", cw - 8)
@@ -608,7 +610,7 @@ return function(K, env, T, Bx, st, A)
       K.text(body2, cb[1] + 4, cb[2] + 13, K.fit(body2, 4.2, cw - 8), C.soft, "center", cw - 8)
       local bw = (cw - 14) / 2
       for k = 1, 2 do
-        local bb = K.R(cb[1] + 5 + (k - 1) * (bw + 4), cb[2] + 26, bw, 10)
+        local bb = K.R(cb[1] + 5 + (k - 1) * (bw + 4), cb[2] + 26, bw, bh)
         K.button(bb, T(k == 1 and "button.cancel" or "boxes.releaseYes"), k == 2 and "danger" or "gray",
           sh.cursor == k)
         K.addHit(bb, "win", k == 1 and A.NO or A.YES)
@@ -638,10 +640,11 @@ return function(K, env, T, Bx, st, A)
     end
     -- a list: a popover menu (the actions, the box menu) or the boxes to jump to
     local n = #sh.rows
-    local vis = max(1, min(n, floor((h - 22) / 10)))
+    local LH = K.tap(10)
+    local vis = max(1, min(n, floor((h - 22) / LH)))
     if sh.cursor > sh.top + vis then sh.top = sh.cursor - vis end
     if sh.cursor <= sh.top then sh.top = sh.cursor - 1 end
-    local ch = 14 + vis * 10 + 2
+    local ch = 14 + vis * LH + 2
     local cb = K.R(x + (w - cw) / 2, y + (h - ch) / 2, cw, ch)
     K.sheet(cb, 5)
     K.addHit(cb, "win", -1)
@@ -652,20 +655,20 @@ return function(K, env, T, Bx, st, A)
       local i = sh.top + k
       local label = sh.rows[i]
       if not label then break end
-      local rb = K.R(cb[1] + 2, cb[2] + 12.5 + (k - 1) * 10, cw - 4, 10)
+      local rb = K.R(cb[1] + 2, cb[2] + 12.5 + (k - 1) * LH, cw - 4, LH)
       local on = i == sh.cursor
       local danger = sh.kind == "actions" and i == 4
       if on then K.selection(rb, true, 2.5, danger and C.bad or C.accent) end
       if danger and k > 1 and i - 1 ~= sh.cursor then K.hairline(rb[1] + 2, rb[2] - 0.1, rb[3] - 4) end
       local ink = on and K.WHITE or (danger and C.bad or C.ink)
       local right = sh.kind == "jump" and 18 or 0
-      K.text(label, rb[1] + 4, rb[2] + 2.4, K.fit(label, 4.8, rb[3] - 8 - right), ink)
+      K.text(label, rb[1] + 4, rb[2] + 2.4 + (LH - 10) / 2, K.fit(label, 4.8, rb[3] - 8 - right), ink)
       if sh.kind == "jump" then
-        K.text(countText(Bx.count(s, i)), rb[1] + rb[3] - 22, rb[2] + 2.6, 4.2, on and K.WHITE or C.soft, "right", 18)
+        K.text(countText(Bx.count(s, i)), rb[1] + rb[3] - 22, rb[2] + 2.6 + (LH - 10) / 2, 4.2, on and K.WHITE or C.soft, "right", 18)
       end
       K.addHit(rb, "win", A.ROW + i - 1)
     end
-    K.scrollbar(cb[1] + cw, cb[2] + 12.5, vis * 10, sh.top, vis, n)
+    K.scrollbar(cb[1] + cw, cb[2] + 12.5, vis * LH, sh.top, vis, n)
   end
   -- (the dim, then the card popping up over it)
   local function drawSheet(body)
@@ -688,6 +691,7 @@ return function(K, env, T, Bx, st, A)
     -- (what changed since the last frame starts its motion)
     local dt = mv.lastT and max(0, min(0.1, clock - mv.lastT)) or 0
     mv.lastT, mv.clock, mv.dt = clock, clock, dt
+    HEAD_H, FOOT_H = K.navH(10), K.tabH(9)
     if not mv.openAt then mv.openAt = clock end
     if mv.box ~= st.box then
       if mv.box ~= nil then
@@ -730,7 +734,7 @@ return function(K, env, T, Bx, st, A)
       drawGrid(clock, color)
       local footY = g.gy + g.cell * Bx.ROWS + GAP
       drawFoot(g.gx, footY, g.cell * Bx.COLS, color, modeName)
-      local py = footY + 11
+      local py = footY + FOOT_H + 2
       if y + h - py > 20 then drawPreview(mon, x + 3, py, w - 6, y + h - py - 3, true, clock) end
     else
       -- (no party: a margin for the box's glass rim in its place, the box free to grow into the rest)

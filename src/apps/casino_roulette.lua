@@ -452,7 +452,7 @@ return function(ctx, env)
     st.small, L.side = small, side
     L.x0, L.y0, L.h0 = x, y, h
     local px, pw, top, foot = x, w, y, y + h
-    local rowH = (side or small) and 11 or 12
+    local rowH = K.tap((side or small) and 11 or 12)
     L.stageH = 0
     if side then
       local d = max(20, min(h - 2, w * 0.34))
@@ -473,7 +473,7 @@ return function(ctx, env)
       L.ix, L.iy, L.iw, L.ih = px, y, pw, 8
       top = y + 8 + g
     else
-      local fixed = (small and 9.6 or 12) * 5 + PAD * 2 + rowH * 2 + g * 3
+      local fixed = (small and 9.6 or K.tap(12)) * 5 + PAD * 2 + rowH * 2 + g * 3
       if small then
         -- (a strip over the table: the little wheel, the bet and the last numbers beside it)
         local strip = max(20, h - fixed)
@@ -485,7 +485,8 @@ return function(ctx, env)
       else
         local room = max(24, h - fixed - 8 - g)
         local d = min(room - 2, w * 0.8)
-        L.wr, L.wx, L.wy = d / 2, x + w / 2, y + room / 2
+        -- (a phone: the wheel at the top of its room, what's left over under it for Hitmontop's words)
+        L.wr, L.wx, L.wy = d / 2, x + w / 2, K.tall() and y + d / 2 + 1 or y + room / 2
         L.ix, L.iy, L.iw, L.ih = x, y + room, w, 8
         top = y + room + 8 + g
       end
@@ -968,6 +969,8 @@ return function(ctx, env)
     local x, y, w, h = L.ix, L.iy, L.iw, L.ih
     if h >= 20 then y, h = y + 10.5, h - 10.5 else w = w - min(w * 0.42, 46) - 2 end
     local bh = Hs.bubbleH(host, w, fs, face)
+    -- (a phone's lines are taller than the strip: grown upwards, off the table)
+    if K.tall() then y = min(y, y + h - bh - 2.4) end
     Hs.bubble(host, K.R(x, y + 2.4, w, max(h - 2.4, bh)), nil, nil, fs, 1, face)
   end
   local function drawHost(t)

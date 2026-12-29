@@ -536,6 +536,7 @@ return function(mod)
       if not (MS and MS.new and game) then return false end
       local ok, err = pcall(function() MS.new(game):setOption(mod.id or "woob_os", key, v) end)
       if not ok then mod.log:warn("the option %s couldn't be set: %s", tostring(key), tostring(err)) end
+      if ok and key == "buttonHints" then SC.hintMode = v end
       return ok
     end,
   }
@@ -1619,6 +1620,7 @@ return function(mod)
   -- the text size (Settings > Display, the mod option), on the kit: at load, once a second, and at once
   -- when the Settings app changes it
   local function applyTextSize()
+    SC.hintMode = option("buttonHints", "auto")
     local pct = Settings and Settings.textSize(option("textSize", 100)) or tonumber(option("textSize", 100)) or 100
     Kit.setTextScale(pct / 100)
     -- (the theme, the same way: Light, Dark or OLED)
@@ -1832,6 +1834,8 @@ return function(mod)
           local hd = SC.other("gen3-hd-sprites")
           local f = hd and hd.exports and hd.exports.reserveBottom
           if f then f("woob_os", y) end
+          -- (one from before it could: false)
+          return not (hd and hd.exports and hd.exports.uiMap) or f ~= nil
         end, log = say })
     end)
     if not okB then
@@ -2074,6 +2078,15 @@ return function(mod)
           game = function() return Sh and Sh.game and Sh.game() or nil end,
           log = function(fmt, ...) mod.log:warn(fmt, ...) end })
         Kit.setHintKeys(env.hintKeys.now)
+        -- (shown at all: the option Button Hints, read with the text size; Auto: not while playing by touch alone)
+        -- (a phone played by touch alone, whichever way it's held: the kit's small text lifted, its taps forgiving)
+        local mobile = love and love.system and love.system.getOS and love.system.getOS()
+        mobile = mobile == "Android" or mobile == "iOS"
+        Kit.setPhone(function() return mobile and env.hintKeys.touchOnly() end)
+        Kit.setHintsShown(function()
+          if SC.hintMode == "off" then return false end
+          return SC.hintMode == "on" or not env.hintKeys.touchOnly()
+        end)
       end
     end
   end

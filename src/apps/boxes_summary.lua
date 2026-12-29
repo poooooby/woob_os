@@ -21,6 +21,8 @@ local floor, max, min, sin, cos, pi, abs = math.floor, math.max, math.min, math.
 local M, GAP = 3, 2
 local NARROW = 200          -- narrower than this (units): one column
 local TOP_H = 9
+-- (a phone held upright: the words this much bigger again, the rows this much taller, and the pane)
+local ZOOM, ROOMY, HERO_TALL = 1.2, 1.42, 62
 local HERO_H, HERO_MIN = 50, 40  -- the Pokémon's pane: its height, and the least it gives up to on a wide page
 local C = {
   ink = { 28, 28, 30 }, soft = { 112, 112, 120 }, faint = { 160, 160, 170 }, accent = { 10, 132, 255 },
@@ -55,6 +57,8 @@ return function(K, env, T, st, A, TABS)
   -- (the kit's motion: its rise lands on whole pixels in the Retro themes)
   local outCubic, outBack, approach, rise, settle = K.outCubic, K.outBack, K.approach, K.rise, K.settle
   local G = nil
+  -- (big: this frame's a phone's; u: how much taller its rows are, 1 elsewhere; topH: the top's)
+  local big, u, topH = false, 1, TOP_H
   local num = K.textCache(function(n) return tostring(n) end)
   local posText = K.textCache(function(k) return tostring(k % 1000) .. " / " .. tostring(floor(k / 1000)) end)
   local evPair = K.textCache(function(k) return tostring(k % 100000) .. " / " .. tostring(floor(k / 100000)) end)
@@ -191,6 +195,18 @@ return function(K, env, T, st, A, TABS)
   -- ------- the top: back, which of the list, the arrows
   local function drawTop(x, y, w, S)
     local label = word(S.back or "app.storage")
+    if big then
+      local n0 = #S.list
+      -- (the shared parts: a pill back, a round arrow each way, which of how many before them)
+      local ph = K.navH(TOP_H)
+      K.pill(label, x, y + 1, ph, "win", A.SUM_BACK, true)
+      if n0 > 1 then
+        K.arrowPill("down", x + w - ph, y + 1, ph, "win", A.SUM_NEXT)
+        K.arrowPill("up", x + w - ph * 2 - 2.5, y + 1, ph, "win", A.SUM_PREV)
+        K.text(posText(n0 * 1000 + S.i), x + w - ph * 2 - 36, y + 1 + (ph - 4.6 * 1.2) / 2, 4.6, C.soft, "right", 30)
+      end
+      return
+    end
     local backW = K.width(label, 4.2) + 8
     local bb = K.R(x, y, backW, TOP_H)
     K.chevron(x + 2, y + 4.5, 4.2, C.accent, -1)
@@ -239,7 +255,7 @@ return function(K, env, T, st, A, TABS)
     local t = clock - mv.pageAt
     local pop = 0.8 + 0.2 * outBack(t / 0.42)
     local fa = outCubic(t / 0.18) * K.getFade()
-    local ps = min(44, h - 6)
+    local ps = min(big and 50 or 44, h - 6)
     local pcx, pcy = x + 3 + ps / 2, y + h / 2 + 1
     K.glow(pcx, pcy, 26, 22, C.white, 0.24 * fa)
     K.col(C.black, 0.2 * fa)
@@ -255,15 +271,16 @@ return function(K, env, T, st, A, TABS)
     local tw = x + w - tx - 3
     local e1, e2, e3 = enter(clock, 0.04, 0.32), enter(clock, 0.08, 0.32), enter(clock, 0.12, 0.32)
     local fa1 = e1 * K.getFade()
-    K.label(R.egg and "" or R.dexText, tx + (1 - e1) * 6, y + 4, 3.6, C.white, nil, nil, 0.85 * fa1)
+    local v = big and 1.22 or 1
+    K.label(R.egg and "" or R.dexText, tx + (1 - e1) * 6, y + 4 * v, 3.6, C.white, nil, nil, 0.85 * fa1)
     local fs = K.fit(R.name, 7, tw - 8)
-    K.label(R.name, tx + (1 - e1) * 8, y + 8, fs, C.white, nil, nil, fa1)
+    K.label(R.name, tx + (1 - e1) * 8, y + 8 * v + (big and 1.5 or 0), fs, C.white, nil, nil, fa1)
     local nx = tx + (1 - e1) * 8 + K.width(R.name, fs) + 1.2
-    if R.gender and not K.hasSign(R.name) then sexMark(R.gender, nx, y + 9, 5, fa1) nx = nx + 5 end
-    if R.shiny then star(nx + 2.5, y + 11.5, 2.4 + 0.5 * sin(clock * 5), C.gold, fa1) end
+    if R.gender and not K.hasSign(R.name) then sexMark(R.gender, nx, y + 9 * v + (big and 1.5 or 0), 5, fa1) nx = nx + 5 end
+    if R.shiny then star(nx + 2.5, y + 11.5 * v + (big and 1.5 or 0), 2.4 + 0.5 * sin(clock * 5), C.gold, fa1) end
     if not R.egg then
       -- (the lines under the name a little lower as the text grows)
-      local g = grown() * 3
+      local g = big and 5.5 or grown() * 3
       local ox = (1 - e2) * 8
       K.label(R.levelText, tx + ox, y + 16.5 + g, 4.2, C.white, nil, nil, e2 * K.getFade())
       if R.speciesName ~= R.name then
@@ -274,19 +291,19 @@ return function(K, env, T, st, A, TABS)
       end
       local cx = tx + (1 - e3) * 8
       for i = 1, #R.types do
-        cx = cx + pill(R.types[i].id, R.types[i].name, cx, y + 23.5 + g, 6, 3.6, e3 * K.getFade(), true) + 1.5
+        cx = cx + pill(R.types[i].id, R.types[i].name, cx, y + 23.5 + g + (big and 1.5 or 0), big and 7.4 or 6, 3.6, e3 * K.getFade(), true) + 1.5
       end
-      markings(R.markings or 0, tx + (1 - e3) * 8, y + 33 + g, 3, e3 * K.getFade())
+      markings(R.markings or 0, tx + (1 - e3) * 8, y + 33 + g + (big and 4 or 0), big and 4 or 3, e3 * K.getFade())
     end
     return h
   end
 
   -- (the vitals card's height: HP, EXP and the next level; the item, friendship and Dynamax rows)
   local function vitalsH(R)
-    local h = R.egg and 0 or 27
-    if R.itemName then h = h + 7 end
-    if R.friendship then h = h + 7 end
-    if R.dmax then h = h + 7 end
+    local h = R.egg and 0 or 27 * u
+    if R.itemName then h = h + 7 * u end
+    if R.friendship then h = h + 7 * u end
+    if R.dmax then h = h + 7 * u end
     -- (an egg's one row: a little more room at its foot as the text grows; the full card has room)
     if R.egg and h > 0 then h = h + grown() * 2 end
     return h
@@ -299,8 +316,10 @@ return function(K, env, T, st, A, TABS)
     if h == 0 then return 0 end
     K.glass(K.R(x, y, w, h), 4)
     local f = enter(clock, 0.15, 0.7)
-    local yy = y + 3
-    local lw = 13
+    local yy = y + 3 * u
+    local lw = big and 11 or 13
+    -- (the numbers' room at the right)
+    local nr = big and 34 or 24
     if not R.egg then
       K.bold(word("dex.stat.hp"), x + 4, yy, 3.6, C.ink)
       local bx = x + 4 + lw
@@ -312,31 +331,31 @@ return function(K, env, T, st, A, TABS)
         bx = max(bx, x + 4 + K.width(word("dex.stat.hp"), 3.6) + 2 + sw + 2)
       end
       local k = R.maxHp > 0 and R.hp / R.maxHp or 0
-      bar(bx, yy + 1.2, x + w - 26 - bx, 2.4, k * f, k > 0.5 and C.hpGood or (k > 0.2 and C.hpMid or C.hpLow))
-      K.text(vt.hp, x + w - 24, yy, 3.6, C.ink, "right", 20)
-      yy = yy + 6
+      bar(bx, yy + 1.2, x + w - nr - 2 - bx, big and 3 or 2.4, k * f, k > 0.5 and C.hpGood or (k > 0.2 and C.hpMid or C.hpLow))
+      K.text(vt.hp, x + w - nr, yy, 3.6, C.ink, "right", nr - 4)
+      yy = yy + 6 * u
       K.bold(word("sum.exp"), x + 4, yy, 3.6, C.ink)
       K.text(vt.exp, x + w - 34, yy, 3.6, C.ink, "right", 30)
-      yy = yy + 5.4
+      yy = yy + 5.4 * u
       bar(x + 4, yy, w - 8, 1.8, (R.expPct or 0) * f, C.exp)
-      yy = yy + 3.4
+      yy = yy + 3.4 * u
       K.text(word("sum.next"), x + 4, yy, 3.2, C.soft)
       K.text(vt.next, x + w - 34, yy, 3.2, C.soft, "right", 30)
-      yy = yy + 6.6
+      yy = yy + 6.6 * u
     end
     if R.itemName then
       if R.itemId and env.itemIcon then pcall(env.itemIcon, R.itemId, x + 3.2, yy - 0.8, 5.6, K.getFade()) end
       K.text(word("sum.item"), x + 10, yy, 3.4, C.soft)
       K.text(R.itemName, x + 10, yy, K.fit(R.itemName, 3.6, w - 34 - extra(word("sum.item"), 3.4)), C.ink, "right",
         w - 14)
-      yy = yy + 7
+      yy = yy + 7 * u
     end
     if R.friendship then
       K.text(word("sum.friendship"), x + 4, yy, 3.4, C.soft)
       local fx = x + 4 + K.width(word("sum.friendship"), 3.4) + 3
       heart(fx, yy + 0.3, 3.4, C.heart, K.getFade())
       bar(fx + 4.5, yy + 1.1, x + w - 4 - fx - 4.5, 2, R.friendship / 255 * f, C.heart)
-      yy = yy + 7
+      yy = yy + 7 * u
     end
     if R.dmax then
       K.text(word("sum.dmax"), x + 4, yy, 3.4, C.soft)
@@ -376,14 +395,14 @@ return function(K, env, T, st, A, TABS)
       if K.width(r.value, 3.6) <= w - lw - 3 then
         if i % 2 == 1 then
           K.col(C.track, 0.35)
-          K.box("fill", K.R(x, yy - 0.8, w, 6.4), 2)
+          K.box("fill", K.R(x, yy - 0.8 * u, w, 6.4 * u), 2)
         end
         K.text(r.label, x + 1.5, yy + 0.2, 3.4, C.soft)
         K.text(r.value, x + lw, yy + 0.1, 3.6, tint, "right", w - lw - 1.5)
-        rh = 6.4
+        rh = 6.4 * u
       else
         local lines = wrap(S, INFO_SLOT[i] or "ix", r.value, w - 6, 3.6)
-        rh = 5.2 + grown() * 3 + #lines * lineH(3.6) + 1.2
+        rh = 5.2 + grown() * 3 + #lines * lineH(3.6) + 1.2 * u
         if i % 2 == 1 then
           K.col(C.track, 0.35)
           K.box("fill", K.R(x, yy - 0.8, w, rh), 2)
@@ -483,19 +502,19 @@ return function(K, env, T, st, A, TABS)
     -- (the label and its number apart as the text grows)
     local g = grown() * 1.8
     for j = 1, n do
-      local lx, ly = corner(j, n, cx, cy, rad + 6.5, 1)
-      K.text(word(R.radarKeys[j]), lx - 9, ly - 3.8 - g, 3, C.soft, "center", 18, a)
+      local lx, ly = corner(j, n, cx, cy, rad + (big and 9.5 or 6.5), 1)
+      K.text(word(R.radarKeys[j]), lx - 12, ly - 3.8 - g, 3, C.soft, "center", 24, a)
       K.bold(num(floor(S.shown[j] + 0.5)), lx - 9, ly - 0.6 + g, 3.3, C.ink, "center", 18, a)
     end
   end
   local function statsTab(x, y, w, R, S, clock, dt)
     for j = 1, #R.radar do S.shown[j] = approach(S.shown[j], R.radar[j], dt, 8) end
     -- (wide: the radar, small and labelled, at the left, the table beside it; narrow: one over the other)
-    local wide = w >= 108
+    local wide = w >= 108 and not big
     local yy = y
-    local rad = wide and 10 or min(19, w * 0.2)
+    local rad = wide and 10 or min(big and 24 or 19, w * 0.2)
     local rx = wide and (x + 23) or (x + w / 2)
-    local ry = wide and (y + 11.5 + rad) or (y + 11 + rad)
+    local ry = wide and (y + 11.5 + rad) or (y + 11 + rad + (big and 3 or 0))
     -- (the radar's title, the EV total)
     K.bold(word("sum.evs"), x + 1.5, yy, 3.8, C.ink)
     radar(rx, ry, rad, R, S, true, 1)
@@ -508,7 +527,7 @@ return function(K, env, T, st, A, TABS)
         K.text(evPair(R.evTotalMax * 100000 + R.evTotal), x, ry + rad + 11.5, 3.2, C.soft, "center", 46)
       else
         K.text(evPair(R.evTotalMax * 100000 + R.evTotal), tx, ty, 3.4, C.soft, "right", w - 1.5)
-        ty = ty + 5
+        ty = ty + 5 * u
       end
     end
     if wide then ty = y + 1 end
@@ -518,15 +537,15 @@ return function(K, env, T, st, A, TABS)
     local vr = vx + 6 + min(grown() * 20, max(0, ivx - 3 - (vx + 6)))
     K.text(word("sum.col.iv"), ivx - 2, ty, 3, C.faint, "center", 10)
     K.text(word("sum.col.ev"), ivx + 10, ty, 3, C.faint)
-    ty = ty + 4.4
+    ty = ty + 4.4 * u
     for i = 1, #R.rows do
       local r = R.rows[i]
       local ein = rowIn(clock, i)
       rise(ein, 3)
-      local ry2 = ty + (i - 1) * 6.6
+      local ry2 = ty + (i - 1) * 6.6 * u
       if i % 2 == 0 then
         K.col(C.track, 0.35)
-        K.box("fill", K.R(tx, ry2 - 0.9, tw, 6.4), 2)
+        K.box("fill", K.R(tx, ry2 - 0.9 * u, tw, 6.4 * u), 2)
       end
       K.col(STAT_C[i] or C.faint)
       G.circle("fill", K.X(tx + 1.6), K.Y(ry2 + 2.1), 0.9 * K.sc)
@@ -548,17 +567,17 @@ return function(K, env, T, st, A, TABS)
       end
       K.bold(vs, tx, ry2, 3.6, C.ink, "right", vr - tx)
       local best = r.iv >= (R.ivMax or 31)
-      local ivw = 8
+      local ivw = big and 11 or 8
       K.col(best and C.gold or C.track, best and 1 or 0.9)
-      K.box("fill", K.R(ivx - ivw / 2 + 3, ry2 - 0.2, ivw, 4.6), 2.3)
+      K.box("fill", K.R(ivx - ivw / 2 + 3, ry2 - (big and 0.8 or 0.2), ivw, big and 6 or 4.6), big and 3 or 2.3)
       K.text(num(r.iv), ivx - ivw / 2 + 3, ry2 + 0.3, 3.2, best and C.white or C.ink, "center", ivw)
       local ex = ivx + 10
-      local ew = x + w - ex - 12
+      local ew = x + w - ex - (big and 15 or 12)
       bar(ex, ry2 + 1.3, ew, 1.8, r.ev / max(1, R.evMax or 252), STAT_C[i] or C.faint)
-      K.text(num(r.ev), ex + ew + 0.5, ry2 + 0.3, 3.2, C.soft, "right", 11)
+      K.text(num(r.ev), ex + ew + 0.5, ry2 + 0.3, 3.2, C.soft, "right", big and 14 or 11)
       settle(ein)
     end
-    ty = ty + #R.rows * 6.6
+    ty = ty + #R.rows * 6.6 * u
     return max(ty, wide and (ry + rad + 16) or ty) - y
   end
 
@@ -575,12 +594,14 @@ return function(K, env, T, st, A, TABS)
     -- something: its question)
     local learn = S.learn
     local n = #moves + (learn and 1 or 0)
-    local rh = 10
+    local rh = K.tap(10)
+    -- (its words down the row's middle, the PP's room)
+    local o, pr = (rh - 10) / 2, big and 21 or 18
     local yy = y
     if learn or S.choose then
       local q = word(S.choose or "sum.forget")
       K.bold(q, x + 1.5, yy, K.fit(q, 4, w - 3), C.accent)
-      yy = yy + 6.5
+      yy = yy + 6.5 * u
     end
     if n == 0 then
       K.text(word("dex.moves.none"), x + 2, yy + 1, 3.6, C.soft)
@@ -619,8 +640,8 @@ return function(K, env, T, st, A, TABS)
         local tag = word("sum.new")
         local tw = K.width(tag, 2.8) + 4
         K.col(C.swap)
-        K.box("fill", K.R(x + 1.5, ry + 1.9, tw, 4.4), 2.2)
-        K.bold(tag, x + 1.5, ry + 2.4, 2.8, C.white, "center", tw)
+        K.box("fill", K.R(x + 1.5, ry + 1.9 + o, tw, 4.4), 2.2)
+        K.bold(tag, x + 1.5, ry + 2.4 + o, 2.8, C.white, "center", tw)
         nx = x + tw + 1.5
       end
       if S.swap == i then
@@ -629,16 +650,16 @@ return function(K, env, T, st, A, TABS)
         K.box("fill", sb, 2.5)
         K.ring(sb, 2.5, C.swap, 0.9, 0.7)
       end
-      local pw = pill(m.typeId, m.typeName, nx + 1.5, ry + 1.8, 5.4, 3.1) + (nx - x)
-      K.bold(m.name, x + 3.5 + pw, ry + 1.5, K.fit(m.name, 4, w - pw - 30), C.ink)
+      local pw = pill(m.typeId, m.typeName, nx + 1.5, ry + 1.8 + o * 0.7, big and 6.6 or 5.4, 3.1) + (nx - x)
+      K.bold(m.name, x + 3.5 + pw, ry + 1.5 + o, K.fit(m.name, 4, w - pw - (big and 40 or 30)), C.ink)
       if not m.status then
         K.col(m.physical and C.phys or C.spec)
-        G.circle("fill", K.X(x + w - 26), K.Y(ry + 4.3), 1.1 * K.sc)
+        G.circle("fill", K.X(x + w - (big and 32 or 26)), K.Y(ry + 4.3 + o), 1.1 * K.sc)
       end
-      K.text(word("sum.pp"), x + w - 23, ry + 2.1, 3, C.soft)
-      K.text(m.ppText, x + w - 18, ry + 1.6, 3.6, ppColour(m), "right", 16.5)
+      K.text(word("sum.pp"), x + w - (big and 29 or 23), ry + 2.1 + o, 3, C.soft)
+      K.text(m.ppText, x + w - pr, ry + 1.6 + o * 0.8, 3.6, ppColour(m), "right", pr - 1.5)
       local pc = ppColour(m)
-      bar(x + w - 18, ry + 6.5, 16.5, 1, m.maxPp > 0 and m.pp / m.maxPp or 0, pc == C.ink and C.exp or pc)
+      bar(x + w - pr, ry + 6.5 + o * 1.5, pr - 1.5, 1, m.maxPp > 0 and m.pp / m.maxPp or 0, pc == C.ink and C.exp or pc)
       K.addHit(K.R(x, ry, w, rh), "win", A.SUM_MOVE + i, pageArea)
       settle(ein)
     end
@@ -647,12 +668,14 @@ return function(K, env, T, st, A, TABS)
     if S.hm then
       local hm = word("sum.hm")
       K.text(hm, x + 1.5, yy, K.fit(hm, 3.4, w - 3), C.ppOut)
-      yy = yy + 6
+      yy = yy + 6 * u
     end
     local m = sel and (moves[sel] or (sel == n and learn) or nil)
     if not m then
-      K.text(word("sum.movesHint"), x + 1.5, yy, K.fit(word("sum.movesHint"), 3.4, w - 3), C.soft)
-      return yy + 6 - y
+      -- (nothing but a finger: a tap, not a button)
+      local hint = word(K.hintsShown() and "sum.movesHint" or "sum.movesTap")
+      K.text(hint, x + 1.5, yy, K.fit(hint, 3.4, w - 3), C.soft)
+      return yy + 6 * u - y
     end
     -- (the chosen one: power, accuracy, category; its words; its contest side)
     local cw = (w - 3) / 3
@@ -660,13 +683,13 @@ return function(K, env, T, st, A, TABS)
     for j = 1, 3 do
       local bx = x + (j - 1) * (cw + 1.5)
       K.col(C.white, 0.45 * K.getFade())
-      K.box("fill", K.R(bx, yy, cw, 11), 2.5)
+      K.box("fill", K.R(bx, yy, cw, 11 * u), 2.5)
       local lab = word(j == 1 and "dex.col.power" or (j == 2 and "dex.col.acc" or "sum.cat"))
-      K.text(lab, bx + 2, yy + 1, roomy(lab, 2.9, cw - 4), C.soft)
+      K.text(lab, bx + 2, yy + 1 * u, roomy(lab, 2.9, cw - 4), C.soft)
       local v = j == 1 and m.powerText or (j == 2 and m.accText or cat)
-      K.bold(v, bx + 2, yy + 5, K.fit(v, 3.8, cw - 4), C.ink)
+      K.bold(v, bx + 2, yy + 5 * u + (big and 0.6 or 0), K.fit(v, 3.8, cw - 4), C.ink)
     end
-    yy = yy + 13
+    yy = yy + 11 * u + 2
     if m.desc and m.desc ~= "" then
       local lines = wrap(S, "mv", m.desc, w - 3, 3.6)
       yy = yy + drawLines(lines, x + 1.5, yy, 3.6, C.ink) + 2
@@ -704,9 +727,10 @@ return function(K, env, T, st, A, TABS)
   -- the tabs' switch and the chosen one's card -> its height
   local function tabCard(x, y, w, R, S, clock, dt)
     mv.tabX = approach(mv.tabX, S.tab, dt, 18)
-    K.glassSwitch(x, y, w, 8, mv.tabX, "win", A.SUM_TAB + 1, word(TABS[1]), A.SUM_TAB + 2, word(TABS[2]),
+    local th = K.tabH(8)
+    K.glassSwitch(x, y, w, th, mv.tabX, "win", A.SUM_TAB + 1, word(TABS[1]), A.SUM_TAB + 2, word(TABS[2]),
       A.SUM_TAB + 3, word(TABS[3]), 4.2)
-    local cy = y + 10
+    local cy = y + th + 2
     local ch = max(12, S.cardH or 30)
     K.glass(K.R(x, cy, w, ch), 4)
     local inner
@@ -718,7 +742,7 @@ return function(K, env, T, st, A, TABS)
       S.detailB = cy + 3 + inner + 3
     end
     S.cardH = inner + 6
-    return 10 + S.cardH
+    return th + 2 + S.cardH
   end
 
   -- ------- the whole page
@@ -759,7 +783,7 @@ return function(K, env, T, st, A, TABS)
     vt.next = R.expNext and tostring(R.expNext) or "—"
   end
 
-  function V.draw(body, clock, portrait, S)
+  local function draw(body, clock, portrait, S)
     local x, y, w, h = body[1], body[2], body[3], body[4]
     bodyNow = body
     G = K.graphics()
@@ -803,7 +827,7 @@ return function(K, env, T, st, A, TABS)
       K.scissor(body)
     end
     drawTop(x + M, y + 1, w - M * 2, S)
-    local top = y + TOP_H + 2
+    local top = y + topH + 2
     local ah = y + h - M - top
     pageArea = K.R(x, top, w, ah + M)
     mv.top = approach(mv.top, S.top, dt, 18)
@@ -846,7 +870,7 @@ return function(K, env, T, st, A, TABS)
     local yy = top - mv.top
     local c0 = enter(clock, 0)
     rise(c0, 6)
-    yy = yy + hero(cx, yy, cw, HERO_H, R, S, clock) + GAP
+    yy = yy + hero(cx, yy, cw, big and HERO_TALL or HERO_H, R, S, clock) + GAP
     settle(c0)
     local c1 = enter(clock, 0.06)
     rise(c1, 7)
@@ -871,6 +895,17 @@ return function(K, env, T, st, A, TABS)
     K.scissor(bodyNow)
     K.scrollbar(x + w - M + 0.4, top, ah, mv.top, ah, max(ah, S.h))
     if slid ~= 0 then K.slideEnd() end
+  end
+
+  function V.draw(body, clock, portrait, S)
+    big = K.tall()
+    u = big and ROOMY or 1
+    topH = big and K.navH(TOP_H) + 1 or TOP_H
+    if not big then return draw(body, clock, portrait, S) end
+    K.textZoom(ZOOM)
+    local ok, err = pcall(draw, body, clock, portrait, S)
+    K.textZoom(1)
+    if not ok then error(err, 0) end
   end
 
   return V

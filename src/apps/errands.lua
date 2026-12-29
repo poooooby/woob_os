@@ -471,11 +471,12 @@ return function(ctx, env)
   -- ------- Jobs | Out: the thumb sliding; the count of teams back on Out
   local function drawTabs(x, y, w, clock)
     mv.tabX = K.approach(mv.tabX, st.tab == "jobs" and 1 or 2, mv.dt, 18)
-    K.glassSwitch(x, y, w, 8, mv.tabX, "win", TAB_JOBS, T("errands.jobs"), TAB_OUT, T("errands.out"), nil, nil, 4.2)
+    local h = K.tabH(8)
+    K.glassSwitch(x, y, w, h, mv.tabX, "win", TAB_JOBS, T("errands.jobs"), TAB_OUT, T("errands.out"), nil, nil, 4.2)
     local back = Er.waiting()
     if back > 0 then
       local G = K.graphics()
-      local bx, by = x + w - 5, y + 4
+      local bx, by = x + w - 5, y + h / 2
       K.glow(bx, by, 5, 5, C.green, 0.25 + 0.15 * sin(clock * 4))
       K.col(C.green)
       G.circle("fill", K.X(bx), K.Y(by), (2.7 + 0.2 * sin(clock * 5)) * K.sc)
@@ -511,34 +512,44 @@ return function(ctx, env)
     local job = Er.job(p.job)
     local since = clock - mv.jobAt
     K.glass(K.R(x, y, w, h), 6)
+    -- (g: what the text size adds to a line of 1 unit; bh the button; a phone's: the lines at the foot 4 more apart in
+    -- all (sp), the hero as tall as what's left over them and the words)
+    local g = K.textScale() - 1
+    local bh, tall = K.tap(10), K.tall()
+    local sp = tall and 1 or 0
+    local ty = y + h - 30 - bh - g * 17 - sp * 4
+    local hh, ds = 21, 3.5
+    if tall then hh, ds = max(21, min(58, ty - y - 28)), 4.2 end
     -- (the hero: the job's colour, its tile, its picture big and faint at the right)
-    local hero = K.R(x + 2, y + 2, w - 4, 21)
+    local hero = K.R(x + 2, y + 2, w - 4, hh)
     K.grad(hero, 4.5, K.light(job.color, 0.12), K.dark(job.color, 0.22))
     K.grad(K.R(hero[1], hero[2], hero[3], 10), 4.5, GLOSS_TOP, GLOSS_FOOT, 0.6)
     if env.glyph then
-      pcall(env.glyph, K.graphics(), job.glyph, K.X(hero[1] + hero[3] - 11), K.Y(hero[2] + hero[4] / 2),
-        19 * K.sc, 0.2 * K.getFade(), job.color)
+      local gs = min(36, hh - 2)
+      pcall(env.glyph, K.graphics(), job.glyph, K.X(hero[1] + hero[3] - max(11, gs * 0.6)), K.Y(hero[2] + hero[4] / 2),
+        gs * K.sc, 0.2 * K.getFade(), job.color)
     end
     local e0 = 0.7 + 0.3 * K.outBack(since / 0.4)
-    popIn(hero[1] + 10.5, hero[2] + 10.5, e0)
-    tile(job, hero[1] + 3, hero[2] + 3 - sin(clock * 2.2) * 0.6, 15)
+    local hm = hero[2] + hh / 2
+    local ts = min(26, hh - 6)
+    popIn(hero[1] + 3 + ts / 2, hm, e0)
+    tile(job, hero[1] + 3, hm - ts / 2 - sin(clock * 2.2) * 0.6, ts)
     popOut(e0)
     local name = T("errands.job." .. job.id)
-    local tx = hero[1] + 21
+    local tx = hero[1] + 6 + ts
     local e1 = K.stagger(since, 1, 0.04, 0.3)
     K.rise(e1, 0, 5)
-    K.label(name, tx, hero[2] + 3.6, K.fit(name, 5.4, hero[1] + hero[3] - tx - 20), C.white)
-    K.label(hoursText(p.hours), tx, hero[2] + 11.6, 3.8, C.white, nil, nil, 0.9)
+    K.label(name, tx, hm - 6.9, tall and K.fit(name, 6.4, hero[1] + hero[3] - tx - 3)
+      or K.fit(name, 5.4, hero[1] + hero[3] - tx - 20), C.white)
+    K.label(hoursText(p.hours), tx, hm + 1.1 + sp, 3.8, C.white, nil, nil, 0.9)
     K.settle(e1)
     -- (what it is)
     local e2 = K.stagger(since, 2, 0.04, 0.3)
     K.rise(e2, 3)
-    -- (g: what the text size adds to a line of 1 unit; the lines at the foot stacked that much
-    -- further apart, from as much higher up; the words above shrunk, when they must, to stay clear)
-    local g = K.textScale() - 1
-    local ty = y + h - 40 - g * 17
+    -- (the lines at the foot stacked g further apart, from as much higher up; the words above shrunk, when they
+    -- must, to stay clear)
     local desc = T("errands.desc." .. job.id)
-    K.text(desc, x + 4, y + 26, fitWrap(desc, 3.5, w - 8, ty - y - 26.5), C.soft, "left", w - 8)
+    K.text(desc, x + 4, y + hh + 5, fitWrap(desc, ds, w - 8, ty - y - hh - 5.5), C.soft, "left", w - 8)
     K.settle(e2)
     -- (the types it favours, popping in in turn; the level; the pay)
     local e3 = K.stagger(since, 3, 0.04, 0.3)
@@ -554,15 +565,15 @@ return function(ctx, env)
     end
     local e4 = K.stagger(since, 5, 0.04, 0.3)
     K.rise(e4, 3)
-    chip(bestText(job.level), x + 4, ty + 11.5 + g * 6.5, 3.3, C.soft)
+    chip(bestText(job.level), x + 4, ty + 11.5 + g * 6.5 + sp, 3.3, C.soft)
     local f = p.hours >= 8 and 5 or (p.hours >= 4 and 3 or 1)
-    K.text(T("errands.pays"), x + 4, ty + 18.2 + g * 11.1, 3.2, C.faint)
-    local my = ty + 22 + g * 14.6
+    K.text(T("errands.pays"), x + 4, ty + 18.2 + g * 11.1 + sp * 2, 3.2, C.faint)
+    local my = ty + 22 + g * 14.6 + sp * 2.5
     local lw2 = money(job.money[1] * f, x + 4, my, 4, C.gold)
     K.text("-", x + 5.5 + lw2, my, 4, C.soft)
     money(job.money[2] * f, x + 9 + lw2 + K.width("-", 4) * g / (1 + g) + g * 2, my, 4, C.gold)
     K.settle(e4)
-    local gb = K.R(x + 4, y + h - 13, w - 8, 10)
+    local gb = K.R(x + 4, y + h - 3 - bh, w - 8, bh)
     local can = not p.taken and #Er.out() < Er.MAX
     button(gb, T(p.taken and "errands.taken" or "errands.chooseTeam"), can, st.keys and can, K.light(job.color, 0.08),
       K.dark(job.color, 0.2), clock)
@@ -574,8 +585,11 @@ return function(ctx, env)
     if n == 0 then return end
     local wide = w >= NARROW
     local since = clock - mv.tabAt
-    local lw = floor(w * 0.4)
-    local ch = wide and (h - (n - 1) * GAP) / n or 22
+    -- (list: one under another, each with its name -- beside the chosen one's card, or over it on a tall phone)
+    local over = not wide and K.tall() and h >= 150
+    local list = wide or over
+    local lw = over and w or floor(w * 0.4)
+    local ch = wide and (h - (n - 1) * GAP) / n or (over and 20 or 22)
     local cw = (w - (n - 1) * GAP) / n
     if mv.jobY == nil then mv.jobY = st.job end
     mv.jobY = K.approach(mv.jobY, st.job, mv.dt, 20)
@@ -583,20 +597,20 @@ return function(ctx, env)
     for i = 1, n do
       local e = K.stagger(since, i - 1, 0.05, 0.3)
       K.rise(e, 5)
-      local b = wide and K.R(x, y + (i - 1) * (ch + GAP), lw, ch) or K.R(x + (i - 1) * (cw + GAP), y, cw, ch)
+      local b = list and K.R(x, y + (i - 1) * (ch + GAP), lw, ch) or K.R(x + (i - 1) * (cw + GAP), y, cw, ch)
       K.glass(b, 5, board[i].taken and 0.3 or 0.5)
       K.settle(e)
     end
     local e0 = K.stagger(since, 1, 0.05, 0.3)
     K.rise(e0, 0)
-    if wide then glide(K.R(x, y + (mv.jobY - 1) * (ch + GAP), lw, ch), 5)
+    if list then glide(K.R(x, y + (mv.jobY - 1) * (ch + GAP), lw, ch), 5)
     else glide(K.R(x + (mv.jobY - 1) * (cw + GAP), y, cw, ch), 5) end
     K.settle(e0)
     for i = 1, n do
       local e = K.stagger(since, i - 1, 0.05, 0.3)
       K.rise(e, 5)
-      local b = wide and K.R(x, y + (i - 1) * (ch + GAP), lw, ch) or K.R(x + (i - 1) * (cw + GAP), y, cw, ch)
-      jobCard(i, board[i], b, clock, wide)
+      local b = list and K.R(x, y + (i - 1) * (ch + GAP), lw, ch) or K.R(x + (i - 1) * (cw + GAP), y, cw, ch)
+      jobCard(i, board[i], b, clock, list)
       K.settle(e)
     end
     -- (the chosen job's card sliding in as the choice changes)
@@ -604,6 +618,7 @@ return function(ctx, env)
     if not p then return end
     local dx, dy, dw, dh
     if wide then dx, dy, dw, dh = x + lw + GAP + 1, y, w - lw - GAP - 1, h
+    elseif over then dx, dy, dw, dh = x, y + n * (ch + GAP), w, h - n * (ch + GAP)
     else dx, dy, dw, dh = x, y + ch + GAP, w, h - ch - GAP end
     local ed = min(K.stagger(since, 2, 0.05, 0.34), 0.4 + 0.6 * K.outCubic((clock - mv.jobAt) / 0.3))
     K.rise(ed, wide and 0 or 4, wide and 7 or 0)
@@ -614,32 +629,49 @@ return function(ctx, env)
   -- ------- the picker: the box's Pokémon, the team's three slots, how well they suit it, Send
   local function drawPickTop(x, y, w, job)
     local label = T("errands.jobs")
-    K.chevron(x + 2, y + 4.5, 4.2, C.accent, -1)
-    K.text(label, x + 4.8, y + 2, 4.2, C.accent)
-    K.addHit(K.R(x - 1, y, K.width(label, 4.2) + 9, 9), "win", TAB_JOBS)
+    local side, d = K.width(label, 4.2) + 10, 0
+    if K.tall() then
+      local ph = K.navH(9)
+      side, d = K.pill(label, x, y + 0.5, ph, "win", TAB_JOBS, true) + 2, (ph - 8) / 2
+    else
+      K.chevron(x + 2, y + 4.5, 4.2, C.accent, -1)
+      K.text(label, x + 4.8, y + 2, 4.2, C.accent)
+      K.addHit(K.R(x - 1, y, K.width(label, 4.2) + 9, 9), "win", TAB_JOBS)
+    end
     local name = T("errands.job." .. job.id)
-    local side = K.width(label, 4.2) + 10
-    K.bold(name, x + side, y + 2, K.fit(name, 4.6, w - side * 2), C.ink, "center", w - side * 2)
+    K.bold(name, x + side, y + 2 + d, K.fit(name, 4.6, w - side * 2), C.ink, "center", w - side * 2)
   end
   local function drawList(x, y, w, h, clock)
     local G = K.graphics()
     K.glass(K.R(x, y, w, h), 5)
-    K.chevron(x + 5, y + 5.3, 4, C.accent, -1)
-    K.addHit(K.R(x, y, 12, 10), "win", BOX_PREV)
-    K.chevron(x + w - 5, y + 5.3, 4, C.accent, 1)
-    K.addHit(K.R(x + w - 12, y, 12, 10), "win", BOX_NEXT)
+    -- (hx: what a phone's head is taller by, its arrows round)
+    local tall = K.tall()
+    local hx = tall and K.navH(10) + 2 - 10 or 0
+    if tall then
+      K.arrowPill("left", x + 1, y + 1, K.navH(10), "win", BOX_PREV)
+      K.arrowPill("right", x + w - 1 - K.navH(10), y + 1, K.navH(10), "win", BOX_NEXT)
+    else
+      K.chevron(x + 5, y + 5.3, 4, C.accent, -1)
+      K.addHit(K.R(x, y, 12, 10), "win", BOX_PREV)
+      K.chevron(x + w - 5, y + 5.3, 4, C.accent, 1)
+      K.addHit(K.R(x + w - 12, y, 12, 10), "win", BOX_NEXT)
+    end
     local since = clock - mv.boxAt
     local eb = K.outCubic(since / 0.26)
     local bname = st.box == 0 and T("boxes.party") or Bx.boxName(session(), st.box) or ""
-    K.bold(bname, x + 12 + (1 - eb) * mv.boxDir * 6, y + 2.7, K.fit(bname, 4.6, w - 26), C.ink, "center", w - 24, eb)
-    K.hairline(x + 2, y + 10, w - 4)
-    local top = y + 10.5
+    K.bold(bname, x + 12 + (1 - eb) * mv.boxDir * 6, y + 2.7 + hx / 2, K.fit(bname, 4.6, w - 26 - hx), C.ink, "center", w - 24, eb)
+    K.hairline(x + 2, y + 10 + hx, w - 4)
+    local top = y + 10.5 + hx
     local lh = y + h - 1 - top
     -- (a row as much taller as the text size makes its words; the same step for the scroll and the hits)
     local g = K.textScale() - 1
-    local rh = ROW_H + g * 6
-    st.rowH = rh
+    local rh = K.tap(ROW_H) + g * 6
     st.visible = max(1, floor(lh / rh))
+    -- (a phone's: whole rows to the foot)
+    if tall and #st.rows > st.visible then rh = lh / st.visible end
+    st.rowH = rh
+    -- (dr: what a row's words and icon are lower by, in its middle)
+    local dr = (rh - ROW_H) / 2
     -- (the cursor kept in view, unless the list was scrolled by hand since it last moved)
     if st.cursor ~= st.followed then st.followed, st.free = st.cursor, false end
     if not st.free then
@@ -674,15 +706,15 @@ return function(ctx, env)
         K.box("fill", rb, 3)
       end
       if env.monIconOf then
-        pcall(env.monIconOf, r.mon, x + 3, ry + 0.5 + g * 3, 11, floor(clock * 3) % 2, (r.ok and 1 or 0.4) * K.getFade())
+        pcall(env.monIconOf, r.mon, x + 3, ry + 0.5 + dr, 11, floor(clock * 3) % 2, (r.ok and 1 or 0.4) * K.getFade())
       end
-      K.text(r.name, x + 15, ry + (r.why and 1.2 + g * 1.5 or 3.4 + g * 3), K.fit(r.name, 4.4, w - 44), r.ok and C.ink or C.faint)
-      if r.why then K.text(r.why, x + 15, ry + 6.6 + g * 4.5, K.fit(r.why, 3.1, w - 40), C.warn) end
-      K.text(levelText(r.level), right - 18, ry + 3.4 + g * 3, 3.6, C.soft, "right", 18)
+      K.text(r.name, x + 15, ry + (r.why and 1.2 + dr * 0.5 or 3.4 + dr), K.fit(r.name, 4.4, w - 44), r.ok and C.ink or C.faint)
+      if r.why then K.text(r.why, x + 15, ry + 6.6 + dr * 1.5, K.fit(r.why, 3.1, w - 40), C.warn) end
+      K.text(levelText(r.level), right - 18, ry + 3.4 + dr, 3.6, C.soft, "right", 18)
       if r.fit then star(right - 22, ry + rh / 2, 1.6 + 0.3 * sin(clock * 5 + i)) end
       if at then
         -- (its place on the team)
-        local dcx, dcy = x + 13.2, ry + 2.6 + g * 3
+        local dcx, dcy = x + 13.2, ry + 2.6 + dr
         K.col(TINT)
         G.circle("fill", K.X(dcx), K.Y(dcy), 2.3 * K.sc)
         K.text(num(at), dcx - 2.5, dcy - 3 * 0.6, 3, C.white, "center", 5)
@@ -763,11 +795,12 @@ return function(ctx, env)
   -- (narrow: the team in a strip over the list)
   local function drawStrip(x, y, w, h, job, clock)
     K.glass(K.R(x, y, w, h), 5)
-    local s = 15
-    drawSlots(x + 3, y + 3, s, clock)
+    local s = K.tall() and 21 or 15
+    drawSlots(x + 3, K.tall() and y + (h - s) / 2 or y + 3, s, clock)
     local gx = x + 3 + 3 * s + 2 * GAP + 4
     drawGrade(gx, y + 3, x + w - 3 - gx, clock)
-    local sb = K.R(gx, y + h - 12, x + w - 3 - gx, 9)
+    local bh = K.tap(9)
+    local sb = K.R(gx, y + h - 3 - bh, x + w - 3 - gx, bh)
     button(sb, T("errands.send"), #st.team > 0, false, K.light(job.color, 0.08), K.dark(job.color, 0.2), clock)
     K.addHit(sb, "win", SEND)
   end
@@ -777,7 +810,7 @@ return function(ctx, env)
     local job = Er.job(p.job)
     local since = clock - mv.pickAt
     drawPickTop(x, y, w, job)
-    local top = y + 10
+    local top = y + 10 + (K.tall() and K.navH(9) - 7 or 0)
     local ah = y + h - top
     if w >= NARROW then
       local lw = floor(w * 0.56)
@@ -790,7 +823,7 @@ return function(ctx, env)
       drawTeam(x + lw + GAP + 1, top, w - lw - GAP - 1, ah, job, p, clock)
       K.settle(e2)
     else
-      local sh = 29
+      local sh = K.tall() and 34 or 29
       local e1 = K.stagger(since, 0, 0.06, 0.32)
       K.rise(e1, 6)
       drawStrip(x, top, w, sh, job, clock)
@@ -808,6 +841,10 @@ return function(ctx, env)
     local G = K.graphics()
     local job = Er.job(e.job)
     local x, y, w, h = b[1], b[2], b[3], b[4]
+    -- (a phone's: the button a thumb's, the team bigger on a route lower down)
+    local tall = K.tall()
+    local bh, bw = K.tap(9), tall and 34 or 26
+    local ms = tall and max(9, min(16, h - 38)) or 9
     if mv.outKey[i] ~= e.key then
       mv.outKey[i], mv.prog[i], mv.leftMin[i], mv.wasBack[i] = e.key, 0, -1, e.back and true or false
       mv.backAt[i] = e.back and clock or -10
@@ -835,6 +872,7 @@ return function(ctx, env)
     local right = x + w - 4
     -- (the route: dotted, a flag at its end, the team walking along it)
     local rx0, rx1, ry = x + 20, right - 32, y + 19
+    if tall then rx0, rx1, ry = x + 6 + ms, right - 6, y + h - bh - 6 end
     for d = 0, 24 do
       local on = d / 24 <= kk
       K.col(on and job.color or C.faint, on and 0.95 or 0.5)
@@ -846,17 +884,17 @@ return function(ctx, env)
     G.polygon("fill", K.X(rx1 + 0.4), K.Y(ry - 5), K.X(rx1 + 4.4 + sin(clock * 4) * 0.4), K.Y(ry - 3.8), K.X(rx1 + 0.4),
       K.Y(ry - 2.6))
     for m = 1, #e.team do
-      local px = rx0 + (rx1 - rx0) * kk - (m - 1) * 7 - 5
+      local px = rx0 + (rx1 - rx0) * kk - (m - 1) * ms * 7 / 9 - ms * 5 / 9
       local hop = e.back and 0 or abs(sin(clock * 6 + m)) * 1.2
       if env.monIconOf then
-        pcall(env.monIconOf, e.team[m], px, ry - 9.5 - hop, 9, floor(clock * 4 + m) % 2, K.getFade())
+        pcall(env.monIconOf, e.team[m], px, ry - ms - 0.5 - hop, ms, floor(clock * 4 + m) % 2, K.getFade())
       end
     end
     if e.back then
       local pe = K.outBack((clock - mv.backAt[i]) / 0.45)
       medal(right - 3, y + 6, 2.8 * pe, e.grade, clock)
       K.bold(T("errands.back"), right - 48, y + 4, 4, C.greenInk, "right", 41, min(1, pe))
-      local cb = K.R(right - 26, y + h - 12, 26, 9)
+      local cb = K.R(right - bw, y + h - 3 - bh, bw, bh)
       button(cb, T("errands.collect"), true, false, C.greenTop, C.greenFoot, clock)
       K.addHit(cb, "win", COLLECT + i)
     else
@@ -869,19 +907,20 @@ return function(ctx, env)
       local fe = K.outCubic((clock - mv.leftAt[i]) / 0.35)
       if fe < 1 then K.text(mv.leftOld[i], right - 60, y + 3.6 - fe * 3, 3.6, C.soft, "right", 60, 1 - fe) end
       K.text(leftText(mins), right - 60, y + 3.6 + (1 - fe) * 3, 3.6, C.soft, "right", 60, fe)
-      local rb = K.R(right - 26, y + h - 12, 26, 9)
+      local rb = K.R(right - bw, y + h - 3 - bh, bw, bh)
       local armed = st.recallKey == e.key and now() - st.recallAt <= 3
       button(rb, T("errands.recall"), armed, false, C.redTop, C.redFoot, clock)
       K.addHit(rb, "win", RECALL + i)
     end
     -- (what it brings back)
-    local wy = y + h - 9
-    local mw = money(e.reward.money, x + 20, wy, 3.8, C.gold)
+    local wx, wy = x + 20, y + h - 9
+    if tall then wx, wy = x + 5, y + h - 3 - bh / 2 - 2.3 end
+    local mw = money(e.reward.money, wx, wy, 3.8, C.gold)
     if env.itemIcon then
-      pcall(env.itemIcon, e.reward.item, x + 23 + mw, wy - 2, 7.5, K.getFade())
+      pcall(env.itemIcon, e.reward.item, wx + 3 + mw, wy - 2, 7.5, K.getFade())
       K.rescissor()
     end
-    K.text(timesText(e.reward.n), x + 31.5 + mw, wy, 3.4, C.soft)
+    K.text(timesText(e.reward.n), wx + 11.5 + mw, wy, 3.4, C.soft)
   end
   local function drawOut(x, y, w, h, clock)
     local out = Er.out()
@@ -896,7 +935,7 @@ return function(ctx, env)
       K.settle(e)
       return
     end
-    local ch = min(36, (h - (Er.MAX - 1) * GAP) / Er.MAX)
+    local ch = min(K.tall() and 56 or 36, (h - (Er.MAX - 1) * GAP) / Er.MAX)
     -- (the clock: os.time ticks once a second; the frames' clock makes it smooth in between)
     local t = os.time()
     if t ~= mv.secT then mv.secT, mv.secAt = t, clock end
@@ -995,7 +1034,7 @@ return function(ctx, env)
     else
       local tw = min(110, w - M * 2)
       drawTabs(x + (w - tw) / 2, y + 2, tw, clock)
-      local top = y + 12.5
+      local top = y + 4.5 + K.tabH(8)
       local ah = y + h - M - top
       if st.tab == "jobs" then drawJobs(x + M, top, w - M * 2, ah, clock)
       else drawOut(x + M, top, w - M * 2, ah, clock) end

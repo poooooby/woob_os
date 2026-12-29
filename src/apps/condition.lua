@@ -50,6 +50,7 @@ return function(ctx, env)
     mode = "party", cat = 1, rows = {}, cursor = 1, top = 0, visible = 6, compare = nil, sheet = false,
     blocks = {}, blockCursor = 1, toast = nil, shown = { 0, 0, 0, 0, 0 }, cshown = { 0, 0, 0, 0, 0 }, lastT = nil,
     grow = 0, seg = 1,
+    rowH = ROW_H,   -- (a row's height as drawn: taller on a phone)
   }
   -- (the backdrop's two lights, 0..1, eased toward the chosen one's colours)
   local lit = { 0.6, 0.6, 0.6, 0.6, 0.6, 0.6 }
@@ -225,7 +226,7 @@ return function(ctx, env)
 
   function W.scroll(dy)
     st.free = true
-    st.top = max(0, min(max(0, #st.rows - st.visible), st.top - dy / ROW_H))
+    st.top = max(0, min(max(0, #st.rows - st.visible), st.top - dy / st.rowH))
   end
 
   function W.hints()
@@ -311,6 +312,13 @@ return function(ctx, env)
     local cx, cy = x + w / 2, y + h / 2 + 5
     -- (a touch smaller as the corners' words grow, clear of the header and the sheen: nothing at 100%)
     local rad = max(4, min(w * 0.36, (h - 34 - (K.textScale() - 1) * 6) / 2))
+    -- (a phone: the sheen on one line at the foot, the chart between it and the header, its corners' words
+    -- inside the pane)
+    local tall = K.tall()
+    if tall then
+      rad = max(4, min(w * 0.31, (h - 47) / 1.81))
+      cy = y + 25.5 + rad + max(0, h - 47 - rad * 1.81) / 2
+    end
     -- (the values easing toward the chosen one's; a fed one's growing)
     for j = 1, 5 do
       st.shown[j] = K.approach(st.shown[j], r.conds[j], dt, 7)
@@ -390,6 +398,12 @@ return function(ctx, env)
     -- (the sheen as a bar along the foot, filling to it)
     mv.sheen = K.approach(mv.sheen, r.sheen, dt, 6)
     local sb = K.R(x + 6, y + h - 7, w - 12, 2.4)
+    local sheenY = y + h - 13
+    if tall then
+      local lead, tail = K.width(T("cond.sheen"), 3.6) + 3, K.width("255", 3.6) + 3
+      sb[1], sb[3], sb[4] = sb[1] + lead, sb[3] - lead - tail, 3
+      sheenY = sb[2] - 0.7
+    end
     K.col(WHITE, 0.15)
     K.box("fill", sb, 1.2)
     local fw = sb[3] * mv.sheen / 255
@@ -397,12 +411,16 @@ return function(ctx, env)
       K.col(SPARK)
       K.box("fill", K.R(sb[1], sb[2], max(2.4, fw), sb[4]), 1.2)
     end
-    K.text(T("cond.sheen"), x + 6, y + h - 13, 3.6, WHITE, nil, nil, 0.7)
-    K.text(num(floor(mv.sheen + 0.5)), x + 6, y + h - 13, 3.6, WHITE, "right", w - 12, 0.85)
+    K.text(T("cond.sheen"), x + 6, sheenY, 3.6, WHITE, nil, nil, 0.7)
+    K.text(num(floor(mv.sheen + 0.5)), x + 6, sheenY, 3.6, WHITE, "right", w - 12, 0.85)
   end
 
   local function drawList(x, y, w, h, focused, clock, dt)
-    st.visible = max(1, floor(h / ROW_H))
+    -- (a phone: taller rows, what's in them down the middle)
+    local rowH = K.tap(ROW_H)
+    local mid = (rowH - ROW_H) / 2
+    st.rowH = rowH
+    st.visible = max(1, floor(h / rowH))
     clamp()
     if #st.rows == 0 then return end
     -- (smooth to where the D-pad sent it; scrolled by hand, right where the hand left it)
@@ -410,7 +428,7 @@ return function(ctx, env)
     local top = mv.top
     -- (its pane as tall as the rows left from where the list will settle: a size that eases would make the
     -- kit a gradient for each)
-    K.glass(K.R(x, y, w, min(h, (#st.rows - st.top) * ROW_H)), 4, 0.55)
+    K.glass(K.R(x, y, w, min(h, (#st.rows - st.top) * rowH)), 4, 0.55)
     -- (scrolled by hand, the top falls between rows: from the row it's in, clipped to the list)
     local psx, psy, psw, psh
     if G.getScissor then psx, psy, psw, psh = G.getScissor() end
@@ -418,7 +436,7 @@ return function(ctx, env)
     K.scissor(area)
     -- (the chosen row's highlight, gliding from row to row)
     if mv.selY == nil then mv.selY = st.cursor else mv.selY = K.approach(mv.selY, st.cursor, dt, 24) end
-    local hb = K.R(x + 1, y + (mv.selY - 1 - top) * ROW_H + 0.5, w - 2, ROW_H - 1)
+    local hb = K.R(x + 1, y + (mv.selY - 1 - top) * rowH + 0.5, w - 2, rowH - 1)
     if focused then
       K.col(UI.accent)
       K.box("fill", hb, 3)
@@ -431,33 +449,33 @@ return function(ctx, env)
     local first = floor(top) + 1
     for i = first, min(#st.rows, first + st.visible) do
       local r = st.rows[i]
-      local ry = y + (i - 1 - top) * ROW_H
+      local ry = y + (i - 1 - top) * rowH
       local on = i == st.cursor
       local e = K.outCubic((since - (i - first) * 0.035) / 0.28)
       K.rise(e, 4)
       local ink = (on and focused) and WHITE or UI.label
-      if env.monIcon then pcall(env.monIcon, r.info.species, x + 1, ry - 0.5, 11, 0, 1, 1, 1, K.getFade()) end
-      local nw = w - 30
+      if env.monIcon then pcall(env.monIcon, r.info.species, x + 1, ry - 0.5, rowH, 0, 1, 1, 1, K.getFade()) end
+      local tx, nw = x + rowH + 2, w - 19 - rowH
       if r.whereText then
-        K.text(r.info.name, x + 13, ry + 1.3, K.fit(r.info.name, 4.2, nw), ink)
-        K.text(r.whereText, x + 13, ry + 6.5, K.fit(r.whereText, 3, nw), (on and focused) and WHITE or UI.secondary)
+        K.text(r.info.name, tx, ry + 1.3 + mid * 0.5, K.fit(r.info.name, 4.2, nw), ink)
+        K.text(r.whereText, tx, ry + 6.5 + mid * 1.4, K.fit(r.whereText, 3, nw), (on and focused) and WHITE or UI.secondary)
       else
-        K.text(r.info.name, x + 13, ry + 3, K.fit(r.info.name, 4.6, nw), ink)
+        K.text(r.info.name, tx, ry + 3 + mid, K.fit(r.info.name, 4.6, nw), ink)
       end
       -- (its value: the condition searched, or a mini pentagon's mean, filling as it rises in)
       local v = st.mode == "search" and r.conds[st.cat] or floor((r.conds[1] + r.conds[2] + r.conds[3] + r.conds[4]
         + r.conds[5]) / 5)
       local bx = x + w - 16
       K.col((on and focused) and WHITE or UI.fill, (on and focused) and 0.35 or 1)
-      K.box("fill", K.R(bx, ry + 4.4, 13, 2.4), 1.2)
+      K.box("fill", K.R(bx, ry + 4.4 + mid, 13, 2.4), 1.2)
       local fw = 13 * v / 255 * e
       if fw > 0.2 then
         K.col(st.mode == "search" and COLOR[st.cat] or UI.accent)
-        K.box("fill", K.R(bx, ry + 4.4, max(2.4, fw), 2.4), 1.2)
+        K.box("fill", K.R(bx, ry + 4.4 + mid, max(2.4, fw), 2.4), 1.2)
       end
-      if st.compare == r then K.ring(K.R(x + 1, ry + 0.5, w - 2, ROW_H - 1), 3, UI.yellow, 0.9, 0.6) end
-      if i > first and not on and i - 1 ~= st.cursor then K.hairline(x + 13, ry, w - 13) end
-      K.addHit(K.R(x, ry, w, ROW_H), "win", i, area)
+      if st.compare == r then K.ring(K.R(x + 1, ry + 0.5, w - 2, rowH - 1), 3, UI.yellow, 0.9, 0.6) end
+      if i > first and not on and i - 1 ~= st.cursor then K.hairline(tx, ry, w - rowH - 2) end
+      K.addHit(K.R(x, ry, w, rowH), "win", i, area)
       K.settle(e)
     end
     if psx then G.setScissor(psx, psy, psw, psh) else G.setScissor() end
@@ -466,15 +484,16 @@ return function(ctx, env)
 
   -- the five conditions' chips: clear glass tinted each one's colour, a thumb of the chosen one's sliding
   local function drawCats(x, y, w, dt)
-    local cw = w / 5
+    local cw, ch = w / 5, K.tabH(7)
+    local rad = ch / 2
     if mv.catX == nil then mv.catX = st.cat else mv.catX = K.approach(mv.catX, st.cat, dt, 18) end
     for j = 1, 5 do
-      local b = K.R(x + (j - 1) * cw + 0.5, y, cw - 1, 7)
+      local b = K.R(x + (j - 1) * cw + 0.5, y, cw - 1, ch)
       K.col(WHITE, 0.32)
-      K.box("fill", b, 3.5)
+      K.box("fill", b, rad)
       K.col(COLOR[j], 0.22)
-      K.box("fill", b, 3.5)
-      K.ring(b, 3.5, WHITE, 0.75, 0.3)
+      K.box("fill", b, rad)
+      K.ring(b, rad, WHITE, 0.75, 0.3)
     end
     -- (the thumb, its colour turning from one chip's to the next's as it slides)
     local lo = max(1, min(5, floor(mv.catX)))
@@ -483,16 +502,17 @@ return function(ctx, env)
     local c1, c2 = COLOR[lo], COLOR[hi]
     G.setColor((c1[1] + (c2[1] - c1[1]) * k) / 255, (c1[2] + (c2[2] - c1[2]) * k) / 255,
       (c1[3] + (c2[3] - c1[3]) * k) / 255, K.getFade())
-    local tb = K.R(x + (mv.catX - 1) * cw + 0.5, y, cw - 1, 7)
-    K.box("fill", tb, 3.5)
-    K.ring(tb, 3.5, WHITE, 0.6, 0.3)
+    local tb = K.R(x + (mv.catX - 1) * cw + 0.5, y, cw - 1, ch)
+    K.box("fill", tb, rad)
+    K.ring(tb, rad, WHITE, 0.6, 0.3)
+    local ty = 1.4 + (ch - 7) / 2
     for j = 1, 5 do
-      local b = K.R(x + (j - 1) * cw + 0.5, y, cw - 1, 7)
+      local b = K.R(x + (j - 1) * cw + 0.5, y, cw - 1, ch)
       local on = abs(mv.catX - j) < 0.5
       local word = T(NAME[j])
       local fs = K.fit(word, 3.6, b[3] - 1)
-      if on then K.bold(word, b[1], b[2] + 1.4, fs, WHITE, "center", b[3])
-      else K.text(word, b[1], b[2] + 1.4, fs, UI.label, "center", b[3]) end
+      if on then K.bold(word, b[1], b[2] + ty, fs, WHITE, "center", b[3])
+      else K.text(word, b[1], b[2] + ty, fs, UI.label, "center", b[3]) end
       K.addHit(b, "win", CAT + j)
     end
   end
@@ -511,7 +531,8 @@ return function(ctx, env)
   end
   local function drawButtons(x, y, w)
     local bw = (w - 2) / 2
-    local cb, pb = K.R(x, y, bw, 9), K.R(x + bw + 2, y, bw, 9)
+    local bh = K.tap(9)
+    local cb, pb = K.R(x, y, bw, bh), K.R(x + bw + 2, y, bw, bh)
     glassButton(cb, T(st.compare and "cond.compareOff" or "cond.compare"), st.compare ~= nil)
     glassButton(pb, blocksText(#st.blocks), false)
     K.addHit(cb, "win", COMPARE)
@@ -522,7 +543,11 @@ return function(ctx, env)
   local function drawSheet(x, y, w, h, clock, dt)
     local e = K.outCubic((clock - mv.sheetAt) / 0.22)
     K.dim(K.R(x, y, w, h), 0.25 * e)
+    -- (a phone: taller rows and buttons, as tall as its blocks need)
+    local lh, bh = K.tap(10), K.tap(9)
+    local mid = (lh - 10) / 2
     local sw, sh = min(w - 10, 150), min(h - 10, 110)
+    if K.tall() then sh = min(h - 10, 27 + bh + max(4, #st.blocks) * lh) end
     local b = K.R(x + (w - sw) / 2, y + (h - sh) / 2, sw, sh)
     K.rise(e, 6)
     K.shadow(b, 6, 1.6, 0.25)
@@ -532,8 +557,8 @@ return function(ctx, env)
     local gs = K.textScale() - 1
     K.bold(T("cond.blocks"), b[1] + 5, b[2] + 4 - gs * 1.5, 5.4, UI.label)
     if r then K.text(r.info.feedTo, b[1] + 5, b[2] + 11 + gs * 1.5, 4, UI.secondary) end
-    local ly, lh = b[2] + 18 + gs * 5, 10
-    local fits = max(1, floor((sh - 34 - gs * 5) / lh))
+    local ly = b[2] + 18 + gs * 5
+    local fits = max(1, floor((sh - 25 - bh - gs * 5 + 0.01) / lh))
     local top = max(0, min(st.blockCursor - fits, #st.blocks - fits))
     if mv.blockY == nil then mv.blockY = st.blockCursor else mv.blockY = K.approach(mv.blockY, st.blockCursor, dt, 24) end
     if #st.blocks > 0 then
@@ -548,23 +573,24 @@ return function(ctx, env)
       local rb = K.R(b[1] + 3, ry, sw - 6, lh)
       local ei = K.outCubic((since - (i - top) * 0.03) / 0.26)
       K.rise(ei, 3)
-      K.text(bl.name, rb[1] + 3, ry + 2.4, K.fit(bl.name, 4.2, sw * 0.45), on and WHITE or UI.label)
+      K.text(bl.name, rb[1] + 3, ry + 2.4 + mid, K.fit(bl.name, 4.2, sw * 0.45), on and WHITE or UI.label)
       -- (its five flavours as little bars, growing as it rises in, and its feel)
       local fx = rb[1] + sw * 0.5
       for j = 1, 5 do
         local v = bl.flavors[j]
         K.col(FLAVOR[j], v > 0 and 1 or 0.2)
-        local bh = 1 + 6 * min(1, v / 40) * ei
-        K.box("fill", K.R(fx + (j - 1) * 4, ry + lh - 2 - bh, 2.6, bh), 0.6)
+        local vh = 1 + 6 * min(1, v / 40) * ei
+        K.box("fill", K.R(fx + (j - 1) * 4, ry + lh - 2 - mid - vh, 2.6, vh), 0.6)
       end
-      K.text(num(bl.feel), rb[1], ry + 2.4, 4, on and WHITE or UI.secondary, "right", rb[3] - 3)
+      K.text(num(bl.feel), rb[1], ry + 2.4 + mid, 4, on and WHITE or UI.secondary, "right", rb[3] - 3)
       K.addHit(rb, "win", BLOCK + i)
       K.settle(ei)
     end
-    local fb = K.R(b[1] + sw - 30, b[2] + sh - 12, 26, 9)
+    local fw, xw = K.tall() and (sw - 11) / 2 or 26, K.tall() and (sw - 11) / 2 or 24
+    local fb = K.R(b[1] + sw - 4 - fw, b[2] + sh - 3 - bh, fw, bh)
     K.button(fb, T("cond.feed"), "accent", false, 4.4)
     K.addHit(fb, "win", FEED)
-    local xb = K.R(b[1] + 4, b[2] + sh - 12, 24, 9)
+    local xb = K.R(b[1] + 4, b[2] + sh - 3 - bh, xw, bh)
     K.button(xb, T("hint.back"), "gray", false, 4.4)
     K.addHit(xb, "win", CLOSE)
     K.settle(e)
@@ -619,23 +645,28 @@ return function(ctx, env)
     local since = clock - mv.openAt
     local o1, o2, o3 = K.outCubic(since / 0.4), K.outCubic((since - 0.06) / 0.4), K.outCubic((since - 0.12) / 0.4)
     K.rise(o1, 5)
-    K.glassSwitch(x + M, y + 2, portrait and w - M * 2 or min(110, w * 0.42), 8.5, st.seg, "win",
+    local tabH = K.tabH(8.5)
+    K.glassSwitch(x + M, y + 2, portrait and w - M * 2 or min(110, w * 0.42), tabH, st.seg, "win",
       SEG_PARTY, T("cond.party"), SEG_SEARCH, T("cond.search"), nil, nil, 4.3)
     K.settle(o1)
-    local top = y + 13
+    local top = y + 4.5 + tabH
     if portrait then
       if st.mode == "search" then
         drawCats(x + M, top, w - M * 2, dt)
-        top = top + 9
+        top = top + K.tabH(7) + 2
       end
       local ch = min(h * 0.55, w * 0.95)
+      -- (a phone: what six rows -- five under a search's chips -- and the buttons leave)
+      if K.tall() then
+        ch = max(h * 0.4, min(w * 0.95, y + h - M - top - GAP * 2 - K.tap(9) - K.tap(ROW_H) * min(st.mode == "search" and 5 or 6, max(1, #st.rows))))
+      end
       K.rise(o2, 7)
       drawChart(x + M, top, w - M * 2, ch, clock, dt)
       K.settle(o2)
       top = top + ch + GAP
       K.rise(o3, 7)
       drawButtons(x + M, top, w - M * 2)
-      top = top + 11
+      top = top + K.tap(9) + 2
       drawList(x + M, top, w - M * 2, y + h - M - top, not st.sheet, clock, dt)
       K.settle(o3)
     else

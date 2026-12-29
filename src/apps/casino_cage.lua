@@ -663,10 +663,12 @@ return function(ctx, env)
   end
   -- a list's frame: the cursor's band gliding, the rows clipped
   -- (the rows share the height out, so a whole number of them shows: ROW_H each, or a little more)
+  -- (a phone: never under a thumb's height)
   local function rowsIn(k, h)
-    local n = max(1, floor((h + 2.4) / ROW_H))
+    local least = K.tap(ROW_H)
+    local n = max(1, floor((h + (K.tall() and 0 or 2.4)) / least))
     vis[k] = n
-    mv.rh[k] = min(ROW_H + 3.4, h / n)
+    mv.rh[k] = min(least + 3.4, h / n)
     return mv.rh[k]
   end
   local function listStart(k, x, y, w, h, style)
@@ -1196,7 +1198,7 @@ return function(ctx, env)
     arrow(lx + w1 + size * 0.45, ly + size * 0.62, aw, ink, a)
     if toCash then Ck.cash(toN, lx + w1 + aw + size * 0.9, ly, size, c) else Ck.money(toN, lx + w1 + aw + size * 0.9, ly, size, c) end
     if badge and badge ~= "" then
-      local bs = 2.7 * zoom
+      local bs = (K.tall() and 3.2 or 2.7) * zoom
       local bw = K.width(badge, bs) + 3.2
       local bb = K.R(b[1] + b[3] - bw - 1.6, b[2] - bs * 0.75, bw, bs * 1.55)
       Ck.chamfer(bb, 1, RK.obsidian, 0.96 * a, P.brassTop, 0.8 * a)
@@ -1324,7 +1326,8 @@ return function(ctx, env)
     local on = r.have > 0
     local tall = b[4] >= 58 or b[3] < b[4] * 1.5
     -- (upright: the piece, its name and worth share the room over the count and Trade; short: the piece at the left)
-    local upper = b[4] - 28
+    local th = K.tap(10)
+    local upper = b[4] - 8 - th * 2
     local icon = tall and min(34, b[3] * 0.5, upper - 17) or min(30, b[4] - 10)
     local ix = tall and b[1] + (b[3] - icon) / 2 or b[1] + 5
     local iy = tall and b[2] + 3 + max(0, (upper - icon - 16) * 0.45) or b[2] + (b[4] - icon) / 2 - 1.2
@@ -1353,19 +1356,19 @@ return function(ctx, env)
     local mw = Ck.money(r.each, ex, ty + 6, 3.8, RK.amber)
     K.text(T("cage.each"), ex + mw + 1.6, ty + 6.2, 3.6, RK.ash)
     -- the count and the total; Trade under them (beside them when the box is short)
-    local by = b[2] + b[4] - 12.5
-    local sy = tall and by - 12.5 or by
+    local by = b[2] + b[4] - 2.5 - th
+    local sy = tall and by - 2.5 - th or by
     local qw = tall and min(36, tw * 0.52) or min(28, tw * 0.36)
     if tall then K.hairline(tx, sy - 2.6, tw, RK.slate, 0.9) end
-    stepper(K.R(tx, sy, qw, 10), st.qty, true, false, A.QDOWN, A.QUP)
+    stepper(K.R(tx, sy, qw, th), st.qty, true, false, A.QDOWN, A.QUP)
     local total = r.each * st.qty
     local bw = tall and tw or min(34, tw * 0.38)
     local room = tall and tw - qw - 3 or tw - qw - bw - 6
     if room > 8 then
       local tsz = fitMoney(total, tall and 5.8 or 5, room)
-      Ck.money(total, tall and tx + tw or tx + qw + 3, sy + (10 - tsz * 1.2) / 2, tsz, on and RK.amber or RK.ash, tall and "right" or nil)
+      Ck.money(total, tall and tx + tw or tx + qw + 3, sy + (th - tsz * 1.2) / 2, tsz, on and RK.amber or RK.ash, tall and "right" or nil)
     end
-    Ck.button(K.R(tall and tx or b[1] + b[3] - bw - 4, by, bw, 10), T("cage.trade"), "red", true, A.TRADE, not on)
+    Ck.button(K.R(tall and tx or b[1] + b[3] - bw - 4, by, bw, th), T("cage.trade"), "red", true, A.TRADE, not on)
   end
   local function drawValuables(x, y, w, h, t)
     if #vals == 0 then
@@ -1418,7 +1421,7 @@ return function(ctx, env)
     end
     -- (upright unless the box is much wider than tall: the picture over its name, what it's worth, the button)
     local tall = b[4] >= 60 or b[3] < b[4] * 1.5
-    local by = b[2] + b[4] - 12.5
+    local by = b[2] + b[4] - 2.5 - K.tap(10)
     local ps = tall and min(b[3] - 14, b[4] * 0.38, b[4] - 37.5) or b[4] - 9
     local px = tall and b[1] + (b[3] - ps) / 2 or b[1] + 4.5
     local py = b[2] + 3
@@ -1475,7 +1478,7 @@ return function(ctx, env)
         K.text(r.why or "", tx, ty + 10.4, 3.3, RK.crimson, al, tw - bw - 4)
       end
     end
-    local bb = K.R(tall and tx or b[1] + b[3] - bw - 4, by, bw, 10)
+    local bb = K.R(tall and tx or b[1] + b[3] - bw - 4, by, bw, K.tap(10))
     Ck.button(bb, armed and T("cage.confirm") or T("cage.pawn"), "red", true, A.PAWN, not r.offer)
     if armed then K.ring(K.R(bb[1] - 1.2, bb[2] - 1.2, bb[3] + 2.4, bb[4] + 2.4), 3.6, P.brassTop, 0.5 + 0.5 * K.pulse(), 0.5) end
   end
@@ -1504,13 +1507,15 @@ return function(ctx, env)
     end
     panel(K.R(x, y, w, h))
     -- (which box: the party or one of the PC's)
-    Ck.chamfer(K.R(x + 1, y + 1, w - 2, 8), 1.6, RK.obsidian, 0.7)
-    K.chevron(x + 5, y + 5, 2.6, P.brassTop, -1)
-    K.chevron(x + w - 5, y + 5, 2.6, P.brassTop, 1)
-    K.bold(st.boxName, x + 9, y + 2.5, K.fit(st.boxName, 4.3, w - 18), RK.white, "center", w - 18)
-    K.addHit(K.R(x, y, w / 3, 9.5), "win", A.BPREV)
-    K.addHit(K.R(x + w * 2 / 3, y, w / 3, 9.5), "win", A.BNEXT)
-    local lx, ly, lw, lh = x + 2, y + 10.5, w - 5, h - 12.5
+    local hh = K.tabH(8)
+    local o = (hh - 8) / 2
+    Ck.chamfer(K.R(x + 1, y + 1, w - 2, hh), 1.6, RK.obsidian, 0.7)
+    K.chevron(x + 5, y + 5 + o, 2.6 + o * 0.4, P.brassTop, -1)
+    K.chevron(x + w - 5, y + 5 + o, 2.6 + o * 0.4, P.brassTop, 1)
+    K.bold(st.boxName, x + 9, y + 2.5 + o, K.fit(st.boxName, 4.3, w - 18), RK.white, "center", w - 18)
+    K.addHit(K.R(x, y, w / 3, hh + 1.5), "win", A.BPREV)
+    K.addHit(K.R(x + w * 2 / 3, y, w / 3, hh + 1.5), "win", A.BNEXT)
+    local lx, ly, lw, lh = x + 2, y + hh + 2.5, w - 5, h - hh - 4.5
     local top, rh = listStart(L_PAWN, lx, ly, lw, lh)
     local hitClip = K.R(lx, ly, lw, lh)
     local frame = floor(clock * 3) % 2
@@ -1618,9 +1623,10 @@ return function(ctx, env)
     if across then
       local bw = (b[3] - 10) / 2
       local w1, w2 = payWords(bw)
-      local by = b[2] + b[4] - 12.5
-      Ck.button(K.R(b[1] + 4, by, bw, 10), w1, "red", st.col == 1, A.BYCHIPS, offC)
-      Ck.button(K.R(b[1] + 6 + bw, by, bw, 10), w2, "gold", st.col == 2, A.BYCASH, offY)
+      local bh = K.tap(10)
+      local by = b[2] + b[4] - 2.5 - bh
+      Ck.button(K.R(b[1] + 4, by, bw, bh), w1, "red", st.col == 1, A.BYCHIPS, offC)
+      Ck.button(K.R(b[1] + 6 + bw, by, bw, bh), w2, "gold", st.col == 2, A.BYCASH, offY)
     elseif tall then
       local w1, w2 = payWords(b[3] - 8)
       local bh = min(10, (b[2] + b[4] - 2.5 - (ty + th + 2.5) - 1.4) / 2)
@@ -1630,7 +1636,7 @@ return function(ctx, env)
     else
       local bw = (tw - 2) / 2
       local w1, w2 = payWords(bw)
-      local bh = min(10, b[2] + b[4] - 2 - (ty + th + 1.4))
+      local bh = min(K.tap(10), b[2] + b[4] - 2 - (ty + th + 1.4))
       local by = b[2] + b[4] - 2 - bh
       Ck.button(K.R(tx, by, bw, bh), w1, "red", st.col == 1, A.BYCHIPS, offC)
       Ck.button(K.R(tx + bw + 2, by, bw, bh), w2, "gold", st.col == 2, A.BYCASH, offY)
@@ -1695,7 +1701,7 @@ return function(ctx, env)
       cb = K.R(x + w - cw, y, cw, h)
       w = w - cw - 3
     else
-      local chh = h >= 110 and 40 or 34
+      local chh = h >= 110 and (K.tall() and 44 or 40) or 34
       cb = K.R(x, y + h - chh, w, chh)
       h = h - chh - 3
     end
@@ -1705,7 +1711,7 @@ return function(ctx, env)
     -- (the empty drawers are part of what scrolls)
     local slots = max(#held, Cg.SLOTS)
     local rh = rowsIn(L_HELD, lh)
-    if lh / slots >= 10.8 and lh / slots < ROW_H then
+    if not K.tall() and lh / slots >= 10.8 and lh / slots < ROW_H then
       -- (a touch tighter, and the whole bank shows)
       vis[L_HELD], mv.rh[L_HELD], rh = slots, lh / slots, lh / slots
     end
@@ -1730,9 +1736,10 @@ return function(ctx, env)
   end
   local function drawPawn(x, y, w, h, clock, t)
     mv.sub = K.approach(mv.sub, st.sub, mv.dt, 18)
-    track(x, y, w, 8, 2, mv.sub, A.SUB, T("cage.pawnTab"), st.heldT)
-    if st.sub == 1 then drawPawnList(x, y + 10, w, h - 10, clock, t)
-    else drawHeld(x, y + 10, w, h - 10, clock, t) end
+    local sh = K.tabH(8)
+    track(x, y, w, sh, 2, mv.sub, A.SUB, T("cage.pawnTab"), st.heldT)
+    if st.sub == 1 then drawPawnList(x, y + sh + 2, w, h - sh - 2, clock, t)
+    else drawHeld(x, y + sh + 2, w, h - sh - 2, clock, t) end
   end
 
   -- ------- Ledger: what it adds up to, the entries on a receipt tape
@@ -1792,8 +1799,9 @@ return function(ctx, env)
     mark(r.mark, lx + 6, ry + ROW_H / 2, 3.7, r.tagC)
     local aw = max(Ck.moneyW(abs(r.chips), 4.1) + 4, 22)
     K.bold(r.title, lx + 12.5, ry + 1.5, K.fit(r.title, 4.1, lw - aw - 16), P.ink)
-    local tw = K.width(r.tag, 2.7)
-    K.bold(r.tag, lx + 12.5, ry + 7.3, 2.7, r.tagC)
+    local ts = K.tall() and 3.1 or 2.7
+    local tw = K.width(r.tag, ts)
+    K.bold(r.tag, lx + 12.5, ry + 7.3, ts, r.tagC)
     K.text(r.whenT, lx + 14.5 + tw, ry + 7, 3.1, P.inkSoft)
     signed(r.chips, lx + lw - 3, ry + 1.5, 4.1, P.inkGreen, P.inkRed)
     if r.yen ~= 0 then
@@ -1893,9 +1901,10 @@ return function(ctx, env)
     mv.far[P_WAD], mv.far[P_STACK] = true, true
     K.themeHold(true)
     drawBooth(t)
-    track(L.cx, L.cy, L.cw, 8, #TABS, mv.tab, A.TAB, T(TAB_KEY[1]), T(TAB_KEY[2]), T(TAB_KEY[3]), T(TAB_KEY[4]))
+    local tabH = K.tabH(8)
+    track(L.cx, L.cy, L.cw, tabH, #TABS, mv.tab, A.TAB, T(TAB_KEY[1]), T(TAB_KEY[2]), T(TAB_KEY[3]), T(TAB_KEY[4]))
     local tab = TABS[st.tab]
-    local cx, cy, cw, ch = L.cx, L.cy + 10, L.cw, L.ch - 10
+    local cx, cy, cw, ch = L.cx, L.cy + tabH + 2, L.cw, L.ch - tabH - 2
     if tab == "cash" then drawCash(cx, cy, cw, ch, t)
     elseif tab == "valuables" then drawValuables(cx, cy, cw, ch, t)
     elseif tab == "pawn" then drawPawn(cx, cy, cw, ch, clock, t)

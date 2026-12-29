@@ -429,7 +429,7 @@ return function(deps)
     local bw, bh, gap = 58, 12, 2.4
     -- (the keys beside the words on both buttons, or on neither: a long word or a long key's name needs the room)
     local free = bw - bh - 5.5
-    st.keys = K.width(T("call.accept"), 4.6) + K.hintsWidth(KEY_YES) - 2 <= free
+    st.keys = K.hintsShown() and K.width(T("call.accept"), 4.6) + K.hintsWidth(KEY_YES) - 2 <= free
       and (st.story or K.width(T("call.decline"), 4.6) + K.hintsWidth(KEY_NO) - 2 <= free)
     local bx = b[1] + b[3] - bw - 5
     if st.story then

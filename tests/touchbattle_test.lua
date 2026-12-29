@@ -564,6 +564,27 @@ do
   Battle._active = false
   for _ = 1, 3 do clock = clock + 1 / 60 Sh.frame(game, VP) end
   T.check(TC.enabled == true, "back with the battle over")
+  -- a mod that puts the picture above the touch pad while it's there and at the window's foot when it isn't (WoobleView
+  -- before 0.21.0): the panel up and the pad back in turn, every frame -- the player's flashing
+  local rects0, vis0, draw0, press0 = R.frameRects, TC.visible, TC.draw, TC.touchpressed
+  TC.visible = function(self) return TC.enabled == true end
+  R.frameRects = function() return { uoy = TC.enabled and 880 or 1760, uvph = 640 } end
+  for _ = 1, 120 do clock = clock + 1 / 60 Sh.frame(game, VP) end
+  start(battle())
+  local flips, was = 0, nil
+  for i = 1, 240 do
+    clock = clock + 1 / 60
+    Sh.frame(game, VP)
+    if was ~= nil and Bp.isUp() ~= was then flips = flips + 1 end
+    was = Bp.isUp()
+  end
+  T.check(flips <= 4, "it doesn't flash: " .. flips .. " changes in four seconds")
+  T.check(Bp.isUp(), "...up")
+  T.check(TC.enabled == true and TC.draw ~= draw0 and TC.touchpressed ~= press0, "the touch pad left in its place, unseen and untouched")
+  Battle._active = false
+  for _ = 1, 3 do clock = clock + 1 / 60 Sh.frame(game, VP) end
+  T.check(TC.draw == draw0 and TC.touchpressed == press0 and TC.enabled == true, "its drawing and its presses back after")
+  R.frameRects, TC.visible = rects0, vis0
   TC.enabled = on0
 end
 

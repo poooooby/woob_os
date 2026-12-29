@@ -40,6 +40,9 @@ return function(ctx, env)
   -- pick: 0 the featured card, 1.. the rows ; page: the row whose page is open
   local st = { pick = 0, top = 0, follow = true, act = 1, rows = {}, byId = {}, cards = {}, contentH = 0, viewH = 0 }
   W.state = st
+  -- (a phone held upright: taller rows and featured card, thumb-sized GET / OPEN; the rows made again as it turns)
+  local tall = false
+  local ROW_H, HERO_H, PILL_W, PILL_H = ROW_H, HERO_H, PILL_W, PILL_H
 
   local function nameOf(app) return app.labelKey and T(app.labelKey) or app.label end
 
@@ -83,6 +86,13 @@ return function(ctx, env)
     st.hero = st.heroId and byId[st.heroId] or rows[1]
     if st.page then st.page = byId[st.page.id] end
     st.pick = max(st.hero and 0 or 1, min(#rows, st.pick))
+  end
+
+  local function sizeUp()
+    if K.tall() == tall then return end
+    tall = K.tall()
+    if tall then ROW_H, HERO_H, PILL_W, PILL_H = 20, 35, 23, 12 else ROW_H, HERO_H, PILL_W, PILL_H = 18, 32, 20, 8 end
+    build()
   end
 
   local function toast(text) st.toast = { text = text, t = now() } end
@@ -274,7 +284,7 @@ return function(ctx, env)
     local fs = K.fit(word, 4, PILL_W - 3)
     K.bold(word, x, y + (PILL_H - fs * 1.2) / 2, fs, UI.accent, "center", PILL_W)
     if popped then G.pop() end
-    if live then K.addHit(b, "win", arg, clip) end
+    if live then K.addHit(tall and K.R(x - 1, y - 2, PILL_W + 2, PILL_H + 4) or b, "win", arg, clip) end
   end
 
   -- the featured app: a pane of its colour, its icon popping up, its words sliding in after it
@@ -283,30 +293,32 @@ return function(ctx, env)
     colourPane(row.app, b, 5, clock)
     if live then K.addHit(b, "win", HERO, body) end
     local t = clock - mv.openAt
-    local popped = t < 0.5 and pop(0.6 + 0.4 * outBack(t / 0.5), x + 16, y + 16)
-    env.appIcon(row.app, x + 5, y + 5, 22)
+    local d = (HERO_H - 32) / 2
+    local popped = t < 0.5 and pop(0.6 + 0.4 * outBack(t / 0.5), x + 16, y + 16 + d)
+    env.appIcon(row.app, x + 5, y + 5 + d, 22)
     if popped then G.pop() end
     local tx = x + 32
     local tw = w - 32 - PILL_W - 8
     local e1, e2, e3 = outCubic((t - 0.08) / 0.34), outCubic((t - 0.13) / 0.34), outCubic((t - 0.18) / 0.34)
     local fa = K.getFade()
     local eyebrow = T("store.featured")
-    K.label(eyebrow, tx + (1 - e1) * 8, y + 4.5, K.fit(eyebrow, 3.6, tw), WHITE, nil, nil, 0.8 * e1 * fa)
-    K.label(row.name, tx + (1 - e2) * 8, y + 10, K.fit(row.name, 7, tw), WHITE, nil, nil, e2 * fa)
-    K.label(row.tag, tx + (1 - e3) * 8, y + 20, K.fit(row.tag, 4.2, tw), WHITE, nil, nil, 0.9 * e3 * fa)
+    K.label(eyebrow, tx + (1 - e1) * 8, y + 4.5 + d, K.fit(eyebrow, 3.6, tw), WHITE, nil, nil, 0.8 * e1 * fa)
+    K.label(row.name, tx + (1 - e2) * 8, y + 10 + d, K.fit(row.name, 7, tw), WHITE, nil, nil, e2 * fa)
+    K.label(row.tag, tx + (1 - e3) * 8, y + 20 + d, K.fit(row.tag, 4.2, tw), WHITE, nil, nil, 0.9 * e3 * fa)
     pill(row, x + w - PILL_W - 4, y + (HERO_H - PILL_H) / 2, true, HERO_PILL, body, clock, live)
   end
 
   local function drawRow(i, row, x, y, w, last, e, body, clock, live)
     local b = K.R(x, y, w, ROW_H)
     if live then K.addHit(b, "win", ROW + i, body) end
-    local popped = e < 1 and pop(max(0, outBack(e)), x + 9.5, y + 9)
-    env.appIcon(row.app, x + 2.5, y + 2, 14)
+    local d = (ROW_H - 18) / 2
+    local popped = e < 1 and pop(max(0, outBack(e)), x + 9.5, y + 9 + d)
+    env.appIcon(row.app, x + 2.5, y + 2 + d, 14)
     if popped then G.pop() end
     local tx, tw = x + 20, w - 20 - PILL_W - 6
     local on = st.pick == i
-    K.bold(row.name, tx, y + 3.2, K.fit(row.name, 5, tw), on and UI.accent or UI.label)
-    K.text(row.tag, tx, y + 10.2, K.fit(row.tag, 3.8, tw), UI.secondary)
+    K.bold(row.name, tx, y + 3.2 + d, K.fit(row.name, 5, tw), on and UI.accent or UI.label)
+    K.text(row.tag, tx, y + 10.2 + d * 1.2, K.fit(row.tag, 3.8, tw), UI.secondary)
     pill(row, x + w - PILL_W - 3, y + (ROW_H - PILL_H) / 2, false, PILL + i, body, clock, live)
     if not last and not on and st.pick ~= i + 1 then K.hairline(tx, y + ROW_H - 0.2, w - 20) end
   end
@@ -445,18 +457,24 @@ return function(ctx, env)
     local x, y, w, h = body[1], body[2], body[3], body[4]
     local since = clock - mv.pageAt
     local back = T("store.back")
-    local bw = K.width(back, 4.4) + 10
-    local bb = K.R(x + M, y + 1.5, bw, 9)
-    K.col(WHITE, 0.5)
-    K.box("fill", bb, 4.5)
-    K.ring(bb, 4.5, WHITE, 0.8, 0.3)
-    K.chevron(bb[1] + 3.6, bb[2] + 4.5, 3.8, UI.accent, -1)
-    K.text(back, bb[1] + 6.6, bb[2] + 2.1, 4.4, UI.accent)
-    if live then K.addHit(K.R(x + M - 1, y, bw + 2, 12), "win", BACK) end
-    local hy = y + TOP_H + 2
+    if tall then
+      K.pill(back, x + M, y + 1.5, K.navH(9), live and "win" or nil, BACK, true)
+    else
+      local bw = K.width(back, 4.4) + 10
+      local bb = K.R(x + M, y + 1.5, bw, 9)
+      K.col(WHITE, 0.5)
+      K.box("fill", bb, 4.5)
+      K.ring(bb, 4.5, WHITE, 0.8, 0.3)
+      K.chevron(bb[1] + 3.6, bb[2] + 4.5, 3.8, UI.accent, -1)
+      K.text(back, bb[1] + 6.6, bb[2] + 2.1, 4.4, UI.accent)
+      if live then K.addHit(K.R(x + M - 1, y, bw + 2, 12), "win", BACK) end
+    end
+    local bh = K.tap(10)
+    local headPane = HEAD_PANE + bh - 10
+    local hy = y + TOP_H + 2 + K.navH(9) - 9
     local e1 = outCubic(since / 0.36)
     rise(e1, 6)
-    local pb = K.R(x + M, hy, w - M * 2, HEAD_PANE)
+    local pb = K.R(x + M, hy, w - M * 2, headPane)
     colourPane(row.app, pb, 5, clock)
     local px, py = x + M + 5, hy + 5
     local popped = since < 0.5 and pop(0.55 + 0.45 * outBack(since / 0.5), px + 14, py + 14)
@@ -480,10 +498,11 @@ return function(ctx, env)
       local list = row.installed and ACTS_ON or ACTS_OFF
       local ft = flipOf(row, clock)
       rise(e3, 0, 6)
+      local bw = tall and min(40, (tw - 2) / 2) or 40
       for i = 1, #list do
-        local b = K.R(tx + (i - 1) * 42, by, 40, 10)
+        local b = K.R(tx + (i - 1) * (bw + 2), by, bw, bh)
         local id = list[i]
-        local bp = ft and pop(0.6 + 0.4 * outBack(ft - (i - 1) * 0.12), b[1] + 20, b[2] + 5)
+        local bp = ft and pop(0.6 + 0.4 * outBack(ft - (i - 1) * 0.12), b[1] + bw / 2, b[2] + bh / 2)
         pageButton(b, id, live and st.act == i and not st.confirm)
         if bp then G.pop() end
         if live then K.addHit(b, "win", ACT + i) end
@@ -494,7 +513,7 @@ return function(ctx, env)
     -- (what it does, on glass, settling in after the pane)
     local e4 = outCubic((since - 0.1) / 0.4)
     rise(e4, 7)
-    local cy = hy + HEAD_PANE + GAP + 1
+    local cy = hy + headPane + GAP + 1
     local cw = w - M * 2
     local ts = K.textScale()
     local cb = K.R(x + M, cy, cw, max(10, min(y + h - M - cy, 8 + descLines(row, cw - 10) * 4.4 * ts * 1.2)))
@@ -514,7 +533,8 @@ return function(ctx, env)
     -- (taller by what its note grows at a bigger text size)
     local note = T("store.removeNote")
     local mw = min(w - 16, 130)
-    local mh = 40 + noteGrowth(note, 3.9, mw - 10)
+    local bh = K.tap(10.5)
+    local mh = 40 + noteGrowth(note, 3.9, mw - 10) + bh - 10.5
     local mx, my = x + (w - mw) / 2, y + (h - mh) / 2
     local cb = K.R(mx, my, mw, mh)
     rise(e, 6)
@@ -524,9 +544,9 @@ return function(ctx, env)
     K.addHit(cb, "win", -1)
     K.bold(c.title, mx + 4, my + 5, K.fit(c.title, 5.4, mw - 8), UI.label, "center", mw - 8)
     K.text(note, mx + 5, my + 13, 3.9, UI.secondary, "center", mw - 10)
-    local bw, by = (mw - 8 - GAP) / 2, my + mh - 14
+    local bw, by = (mw - 8 - GAP) / 2, my + mh - 3.5 - bh
     for i = 1, 2 do
-      local bb = K.R(mx + 4 + (i - 1) * (bw + GAP), by, bw, 10.5)
+      local bb = K.R(mx + 4 + (i - 1) * (bw + GAP), by, bw, bh)
       K.button(bb, T(i == 1 and "store.remove" or "button.cancel"), i == 1 and "danger" or "gray", c.cursor == i, 4.6)
       K.addHit(bb, "win", i == 1 and YES or NO)
     end
@@ -536,6 +556,7 @@ return function(ctx, env)
 
   function W.draw(body, clock)
     G = K.graphics()
+    sizeUp()
     local w = body[3]
     local dt = mv.lastT and max(0, min(0.1, clock - mv.lastT)) or 0
     mv.lastT = clock

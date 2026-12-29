@@ -347,15 +347,18 @@ return function(ctx, env)
   end
 
   -- upright: the tabs wider than the screen, sliding under an arrow at each end (faint with no more that way)
-  local ARROW = 9
   local function drawStrip(x, y, w, h, dt)
     local n = #st.list.cats
+    -- (an arrow's width: a thumb's on a phone)
+    local ARROW = K.tap(9)
     local area = K.R(x + ARROW, y - 0.5, w - ARROW * 2, h + 1)
     local strip = st.strip or {}
     st.strip = strip
     strip[1], strip[2], strip[3], strip[4] = area[1], area[2], area[3], area[4]
     -- (a tab cut at the edge says there are more; fewer, wider ones with bigger words)
     local tw = area[3] / (K.textScale() > 1.1 and 3.6 or 4.5)
+    -- (a phone: three whole ones, their words never cut; the arrows say there are more)
+    if K.tall() then tw = area[3] / 3 end
     local full = tw * n + 4
     st.tabW, st.tabMost = tw, max(0, full - area[3])
     if st.tabTo then
@@ -494,7 +497,7 @@ return function(ctx, env)
       K.box("fill", b, rad)
     end
     local label = T(act.key)
-    local fs = K.fit(label, 4.6, bw - 3)
+    local fs = K.fit(label, K.tall() and 5.4 or 4.6, bw - 3)
     K.bold(label, bx, by + (bh - fs * 1.2) / 2, fs, act.danger and C.danger or C.white, "center", bw)
     if st.focus == "acts" and st.act == i and not st.confirm then K.focusRing(b, rad, 0.75 + 0.25 * K.pulse()) end
     K.addHit(b, "win", ACT + i)
@@ -502,7 +505,8 @@ return function(ctx, env)
 
   -- the words beside (or under) the showroom: name, where it is, its description, its buttons; sliding
   -- in as another piece is chosen
-  local function drawInfo(x, y, w, h, item, clock)
+  -- (bx, by, bw: where its buttons go instead, on a phone: under it and the showroom, across the pane)
+  local function drawInfo(x, y, w, h, item, clock, bx, by, bw)
     if not item then
       local words = T("decor.pickNone")
       K.text(words, x, y + 3, K.fit(words, 4.2, w), C.soft, "left", w)
@@ -529,7 +533,8 @@ return function(ctx, env)
     K.text(st.roomText, x + pw + 1 + ox, py + 1.3 + gs * 1.9, K.fit(st.roomText, 3.6, w - pw - 1), C.soft, "right",
       w - pw - 1)
     local n = #st.acts
-    local bh, footY = 10, y + h - 10
+    local bh = K.tap(10)
+    local footY = by and y + h or y + h - bh
     local dy = py + 8.8 + gs * 3.8
     K.text(item.desc, x + ox, dy, paraFit(descFit, item.desc, 3.8, w, (st.note and footY - 5.4 or footY) - dy - 0.6),
       C.soft, "left", w)
@@ -539,8 +544,8 @@ return function(ctx, env)
       K.text(note, x, footY - 5.4, K.fit(note, 3.6, w), C.warn, "left", w)
     end
     for i = 1, n do
-      local bw = (w - GAP * (n - 1)) / n
-      button(i, st.acts[i], x + (i - 1) * (bw + GAP), footY, bw, bh)
+      local aw = ((bw or w) - GAP * (n - 1)) / n
+      button(i, st.acts[i], (bx or x) + (i - 1) * (aw + GAP), by or footY, aw, bh)
     end
   end
 
@@ -553,7 +558,8 @@ return function(ctx, env)
     K.addHit(body, "win", DIM)
     -- (taller as the words grow, the note lower: nothing at 100%)
     local gs = K.textScale() - 1
-    local mw, mh = min(w - 16, 124), 42 + gs * 6
+    local bh = K.tap(11)
+    local mw, mh = min(w - 16, 124), 31 + bh + gs * 6
     local mx, my = x + (w - mw) / 2, y + (h - mh) / 2 + (1 - e) * 8
     local b = K.R(mx, my, mw, mh)
     fade(e)
@@ -563,9 +569,9 @@ return function(ctx, env)
     K.bold(c.title, mx + 4, my + 5, K.fit(c.title, 5.4, mw - 8), C.ink, "center", mw - 8)
     local note = T("decor.tossNote")
     K.text(note, mx + 4, my + 13.5 + gs * 3, K.fit(note, 4.2, mw - 8), C.soft, "center", mw - 8)
-    local bw, by = (mw - 8 - GAP) / 2, my + mh - 15
+    local bw, by = (mw - 8 - GAP) / 2, my + mh - 4 - bh
     for i = 1, 2 do
-      local bb = K.R(mx + 4 + (i - 1) * (bw + GAP), by, bw, 11)
+      local bb = K.R(mx + 4 + (i - 1) * (bw + GAP), by, bw, bh)
       K.button(bb, T(i == 1 and "decor.toss" or "button.cancel"), i == 1 and "danger" or "gray", c.cursor == i, 4.8)
       K.addHit(bb, "win", i == 1 and YES or NO)
     end
@@ -611,7 +617,7 @@ return function(ctx, env)
     -- (the tabs taller as their words grow: nothing at 100%)
     local tabH = 12 + (K.textScale() - 1) * 10
     if portrait then
-      local infoH = min(72, floor(h * 0.4))
+      local infoH = min(K.tall() and 88 or 72, floor(h * 0.4))
       drawStrip(x + M, y + M, w - M * 2, tabH, dt)
       local gy = y + M + tabH + GAP
       local gridH = y + h - M - infoH - GAP - gy
@@ -620,8 +626,17 @@ return function(ctx, env)
       local py = y + h - M - infoH
       K.glass(K.R(x + M, py, w - M * 2, infoH), 4, 0.6)
       local sw = min(64, floor(w * 0.36))
-      drawShowroom(x + M + 2, py + 2, sw, infoH - 4, item, clock)
-      drawInfo(x + M + sw + 5, py + 3, w - M * 2 - sw - 8, infoH - 6, item, clock)
+      if K.tall() then
+        -- (what it can do across the foot, the showroom and the words above)
+        local bh = K.tap(10)
+        local acts = (item and #st.acts > 0) and bh + 2 or 0
+        drawShowroom(x + M + 2, py + 2, sw, infoH - 4 - acts, item, clock)
+        drawInfo(x + M + sw + 5, py + 3, w - M * 2 - sw - 8, infoH - 6 - acts, item, clock, x + M + 2, py + infoH - 2 - bh,
+          w - M * 2 - 4)
+      else
+        drawShowroom(x + M + 2, py + 2, sw, infoH - 4, item, clock)
+        drawInfo(x + M + sw + 5, py + 3, w - M * 2 - sw - 8, infoH - 6, item, clock)
+      end
     else
       st.strip = nil
       drawTabs(x + M + 1.5, y + M, w - M * 2 - 3, tabH, dt)

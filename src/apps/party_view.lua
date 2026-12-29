@@ -7,6 +7,10 @@
 -- The chosen card's border glides from card to card, growing and shrinking to each (the lead's is the big
 -- one). Two trading places (SWITCH): their pictures shrink and their words fade, then each place's new one
 -- pops in with a bounce and its words after it (P.swap, its seconds in P.swap.T: src/apps/party.lua).
+-- A phone held upright has room to spare: each row is a tall card (tallCard) with its picture large, the types by
+-- name and the HP bar the card's width, and the buttons, menus and words are sized for a thumb (P.tall). A card
+-- dragged (P.drag) follows the finger over the others, its place left empty, the one under it ringed in green; let
+-- go, the two slide to their places (P.glide).
 -- Nothing made while drawing but a wrapped text's lines when the text or the width changes.
 --
 --   View(K, env, T, A, sumView) -> { draw(body, clock, portrait, P) }
@@ -14,6 +18,7 @@
 local floor, max, min, sin, abs = math.floor, math.max, math.min, math.sin, math.abs
 
 local M, GAP, TOP_H = 3, 2, 12
+local TOP_TALL = 14.5
 local NARROW = 190
 -- the G-Max Factor's mark (env.gmaxMark): its height under the lead's picture, at a row's icon
 local GMAX_BIG, GMAX_ROW = 6, 5
@@ -130,6 +135,12 @@ return function(K, env, T, A, sumView)
     G.circle("fill", K.X(lx), K.Y(ty + h * 0.14), jr)
     G.circle("fill", K.X(lx + w * 0.5), K.Y(ty), jr)
     G.circle("fill", K.X(lx + w), K.Y(ty + h * 0.14), jr)
+  end
+  -- (its sex by its name: white on the chosen card, the Dark themes' too)
+  local function sexOf(card, x, y, s, sel)
+    if sel then K.themeHold(true) end
+    K.sexMark(card.gender, x, y, s, 1, sel and C.white or nil)
+    if sel then K.themeHold(false) end
   end
   local EXP_C = { 64, 150, 255 }
   -- the backdrop's big Poké Ball: the chosen one's colour (set each frame)
@@ -317,6 +328,7 @@ return function(K, env, T, A, sumView)
   local function layout(P, x, y, w, h)
     local narrow = w < NARROW
     P.narrow = narrow
+    P.gx, P.gy, P.gw, P.gh = GX, GY, GW, GH
     if narrow then
       local rh = (h - GAP * 5) / 6
       for i = 1, 6 do
@@ -448,10 +460,10 @@ return function(K, env, T, A, sumView)
       ty = ty + GMAX_BIG - 1
     end
     local fs = K.fit(card.name, 6, w - 14)
-    local nw = K.width(card.name, fs)
+    local nw = K.boldWidth(card.name, fs)
     local nx = x + (w - nw) / 2 - (card.gender and 2.5 or 0)
     K.bold(card.name, nx, ty, fs, ink)
-    if card.gender and not K.hasSign(card.name) then K.sexMark(card.gender, nx + nw + 1.2, ty + 0.8, 4.6, 1, onDark and C.white or nil) end
+    if card.gender and not K.hasSign(card.name) then sexOf(card, nx + nw + 1.2, ty + 0.8, 4.6, onDark) end
     if card.shiny then star(nx - 3.5, ty + 3.2, 2.3 + 0.4 * sin(clock * 5), C.gold) end
     ty = ty + lineH(fs)
     K.text(card.levelText, x, ty, 4.2, soft, "center", w, 0.9)
@@ -528,8 +540,8 @@ return function(K, env, T, A, sumView)
     local ns = K.fit(card.name, P.compact and 4 or 5, nameW - 4)
     local ny = y + h / 2 - lineH(ns) * 0.95
     K.bold(card.name, tx, ny, ns, ink)
-    local nx = tx + K.width(card.name, ns) + 1
-    if card.gender and not K.hasSign(card.name) then K.sexMark(card.gender, nx, ny + 0.7, 4, 1, onDark and C.white or nil) nx = nx + 4.5 end
+    local nx = tx + K.boldWidth(card.name, ns) + 1
+    if card.gender and not K.hasSign(card.name) then sexOf(card, nx, ny + 0.7, 4, onDark) nx = nx + 4.5 end
     if card.shiny then star(nx + 1.8, ny + 2.6, 1.9, C.gold) nx = nx + 4 end
     -- (a partner's: whose it is, in the corner over the HP)
     if card.ally then
@@ -555,6 +567,96 @@ return function(K, env, T, A, sumView)
     vitals(P, i, card, x + w - right - 3, y + h / 2 - 2.2, right, 3.8, clock, dt, onDark)
     K.setFade(f0)
     if i == 1 and not card.orderN then leadBadge(x + 0.5, y + 0.5, 3.4) end
+    orderBadge(card, x + 2, y + 2)
+    K.addHit(b, "win", A.CARD + i)
+  end
+
+  -- a row on a phone held upright: the picture large at the left; the name and level, the types by name (what it
+  -- holds at the end), the HP bar and the way to the next level, its HP and status under them
+  local TALL_MIN = 31
+  local function tallCard(P, i, card, x, y, w, h, clock, dt, sel, mark)
+    local b = K.R(x, y, w, h)
+    pane(b, 6, card, sel, mark)
+    local ink, soft = sel and C.white or C.ink, sel and C.white or C.soft
+    local mh = card.gmax and env.gmaxMark and GMAX_ROW or 0
+    local is = min(h - 3, 40)
+    local isz = is - mh
+    local ix, iy = x + 1.5 + is / 2, y + (h - is) / 2
+    local hop = sel and abs(sin(clock * 6)) * 1.8 or 0
+    local pop = mv.pop
+    if env.monIconOf and pop > 0.02 then
+      K.col(C.black, 0.14)
+      G.ellipse("fill", K.X(ix), K.Y(iy + isz * 0.93), isz * 0.28 * pop * K.sc, isz * 0.05 * pop * K.sc)
+      local s = isz * pop
+      env.monIconOf(card.mon, ix - s / 2, iy + (isz - s) / 2 - hop, s, floor(clock * (sel and 6 or 2.5)) % 2, 1)
+    end
+    K.rescissor()
+    local f0 = K.getFade()
+    K.setFade(f0 * mv.words)
+    if mh > 0 then env.gmaxMark(ix, iy + is, mh) end
+    local tx = x + is + 4
+    local rw = w - is - 8
+    local ns, ls = 7, 5
+    -- (its lines as one block down the card's middle; bigger text on a shorter card a little closer)
+    local h1, h2, h4 = K.lineH(ns) * 1.25, 7.6, K.lineH(ls) * 1.25
+    local bar1 = 3.4
+    local need = card.egg and h1 or h1 + h2 + bar1 + 2.8 + h4
+    local gap = max(0, min(1.6, (h - 5 - need) / 3))
+    local yy = y + max(2, (h - need - gap * 3) / 2)
+    local lw = card.levelText ~= "" and K.width(card.levelText, ls) or 0
+    local sign = card.gender and not K.hasSign(card.name) and 5.5 or 0
+    local fs = K.fit(card.name, ns, rw - lw - sign - (card.shiny and 5 or 0) - 3)
+    K.bold(card.name, tx, yy + (ns - fs) * 0.6, fs, ink)
+    local nx = tx + K.boldWidth(card.name, fs) + 1.2
+    if sign > 0 then
+      sexOf(card, nx, yy + 1.2, 5, sel)
+      nx = nx + 5.5
+    end
+    if card.shiny then star(nx + 2, yy + 3.8, 2.3, C.gold) end
+    K.text(card.levelText, tx, yy + 1.3, ls, soft, "right", rw, 0.95)
+    yy = yy + h1 + gap
+    if not card.egg then
+      local right = tx + rw
+      if card.item then
+        heldMark(card, right - 8, yy - 1, 8)
+        right = right - 9.5
+      end
+      local cx = tx
+      if card.t1 then
+        -- (by name; two long ones -- another language's -- as the square badges)
+        local bs, ts = 6.2, 4
+        local w1, w2 = chipW(card.t1, bs, ts), card.t2 and chipW(card.t2, bs, ts) + 1.6 or 0
+        if w1 + w2 <= right - tx - (card.atkK and 24 or 0) then
+          typeChip(card.t1, cx, yy, bs, ts, ink)
+          if card.t2 then typeChip(card.t2, cx + w1 + 1.6, yy, bs, ts, ink) end
+          cx = cx + w1 + w2 + 2
+        else
+          cx = cx + typeBadge(card.t1, cx, yy, bs) + 1.2
+          if card.t2 then cx = cx + typeBadge(card.t2, cx, yy, bs) + 1.2 end
+          cx = cx + 1
+        end
+      end
+      matchChips(card, cx, yy + 0.4, 5.4, 3.7, right - cx)
+      yy = yy + h2 + gap
+      if card.tag then
+        -- (an item being used: whether it can)
+        chip(card.tag, tx, yy + 1, 8.4, 5, card.tagOk and C.able or C.notAble, card.tagOk and "check" or "cross")
+      else
+        local hp = hpOf(P, i, card, clock, dt)
+        local k = hp / card.maxHp
+        bar(tx, yy, rw, bar1, k, hpColour(k))
+        if card.expK then bar(tx, yy + bar1 + 0.8, rw, 1, card.expK, EXP_C, 0.95) end
+        yy = yy + bar1 + 2.8 + gap
+        local lx = tx
+        if card.status then lx = lx + pill(card.status, lx, yy - 0.2, 6.2, 4, STATUS_C[card.statusId] or C.statusC) + 1.6 end
+        local hw = K.width(hpText(card.maxHp * 1000 + card.maxHp), ls)
+        if card.active then lx = lx + fitChip(T("party.inBattle"), lx, yy - 0.2, 6.4, 4, C.accent, "dot", tx + rw - hw - 2 - lx) + 1.4 end
+        if card.ally then fitChip(card.ally, lx, yy - 0.2, 6.4, 4, C.slate2, nil, tx + rw - hw - 2 - lx) end
+        K.text(hpText(floor(hp + 0.5) * 1000 + card.maxHp), tx, yy - 0.2, ls, ink, "right", rw, 0.95)
+      end
+    end
+    K.setFade(f0)
+    if i == 1 and not card.orderN then leadBadge(x + 0.8, y + 0.8, 4.2) end
     orderBadge(card, x + 2, y + 2)
     K.addHit(b, "win", A.CARD + i)
   end
@@ -589,7 +691,8 @@ return function(K, env, T, A, sumView)
       mv.rx, mv.ry = approach(mv.rx, gx, dt, 22), approach(mv.ry, gy, dt, 22)
       mv.rw, mv.rh = approach(mv.rw, gw, dt, 22), approach(mv.rh, gh, dt, 22)
     end
-    if not P.cards[i] or P.confirmFocus then return end
+    -- (a card in the hand carries its own)
+    if not P.cards[i] or P.confirmFocus or P.drag or P.glide then return end
     K.ring(K.R(mv.rx - 0.9, mv.ry - 0.9, mv.rw + 1.8, mv.rh + 1.8), (i == 1 and not P.narrow) and 6.9 or 5.9,
       C.accent, e, 1)
   end
@@ -609,39 +712,37 @@ return function(K, env, T, A, sumView)
     elseif P.view == "softboiled" then title = T("party.useOnWhich") end
     local forced = P.base == "battle_faint"
     local bw = 0
+    local bh, bs = P.tall and K.navH(11) or 8, P.tall and 5.6 or 4.2
+    local topH = P.tall and TOP_TALL or TOP_H
     local base = P.base
     local picking = P.view == "switch" or P.view == "softboiled" or base == "use" or base == "give"
       or base == "battleUse" or base == "choose" or base == "choose_multi" or base == "move_tutor"
     if not forced then
       -- (a lesson's: Skip, as its B)
       local label = T(P.pd and "hint.skip" or (picking and "hint.cancel" or (P.c.battle and "hint.back" or "hint.close")))
-      bw = K.width(label, 4.2) + 8
-      local bb = K.R(x + w - bw, y + 1.5, bw, 8)
-      K.col(C.white, 0.55)
-      K.box("fill", bb, 4)
-      K.ring(bb, 4, C.white, 0.8, 0.3)
-      K.text(label, bb[1], bb[2] + (8 - 4.2 * 1.2) / 2, 4.2, C.accent, "center", bw)
-      K.addHit(bb, "win", A.CANCEL)
+      bw = K.pillW(label, bh)
+      K.pill(label, x + w - bw, y + 1.5, bh, "win", A.CANCEL)
     end
     -- (choosing a team: Confirm, with how many of how many)
     if base == "choose_multi" then
       local label = T("party.confirm")
       local cnt = countT(#P.order * 100 + P.max)
-      local cw = K.width(label, 4.2) + K.width(cnt, 3.8) + 12
-      local cb = K.R(x + w - bw - cw - 3, y + 1.5, cw, 8)
+      local cs = bs - 0.4
+      local cw = K.width(label, bs) + K.width(cnt, cs) + 12
+      local cb = K.R(x + w - bw - cw - 3, y + 1.5, cw, bh)
       local any = #P.order > 0
       K.col(any and C.accent or C.white, any and 0.95 or 0.55)
-      K.box("fill", cb, 4)
-      if P.confirmFocus then K.ring(cb, 4, C.accent, 0.9, 1) K.focusRing(cb, 4) end
-      K.text(label, cb[1] + 4, cb[2] + (8 - 4.2 * 1.2) / 2, 4.2, any and C.white or C.accent)
-      K.text(cnt, cb[1], cb[2] + (8 - 3.8 * 1.2) / 2, 3.8, any and C.white or C.soft, "right", cw - 4)
+      K.box("fill", cb, bh / 2)
+      if P.confirmFocus then K.ring(cb, bh / 2, C.accent, 0.9, 1) K.focusRing(cb, bh / 2) end
+      K.text(label, cb[1] + 4, cb[2] + (bh - bs * 1.2) / 2, bs, any and C.white or C.accent)
+      K.text(cnt, cb[1], cb[2] + (bh - cs * 1.2) / 2, cs, any and C.white or C.soft, "right", cw - 4)
       K.addHit(cb, "win", A.CONFIRM)
       bw = bw + cw + 3
     end
     -- (the glass themes: on a slanted plate in the screen's colour)
-    if not K.titlePlate(title, x, y + 1.5, w - bw - 4, 8, P.compact and 4.4 or 5.2) then
-      local fs = K.fit(title, P.compact and 4.4 or 6, w - bw - 6)
-      K.bold(title, x + 1, y + (TOP_H - fs * 1.2) / 2, fs, C.ink)
+    if not K.titlePlate(title, x, y + 1.5, w - bw - 4, bh, P.compact and 4.4 or (P.tall and 6.4 or 5.2)) then
+      local fs = K.fit(title, P.compact and 4.4 or (P.tall and 7 or 6), w - bw - 6)
+      K.bold(title, x + 1, y + (topH - fs * 1.2) / 2, fs, C.ink)
     end
   end
 
@@ -655,8 +756,8 @@ return function(K, env, T, A, sumView)
     K.dim(body, 0.14)
     K.addHit(body, "win", A.SCRIM)
     local rows = mm.rows
-    local rh, size = 8 + (K.textScale() - 1) * 3, 4.6
-    local mw = 40
+    local rh, size = P.tall and K.tap(14) or (8 + (K.textScale() - 1) * 3), P.tall and 6.4 or 4.6
+    local mw = P.tall and 56 or 40
     for k = 1, #rows do mw = max(mw, K.width(rows[k].text, size) + 12) end
     mw = min(mw, body[3] - 2 * M)
     local mh = #rows * rh + 3
@@ -684,7 +785,7 @@ return function(K, env, T, A, sumView)
     local fade0 = K.getFade()
     K.setFade(fade0 * fa)
     local b = K.R(mx, my, mw, mh)
-    K.glass(b, 5, 0.9)
+    K.menuGlass(b, 5)
     for k = 1, #rows do
       local rb = K.R(mx + 1.5, my + 1.5 + (k - 1) * rh, mw - 3, rh)
       local on = k == mm.sel
@@ -708,8 +809,8 @@ return function(K, env, T, A, sumView)
     local x, w = body[1] + M, body[3] - M * 2
     if p.kind == "pick" or p.kind == "stats" then
       K.dim(body, 0.18 * e)
-      local size = 4.6
-      local rh = 8 + (K.textScale() - 1) * 3
+      local size = P.tall and 5.6 or 4.6
+      local rh = P.tall and K.tap(14) or (8 + (K.textScale() - 1) * 3)
       local n = p.kind == "pick" and #p.names + 1 or 6
       local sw = min(w, 110)
       local title = p.pages[1] or ""
@@ -743,19 +844,19 @@ return function(K, env, T, A, sumView)
       end
       return
     end
-    local size = 5
+    local size, small = P.tall and 6 or 5, P.tall and 5 or 4.2
     local yes = p.kind == "yesno"
-    local bwid = yes and 26 or 0
+    local bwid = yes and (P.tall and 34 or 26) or 0
     local text = p.pages[p.page] or ""
     -- (the words kept clear of the yes / no or the arrow at the right; a long page in smaller words, so it
     -- fits the screen -- Teachy TV's lessons speak at length)
     local room = w - 10 - (yes and bwid or 9)
     local lines = wrap("msg", text, room, size)
     if #lines * lineH(size) + 7 > body[4] * 0.45 then
-      size = 4.2
+      size = small
       lines = wrap("msgS", text, room, size)
     end
-    local bh = min(body[4] - M * 2, max(16, #lines * lineH(size) + 7))
+    local bh = min(body[4] - M * 2, max(P.tall and (yes and 35 or 22) or 16, #lines * lineH(size) + 7))
     local by = body[2] + body[4] - bh - M + (1 - e) * 6
     local b = K.R(x, by, w, bh)
     K.glass(b, 6, 0.93)
@@ -779,8 +880,8 @@ return function(K, env, T, A, sumView)
     if yes then
       local yb = K.R(x + w - bwid - 2, by + 2.5, bwid - 1, (bh - 7) / 2)
       local nb = K.R(x + w - bwid - 2, by + 4.5 + (bh - 7) / 2, bwid - 1, (bh - 7) / 2)
-      K.button(yb, T("party.yes"), p.yes and "accent" or "gray", false, 4.2)
-      K.button(nb, T("party.no"), p.yes and "gray" or "accent", false, 4.2)
+      K.button(yb, T("party.yes"), p.yes and "accent" or "gray", false, small)
+      K.button(nb, T("party.no"), p.yes and "gray" or "accent", false, small)
       K.addHit(yb, "win", A.YES)
       K.addHit(nb, "win", A.NO)
     else
@@ -831,22 +932,34 @@ return function(K, env, T, A, sumView)
       Art.pocket("POKE_BALLS", x + w * 0.68, y + h * 0.6, big, clock * 0.035, BALL_BG, 0.2)
       Art.pocket("POKE_BALLS", x + w * 0.1, y + h * 0.18, big * 0.38, -clock * 0.05, BALL_BG, 0.14)
     end
+    -- (a phone held upright, its rows tall enough for the large card)
+    local pt = y + TOP_TALL + 2
+    P.tall = not P.compact and w < NARROW and (y + h - M - pt - GAP * 5) / 6 >= TALL_MIN + (K.textScale() - 1) * 12
     drawTop(P, x + M, y + 1, w - M * 2)
-    local top = y + TOP_H + 2
+    local top = P.tall and pt or y + TOP_H + 2
     layout(P, x + M, top, w - M * 2, y + h - M - top)
+    local drag, glide = P.drag, P.glide
+    local under = glide and glide.a ~= glide.b and P.cards[glide.a] or nil
+    -- (the two let go: the one dragged from where it was, the other from the place it had)
+    local gk = glide and outCubic((clock - glide.at) / glide.T) or 1
     local picking = P.view == "switch" or P.view == "softboiled"
     for i = 1, 6 do
       local c = swapping(P, i, P.cards[i], clock)
       -- (the cards settling in one after another as it opens)
       local e = outCubic((clock - P.openAt - (i - 1) * 0.04) / 0.32)
       K.rise(e, 6)
-      if c then
+      if drag and i == drag.i or glide and (i == glide.b or i == glide.a) then
+        -- (in the hand, or on its way home: drawn last, over the others)
+        if drag then emptyCard(i) end
+      elseif c then
         local sel = i == P.cur
-        local mark = (picking and i == P.from) and C.green or nil
+        local mark = (picking and i == P.from or drag and i == drag.over) and C.green or nil
+        local cx, cy = GX[i], GY[i]
         -- (a partner's faded while it isn't the one chosen)
         local f0 = K.getFade()
         if c.ally and not sel then K.setFade(f0 * 0.6) end
-        if P.narrow or i > 1 then rowCard(P, i, c, GX[i], GY[i], GW[i], GH[i], clock, dt, sel, mark)
+        if P.tall then tallCard(P, i, c, cx, cy, GW[i], GH[i], clock, dt, sel, mark)
+        elseif P.narrow or i > 1 then rowCard(P, i, c, cx, cy, GW[i], GH[i], clock, dt, sel, mark)
         else bigCard(P, i, c, GX[i], GY[i], GW[i], GH[i], clock, dt, sel, mark) end
         K.setFade(f0)
       else
@@ -855,6 +968,42 @@ return function(K, env, T, A, sumView)
       K.settle(e)
     end
     mv.pop, mv.words, mv.was = 1, 1, nil
+    if under then
+      local a, b = glide.a, glide.b
+      local cx, cy = GX[b] + (GX[a] - GX[b]) * gk, GY[b] + (GY[a] - GY[b]) * gk
+      if not K.retro() then
+        K.col(K.UI.card, 0.75 * (1 - gk))
+        K.box("fill", K.R(cx, cy, GW[a], GH[a]), 6)
+      end
+      if P.tall then tallCard(P, a, under, cx, cy, GW[a], GH[a], clock, dt, false, nil)
+      else rowCard(P, a, under, cx, cy, GW[a], GH[a], clock, dt, false, nil) end
+    end
+    local top1 = drag and drag.i or glide and glide.b
+    local c1 = top1 and P.cards[top1]
+    if c1 then
+      -- (the one in the hand: as wide as a row -- the lead's big card, wide, taken as one of the five -- under the
+      -- finger where it was taken, lifted)
+      local row = top1 == 1 and not P.narrow
+      local cw, ch = row and GW[2] or GW[top1], row and GH[2] or GH[top1]
+      local cx, cy
+      if drag then
+        cx = drag.x - (row and min(drag.gx, cw * 0.5) or drag.gx)
+        cy = drag.y - (row and ch / 2 or drag.gy)
+      else
+        cx, cy = glide.bx + (GX[top1] - glide.bx) * gk, glide.by + (GY[top1] - glide.by) * gk
+      end
+      local lift = drag and outCubic((clock - drag.at) / 0.12) or 1 - gk
+      local cb = K.R(cx, cy, cw, ch)
+      K.shadow(cb, 6, 1 + 3 * lift, 0.1 + 0.16 * lift)
+      if not K.retro() then
+        -- (over the others: something of its own behind the glass)
+        K.col(K.UI.card, 0.75)
+        K.box("fill", cb, 6)
+      end
+      if P.tall then tallCard(P, top1, c1, cx, cy, cw, ch, clock, dt, true, nil)
+      else rowCard(P, top1, c1, cx, cy, cw, ch, clock, dt, true, nil) end
+      K.ring(K.R(cx - 0.9, cy - 0.9, cw + 1.8, ch + 1.8), 5.9, C.accent, 1, 1)
+    end
     drawRing(P, dt, outCubic((clock - P.openAt - (P.cur - 1) * 0.04 - 0.12) / 0.25))
     if P.view == "menu" and P.menu then drawMenu(P, clock, body) else mv.menu = nil end
     if P.prompt then drawPrompt(P, clock, body) else mv.prompt = nil end

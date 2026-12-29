@@ -295,7 +295,7 @@ return function(ctx, env)
     end
     K.glass(K.R(x, y, w, h), 4.5, e.claimed and 0.32 or 0.5)
     -- (the badge: a disc in the kind's colour, its picture)
-    local r = h * 0.3
+    local r = min(8, h * 0.3)
     local bx = x + 4 + r
     K.glow(bx, cy, r * 1.6, r * 1.6, look[2], 0.16 * a)
     K.col(look[2], a)
@@ -307,7 +307,8 @@ return function(ctx, env)
     local tx = bx + r + 3.5
     local rw = 24
     local tw = right - rw - tx - 2
-    K.text(text, tx, y + h * 0.16, K.fit(text, 4.2, tw), C.ink, nil, nil, a)
+    local tall = K.tall()
+    K.text(text, tx, y + h * (tall and 0.2 or 0.16), K.fit(text, tall and 4.8 or 4.2, tw), C.ink, nil, nil, a)
     mv.bar[i] = K.approach(mv.bar[i], p / max(1, e.goal), mv.dt, 5)
     local count = countText(p * 100000 + e.goal)
     local cw = K.width(count, 3.2)
@@ -330,7 +331,8 @@ return function(ctx, env)
     if e.claimed then
       check(right - 4, cy, 3.4 * K.outBack(pt / 0.4), C.green)
     elseif claimable then
-      local cb = K.R(right - rw, cy - 4.5, rw, 9)
+      local bh = K.tap(9)
+      local cb = K.R(right - rw, cy - bh / 2, rw, bh)
       claimButton(cb, 4.2, st.keys and st.cursor == i, clock)
       K.addHit(cb, "win", CLAIM + i, clip)
     else
@@ -380,7 +382,8 @@ return function(ctx, env)
     if bonus.claimed then
       check(bb[1] + bb[3] - 6, mid, 3.4 * K.outBack(pt / 0.4), C.green)
     elseif ready then
-      local cb = K.R(bb[1] + bb[3] - 23, mid - 4.5, 21, 9)
+      local bh = K.tap(9)
+      local cb = K.R(bb[1] + bb[3] - 23, mid - bh / 2, 21, bh)
       claimButton(cb, 4, st.keys and st.cursor == i, clock)
       K.addHit(cb, "win", BONUS)
     else
@@ -550,13 +553,15 @@ return function(ctx, env)
       drawGlide()
     else
       -- (upright: the week's strip, then the goals, scrolling smoothly)
-      local hh = 34 + (K.textScale() - 1) * STRIP_G
+      -- (a phone's: the bonus tall enough for its button, the goals sharing the screen)
+      local hh = 34 + (K.textScale() - 1) * STRIP_G + (K.tall() and 4.5 or 0)
       local e0 = K.stagger(since, 0, 0.06, 0.34)
       K.rise(e0, 6)
       drawStrip(x + M, y + M, w - M * 2, hh, list, clock)
       K.settle(e0)
       local top = y + M + hh + 3
       local rh = 20
+      if K.tall() then rh = max(20, min(32, (y + h - M - top) / max(1, #list) - 2)) end
       local area = K.R(x, top, w, y + h - top)
       st.maxTop = max(0, #list * (rh + 2) - area[4])
       st.top = min(st.top, st.maxTop)

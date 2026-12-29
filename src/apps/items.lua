@@ -70,6 +70,8 @@ return function(ctx, env)
     pcHead = "PC", qtyText = {},
   }
   W.state = st
+  -- (a row's height, a pane's head's: taller on a phone upright; set each frame)
+  local rowH, headH = ROW_H, HEAD_H
 
   local qtyText = K.textCache(function(n) return "×" .. tostring(n) end)
   local stepText = K.textCache(function(k) return tostring(floor(k / 1000)) .. " / " .. tostring(k % 1000) end)
@@ -321,7 +323,7 @@ return function(ctx, env)
       if x >= st.pc.x1 and x < st.pc.x2 then p = st.pc elseif x >= st.bag.x1 and x < st.bag.x2 then p = st.bag end
     end
     p.free = true
-    p.top = max(0, min(max(0, #p.rows - st.visible), p.top - dy / ROW_H))
+    p.top = max(0, min(max(0, #p.rows - st.visible), p.top - dy / rowH))
   end
 
   function W.hints()
@@ -396,7 +398,9 @@ return function(ctx, env)
     K.col(C.white, 0.32)
     K.box("fill", tb, rad)
     K.ring(tb, rad, C.white, 0.7, 0.3)
-    local off = min(9, (w - 1) / (n + 2))
+    local tall = K.tall()
+    local off = min(tall and 12 or 9, (w - 1) / (n + 2))
+    local lead = tall and 5.5 or 4.2
     local onW = w - 1 - off * (n - 1)
     local k0 = min(n - 1, floor(p))
     local f = p - k0
@@ -415,15 +419,15 @@ return function(ctx, env)
       local q = max(0, 1 - abs(p - k))
       local wk = off + (onW - off) * q
       local pk = st.pockets[k]
-      local cx = sx + min(wk / 2, 4.2)
+      local cx = sx + min(wk / 2, lead)
       K.col(pocketColour(pk.id))
       G.circle("fill", K.X(cx), K.Y(y + h / 2), (1.2 + 0.3 * q) * K.sc)
       if q > 0.3 then
         local name = T(pk.key)
-        local fs = K.fit(name, 4.2, onW - 9)
+        local fs = K.fit(name, 4.2, onW - 4.8 - lead)
         local a = (q - 0.3) / 0.7
         K.scissor(K.R(sx, y, wk, h))
-        K.bold(name, sx + 6.5, y + (h - fs * 1.2) / 2, fs, C.ink, nil, nil, a * a)
+        K.bold(name, sx + lead + 2.3, y + (h - fs * 1.2) / 2, fs, C.ink, nil, nil, a * a)
         K.scissor(bodyNow)
       end
       K.addHit(K.R(sx, y, wk, h), "win", POCKET_TAB + k)
@@ -452,13 +456,21 @@ return function(ctx, env)
 
   -- a pane's head: the Bag's pockets or the PC's count; each with its Sort button
   local function drawHead(name, x, y, w, dt)
-    st[name].hx, st[name].hy = x, y + HEAD_H
-    local sb = K.R(x + w - 18, y + 1.8, 15, HEAD_H - 3.6)
-    K.button(sb, T("items.sort"), "tinted", false, 4)
-    K.addHit(sb, "win", name == "pc" and SORT_BUTTON or SORT_BAG)
-    if name == "pc" then pcHead(x + 2, y + 1.5, w - 22, HEAD_H - 3, dt)
-    else pocketSwitch(x + 2, y + 1.6, w - 22, HEAD_H - 3.2, dt) end
-    K.hairline(x + 2, y + HEAD_H, w - 4)
+    st[name].hx, st[name].hy = x, y + headH
+    local arg = name == "pc" and SORT_BUTTON or SORT_BAG
+    local pw = 22
+    if K.tall() then
+      local ph = K.navH(6.4)
+      pw = K.pillW(T("items.sort"), ph) + 5
+      K.pill(T("items.sort"), x + w + 3 - pw, y + (headH - ph) / 2, ph, "win", arg)
+    else
+      local sb = K.R(x + w - 18, y + 1.8, 15, headH - 3.6)
+      K.button(sb, T("items.sort"), "tinted", false, 4)
+      K.addHit(sb, "win", arg)
+    end
+    if name == "pc" then pcHead(x + 2, y + 1.5, w - pw, headH - 3, dt)
+    else pocketSwitch(x + 2, y + 1.6, w - pw, headH - 3.2, dt) end
+    K.hairline(x + 2, y + headH, w - 4)
   end
 
   -- a pane's rows inside its glass (x, y, w, h: the list's room): the highlight gliding under them,
@@ -474,7 +486,7 @@ return function(ctx, env)
     if n > 0 then
       if p.glide == nil then p.glide = p.cursor end
       p.glide = approach(p.glide, p.cursor, dt, 24)
-      local hb = K.R(x + 1.5, y + (p.glide - 1 - top) * ROW_H + 0.4, w - 3, ROW_H - 0.8)
+      local hb = K.R(x + 1.5, y + (p.glide - 1 - top) * rowH + 0.4, w - 3, rowH - 0.8)
       K.col(C.white, focused and 0.88 or 0.45)
       K.box("fill", hb, 2.5)
       if focused then K.ring(hb, 2.5, ringC, 0.55 + 0.35 * K.pulse(), 0.6) end
@@ -483,24 +495,27 @@ return function(ctx, env)
     local last = min(n, first + st.visible + 1)
     local since = clock - p.at
     local dir = p.dir or 0
+    -- (the icon as tall as the row lets it, the words after it, in the row's middle)
+    local is, dm = rowH - 2, (rowH - ROW_H) / 2
+    local wx = is + 5
     for i = first, last do
       local row = p.rows[i]
-      local ry = y + (i - 1 - top) * ROW_H
+      local ry = y + (i - 1 - top) * rowH
       local e = stagger(since, i - first, 0.025, 0.26)
       local oy, ox = (1 - e) * 4, (1 - e) * dir * 10
       fade(e)
       local on = i == p.cursor
-      if i < n and not on and i + 1 ~= p.cursor then K.hairline(x + 13 + ox, ry + ROW_H - 0.1 + oy, w - 15) end
-      icon(row.id, x + 3 + ox, ry + 1 + oy, 8)
+      if i < n and not on and i + 1 ~= p.cursor then K.hairline(x + wx + ox, ry + rowH - 0.1 + oy, w - 2 - wx) end
+      icon(row.id, x + 3 + ox, ry + 1 + oy, is)
       local qw = row.showQty and 14 or 0
-      local ns = K.fit(row.name, 4.6, w - 16 - qw)
-      local ty = ry + 2.6 + (4.6 - ns) * 0.5 + oy
-      if on then K.bold(row.name, x + 13 + ox, ty, ns, C.ink) else K.text(row.name, x + 13 + ox, ty, ns, C.ink) end
+      local ns = K.fit(row.name, 4.6, w - 3 - wx - qw)
+      local ty = ry + 2.6 + dm + (4.6 - ns) * 0.5 + oy
+      if on then K.bold(row.name, x + wx + ox, ty, ns, C.ink) else K.text(row.name, x + wx + ox, ty, ns, C.ink) end
       if row.showQty then
-        K.text(qtyText(row.qty), x + w - 17 + ox, ry + 2.6 + oy, 4.4, on and C.ink or C.soft, "right", 13)
+        K.text(qtyText(row.qty), x + w - 17 + ox, ry + 2.6 + dm + oy, 4.4, on and C.ink or C.soft, "right", 13)
       end
       unfade()
-      K.addHit(K.R(x, ry, w, ROW_H), "win", base + i, clip)
+      K.addHit(K.R(x, ry, w, rowH), "win", base + i, clip)
     end
     if n == 0 then
       local words = T(name == "pc" and "items.emptyPc" or "items.emptyPocket")
@@ -515,9 +530,9 @@ return function(ctx, env)
   local function drawPane(name, x, y, w, h, focused, glassA, ringC, clock, dt)
     K.glass(K.R(x, y, w, h), 4, glassA)
     drawHead(name, x, y, w, dt)
-    local top = y + HEAD_H + 0.5
+    local top = y + headH + 0.5
     local p = st[name]
-    st.visible = max(1, floor((y + h - 1 - top) / ROW_H))
+    st.visible = max(1, floor((y + h - 1 - top) / rowH))
     clampPane(p)
     drawList(p, name, x, top, w, y + h - 1 - top, focused, ringC, clock, dt)
   end
@@ -537,8 +552,9 @@ return function(ctx, env)
     local t = clock - mv.itemAt
     local pop = 0.55 + 0.45 * outBack(t / 0.34)
     local c = pocketColour(row.pocket)
-    local ts = h - 4
-    local tx, ty = x + 2, y + 2
+    local tall = K.tall()
+    local ts = tall and min(h - 4, 24) or h - 4
+    local tx, ty = x + 2, y + min(3.5, (h - ts) / 2)
     local tile = K.R(tx, ty, ts, ts)
     K.col(c, 0.26)
     K.box("fill", tile, 3)
@@ -555,30 +571,33 @@ return function(ctx, env)
     local ns = K.fit(row.name, 4.8, ww - qw - 2)
     K.bold(row.name, wx, y + 2.2 + (4.8 - ns) * 0.5, ns, C.ink)
     if row.showQty then K.bold(qtyText(row.qty), wx, y + 2.5, 4.4, C.soft, "right", ww) end
-    local dy = y + 8.2
+    -- (on a phone: its words bigger, a little lower)
+    local ds = tall and 4.4 or 3.6
+    local dy = y + (tall and 10.5 or 8.2)
     if st.focus == "pc" then
       -- (the PC holds every pocket's items: which one it goes to)
       local pname = T(POCKET_KEY[row.pocket])
       local pw = K.width(pname, 3.2) + 5
       local nx = wx + K.width(row.name, ns) + 2.5
       if nx + pw < wx + ww - qw then
-        local chip = K.R(nx, y + 2.7, pw, 4.6)
+        local ch = tall and 6 or 4.6
+        local chip = K.R(nx, y + 5 - ch / 2, pw, ch)
         K.col(c, 0.22)
-        K.box("fill", chip, 2.3)
-        K.text(pname, chip[1], chip[2] + 0.4, 3.2, K.dark(c, 0.35), "center", pw)
+        K.box("fill", chip, ch / 2)
+        K.text(pname, chip[1], chip[2] + (ch - 3.2 * 1.2) / 2 + 0.02, 3.2, K.dark(c, 0.35), "center", pw)
       end
     end
     local TS = K.textScale()
     if TS > 1 then
       -- (bigger text: its lines cut at a whole line, not through one)
-      local top = dy - 0.6 * (TS - 1) * 3.6
-      local lh = K.font(3.6 * TS * K.sc):getHeight() / K.sc
+      local top = dy - 0.6 * (K.lineH(ds) - ds)
+      local lh = K.font(K.lineH(ds) * K.sc):getHeight() / K.sc
       local n = max(1, floor((y + h - top) / lh))
       K.scissor(K.R(x, y, w, min(h, top + n * lh + 0.2 - y)))
     else
       K.scissor(cb)
     end
-    K.text(row.desc, wx, dy, 3.6, C.soft, "left", ww)
+    K.text(row.desc, wx, dy, ds, C.soft, "left", ww)
     K.scissor(bodyNow)
     unfade()
   end
@@ -591,7 +610,9 @@ return function(ctx, env)
     local e = outCubic((clock - mv.stepAt) / 0.22)
     K.dim(body, 0.24 * e)
     K.addHit(body, "win", STEP_BACK)
-    local cw, ch = min(body[3] - 12, 124), 52
+    local bh = K.tap(10)
+    local dh = bh - 10
+    local cw, ch = min(body[3] - 12, 124), 52 + dh * 2
     local cx = body[1] + (body[3] - cw) / 2
     local cy = body[2] + max(2, (body[4] - ch) / 2) + (1 - e) * 8
     local b = K.R(cx, cy, cw, ch)
@@ -611,7 +632,8 @@ return function(ctx, env)
       K.text(row.name, ix + 9, cy + 11.2 + (4 - ns) * 0.5, ns, C.soft)
     end
     local by = cy + 19
-    local mb, pb = K.R(cx + 6, by, 14, 10), K.R(cx + cw - 20, by, 14, 10)
+    local sw = dh > 0 and 20 or 14
+    local mb, pb = K.R(cx + 6, by, sw, bh), K.R(cx + cw - 6 - sw, by, sw, bh)
     K.button(mb, "-", "gray", false, 6)
     K.button(pb, "+", "gray", false, 6)
     K.addHit(mb, "win", STEP_MINUS)
@@ -623,19 +645,19 @@ return function(ctx, env)
     end
     local bump = 1 - outCubic((clock - mv.qtyAt) / 0.18)
     local fs = 6 * (1 + 0.14 * bump)
-    K.bold(stepText(sp.qty * 1000 + sp.max), cx + 20, by + 5 - fs * 0.6, fs, C.ink, "center", cw - 40)
+    K.bold(stepText(sp.qty * 1000 + sp.max), cx + 6 + sw, by + bh / 2 - fs * 0.6, fs, C.ink, "center", cw - 12 - sw * 2)
     mv.qty = approach(mv.qty, sp.qty / max(1, sp.max), dt, 16)
-    local track = K.R(cx + 8, by + 12.5, cw - 16, 1.6)
+    local track = K.R(cx + 8, by + bh + 2.5, cw - 16, 1.6)
     K.col(C.track)
     K.box("fill", track, 0.8)
     K.col(sp.toss and C.red or C.accent)
     K.box("fill", K.R(track[1], track[2], max(1.6, track[3] * mv.qty), 1.6), 0.8)
     local bw = (cw - 10 - GAP) / 2
-    local fy = cy + ch - 14
-    local all = K.R(cx + 5, fy, bw, 10)
+    local fy = cy + ch - 4 - bh
+    local all = K.R(cx + 5, fy, bw, bh)
     K.button(all, T("items.all"), "gray", false, 4.6)
     K.addHit(all, "win", STEP_ALL)
-    local go = K.R(cx + 5 + bw + GAP, fy, bw, 10)
+    local go = K.R(cx + 5 + bw + GAP, fy, bw, bh)
     K.button(go, T(sp.toss and "items.toss" or "items.move"), sp.toss and "danger" or "accent", true, 4.8)
     K.addHit(go, "win", STEP_GO)
     unfade()
@@ -650,10 +672,12 @@ return function(ctx, env)
     K.dim(body, 0.12 * e)
     K.addHit(body, "win", MENU_DIM)
     local list = m.list
-    local mw = 66
+    local mr = K.tap(10)
+    local big = mr > 10
+    local mw = big and 84 or 66
     local px = st[m.pane].hx or body[1]
-    local py = st[m.pane].hy or (body[2] + HEAD_H + 3)
-    local mb = K.R(max(body[1] + 2, min(px + 2, body[1] + body[3] - mw - 2)), py + 1 - (1 - e) * 4, mw, #list * 10 + 4)
+    local py = st[m.pane].hy or (body[2] + headH + 3)
+    local mb = K.R(max(body[1] + 2, min(px + 2, body[1] + body[3] - mw - 2)), py + 1 - (1 - e) * 4, mw, #list * mr + 4)
     fade(e)
     K.shadow(mb, 5, 1.6, 0.25)
     K.glass(mb, 5, 0.92)
@@ -661,13 +685,13 @@ return function(ctx, env)
     mv.menuCur = approach(mv.menuCur, m.cursor, dt, 26)
     local tossOn = m.pane == "pc" and m.cursor == TOSS
     K.col(tossOn and C.red or C.accent)
-    K.box("fill", K.R(mb[1] + 2, mb[2] + 2 + (mv.menuCur - 1) * 10, mb[3] - 4, 10), 2.5)
+    K.box("fill", K.R(mb[1] + 2, mb[2] + 2 + (mv.menuCur - 1) * mr, mb[3] - 4, mr), 2.5)
     for i = 1, #list do
-      local rb = K.R(mb[1] + 2, mb[2] + 2 + (i - 1) * 10, mb[3] - 4, 10)
+      local rb = K.R(mb[1] + 2, mb[2] + 2 + (i - 1) * mr, mb[3] - 4, mr)
       local danger = m.pane == "pc" and i == TOSS
       if danger and i > 1 and m.cursor ~= i and m.cursor ~= i - 1 then K.hairline(rb[1] + 2, rb[2] - 0.1, rb[3] - 4) end
       local label = T(list[i])
-      K.text(label, rb[1] + 4, rb[2] + 2.4, K.fit(label, 4.8, rb[3] - 8),
+      K.text(label, rb[1] + 4, rb[2] + 2.4 + (mr - 10) / 2, K.fit(label, big and 5.6 or 4.8, rb[3] - 8),
         i == m.cursor and C.white or (danger and C.red or C.ink))
       K.addHit(rb, "win", MENU_ROW + i - 1)
     end
@@ -688,13 +712,16 @@ return function(ctx, env)
     if st.step ~= mv.step then mv.step, mv.stepAt, mv.qty, mv.qtyShown = st.step, clock, 0, nil end
     if st.menu ~= mv.menu then mv.menu, mv.menuAt, mv.menuCur = st.menu, clock, nil end
     local bagOn = st.focus == "bag" and 1 or 0
+    local tall = K.tall()
+    rowH, headH = K.tap(ROW_H), tall and 16 or HEAD_H
     mv.fk = mv.fk and approach(mv.fk, bagOn, dt, 14) or bagOn
-    local footH = portrait and min(30, floor(h * 0.16)) or FOOT_H
+    local footH = tall and 34 or (portrait and min(30, floor(h * 0.16)) or FOOT_H)
     local footY = y + h - footH - M
     if portrait then
       -- the Bag | PC switch, then the one pane (its rows rising in as it changes)
       mv.seg = mv.seg and approach(mv.seg, 2 - bagOn, dt, 18) or 2 - bagOn
-      K.glassSwitch(x + M, y + 2, w - M * 2, 8, mv.seg, "win", SEG_BAG, T("items.bag"), SEG_PC, st.pcHead, nil, nil, 4.2)
+      local segH = K.tabH(8)
+      K.glassSwitch(x + M, y + 2, w - M * 2, segH, mv.seg, "win", SEG_BAG, T("items.bag"), SEG_PC, st.pcHead, nil, nil, 4.2)
       if mv.focus ~= st.focus then
         if mv.focus ~= nil then
           local p = pane()
@@ -703,7 +730,7 @@ return function(ctx, env)
         mv.focus = st.focus
       end
       local name = st.focus
-      local top = y + 12
+      local top = y + 4 + segH
       drawPane(name, x + M, top, w - M * 2, footY - GAP - top, true, 0.6, K.dark(name == "bag" and bagC or pcC, 0.15),
         clock, dt)
     else

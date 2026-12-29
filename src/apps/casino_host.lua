@@ -219,6 +219,19 @@ return function(env, Ck)
     K.themeHold(false)
   end
 
+  -- its words at tx, ty, room wide (a phone's lifted words wrap at the size they're drawn: the kit would shrink a
+  -- line that fitted before the lift back onto one line)
+  local function words(h, tx, ty, size, room, e)
+    if K.tall() then
+      local big = K.lineH(size)
+      K.textAt(1)
+      K.text(h.text, tx, ty - (big - size) * 0.6, big, RK.white, "left", room, e)
+      K.textAt(nil)
+    else
+      K.text(h.text, tx, ty, size, RK.white, "left", room, e)
+    end
+  end
+
   -- the line's lines in a panel w wide (the words' width over the room, a little spare for the breaks)
   function Hs.bubbleH(h, w, size, face)
     local room = w - 6.5 - (face and face + 2.5 or 0)
@@ -283,16 +296,19 @@ return function(env, Ck)
     local tx, top = x + 3.2, y + 1.8
     -- the name's tab on the top edge: crimson, the voice's three bars moving while the words come
     if h.name then
-      local nw = K.width(h.name, TAB_FS)
+      -- (a phone's: a step bigger)
+      local th, ts = TAB_H, TAB_FS
+      if K.tall() then th, ts = 5.4, 3.3 end
+      local nw = K.width(h.name, ts)
       local tw = min(w - 6, nw + 10.5)
-      local ty = y - TAB_H * 0.55
-      Ck.chamfer(K.R(x + 2.6, ty, tw, TAB_H), 1.2, RK.crimson, e, RK.white, 0.25 * e)
-      K.bold(h.name, x + 4.6, ty + (TAB_H - TAB_FS * 1.2) / 2, TAB_FS, RK.white, nil, nil, e)
+      local ty = y - th * 0.55
+      Ck.chamfer(K.R(x + 2.6, ty, tw, th), 1.2, RK.crimson, e, RK.white, 0.25 * e)
+      K.bold(h.name, x + 4.6, ty + (th - ts * 1.2) / 2, ts, RK.white, nil, nil, e)
       local speaking = t < h.talk + 0.15
       for i = 0, 2 do
         local bh = speaking and (0.7 + 1.9 * (0.5 + 0.5 * sin(t * (17 + i * 5) + i * 2.1))) or 0.7
         K.col(RK.white, (speaking and 0.95 or 0.5) * e)
-        g.rectangle("fill", K.X(x + 2.6 + tw - 5.4 + i * 1.25), K.Y(ty + TAB_H - 0.9 - bh), 0.7 * K.sc, bh * K.sc)
+        g.rectangle("fill", K.X(x + 2.6 + tw - 5.4 + i * 1.25), K.Y(ty + th - 0.9 - bh), 0.7 * K.sc, bh * K.sc)
       end
       top = y + 3.3
     end
@@ -310,12 +326,12 @@ return function(env, Ck)
       if g.intersectScissor then
         g.intersectScissor(K.X(tx - 0.5), K.Y(y - TAB_H), max(0, (room + 1) * p * K.sc), (hh + TAB_H) * K.sc)
       end
-      K.text(h.text, tx, top, size, RK.white, "left", room, e)
+      words(h, tx, top, size, room, e)
       if sx then g.setScissor(sx, sy, sw, sh) elseif g.setScissor then g.setScissor() end
       K.col(RK.amber, 0.9 * (1 - p) * e)
       g.rectangle("fill", K.X(tx - 0.5 + (room + 1) * p), K.Y(top), 0.6 * K.sc, (hh - (top - y) - 1.6) * K.sc)
     else
-      K.text(h.text, tx, top, size, RK.white, "left", room, e)
+      words(h, tx, top, size, room, e)
     end
     K.themeHold(false)
   end

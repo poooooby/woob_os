@@ -483,6 +483,9 @@ return function(ctx, env)
   -- (the text size past 100%: 0 at Normal, 0.3 at Larger; set each frame. Room that grows with it is
   -- this times so many units: nothing moves at 100%)
   local gx = 0
+  -- (a phone held upright, each frame: taller rows, buttons and tabs, the small lines further apart. BH the buttons'
+  -- height, SW each half of the stepper's, HX what the head is taller by, IV_STEP / BID_STEP a line's of the IVs / the bids)
+  local tall, BH, SW, HX, IV_STEP, BID_STEP = false, 10, 11, 0, 5, 4.6
   local money = env.drawMoney
   local function moneyW(n, size)
     if not env.amount then return 0 end
@@ -720,10 +723,11 @@ return function(ctx, env)
     -- (the tag: HOT AUCTION with its flame)
     local tag = T("auction.hot")
     local tgw = K.width(tag, 3.4) + 8
-    local tb = K.R(x + w - tgw - 2, y + 2, tgw, 5.4)
+    local tg = tall and 1.4 or 0
+    local tb = K.R(x + w - tgw - 2, y + 2, tgw, 5.4 + tg)
     K.grad(tb, 2.7, C.flameOut, C.red)
-    flame(tb[1] + 3, tb[2] + 4.8, 4.2, clock)
-    K.bold(tag, tb[1] + 5.5, tb[2] + 0.9, 3.4, C.white)
+    flame(tb[1] + 3, tb[2] + 4.8 + tg / 2, 4.2, clock)
+    K.bold(tag, tb[1] + 5.5, tb[2] + 0.9 + tg / 2, 3.4, C.white)
     local mine = yours(L)
     local ns = K.fit(L.name, 5.6, tw - tgw - 2 - (mine and 6.4 or 0))
     K.bold(L.name, tx, y + 2.6 + (5.6 - ns) * 0.5, ns, C.text)
@@ -732,10 +736,11 @@ return function(ctx, env)
     -- (the tier, level and Shiny stop short of the price beside them on a short card)
     local tier, lv = T(TIER_KEY[L.tier]), levelText(L.level)
     local k = pillsK(tier, lv, L.shiny, nil, h < 32 and tw - moneyW(L.price, 7) - 6 or tw)
-    local pw = pill(tier, tx, y + 9.3, 3.4 * k, tc)
-    K.text(lv, tx + pw + 2, y + 9.4, 3.8 * k, C.soft)
+    local pw = pill(tier, tx, y + 9.3 + tg, 3.4 * k, tc)
+    K.text(lv, tx + pw + 2, y + 9.4 + tg, 3.8 * k, C.soft)
     local pend = tx + pw + 2 + K.width(lv, 3.8 * k)
-    if L.shiny then pend = pend + 2 + shinyBadge(tx + pw + 4 + K.width(lv, 3.8 * k), y + 9.3, 3.4 * k, clock) end
+    if L.shiny then pend = pend + 2 + shinyBadge(tx + pw + 4 + K.width(lv, 3.8 * k), y + 9.3 + tg, 3.4 * k, clock) end
+    local foot = y + h - tg
     if h < 32 then
       -- (a short card, a phone's: the price at the right under the tag, the bids under it, so the
       -- tier and level keep their row)
@@ -746,9 +751,9 @@ return function(ctx, env)
         local pw7 = moneyW(L.price, 7)
         if pw7 > right - pend - 2 then psz = 7 * max(1 / (1 + gx), (right - pend - 2) / pw7) end
       end
-      local mw = money(L.price, right, y + 8.6 + (7 - psz) * 0.5, psz, fl and C.white or C.gold, true)
-      if fl then upArrow(right - mw - 4.5, y + 10.4, 3, C.green, 1) end
-      K.text(bidsText(L.nbids), tx, y + h - 4.9, 3.6, C.soft, "right", right - tx)
+      local mw = money(L.price, right, y + 8.6 + tg + (7 - psz) * 0.5, psz, fl and C.white or C.gold, true)
+      if fl then upArrow(right - mw - 4.5, y + 10.4 + tg, 3, C.green, 1) end
+      K.text(bidsText(L.nbids), tx, foot - 4.9, 3.6, C.soft, "right", right - tx)
     else
       local mw = money(L.price, tx, y + h - 12.5, 7, fl and C.white or C.gold)
       if fl then upArrow(tx + mw + 1.5, y + h - 11, 3, C.green, 1) end
@@ -765,8 +770,8 @@ return function(ctx, env)
       local ew = K.width(ends, 3.4) + 1.5 + K.width(lt, 3.6)
       if ew > room then ek = max(1 / (1 + gx), (room - 1.5) / (ew - 1.5)) end
     end
-    K.text(ends, tx, y + h - 4.8, 3.4 * ek, C.faint)
-    K.text(lt, tx + K.width(ends, 3.4 * ek) + 1.5, y + h - 4.9, 3.6 * ek, urgent and C.red or C.text, nil, nil, la)
+    K.text(ends, tx, foot - 4.8, 3.4 * ek, C.faint)
+    K.text(lt, tx + K.width(ends, 3.4 * ek) + 1.5, foot - 4.9, 3.6 * ek, urgent and C.red or C.text, nil, nil, la)
     shimmer(b, clock + 1.3, 3.4, 0.1)
     K.scissor(nil)
     K.ring(b, 4, tc, 0.45 + 0.3 * sin(clock * 3), 0.6)
@@ -837,7 +842,7 @@ return function(ctx, env)
   end
   local function drawBrowseList(x, y, w, h, focused, t, clock)
     pane(K.R(x, y, w, h), 4)
-    st.visible = max(1, floor((h - 2) / st.rowH))
+    st.visible = max(1, floor((h - 2) / st.rowH + 0.001))
     clampList()
     local clip = K.R(x, y + 1, w, h - 2)
     K.scissor(clip)
@@ -878,7 +883,7 @@ return function(ctx, env)
     end
     for i, key in ipairs(Au.IV_KEYS) do
       local col, row = (i - 1) % 2, floor((i - 1) / 2)
-      local cx, cy = x + col * (cw + 3), y + 5 + row * 5
+      local cx, cy = x + col * (cw + 3), y + IV_STEP + row * IV_STEP
       local v = L.ivs[key] or 0
       local top = v == 31
       K.text(T(IV_LABEL[i]), cx, cy, 3.6, C.soft)
@@ -903,8 +908,10 @@ return function(ctx, env)
     pane(b, 4)
     if not L then return end
     local tc = TIER_C[L.tier]
-    local ps = compact and 18 or 26
+    local ps = compact and 18 or (tall and 24 or 26)
     local ax, ay = x + 3 + ps / 2, y + 3 + ps / 2
+    -- (a phone's: the tier's line and the types' a little lower, clear of the name)
+    local d1, d2 = tall and 1.5 or 0, tall and 2.8 or 0
     -- (the header washed in the tier's colour, its light behind the Pokémon, rays behind the rare ones)
     K.grad(K.R(x, y, w, ps + 6), 4, TIER_WASH[L.tier], TIER_CLEAR[L.tier])
     K.scissor(K.R(x, y, w, ps + 6))
@@ -925,15 +932,15 @@ return function(ctx, env)
     if mine then K.haveMark(tx + K.boldWidth(L.name, ns) + 3.8, y + 6.8, 1.9) end
     local tier, lv = T(TIER_KEY[L.tier]), levelText(L.level)
     local k = pillsK(tier, lv, L.shiny, nil, w - (tx - x) - 3, 3.6, 4)
-    local pw = pill(tier, tx, y + 10.3, 3.6 * k, tc)
-    K.text(lv, tx + pw + 2, y + 10.4, 4 * k, C.soft)
-    if L.shiny then shinyBadge(tx + pw + 4 + K.width(lv, 4 * k), y + 10.3, 3.6 * k, clock) end
+    local pw = pill(tier, tx, y + 10.3 + d1, 3.6 * k, tc)
+    K.text(lv, tx + pw + 2, y + 10.4 + d1, 4 * k, C.soft)
+    if L.shiny then shinyBadge(tx + pw + 4 + K.width(lv, 4 * k), y + 10.3 + d1, 3.6 * k, clock) end
     local tl = not compact and typeLine(L) or ""
-    if tl ~= "" then K.text(tl, tx, y + 16, 3.8, C.faint, "left", w - (tx - x) - 3) end
+    if tl ~= "" then K.text(tl, tx, y + 16 + d2, 3.8, C.faint, "left", w - (tx - x) - 3) end
     local yy = y + ps + 6
     if not compact then
       drawIvs(L, x + 4, yy, w - 8, clock)
-      yy = yy + 21
+      yy = yy + 1 + IV_STEP * 4
     end
     -- the price, the bids, the time left; your standing
     K.text(T(L.nbids > 0 and "auction.current" or "auction.starting"), x + 4, yy, 3.8, C.soft)
@@ -944,7 +951,7 @@ return function(ctx, env)
     local fl = flashing(L, clock)
     local pk = fl and (1 + 0.12 * sin((clock - L.flashT) / 0.9 * pi)) or 1
     -- (the price a little further under its label at a bigger text size, while the bid controls leave room)
-    local py = yy + max(0, min(gx * 3, y + h - 25 - (yy + 12)))
+    local py = yy + max(0, min(gx * 3, y + h - 5 - BH * 2 - (yy + 12)))
     scaleAbout(x + 4, py + 7.4, pk)
     local mw = money(L.price, x + 4, py + 4.4, 6, fl and C.gold or C.text)
     G().pop()
@@ -960,9 +967,9 @@ return function(ctx, env)
       if gx > 0 then sk = max(1 / (1 + gx), min(1, (x + w - 3 - px - 3) / K.width(stand, 3.4))) end
       pill(stand, px, py + 5.3, 3.4 * sk, lead and C.green or C.red, lead and 1 or (0.6 + 0.4 * abs(sin(clock * 4))))
     end
-    yy = py + 12
+    yy = py + 12 + (tall and 1 or 0)
     -- the last bids, newest first (while there's room above the bid controls)
-    local room = floor((y + h - 27 - yy) / 4.6)
+    local room = floor((y + h - 7 - BH * 2 - yy) / BID_STEP)
     local nh = min(L.histN, 5, max(0, room))
     for j = 0, nh - 1 do
       local i = (L.histN - 1 - j) % 5 + 1
@@ -970,28 +977,29 @@ return function(ctx, env)
       local name = who == 0 and T("auction.you") or (L.bidders[who] and L.bidders[who].name or "?")
       K.text(name, x + 4, yy, 3.6, who == 0 and C.red or C.faint, "left", w - 30)
       money(L.histAmt[i], x + w - 4, yy, 3.6, j == 0 and C.soft or C.faint, true)
-      yy = yy + 4.6
+      yy = yy + BID_STEP
     end
     -- your maximum: - / + and the amount, then Place Bid (Raise while you're in it)
     local stepping = st.focus == "step"
     -- (not stepping: your maximum while it leads, else the least you could bid)
     local amount = stepping and st.amount or (L.mine and L.leader == 0 and L.mine.max or Au.minBid(L))
-    local sb = K.R(x + 4, y + h - 25, 22, 10)
+    local sb = K.R(x + 4, y + h - 5 - BH * 2, SW * 2, BH)
+    local bo = (BH - 10) / 2
     K.glass(sb, 3.2, 0.08, C.white, 0.7, 0.22)
     K.col(C.line)
-    K.box("fill", K.R(sb[1] + 11, sb[2] + 2.2, 0.3, 5.6))
-    K.text("-", sb[1], sb[2] + 1.4, 6, C.text, "center", 11)
-    K.text("+", sb[1] + 11, sb[2] + 1.6, 6, C.text, "center", 11)
-    local mb, pb = K.R(sb[1], sb[2], 11, 10), K.R(sb[1] + 11, sb[2], 11, 10)
+    K.box("fill", K.R(sb[1] + SW, sb[2] + 2.2, 0.3, BH - 4.4))
+    K.text("-", sb[1], sb[2] + 1.4 + bo, 6, C.text, "center", SW)
+    K.text("+", sb[1] + SW, sb[2] + 1.6 + bo, 6, C.text, "center", SW)
+    local mb, pb = K.R(sb[1], sb[2], SW, BH), K.R(sb[1] + SW, sb[2], SW, BH)
     K.addHit(mb, "win", STEP_MINUS)
     K.addHit(pb, "win", STEP_PLUS)
     K.holdZone(hold, mb, -1)
     K.holdZone(hold, pb, 1)
-    K.addHit(K.R(sb[1] + 23, sb[2], x + w - 4 - (sb[1] + 23), 10), "win", STEP_MAX)
+    K.addHit(K.R(sb[1] + SW * 2 + 1, sb[2], x + w - 4 - (sb[1] + SW * 2 + 1), BH), "win", STEP_MAX)
     if stepping then K.focusRing(sb, 3.2) end
-    K.text(T("auction.max"), sb[1] + 25, sb[2] + 0.4, 3.4, C.soft)
-    money(amount, sb[1] + 25, sb[2] + 4.2 + gx * 2, 5, (stepping or L.mine) and C.goldTop or C.faint)
-    local go = K.R(x + 4, y + h - 13, w - 8, 10)
+    K.text(T("auction.max"), sb[1] + SW * 2 + 3, sb[2] + 0.4 + bo * 0.7, 3.4, C.soft)
+    money(amount, sb[1] + SW * 2 + 3, sb[2] + 4.2 + gx * 2 + bo, 5, (stepping or L.mine) and C.goldTop or C.faint)
+    local go = K.R(x + 4, y + h - 3 - BH, w - 8, BH)
     local ended = left <= 30
     if ended then
       K.glass(go, 3.2, 0.06, C.white, 0.4, 0.14)
@@ -1018,6 +1026,8 @@ return function(ctx, env)
   local function drawMine(x, y, w, h, t, clock)
     pane(K.R(x, y, w, h), 4)
     st.visible = max(1, floor((h - 2) / st.rowH))
+    -- (a phone's: whole rows to the foot)
+    if tall then st.rowH = (h - 2) / st.visible end
     clampList()
     local clip = K.R(x, y + 1, w, h - 2)
     K.scissor(clip)
@@ -1089,14 +1099,17 @@ return function(ctx, env)
 
   -- the note across the top: back, ENDED, the auction is over
   local function drawOver(x, y, w)
-    local b = K.R(x, y, w, 9)
+    -- (a phone's: taller, all of it the way back)
+    local bh = K.navH(9)
+    local d = (bh - 9) / 2
+    local b = K.R(x, y, w, bh)
     K.glass(b, 3, 0.5, GLASS, 0.22, 0.18)
-    K.chevron(x + 4.5, y + 4.5, 4.4, C.text, -1)
-    K.addHit(K.R(x, y, 14, 9), "win", RECAP_BACK)
-    local pw = pill(T("auction.ended"), x + 9.5, y + 2.2, 3.4, C.redDeep)
+    K.chevron(x + 4.5, y + 4.5 + d, 4.4, C.text, -1)
+    K.addHit(K.R(x, y, tall and w or 14, bh), "win", RECAP_BACK)
+    local pw = pill(T("auction.ended"), x + 9.5, y + 2.2 + d, 3.4, C.redDeep)
     local note = T("auction.over")
     local tw = w - (pw + 13) - 3
-    K.bold(note, x + 12 + pw, y + 2.4, K.fit(note, 4.2, tw), C.text)
+    K.bold(note, x + 12 + pw, y + 2.4 + d, K.fit(note, 4.2, tw), C.text)
   end
   -- the Pokémon: its picture on its tier's glow, name, tier, level, shiny, types; the IVs when there's room
   local function drawRecapMon(R, x, y, w, h, clock)
@@ -1124,18 +1137,20 @@ return function(ctx, env)
     K.bold(name, tx, y + 3.5 + (5.4 - ns) * 0.5, ns, C.text)
     local tier, lv = T(TIER_KEY[R.tier] or TIER_KEY.common), levelText(R.level)
     local k = pillsK(tier, lv, R.shiny, nil, w - (tx - x) - 3, 3.6, 4)
-    local pw = pill(tier, tx, y + 10.3, 3.6 * k, tc)
-    K.text(lv, tx + pw + 2, y + 10.4, 4 * k, C.soft)
-    if R.shiny then shinyBadge(tx + pw + 4 + K.width(lv, 4 * k), y + 10.3, 3.6 * k, clock) end
+    local d1, d2 = tall and 1.5 or 0, tall and 2.8 or 0
+    local pw = pill(tier, tx, y + 10.3 + d1, 3.6 * k, tc)
+    K.text(lv, tx + pw + 2, y + 10.4 + d1, 4 * k, C.soft)
+    if R.shiny then shinyBadge(tx + pw + 4 + K.width(lv, 4 * k), y + 10.3 + d1, 3.6 * k, clock) end
     local tl = ps >= 22 and typeLine(R) or ""
-    if tl ~= "" then K.text(tl, tx, y + 16, 3.8, C.faint, "left", w - (tx - x) - 3) end
+    if tl ~= "" then K.text(tl, tx, y + 16 + d2, 3.8, C.faint, "left", w - (tx - x) - 3) end
     if R.ivs and y + h - (y + ps + 6) >= 20 then drawIvs(R, x + 4, y + ps + 6, w - 8, clock) end
   end
   -- one line of the result: its label at the left, a hairline under it -> where its value goes
   -- (factG: the room each line takes more at a bigger text size, as the card has it)
-  local factG = 0
+  -- (factE: how far down its line the words sit, where a phone's spare height spreads the lines)
+  local factG, factE = 0, 0
   local function fact(label, x, y, w)
-    K.text(label, x + 4, y, 3.8, C.soft)
+    K.text(label, x + 4, y + factE, 3.8, C.soft)
     K.col(C.line)
     K.box("fill", K.R(x + 4, y + 4.9 + factG, w - 8, 0.25))
     return y + 5.6 + factG
@@ -1165,7 +1180,12 @@ return function(ctx, env)
     local nf = 1 + (R.max and 1 or 0) + (R.nBidders and 1 or 0) + (R.won and (R.where and 2 or 1) or (R.max and 1 or 0))
     local kg = 0
     if gx > 0 then kg = max(0, min(1, (y + h - 1.5 - (yy + 14.1 + nf * 5.6)) / (gx * (2 + nf * 1.5)))) end
-    factG = gx * 1.5 * kg
+    factG, factE = gx * 1.5 * kg, 0
+    if tall then
+      local more = y + h - 1.5 - (yy + 14.1 + gx * 2 * kg + nf * (5.6 + factG)) - (R.histN > 0 and R.histN * BID_STEP + 8 or 0)
+      more = max(0, min(5, more / nf))
+      factG, factE = factG + more, more / 2
+    end
     K.text(T("auction.recap.final"), x + 4, yy, 3.8, C.soft)
     if R.at then K.text(agoText(agoKey(t - R.at)), x + 4, yy, 3.6, C.faint, "right", w - 8) end
     yy = yy + 4.6 + gx * 2 * kg
@@ -1175,30 +1195,30 @@ return function(ctx, env)
     local vx, vw = x + 4, w - 8
     -- (the winner: you, a bidder's handle, or not known for an older result)
     local who = R.winner == 0 and T("auction.you") or R.winner or T("auction.recap.someone")
-    local vy = yy
+    local vy = yy + factE
     yy = fact(T("auction.recap.winner"), x, yy, w)
     K.bold(who, vx, vy, K.fit(who, 3.8, vw * 0.6), R.winner == 0 and C.gold or C.text, "right", vw)
     if R.max then
-      vy = yy
+      vy = yy + factE
       yy = fact(T("auction.max"), x, yy, w)
       money(R.max, x + w - 4, vy, 3.8, C.text, true)
     end
     if R.won then
-      vy = yy
+      vy = yy + factE
       yy = fact(T("auction.recap.paid"), x, yy, w)
       money(R.price, x + w - 4, vy, 3.8, C.gold, true)
       if R.where then
-        vy = yy
+        vy = yy + factE
         yy = fact(T("auction.recap.sentTo"), x, yy, w)
         K.text(T(R.where == "pc" and "auction.recap.pc" or "auction.recap.party"), vx, vy, 3.8, C.text, "right", vw)
       end
     elseif R.max then
-      vy = yy
+      vy = yy + factE
       yy = fact(T("auction.recap.refunded"), x, yy, w)
       money(R.max, x + w - 4, vy, 3.8, C.green, true)
     end
     if R.nBidders then
-      vy = yy
+      vy = yy + factE
       yy = fact(T("auction.recap.bidders"), x, yy, w)
       K.text(numText(R.nBidders), vx, vy, 3.8, C.text, "right", vw)
     end
@@ -1206,7 +1226,7 @@ return function(ctx, env)
     if R.histN > 0 and y + h - yy >= 15 then
       yy = yy + 1.5
       K.bold(T("auction.recap.history"), x + 4, yy, 3.8, C.soft)
-      yy = yy + 5.2
+      yy = yy + BID_STEP + 0.6
       for j = 1, R.histN do
         if yy + 4.2 > y + h - 1.5 then break end
         local hw = R.histWho[j]
@@ -1214,7 +1234,7 @@ return function(ctx, env)
         local top = j == 1
         K.text(name, x + 6, yy, 3.6, hw == 0 and C.red or (top and C.text or C.faint), "left", w - 34)
         money(R.histAmt[j], x + w - 4, yy, 3.6, top and C.gold or C.faint, true)
-        yy = yy + 4.6
+        yy = yy + BID_STEP
       end
     end
     K.scissor(nil)
@@ -1226,7 +1246,7 @@ return function(ctx, env)
     local f = fadeTo(e)
     drawOver(x, y + (1 - e) * 4, w)
     K.setFade(f)
-    local top = y + 9 + M
+    local top = y + K.navH(9) + M
     local bh = y + h - top
     local e1, e2 = K.stagger(since, 1, 0.07, 0.32), K.stagger(since, 2, 0.07, 0.32)
     if w >= 150 and w > bh * 1.2 then
@@ -1239,7 +1259,7 @@ return function(ctx, env)
       K.setFade(f)
     else
       -- (stacked: the Pokémon's card short, its IVs only when the result still has room)
-      local mh = (bh >= 32 + 21 + 60) and 53 or 32
+      local mh = (bh >= 32 + 21 + 60) and (33 + IV_STEP * 4) or 32
       f = fadeTo(e1)
       drawRecapMon(R, x, top + (1 - e1) * 6, w, mh, clock)
       K.setFade(f)
@@ -1251,23 +1271,24 @@ return function(ctx, env)
 
   -- the head: the R, Browse | My Bids (a count while results are unread), the money
   local function drawHead(x, y, w, clock)
-    K.grad(K.R(x, y + 1, 8, 8), 2, C.redTop, C.redDeep)
-    K.bold("R", x, y + 1.9, 5.4, C.white, "center", 8)
+    local d = HX / 2
+    K.grad(K.R(x, y + 1 + d, 8, 8), 2, C.redTop, C.redDeep)
+    K.bold("R", x, y + 1.9 + d, 5.4, C.white, "center", 8)
     -- (Browse | My Bids: a switch of the smoked glass, its red thumb sliding to the tab)
     local sx, sw = x + 11, min(70, w * 0.5)
-    local tb = K.R(sx, y + 1, sw, 8)
+    local tb = K.R(sx, y + 1, sw, 8 + HX)
     K.glass(tb, 4, 0.4, GLASS, 0.2, 0.2)
     local half = sw / 2
     local want = st.tab == "browse" and 1 or 2
     mv.thumb = mv.thumb and K.approach(mv.thumb, want, mv.dt, 16) or want
-    lit(K.R(sx + 0.5 + (mv.thumb - 1) * (half - 0.5), y + 1.5, half - 0.5, 7), 3.5, C.red, 0.42, 0.7)
+    lit(K.R(sx + 0.5 + (mv.thumb - 1) * (half - 0.5), y + 1.5, half - 0.5, 7 + HX), 3.5, C.red, 0.42, 0.7)
     for i = 1, 2 do
       local on = abs(mv.thumb - i) < 0.5
-      local b = K.R(sx + 0.5 + (i - 1) * half, y + 1.5, half - 1, 7)
+      local b = K.R(sx + 0.5 + (i - 1) * half, y + 1.5, half - 1, 7 + HX)
       local label = T(i == 1 and "auction.browse" or "auction.mine")
       local fs = K.fit(label, 4.2, half - 4)
-      if on then K.bold(label, b[1], b[2] + 1.3, fs, C.white, "center", b[3])
-      else K.text(label, b[1], b[2] + 1.3, fs, C.soft, "center", b[3]) end
+      if on then K.bold(label, b[1], b[2] + 1.3 + d, fs, C.white, "center", b[3])
+      else K.text(label, b[1], b[2] + 1.3 + d, fs, C.soft, "center", b[3]) end
       K.addHit(b, "win", i == 1 and SEG_BROWSE or SEG_MINE)
     end
     local unread = Au.unread()
@@ -1280,7 +1301,7 @@ return function(ctx, env)
       K.text(numText(unread), bx - 3, by - 1.6, 3.2, C.white, "center", 6)
     end
     local s = session()
-    money(env.money(s), x + w - 1, y + 2.4, 5, C.text, true)
+    money(env.money(s), x + w - 1, y + 2.4 + d, 5, C.text, true)
   end
 
   function W.draw(body, clock, portrait)
@@ -1295,7 +1316,10 @@ return function(ctx, env)
     mv.lastT, mv.clock, mv.dt = clock, clock, dt
     -- (the text size: the rows taller with it, so their two lines stay apart)
     gx = K.textScale() - 1
-    st.rowH = ROW_H + gx * 6
+    tall = K.tall()
+    BH, HX = K.tap(10), K.tabH(8) - 8
+    SW, IV_STEP, BID_STEP = tall and 16 or 11, tall and 6.2 or 5, tall and 6 or 4.6
+    st.rowH = K.tap(ROW_H) + gx * 6
     if mv.tab ~= st.tab then
       mv.tab, mv.tabAt, mv.rowY, mv.mineY = st.tab, clock, nil, nil
     end
@@ -1327,7 +1351,7 @@ return function(ctx, env)
     backdrop(body, clock)
     K.scissor(body)
     drawHead(x + M, y + 1, w - M * 2, clock)
-    local top = y + HEAD_H + 1.5
+    local top = y + HEAD_H + HX + 1.5
     local bodyH = y + h - M - top
     -- (the cards rising in, one after another, as the tab opens)
     local since = clock - mv.tabAt
@@ -1344,6 +1368,15 @@ return function(ctx, env)
       local gap = M
       if hh < 22 then hh, gap = 0, 0 end
       local lh = bodyH - dh - hh - gap - M
+      if tall then
+        -- (a phone's: whole rows in the list, the rest the detail's -- 106 its least with the types and the IVs, 74
+        -- without them; the Hot Auction's card when three rows still fit under it)
+        hh, gap, dh = 27, M, 106
+        if bodyH - hh - gap - M - dh < st.rowH * 3 + 2 then hh, gap = 0, 0 end
+        if bodyH - hh - gap - M - dh < st.rowH * 2 + 2 then dh = 74 end
+        lh = max(1, floor((bodyH - hh - gap - M - dh - 2) / st.rowH)) * st.rowH + 2
+        dh = bodyH - hh - gap - M - lh
+      end
       local e = K.stagger(since, 0, 0.08, 0.32)
       local f = fadeTo(e)
       if hh > 0 then drawHot(x + M, top + (1 - e) * 6, w - M * 2, hh, clock, t) end

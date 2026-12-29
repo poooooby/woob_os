@@ -156,7 +156,7 @@ return function(ctx, env)
   local function pillsWidth(m, size)
     local wsum = 0
     for i = 1, #m.types do
-      wsum = wsum + (K.typeBadgeW(m.types[i].name or "", 5.6) or K.width(m.types[i].name or "", size) + 5) + (i > 1 and 1.5 or 0)
+      wsum = wsum + (K.typeBadgeW(m.types[i].name or "", K.tall() and 8.6 or 5.6) or K.width(m.types[i].name or "", size) + 5) + (i > 1 and 1.5 or 0)
     end
     return wsum
   end
@@ -202,23 +202,30 @@ return function(ctx, env)
   local function enter(clock, delay) return K.outCubic((clock - mv.pickAt - delay) / 0.32) end
 
   -- ------- the top: the entry, which of them, the arrows (older to the left, as L)
-  local function drawTop(x, y, w, clock)
+  local function drawTop(x, y, w, h, clock)
     local t = current()
     local n = #st.teams
     local e = K.outCubic((clock - mv.teamAt) / 0.3)
     local ox = (1 - e) * mv.dir * 6
     local fa = e * K.getFade()
-    star(x + 3 + ox, y + 4.5, 2.8 + 0.3 * sin(clock * 3), C.gold, fa)
-    K.bold(t.title, x + 7.5 + ox, y + 2, K.fit(t.title, 4.6, w - 60), C.ink, nil, nil, fa)
+    local my = y + h / 2
+    star(x + 3 + ox, my, 2.8 + 0.3 * sin(clock * 3), C.gold, fa)
+    K.bold(t.title, x + 7.5 + ox, my - 2.5, K.fit(t.title, 4.6, w - 60), C.ink, nil, nil, fa)
     if n > 1 then
       local rx = x + w
       local newer, older = st.team > 1, st.team < n
-      K.chevron(rx - 4.5, y + 4.5, 4, C.accent, 1, newer and 1 or 0.28)
-      if newer then K.addHit(K.R(rx - 9, y, 9, TOP_H), "win", NEWER) end
-      K.chevron(rx - 14.5, y + 4.5, 4, C.accent, -1, older and 1 or 0.28)
-      if older then K.addHit(K.R(rx - 19, y, 9, TOP_H), "win", OLDER) end
+      if K.tall() then
+        K.arrowPill("right", rx - h, y, h, "win", NEWER, not newer)
+        K.arrowPill("left", rx - h * 2 - 2, y, h, "win", OLDER, not older)
+        K.text(posText(n * 1000 + (n - st.team + 1)), rx - h * 2 - 36, my - 2.2, 3.8, C.soft, "right", 31)
+        return
+      end
+      K.chevron(rx - 4.5, my, 4, C.accent, 1, newer and 1 or 0.28)
+      if newer then K.addHit(K.R(rx - 9, y, 9, h), "win", NEWER) end
+      K.chevron(rx - 14.5, my, 4, C.accent, -1, older and 1 or 0.28)
+      if older then K.addHit(K.R(rx - 19, y, 9, h), "win", OLDER) end
       -- (which of them, oldest the first: the left arrow lowers it)
-      K.text(posText(n * 1000 + (n - st.team + 1)), rx - 52, y + 2.3, 3.8, C.soft, "right", 31)
+      K.text(posText(n * 1000 + (n - st.team + 1)), rx - 52, my - 2.2, 3.8, C.soft, "right", 31)
     end
   end
 
@@ -235,6 +242,7 @@ return function(ctx, env)
     local gs = K.textScale() - 1
     local wg = gs * ((6 + 4.2 + 3.4 + (m.sameName and 0 or 3.8) + (#m.types > 0 and 3.4 or 0)) * 1.25 + 3)
     local words = 21.5 + (m.sameName and 0 or 5) + (#m.types > 0 and 6 or 0) + wg
+    if K.tall() then words, wg = words + 2, wg + 2 end
     local ps, pcx, pcy
     if tall then
       ps = max(16, min(w - 12, h - 44 - wg, 58))
@@ -290,7 +298,7 @@ return function(ctx, env)
       local d3 = (1 - e3) * 5
       K.label(m.idText, x, ty + d3, 3.4, C.white, "center", w, 0.8 * e3 * f0)
       ty = ty + 5.2 + gs * 3.4 * 1.25
-      local ph = 5.6 + gs * 3.4 * 1.2
+      local ph = K.tall() and 8.6 or 5.6 + gs * 3.4 * 1.2
       if #m.types > 0 and ty + ph + 0.4 <= y + h - 1 then
         local cx = x + (w - pillsWidth(m, 3.4)) / 2
         for i = 1, #m.types do
@@ -321,7 +329,7 @@ return function(ctx, env)
     local o3 = (1 - e3) * 8
     K.label(m.idText, tx + o3, yy, 3.4, C.white, nil, nil, 0.8 * e3 * f0)
     yy = yy + 5 + gs * 3.4 * 1.25
-    local ph = 5.6 + gs * 3.4 * 1.2
+    local ph = K.tall() and 8.6 or 5.6 + gs * 3.4 * 1.2
     if #m.types > 0 and yy + ph + 0.4 <= y + h - 1 then
       local cx = tx + o3
       for i = 1, #m.types do
@@ -362,7 +370,9 @@ return function(ctx, env)
         local small = ch < 30
         -- (the words' growth at the text size, nothing at 100%: the picture gives it up)
         local gw = (K.textScale() - 1) * (small and 4.6 or 9)
-        local s = max(8, min(cw - 4, ch - (small and 7 or 11) - gw))
+        -- (a phone: the two lines clear of the card's foot)
+        local up = K.tall() and 1.2 or 0
+        local s = max(8, min(cw - 4, ch - (small and 7 or 11) - gw - (K.tall() and 1 or 0)))
         local py = cy + 1.5 - (on and hop or 0)
         if env.monPic then pcall(env.monPic, m.species, cx + (cw - s) / 2, py, s, K.getFade(), m.picMon) end
         K.rescissor()
@@ -371,8 +381,8 @@ return function(ctx, env)
         if small then
           K.text(m.nickname, cx, cy + ch - fs * 1.2 - 0.8, fs, C.ink, "center", cw)
         else
-          K.bold(m.nickname, cx, cy + ch - 9.4 - gw * 0.6, fs, C.ink, "center", cw)
-          K.text(m.levelText, cx, cy + ch - 4.9 - gw * 0.12, 3, C.soft, "center", cw)
+          K.bold(m.nickname, cx, cy + ch - 9.4 - gw * 0.6 - up, fs, C.ink, "center", cw)
+          K.text(m.levelText, cx, cy + ch - 4.9 - gw * 0.12 - up, K.tall() and 3.6 or 3, C.soft, "center", cw)
         end
         K.addHit(b, "win", CARD + i)
       else
@@ -423,15 +433,18 @@ return function(ctx, env)
       K.scissor(body)
       return
     end
-    drawTop(x + M, y + 1, w - M * 2, clock)
-    local top = y + TOP_H + 2
+    local topH = K.navH(TOP_H)
+    drawTop(x + M, y + 1, w - M * 2, topH, clock)
+    local top = y + topH + 2
     local ah = y + h - M - top
     local open = K.outCubic((clock - mv.openAt) / 0.4)
     if portrait or w < 170 then
       -- (narrow: the chosen one over the six)
-      local hh = max(30, min(52, ah * 0.44))
+      -- (a phone: its picture over its words, the six no taller than their pictures)
+      local over = K.tall() and ah >= 190
+      local hh = over and min(116, ah * 0.51) or max(30, min(52, ah * 0.44))
       K.rise(open, 6)
-      hero(x + M, top, w - M * 2, hh, m, clock, false)
+      hero(x + M, top, w - M * 2, hh, m, clock, over)
       K.settle(open)
       cards(x + M, top + hh + GAP, w - M * 2, ah - hh - GAP, clock, dt)
     else

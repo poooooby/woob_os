@@ -11,6 +11,7 @@
 --        N.kind[id]  "face" | "shoulder" | "dpad" | "pill"       N.pad[id]    the words on it ("A", "LB", "Start")
 --        N.arm[id]   the D-pad's arm ("up" ..)
 --        id: up down left right a b start select l r. The same tables every call, filled again twice a second.
+--   Hk.touchOnly() -> no controller connected and nothing but the screen touched: the option Button Hints' Auto
 --   The device is whatever pressed the button held now (the engine's Input keeps each press's source: key:,
 --   pad: / joy: / hat:, touch:), kept until another kind presses; before any: a controller if one is plugged in,
 --   the touch pad on a phone, else the keyboard.
@@ -123,6 +124,18 @@ return function(engine, deps)
     if device == nil then device = guess() end
     if device == "touch" then return nil, N end
     return device, N
+  end
+  -- playing by touch alone: no controller connected, and the last thing pressed the touch pad (or nothing yet, on a
+  -- phone). A finger on a handheld with buttons of its own changes nothing: its controller is still there
+  function Hk.touchOnly()
+    Hk.now()
+    if device == "keys" then return false end
+    local J = love and love.joystick
+    local ok, n = pcall(J and J.getJoystickCount or error)
+    if ok and type(n) == "number" and n > 0 then return false end
+    if device == "touch" then return true end
+    local okO, os0 = pcall(love and love.system and love.system.getOS or error)
+    return okO and (os0 == "Android" or os0 == "iOS")
   end
   -- (tests: the device as given, the names read again)
   function Hk.set(dev)

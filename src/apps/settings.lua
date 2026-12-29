@@ -50,6 +50,9 @@ local DISPLAY_TOGGLES = {
   { key = "textSize", label = "settings.textSize", choices = TEXT_CHOICES, default = 100, words = TEXT_WORDS },
   -- (the typeface: the ones with the language's letters, env.typefaces(); shown by their own names)
   { key = "typeface", label = "settings.typeface", choices = { "inter" }, default = "rubik", faces = true },
+  -- (what each button does, along a screen's foot: the mod's own option)
+  { key = "buttonHints", label = "settings.opt.buttonHints", choices = { "auto", "on", "off" }, default = "auto",
+    words = { auto = "settings.opt.hintsAuto", on = "settings.opt.hintsOn", off = "settings.opt.hintsOff" }, opt = true },
   -- (the menu bar's clock in 24-hour time, and the PC's boot screen: the mod's own options)
   { key = "clock24", label = "settings.clock24", default = false, opt = true },
   { key = "boot", label = "settings.boot", opt = true },
@@ -300,10 +303,19 @@ return function(ctx, env)
     elseif s == "language" then st.langCursor = i else st.wallCursor = i end
   end
   -- (a row's value: the mod's option for an `opt` row, else the kept setting)
+  -- (drawing, an option is read afresh every READ_EVERY frames only, or once it's set here: a read makes garbage)
+  local READ_EVERY = 10
+  local drawing = false
   local function valueFor(t, def)
     if t.opt then
       if not env.option then return def end
-      local v = env.option(t.key, def)
+      local v
+      if drawing and (t.keptN or 0) > 0 then
+        v = t.kept
+      else
+        v = env.option(t.key, def)
+        t.kept, t.keptN = v, READ_EVERY
+      end
       if v == nil then return def end
       return v
     end
@@ -311,6 +323,7 @@ return function(ctx, env)
     return env.setting(t.key, def)
   end
   local function setValue(t, v)
+    t.keptN = 0
     if t.opt then
       if env.setOption then env.setOption(t.key, v) end
     elseif env.setSetting then
@@ -547,9 +560,9 @@ return function(ctx, env)
       m.w, m.room, m.ts, m.sc, m.size, m.out = w, room, ts, K.sc, size, out
     end
     if m.out then return K.text(s, x, y, m.out, UI.secondary, "left", w) end
-    K.setTextScale(1)
+    K.textAt(1)
     K.text(s, x, y, size, UI.secondary, "left", w)
-    K.setTextScale(ts)
+    K.textAt(nil)
   end
 
   local function tileGlyph(id, x, y, s)
@@ -677,7 +690,7 @@ return function(ctx, env)
     -- in portrait the pane as tall as its rows)
     local rh = full and ROW_H or min(ROW_H, (h - 5) / #SECTIONS - 1)
     local step = rh + 1
-    local dy = (rh - ROW_H) / 2
+    local dy = (rh - 13) / 2
     if full then h = min(h, 5 + #SECTIONS * step) end
     K.glass(K.R(x, y, w, h), 5, 0.42)
     local y0 = y + 3
@@ -750,14 +763,14 @@ return function(ctx, env)
       if i > 1 and not (focused and (i == st.langCursor or i - 1 == st.langCursor)) then
         K.hairline(rb[1] + 5, rb[2], rb[3] - 5)
       end
-      if l.code == code then K.bold(l.name, rb[1] + 5, rb[2] + 2.6, 5, on and UI.accent or UI.label)
-      else K.text(l.name, rb[1] + 5, rb[2] + 2.6, 5, on and UI.accent or UI.label) end
+      if l.code == code then K.bold(l.name, rb[1] + 5, rb[2] + 2.6 + (LANG_H - 11) / 2, 5, on and UI.accent or UI.label)
+      else K.text(l.name, rb[1] + 5, rb[2] + 2.6 + (LANG_H - 11) / 2, 5, on and UI.accent or UI.label) end
       if l.code == code then
         -- (the check pops onto the language just chosen)
         local t = clock - mv.langAt
         local s = t < 0.36 and outBack(t / 0.36) or 1
         local cs = 5 * s
-        check(rb[1] + rb[3] - 7.5 - cs / 2, rb[2] + 5.5 - cs / 2, cs, UI.accent)
+        check(rb[1] + rb[3] - 7.5 - cs / 2, rb[2] + LANG_H / 2 - cs / 2, cs, UI.accent)
       end
       settle(e)
       if live then K.addHit(rb, "win", LANG + i) end
@@ -892,6 +905,7 @@ return function(ctx, env)
   W._capsuleW, W._choiceWords = capsuleW, choiceWords
   local function drawToggleRow(i, t, rb, area, e, clock, dt, live)
     rise(e, 3)
+    local dy = (TOGGLE_H - 13) / 2
     local on = st.focus == "detail" and i == st.toggleCursor
     if i > 1 and not (st.focus == "detail" and (i == st.toggleCursor or i - 1 == st.toggleCursor)) then
       K.hairline(rb[1] + 5, rb[2], rb[3] - 5)
@@ -907,22 +921,25 @@ return function(ctx, env)
       lx = rb[1] + TOGGLE_H + 3
     end
     local label = T(t.label)
+    drawing = true
+    t.keptN = (t.keptN or 0) - 1
     if t.choices then choiceOf(t) end
     local vp = t.choices and (K.textScale() > 1 or t.faces) and 2 or 0
     local cw = t.choices and capsuleW(t, rb[3], vp) or 0
     t.rw = rb[3]
     local ls = K.fit(label, 5, rb[1] + rb[3] - lx - (t.choices and cw + 5 or 21))
-    K.text(label, lx, rb[2] + 3.4 + (5 - ls) * 0.5, ls, on and UI.accent or (t.under and UI.secondary or UI.label))
+    K.text(label, lx, rb[2] + 3.4 + dy + (5 - ls) * 0.5, ls, on and UI.accent or (t.under and UI.secondary or UI.label))
     if t.choices then
       local v = choiceOf(t)
       if t.shown == nil then t.shown, t.at = v, -10
       elseif t.shown ~= v then t.shown, t.at = v, clock end
-      local vb = K.R(rb[1] + rb[3] - 4 - cw, rb[2] + 2.5, cw, 8)
+      local vh = 8 + dy * 1.5
+      local vb = K.R(rb[1] + rb[3] - 4 - cw, rb[2] + (TOGGLE_H - vh) / 2, cw, vh)
       K.col(C.white, on and 0.85 or 0.55)
-      K.box("fill", vb, 4)
-      K.ring(vb, 4, on and UI.accent or C.white, on and 0.8 or 0.8, 0.35)
-      K.chevron(vb[1] + 3.5, vb[2] + 4, 3.4, UI.accent, -1)
-      K.chevron(vb[1] + vb[3] - 3.5, vb[2] + 4, 3.4, UI.accent, 1)
+      K.box("fill", vb, vh / 2)
+      K.ring(vb, vh / 2, on and UI.accent or C.white, on and 0.8 or 0.8, 0.35)
+      K.chevron(vb[1] + 3.5, vb[2] + vh / 2, 3.4, UI.accent, -1)
+      K.chevron(vb[1] + vb[3] - 3.5, vb[2] + vh / 2, 3.4, UI.accent, 1)
       -- (the new value sliding in from the side it stepped to)
       local ve = outCubic((clock - t.at) / 0.24)
       rise(ve, 0, 3 * (t.dir or 1))
@@ -930,11 +947,12 @@ return function(ctx, env)
       local vs = K.fit(vt, 4.4, room)
       -- (kept for the tests: words wider than their room -- the value's would wrap onto a second line)
       t.over = K.width(vt, vs) > room + 0.01 or K.width(label, ls) > vb[1] - 1 - lx + 0.01
-      K.bold(vt, vb[1] + 5 + vp, vb[2] + 1.4, vs, UI.accent, "center", room)
+      K.bold(vt, vb[1] + 5 + vp, vb[2] + 1.4 + (vh - 8) / 2, vs, UI.accent, "center", room)
       settle(ve)
     else
-      switch(rb[1] + rb[3] - 19, rb[2] + 2.5, toggled(i), t, dt)
+      switch(rb[1] + rb[3] - 19, rb[2] + 2.5 + dy, toggled(i), t, dt)
     end
+    drawing = false
     settle(e)
     if live then K.addHit(rb, "win", TOGGLE + st.section * TOGGLE_SPAN + i - 1, area) end
   end
@@ -999,6 +1017,7 @@ return function(ctx, env)
   -- (portrait: back to the list, a capsule of glass)
   local function drawBack(x, y, live)
     local label = T("app.settings")
+    if K.tall() then return K.pill(label, x, y, K.navH(9), live and "win" or nil, BACK, true) end
     local bw = K.width(label, 4.4) + 10
     local bb = K.R(x, y, bw, 9)
     K.col(C.white, 0.5)
@@ -1013,6 +1032,9 @@ return function(ctx, env)
 
   function W.draw(body, clock, portrait)
     st.portrait = portrait
+    -- (a phone's rows: a finger's height)
+    local tall = K.tall()
+    ROW_H, LANG_H, TOGGLE_H, TITLE_H = tall and 16 or 13, tall and 14 or 11, tall and 16 or 13, tall and 13 or 12
     -- (upright, the open setting is what's shown, so what A acts on: kept in step with the focus, a turn
     -- from landscape included)
     st.reading = portrait and st.focus == "detail"
@@ -1066,7 +1088,8 @@ return function(ctx, env)
         backdrop(body, clock)
         K.scissor(body)
         drawBack(x + M, y + M, st.reading)
-        drawDetail(x + M + 1, y + M + 11, w - M * 2 - 4, h - M * 2 - 11, clock, dt, st.reading)
+        local top = K.navH(9) + 2
+        drawDetail(x + M + 1, y + M + top, w - M * 2 - 4, h - M * 2 - top, clock, dt, st.reading)
         if sh then G.pop() end
         offX = 0
       end

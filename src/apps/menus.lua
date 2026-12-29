@@ -17,7 +17,7 @@
 --
 --   window(ctx, env, makeSummary, makeParty, makeBag) -> win (src/apps.lua)
 
-local max, min = math.max, math.min
+local max, min, abs = math.max, math.min, math.abs
 
 -- hit args (the summary view's, the party's, the Bag's)
 local A = { SUM_BACK = 600, SUM_PREV = 601, SUM_NEXT = 602, SUM_PIC = 603, SUM_TAB = 610, SUM_MOVE = 620,
@@ -241,6 +241,27 @@ return function(ctx, env, makeSummary, makeParty, makeBag)
     local S = st.page == "party" and st.party.sum or st.sum
     if not S then return end
     S.top = max(0, min(max(0, S.h - S.vis), S.top - dy))
+  end
+  -- (a finger or the mouse: a party card dragged onto another; anything else up or down scrolls, as a window with
+  -- no pointer of its own does)
+  function W.pointer(phase, x, y, id)
+    if st.closed then return false end
+    if st.page == "party" and st.party and not st.forgetFor and Pc.pointer(st.party, phase, x, y, id) then
+      st.dragY = nil
+      return true
+    end
+    if phase == "pressed" then
+      st.dragId, st.dragY, st.dragY0 = id, y, y
+    elseif phase == "moved" and st.dragId == id and st.dragY then
+      if st.dragY0 and abs(y - st.dragY0) > 4 then st.dragY0 = nil end
+      if not st.dragY0 then
+        W.scroll(y - st.dragY)
+        st.dragY = y
+      end
+    elseif phase ~= "moved" then
+      st.dragId, st.dragY = nil, nil
+    end
+    return false
   end
   -- (a finger sideways: on a summary, its own or the party's, another Pokémon; on the Bag another pocket)
   function W.swipe(phase, dx)

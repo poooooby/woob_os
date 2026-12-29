@@ -129,7 +129,7 @@ return function(K, env, T, A, partyView)
   local function tabs(B, x, y, w, dt)
     local n = #B.pockets
     if n < 1 then return end
-    local th = B.compact and TAB_PIC or TAB_H
+    local th = B.compact and TAB_PIC or K.tabH(TAB_H)
     mv.tab = mv.tab and approach(mv.tab, B.pi, dt, 16) or B.pi
     local tb = K.R(x, y, w, th)
     local rad = th / 2
@@ -258,7 +258,7 @@ return function(K, env, T, A, partyView)
     local lh = lineH(4)
     for k = 1, #lines do
       if k * lh > room then break end
-      K.text(lines[k], tx, ty + (k - 1) * lh, 4, C.ink, narrow and nil or "center", narrow and nil or tw, 0.85)
+      K.text(lines[k], tx, ty + (k - 1) * lh, 4, C.ink, not narrow and "center" or nil, not narrow and tw or nil, 0.85)
     end
   end
 
@@ -283,7 +283,9 @@ return function(K, env, T, A, partyView)
   local function list(B, rows, x, y, w, h, clock, dt)
     local b = K.R(x, y, w, h)
     K.glass(b, 6, 0.5)
-    local rh = B.compact and 15 or (RH + (K.textScale() - 1) * 3)
+    local tall = B.tall
+    local rh = B.compact and 15 or (tall and K.tap(14) or (RH + (K.textScale() - 1) * 3))
+    local ns, qs = tall and 5.4 or 4.6, tall and 5 or 4.2
     local n = #rows
     local inner = K.R(x + 1, y + 1.5, w - 2, h - 3)
     B.vis, B.h = h - 3, n * rh
@@ -324,16 +326,16 @@ return function(K, env, T, A, partyView)
         local ink = moved and C.white or C.ink
         local isz = min(rh - 1.6, 11)
         itemArt(r, B.pockets[B.pi], rx + 1.5 + (rh - 1.6 - isz) / 2, ry + (rh - isz) / 2, isz, 1)
-        local qw = r.qtyText and K.width(r.qtyText, 4.2) + 2 or 0
+        local qw = r.qtyText and K.width(r.qtyText, qs) + 2 or 0
         -- (a Ball's catch chance, left of how many)
         local cwid = 0
         if r.chanceText then
           cwid = chanceChip(r, x + w - 5 - qw - 1.5, ry + rh / 2, 3.6, e) + 2.5
         end
         local nx = rx + rh + 2
-        local fs = K.fit(r.name, 4.6, w - (nx - x) - qw - cwid - 6)
+        local fs = K.fit(r.name, ns, w - (nx - x) - qw - cwid - 6)
         K.text(r.name, nx, ry + (rh - fs * 1.2) / 2, fs, ink, nil, nil, e)
-        if r.qtyText then K.text(r.qtyText, rx, ry + (rh - 4.2 * 1.2) / 2, 4.2, ink, "right", w - 7, e) end
+        if r.qtyText then K.text(r.qtyText, rx, ry + (rh - qs * 1.2) / 2, qs, ink, "right", w - 7, e) end
         if r.registered then
           K.col(moved and C.white or C.reg, 0.9)
           G.circle("fill", K.X(nx - 1.2), K.Y(ry + rh / 2), 0.9 * K.sc)
@@ -354,8 +356,8 @@ return function(K, env, T, A, partyView)
     K.dim(body, 0.14)
     K.addHit(body, "win", A.SCRIM)
     local rows = mm.rows
-    local rh, size = B.compact and 14 or (8 + (K.textScale() - 1) * 3), 4.6
-    local mw = 38
+    local rh, size = B.compact and 14 or (B.tall and K.tap(14) or (8 + (K.textScale() - 1) * 3)), B.tall and 6.4 or 4.6
+    local mw = B.tall and 52 or 38
     for k = 1, #rows do mw = max(mw, K.width(rows[k].text, size) + 12) end
     local mh = #rows * rh + 3
     local mx = max(body[1] + M, lx - mw - 2)
@@ -374,7 +376,7 @@ return function(K, env, T, A, partyView)
     G.translate(-cx, -cy)
     local f0 = K.getFade()
     K.setFade(f0 * fa)
-    K.glass(K.R(mx, my, mw, mh), 5, 0.9)
+    K.menuGlass(K.R(mx, my, mw, mh), 5)
     for k = 1, #rows do
       local rb = K.R(mx + 1.5, my + 1.5 + (k - 1) * rh, mw - 3, rh)
       local on = k == mm.sel
@@ -391,29 +393,33 @@ return function(K, env, T, A, partyView)
     local q = B.qty
     K.dim(body, 0.18)
     K.addHit(body, "win", A.SCRIM)
-    local sw, sh = min(body[3] - 2 * M, 96), (q.kind == "sell" and 46 or 40) + (K.textScale() - 1) * 6
+    local tall = B.tall
+    local sw = min(body[3] - 2 * M, tall and 112 or 96)
+    local sh = (q.kind == "sell" and 46 or 40) + (K.textScale() - 1) * 6 + (tall and 14 or 0)
     local sx, sy = body[1] + (body[3] - sw) / 2, body[2] + (body[4] - sh) / 2
     K.glass(K.R(sx, sy, sw, sh), 6, 0.93)
     local title = T(q.kind == "deposit" and "bag.depositHow" or (q.kind == "sell" and "bag.sellHow" or "bag.tossHow"))
     K.bold(title, sx, sy + 3, K.fit(title, 4.6, sw - 8), C.ink, "center", sw)
     if row then K.text(row.name, sx, sy + 3 + lineH(4.6), K.fit(row.name, 4, sw - 8), C.soft, "center", sw) end
-    local cy = sy + sh - (q.kind == "sell" and 24 or 17)
-    local bw = 12
-    local db = K.R(sx + 6, cy, bw, 9)
-    local ub = K.R(sx + sw - 6 - bw, cy, bw, 9)
+    local cy = sy + sh - (q.kind == "sell" and 24 or 17) - (tall and 13 or 0)
+    local bw, bh = tall and 20 or 12, tall and 14 or 9
+    local db = K.R(sx + 6, cy, bw, bh)
+    local ub = K.R(sx + sw - 6 - bw, cy, bw, bh)
     K.button(db, "-", "gray", false, 5)
     K.button(ub, "+", "gray", false, 5)
     K.addHit(db, "win", A.QTY_DOWN)
     K.addHit(ub, "win", A.QTY_UP)
-    K.bold(timesT(q.n), sx, cy + 1, 6, C.ink, "center", sw)
+    K.bold(timesT(q.n), sx, cy + (bh - 7) / 2, 6, C.ink, "center", sw)
     -- (selling: what it comes to)
     if q.kind == "sell" and env.amount and B.sellUnit then
       local total = B.sellUnit * q.n
       local aw = env.amount(total, 0, 0, 4, C.ink, true)
-      env.amount(total, sx + (sw - aw) / 2, cy + 9.5, 4, C.ink)
+      env.amount(total, sx + (sw - aw) / 2, cy + bh + 0.5, 4, C.ink)
     end
     local ob = K.R(sx + sw / 2 - 14, sy + sh - 7, 28, 6)
+    if tall then ob = K.R(sx + 6, sy + sh - 17, sw - 12, 14) end
     K.addHit(ob, "win", A.QTY_OK)
+    if tall then return K.button(ob, T("hint.ok"), "accent", false, 5.6) end
     K.text(T("hint.ok"), ob[1], ob[2] + 0.3, 4, C.accent, "center", ob[3])
   end
 
@@ -435,7 +441,7 @@ return function(K, env, T, A, partyView)
     local hh = 24 + ts * 5
     local lines = wrap("sellWords", p.pages[1] or "", sw - 10, 3.8)
     local nl = min(2, #lines)
-    local bh, gap = 9 + ts * 2, 3
+    local bh, gap = K.tap(9 + ts * 2), 3
     -- (as tall as what's on it)
     local sh = hh + 3 + nl * lineH(3.8) + 2 + lineH(4.2) * 2 + 3 + lineH(6) + 1 + lineH(3.8) + 5 + bh + 4
     local sx, sy = body[1] + (body[3] - sw) / 2, body[2] + (body[4] - sh) / 2 + (1 - e) * 8
@@ -501,6 +507,8 @@ return function(K, env, T, A, partyView)
     local dt = mv.lastT and max(0, min(0.1, clock - mv.lastT)) or 0
     mv.lastT = clock
     local x, y, w, h = body[1], body[2], body[3], body[4]
+    -- (a phone held upright: rows and menus as tall as a thumb wants)
+    B.tall = not B.compact and w < NARROW and h > w * 1.4
     local pocket = B.pockets[B.pi]
     local pc = POCKET_C[pocket] or POCKET_C.ITEMS
     local rate = mv.coloured and 6 or 1000
@@ -520,18 +528,14 @@ return function(K, env, T, A, partyView)
     -- (the top: what it's for, and away)
     local loc = B.c.location
     local bw = 0
+    local ph = K.navH(8)
     -- (the Berry Blender waits for a Berry: no way out; a lesson's: Skip, as its B -- none for the Old Man's)
     local lesson = B.pd ~= nil or B.m.demo or B.m.tmDemo
     if loc ~= "blender" and not (B.pd and B.pd.plan.noInterrupt) then
       local label = T(lesson and "hint.skip" or (loc == "party" and "hint.back"
         or ((loc == "berry_tree") and "hint.cancel" or "hint.close")))
-      bw = K.width(label, 4.2) + 8
-      local bb = K.R(x + w - M - bw, y + 2.5, bw, 8)
-      K.col(C.white, 0.55)
-      K.box("fill", bb, 4)
-      K.ring(bb, 4, C.white, 0.8, 0.3)
-      K.text(label, bb[1], bb[2] + (8 - 4.2 * 1.2) / 2, 4.2, C.accent, "center", bw)
-      K.addHit(bb, "win", A.CANCEL)
+      bw = K.pillW(label, ph)
+      K.pill(label, x + w - M - bw, y + 2.5, ph, "win", A.CANCEL)
     end
     -- (Sort, beside it: a pocket START sorts; never on the Kanto Gear's screen, a battle's; kept while its
     -- menu drops from it)
@@ -540,25 +544,21 @@ return function(K, env, T, A, partyView)
     local sorting = B.view == "menu" and B.menu and B.menu.sort
     if not B.compact and not B.prompt and sortRows and sortRows.sortable and (B.view == "list" or sorting) then
       local label = T("items.sort")
-      local sw2 = K.width(label, 4.2) + 8
-      local sb = K.R(x + w - M - bw - 2 - sw2, y + 2.5, sw2, 8)
-      K.col(C.white, sorting and 0.85 or 0.55)
-      K.box("fill", sb, 4)
-      K.ring(sb, 4, C.white, 0.8, 0.3)
-      K.text(label, sb[1], sb[2] + (8 - 4.2 * 1.2) / 2, 4.2, C.accent, "center", sw2)
-      K.addHit(sb, "win", A.SORT)
-      mv.sortR, mv.sortB = sb[1] + sb[3], sb[2] + sb[4]
+      local sw2 = K.pillW(label, ph)
+      local sx = x + w - M - bw - 2 - sw2
+      K.pill(label, sx, y + 2.5, ph, "win", A.SORT, false, sorting)
+      mv.sortR, mv.sortB = sx + sw2, y + 2.5 + ph
       bw = bw + sw2 + 2
     end
     -- (the Kanto Gear's screen: the pocket's name as the title, its tabs pictures)
     local title = B.compact and T(POCKET_KEY[pocket] or "pocket.ITEMS") or (B.title or "")
     -- (the glass themes: on a slanted plate in the pocket's colour)
-    if not K.titlePlate(title, x + M, y + 2.5, w - bw - 2 * M - 4, 8, 5.2) then
+    if not K.titlePlate(title, x + M, y + 2.5, w - bw - 2 * M - 4, ph, ph > 8 and 6.4 or 5.2) then
       local fs = K.fit(title, 6, w - bw - 2 * M - 6)
-      K.bold(title, x + M + 1, y + 1 + (TOP_H - fs * 1.2) / 2, fs, C.ink)
+      K.bold(title, x + M + 1, y + 1 + (TOP_H + ph - 8 - fs * 1.2) / 2, fs, C.ink)
     end
-    local top = y + TOP_H + 2
-    local th = tabs(B, x + M, top, w - 2 * M, dt) or TAB_H
+    local top = y + TOP_H + ph - 8 + 2
+    local th = tabs(B, x + M, top, w - 2 * M, dt) or K.tabH(TAB_H)
     top = top + th + GAP + 1
     local ah = y + h - M - top
     local rows = B.rows[pocket] or {}

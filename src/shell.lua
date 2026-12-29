@@ -134,6 +134,23 @@ return function(mod, deps)
   -- with it); `keepTouch`: the 3D map's up, the pad left out for a phone with no controller (the engine
   -- shows it only on Android / iOS while no controller's in use, and its buttons take their touches first)
   local padPrev, padHidden = nil, false
+  -- (or left on but neither drawn nor pressed, `ghost`: a mod that lays a battle out above the touch pad while it's
+  -- there -- WoobleView before 0.21.0 -- would move the picture into the panel's place the moment it went)
+  local ghosted = nil
+  local function nothing() end
+  local function ghostPad(on)
+    local TC = engine("src.core.TouchControls")
+    if not TC then return end
+    if on and not ghosted then
+      if TC.reset then pcall(TC.reset, TC) end
+      ghosted = { draw = TC.draw, touchpressed = TC.touchpressed }
+      TC.draw, TC.touchpressed = nothing, nothing
+    elseif ghosted and not on then
+      if TC.draw == nothing then TC.draw = ghosted.draw end
+      if TC.touchpressed == nothing then TC.touchpressed = ghosted.touchpressed end
+      ghosted = nil
+    end
+  end
   -- (`keepHelp`: the touch battle panel, the battle under it still played by a controller)
   local function pad(hide, keepTouch, keepHelp)
     if not keepHelp then help(hide) end
@@ -1434,13 +1451,21 @@ return function(mod, deps)
         end
       end
       if up then
-        pad(true, false, true)
+        if i == 1 and panel.keepsPad and panel.keepsPad() then
+          -- (from the pad put away to left there: back first)
+          if padHidden then pad(false) end
+          ghostPad(true)
+        else
+          ghostPad(false)
+          pad(true, false, true)
+        end
         battleUp = true
         return
       end
     end
     if battleUp then
       battleUp = false
+      ghostPad(false)
       if not h then pad(false) end
     end
     -- (over the field, nothing of ours open: the GPS's arrow, the WoobPad option or not)

@@ -3573,19 +3573,19 @@ do
     SW.displayRows()
     local rows
     for _, sec in ipairs(SW.SECTIONS) do if sec.id == "display" then rows = sec.toggles end end
-    -- (after Theme, Text Size, Typeface, 24-Hour Clock and Boot Screen)
-    T.check(#rows == 6 and rows[6].key == "lightMode", "Display: the Light Strip's row, nothing under it at Default")
+    -- (after Theme, Text Size, Typeface, Button Hints, 24-Hour Clock and Boot Screen)
+    T.check(#rows == 7 and rows[7].key == "lightMode", "Display: the Light Strip's row, nothing under it at Default")
     local c0 = SW.state.toggleCursor
-    SW.state.toggleCursor = 6
-    press("a")
-    T.check(Set.get("lightMode") == "single" and #rows == 7 and rows[7].key == "lightColor" and rows[7].under,
-      "A: Single Colour, its colour under it")
     SW.state.toggleCursor = 7
+    press("a")
+    T.check(Set.get("lightMode") == "single" and #rows == 8 and rows[8].key == "lightColor" and rows[8].under,
+      "A: Single Colour, its colour under it")
+    SW.state.toggleCursor = 8
     press("right")
     T.check(Set.get("lightColor") == "indigo", "Right: the next colour")
-    SW.state.toggleCursor = 6
+    SW.state.toggleCursor = 7
     press("a")
-    T.check(Set.get("lightMode") == "multi" and #rows == 7 and rows[7].key == "lightTheme", "A: Multicolour, a theme under it")
+    T.check(Set.get("lightMode") == "multi" and #rows == 8 and rows[8].key == "lightTheme", "A: Multicolour, a theme under it")
     for _, th in ipairs(E.lightColors.THEMES) do
       E.setSetting("lightTheme", th)
       local ok = pcall(draw, 2)
@@ -3595,7 +3595,7 @@ do
     local per = garbageOf(60)
     T.check(per < 0.3, ("a theme's strips: next to no garbage (%.3f KB a frame)"):format(per))
     press("a")
-    T.check(Set.get("lightMode") == "default" and #rows == 6, "A: Default again, the row under it gone")
+    T.check(Set.get("lightMode") == "default" and #rows == 7, "A: Default again, the row under it gone")
     SW.state.toggleCursor = c0
   end)()
   -- (the mod's own options in Settings: Display's 24-hour clock and boot screen, Map's objectives and inverts,
@@ -3620,11 +3620,11 @@ do
     end
     local c0, s0 = SW.state.toggleCursor, SW.state.section
     local _, disp = sectionOf("display")
-    T.check(disp.toggles[4].key == "clock24" and disp.toggles[5].key == "boot", "Display: 24-Hour Clock and Boot Screen")
-    go("display", 4)
+    T.check(disp.toggles[4].key == "buttonHints" and disp.toggles[5].key == "clock24" and disp.toggles[6].key == "boot", "Display: Button Hints, 24-Hour Clock and Boot Screen")
+    go("display", 5)
     press("a")
     T.check(opts.clock24 == true and Set.get("clock24") == nil, "A: the 24-hour clock, the mod option itself")
-    go("display", 5)
+    go("display", 6)
     press("a")
     T.check(opts.boot == false, "A: no boot screen")
     press("a")

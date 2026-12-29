@@ -479,7 +479,8 @@ return function(env)
       Ck.glaze(b, rad)
     end
     if focused and not off then K.shine(b) end
-    local fs = K.fit(label, min(5, b[4] * 0.56), b[3] - 3)
+    -- (a phone's tall one: its word a step bigger)
+    local fs = K.fit(label, min((K.tall() and b[4] >= 12) and 5.8 or 5, b[4] * 0.56), b[3] - 3)
     K.bold(label, b[1], b[2] + (b[4] - fs) / 2 - fs * 0.1, fs, ink, "center", b[3], a)
     K.themeHold(false)
     if focused then Ck.focus(b, rad) end
@@ -489,9 +490,11 @@ return function(env)
     local x, y, w, h = b[1], b[2], b[3], b[4]
     Ck.well(b, 2.4)
     if focused then Ck.focus(b, 2.4) end
-    local aw = min(9, w * 0.22)
-    K.chevron(x + aw / 2, y + h / 2, min(2.2, h * 0.24), C.gold, -1)
-    K.chevron(x + w - aw / 2, y + h / 2, min(2.2, h * 0.24), C.gold, 1)
+    local tall = K.tall()
+    local aw = min(tall and 11 or 9, w * 0.22)
+    local cs = min(tall and 3.2 or 2.2, h * 0.24)
+    K.chevron(x + aw / 2, y + h / 2, cs, C.gold, -1)
+    K.chevron(x + w - aw / 2, y + h / 2, cs, C.gold, 1)
     local fs = min(5.2, h * 0.6)
     local mw = Ck.moneyW(n, fs)
     if mw > w - aw * 2 then fs = fs * (w - aw * 2) / mw end

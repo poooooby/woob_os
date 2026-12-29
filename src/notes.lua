@@ -271,11 +271,11 @@ return function(deps)
     local hs = K.textScale() > 1 and K.fit(title, 6, cw - bw - 4) or 6
     K.bold(title, cx + 1, hy + (6 - hs) * 0.5, hs, WHITE, nil, nil, a)
     local cb = geo.clear
-    cb[1], cb[2], cb[3], cb[4] = cx + cw - bw, hy - 0.4, bw, 8
+    cb[1], cb[2], cb[3], cb[4] = cx + cw - bw, hy - 0.4 - (K.tabH(8) - 8) / 2, bw, K.tabH(8)
     if #l > 0 then
       K.col(WHITE, 0.18 * a)
-      K.box("fill", cb, 4)
-      K.text(word, cb[1], cb[2] + 1.6, 4.4, WHITE, "center", cb[3], a)
+      K.box("fill", cb, cb[4] / 2)
+      K.text(word, cb[1], cb[2] + 1.6 + (cb[4] - 8) / 2, 4.4, WHITE, "center", cb[3], a)
       K.addHit(cb, "noteClear")
     end
     -- (the cards)

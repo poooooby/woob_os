@@ -2024,4 +2024,110 @@ do
   Tm._canGrow = nil
 end
 
+-- ------- a phone held upright: a narrower page, tall cards, one dragged onto another, the hints hidden by touch
+do
+  local w0, h0 = VP.width, VP.height
+  local env = X._test.env
+  VP.width, VP.height = 540, 1200
+  s.party = {}
+  for _, n in ipairs({ 25, 1, 4, 7 }) do Party.giveMon(s, require("src.core.game3.pokemon").speciesFromNational(n), 20) end
+  local Q = open({ session = s })
+  pframe(30)
+  T.check(Q ~= nil and Q.tall == true and Q.narrow == true, "upright: the tall cards")
+  T.check(math.abs(540 / K.sc - 132) < 0.5, ("upright: the page 132 units across (%.1f)"):format(540 / K.sc))
+  local a, b, c, d = s.party[1], s.party[2], s.party[3], s.party[4]
+  local function at(i) return K.ox + (Q.gx[i] + Q.gw[i] / 2) * K.sc, K.oy + (Q.gy[i] + Q.gh[i] / 2) * K.sc end
+  local function finger(phase, x, y, id) Tm.pointer({ phase = phase, id = id or 1, x = x, y = y }) end
+  local x1, y1 = at(1)
+  local x3, y3 = at(3)
+  -- (dragged onto the third: the two trade, no menu opened)
+  finger("pressed", x1, y1)
+  finger("moved", x1, y1 + 2 * K.sc)
+  T.check(Q.drag == nil, "a finger that barely moved: nothing in the hand")
+  finger("moved", x1 + 5, (y1 + y3) / 2)
+  T.check(Q.drag and Q.drag.i == 1, "dragged: the first in the hand")
+  finger("moved", x3, y3)
+  T.check(Q.drag and Q.drag.over == 3, "  over the third")
+  pframe(3)
+  T.eq(K.getFade(), 1, "  drawn, nothing left faded")
+  finger("released", x3, y3)
+  T.check(s.party[1] == c and s.party[3] == a and s.party[2] == b and s.party[4] == d, "let go: the two traded places")
+  T.check(Q.drag == nil and Q.cur == 3 and Q.menu == nil and Q.glide ~= nil, "  chosen where it landed, no menu, sliding there")
+  pframe(40)
+  T.check(Q.glide == nil, "  and it's over")
+  -- (let go over nothing, or with a button: back to its place)
+  finger("pressed", x1, y1)
+  finger("moved", x3, y3)
+  finger("released", 2, 2)
+  T.check(s.party[1] == c and s.party[3] == a and Q.drag == nil, "let go off the cards: back in its place")
+  pframe(40)
+  finger("pressed", x1, y1)
+  finger("moved", x3, y3)
+  pframe(1, "b")
+  T.check(Q.drag == nil and Tm.isOpen(), "B with one in the hand: put back, the menu still open")
+  finger("released", x3, y3)
+  T.check(s.party[1] == c and s.party[3] == a and Q.menu == nil, "  the finger let go after: nothing")
+  -- (a cancelled touch, and a second finger)
+  finger("pressed", x1, y1)
+  finger("moved", x3, y3)
+  finger("cancelled", x3, y3)
+  T.check(s.party[1] == c and Q.drag == nil, "a touch taken away: back in its place")
+  finger("pressed", x1, y1)
+  finger("moved", x3, y3)
+  finger("pressed", 5, 5, 2)
+  T.check(s.party[1] == c and Q.drag == nil, "a second finger: back in its place")
+  finger("released", 5, 5, 2)
+  finger("released", x3, y3)
+  pframe(40)
+  -- (a tap still opens the menu; nothing's dragged under it)
+  finger("pressed", x1, y1)
+  finger("released", x1, y1)
+  T.check(Q.menu ~= nil and Q.view == "menu", "a tap: its menu")
+  finger("pressed", x3, y3)
+  finger("moved", x1, y1)
+  T.check(Q.drag == nil, "  nothing dragged under it")
+  finger("released", x1, y1)
+  pframe(1, "b")
+  pframe(5)
+  -- (each switch on the way: SWITCH picking, an item to give, a battle's)
+  if Tm.isOpen() then pframe(1, "b") end
+  Q = open({ session = s, mode = "give", item = POTION, bag = s.bag })
+  if Q then
+    pframe(3)
+    finger("pressed", x1, y1)
+    finger("moved", x3, y3)
+    T.check(Q.drag == nil, "giving an item: no dragging")
+    finger("released", x3, y3)
+    if Tm.isOpen() then Tm.state().ctx.done() end
+  end
+  Q = open({ session = s })
+  pframe(150)
+  local kb = garbageOf(60)
+  T.check(kb < 0.5, ("upright: next to no garbage (%.3f KB a frame)"):format(kb))
+  K.setTextScale(1.3)
+  T.check(pcall(pframe, 5), "upright, the text at 130%")
+  K.setTextScale(1)
+  -- (the hints: their strip the window's while they're hidden)
+  local Hk = env.hintKeys
+  T.check(Hk ~= nil and type(Hk.touchOnly) == "function", "the hints know who's playing by touch")
+  if Hk then
+    local J = love.joystick
+    love.joystick = { getJoystickCount = function() return 0 end }
+    Hk.set("touch")
+    pframe(2)
+    local tall = Q.gy[6] + Q.gh[6]
+    T.check(K.hintsShown() == false, "by touch, no controller: the hints hidden")
+    Hk.set("keys")
+    pframe(2)
+    T.check(K.hintsShown() == true and Q.gy[6] + Q.gh[6] < tall - 10, "a key: shown, the cards given up their strip")
+    love.joystick = { getJoystickCount = function() return 1 end }
+    Hk.set("touch")
+    T.check(K.hintsShown() == true, "a controller connected: shown, whatever was touched")
+    love.joystick = J
+    Hk.set(nil)
+  end
+  if Tm.isOpen() then pframe(1, "b") end
+  VP.width, VP.height = w0, h0
+end
+
 T.finish("woob_os menus (" .. GAME .. ")")

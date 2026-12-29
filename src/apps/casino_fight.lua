@@ -510,6 +510,11 @@ return function(ctx, env)
     local fs = h * 0.76
     local tw = K.width(name, fs)
     if tw > w - 1.4 then fs = fs * (w - 1.4) / tw end
+    -- (a phone draws them bigger than asked: as small as it takes to stay on its one line)
+    if K.tall() then
+      fs = K.fit(name, h * 0.76, (w - 1.4) * 0.94)
+      if K.boldWidth(name, fs) > w then fs = 0 end
+    end
     if fs >= 2.2 then K.bold(name, x, y + (h - fs) / 2 - fs * 0.12, fs, C.white, "center", w, a) end
   end
   -- a fighter in `room` units of height, its feet at cx, foot (a picture of the species without its sprite)
@@ -538,6 +543,14 @@ return function(ctx, env)
       end
       if st.focus == "bout" then Ck.focus(hb, 2.6) else K.ring(hb, 2.6, C.gold, 0.55, 0.4) end
     end
+    -- (a phone: the name across the half's top, the rest under it; two types one over the other)
+    local tall = K.tall() and h >= 38
+    local hx, hy, hh = x, y, h
+    if tall then
+      local ns = K.fit(f.name, 5.2, (w - 5) * 0.92)
+      K.bold(f.name, x + 2.5, y + 3 + (5.2 - ns) * 0.5, ns, picked and C.goldTop or C.text, side == 1 and "left" or "right", w - 5)
+      y, h = y + 7.5, h - 7.5
+    end
     local sp = min(h - 5, w * 0.36, 26)
     local sx = side == 1 and x + 2 + sp / 2 or x + w - 2 - sp / 2
     drawMon(f, "Idle", clock + slot * 0.41 + side * 0.23, sx, y + h / 2 + sp / 2 - 0.5, sp, side == 2)
@@ -546,16 +559,28 @@ return function(ctx, env)
     local align = side == 1 and "left" or "right"
     -- (the lines: the name, the types, the grade's stars when there's the height, the odds)
     local stars = h >= 27
-    local total = 5.4 + 4.2 + (stars and 3.6 or 0) + 7.6
-    local gap = min(2.4, (h - 3 - total) / (stars and 3 or 2))
-    local ly = y + (h - total - gap * (stars and 3 or 2)) / 2
-    -- (drawn in the SemiBold, wider than K.fit measures: room to spare, or the last letter wraps away)
-    local fs = K.fit(f.name, 5, tw * 0.9)
-    K.bold(f.name, tx, ly + (5 - fs) * 0.5, fs, picked and C.goldTop or C.text, align, tw)
-    ly = ly + 5.4 + gap
     local two = f.t2 and f.t2 ~= f.t1
-    local pw = min(19, (tw - 1) / 2)
-    if side == 1 then
+    local pillH = tall and 5.4 or 4.2
+    local stack = tall and two
+    local total = (tall and 0 or 5.4) + pillH + (stack and pillH + 0.8 or 0) + (stars and 3.6 or 0) + 7.6
+    local gaps = (stars and 3 or 2) - (tall and 1 or 0)
+    local gap = min(2.4, (h - 3 - total) / gaps)
+    local ly = y + (h - total - gap * gaps) / 2
+    -- (drawn in the SemiBold, wider than K.fit measures: room to spare, or the last letter wraps away)
+    if not tall then
+      local fs = K.fit(f.name, 5, tw * 0.9)
+      K.bold(f.name, tx, ly + (5 - fs) * 0.5, fs, picked and C.goldTop or C.text, align, tw)
+      ly = ly + 5.4 + gap
+    end
+    local pw = tall and min(24, tw) or min(19, (tw - 1) / 2)
+    if tall then
+      local px = side == 1 and tx or tx + tw - pw
+      pill(f.t1, px, ly, pw, pillH)
+      if two then
+        ly = ly + pillH + 0.8
+        pill(f.t2, px, ly, pw, pillH)
+      end
+    elseif side == 1 then
       pill(f.t1, tx, ly, pw, 4.2)
       if two then pill(f.t2, tx + pw + 1, ly, pw, 4.2) end
     else
@@ -563,7 +588,7 @@ return function(ctx, env)
       pill(f.t1, two and tx + tw - pw * 2 - 1 or tx + tw - pw, ly, pw, 4.2)
       if two then pill(f.t2, tx + tw - pw, ly, pw, 4.2) end
     end
-    ly = ly + 4.2 + gap
+    ly = ly + pillH + gap
     if stars then
       for i = 1, 5 do
         local cx = side == 1 and tx + 1.8 + (i - 1) * 3.7 or tx + tw - 1.8 - (5 - i) * 3.7
@@ -586,7 +611,7 @@ return function(ctx, env)
       if picked then K.shine(K.R(ox, ly, ow, oh), 2.2, 0.4) end
       K.bold(odds, ox + lean * 0.5 + 2.2, ly + (oh - os * 1.2) / 2, os, picked and C.cardInk or C.gold)
     end
-    K.addHit(K.R(x, y, w, h), "win", A.PICK + (slot - 1) * 2 + side)
+    K.addHit(K.R(hx, hy, w, hh), "win", A.PICK + (slot - 1) * 2 + side)
   end
 
   local function drawBout(slot, bout, x, y, w, h, clock)
@@ -723,8 +748,8 @@ return function(ctx, env)
     local ty = top + rh * 3
     local lw = iw >= 84 and 40 or max(28, min(34, iw * 0.4))
     local bw = (iw - lw) / 2
-    local ph = min(4.4, rh - 1.5)
-    local pw = min(19, bw * 0.62)
+    local ph = min(K.tall() and 5.4 or 4.4, rh - 1.5)
+    local pw = min(K.tall() and 23 or 19, bw * 0.62)
     local label = T("fight.type")
     K.text(label, ix + bw, ty + (rh - 3.3) / 2 - 0.4, min(3.3, K.fit(label, 3.3, lw)), C.soft, "center", lw)
     pill(s1.type, ix + bw - pw, ty + (rh - ph) / 2, pw, ph)
@@ -735,12 +760,13 @@ return function(ctx, env)
     K.bold(e2, ix + bw + lw + pw + 1.5, ty + (rh - 3.6) / 2 - 0.4, min(3.6, K.fit(e2, 3.6, er)), s2.mult > 1 and C.green or (s2.mult < 1 and C.redTop or C.soft), "left", er)
   end
 
-  -- the stake, what it would pay, the button (28 units tall)
+  -- the stake, what it would pay, the button (28 units tall; more on a phone)
   local function drawControls(bout, x, y, w, h)
     local stake = stakeNow()
     local half = (w - 2) / 2
-    Ck.stepper(K.R(x, y + 5, half, 10), stake, st.focus == "stake", A.DOWN, A.UP, T("fight.stake"))
-    local pb = K.R(x + half + 2, y + 5, half, 10)
+    local sh = K.tap(10)
+    Ck.stepper(K.R(x, y + 5, half, sh), stake, st.focus == "stake", A.DOWN, A.UP, T("fight.stake"))
+    local pb = K.R(x + half + 2, y + 5, half, sh)
     Ck.well(pb, 2.4)
     K.text(T("fight.pays"), pb[1], pb[2] - 4.4, 3.2, C.soft, "center", half)
     local pays = stake > 0 and Fi.pays(bout, st.side, stake) or 0
@@ -749,15 +775,15 @@ return function(ctx, env)
     local fs = 5.2
     local mw = Ck.moneyW(shown, fs)
     if mw > half - 3 then fs = fs * (half - 3) / mw end
-    Ck.money(shown, pb[1] + half / 2, pb[2] + (10 - fs) / 2 - fs * 0.08, fs, C.gold, "center")
-    Ck.button(K.R(x, y + 17, w, h - 17), T("fight.go"), "red", false, A.BET, stake <= 0)
+    Ck.money(shown, pb[1] + half / 2, pb[2] + (sh - fs) / 2 - fs * 0.08, fs, C.gold, "center")
+    Ck.button(K.R(x, y + 7 + sh, w, h - 7 - sh), T("fight.go"), "red", false, A.BET, stake <= 0)
   end
 
   local function drawCard(x, y, w, h, clock, upright)
     local card = Fi.card()
     if not mv.cardAt then mv.cardAt, mv.tapeAt = clock, clock + 0.15 end
     local since = clock - mv.cardAt
-    local gap, ctrlH = 2, 28
+    local gap, ctrlH = 2, 7 + K.tap(10) + K.tap(11)
     local chosen = card[st.bout] or card[1]
     if not chosen then return end
     local rx, ry, rw, rh        -- the rows
@@ -1058,7 +1084,8 @@ return function(ctx, env)
     local ms = max(1, fs >= 4 and fs - 2 or fs - 1)
     local mpx = ms / sc
     local tall = max(8, Ck.spriteH("marowak")) * mpx
-    local dw, dh = min(rx * 0.6, max(30, tall * 2.5)), max(4.2, min(ph * 0.5, tall * 0.4))
+    local phone = K.tall()
+    local dw, dh = min(rx * 0.6, max(30, tall * 2.5)), max(phone and 7 or 4.2, min(ph * 0.5, tall * 0.4))
     local x0, top = cx - dw / 2, base - dh
     local talking = Hs.speaking(host)
     -- (the rig's light coming down on him)
@@ -1084,11 +1111,12 @@ return function(ctx, env)
     K.col(C.white, 0.14)
     g.rectangle("fill", K.X(x0 + 0.8), K.Y(top + 0.9), (dw - 1.6) * sc, max(1, 0.28 * sc))
     local word = T("casino.game.fight")
-    local fs = K.fit(word, min(3.1, dh * 0.48), dw - 14)
+    -- (a phone's desk is narrow for words as big as it draws them: no bones, the name alone)
+    local fs = K.fit(word, min(phone and 3.3 or 3.1, dh * 0.48), phone and dw - 4 or dw - 14)
     local ww = K.width(word, fs)
-    local bs = fs * 1.15
+    local bs = phone and -2 or fs * 1.15
     local lx = cx - (ww + bs + 2) / 2
-    bone(lx + bs / 2, top + dh * 0.55, bs, RK.white, 0.9)
+    if not phone then bone(lx + bs / 2, top + dh * 0.55, bs, RK.white, 0.9) end
     K.bold(word, lx + bs + 2, top + dh * 0.55 - fs * 0.62, fs, RK.amber)
     K.col(RK.amber, 0.5)
     g.rectangle("fill", K.X(x0 + 2), K.Y(base - 0.7), (dw - 4) * sc, max(1, 0.35 * sc))
@@ -1350,7 +1378,7 @@ return function(ctx, env)
     local ah, ay, by, cy
     if upright then
       -- the ring above; the bars and the line under it
-      ah = min(h - barsH - capH - gap * 2, w * 0.95)
+      ah = min(h - barsH - capH - gap * 2, w * (K.tall() and 1.25 or 0.95))
       local spare = h - (ah + barsH + capH + gap * 2)
       capH = capH + min(6, spare * 0.5)
       ay = y + max(0, (h - (ah + barsH + capH + gap * 2)) / 2)

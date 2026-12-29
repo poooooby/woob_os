@@ -60,6 +60,7 @@ return function(ctx, env)
   local st = {
     tab = 3, view = "list", cursor = 1, top = 0, visible = 6, rematchOnly = false, contacts = {}, rows = {},
     button = 1, call = nil, bubbles = nil, bubW = 0, bubL = 0, toast = nil, agoAt = -10,
+    rowH = ROW_H,   -- (a row's height as drawn: taller on a phone)
   }
   W.state = st
 
@@ -286,7 +287,7 @@ return function(ctx, env)
   function W.scroll(dy)
     if st.view ~= "list" and not st.wide then return end
     st.free = true
-    st.top = max(0, min(max(0, #st.rows - st.visible), st.top - dy / ROW_H))
+    st.top = max(0, min(max(0, #st.rows - st.visible), st.top - dy / st.rowH))
   end
 
   function W.hints()
@@ -425,7 +426,11 @@ return function(ctx, env)
   end
 
   local function drawRows(x, y, w, h, focused, clock, dt, live)
-    st.visible = max(1, floor((h - 2) / ROW_H))
+    -- (a phone: taller rows, bigger pictures, what's in them down the middle)
+    local rowH = K.tall() and 19 or ROW_H
+    local av, mid = K.tall() and 14 or 11, (rowH - ROW_H) / 2
+    st.rowH = rowH
+    st.visible = max(1, floor((h - 2) / rowH))
     clamp()
     if h < 4 then return end
     K.glass(K.R(x, y, w, h), 4, 0.55)
@@ -441,7 +446,7 @@ return function(ctx, env)
     local sx, sy, sw, sh = clipTo(x, y + 1, w, h - 2)
     -- (the chosen row's highlight, gliding from row to row)
     if mv.selY == nil then mv.selY = st.cursor else mv.selY = approach(mv.selY, st.cursor, dt, 24) end
-    local hb = K.R(x + 1.2, y + 1 + (mv.selY - 1 - top) * ROW_H + 0.4, w - 2.4, ROW_H - 0.8)
+    local hb = K.R(x + 1.2, y + 1 + (mv.selY - 1 - top) * rowH + 0.4, w - 2.4, rowH - 0.8)
     if focused then
       K.col(C.accent)
       K.box("fill", hb, 3.5)
@@ -458,8 +463,8 @@ return function(ctx, env)
     for i = first, min(#st.rows, first + st.visible) do
       local r = st.rows[i]
       local e = K.stagger(since, i - first, 0.035, 0.28)
-      local ry = y + 1 + (i - 1 - top) * ROW_H
-      local oy = (1 - e) * 4
+      local ry = y + 1 + (i - 1 - top) * rowH
+      local oy = (1 - e) * 4 + mid
       K.setFade(f0 * e)
       local on = i == st.cursor
       local lit = on and focused and abs(mv.selY - i) < 0.5
@@ -467,9 +472,9 @@ return function(ctx, env)
       local soft = lit and C.white or C.soft
       local c = r.contact
       local name = c and c.name or (r.recent and r.recent.name) or "?"
-      avatar(c and c.pic or (r.recent and r.recent.pic), name, x + 2.5, ry + oy + 2, 11, 1)
-      local tx = x + 16
-      local nw = w - 16 - 14
+      avatar(c and c.pic or (r.recent and r.recent.pic), name, x + 2.5, ry + oy - mid + (rowH - av) / 2, av, 1)
+      local tx = x + av + 5
+      local nw = w - av - 5 - 14
       K.bold(name, tx, ry + oy + 2.2 - gl, K.fit(name, 4.8, nw), ink)
       if r.recent then
         if refreshAgo or not r.ago then r.ago = agoText(max(0, floor((t - (r.recent.at or t)) / 60))) end
@@ -489,8 +494,8 @@ return function(ctx, env)
         G.circle("fill", K.X(x + w - 6.4), K.Y(ry + oy + ROW_H / 2), 1.6 * K.sc)
       end
       if c and Ph.isFav(s, c.key) then star(x + w - 11.5, ry + oy + ROW_H / 2, 1.9, lit and C.white or C.star) end
-      if i > first and not on and i - 1 ~= st.cursor then K.hairline(tx, ry, w - 18) end
-      if live then K.addHit(K.R(x, ry, w, ROW_H), "win", i, area) end
+      if i > first and not on and i - 1 ~= st.cursor then K.hairline(tx, ry, w - av - 7) end
+      if live then K.addHit(K.R(x, ry, w, rowH), "win", i, area) end
     end
     K.setFade(f0)
     unclip(sx, sy, sw, sh)
@@ -499,30 +504,34 @@ return function(ctx, env)
 
   -- the tabs, the filter (Contacts), the rows
   local function drawList(x, y, w, h, focused, clock, dt, live)
-    K.glassSwitch(x, y, w, 8, mv.tabX, "win", TAB_FAV, T("phone.favourites"), TAB_REC, T("phone.recents"),
+    local tabH = K.tabH(8)
+    K.glassSwitch(x, y, w, tabH, mv.tabX, "win", TAB_FAV, T("phone.favourites"), TAB_REC, T("phone.recents"),
       TAB_CON, T("phone.contacts"), 4.2)
-    local top = y + 10
+    local top = y + tabH + 2
     if st.tab == 3 then
       -- (a capsule that turns green while it's on, a dot sliding across its switch)
-      local fb = K.R(x, top, w, 7.5)
+      -- (taller on a phone, its switch as much bigger)
+      local fh = K.tabH(7.5)
+      local u = fh / 7.5
+      local fb = K.R(x, top, w, fh)
       local k = mv.filterK
       K.col(C.white, 0.4 * (1 - k))
-      K.box("fill", fb, 3.75)
+      K.box("fill", fb, fh / 2)
       K.col(C.green, 0.9 * k)
-      K.box("fill", fb, 3.75)
-      K.ring(fb, 3.75, C.white, 0.75, 0.3)
-      local sw2 = 9
-      local swb = K.R(x + w - sw2 - 1.5, top + 1.25, sw2, 5)
+      K.box("fill", fb, fh / 2)
+      K.ring(fb, fh / 2, C.white, 0.75, 0.3)
+      local sw2 = 9 * u
+      local swb = K.R(x + w - sw2 - 1.5, top + 1.25 * u, sw2, 5 * u)
       K.col(C.white, 0.35 + 0.4 * k)
-      K.box("fill", swb, 2.5)
+      K.box("fill", swb, 2.5 * u)
       K.col(k > 0.5 and C.white or C.faint)
-      G.circle("fill", K.X(swb[1] + 2.5 + (sw2 - 5) * k), K.Y(swb[2] + 2.5), 1.9 * K.sc)
+      G.circle("fill", K.X(swb[1] + 2.5 * u + (sw2 - 5 * u) * k), K.Y(swb[2] + 2.5 * u), 1.9 * u * K.sc)
       local label = T("phone.rematchOnly")
-      local fs = K.fit(label, 4, w - sw2 - 8)
-      K.text(label, x + 3, top + (7.5 - fs * 1.2) / 2, fs, C.soft, nil, nil, 1 - k)
-      K.text(label, x + 3, top + (7.5 - fs * 1.2) / 2, fs, C.white, nil, nil, k)
+      local fs = K.fit(label, K.tall() and 4.6 or 4, w - sw2 - 8)
+      K.text(label, x + 3 * u, top + (fh - fs * 1.2) / 2, fs, C.soft, nil, nil, 1 - k)
+      K.text(label, x + 3 * u, top + (fh - fs * 1.2) / 2, fs, C.white, nil, nil, k)
       if live then K.addHit(fb, "win", FILTER) end
-      top = top + 9
+      top = top + fh + 1.5
     end
     drawRows(x, top, w, y + h - top, focused, clock, dt, live)
   end
@@ -548,7 +557,7 @@ return function(ctx, env)
     -- (the picture popping up on its disc, a light behind it)
     local pop = 0.75 + 0.25 * outBack(t / 0.42)
     local fa = outCubic(t / 0.18) * f0
-    local ps = max(8, min(h - 8, 30))
+    local ps = max(8, min(h - 8, K.tall() and 50 or 30))
     local pcx, pcy = x + 4 + ps / 2, y + h / 2
     K.glow(pcx, pcy, ps * 0.8, ps * 0.7, C.white, 0.3 * fa)
     K.col(C.white, 0.3 * fa)
@@ -594,27 +603,29 @@ return function(ctx, env)
   -- Call (green, a handset) and ★ (glass, the star popping as it's set)
   local function buttons(c, x, y, w, clock, carded)
     local bw = (w - 3) / 2
-    local cb, fb = K.R(x, y, bw, 11), K.R(x + bw + 3, y, bw, 11)
+    local bh = K.tap(11)
+    local rad = bh / 2
+    local cb, fb = K.R(x, y, bw, bh), K.R(x + bw + 3, y, bw, bh)
     local f0 = K.getFade()
     local label = T("phone.call")
-    local fs = K.fit(label, 4.8, bw - 14)
+    local fs = K.fit(label, K.tall() and 5.6 or 4.8, bw - 14)
     local lw = K.width(label, fs)
     local gx = cb[1] + (bw - lw - 7) / 2
     if c.canCall then
-      K.shadow(cb, 5.5, 1, 0.12)
+      K.shadow(cb, rad, 1, 0.12)
       K.col(C.green)
-      K.box("fill", cb, 5.5)
+      K.box("fill", cb, rad)
       K.col(C.white, 0.18)
       K.box("fill", K.R(cb[1] + 1, cb[2] + 0.6, cb[3] - 2, 4.6), 2.3)
-      handset(gx + 2.5, cb[2] + 5.5, 8, 1)
-      K.bold(label, gx + 7, cb[2] + (11 - fs * 1.2) / 2, fs, C.white)
+      handset(gx + 2.5, cb[2] + rad, 8, 1)
+      K.bold(label, gx + 7, cb[2] + (bh - fs * 1.2) / 2, fs, C.white)
     else
       K.col(C.white, 0.35)
-      K.box("fill", cb, 5.5)
-      K.ring(cb, 5.5, C.white, 0.7, 0.3)
-      K.text(label, cb[1], cb[2] + (11 - fs * 1.2) / 2, fs, C.faint, "center", bw)
+      K.box("fill", cb, rad)
+      K.ring(cb, rad, C.white, 0.7, 0.3)
+      K.text(label, cb[1], cb[2] + (bh - fs * 1.2) / 2, fs, C.faint, "center", bw)
     end
-    if carded and st.button == 1 then K.focusRing(cb, 5.5) end
+    if carded and st.button == 1 then K.focusRing(cb, rad) end
     local on = Ph.isFav(session(), c.key)
     if mv.favKey ~= c.key then
       mv.favKey, mv.favOn = c.key, on
@@ -622,8 +633,8 @@ return function(ctx, env)
       mv.favOn, mv.favAt = on, clock
     end
     K.col(C.white, 0.6)
-    K.box("fill", fb, 5.5)
-    K.ring(fb, 5.5, C.white, 0.9, 0.35)
+    K.box("fill", fb, rad)
+    K.ring(fb, rad, C.white, 0.9, 0.35)
     local pt = clock - mv.favAt
     local k = 1
     if pt >= 0 and pt < 0.4 then
@@ -633,14 +644,14 @@ return function(ctx, env)
         local p = pt / 0.4
         K.col(C.star, 0.7 * (1 - p))
         G.setLineWidth(max(1, 0.5 * K.sc))
-        G.circle("line", K.X(fb[1] + 7), K.Y(fb[2] + 5.5), (2.4 + p * 5) * K.sc)
+        G.circle("line", K.X(fb[1] + 7), K.Y(fb[2] + rad), (2.4 + p * 5) * K.sc)
       end
     end
-    star(fb[1] + 7, fb[2] + 5.5, 2.6 * k, on and C.star or C.faint)
+    star(fb[1] + 7, fb[2] + rad, 2.6 * k, on and C.star or C.faint)
     local word = T(on and "phone.favourite" or "phone.addFav")
     local ws = K.fit(T("phone.addFav"), 4.4, bw - 14)
-    K.text(word, fb[1] + 11, fb[2] + (11 - ws * 1.2) / 2, ws, C.ink)
-    if carded and st.button == 2 then K.focusRing(fb, 5.5) end
+    K.text(word, fb[1] + 11, fb[2] + (bh - ws * 1.2) / 2, ws, C.ink)
+    if carded and st.button == 2 then K.focusRing(fb, rad) end
     K.setFade(f0)
     K.addHit(cb, "win", CALL)
     K.addHit(fb, "win", FAV)
@@ -690,18 +701,19 @@ return function(ctx, env)
     end
     local t = clock - mv.shownAt
     local f0 = K.getFade()
-    local heroH = min(36, h)
+    local heroH = min(K.tall() and 62 or 36, h)
     local e0 = outCubic(t / 0.35)
     K.setFade(f0 * e0)
     hero(c, x, y + (1 - e0) * 5, w, heroH, t)
     K.setFade(f0)
     local by = y + heroH + GAP + 1
-    if by + 11 > y + h then return end
+    local bh = K.tap(11)
+    if by + bh > y + h then return end
     local e1 = outCubic((t - 0.06) / 0.35)
     K.setFade(f0 * e1)
     buttons(c, x, by + (1 - e1) * 5, w, clock, carded)
     K.setFade(f0)
-    local ly = by + 14
+    local ly = by + bh + 3
     checkPage(c, x, ly, w, y + h - ly, t)
   end
 
@@ -791,17 +803,17 @@ return function(ctx, env)
   end
 
   -- a live call's YES / NO (the game's box under ours): two glass pills, the one its cursor is on lit
-  local function choiceRow(box, x, y, w, clock)
+  local function choiceRow(box, x, y, w, bh)
     local labels = box.labels or {}
     local pw = min(44, (w - 20) / 2)
     local x0 = x + (w - pw * 2 - 4) / 2
     for i = 1, 2 do
-      local b = K.R(x0 + (i - 1) * (pw + 4), y, pw, 9)
+      local b = K.R(x0 + (i - 1) * (pw + 4), y, pw, bh)
       local on = box.index == i
-      K.glass(b, 4.5, on and 0.95 or 0.55)
-      if on then K.ring(b, 4.5, C.green, 0.6 + 0.3 * K.pulse(), 0.6) end
+      K.glass(b, bh / 2, on and 0.95 or 0.55)
+      if on then K.ring(b, bh / 2, C.green, 0.6 + 0.3 * K.pulse(), 0.6) end
       local word = tostring(labels[i] or (i == 1 and "YES" or "NO"))
-      K.bold(word, b[1], b[2] + 2.2, K.fit(word, 4.4, pw - 6), on and C.ink or C.soft, "center", pw)
+      K.bold(word, b[1], b[2] + 2.2 + (bh - 9) / 2, K.fit(word, 4.4, pw - 6), on and C.ink or C.soft, "center", pw)
       K.addHit(b, "win", CHOICE + i)
     end
   end
@@ -919,7 +931,7 @@ return function(ctx, env)
     local e = min(1, max(0, (since - DIAL) / SHRINK))
     e = e * e * (3 - 2 * e)
     local cx = x + w / 2
-    local big = min(30, h * 0.26)
+    local big = min(K.tall() and 48 or 30, h * 0.26)
     local px0, py0 = cx - big / 2, y + max(6, h * 0.3 - big / 2)
     local hs = 11
     local ps = big + (hs - big) * e
@@ -964,6 +976,8 @@ return function(ctx, env)
         G.circle("fill", K.X(cx + ww / 2 + i * 2), K.Y(py0 + big + 16.5), 0.5 * K.sc)
       end
     end
+    -- (YES / NO's height, End's size: a phone's bigger)
+    local pick, er = K.tap(9), K.tall() and 7 or 6
     if since >= DIAL then
       -- (the header: the name, a green dot and the time on the call, a waveform while they talk)
       local nx = x + M + 17
@@ -991,14 +1005,14 @@ return function(ctx, env)
           cl.text = withoutName(cl.live.text, cl.name)
           st.bubbles, cl.full, cl.idx = nil, true, 1000
         end
-        if cl.live.choice then choiceRow(cl.live.choice, x, y + h - 30, w, clock) end
+        if cl.live.choice then choiceRow(cl.live.choice, x, y + h - 21 - pick, w, pick) end
       end
-      drawBubbles(cl, x, y + M + 17.5, y + h - (cl.live and cl.live.choice and 32 or 20), w, e, t, clock)
+      drawBubbles(cl, x, y + M + 17.5, y + h - (cl.live and cl.live.choice and 23 + pick or 20), w, e, t, clock)
     end
     -- (End)
     local last = st.bubbles and cl.idx >= #st.bubbles and e >= 1 and not (cl.live and not cl.live.done)
     local done = last and st.bubbles[cl.idx] and shownOf(cl, st.bubbles[cl.idx], t) >= st.bubbles[cl.idx].n
-    endButton(cx, y + h - 10, 6, done, clock)
+    endButton(cx, y + h - 10, er, done, clock)
     K.setFade(f0)
   end
 
@@ -1055,10 +1069,16 @@ return function(ctx, env)
       end
       local bx = x + M + ox
       local label = T("app.phone")
-      K.chevron(bx + 2, y + M + 4, 4.2, C.accent, -1)
-      K.text(label, bx + 4.8, y + M + 1.5, 4.2, C.accent)
-      if st.view == "card" then K.addHit(K.R(bx - 1, y + M - 1, K.width(label, 4.2) + 8, 10), "win", BACK) end
-      drawCard(bx, y + M + 10, w - M * 2, h - M * 2 - 10, clock, st.view == "card")
+      local head = 10
+      if K.tall() then
+        head = K.navH(8) + 3
+        K.pill(label, bx, y + M, K.navH(8), st.view == "card" and "win" or nil, BACK, true)
+      else
+        K.chevron(bx + 2, y + M + 4, 4.2, C.accent, -1)
+        K.text(label, bx + 4.8, y + M + 1.5, 4.2, C.accent)
+        if st.view == "card" then K.addHit(K.R(bx - 1, y + M - 1, K.width(label, 4.2) + 8, 10), "win", BACK) end
+      end
+      drawCard(bx, y + M + head, w - M * 2, h - M * 2 - head, clock, st.view == "card")
     end
   end
 

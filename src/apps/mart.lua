@@ -85,6 +85,8 @@ return function(ctx, env)
     n = 0, tipN = os.time() % #SAY.tips, pokeN = 0, newFrom = 99, shakeAt = -10, lastTotal = 0,
   }
   W.state = st
+  -- (a row's height, the tabs': taller on a phone upright; set each frame)
+  local rowH, tabH = ROW_H, TAB_H
 
   local qtyText = K.textCache(function(n) return "×" .. tostring(n) end)
   local inBagText = K.textCache(function(n) return T.f("mart.inBag", n) end)
@@ -400,7 +402,7 @@ return function(ctx, env)
   function W.pointer(phase, x, y, id) return K.holdPointer(hold, phase, x, y, id, W.scroll) end
   function W.scroll(dy)
     st.free, st.idleAt = true, now()
-    st.top = max(0, min(max(0, #st.rows - st.visible), st.top - dy / ROW_H))
+    st.top = max(0, min(max(0, #st.rows - st.visible), st.top - dy / rowH))
   end
 
   function W.hints()
@@ -487,7 +489,8 @@ return function(ctx, env)
   local function newTag(x, y)
     local word = T("mart.new")
     local w = K.width(word, 2.8) + 3
-    K.grad(K.R(x, y, w, 4.2), 2.1, GOLD, GOLD_FOOT)
+    local th = K.tall() and 6 or 4.2
+    K.grad(K.R(x, y + 2.1 - th / 2, w, th), th / 2, GOLD, GOLD_FOOT)
     K.bold(word, x, y + 0.55, 2.8, INK, "center", w)
     return w
   end
@@ -813,6 +816,9 @@ return function(ctx, env)
     local top = st.top
     local first = floor(top) + 1
     local last = min(#st.rows, first + st.visible + 1)
+    -- (the picture on its disc as tall as the row lets it, the words after it, in the row's middle)
+    local ic, dm = rowH - ROW_H + 8, (rowH - ROW_H) / 2
+    local wx = ic + 6
     local sell = st.mode == "sell"
     local tc = curColor()
     if st.tabKey ~= mv.listKey or st.mode ~= mv.listMode then
@@ -824,7 +830,7 @@ return function(ctx, env)
       local e = K.stagger(since, st.cursor - first, 0.035, 0.28)
       local f0 = K.getFade()
       K.setFade(f0 * max(0, e))
-      local hb = K.R(x + 1.5, y + (mv.hl - 1 - top) * ROW_H + 0.4, w - 3, ROW_H - 0.8)
+      local hb = K.R(x + 1.5, y + (mv.hl - 1 - top) * rowH + 0.4, w - 3, rowH - 0.8)
       K.col(tc, focused and (0.2 + 0.05 * sin(clock * 4)) or 0.1)
       K.box("fill", hb, 3)
       K.ring(hb, 3, tc, focused and 0.85 or 0.35, 0.45)
@@ -834,8 +840,8 @@ return function(ctx, env)
     end
     for i = first, last do
       local r = st.rows[i]
-      local ry = y + (i - 1 - top) * ROW_H
-      local rb = K.R(x + 1.5, ry + 0.4, w - 3, ROW_H - 0.8)
+      local ry = y + (i - 1 - top) * rowH
+      local rb = K.R(x + 1.5, ry + 0.4, w - 3, rowH - 0.8)
       local on = i == st.cursor
       local gone = soldOut(r)
       local off = locked(r) or gone or (sell and not r.price)
@@ -844,15 +850,15 @@ return function(ctx, env)
       local f0 = K.getFade()
       K.setFade(f0 * e)
       ry = ry + (1 - e) * 4
-      if i > first and not on and i - 1 ~= st.cursor then K.hairline(x + 14, ry, w - 17) end
+      if i > first and not on and i - 1 ~= st.cursor then K.hairline(x + wx, ry, w - 3 - wx) end
       K.col(tc, off and 0.1 or (on and 0.3 or 0.18))
-      G.circle("fill", K.X(x + 8), K.Y(ry + ROW_H / 2), 4.1 * K.sc)
-      goodsIcon(r.id, r.decor, x + 4, ry + 1, 8, (off and 0.45 or 1) * K.getFade())
+      G.circle("fill", K.X(x + 4 + ic / 2), K.Y(ry + rowH / 2), (ic / 2 + 0.1) * K.sc)
+      goodsIcon(r.id, r.decor, x + 4, ry + 1, ic, (off and 0.45 or 1) * K.getFade())
       local rw = 0
       if locked(r) then
         local bt = badgeText(r.badges)
         rw = K.width(bt, 3.8) + 7
-        local lb = K.R(x + w - 4 - rw, ry + 2.3, rw, 5.4)
+        local lb = K.R(x + w - 4 - rw, ry + 2.3 + dm, rw, 5.4)
         K.col(SHADE, 0.06)
         K.box("fill", lb, 2.7)
         padlock(lb[1] + 1.4, lb[2] + 0.8, 3.6, SOFT)
@@ -861,26 +867,26 @@ return function(ctx, env)
         -- (none left: a grey chip where the price was)
         local word = T("mart.sold")
         rw = K.width(word, 3.6) + 5
-        local lb = K.R(x + w - 4 - rw, ry + 2.3, rw, 5.4)
+        local lb = K.R(x + w - 4 - rw, ry + 2.3 + dm, rw, 5.4)
         K.col(SHADE, 0.08)
         K.box("fill", lb, 2.7)
         K.bold(word, lb[1], lb[2] + 1.1, 3.6, SOFT, "center", rw)
       elseif r.price then
-        rw = money(r.price, x + w - 4, ry + 2.7, 4.3, off and FAINT or GOLD_INK, true)
+        rw = money(r.price, x + w - 4, ry + 2.7 + dm, 4.3, off and FAINT or GOLD_INK, true)
       end
       if sell then
         local qt = qtyText(r.qty)
         local qw = K.width(qt, 3.8)
-        K.text(qt, x + w - 7 - rw - qw, ry + 3, 3.8, SOFT)
+        K.text(qt, x + w - 7 - rw - qw, ry + 3 + dm, 3.8, SOFT)
         rw = rw + qw + 3
       end
-      local nx = x + 14
-      if isNew(r) then nx = nx + newTag(nx, ry + 2.9) + 1.5 end
+      local nx = x + wx
+      if isNew(r) then nx = nx + newTag(nx, ry + 2.9 + dm) + 1.5 end
       local ns = K.fit(r.name, 4.5, x + w - 6 - rw - nx)
       if on and focused then
-        K.bold(r.name, nx, ry + 2.7 + (4.5 - ns) * 0.5, ns, off and FAINT or INK)
+        K.bold(r.name, nx, ry + 2.7 + dm + (4.5 - ns) * 0.5, ns, off and FAINT or INK)
       else
-        K.text(r.name, nx, ry + 2.7 + (4.5 - ns) * 0.5, ns, off and FAINT or INK)
+        K.text(r.name, nx, ry + 2.7 + dm + (4.5 - ns) * 0.5, ns, off and FAINT or INK)
       end
       K.addHit(rb, "win", i, clip)
       K.setFade(f0)
@@ -895,9 +901,9 @@ return function(ctx, env)
   -- the list's pane: the tabs, the rows
   local function drawListPane(x, y, w, h, focused, clock)
     K.glass(K.R(x, y, w, h), 5, 0.5)
-    drawTabs(x + 1.5, y + 1.5, w - 3, TAB_H)
-    local top = y + TAB_H + 3
-    st.visible = max(1, floor((y + h - 1 - top) / ROW_H))
+    drawTabs(x + 1.5, y + 1.5, w - 3, tabH)
+    local top = y + tabH + 3
+    st.visible = max(1, floor((y + h - 1 - top) / rowH))
     clampList()
     drawList(x, top, w, y + h - 1 - top, focused, clock)
   end
@@ -905,31 +911,36 @@ return function(ctx, env)
   -- the stepper: a glass pill, - and + either side of how many (bumping as it changes), the total on the right
   local function drawStepper(x, y, w, stepping, short, total)
     local G = K.graphics()
-    local sb = K.R(x, y, 32, 10)
-    K.glass(sb, 5, 0.62)
+    -- (on a phone: a thumb's, its buttons wider)
+    local bh = K.tap(10)
+    local k = bh / 10
+    local tall = bh > 10
+    local sw, ew = tall and 54 or 32, tall and 19 or 10.5
+    local sb = K.R(x, y, sw, bh)
+    K.glass(sb, bh / 2, 0.62)
     local ac = actColor(st.mode == "sell")
     for side = 0, 1 do
-      local cx = side == 0 and sb[1] + 5 or sb[1] + sb[3] - 5
+      local cx = side == 0 and sb[1] + 5 * k or sb[1] + sb[3] - 5 * k
       K.col(ac, 0.14)
-      G.circle("fill", K.X(cx), K.Y(sb[2] + 5), 3.7 * K.sc)
+      G.circle("fill", K.X(cx), K.Y(sb[2] + 5 * k), 3.7 * k * K.sc)
       K.col(ac)
-      K.box("fill", K.R(cx - 1.6, sb[2] + 4.65, 3.2, 0.7), 0.35)
-      if side == 1 then K.box("fill", K.R(cx - 0.35, sb[2] + 3.4, 0.7, 3.2), 0.35) end
+      K.box("fill", K.R(cx - 1.6 * k, sb[2] + 4.65 * k, 3.2 * k, 0.7 * k), 0.35 * k)
+      if side == 1 then K.box("fill", K.R(cx - 0.35 * k, sb[2] + 3.4 * k, 0.7 * k, 3.2 * k), 0.35 * k) end
     end
-    local mb, pb = K.R(sb[1], sb[2], 10.5, 10), K.R(sb[1] + 21.5, sb[2], 10.5, 10)
+    local mb, pb = K.R(sb[1], sb[2], ew, bh), K.R(sb[1] + sw - ew, sb[2], ew, bh)
     K.addHit(mb, "win", STEP_MINUS)
-    K.addHit(K.R(sb[1] + 10.5, sb[2], 11, 10), "win", STEP_ALL)
+    K.addHit(K.R(sb[1] + ew, sb[2], sw - ew * 2, bh), "win", STEP_ALL)
     K.addHit(pb, "win", STEP_PLUS)
     K.holdZone(hold, mb, -1)
     K.holdZone(hold, pb, 1)
     if st.qty ~= st.lastQty then st.lastQty, st.bumpAt = st.qty, now() end
     local bump = max(0, 1 - (now() - (st.bumpAt or -10)) / 0.22)
-    local qs = 4.6 * (1 + 0.18 * bump)
-    K.bold(qtyText(st.qty), sb[1] + 9, sb[2] + (10 - qs * 1.2) / 2, qs, INK, "center", 14)
-    if stepping and st.keys then K.focusRing(sb, 5) end
+    local qs = (tall and 6 or 4.6) * (1 + 0.18 * bump)
+    K.bold(qtyText(st.qty), sb[1] + sw / 2 - 7, sb[2] + (bh - qs * 1.2) / 2, qs, INK, "center", 14)
+    if stepping and st.keys then K.focusRing(sb, bh / 2) end
     local sh = now() - st.shakeAt
     local dx = sh < 0.4 and sin(sh * 55) * 1.3 * (1 - sh / 0.4) or 0
-    money(total, x + w + dx, y + 2.4, 5.2, short and RED or GOLD_INK, true)
+    money(total, x + w + dx, y + 2.4 + (bh - 10) / 2 - (tall and 0.5 or 0), tall and 6 or 5.2, short and RED or GOLD_INK, true)
   end
 
   -- the button: lit and breathing when it can be done, clear glass when it can't
@@ -944,7 +955,8 @@ return function(ctx, env)
       K.glass(b, b[4] / 2, 0.4)
     end
     if stepping and st.keys then K.focusRing(b, b[4] / 2) end
-    K.bold(label, b[1], b[2] + (b[4] - 4.8 * 1.2) / 2, K.fit(label, 4.8, b[3] - 6), on and WHITE or FAINT, "center", b[3])
+    local size = b[4] >= 12 and K.tall() and 6 or 4.8
+    K.bold(label, b[1], b[2] + (b[4] - size * 1.2) / 2, K.fit(label, size, b[3] - 6), on and WHITE or FAINT, "center", b[3])
     K.addHit(b, "win", STEP_GO)
   end
 
@@ -960,6 +972,8 @@ return function(ctx, env)
     local pt = clock - mv.itemAt
     local tc = curColor()
     local big = h >= 60
+    local bh = K.tap(10)
+    local up = bh - 10
     local is = big and 16 or 11
     local sx, sy = x + 4 + is / 2 + 1, y + 3 + is / 2 + 1
     -- (the stand: a disc of the tab's colour, its lit top)
@@ -994,45 +1008,46 @@ return function(ctx, env)
       -- (the words, as many whole lines as fit above the stepper)
       local e2 = ease((pt - 0.1) / 0.32)
       local dy = y + is + 8
-      local lh = K.font(3.8 * K.textScale() * K.sc):getHeight() / K.sc
-      local n = floor((h - (dy - y) - 28) / lh)
+      local ds = K.tall() and 4.2 or 3.8
+      local lh = K.font(K.lineH(ds) * K.sc):getHeight() / K.sc
+      local n = floor((h - (dy - y) - 28 - up * 2) / lh)
       if n >= 1 then
         K.scissor(K.R(x, dy, w, n * lh + 0.2))
-        K.text(r.desc, x + 4, dy + (1 - e2) * 2, 3.8, SOFT, "left", w - 8, e2)
+        K.text(r.desc, x + 4, dy + (1 - e2) * 2, ds, SOFT, "left", w - 8, e2)
         K.scissor(st.clip)
       end
     end
-    local go = K.R(x + 4, y + h - 13, w - 8, 10)
+    local go = K.R(x + 4, y + h - 3 - bh, w - 8, bh)
     local sell = st.mode == "sell"
     local stepping = st.focus == "step"
     if locked(r) then
       -- (the Badges it needs: a padlock, the words, a pip for each of the eight)
-      padlock(x + 4, y + h - 27, 4.4, RED)
-      K.text(needsText(r.badges), x + 10, y + h - 26.6, 3.8, RED_DEEP, "left", w - 14)
+      padlock(x + 4, y + h - 27 - up, 4.4, RED)
+      K.text(needsText(r.badges), x + 10, y + h - 26.6 - up, 3.8, RED_DEEP, "left", w - 14)
       for i = 1, 8 do
         local on = i <= st.badges
         local need = i <= r.badges
         K.col(on and GOLD_FOOT or (need and RED or SHADE), on and 1 or (need and 0.5 or 0.1))
-        G.circle("fill", K.X(x + 6 + (i - 1) * 4), K.Y(y + h - 18.5), 1.3 * K.sc)
+        G.circle("fill", K.X(x + 6 + (i - 1) * 4), K.Y(y + h - 18.5 - up), 1.3 * K.sc)
       end
       drawGo(go, T("mart.buy"), false, false, false, clock)
       return
     end
     if soldOut(r) then
       -- (none left: the words in place of the stepper, Buy unlit)
-      K.bold(T("mart.sold"), x + 4, y + h - 25.5, 3.8, SOFT, "left", w - 8)
+      K.bold(T("mart.sold"), x + 4, y + h - 25.5 - up, 3.8, SOFT, "left", w - 8)
       drawGo(go, T("mart.buy"), false, false, false, clock)
       return
     end
     if sell and not r.price then
-      K.text(T("reason.mart.cant_sell"), x + 4, y + h - 25.5, 3.8, SOFT, "left", w - 8)
+      K.text(T("reason.mart.cant_sell"), x + 4, y + h - 25.5 - up, 3.8, SOFT, "left", w - 8)
       drawGo(go, T("mart.sell"), false, true, false, clock)
       return
     end
     -- (a sale's total as the game sums it -- Gold / Silver / Crystal halve the whole -- where the model says)
     local total = sell and mart.sellTotal and mart.sellTotal(r.id, st.qty) or (r.price or 0) * st.qty
     local short = not sell and total > mart.money(session())
-    drawStepper(x + 4, y + h - 26, w - 8, stepping, short, total)
+    drawStepper(x + 4, y + h - 26 - up * 2, w - 8, stepping, short, total)
     drawGo(go, T(sell and "mart.sell" or "mart.buy"), not short, sell, stepping, clock)
   end
 
@@ -1102,6 +1117,8 @@ return function(ctx, env)
       -- (the awning in front: the clerk stands under it)
       drawAwning(x, y, w, clock)
     end
+    rowH, tabH = K.tap(ROW_H), K.tabH(TAB_H)
+    local tall = K.tall()
     local focused = st.focus == "list"
     local wide = not portrait and w >= 200
     local bx = x + M + cw + 6
@@ -1118,12 +1135,14 @@ return function(ctx, env)
     else
       drawBubble(bx, by, x + w - M - bx, bh, clock)
       local sw = floor((w - M * 3) * 0.55)
-      drawSwitch(x + M, y + BAND + 2, sw, 9)
-      drawMoney(x + M * 2 + sw, y + BAND + 1.5, w - M * 3 - sw, 10)
-      top = y + BAND + 14
+      local sh, mh = K.tabH(9), K.tabH(10)
+      drawSwitch(x + M, y + BAND + 2, sw, sh)
+      drawMoney(x + M * 2 + sw, y + BAND + 2 + (sh - mh) / 2, w - M * 3 - sw, mh)
+      top = y + BAND + 5 + sh
     end
     if portrait then
-      local dh = min(46, (y + h - M - top) * 0.45)
+      -- (on a phone: the card tall enough for the item's words)
+      local dh = min(tall and 76 or 46, (y + h - M - top) * 0.45)
       local lh = y + h - M - top - dh - M
       drawListPane(x + M, top, w - M * 2, lh, focused, clock)
       drawDetail(x + M, top + lh + M, w - M * 2, dh, clock)

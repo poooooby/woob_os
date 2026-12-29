@@ -344,7 +344,7 @@ return function(ctx, env)
 
   -- the presets: a button for each station heard here and now, its picture and frequency; the tuned one
   -- filled in its colour and opened out (eased) to show its name too, as room allows
-  local function presetH() return K.lineH(PRESET) * 1.1 + K.lineH(PFREQ) * 1.05 + 5 end
+  local function presetH() return K.tall() and 21 or K.lineH(PRESET) * 1.1 + K.lineH(PFREQ) * 1.05 + 5 end
   local pw = {}
   local function drawPresets(x, y, w, h, dt)
     local n, tuned = 0, false
@@ -355,11 +355,14 @@ return function(ctx, env)
       end
     end
     if n == 0 then return end
-    local d = min(h - 4, 9)
+    -- (a phone: all as wide, each frequency under its picture)
+    local tall = K.tall()
+    local d = tall and 10 or min(h - 4, 9)
     local compact = 3 + d + 3 + K.width("20.5", PFREQ * 1.2) + 4
-    local wide = min(92, w - (n - 1) * (compact + GAP))
+    local wide = tall and 0 or min(92, w - (n - 1) * (compact + GAP))
     if wide < compact * 1.4 then
       compact = (w - GAP * (n - 1)) / n
+      if tall then compact = min(compact, 34) end
       wide = compact
     end
     if not tuned then compact = min(wide, (w - GAP * (n - 1)) / n) end
@@ -378,14 +381,16 @@ return function(ctx, env)
         local b = K.R(cx, y, cw, h)
         local on = row.knob == st.knob
         local tint = tintOf(row.station)
+        local rad = tall and 5 or h / 2
         if on then
-          K.shadow(b, h / 2, 1.2, 0.14)
-          K.grad(b, h / 2, K.light(tint, 0.1), K.dark(tint, 0.12))
+          K.shadow(b, rad, 1.2, 0.14)
+          K.grad(b, rad, K.light(tint, 0.1), K.dark(tint, 0.12))
         else
-          K.glass(b, h / 2, 0.55)
+          K.glass(b, rad, 0.55)
         end
         -- (its picture in a disc of its colour)
         local ccx, ccy = cx + 2.5 + d / 2, y + h / 2
+        if tall then ccx, ccy = cx + cw / 2, y + 2 + d / 2 end
         K.col(on and C.white or tint, on and 0.28 or 1)
         G.circle("fill", K.X(ccx), K.Y(ccy), d / 2 * K.sc)
         glyph(EMBLEM[row.station] or "wifi", ccx, ccy, d * 0.62, 1, tint)
@@ -394,7 +399,9 @@ return function(ctx, env)
         local name = row.name or ""
         local fq = freqText(row.knob)
         K.scissor(b)
-        if on and K.width(name, 3.6) <= nw then
+        if tall then
+          K.bold(fq, cx, y + 13.6, K.fit(fq, 4.6, cw - 2), on and C.white or C.ink, "center", cw)
+        elseif on and K.width(name, 3.6) <= nw then
           local ty = y + (h - (K.lineH(PRESET) * 1.1 + K.lineH(PFREQ) * 1.05)) / 2
           K.bold(name, tx, ty, K.fit(name, PRESET, nw), C.white)
           K.text(fq, tx, ty + K.lineH(PRESET) * 1.1, PFREQ, C.white, nil, nil, 0.85)
@@ -413,25 +420,37 @@ return function(ctx, env)
   -- stations' marks, the needle
   local function drawTuner(x, y, w, h, clock, dt)
     K.glass(K.R(x, y, w, h), 6, 0.55)
-    local ab = 9
+    -- (a phone: the arrows and the read-out over the band, the band across the whole width)
+    local tall = K.tall()
+    local ab = K.tap(9)
     local lb, rb = K.R(x + 2, y + h / 2 - ab / 2, ab, ab), K.R(x + w - 2 - ab, y + h / 2 - ab / 2, ab, ab)
-    K.chevron(lb[1] + 5, lb[2] + ab / 2, 3.8, K.UI.accent, -1)
-    K.chevron(rb[1] + 4, rb[2] + ab / 2, 3.8, K.UI.accent, 1)
-    K.addHit(lb, "win", LEFT)
-    K.addHit(rb, "win", RIGHT)
+    if tall then
+      K.arrowPill("left", x + 3, y + 3, ab, "win", LEFT)
+      K.arrowPill("right", x + w - 3 - ab, y + 3, ab, "win", RIGHT)
+    else
+      K.chevron(lb[1] + 5, lb[2] + ab / 2, 3.8, K.UI.accent, -1)
+      K.chevron(rb[1] + 4, rb[2] + ab / 2, 3.8, K.UI.accent, 1)
+      K.addHit(lb, "win", LEFT)
+      K.addHit(rb, "win", RIGHT)
+    end
     -- (the read-out: the needle's frequency)
     if mv.needle == nil then mv.needle = st.knob end
     mv.needle = approach(mv.needle, st.knob, dt, 16)
     local rw = K.width("20.5", READ) + 5
     local rx = x + 2 + ab + 2
-    local rbx = K.R(rx, y + 3, rw, h - 6)
+    if tall then rw, rx = rw + 12, x + (w - rw - 12) / 2 end
+    local rbx = K.R(rx, y + 3, rw, tall and ab or h - 6)
     K.col(C.black, 0.06)
     K.box("fill", rbx, 4)
     local ftxt = freqText(st.knob)
-    K.bold(ftxt, rx, y + h / 2 - READ * 0.62 * TS, K.fit(ftxt, READ, rw - 2), C.ink, "center", rw)
+    K.bold(ftxt, rx, rbx[2] + rbx[4] / 2 - READ * 0.62 * (tall and 1 or TS), K.fit(ftxt, READ, rw - 2), C.ink, "center", rw)
     band.x = rx + rw + 6
     band.w = x + w - 2 - ab - 4 - band.x
     band.y, band.h = y + 5, h - 13
+    if tall then
+      band.x, band.w = x + 7, w - 14
+      band.y, band.h = y + ab + 8, h - ab - 17
+    end
     local KM = Rd.KNOB_MAX
     for k = 0, KM, 2 do
       local tx = band.x + band.w * k / KM
@@ -451,7 +470,7 @@ return function(ctx, env)
         if on then K.glow(tx, band.y + 3, 3.5, 3.5, c, 0.45) end
         K.col(c, on and 1 or 0.75)
         G.circle("fill", K.X(tx), K.Y(band.y + 3), (on and 1.9 or 1.4) * K.sc)
-        K.addHit(K.R(tx - 3, band.y - 1, 6, 8), "win", MARK + row.knob)
+        K.addHit(K.R(tx - 3, band.y - 1, 6, K.tap(8)), "win", MARK + row.knob)
       end
     end
     -- (the needle gliding to the knob)
@@ -486,7 +505,7 @@ return function(ctx, env)
     local e = outCubic((clock - mv.openAt) / 0.35)
     K.rise(e, 6)
     local fixed = Rd.fixed() ~= nil
-    local tunerH = fixed and 0 or min(30, max(22, h * 0.22)) + (TS - 1) * 8
+    local tunerH = fixed and 0 or K.tall() and 46 or min(30, max(22, h * 0.22)) + (TS - 1) * 8
     local pH = fixed and 0 or presetH()
     local x0, y0, w0 = x + M, y + M, w - M * 2
     local foot = y + h - M - (fixed and 0 or tunerH + GAP)

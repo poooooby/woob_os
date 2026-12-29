@@ -32,6 +32,14 @@ return {
     description = "Bigger text in every WoobOS app. Words that don't fit get a little smaller to stay in place. Also in Settings > Display.",
   },
   {
+    key = "buttonHints",
+    label = "Button Hints",
+    type = "choice",
+    default = "auto",
+    choices = { { "Auto", "auto" }, { "On", "on" }, { "Off", "off" } },
+    description = "The row at the foot of WoobOS's screens that says what each button does. Auto: hidden while you play by touch with no controller connected, and the screen gets the room. Also in Settings > Display.",
+  },
+  {
     key = "haptics",
     label = "Haptics",
     type = "toggle",

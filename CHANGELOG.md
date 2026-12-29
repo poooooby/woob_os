@@ -25,8 +25,31 @@ All notable changes to this mod are documented here, in
   away. SAVE is a page of the same menu: who's playing, your party, Badges, Pokédex and play time, with big answers,
   and it says how the save went. The on-screen buttons stand aside while it's open. Under Modern Menus in WoobOS's options and in Settings >
   Features. With OmniUI drawing the menu, OmniUI's stays.
+- **Drag to rearrange your party**: on the Pokémon menu, drag a Pokémon onto another with a finger or the mouse and the
+  two trade places. On every game.
+- **Button Hints** (Auto, On, Off; Auto unless you change it): the row at the foot of WoobOS's screens that says what each
+  button does. On Auto it's hidden while you play by touch with no controller connected, and the screen gets the room. In
+  WoobOS's options and in Settings > Display.
 - **R-Bay and the GTS show what you already have**: a small Poké Ball by the name of a Pokémon whose species is in
   your party or Boxes. On every game.
+
+### Changed
+- **Bigger on a phone held upright**: every full-screen menu, the PC and WoobPad are larger on tall screens, and small
+  words are lifted the most. The Pokémon menu fills its cards with a large picture, the types by name and a wide HP bar;
+  the summary's text, picture and rows are bigger too.
+- **One set of buttons for a thumb**: on a phone held upright the way back, Close, the previous / next arrows, tabs, rows
+  and menus are the same shape and size on every screen, from the summary and the Pokédex to Settings and the PC's apps.
+  A tap a little beside a small button still counts.
+- **Menus over a list** (the Pokémon menu's, the Bag's) no longer let the words under them show through.
+
+### Fixed
+- **The touch battle panel flashing**: with an older WoobleView (before 0.21.0) the panel and the touch pad took turns
+  every frame. The panel stays up.
+- **GTS**: the list of species to ask for can be dragged past its first page.
+- **Button hints on a narrow screen**: a row too long for the screen is drawn a little smaller instead of losing its
+  last hint.
+- **The Pokémon menu**: ♂ and ♀ no longer touch the name.
+- **The Bag on an upright screen**: an item's description starts under its name.
 
 ## [1.5.6] - 2026-12-29
 

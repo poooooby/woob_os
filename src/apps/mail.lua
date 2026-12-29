@@ -303,10 +303,12 @@ return function(ctx, env)
       approach(mv.b2, t2[3] / 255, dt, rate)
   end
 
+  -- (the folders' strip: a thumb's on a phone)
+  local function segH() return K.tall() and 15 or SEG_H end
   local function drawSegs(x, y, w, dt)
     local target = st.folder == "inbox" and 1 or 2
     mv.seg = mv.seg and approach(mv.seg, target, dt, 18) or target
-    K.glassSwitch(x + 3, y + 1.5, w - 6, SEG_H - 2.5, mv.seg, "win", SEG_INBOX, st.segInbox, SEG_HELD, st.segHeld,
+    K.glassSwitch(x + 3, y + 1.5, w - 6, segH() - 2.5, mv.seg, "win", SEG_INBOX, st.segInbox, SEG_HELD, st.segHeld,
       nil, nil, 4.2)
   end
 
@@ -387,7 +389,8 @@ return function(ctx, env)
     local t = clock - mv.letterAt
     local e = outCubic(t / 0.3)
     local tc = tintOf(row)
-    local cardH = h - ACT_H - 10
+    local actH, tall = K.tap(ACT_H), K.tall()
+    local cardH = h - actH - 10
     local cb = K.R(x + 4.5, y + 4.5 + (1 - e) * 6, w - 9, cardH)
     fade(e)
     K.shadow(cb, 5, 1.2, 0.2)
@@ -406,13 +409,16 @@ return function(ctx, env)
     local lines = row.lines
     local ly = cb[2] + 16
     local room = cardH - 16 - 10
-    local step = min(8, room / max(1, #lines))
+    local step = min(tall and 12 or 8, room / max(1, #lines))
+    -- (on a phone: the words bigger, in the card's middle)
+    local size = tall and 6.6 or 5.2
+    if tall then ly = ly + max(0, (room - #lines * step) / 2) end
     local TS = K.textScale()
     for i = 1, #lines do
       local le = stagger(t - 0.1, i - 1, 0.05, 0.3)
-      local ls = K.fit(lines[i], 5.2, cb[3] - 10)
+      local ls = K.fit(lines[i], size, cb[3] - 10)
       -- (bigger text: no taller than a line's step, or the lines would run into each other)
-      if TS > 1 then ls = min(ls, max(5.2 / TS, step / (TS * 1.05))) end
+      if TS > 1 and not tall then ls = min(ls, max(5.2 / TS, step / (TS * 1.05))) end
       K.text(lines[i], cb[1] + 5, ly + (i - 1) * step + (1 - le) * 3, ls, C.ink, "center", cb[3] - 10, le)
     end
     local fe = outCubic((t - 0.2) / 0.3)
@@ -424,7 +430,7 @@ return function(ctx, env)
     local n = #acts
     local bw = (w - 9 - (n - 1) * 3) / n
     for i = 1, n do
-      local bb = K.R(x + 4.5 + (i - 1) * (bw + 3), y + h - ACT_H - 4, bw, ACT_H)
+      local bb = K.R(x + 4.5 + (i - 1) * (bw + 3), y + h - actH - 4, bw, actH)
       K.button(bb, T(acts[i]), i == 1 and "accent" or "gray", st.focus == "reader" and st.action == i)
       K.addHit(bb, "win", ACTION + i - 1)
     end
@@ -440,7 +446,9 @@ return function(ctx, env)
     if st.sheet == "bag" then
       -- an alert: the question, Cancel | Move
       local aw = min(124, body[3] - 16)
-      local ab = K.R(body[1] + (body[3] - aw) / 2, body[2] + (body[4] - 46) / 2 + (1 - e) * 8, aw, 46)
+      local bh = K.tap(10)
+      local ah = 46 + (bh - 10) * 1.5
+      local ab = K.R(body[1] + (body[3] - aw) / 2, body[2] + (body[4] - ah) / 2 + (1 - e) * 8, aw, ah)
       K.shadow(ab, 6, 1.6, 0.28)
       K.glass(ab, 6, 0.92)
       local title, words = T("mail.confirmTitle"), T("mail.confirmBody")
@@ -449,7 +457,7 @@ return function(ctx, env)
       local bw = (aw - 14) / 2
       for i = 1, 2 do
         local yes = i == 2
-        local bb = K.R(ab[1] + 5 + (i - 1) * (bw + 4), ab[2] + ab[4] - 15, bw, 10)
+        local bb = K.R(ab[1] + 5 + (i - 1) * (bw + 4), ab[2] + ab[4] - 5 - bh, bw, bh)
         K.button(bb, T(yes and "mail.confirmMove" or "button.cancel"), yes and "danger" or "gray", yes == st.yes)
         K.addHit(bb, "win", yes and YES or NO)
       end
@@ -458,12 +466,15 @@ return function(ctx, env)
     end
     -- give: the party, two columns of three, the highlight gliding between them
     local aw = min(170, body[3] - 10)
-    local ab = K.R(body[1] + (body[3] - aw) / 2, body[2] + 4 + (1 - e) * 8, aw, body[4] - 8)
+    local tall = K.tall()
+    -- (on a phone: as tall as its six need, in the middle)
+    local ah = tall and min(body[4] - 8, 94) or body[4] - 8
+    local ab = K.R(body[1] + (body[3] - aw) / 2, body[2] + (body[4] - ah) / 2 + (1 - e) * 8, aw, ah)
     K.shadow(ab, 6, 1.6, 0.28)
     K.glass(ab, 6, 0.92)
     local gt = T("mail.giveTitle")
     K.bold(gt, ab[1], ab[2] + 3.5, K.fit(gt, 5, ab[3] - 6), C.ink, "center", ab[3])
-    local cw, chh = (aw - 12) / 2, min(18, (ab[4] - 14) / 3)
+    local cw, chh = (aw - 12) / 2, min(tall and 26 or 18, (ab[4] - 14) / 3)
     local c = st.partyCursor - 1
     local tx, ty = ab[1] + 4 + (c % 2) * (cw + 4), ab[2] + 12 + floor(c / 2) * chh
     mv.monX = mv.monX and approach(mv.monX, tx, dt, 24) or tx
@@ -489,11 +500,14 @@ return function(ctx, env)
       local ce = stagger(clock - mv.sheetAt, i - 1, 0.03, 0.26)
       local d = (1 - ce) * 3
       fade(ce * (p.held and 0.55 or 1))
+      -- (the name and what it holds, a pair in the cell's middle)
+      local ty, sy = py + 2, py + chh - 8.5
+      if tall then ty, sy = py + chh / 2 - 7.5, py + chh / 2 end
       icon(p.species, px + 0.5, py + (chh - 2 - 14) / 2 - 1 + d, 14)
       local ns = K.fit(p.name, 4.8, cw - 18)
-      K.bold(p.name, px + 16, py + 2 + d, ns, C.ink)
+      K.bold(p.name, px + 16, ty + d, ns, C.ink)
       local sub = p.item or T("mail.noItem")
-      K.text(sub, px + 16, py + chh - 8.5 + d, K.fit(sub, 4, cw - 18), C.soft)
+      K.text(sub, px + 16, sy + d, K.fit(sub, 4, cw - 18), C.soft)
       unfade()
     end
     unfade()
@@ -520,14 +534,19 @@ return function(ctx, env)
     end
     if portrait then
       if st.reading then
-        local bb = K.R(x + 2, y + 1, 30, SEG_H - 2)
-        -- (the words carry their own "<")
-        K.text(T("nav.back"), bb[1] + 2, bb[2] + 1.6, K.fit(T("nav.back"), 4.6, bb[3] - 2), UI.accent)
-        K.addHit(bb, "win", BACK)
-        drawReader(x + M - 1.5, y + SEG_H, w - M * 2 + 3, h - SEG_H - 1, clock)
+        local sh = segH()
+        if K.tall() then
+          K.pill(T("hint.back"), x + M, y + 1.5, K.navH(sh - 2), "win", BACK, true)
+        else
+          local bb = K.R(x + 2, y + 1, 30, sh - 2)
+          -- (the words carry their own "<")
+          K.text(T("nav.back"), bb[1] + 2, bb[2] + 1.6, K.fit(T("nav.back"), 4.6, bb[3] - 2), UI.accent)
+          K.addHit(bb, "win", BACK)
+        end
+        drawReader(x + M - 1.5, y + sh, w - M * 2 + 3, h - sh - 1, clock)
       else
         drawSegs(x, y, w, dt)
-        drawList(x + M, y + SEG_H + 1, w - M * 2, h - SEG_H - 4, clock, dt)
+        drawList(x + M, y + segH() + 1, w - M * 2, h - segH() - 4, clock, dt)
       end
     else
       local lw = min(110, floor(w * 0.44))

@@ -469,7 +469,8 @@ return function(deps)
   local hits, hitPool, nHitRec = {}, {}, 0
   -- (moving between screens, below: hits not taken while `mute`, the clips' stack in window pixels, a slide's
   -- origins kept, the timings' turn. One table: the factory is short of locals)
-  local MV = { fd = {}, mute = 0, clipN = 0, cx = {}, cy = {}, cw = {}, ch = {}, slideN = 0, sx = {}, sy = {}, paceI = 0, DITHER_OFF = 0.25,
+  -- (TAP, SLOP: the least a thing to press is tall on a phone, and the least it catches a finger from: K.tap, K.hitAt)
+  local MV = { TAP = 14, SLOP = 16, NAV = 13, TAB = 12, z = 1, fd = {}, mute = 0, clipN = 0, cx = {}, cy = {}, cw = {}, ch = {}, slideN = 0, sx = {}, sy = {}, paceI = 0, DITHER_OFF = 0.25,
                -- (a hint's label: the buttons it names -- K.hints)
                HINT_IDS = { A = { "a" }, B = { "b" }, L = { "l" }, R = { "r" }, ["L R"] = { "l", "r" },
                             ["^"] = { "up" }, v = { "down" }, ["<"] = { "left" }, [">"] = { "right" },
@@ -1080,6 +1081,33 @@ return function(deps)
     end
     for i = #hits, n + 1, -1 do hits[i] = nil end
   end
+  -- the hit under x, y (window pixels) among `list` (n of them, last on top). On a phone a small control is caught
+  -- from a little outside too, as if it were MV.SLOP units each way: the nearest one drawn over whatever the
+  -- finger is really on; a big thing under the finger (a card, a list's row) is only passed over for one of those
+  function K.hitAt(list, n, x, y, scale)
+    local s = scale or sc
+    local least = MV.big and MV.SLOP * s or 0
+    local on = nil
+    local best, bd = nil, nil
+    for i = n or #list, 1, -1 do
+      local h = list[i]
+      if x >= h[1] and y >= h[2] and x < h[1] + h[3] and y < h[2] + h[4] then
+        on = h
+        break
+      end
+      if least > 0 and (h[3] < least or h[4] < least) then
+        local gx, gy = max(0, (least - h[3]) / 2), max(0, (least - h[4]) / 2)
+        local dx = max(0, h[1] - x, x - h[1] - h[3])
+        local dy = max(0, h[2] - y, y - h[2] - h[4])
+        if dx <= gx and dy <= gy then
+          local d = dx * dx + dy * dy
+          if not bd or d < bd then best, bd = h, d end
+        end
+      end
+    end
+    if on and (not best or on[3] < least or on[4] < least) then return on end
+    return best or on
+  end
   function K.inside(q, x, y) return x >= q[1] and y >= q[2] and x < q[1] + q[3] and y < q[2] + q[4] end
 
   -- ♀ / ♂: the fonts have neither (NIDORAN♀ drew a box), so a text with one is split once into runs and
@@ -1193,9 +1221,35 @@ return function(deps)
   -- line given a width it fitted at 1x shrinks back into it rather than wrap or run over
   local TS = 1
   function K.setTextScale(v) TS = max(1, min(1.6, tonumber(v) or 1)) end
-  function K.textScale() return TS end
+  -- (what a text of `size` units is drawn at. On a phone (MV.big, set by K.frame) small text is lifted towards a
+  -- readable size, the smaller the more -- 3.2 units to 4.5, 4.6 to 5.4, 6.4 and up as they are -- so captions can
+  -- be read and still look like captions; the player's text size counts for a little less on top of that.
+  -- K.textAt(s): exactly s times as big, whatever the player's or the phone's; nil back)
+  local overTS = nil
+  local LIFT_AT, LIFT = 6.4, 0.42
+  local function eff(size)
+    if overTS then return size * overTS end
+    size = size * MV.z
+    if MV.big then return (size < LIFT_AT and size + (LIFT_AT - size) * LIFT or size) * (1 + (TS - 1) * 0.5) end
+    return size * TS
+  end
+  -- (the size drawn at `e`: eff's other way)
+  local function uneff(e)
+    if overTS then return e / overTS end
+    if MV.big then
+      e = e / (1 + (TS - 1) * 0.5)
+      if e < LIFT_AT then e = (e - LIFT_AT * LIFT) / (1 - LIFT) end
+      return max(0.1, e / MV.z)
+    end
+    return e / TS / MV.z
+  end
+  function K.textAt(s) overTS = s end
+  -- (a page of reading matter a step bigger as it's drawn, over the above: K.textZoom(1.2) .. K.textZoom(1))
+  function K.textZoom(z) MV.z = z or 1 end
+  -- (how much bigger than drawn at 100% on a big screen a window's small text is: what its extra room is made of)
+  function K.textScale() return eff(3.8) / 3.8 end
   -- (a line's height at a size: a stacked line's step, as big as its text is drawn)
-  function K.lineH(size) return size * TS end
+  function K.lineH(size) return eff(size) end
 
   -- (a string's width in a font, kept: a screen of text measured the same words hundreds of times a frame. By
   -- the font -- weak, so fonts let go by K.resetFaces go with theirs -- then the string; 4000 at most, all
@@ -1231,7 +1285,7 @@ return function(deps)
     end
     return fontWidth(font(size * sc), s) / sc
   end
-  local function width(s, size) return measure(s, size * TS) end
+  local function width(s, size) return measure(s, eff(size)) end
   K.width = width
   -- (a text with signs: on one line, runs and marks in turn; a wrapped one without its signs)
   local function signedText(p, f, x, y, size, align, w)
@@ -1329,8 +1383,8 @@ return function(deps)
   end
 
   local function text(s, x, y, size, c, align, w, a)
-    if TS ~= 1 then
-      local big = size * TS
+    local big = eff(size)
+    if big ~= size then
       -- (a line that fitted its width at 1x stays on one line, in it)
       if align and w then
         local w1 = measure(s, size)
@@ -1446,12 +1500,12 @@ return function(deps)
   function K.fit(s, size, w)
     local tw = width(s, size)
     if w and tw > w and tw > 0 then
-      local floorS = 3.5 / TS
-      local fs = max(floorS, size * w / tw * 0.97)
+      local floorS = min(size, uneff(3.5))
+      local fs = max(floorS, uneff(eff(size) * w / tw * 0.97))
       -- (fonts come in whole pixels: a step or two more where the rounding still left it too wide)
       local k = 0
       while k < 3 and fs > floorS and width(s, fs) > w do
-        fs, k = max(floorS, fs * 0.95), k + 1
+        fs, k = max(floorS, uneff(eff(fs) * 0.95)), k + 1
       end
       return fs
     end
@@ -1540,17 +1594,30 @@ return function(deps)
     local portrait = aw / ah < page.portraitAspect
     local pw, ph
     if portrait then
-      sc = min(aw / page.portraitWidth, ah / page.portraitHeight)
+      -- (page.tallWidth: a phone's own width, narrower -- the PC's bezels thinner there)
+      sc = min(aw / (page.tallWidth and ah > aw * 1.6 and page.tallWidth or page.portraitWidth), ah / (page.portraitHeight * (page.tallWidth and ah > aw * 1.6 and 0.93 or 1)))
       pw, ph = aw / sc, ah / sc
     else
       sc = min(ah / page.height, aw / page.minWidth)
       pw, ph = min(page.maxWidth, aw / sc), ah / sc
     end
     ox, oy = ax + (aw - pw * sc) / 2, ay
+    -- (a phone: a tall screen held upright, or one on its side played by touch alone. K.tall(): upright)
+    MV.tall = page.phone == true and portrait and ph > pw * 1.6
+    MV.big = MV.tall or (page.phone == true and not portrait and aw > ah * 1.7 and MV.phone ~= nil and MV.phone() == true)
+    overTS, MV.z = nil, 1
     K.sc, K.ox, K.oy, K.ww, K.wh = sc, ox, oy, ww, wh
     K.t = clock or 0
     return pw, ph, portrait
   end
+  -- a phone held upright (this frame) ; the least a thing to press is tall there: K.tap(h) -> h, or MV.TAP on a phone
+  -- (a row, a button, a tab: the same everywhere) ; K.setPhone(fn): playing on a phone by touch alone (main.lua)
+  function K.tall() return MV.tall == true end
+  function K.big() return MV.big == true end
+  function K.tap(h) return MV.tall and max(h, MV.TAP) or h end
+  -- (a strip of tabs)
+  function K.tabH(h) return MV.tall and max(h, MV.TAB) or h end
+  function K.setPhone(fn) MV.phone = fn end
   -- a stepper's - / + held down repeats (touch has no Up / Down for tens): `h = K.newHold()` once; while
   -- drawing, `K.holdBegin(h)` then `K.holdZone(h, rect, d)` per button; the window's pointer hands its
   -- presses to `K.holdPointer(h, phase, x, y, id, scroll)` (a window with a pointer gets its drags there, not
@@ -1605,6 +1672,7 @@ return function(deps)
     G = g
     nRect, nHitRec, fade, sHold = 0, 0, 1, 0
     MV.mute, MV.clipN, MV.slideN = 0, 0, 0
+    MV.big, MV.tall, overTS, MV.z = false, false, nil, 1
     retroOn, accCur = retroTheme, nil
     for i = #hits, 1, -1 do hits[i] = nil end
     sc, ox, oy = scale, x, y
@@ -1952,6 +2020,10 @@ return function(deps)
   -- label that names no button, the plain cap with the label. A label names its buttons: A, B, L R, ^ v, < >, +,
   -- START, SELECT (HINT_IDS)
   function K.setHintKeys(fn) MV.hk = fn end
+  -- are the hints shown at all (the option Button Hints, playing by touch: main.lua's fn()); hosts give their strip
+  -- to the window while they're not
+  function K.setHintsShown(fn) MV.hkShown = fn end
+  function K.hintsShown() return MV.hkShown == nil or MV.hkShown() ~= false end
   local HN = {}
   function HN.fill(keyFill, k)
     if darkN and hold == 0 then
@@ -2139,6 +2211,29 @@ return function(deps)
   end
   function K.hints(list, hb, keyInk, center, wordColor, keyFill)
     local own = hkHold()
+    -- (a row too narrow for its one line: the whole line a little smaller, so its last one -- the way back -- shows)
+    if hb[4] < 18 then
+      local need = K.hintsWidth(list)
+      if need > hb[3] then
+        local k = max(0.66, hb[3] / (need + 0.5))
+        local s0, x0, y0 = sc, ox, oy
+        local bx, by, bw, bh = hb[1], hb[2], hb[3], hb[4]
+        sc = s0 * k
+        ox, oy = x0 + bx * s0 - bx * sc, y0 + (by + 4 * (1 - k)) * s0 - by * sc
+        K.sc, K.ox, K.oy = sc, ox, oy
+        hb = R(bx, by, bw / k, bh)
+        local ok, err = pcall(HN.row, list, hb, keyInk, center, wordColor, keyFill)
+        sc, ox, oy = s0, x0, y0
+        K.sc, K.ox, K.oy = sc, ox, oy
+        if own then MV.hkOn = false end
+        if not ok then error(err, 0) end
+        return
+      end
+    end
+    HN.row(list, hb, keyInk, center, wordColor, keyFill)
+    if own then MV.hkOn = false end
+  end
+  function HN.row(list, hb, keyInk, center, wordColor, keyFill)
     local hx, hy = hb[1], hb[2]
     if center then hx = hb[1] + max(0, (hb[3] - K.hintsWidth(list)) / 2) end
     for _, h in ipairs(list) do
@@ -2155,7 +2250,6 @@ return function(deps)
       end
       hx = hx + kw + 2 + tw + 6
     end
-    if own then MV.hkOn = false end
   end
 
   -- a toast pill near the foot of `area` (units): state = { text, bad, t }; -> false once gone
@@ -2290,9 +2384,53 @@ return function(deps)
     -- (a filled one under the focus: the slanted light crossing it)
     if focused and (style == "accent" or style == "danger") then shine(R(b[1] + rad, b[2], b[3] - rad * 2, b[4])) end
     size = size or 4.6
+    if MV.tall and b[4] >= 12 then size = max(size, 5.6) end
     local fs = K.fit(label, size, b[3] - 3)
     local ink = (style == "accent" or style == "danger") and WHITE or (style == "tinted" and UI.accent or UI.label)
     K.bold(label, b[1], b[2] + (b[4] - fs * 1.2) / 2, fs, ink, "center", b[3])
+  end
+  -- the parts every screen's top is made of, the same everywhere: a pill (Close, Sort, Classic; `back`: a way back,
+  -- an arrow before its word) and a round arrow (the one before, the one after). On a phone upright they're
+  -- MV.NAV tall, a thumb's; else as tall as the screen asks. K.navH(h) -> their height ; K.pillW(label, h, back)
+  -- ; K.pill(label, x, y, h, kind, arg, back, on) -> its width ; K.arrowPill(dir, x, y, h, kind, arg, off): dir
+  -- "up" | "down" | "left" | "right", `off` nowhere to go
+  function K.navH(h) return MV.tall and MV.NAV or h end
+  function MV.pillSize(h) return h >= 11 and 5.6 or 4.2 end
+  function K.pillW(label, h, back)
+    local s = MV.pillSize(h)
+    return width(label, s) + h * 0.86 + (back and s * 0.9 or 0)
+  end
+  function MV.pillFace(b, on)
+    col(on and UI.accent or WHITE, on and 0.95 or 0.55)
+    box("fill", b, b[4] / 2)
+    ring(b, b[4] / 2, WHITE, 0.8, 0.3)
+  end
+  function K.pill(label, x, y, h, kind, arg, back, on)
+    local s = MV.pillSize(h)
+    local w = K.pillW(label, h, back)
+    local b = R(x, y, w, h)
+    MV.pillFace(b, on)
+    local lead = back and s * 0.9 or 0
+    local c = on and WHITE or UI.accent
+    if back then K.chevron(x + h * 0.4 + s * 0.12, y + h / 2, s * 0.86, c, -1) end
+    text(label, x + h * 0.43 + lead, y + (h - s * 1.2) / 2, s, c)
+    if kind then K.addHit(b, kind, arg) end
+    return w
+  end
+  MV.ARROW = { up = -math.pi / 2, down = math.pi / 2, left = math.pi, right = 0 }
+  function K.arrowPill(dir, x, y, h, kind, arg, off)
+    local b = R(x, y, h, h)
+    MV.pillFace(b)
+    local a, cx, cy = MV.ARROW[dir], X(x + h / 2), Y(y + h / 2)
+    local r = h * 0.2 * sc
+    local ca, sa = math.cos(a), math.sin(a)
+    ink(off and UI.tertiary or UI.accent, off and 0.5 or 1)
+    G.setLineWidth(max(1, h * 0.075 * sc))
+    -- (a chevron turned: its tip ahead, its arms back and out)
+    local tx, ax, ay = r * 0.55, -r * 0.45, r
+    G.line(cx + ax * ca - ay * sa, cy + ax * sa + ay * ca, cx + tx * ca, cy + tx * sa,
+      cx + ax * ca + ay * sa, cy + ax * sa - ay * ca)
+    if kind and not off then K.addHit(b, kind, arg) end
   end
   -- the segmented control: up to three segments (each its hit arg and words), `sel` raised
   function K.segmented(x, y, w, h, sel, kind, a1, l1, a2, l2, a3, l3)
@@ -2412,6 +2550,16 @@ return function(deps)
     grad(R(b[1], b[2], b[3], min(b[4], 16)), rad, SHEEN_TOP, SHEEN_FOOT, (sheen or 1) * (dk and 0.16 or 1))
     ring(b, rad, WHITE, (edge or 0.8) * (dk and 0.28 or 1), 0.35)
     hold = hold - 1
+  end
+  -- (a menu over other words: the same pane with nothing showing through)
+  function K.menuGlass(b, rad)
+    if not retroOn then
+      for _ = 1, 3 do
+        col(WHITE, 1)
+        box("fill", b, rad)
+      end
+    end
+    return K.glass(b, rad, 1)
   end
   -- the backdrop glass sits on: a pale wash of the first colour with four soft lights drifting slowly
   -- over b (the first colour, the second, a violet, a pink); colours 0..1, numbers only

@@ -859,7 +859,7 @@ return function(ctx, env)
     local cols = up or w < 180
     local cx = x + w / 2
     L.x, L.y, L.w, L.h, L.up, L.cols, L.cx = x, y, w, h, up, cols, cx
-    L.barH = up and 23 or 12
+    L.barH = up and K.tap(10) * 2 + 3 or 12
     L.barY = y + h - L.barH + 1.5
     local th = h - L.barH
     L.th = th
@@ -923,9 +923,9 @@ return function(ctx, env)
       fy, fh = y + R - 3, th - R + 2.5
       local cs = spr and 16 or 11
       local band = spr and 14 or 0
-      if spr then ph = 10.4 end
+      if spr then ph = K.tall() and 11.6 or 10.4 end
       local fixed = 4 + cs + 1 + ph + 6.5 + 1.2 + 1 + 6.4 + 1 + 1.5 + band
-      u = max(0.7, min(up and 1.4 or 1, (fh - fixed) / 39.46, w / 114))
+      u = max(0.7, min(up and 1.4 or 1, (fh - fixed) / 39.46, w / (K.tall() and 92 or 114)))
       L.u, L.small, L.spr, L.one, L.px, L.R, L.tier = u, u < 1.15, spr, not spr, px, R, tier1
       L.bcw = min(13 * u, (w - 16) / 5)
       L.bch = L.bcw * 1.42
@@ -937,7 +937,7 @@ return function(ctx, env)
       L.och = min(cs, L.ocw * 1.4)
       L.mh = cs + 1 + ph
       local spare = max(0, fh - fixed - L.bch - L.mch)
-      local g = min(6, spare / (spr and 5 or 4))
+      local g = min(K.tall() and 12 or 6, spare / (spr and 5 or 4))
       local my = fy + 4 + (spr and g * 0.5 or 0)
       local ty = my + L.mh + 0.9
       local yy = ty + 5.6 + 1.2 + g
@@ -1000,7 +1000,7 @@ return function(ctx, env)
 
   -- a word and maybe an amount on one line, centred in b: a button's face
   local function face(b, word, amount, ink, size)
-    local fs = size or min(4.6, b[4] * 0.5)
+    local fs = size or min((K.tall() and b[4] >= 12) and 5.6 or 4.6, b[4] * 0.5)
     local tw = K.width(word, fs)
     local total = tw + (amount and 1.4 + Ck.moneyW(amount, fs) or 0)
     if total > b[3] - 3 then
@@ -1153,6 +1153,10 @@ return function(ctx, env)
     end
     local dealer_ = S.button == i and (S.on or S.phase == "over")
     local fs = low and 3.5 or (L.small and 3.6 or 3.9)
+    -- (a phone at a bigger text size: both lines inside the plate)
+    if K.tall() then
+      for _ = 1, 8 do if K.lineH(fs) * 2.05 > h then fs = fs - 0.3 end end
+    end
     local name = T(p.name)
     local pad = low and 1.6 or 2
     local room = w - pad * 2 - lean - (dealer_ and 4.6 or 0)
@@ -1182,7 +1186,7 @@ return function(ctx, env)
           local word = T(p.style)
           local ws = 3
           local ww = K.width(word, ws)
-          if ww > left - 3.4 then ws = ws * (left - 3.4) / ww end
+          if ww > left - 3.4 then ws = K.tall() and 0 or ws * (left - 3.4) / ww end
           if ws >= 2.3 then K.text(word, px - pr - 1 - K.width(word, ws), sy + (fs - ws) * 0.62, ws, (turn or wins) and C.text or C.soft) end
         end
       end
@@ -1861,7 +1865,7 @@ return function(ctx, env)
   -- the bar under the table: the player's buttons, the raise's amount; between hands Deal and Leave
   local function drawBar(S, t)
     local x, y, w = L.x, L.barY, L.w
-    local rowH, gap = 10, 2
+    local rowH, gap = L.up and K.tap(10) or 10, 2
     local y2 = L.up and y + rowH + 1.5 or y
     if S.on then
       local mine = st.mine
@@ -1935,11 +1939,11 @@ return function(ctx, env)
       elseif folded then
         local bw = min(46, L.up and w * 0.4 or sw + (presetsW > 0 and presetsW + gap or 0))
         Ck.button(K.R(x + w - bw, sy, bw, rowH), T("holdem.skip"), "glass", false, A.SKIP)
-        if L.up then wordPlate(T("holdem.folded"), nil, x + 1, sy + 1.8, 6.4, C2.plateTop, C2.plateDeep, 3.8, nil, w - bw - 3) end
+        if L.up then wordPlate(T("holdem.folded"), nil, x + 1, sy + (rowH - 6.4) / 2, 6.4, C2.plateTop, C2.plateDeep, 3.8, nil, w - bw - 3) end
       elseif L.up and not mine then
         local word2 = T("holdem.wait")
         local ww = min(w - 2, wordPlateW(word2, nil, 6.4, 3.8))
-        wordPlate(word2, nil, x + (w - ww) / 2, sy + 1.8, 6.4, C2.plateTop, C2.plateDeep, 3.8, nil, w - 2)
+        wordPlate(word2, nil, x + (w - ww) / 2, sy + (rowH - 6.4) / 2, 6.4, C2.plateTop, C2.plateDeep, 3.8, nil, w - 2)
       end
       return
     end
@@ -2065,12 +2069,13 @@ return function(ctx, env)
       tx, ty, tw = x + 2, foot + max(1.5, (y + h - foot - 22) / 2), w - 4
     end
     -- the blinds and the buy-in, each word on a plate: beside its amount in a wide card, over it in a tall one
-    local lh, ls, fs, gs = 5.2, 3.3, 4.6, 5.4
+    local lh, ls, fs, gs, step = 5.2, 3.3, 4.6, 5.4, 8.4
+    if side and K.tall() then lh, ls, fs, gs, step = 7, 4.4, 5.8, 6.8, 11 end
     local bw = Ck.moneyW(tb.sb, fs) + Ck.moneyW(tb.bb, fs) + K.width("/", fs) + 2
     if side then
-      ty = y + (h - 14) / 2
+      ty = y + (h - step - (step > 9 and lh or 5.6)) / 2
       local p1 = wordPlate(T("holdem.blinds"), nil, tx, ty, lh, look.plateTop, look.plate, ls)
-      local p2 = wordPlate(T("holdem.buyIn"), nil, tx, ty + 8.4, lh, look.plateTop, look.plate, ls)
+      local p2 = wordPlate(T("holdem.buyIn"), nil, tx, ty + step, lh, look.plateTop, look.plate, ls)
       local vx = tx + max(p1, p2) + 2
       local left = x + w - 2 - vx
       if bw > left then fs = fs * left / bw end
@@ -2079,7 +2084,7 @@ return function(ctx, env)
       Ck.money(tb.bb, mx + 2 + K.width("/", fs), ty + (lh - fs) / 2 - 0.3, fs, C.text)
       local gw = Ck.moneyW(tb.buy, gs)
       if gw > left then gs = gs * left / gw end
-      Ck.money(tb.buy, vx, ty + 8.4 + (lh - gs) / 2 - 0.3, gs, C.gold)
+      Ck.money(tb.buy, vx, ty + step + (lh - gs) / 2 - 0.3, gs, C.gold)
     else
       ty = ty - 1
       local p1 = wordPlateW(T("holdem.blinds"), nil, lh, ls)
@@ -2156,8 +2161,9 @@ return function(ctx, env)
       Ck.chips(b[1] + (pw - ww) / 2 + r + 3, mid + 8, r, seat.stack, 4)
       Ck.money(seat.stack, b[1] + pw / 2 + r, mid + 0.9, gs, C.gold, "center")
       local bw = (pw - 8 - 2) / 2
-      Ck.button(K.R(b[1] + 4, b[2] + ph - 14, bw, 11), T("holdem.carryOn"), "gold", st.cursor == 1, A.CARRY)
-      Ck.button(K.R(b[1] + 4 + bw + 2, b[2] + ph - 14, bw, 11), T("holdem.cashOut"), "glass", st.cursor == 2, A.CASH)
+      local bh = K.tap(11)
+      Ck.button(K.R(b[1] + 4, b[2] + ph - 3 - bh, bw, bh), T("holdem.carryOn"), "gold", st.cursor == 1, A.CARRY)
+      Ck.button(K.R(b[1] + 4 + bw + 2, b[2] + ph - 3 - bh, bw, bh), T("holdem.cashOut"), "glass", st.cursor == 2, A.CASH)
     else
       local n = #Hd.TABLES
       local across = w > h * 1.1
