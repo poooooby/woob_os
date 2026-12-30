@@ -1938,6 +1938,7 @@ return function(mod)
       SC.buView = SC.battleUiView(Kit, env, { words = SC.padWords, keys = keys(), dialogue = talk, shaders = SC.battleUiShaders, log = SC.say })
       SC.bu = SC.battleUi(engine, { seeing = function() return Sh ~= nil and Sh.seeing() end, K = Kit, T = T, view = SC.buView, dlg = SC.dlg, now = env.now, haptic = env.haptic,
         omni = SC.omniOn, log = SC.say, pad = SC.pad,
+        scene = function() return SC.other("papermon_battles") ~= false end,
         on = function() return SC.tree.on("battleUi", false) end,
         eff = function() return option("touchMatchup", "limited") end,
         tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end,
@@ -1946,6 +1947,7 @@ return function(mod)
         drop = function() local f = part("gen3-hd-sprites", "boxDrop") return f and f() or 0 end,
         hud = function() return part("national_dex_gen3", "battleHud") end,
         dynamax = function(b) local f = part("max_raids", "dynamaxShown") if f then return f(b) end return false end })
+      mod.hooks:wrap("battle.status_hud_visible", SC.bu.hud, 1100)
       SC.asked = function() return SC.bu.taking() end
     end)
     if not okU then

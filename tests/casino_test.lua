@@ -635,6 +635,68 @@ if not ONLY then
   T.check(linesOk and lineN >= 21 and longest <= 60,
     ("the lobby: three invitations a host at least, each its own, none long (%d lines, the longest %d letters)"):format(lineN, longest))
   T.check(Lb.HOSTS.race and #Lb.HOSTS.race == 2, "Flame Body Derby has its two")
+  -- the drum under a finger: dragged, flicked, caught, tapped, wheeled
+  do
+    at(1)
+    H.pass(1.5, W)
+    local mv = lt.mv
+    T.check(mv.drumF == Lb.geo.f, "the drum: drawn (this shape has it)")
+    local x, y, row = mv.dx + mv.dw / 2, mv.dy + mv.dh / 2, mv.dstep
+    local function to(phase, yy, id) return W.pointer(phase, x, yy, id or 1) end
+    T.check(to("pressed", y) and not to("released", y) and W.state.cursor == 1, "a press that never moved: a tap's, not the drum's")
+    T.check(not W.pointer("pressed", mv.dx - 5, y, 1), "a press beside the drum: not its")
+    W.pointer("released", mv.dx - 5, y, 1)
+    to("pressed", y)
+    for i = 1, 24 do to("moved", y - row * 2.3 * i / 24) H.draw(W, false, 1) end
+    T.check(math.abs(mv.disp - 3.3) < 0.01 and W.state.cursor == 1 and lt.mv.show == idAt(1),
+      ("dragged up 2.3 rows: it follows (%.2f), the game not picked yet"):format(mv.disp))
+    H.pass(0.3, W)
+    T.check(math.abs(mv.disp - 3.3) < 0.01, "held still: it stays")
+    T.check(to("released", y - row * 2.3) and W.state.cursor == 3, "let go: the nearest game")
+    H.pass(1.5, W)
+    T.check(mv.disp == 3 and not mv.left and lt.mv.show == idAt(3), "it comes to rest on it, and the monitor shows it")
+    -- (stopped, then a last small move: the speed from before is forgotten)
+    at(1)
+    H.pass(1.5, W)
+    to("pressed", y)
+    for i = 1, 5 do to("moved", y - row * 0.3 * i) H.draw(W, false, 1) end
+    H.pass(0.3, W)
+    to("moved", y - row * 1.9)
+    H.pass(0.2, W)
+    to("released", y - row * 1.9)
+    T.check(W.state.cursor == 3, "stopped before letting go: no run-on (game " .. W.state.cursor .. ")")
+    H.pass(1.5, W)
+    -- (a flick runs on past where the finger left it, round the end)
+    to("pressed", y)
+    for i = 1, 5 do to("moved", y + row * 0.25 * i) H.draw(W, false, 1) end
+    to("released", y + row * 1.25)
+    local went = mv.left
+    T.check(went and went < -1.5, "flicked down: it runs on (" .. tostring(went) .. " rows)")
+    local target = W.state.cursor
+    H.draw(W, false, 3)
+    T.check(to("pressed", y) and not mv.left and to("released", y), "pressed while it turns: caught, and no tap")
+    H.pass(1.5, W)
+    T.check(mv.disp == W.state.cursor and target >= 1 and target <= games, "at rest on a game")
+    -- (another finger's no matter; a game opened under a held finger lets it go)
+    to("pressed", y, 1)
+    to("moved", y - row, 1)
+    T.check(not to("moved", y - row * 3, 2), "another finger doesn't turn it")
+    W.open(idAt(1))
+    T.check(not mv.hold, "a game opened with a finger on the drum: let go")
+    W.pointer("released", x, y, 1)
+    W.leave()
+    H.draw(W, false, 2)
+    T.check(W.state.sub == nil and to("pressed", y) and not to("released", y), "back in the lobby: the drum answers again")
+    at(1)
+    H.pass(1.5, W)
+    W.scroll(-10, K.ox + x * K.sc, K.oy + y * K.sc)
+    T.check(W.state.cursor == 2, "the mouse's wheel over it: the next game")
+    W.scroll(10, K.ox + x * K.sc, K.oy + y * K.sc)
+    W.scroll(10, K.ox + (mv.dx - 5) * K.sc, K.oy + y * K.sc)
+    T.check(W.state.cursor == 1, "and back; beside it, nothing")
+    at(2)   -- (the first game's host has yet to speak, for the checks below)
+    H.pass(1.5, W)
+  end
   -- the chosen game's host invites, in turn; another game: the picture rolls over, the old host stops, the new one speaks
   if Hs and hostsOk and linesOk then
     at(1)

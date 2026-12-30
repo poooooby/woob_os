@@ -153,8 +153,11 @@ return function(K, env, T, A, partyView)
       local on = abs(mv.tab - i) < 0.5
       if B.compact and env.typeArt then
         local pc = POCKET_C[p] or POCKET_C.ITEMS
-        env.typeArt.pocket(p, sb[1] + sb[3] / 2, sb[2] + sb[4] / 2, sb[4] * 0.78, 0,
-          (slanted and (on or K.look()) and C.white) or (on and pc[1]) or K.UI.secondary, on and 1 or 0.7)
+        -- (words, not decoration: the theme's ink, and held, as the pictures are drawn at half strength on the dark)
+        local c = (slanted and (on or K.look()) and C.white) or K.toneInk(on and pc[1] or K.UI.secondary)
+        K.themeHold(true)
+        env.typeArt.pocket(p, sb[1] + sb[3] / 2, sb[2] + sb[4] / 2, sb[4] * 0.78, 0, c, on and 1 or 0.8)
+        K.themeHold(false)
       else
         local label = T(POCKET_KEY[p] or "pocket.ITEMS")
         local fs = K.fit(label, 4.2, sw - 2)

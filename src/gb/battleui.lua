@@ -5,6 +5,7 @@
 --     haptic(kind) ; log(fmt, ...) ; uiMap() -> where WoobleView put the game's picture | nil ; eff() -> "detailed" |
 --     "limited" | "off" ; mult(moveType, defTypes, b) -> 4 .. 0 ; save (mod.save: the species met)
 --   Bu.wrap() ; Bu.frame(G, vp) -> true while it draws ; Bu.on(name, ev) ; Bu.pointer(ev) ; Bu.isUp() ; Bu.state()
+--   deps.scene() -> a mod with a battle scene of its own is there (Papermon's Battle Scenes: Crystal)
 --   Bu.grid(next, battle)   the battle.move_grid_navigation hook: the moves are two by two on ours, so are the directions
 --
 -- These games ask the battle `statusHUDVisible` and `bottomUIVisible` before they draw their boxes, their words and their
@@ -70,6 +71,7 @@ return function(H, Gd, deps)
   local function statClass() local B = gen == 1 and battleClass() return B and B.StatBox or nil end
 
   local failed, passes = false, 99
+  local drewHud = false           -- (generation 2: the game's own draw got to its boxes since our last frame)
   local seen, sawHud, sawText = nil, false, false     -- the battle that would have been drawn, and what of it
   local shownAt, askAt, openAt, openKey = -10, -10, -10, nil
   local battleOf, menuAt = nil, false
@@ -626,8 +628,20 @@ return function(H, Gd, deps)
     if what == "hud" then sawHud = true else sawText = true end
   end
   local impl = {}
+  -- With such a mod there, only the game's own two draws hear "no" from us (generation 2 has just the two): told so
+  -- itself, it takes the battle for one another mod already shows and leaves its scene out. While it has the battle
+  -- the game's two aren't drawn at all, before its words are asked about: then ours are left out, nothing read or drawn
+  local inHud = false
+  local function sceneThere() return gen == 2 and deps.scene ~= nil and deps.scene() end
+  function impl.hud(o, ...)
+    inHud, drewHud = true, true
+    local ok, err = pcall(o, ...)
+    inHud = false
+    if not ok then error(err, 0) end
+  end
   function impl.status(o, b, ...)
     local yes = o(b, ...)
+    if not inHud and sceneThere() then return yes end
     if yes == false or not isBattle(b) or not ours(b) then return yes end
     seenOf(b, "hud")
     return false
@@ -635,6 +649,7 @@ return function(H, Gd, deps)
   function impl.bottom(o, b, ...)
     local yes = o(b, ...)
     if yes == false or not isBattle(b) or not ours(b) then return yes end
+    if not drewHud and sceneThere() then return yes end
     seenOf(b, "text")
     return false
   end
@@ -681,6 +696,10 @@ return function(H, Gd, deps)
       end
       around(B, "statusHUDVisible", "status")
       around(B, "bottomUIVisible", "bottom")
+      if gen == 2 then
+        around(B, "drawEnemyHud", "hud")
+        around(B, "drawPlayerHud", "hud")
+      end
       if gen == 1 then
         around(B, "drawBallRow", "balls")
         around(B, "drawHUDs", "huds")
@@ -907,7 +926,7 @@ return function(H, Gd, deps)
   end
 
   function Bu.frame(G, vp)
-    passes = 0
+    passes, drewHud = 0, false
     local b = seen
     if b and not failed and not ours(b) then b = nil end
     if not b then
@@ -940,7 +959,7 @@ return function(H, Gd, deps)
     return got
   end
   -- (a screen of ours over the whole battle: nothing to draw, still ours when it goes)
-  function Bu.rest() passes, seen, sawHud, sawText = 0, nil, false, false end
+  function Bu.rest() passes, seen, sawHud, sawText, drewHud = 0, nil, false, false, false end
   function Bu.isUp() return not failed and now() - shownAt < FRESH end
   function Bu.taking() return false end
 

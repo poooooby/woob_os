@@ -231,6 +231,26 @@ if GEN == 1 then
   T.eq(learn.index, 3, "a tap there: the game's own cursor")
   stack.states[#stack.states] = nil
 end
+-- ------- a mod with a battle scene of its own (Papermon's Battle Scenes, Crystal): it hears that the boxes are shown, so
+-- its scene comes up ; what it has is left to it, the rest is ours
+if GEN == 2 then
+  local d, taken = Bu.state().deps, false
+  local scene0 = d.scene
+  d.scene = function() return true end
+  run.loader.hooks:wrap("battle.status_hud_visible", function(nxt, ...) local v = nxt(...) if taken then return false end return v end, 1000)
+  T.check(b:statusHUDVisible() == true, "asked by another mod: shown")
+  local ask0, heard = b.statusHUDVisible, {}
+  b.statusHUDVisible = function(...) local v = ask0(...) heard[#heard + 1] = v return v end
+  pcall(b.drawEnemyHud, b) pcall(b.drawPlayerHud, b)
+  T.check(#heard == 2 and heard[1] == false and heard[2] == false, "the game's own two draws: not drawn")
+  T.check(b:bottomUIVisible() == false and Bu.frame(G, VP), "a battle it leaves: ours")
+  taken = true
+  T.check(b:bottomUIVisible() == true, "its battle: its own menus")
+  T.check(not Bu.frame(G, VP), "and nothing of ours")
+  b.statusHUDVisible = nil
+  taken, d.scene = false, scene0
+  T.check(draws(2), "without it: as before")
+end
 -- ------- a screen of ours over it: the boxes stay ours under it
 do
   stack.states[#stack.states + 1] = X.host.noId({ update = noop, draw = noop })

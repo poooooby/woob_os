@@ -27,6 +27,8 @@
 --       cursor, openedAt, clip; games the ids on show; the words' keys by id; session() the save)
 --   L.refresh()   what the tags, the feed, the stakes, the drop and the ticker say, read again (the lobby opened, a
 --                 game left: never per frame)
+--   L.pointer(phase, x, y, id) -> true when it's the drum's: dragged round, flicked to spin on, caught ; L.wheel(dy, x, y)
+--                 the mouse's wheel over it ; L.onRow, called as each game passes the middle
 --   L.moved()     the cursor moved: Meowth hops (the monitor follows the cursor by itself)
 --   L.draw(x, y, w, h, clock, portrait)   hits "win": L.HIT + i a game's row, L.LAUNCH, L.CAGE, L.PRIZES (the Vault's
 --       button, the drop), L.LEDGER
@@ -349,7 +351,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
       for k = 1, 2 do if hs[k] then Hs.quiet(hs[k]) end end
     end
   end
-  function L.moved() mv.hopAt = K.t or 0 end
+  function L.moved() mv.hopAt, mv.left = K.t or 0, nil end
   -- (once a second: when the limited prizes change and how long ago a feed's row was, their words made again when
   -- the minute turns)
   local function tick()
@@ -409,11 +411,83 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
     mv.show, mv.showI, mv.tuneAt = id, st.cursor, clock
   end
   -- the drum's place glides to the cursor, the short way round
+  -- (held by a finger it's the finger's; flicked, it runs on to the game it was let go for, slowing: mv.left rows to go)
   local function glide(dt, n)
+    if mv.hold then return end
+    if mv.left then
+      local d = mv.left * min(1, dt * 6)
+      if abs(mv.left) < 0.01 then d, mv.left = mv.left, nil else mv.left = mv.left - d end
+      L.turn(d, n)
+      if mv.left then return end
+    end
     local diff = st.cursor - mv.disp
     if diff > n / 2 then diff = diff - n elseif diff < -n / 2 then diff = diff + n end
     if abs(diff) < 0.002 then mv.disp = st.cursor
     else mv.disp = (mv.disp - 1 + diff * min(1, dt * 14)) % n + 1 end
+  end
+
+  -- the drum turned by some rows; a game past the middle is heard
+  function L.turn(d, n)
+    mv.disp = (mv.disp - 1 + d) % n + 1
+    local near = floor(mv.disp + 0.5)
+    if near > n then near = 1 end
+    if near ~= mv.near then
+      if mv.near and L.onRow then L.onRow() end
+      mv.near = near
+    end
+  end
+  -- (seconds of its speed it runs on for ; how fast a speed is forgotten: a finger held still has none left ; units
+  -- before a press is a drag ; rows at most)
+  local FLICK, FORGET, SLACK, LONGEST = 0.22, 0.05, 2, 9
+  local function onDrum(x, y)
+    return mv.drumF == geo.f and x >= mv.dx and x < mv.dx + mv.dw and y >= mv.dy and y < mv.dy + mv.dh
+  end
+  function L.pointer(phase, x, y, id)
+    local n = #games
+    local p = mv.hold
+    if phase == "pressed" then
+      if p or n < 2 or not onDrum(x, y) then return p ~= nil and p ~= false end
+      -- (still turning: caught where it is, and letting go again opens nothing)
+      local turning = mv.left ~= nil
+      mv.hold = { id = id, y = y, at = now(), v = 0, from = y, drag = turning }
+      mv.left, mv.near = nil, floor(mv.disp + 0.5) > n and 1 or floor(mv.disp + 0.5)
+      return true
+    end
+    -- (no id: whichever it is, let go)
+    if not p or (id ~= nil and p.id ~= id) then return false end
+    local t = now()
+    if phase == "moved" then
+      if not p.drag and abs(y - p.from) < SLACK then return true end
+      p.drag = true
+      local d = (p.y - y) / mv.dstep
+      p.v = p.v * math.exp((p.at - t) / FORGET) + d / FORGET
+      p.y, p.at = y, t
+      L.turn(d, n)
+      return true
+    end
+    mv.hold = false
+    if phase == "released" and not p.drag then return false end
+    -- the game it comes to rest on: the nearest to where its speed takes it
+    local go = phase == "released" and p.v * math.exp((p.at - t) / FORGET) * FLICK or 0
+    go = max(-LONGEST, min(LONGEST, go))
+    local to = floor(mv.disp + go + 0.5)
+    mv.left = to - mv.disp
+    st.cursor = (to - 1) % n + 1
+    mv.hopAt = K.t or 0
+    return true
+  end
+  -- (a notch is 10; a trackpad's small steps add up)
+  function L.wheel(dy, x, y)
+    local n = #games
+    if mv.hold or n < 2 or not onDrum(x, y) then return false end
+    mv.notch = (mv.notch or 0) - dy / 10
+    local k = mv.notch < 0 and math.ceil(mv.notch) or floor(mv.notch)
+    if k == 0 then return true end
+    mv.notch = mv.notch - k
+    st.cursor = (st.cursor - 1 + k) % n + 1
+    L.moved()
+    if L.onRow then L.onRow() end
+    return true
   end
 
   -- ------- small things every part draws with
@@ -1623,7 +1697,8 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
       -- (no room for words)
     elseif k > 0.5 then
       -- the chosen one: its name (on two lines when it's long), who hosts it
-      local ka = min(1, (k - 0.5) * 3)
+      -- (never gone: a finger may hold it halfway between two)
+      local ka = min(1, 0.55 + (k - 0.5) * 2)
       local ns = 4.5 * z
       if K.width(name, ns) > room then ns = 3.9 * z end
       local two = K.width(name, ns) > room and nameB[id]
@@ -1652,7 +1727,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
       end
       if sub then K.bold(sub, tx, inLine(ty + nh + 0.7, 2.7 * z), 2.7 * z, K.light(col, 0.45), nil, nil, ka) end
     else
-      local ka = alpha * min(1, (0.5 - k) * 3)
+      local ka = alpha * min(1, 0.55 + (0.5 - k) * 2)
       local ns = 3.5 * z
       if K.width(name, ns) <= room then
         K.text(name, tx, ry + (rh - ns * 1.2) / 2, ns, RK.ash, nil, nil, ka)
@@ -1681,6 +1756,8 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
     local big = max(small, faceFit(min(18.6, w * 0.27, h * 0.3)))
     local rowH, heroH = K.tap(small + 2.2), big + 5
     local cy = y + h / 2
+    -- (where it is, for the finger on it, and how far a row is)
+    mv.drumF, mv.dx, mv.dy, mv.dw, mv.dh, mv.dstep = geo.f, x, y, w, h, (rowH + heroH) / 2
     local clip = K.R(x + 0.6, y + 0.8, w - 1.2, h - 1.6)
     K.scissor(clip)
     for i = 1, n do

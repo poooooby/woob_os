@@ -66,6 +66,7 @@ return function(engine, deps)
   local hits = { n = 0 }          -- the damage worked out, not shown yet: { id, type, eff, crit, n }
   local shownAt, openAt, openKey, askAt = -10, -10, nil, -10
   local claimed = false
+  local elsewhere = false         -- another mod shows this battle its own way, boxes and all
   local press = nil
   local battleOf = nil
 
@@ -88,6 +89,7 @@ return function(engine, deps)
     return BT ~= nil and BT.isActive ~= nil and call(BT.isActive) and true or false
   end
   local function wanted()
+    if elsewhere then return nil end
     if failed or not deps.on() or deps.omni and deps.omni() then return nil end
     local B, Ui = engine("src.core.game3.battle"), ui()
     if not (B and Ui and B.isActive and call(B.isActive) and Ui._st) or Ui._headless then return nil end
@@ -879,6 +881,14 @@ return function(engine, deps)
   end
   -- (the game's next draw says again what's there: what's asked stays for the taps in between)
   function Bu.rest() passes = 0 end
+  -- the battle.status_hud_visible hook, outside every other mod's: the last word on whether the game's boxes are drawn,
+  -- asked at the head of its draw. A no from a mod with a scene of its own (deps.scene: Papermon's Battle Scenes, which
+  -- draws its own boxes and menus) and that battle is left to it: nothing noted, nothing drawn
+  function Bu.hud(nxt, ...)
+    local yes = nxt(...)
+    elsewhere = yes == false and deps.scene ~= nil and deps.scene()
+    return yes
+  end
   function Bu.isUp() return not failed and now() - shownAt < FRESH end
 
   -- ------- by touch: a command, a move, an answer ; the box goes on

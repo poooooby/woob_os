@@ -652,6 +652,11 @@ chosen, hosted inside it.
   why). A tap on a prize only chooses it; only Redeem (or A) redeems -- a second tap bought by mistake while
   browsing. L / R page the wall. It opens on the dearest prize the tickets reach. Redeeming is `Sl.redeem`. Its
   checks: `tests/casino/prizes.lua`.
+- **The drum by touch** (`L.pointer`, `L.wheel`; the host's `W.pointer` is `lobbyPointer` while no game is open): a drag
+  turns `mv.disp` itself (`mv.hold`, a row every `mv.dstep`), a release picks the game its speed would reach (`FLICK`
+  seconds of it, `LONGEST` rows at most) and runs there (`mv.left`, `glide`). `st.cursor` changes only on the release,
+  so the monitor and its host change once, not at every row passed. A press that never moved is still a tap; one that
+  catches a turning drum isn't. The row of six buttons (upright, small) has nothing to turn: it shows them all.
 - **The lobby** (`src/apps/casino_lobby.lua`, `env.casinoLobby`, made by the host: `L.draw`, `L.refresh`,
   `L.moved`; rewritten 2026-12-18 as the terminal). Three zones sized from the body: the directory (a drum of the
   six names, the chosen in a crimson band in the middle, the rest dimmer, smaller and indented the farther they
@@ -2515,7 +2520,8 @@ HeartGold / SoulSilver's lower screen.
 - **The look.** Page `BATTLE_PAGE` 160 x 144 units (the Gear's own 10:9), a 720 x 648 picture on a separate
   display (the Gear's shape: its bars don't jump when the two take turns), text x1.35 (`K.setTextScale` round
   the Gear's draw, capped at 1.6). At 160 wide the party, Bag and summary take their narrow layouts; the Bag's
-  `B.compact` (set by the window from `ctx.gear`) draws the pockets as their pictures, the pocket's name as
+  `B.compact` (set by the window from `ctx.gear`) draws the pockets as their pictures (under `K.themeHold`: `type_art`
+  halves its pictures in the dark themes, for the ones behind the glass; a picture that's a label is held), the pocket's name as
   the title, rows 15 tall, its menu's rows 14.
 - **The catch chance** (`Bg.catchChance(c, id)`, `Bg.chanceText`): the engine's `Catching.catchOdds` (`a`,
   0..255) through the shake check `b = floor(1048560 / sqrt(sqrt(16711680 / a)))`, four rolls of 0..65535:
@@ -3010,6 +3016,11 @@ exchange counters.
 
 `src/battleui.lua` (Bu, `X._test.battleUi`), its page `src/apps/battleui_view.lua`, effects `src/battleui_shaders.lua`.
 Gen 3. Only the drawing is ours: the game's turns, timing, cursors and buttons are untouched.
+
+Papermon's Battle Scenes (`papermon_battles`; FireRed, LeafGreen, Crystal, single battles) draws its own boxes and menus:
+ours stand aside for a battle it has. Its claim is a no to `battle.status_hud_visible`; `Bu.hud` hears the hook's last
+word (priority 1100, outside its 1000); on Crystal the game's own `drawEnemyHud` isn't reached while it has the battle. Told the boxes are hidden, it leaves its
+scene out: on Crystal with it there our no goes only to `drawEnemyHud` / `drawPlayerHud`, not to whoever else asks.
 
 - **Noted, then drawn.** `Bu.wrap` stands in for `Ui.draw` / `drawMenuFrames` / `voiceoverDim`, `Healthbox.draw`,
   `BattleChrome.drawPanel` / `drawPartyBar`, `Anim.tweenHp` and the message's, choice's and stats window's draws. Each notes

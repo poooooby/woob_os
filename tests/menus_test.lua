@@ -1281,6 +1281,27 @@ do
   T.check(B and B.c.battle, "the battle's Bag there")
   gframe(2)
   T.check(B.compact == true and Gp.mode() == "external", "laid out for the Gear's screen, on the second display")
+  do
+    -- (each pocket's picture on its tab at its full strength in a dark theme, not a decoration's half: they couldn't be seen)
+    local Kt, Art = X._test.kit, X._test.env.typeArt
+    local pocket0, theme0 = Art.pocket, Kt.themeName()
+    local seen, dim = 0, 0
+    Art.pocket = function(name, cx, cy, size, turn, c, a)
+      if a >= 0.5 then
+        seen = seen + 1
+        if not Kt.held() or c[1] + c[2] + c[3] < 380 then dim = dim + 1 end
+      end
+      return pocket0(name, cx, cy, size, turn, c, a)
+    end
+    local set0 = Kt.setTheme
+    set0("retroDark")
+    Kt.setTheme = function() end
+    gframe(2)
+    Kt.setTheme = set0
+    set0(theme0)
+    Art.pocket = pocket0
+    T.check(seen >= #B.pockets and dim == 0, ("Retro Dark: every pocket's picture readable on its tab (%d drawn, %d dim)"):format(seen, dim))
+  end
   local gotG = false
   for _ = 1, 6 do
     for k, r in ipairs(B.rows[B.pockets[B.pi]] or {}) do

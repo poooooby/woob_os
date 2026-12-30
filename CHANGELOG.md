@@ -35,7 +35,8 @@ All notable changes to this mod are documented here, in
   paralysis crackles, sleep drifts, low HP pulses red, and each hit lands with its type's effect, its damage and how
   effective it was. Healing and level ups light the box, and stat changes are tags beside it. WoobleDex's Mega Evolution,
   Terastallization and Z-Power and Galar Rising's Dynamax have frames of their own, stacked with conditions. Works in
-  double battles, with WoobleView, by touch and beside Touch Battle. Under Modern UI in WoobOS's options and in
+  double battles, with WoobleView, by touch and beside Touch Battle. A battle in Papermon's Battle Scenes keeps
+  Papermon's own boxes. Under Modern UI in WoobOS's options and in
   Settings > Features.
 - **Drag to rearrange your party**: on the Pokémon menu, drag a Pokémon onto another with a finger or the mouse and the
   two trade places. On every game.
@@ -52,6 +53,8 @@ All notable changes to this mod are documented here, in
   In WoobOS's options and in Settings > Display.
 
 ### Changed
+- **The Casino's game wheel turns freely**: drag it with a finger or the mouse, or flick it to spin; it stops on the
+  nearest game. The mouse wheel turns it too. Tapping a game still picks it.
 - **WoobOS's options are sorted**, with one switch over them: **Modern UI**. On, it opens to everything WoobOS puts in
   place of the game's screens (Battle UI, Touch Battle, Touch START, Dialogue, Real Shops, the Pokémon Center, the
   Pokégear, Phone Calls and Modern Menus with its own switches); off, the game's own, all at once. Your choices are kept.
@@ -76,6 +79,8 @@ All notable changes to this mod are documented here, in
   the way to the Dojo is a bigger button.
 - The dark themes: an evolution's flash and sparkles are white, and the nickname keyboard's Shift and Delete can be seen,
   a letter's paper is white and Condition's sheen is gold.
+- The dark themes: the Bag's pocket pictures on the Kanto Gear's screen can be seen on every tab, not only the chosen
+  one.
 - **The Casino's lobby**: a long prize name no longer runs over its price.
 - **The touch battle panel flashing**: with an older WoobleView (before 0.21.0) the panel and the touch pad took turns
   every frame. The panel stays up.

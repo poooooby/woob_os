@@ -1139,6 +1139,7 @@ return function(mod, loadSibling, optionsRow, fontData)
           return not (type(o) == "table" and o.overlay == false)
         end,
         tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end,
+        scene = function() return other("papermon_battles") and true or false end,
         uiMap = function()
           local m = other("gen3-hd-sprites")
           local f = m and m.exports and m.exports.uiMap

@@ -62,8 +62,12 @@ Ui.voiceoverDim = function() return 0 end
 Anim.tweenHp = function() end
 Ui.draw = function()
   local st = Ui._st
-  H.draw("enemy", st.enemy, {})
-  H.draw("player", st.player, {})
+  -- (asked at the head of the engine's own draw)
+  local status = Ui.statusHUDVisible()
+  if status then
+    H.draw("enemy", st.enemy, {})
+    H.draw("player", st.player, {})
+  end
   Chrome.drawPanel(Ui._mode == "menu" and "command" or Ui._mode == "moves" and "moves" or "none")
   own.seen = Ui._mode
   Ui.drawMenuFrames("command")
@@ -224,6 +228,25 @@ K.place, V.box = place0, box1
 T.check(tops[1] and tops[1] + (foe.y - 6.5) * tops[2] >= 0, "the foe's marks inside the window")
 T.check(tops[2] < S, "the box a little smaller than the game's")
 Bu.state().deps.uiMap = nil
+
+-- ------- a battle another mod shows its own way (Papermon's Battle Scenes): left to it, then ours again
+do
+  local d = Bu.state().deps
+  local scene0, there, claims, claim0 = d.scene, false, nil, d.claim
+  d.scene = function() return there end
+  d.claim = function(on) claims = on end
+  local taken = true
+  run.loader.hooks:wrap("battle.status_hud_visible", function(nxt, ...) local v = nxt(...) if taken then return false end return v end, 1000)
+  T.check(frames(3), "the boxes hidden by a mod with no scene: as before")
+  there = true
+  own.panel = 0
+  T.check(not frames(3), "its battle: nothing of ours")
+  T.check(claims == false, "WoobleView's own words given back")
+  taken = false
+  T.check(frames(3), "a battle it leaves: ours")
+  d.scene, d.claim = scene0, claim0
+  frames(2)
+end
 
 -- ------- the garbage, then a failure of ours
 frames(200)

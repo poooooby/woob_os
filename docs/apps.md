@@ -68,7 +68,8 @@ and tells you what it's for. At the end he hands you 500 R-Chips on the house to
 box at the bottom left (or press L) to have him do the tour again. Come back on another day and he slips you 100 R-Chips
 for stopping by, once a day.
 
-The lobby lists the six games down the left; turn through them with Up and Down (or tap one). The monitor in
+The lobby lists the six games down the left; turn through them with Up and Down, drag or flick the list to
+spin it, or tap one. The monitor in
 the middle is a live channel, CH.1 to CH.6, showing the chosen table with its host at work, and under it the host
 invites you in, beside the smallest bet and PLAY. A or a second tap sits you down. On the right, the account feed
 shows your latest moves (tap it for the Ledger), and the prize drop one of today's limited prizes with the time

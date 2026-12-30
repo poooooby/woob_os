@@ -76,6 +76,15 @@ return function(ctx, env)
   W.tour = tour
 
   local open
+  -- (the lobby's own: its drum turned by a finger; none of its business while Meowth's showing round)
+  lobby.onRow = function() se("ui.move") end
+  local function lobbyPointer(phase, x, y, pid)
+    if tour and tour.active() then return false end
+    if phase == "pressed" then st.down = pid or 1
+    elseif phase == "released" or phase == "cancelled" then st.down = nil end
+    return lobby.pointer(phase, x, y, pid)
+  end
+  W.pointer = lobbyPointer
   -- (the game's pointer, followed: a finger still down as the game changes is let go for it, and its release taps
   -- nothing -- not whatever is under it now)
   local function subPointer(phase, x, y, pid)
@@ -86,11 +95,12 @@ return function(ctx, env)
   local function eat(phase)
     if phase == "released" or phase == "cancelled" then
       st.down = nil
-      W.pointer = st.sub and st.sub.pointer and subPointer or nil
+      W.pointer = st.sub and (st.sub.pointer and subPointer or nil) or not st.sub and lobbyPointer or nil
     end
     return true
   end
   local function letGo(sub)
+    if not sub then lobby.pointer("cancelled", 0, 0) end
     if not st.down then return false end
     if sub and sub.pointer then pcall(sub.pointer, "cancelled", 0, 0, st.down) end
     return true
@@ -98,7 +108,7 @@ return function(ctx, env)
   local function leave()
     local sub, back = st.sub, st.back
     local held = letGo(sub)
-    st.sub, st.id, st.back, W.pointer = nil, nil, nil, nil
+    st.sub, st.id, st.back, W.pointer = nil, nil, nil, lobbyPointer
     if held then W.pointer = eat end
     if sub and sub.close then pcall(sub.close) end
     -- (the Prize Center opened from a game: back to that game)
@@ -130,7 +140,7 @@ return function(ctx, env)
     end
     st.sub, st.id, st.back = sub, id, back
     st.openedAt = env.now and env.now() or 0
-    if sub.pointer then W.pointer = subPointer end
+    W.pointer = sub.pointer and subPointer or nil
     if held then W.pointer = eat end
     se("ui.click")
   end
@@ -202,6 +212,7 @@ return function(ctx, env)
 
   function W.scroll(dy, x, y)
     if st.sub and st.sub.scroll then return st.sub.scroll(dy, x, y) end
+    if not st.sub and not (tour and tour.active()) and x and y then return lobby.wheel(dy, (x - K.ox) / K.sc, (y - K.oy) / K.sc) end
   end
 
   function W.hints()
