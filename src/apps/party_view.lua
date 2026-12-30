@@ -273,11 +273,18 @@ return function(K, env, T, A, sumView)
     return w
   end
   local function multW(k, h, size) return K.width(multWord(k), size) + h + 2 end
-  -- (both chips, when there's room for them) -> their width
+  local function matchW(card, h, size)
+    return (card.atkK and multW(card.atkK, h, size) + 1 or 0) + (card.defK and multW(card.defK, h, size) or 0)
+  end
+  -- (both chips; with less room than they need, smaller, never left out: a missing pair reads as a bug) -> their width
+  local MATCH_MIN = 0.55
   local function matchChips(card, x, y, h, size, room)
     if not (card.atkK or card.defK) then return 0 end
-    local need = (card.atkK and multW(card.atkK, h, size) + 1 or 0) + (card.defK and multW(card.defK, h, size) or 0)
-    if need > room then return 0 end
+    local need = matchW(card, h, size)
+    if need > room then
+      local k = max(MATCH_MIN, room / need)
+      y, h, size = y + h * (1 - k) / 2, h * k, size * k
+    end
     local w = 0
     if card.atkK then w = w + multChip(card.atkK, true, x, y, h, size) + 1 end
     if card.defK then w = w + multChip(card.defK, false, x + w, y, h, size) end
@@ -636,16 +643,22 @@ return function(K, env, T, A, sumView)
     yy = yy + h1 + gap
     if not card.egg then
       local right = tx + rw
+      local vs = card.atkK or card.defK
       if card.item then
-        heldMark(card, right - 8, yy - 1, 8)
-        right = right - 9.5
+        -- (a battle's switch: by its picture, as on a wide card; the row's end is the matchup's)
+        if vs then
+          heldMark(card, x + is - 6, y + h - 9.5, 8)
+        else
+          heldMark(card, right - 8, yy - 1, 8)
+          right = right - 9.5
+        end
       end
       local cx = tx
       if card.t1 then
         -- (by name; two long ones -- another language's -- as the square badges)
         local bs, ts = 6.2, 4
         local w1, w2 = chipW(card.t1, bs, ts), card.t2 and chipW(card.t2, bs, ts) + 1.6 or 0
-        if w1 + w2 <= right - tx - (card.atkK and 24 or 0) then
+        if w1 + w2 <= right - tx - (vs and matchW(card, 5.4, 3.7) * 0.8 + 2 or 0) then
           typeChip(card.t1, cx, yy, bs, ts, ink)
           if card.t2 then typeChip(card.t2, cx + w1 + 1.6, yy, bs, ts, ink) end
           cx = cx + w1 + w2 + 2
