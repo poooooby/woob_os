@@ -1156,7 +1156,7 @@ return function(K, env, T, st, A, KINDS)
   -- the narrow page's way back: an arrow and a word, in the accent
   local function backButton(x, y)
     local label = word("dex.back")
-    if K.tall() then return K.pill(label, x, y, K.navH(7), "win", A.BACK, true) end
+    if K.keyed() then return K.pill(label, x, y, K.navH(7), "win", A.BACK, true) end
     local bb = K.R(x, y, K.width(label, 4.2) + 7, 7)
     K.chevron(x + 2, y + 3.5, 4.2, C.accent, -1)
     K.text(label, x + 4.6, y + 1, 4.2, C.accent)

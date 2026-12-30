@@ -1024,7 +1024,7 @@ return function(ctx, env)
   -- (portrait: back to the list, a capsule of glass)
   local function drawBack(x, y, live)
     local label = T("app.settings")
-    if K.tall() then return K.pill(label, x, y, K.navH(9), live and "win" or nil, BACK, true) end
+    if K.keyed() then return K.pill(label, x, y, K.navH(9), live and "win" or nil, BACK, true) end
     local bw = K.width(label, 4.4) + 10
     local bb = K.R(x, y, bw, 9)
     K.col(C.white, 0.5)

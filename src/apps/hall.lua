@@ -220,6 +220,12 @@ return function(ctx, env)
         K.text(posText(n * 1000 + (n - st.team + 1)), rx - h * 2 - 36, my - 2.2, 3.8, C.soft, "right", 31)
         return
       end
+      if K.keyed() then
+        K.arrowPill("right", rx - 8, my - 4, 8, "win", NEWER, not newer)
+        K.arrowPill("left", rx - 17.5, my - 4, 8, "win", OLDER, not older)
+        K.text(posText(n * 1000 + (n - st.team + 1)), rx - 51, my - 2.2, 3.8, C.soft, "right", 31)
+        return
+      end
       K.chevron(rx - 4.5, my, 4, C.accent, 1, newer and 1 or 0.28)
       if newer then K.addHit(K.R(rx - 9, y, 9, h), "win", NEWER) end
       K.chevron(rx - 14.5, my, 4, C.accent, -1, older and 1 or 0.28)

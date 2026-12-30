@@ -273,9 +273,15 @@ return function(deps)
     local cb = geo.clear
     cb[1], cb[2], cb[3], cb[4] = cx + cw - bw, hy - 0.4 - (K.tabH(8) - 8) / 2, bw, K.tabH(8)
     if #l > 0 then
-      K.col(WHITE, 0.18 * a)
-      K.box("fill", cb, cb[4] / 2)
-      K.text(word, cb[1], cb[2] + 1.6 + (cb[4] - 8) / 2, 4.4, WHITE, "center", cb[3], a)
+      local f0 = K.getFade()
+      K.setFade(f0 * a)
+      local keyed = K.key(cb, word, nil, true, false, 4.4)
+      K.setFade(f0)
+      if not keyed then
+        K.col(WHITE, 0.18 * a)
+        K.box("fill", cb, cb[4] / 2)
+        K.text(word, cb[1], cb[2] + 1.6 + (cb[4] - 8) / 2, 4.4, WHITE, "center", cb[3], a)
+      end
       K.addHit(cb, "noteClear")
     end
     -- (the cards)

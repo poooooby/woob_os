@@ -546,8 +546,9 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
       if K.accent then K.accent(r.acc) end
       local back = T and T(r.opts.backKey or "pokenav.back") or "PokeNav"
       local bw
-      local pillH, py = K.navH(TOOL), 0
-      if K.tall() then
+      local keyed = K.keyed()
+      local pillH, py = K.tall() and K.navH(TOOL) or 8, 0
+      if keyed then
         py = (TOOL - pillH) / 2
         bw = K.pill(back, 3, py, pillH, "back", nil, true) + 5
       else
@@ -560,7 +561,7 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
       -- tap's arg -- the Pokédex's Classic)
       if w.toolbar then
         local okA, label, arg = pcall(w.toolbar)
-        if okA and label and arg and K.tall() then
+        if okA and label and arg and keyed then
           local lw = K.pillW(label, pillH)
           K.pill(label, pw - 3 - lw, py, pillH, "win", arg)
           bw = max(bw, lw + 5)

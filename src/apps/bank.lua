@@ -307,6 +307,14 @@ return function(ctx, env)
     local cw1 = (w - (n - 1) * gap) / n
     local cr = ch / 2
     local cx = x
+    -- (one size for all of them, the longest's: two letterings in a row look like a mistake)
+    local lk, one = K.look(), 3.8
+    if lk then
+      for i = 1, n do
+        local cw = d > 0 and cw1 * (i <= #CHIPS and 0.88 + i * 0.12 or 0.82) or cw1
+        one = min(one, lk.fit(i <= #CHIPS and chipText[i] or (i == #CHIPS + 1 and T("hint.all") or T("bank.clear")), one, cw - 3))
+      end
+    end
     for i = 1, n do
       -- (a phone's: the longer amounts wider)
       local cw = cw1
@@ -315,21 +323,28 @@ return function(ctx, env)
       cx = cx + cw + gap
       local label = i <= #CHIPS and chipText[i] or (i == #CHIPS + 1 and T("hint.all") or T("bank.clear"))
       local last = i == n
-      K.col(WHITE, 0.45)
-      K.box("fill", cb, cr)
-      if not last then
-        K.col(MINT, 0.26)
+      if not K.key(cb, label, not last and UI.accent or nil, true, false, one) then
+        K.col(WHITE, 0.45)
         K.box("fill", cb, cr)
+        if not last then
+          K.col(MINT, 0.26)
+          K.box("fill", cb, cr)
+        end
+        K.ring(cb, cr, WHITE, 0.8, 0.3)
+        local fs = K.fit(label, 3.6, cw - pad)
+        K.text(label, cb[1], cb[2] + (ch - fs * 1.2) / 2, fs, last and SOFT or MINT_INK, "center", cw)
       end
-      K.ring(cb, cr, WHITE, 0.8, 0.3)
-      local fs = K.fit(label, 3.6, cw - pad)
-      K.text(label, cb[1], cb[2] + (ch - fs * 1.2) / 2, fs, last and SOFT or MINT_INK, "center", cw)
       K.addHit(cb, "win", last and CLEAR or CHIP + i)
     end
     -- (the button: lit and breathing when there's something to move, clear glass when there isn't)
     local gb = K.R(x, cy + ch + 2, w, bh)
     local br = bh / 2
     local on = st.amount > 0
+    local label = T(st.mode == "in" and "bank.deposit" or "bank.withdraw")
+    if K.key(gb, label, UI.accent, on, st.keys, 5) then
+      K.addHit(gb, "win", GO)
+      return cy + ch + 2 + bh - y
+    end
     if on then
       K.col(MINT_DEEP, 0.14 + 0.1 * sin(clock * 3))
       K.box("fill", K.R(gb[1] - 1, gb[2] - 1, gb[3] + 2, gb[4] + 2), br + 1)
@@ -339,7 +354,6 @@ return function(ctx, env)
       K.glass(gb, br, 0.4)
     end
     if st.keys then K.focusRing(gb, br) end
-    local label = T(st.mode == "in" and "bank.deposit" or "bank.withdraw")
     K.bold(label, gb[1], gb[2] + (bh - 5 * 1.2) / 2, K.fit(label, 5, w - 6), on and WHITE or FAINT, "center", w)
     K.addHit(gb, "win", GO)
     return cy + ch + 2 + bh - y

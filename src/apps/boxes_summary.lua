@@ -207,11 +207,15 @@ return function(K, env, T, st, A, TABS)
       end
       return
     end
+    local keyed = K.keyed()
     local backW = K.width(label, 4.2) + 8
-    local bb = K.R(x, y, backW, TOP_H)
-    K.chevron(x + 2, y + 4.5, 4.2, C.accent, -1)
-    K.text(label, x + 4.8, y + 2, 4.2, C.accent)
-    K.addHit(bb, "win", A.SUM_BACK)
+    if keyed then
+      backW = K.pill(label, x, y, 8, "win", A.SUM_BACK, true)
+    else
+      K.chevron(x + 2, y + 4.5, 4.2, C.accent, -1)
+      K.text(label, x + 4.8, y + 2, 4.2, C.accent)
+      K.addHit(K.R(x, y, backW, TOP_H), "win", A.SUM_BACK)
+    end
     -- (the page's title in the middle, clear of the way back and the arrows)
     local n = #S.list
     local side = math.max(backW, n > 1 and 54 or 0) + 2
@@ -221,7 +225,11 @@ return function(K, env, T, st, A, TABS)
       local fs = K.fit(title, 5.4, tw)
       K.bold(title, x + side, y + (TOP_H - fs * 1.2) / 2, fs, C.ink, "center", tw)
     end
-    if n > 1 then
+    if n > 1 and keyed then
+      K.arrowPill("down", x + w - 8, y, 8, "win", A.SUM_NEXT)
+      K.arrowPill("up", x + w - 17.5, y, 8, "win", A.SUM_PREV)
+      K.text(posText(n * 1000 + S.i), x + w - 51, y + 1.8, 3.8, C.soft, "right", 31)
+    elseif n > 1 then
       local rx = x + w
       local ab = K.R(rx - 9, y, 9, TOP_H)
       K.chevron(rx - 4.5, y + 4.5, 4, C.accent, 2)

@@ -3234,6 +3234,26 @@ strips are drawn under `K.themeHold`: the Dark themes would dim a pastel or a wh
 console has no strips). desktop_test steps the rows, draws every theme and measures the garbage. Driver:
 scratchpad `lightshow_driver.lua`.
 
+### The screens' look (2026-12-29)
+
+Every screen in the dialogue and battle boxes' look: solid panels in a bevelled frame over a lip, glossy keys, leaning
+outlined lettering, a dark tab board; Retro's on a grid of pixels.
+
+- `src/look.lua` (Lk) draws it, with the dialogue boxes' shader (`src/dialogue_shaders.lua`, `box(scene, pane)`) and
+  `src/battle_words.lua`'s lettering (an instance of its own). `K.setLook` hands it to the kit; `K.look()` is it, or nil
+  without a shader -- headless, so the tests keep the old drawing. Each shared piece asks it first (`K.glass`, `K.sheet`,
+  `K.button`, `K.titlePlate`, `K.tabTrack`, `K.glassSwitch`, `K.selection`, `K.focusRing`, `K.pill`, `K.arrowPill`).
+- For a window: `K.key(b, label, c, on, focused, size)` (a button; c nil: slate; `on` false: put out), `K.hero` (a pane
+  in a colour), `K.cell`, `K.night` (over a map), `K.plate`, `K.wash`. Each answers false when there's no look: draw your
+  own then. `K.keyed()`: a way back or a bar's word is a key here (phones, and wide screens with the look).
+- Lettering under 14 device pixels falls back to the bold face. A row of keys shares one size (the Bank's amounts), or
+  some fall back and others don't.
+- The dark themes: the backdrop and the panels carry some of the screen's colour (`TINGE`); an orange or a yellow barely
+  tints the panel (slate mixed with it is a brown). `inkOf` keeps the greys in order: ink, soft, faint.
+- `K.col` is for fills: the dark themes turn a white fill dark. A scene's light goes through `Fx.lit` / `Fx.glow`
+  (`src/apps/scene_fx.lua`); a sign in the words' colour takes `K.toneInk` first, drawn under `K.themeHold`.
+- The Casino's lobby, Cage and Prize Vault keep their terminal look; only their buttons are the shared keys.
+
 ### The Retro themes
 
 Retro and Retro Dark (`theme` `retro` / `retroDark`, the kit's themes 3 and 4) are colours and a style, both in

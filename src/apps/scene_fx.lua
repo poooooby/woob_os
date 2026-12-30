@@ -141,7 +141,7 @@ return function(K, T)
     end
     if Fx.waiting(w, clock) and not w.ask and (w.cb or w.i < #w.pages) then
       local ax, ay = b[1] + b[3] - 6, by + b[4] - 4.5 + abs(sin(clock * 5)) * 0.9
-      K.col(C.ink, 0.75)
+      Fx.lit(K.toneInk(C.ink), 0.75)
       G.setLineWidth(max(1, 0.7 * K.sc))
       G.line(K.X(ax - 2), K.Y(ay - 1.2), K.X(ax), K.Y(ay + 0.8), K.X(ax + 2), K.Y(ay - 1.2))
     end
@@ -156,10 +156,11 @@ return function(K, T)
         local y0 = by - (3 - i) * (bh + 2) - 1 + (1 - min(1, k)) * 6
         local r = K.R(x0, y0, bw, bh)
         local on = w.sel == i
-        K.glass(r, bh / 2, 0.92, on and C.accent or C.white, 0.5, 0.9)
         local label = i == 1 and word("evo.yes") or word("evo.no")
+        local keyed = K.key(r, label, on and C.accent or nil, true, on, 4.8)
+        if not keyed then K.glass(r, bh / 2, 0.92, on and C.accent or C.white, 0.5, 0.9) end
         local fs = K.fit(label, 4.6, bw - 4)
-        K.bold(label, x0, y0 + (bh - fs * 1.2) / 2, fs, on and C.white or C.ink, "center", bw)
+        if not keyed then K.bold(label, x0, y0 + (bh - fs * 1.2) / 2, fs, on and C.white or C.ink, "center", bw) end
         K.addHit(r, "win", i == 1 and hitYes or hitNo)
       end
     end
@@ -202,10 +203,26 @@ return function(K, T)
 
   -- ------- light
 
+  -- a scene's light -- a flash, a glow, a spark -- is light in every theme: the dark ones turn a white fill dark
+  function Fx.lit(c, a)
+    K.themeHold(true)
+    K.col(c, a)
+    K.themeHold(false)
+  end
+  function Fx.glow(...)
+    K.themeHold(true)
+    K.glow(...)
+    K.themeHold(false)
+  end
   -- a four-pointed sparkle: two thin diamonds crossed (love's fills want convex shapes)
   function Fx.star(cx, cy, r, c, a, turn)
     if r <= 0 then return end
-    if K.sparkle then return K.sparkle(cx, cy, r, c, a, turn) end
+    if K.sparkle then
+      K.themeHold(true)
+      K.sparkle(cx, cy, r, c, a, turn)
+      K.themeHold(false)
+      return
+    end
     local G = K.graphics()
     K.col(c, a)
     local x, y = K.X(cx), K.Y(cy)
@@ -220,7 +237,7 @@ return function(K, T)
   -- n rays from cx, cy, each a thin wedge `width` radians wide, turned by `turn`
   function Fx.rays(cx, cy, len, n, turn, c, a, width)
     local G = K.graphics()
-    K.col(c, a)
+    Fx.lit(c, a)
     local x, y = K.X(cx), K.Y(cy)
     local L = len * K.sc
     local hw = (width or 0.12) / 2

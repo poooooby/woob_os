@@ -647,6 +647,10 @@ return function(ctx, env)
       tx = x + M + bw + 4
       tw = x + w - M - tx
       side = "right"
+    elseif K.keyed() then
+      -- (a name too long for its key beside the title: the arrow alone)
+      if K.pillW(backWord, 8, true) > w * 0.24 then K.arrowPill("left", x + M, y + TOP_H / 2 - 4, 8, "win", A.BACK)
+      else K.pill(backWord, x + M, y + TOP_H / 2 - 4, 8, "win", A.BACK, true) end
     else
       K.chevron(x + 6, y + TOP_H / 2, 3.4, C.accent, -1)
       K.text(backWord, x + 9.5, y + TOP_H / 2 - 2.9, K.fit(backWord, 4.8, w * 0.3), C.accent)

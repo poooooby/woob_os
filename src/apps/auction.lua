@@ -996,11 +996,16 @@ return function(ctx, env)
     local amount = stepping and st.amount or (L.mine and L.leader == 0 and L.mine.max or Au.minBid(L))
     local sb = K.R(x + 4, y + h - 5 - BH * 2, SW * 2, BH)
     local bo = (BH - 10) / 2
-    K.glass(sb, 3.2, 0.08, C.white, 0.7, 0.22)
-    K.col(C.line)
-    K.box("fill", K.R(sb[1] + SW, sb[2] + 2.2, 0.3, BH - 4.4))
-    K.text("-", sb[1], sb[2] + 1.4 + bo, 6, C.text, "center", SW)
-    K.text("+", sb[1] + SW, sb[2] + 1.6 + bo, 6, C.text, "center", SW)
+    if K.look() then
+      K.key(K.R(sb[1], sb[2], SW - 0.6, BH), "-", nil, true, false, 6)
+      K.key(K.R(sb[1] + SW + 0.6, sb[2], SW - 0.6, BH), "+", nil, true, false, 6)
+    else
+      K.glass(sb, 3.2, 0.08, C.white, 0.7, 0.22)
+      K.col(C.line)
+      K.box("fill", K.R(sb[1] + SW, sb[2] + 2.2, 0.3, BH - 4.4))
+      K.text("-", sb[1], sb[2] + 1.4 + bo, 6, C.text, "center", SW)
+      K.text("+", sb[1] + SW, sb[2] + 1.6 + bo, 6, C.text, "center", SW)
+    end
     local mb, pb = K.R(sb[1], sb[2], SW, BH), K.R(sb[1] + SW, sb[2], SW, BH)
     K.addHit(mb, "win", STEP_MINUS)
     K.addHit(pb, "win", STEP_PLUS)
@@ -1296,17 +1301,20 @@ return function(ctx, env)
     -- (Browse | My Bids: a switch of the smoked glass, its red thumb sliding to the tab)
     local sx, sw = x + 11, min(70, w * 0.5)
     local tb = K.R(sx, y + 1, sw, 8 + HX)
-    K.glass(tb, 4, 0.4, GLASS, 0.2, 0.2)
+    local lk = K.look()
+    if not lk then K.glass(tb, 4, 0.4, GLASS, 0.2, 0.2) end
     local half = sw / 2
     local want = st.tab == "browse" and 1 or 2
     mv.thumb = mv.thumb and K.approach(mv.thumb, want, mv.dt, 16) or want
-    lit(K.R(sx + 0.5 + (mv.thumb - 1) * (half - 0.5), y + 1.5, half - 0.5, 7 + HX), 3.5, C.red, 0.42, 0.7)
+    if lk then K.tabTrack(sx, y + 1, sw, 8 + HX, 2, mv.thumb, C.red)
+    else lit(K.R(sx + 0.5 + (mv.thumb - 1) * (half - 0.5), y + 1.5, half - 0.5, 7 + HX), 3.5, C.red, 0.42, 0.7) end
     for i = 1, 2 do
       local on = abs(mv.thumb - i) < 0.5
       local b = K.R(sx + 0.5 + (i - 1) * half, y + 1.5, half - 1, 7 + HX)
       local label = T(i == 1 and "auction.browse" or "auction.mine")
       local fs = K.fit(label, 4.2, half - 4)
-      if on then K.bold(label, b[1], b[2] + 1.3 + d, fs, C.white, "center", b[3])
+      if lk then lk.tab(label, b[1], y + 1, b[3], 8 + HX, 4.3, on, C.red)
+      elseif on then K.bold(label, b[1], b[2] + 1.3 + d, fs, C.white, "center", b[3])
       else K.text(label, b[1], b[2] + 1.3 + d, fs, C.soft, "center", b[3]) end
       K.addHit(b, "win", i == 1 and SEG_BROWSE or SEG_MINE)
     end

@@ -71,6 +71,11 @@ local C = {
   accent = { 10, 132, 255 }, grey = { 206, 210, 220 }, shade = { 0, 0, 0, 0.13 }, full = { 255, 59, 48 },
 }
 
+-- (the bevelled keys' faces, a letter's and a Shift's)
+local FACE = {
+  light = { 232, 235, 243 }, lightGrey = { 184, 190, 206 }, dark = { 84, 90, 112 }, darkGrey = { 56, 60, 76 },
+}
+
 return function(K, T)
   local Kb = {}
   local word = T or function(k) return k end
@@ -179,9 +184,16 @@ return function(K, T)
   end
 
   -- (Delete: an arrow to the left with a cross in it; Shift: an arrow up, filled on capitals)
+  -- (a sign in the words' colour: K.col is for fills, which the dark themes turn dark)
+  local function inked(c)
+    c = K.toneInk and K.toneInk(c) or c
+    K.themeHold(true)
+    K.col(c)
+    K.themeHold(false)
+  end
   local function backspace(cx, cy, s, c)
     local G = K.graphics()
-    K.col(c)
+    inked(c)
     G.setLineWidth(max(1, 0.45 * K.sc))
     local x1, x2, y1, y2 = K.X(cx - s * 1.2), K.X(cx + s * 1.2), K.Y(cy - s), K.Y(cy + s)
     local xm = K.X(cx - s * 0.45)
@@ -192,7 +204,7 @@ return function(K, T)
   end
   local function shiftArrow(cx, cy, s, c, filled)
     local G = K.graphics()
-    K.col(c)
+    inked(c)
     G.setLineWidth(max(1, 0.45 * K.sc))
     local mode = filled and "fill" or "line"
     G.polygon(mode, K.X(cx), K.Y(cy - s), K.X(cx + s), K.Y(cy), K.X(cx + s * 0.45), K.Y(cy),
@@ -233,6 +245,7 @@ return function(K, T)
     local L = LAYOUT[kb.page]
     local ky0 = y + 3 + fh + 3
     local unit = (w - 6) / 10
+    local lk, dark = K.look and K.look(), K.theme and K.theme() ~= "light"
     for k = 1, #L.keys do
       local key = L.keys[k]
       local kx = x + 3 + L.x0[k] * unit + 0.8
@@ -240,12 +253,18 @@ return function(K, T)
       local kyy = ky0 + (L.row[k] - 1) * (kh + gap)
       local kbx = K.R(kx, kyy, kw, kh)
       local ok = key == "OK"
-      K.col(C.shade)
-      K.box("fill", K.R(kx, kyy + 0.5, kw, kh), 2)
-      if ok then K.col(C.accent)
-      elseif SPECIAL[key] and not (key == "SHIFT" and kb.page == "upper") then K.col(C.grey)
-      else K.col(C.white) end
-      K.box("fill", kbx, 2)
+      local plain = not SPECIAL[key] or key == "SHIFT" and kb.page == "upper"
+      if lk and lk.key(kbx, 2, ok and K.accented(C.accent) or (dark and (plain and FACE.dark or FACE.darkGrey)
+        or (plain and FACE.light or FACE.lightGrey)), 1) then
+        -- (a bevelled key: the look's)
+      else
+        K.col(C.shade)
+        K.box("fill", K.R(kx, kyy + 0.5, kw, kh), 2)
+        if ok then K.col(C.accent)
+        elseif not plain then K.col(C.grey)
+        else K.col(C.white) end
+        K.box("fill", kbx, 2)
+      end
       if kb.typedK == k and clock - kb.typedAt < 0.14 then
         K.col(C.accent, 0.35)
         K.box("fill", kbx, 2)

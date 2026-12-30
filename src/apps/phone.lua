@@ -1085,7 +1085,7 @@ return function(ctx, env)
       local bx = x + M + ox
       local label = T("app.phone")
       local head = 10
-      if K.tall() then
+      if K.keyed() then
         head = K.navH(8) + 3
         K.pill(label, bx, y + M, K.navH(8), st.view == "card" and "win" or nil, BACK, true)
       else

@@ -272,6 +272,12 @@ return function(ctx, env)
     end
     local ft = flipOf(row, clock)
     local popped = ft and pop(0.55 + 0.45 * outBack(ft), x + PILL_W / 2, y + PILL_H / 2)
+    local word = T(row.installed and "store.open" or "store.get")
+    if K.key(b, word, not row.installed and UI.accent or nil, true, false, 4) then
+      if popped then G.pop() end
+      if live then K.addHit(tall and K.R(x - 1, y - 2, PILL_W + 2, PILL_H + 4) or b, "win", arg, clip) end
+      return
+    end
     if onCard then
       K.col(WHITE)
       K.box("fill", b, PILL_H / 2)
@@ -280,7 +286,6 @@ return function(ctx, env)
       K.box("fill", b, PILL_H / 2)
       K.ring(b, PILL_H / 2, UI.accent, 0.22, 0.35)
     end
-    local word = T(row.installed and "store.open" or "store.get")
     local fs = K.fit(word, 4, PILL_W - 3)
     K.bold(word, x, y + (PILL_H - fs * 1.2) / 2, fs, UI.accent, "center", PILL_W)
     if popped then G.pop() end
@@ -457,7 +462,7 @@ return function(ctx, env)
     local x, y, w, h = body[1], body[2], body[3], body[4]
     local since = clock - mv.pageAt
     local back = T("store.back")
-    if tall then
+    if K.keyed() then
       K.pill(back, x + M, y + 1.5, K.navH(9), live and "win" or nil, BACK, true)
     else
       local bw = K.width(back, 4.4) + 10

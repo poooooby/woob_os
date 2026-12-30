@@ -2474,10 +2474,14 @@ return function(deps)
     return true
   end
   function K.navH(h) return MV.tall and MV.NAV or h end
+  -- the ways back and a bar's words as keys: on a phone, and on a wide screen wherever the look's shader draws
+  function K.keyed() return MV.tall == true or K.look() ~= nil and K.look() ~= false end
   function MV.pillSize(h) return h >= 11 and 5.6 or 4.2 end
   function K.pillW(label, h, back)
     local s = MV.pillSize(h)
-    return width(label, s) + h * 0.86 + (back and s * 0.9 or 0)
+    -- (as wide as the lettering it's drawn in: Retro's pixels run wider than the text's face)
+    local lk = K.look()
+    return (lk and max(width(label, s), lk.width(label, s)) or width(label, s)) + h * 0.86 + (back and s * 0.9 or 0)
   end
   function MV.pillFace(b, on, off)
     if K.key(b, nil, (on or off == nil) and UI.accent or nil, not off) then return true end
@@ -2695,13 +2699,21 @@ return function(deps)
     G.setColor(r, g, bl, a * fade)
     G.draw(img, stripeQuad, x0, y0, 0, s, s)
   end
+  -- a window's two colours for a dark ground, a yellow turned to a gold -> them, how yellow (0..1)
+  function MV.amber(r, g, bl, r2, g2, b2)
+    local k = max(0, min(1, (min(r, g) - bl) * 1.6))
+    return r, g * (1 - 0.2 * k), bl * (1 - 0.7 * k),
+      r2 + (0.95 - r2) * 0.7 * k, g2 + (0.52 - g2) * 0.7 * k, b2 + (0.08 - b2) * 0.7 * k, k
+  end
   local function retroBackdrop(b, clock, r, g, bl, r2, g2, b2)
     local dk = darkN and hold == 0
-    if dk then G.setColor(0.09 + r * 0.22, 0.1 + g * 0.22, 0.14 + bl * 0.22, fade)
+    local wm = 0
+    if dk then r, g, bl, r2, g2, b2, wm = MV.amber(r, g, bl, r2, g2, b2) end
+    if dk then G.setColor(0.09 + r * (0.22 + 0.06 * wm), 0.1 - 0.02 * wm + g * 0.22, 0.14 - 0.1 * wm + bl * 0.22, fade)
     else G.setColor(0.86 + (r - 0.86) * 0.42, 0.85 + (g - 0.85) * 0.42, 0.8 + (bl - 0.8) * 0.42, fade) end
     box("fill", b)
     local Pp = hold > 0 and RP[3] or P
-    if dk then stripeLayer(b, clock, 0.2 + r2 * 0.55, 0.2 + g2 * 0.55, 0.25 + b2 * 0.55, Pp.stripes)
+    if dk then stripeLayer(b, clock, 0.2 + r2 * 0.55, 0.2 + g2 * 0.55, 0.25 - 0.2 * wm + b2 * 0.55, Pp.stripes)
     else stripeLayer(b, clock, r2 * 0.75 + 0.2, g2 * 0.75 + 0.2, b2 * 0.75 + 0.2, Pp.stripes) end
   end
   -- K.stripes(b, clock, c, a) -> true: the retro stripes alone, in c at a, over a ground a screen filled itself
@@ -2784,6 +2796,10 @@ return function(deps)
     K.accentFrom(r, g, bl)
     -- (dark: a deep wash of the colour, OLED black; the lights dimmer over it)
     local dk = darkN and hold == 0
+    -- (a yellow made dark is an olive, and mixed with a grey, a violet or a pink it's mud: an amber on the dark, its
+    -- ground without the grey, every light on it warm. `wm`: how yellow the window is)
+    local wm = 0
+    if dk then r, g, bl, r2, g2, b2, wm = MV.amber(r, g, bl, r2, g2, b2) end
     -- (a screen moving over another: the blurred screen under it and a wash, then its own backdrop at `gk` over
     -- that -- no change of size with it: it only comes clear)
     local gk, f0 = MV.glassK, fade
@@ -2798,7 +2814,7 @@ return function(deps)
     if themeN == 2 and dk then
       G.setColor(0, 0, 0, fade)
     elseif dk then
-      G.setColor(0.1 + r * 0.2, 0.1 + g * 0.2, 0.12 + bl * 0.2, fade)
+      G.setColor(0.1 + r * (0.2 + 0.06 * wm), 0.1 - 0.02 * wm + g * 0.2, 0.12 - 0.09 * wm + bl * 0.2, fade)
     else
       G.setColor(0.93 + (r - 0.93) * 0.3, 0.93 + (g - 0.93) * 0.3, 0.95 + (bl - 0.95) * 0.3, fade)
     end
@@ -2822,16 +2838,16 @@ return function(deps)
     blob(x + w * (0.24 + 0.08 * cos(clock * 0.07)), y + h * (0.82 + 0.06 * sin(clock * 0.1)), w * 0.46, h * 0.6,
       r2, g2, b2, 0.75)
     blob(x + w * (0.48 + 0.1 * sin(clock * 0.05 + 1)), y + h * (0.5 + 0.1 * cos(clock * 0.06)), w * 0.3, h * 0.45,
-      0.55, 0.5, 1, 0.38)
+      0.55 + 0.45 * wm, 0.5 + 0.14 * wm, 1 - 0.9 * wm, 0.38)
     blob(x + w * (0.08 + 0.05 * cos(clock * 0.08)), y + h * (0.1 + 0.06 * sin(clock * 0.12)), w * 0.28, h * 0.4,
-      1, 0.62, 0.7, 0.36)
+      1, 0.62 - 0.17 * wm, 0.7 - 0.6 * wm, 0.36)
     patternLayer(b, clock, r, g, bl, dk)
     fade = f0
   end
   -- K.tabTrack(x, y, w, h, n, shown) -> true: a strip of n tabs' slanted glass track drawn, its thumb a slanted
   -- tab in the accent at `shown` (1 .. n, eased by the caller): the words on the thumb are white. false in the
   -- Retro themes: the caller draws its own
-  function K.tabTrack(x, y, w, h, n, shown)
+  function K.tabTrack(x, y, w, h, n, shown, own)
     if retroOn and not K.look() then return false end
     local dk = darkN and hold == 0
     local sw = (w - 1) / n
@@ -2840,7 +2856,7 @@ return function(deps)
     local lk = K.look()
     if lk then
       -- (a dark board, the chosen tab a key on it)
-      local c = K.accented(UI.accent)
+      local c = own or K.accented(UI.accent)
       lk.box(R(x + lean * 0.2, y, w - lean * 0.4, h), 1.6, MV.NIGHT[1], MV.NIGHT[2], MV.NIGHT[1], 0, 0, 0.32, 1)
       lk.box(R(tx + lean * 0.2, y + 0.4, sw - lean * 0.4, h - 1.6), 1.4, c, c, c, 0, 0.9, 0.32, 1, 1.12, 0.88)
       return true

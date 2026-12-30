@@ -392,13 +392,13 @@ return function(ctx, env)
                   local tk = th - k * 0.11
                   local tx = cx + cos(tk) * rr * (1 + k * 0.02)
                   local ty = cy + sin(tk) * rr * 0.36 + S.y[i] * rad * (1 - age)
-                  K.glow(tx, ty, s * (1 - k * 0.2), s * (1 - k * 0.2), c, a * 0.22 / k)
+                  Fx.glow(tx, ty, s * (1 - k * 0.2), s * (1 - k * 0.2), c, a * 0.22 / k)
                 end
-                K.glow(x, y, s * 2.6, s * 2.6, c, a * 0.62)
+                Fx.glow(x, y, s * 2.6, s * 2.6, c, a * 0.62)
               elseif S.star[i] then
                 Fx.star(x, y, s * 1.3, C.white, a, clock * 3 + i)
               else
-                K.col(C.white, a)
+                Fx.lit(C.white, a)
                 K.graphics().circle("fill", K.X(x), K.Y(y), max(0.6, s * 0.45 * K.sc))
               end
             end
@@ -424,7 +424,7 @@ return function(ctx, env)
           local y = cy + sin(B.a[i]) * d * 0.8 + 10 * age * age
           local a = (1 - age) ^ 1.4
           local c = B.hue[i] < 0.35 and C.gold or (B.hue[i] < 0.7 and n1 or n2)
-          K.glow(x, y, B.size[i] * 2.2, B.size[i] * 2.2, c, a * 0.5)
+          Fx.glow(x, y, B.size[i] * 2.2, B.size[i] * 2.2, c, a * 0.5)
           Fx.star(x, y, B.size[i] * (1 - age * 0.5), C.white, a, B.spin[i] * tt)
         end
       end
@@ -434,7 +434,7 @@ return function(ctx, env)
     if rt < 1 then
       local rr = rad * (0.3 + 2.4 * K.outCubic(rt))
       G.setBlendMode("add")
-      K.col(C.white, (1 - rt) * 0.8)
+      Fx.lit(C.white, (1 - rt) * 0.8)
       G.setLineWidth(max(1, (5 * (1 - rt) + 0.5) * K.sc))
       G.ellipse("line", K.X(cx), K.Y(cy), rr * K.sc, rr * 0.82 * K.sc)
       K.col(n1, (1 - rt) * 0.5)
@@ -455,7 +455,7 @@ return function(ctx, env)
         if a > 0.02 then
           local c = TW.hue[i] < 0.5 and C.white or (TW.hue[i] < 0.8 and n1 or C.gold)
           local x, y = cx + TW.x[i] * rad * 1.4, cy + TW.y[i] * rad * 1.2
-          K.glow(x, y, TW.size[i] * 2, TW.size[i] * 2, c, a * 0.4)
+          Fx.glow(x, y, TW.size[i] * 2, TW.size[i] * 2, c, a * 0.4)
           Fx.star(x, y, TW.size[i] * a, C.white, a, 0)
         end
       end
@@ -498,12 +498,12 @@ return function(ctx, env)
     local b = K.R(x, y, w, h)
     K.grad(b, 0, C.night, C.nightFoot)
     K.stripes(b, clock, n1, 0.06 + 0.1 * lit)
-    K.glow(cx, cy, w * 0.75, h * 0.7, n1, 0.18 + 0.35 * lit)
-    K.glow(cx, cy + rad * 0.3, w * 0.5, h * 0.45, n2, 0.12 + 0.25 * lit)
+    Fx.glow(cx, cy, w * 0.75, h * 0.7, n1, 0.18 + 0.35 * lit)
+    Fx.glow(cx, cy + rad * 0.3, w * 0.5, h * 0.45, n2, 0.12 + 0.25 * lit)
     for i = 1, NL do
       local yy = (LT.y[i] - clock * LT.v[i]) % 1
       local lx, ly = x + LT.x[i] * w, y + yy * h
-      K.glow(lx, ly, LT.s[i], LT.s[i], LT.hue[i] < 0.5 and n1 or C.ice, (0.05 + 0.08 * lit) * sin(yy * pi))
+      Fx.glow(lx, ly, LT.s[i], LT.s[i], LT.hue[i] < 0.5 and n1 or C.ice, (0.05 + 0.08 * lit) * sin(yy * pi))
     end
     -- (rays turning behind it, faster as it speeds up)
     if lit > 0.01 then
@@ -529,7 +529,7 @@ return function(ctx, env)
     local size = rad * 1.75
     local hopY = 0
     if st.hop and clock - st.hop < 0.5 then hopY = -abs(sin((clock - st.hop) / 0.5 * pi * 2)) * 2.5 end
-    K.glow(cx, cy, rad * (1.1 + 0.25 * cyc), rad * (1.0 + 0.2 * cyc), C.white, 0.12 + 0.3 * lit)
+    Fx.glow(cx, cy, rad * (1.1 + 0.25 * cyc), rad * (1.0 + 0.2 * cyc), C.white, 0.12 + 0.3 * lit)
     local picFrom, picTo = job.pic("from"), job.pic("to")
     if st.phase == "intro" then
       local wht = max(0, min(1, (t - T_MUSIC) / (T_CYCLE - T_MUSIC)))
@@ -575,7 +575,7 @@ return function(ctx, env)
       local tb = clock - st.burstAt
       local fa = tb < 0.12 and 1 or max(0, 1 - (tb - 0.12) / 0.75)
       if fa > 0 then
-        K.col(C.white, fa)
+        Fx.lit(C.white, fa)
         K.box("fill", b)
       end
     end
@@ -586,9 +586,11 @@ return function(ctx, env)
       local label = T("evo.stop")
       local sw = K.width(label, 4.2) + 12
       local sb = K.R(x + w - sw - 4, y + 4, sw, 9)
-      K.glass(sb, 4.5, 0.35, C.white, 0.3, 0.6)
-      K.text("B", sb[1] + 3, sb[2] + 2.2, 3.6, C.white)
-      K.bold(label, sb[1] + 8, sb[2] + 1.9, 4.2, C.white)
+      if not K.key(sb, label, nil, true, false, 4.4) then
+        K.glass(sb, 4.5, 0.35, C.white, 0.3, 0.6)
+        K.text("B", sb[1] + 3, sb[2] + 2.2, 3.6, C.white)
+        K.bold(label, sb[1] + 8, sb[2] + 1.9, 4.2, C.white)
+      end
       K.addHit(sb, "win", A.STOP)
     end
     -- the words along the foot
