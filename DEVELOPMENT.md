@@ -3051,7 +3051,16 @@ scene out: on Crystal with it there our no goes only to `drawEnemyHud` / `drawPl
 - **A hit's weight** (`V.weigh`: the share of HP it took, its effectiveness, a critical one; 0..1) sets how long it shows,
   the shake, the burst's and the number's size, and how fast the bar goes (`V.fallen`: a blow's drops, the `SLOW` types'
   and a condition's runs down). Gen 3's bar takes `h.fall` seconds of ours, as the engine's drains all look alike, and may
-  settle a moment after the game's; the Game Boy games' stays in step with the game's own (`m.hp` from how far that is).
+  settle a moment after the game's; the Game Boy games' falls the same way (below, "On the flash").
+- **Its burst and the quake** (`V.weigh`): `h.big`, the type's effect, goes by the share of its HP taken alone (0.4 for a
+  scratch, about 1.8 for all of it; a little more when critical). `h.quake`: super effective or critical, the box shakes
+  however little it took, harder for both or for 4x, from the hit's sound (it plays with the flash) for as long as that
+  is loud (`V.LOUD`, measured per generation).
+- **On the flash** (`takeFlash`): the games blink the Pokémon with the hit's sound and move its bar only after that (32
+  frames on Gen 3, up to 60 on Gen 1, the hit's animation on Gen 2). The hit lands at the blink instead: Gen 3 wraps
+  `Anim.blinkMon` and reads the `hp` step that follows (`AnimSeq._steps`), Gen 1 `applyHitFx` and its queued drain, Gen 2
+  `playHitSound` and the queued damage. `h.early` until the game's bar starts, which is then the same hit; ours stays down,
+  its trailing end (`m.ghost`) going with the game's. A bar that never comes is given up after `LOST` seconds.
 - **A level's stats** (`V.stats(m, L, t)`): rows { label, n, plus, c } (`c` a key of its `STAT` colours, the third in each
   `GROW` row) and `lv` on the plate; they come in anew when the box opens or turns its page.
 - **Fainted** (`V.leave`): a box shown last frame, no longer drawn by the game and at no HP, is painted once into a canvas

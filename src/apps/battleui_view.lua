@@ -142,6 +142,8 @@ return function(K, env, deps)
   -- ------- how a hit lands. One's weight 0..1: how much of its HP it took, how well its type did, a critical one; how
   -- fast by the kind of attack: a blow's bar drops at once and the box is knocked away, a burn's or a poison's runs down
   local SLOW = { [3] = true, [7] = true, [10] = true, [11] = true, [12] = true, [14] = true, [18] = true }
+  -- how long the hit's sound stays loud, seconds: a super effective one's, any other's (each generation's own sounds)
+  V.LOUD = { 0.5, 0.35 }
   -- h: n, crit ; top its most HP, eff 10 = as usual, ty the type (nil: unknown), cond: a condition's, between turns
   function V.weigh(h, top, eff, ty, cond)
     local w = min(1, h.n / max(1, top)) ^ 0.7
@@ -151,8 +153,14 @@ return function(K, env, deps)
     w = max(0.04, min(1, w))
     h.w, h.slow = w, cond or SLOW[ty or 0] or false
     h.life = (h.slow and 0.6 or 0.45) + (h.slow and 0.8 or 0.75) * w
-    h.fall = h.slow and 0.35 + 0.75 * w or 0.14 + 0.24 * w
-    h.big = 0.55 + 0.85 * w
+    h.fall = h.slow and 0.28 + 0.42 * w or 0.14 + 0.24 * w
+    -- (its burst: by how much it took, and nothing else but a critical one's; a scratch a spark, half its HP all over the box)
+    h.big = 0.36 + 1.4 * min(1, h.n / max(1, top)) ^ 0.8 + (h.crit and 0.15 or 0)
+    -- (super effective, critical: the box quakes, whatever it took)
+    h.quake = (eff and eff >= 40 and 1.3 or eff and eff >= 20 and 1 or 0) + (h.crit and 1 or 0)
+    h.quake = min(1.7, h.quake)
+    h.loud = V.LOUD[eff and eff >= 20 and 1 or 2]
+    if h.quake > 0 then h.life = max(h.life, h.loud) end
   end
   -- how far down the bar is, k 0..1 of its time: a blow's most at once, the rest settling ; the slow ones' steady
   function V.fallen(h, k)
@@ -306,6 +314,9 @@ return function(K, env, deps)
         f = f * (0.9 + 5.6 * hit.w)
         x, y = x + sin(s * 46) * f + (m.foe and -knock or knock), y + sin(s * 37 + 1) * 0.5 * f + (m.foe and -knock or knock) * 0.4
       end
+      -- (with the sound: whole while it's loud, gone as it dies away)
+      local q = hit.quake > 0 and s < hit.loud and hit.quake * (1 - (s / hit.loud) ^ 2) or 0
+      if q > 0 then x, y = x + sin(s * 74) * 1.8 * q, y + sin(s * 61 + 2) * 1.5 * q end
     end
     m.low = not m.balls and m.hp > 0 and m.hp / m.max <= 0.2
     local edge = edgeOf(m, cond)

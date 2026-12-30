@@ -60,6 +60,7 @@ Chrome.drawPanel = function() own.panel = own.panel + 1 end
 Ui.drawMenuFrames = function() own.frames = own.frames + 1 end
 Ui.voiceoverDim = function() return 0 end
 Anim.tweenHp = function() end
+Anim.blinkMon = function() end
 Ui.draw = function()
   local st = Ui._st
   -- (asked at the head of the engine's own draw)
@@ -184,6 +185,36 @@ Anim.tweenHp("enemy", 3, 9)
 T.check(foe.healAt ~= nil and foe.hitAt == nil, "a cure: its light")
 frames(30)
 T.check(not Bu.state().failed, "both drawn")
+-- (a hit lands with the Pokémon's flash, not when the game's bar gets going after it: once, and down to stay)
+do
+  local Q = require("src.core.game3.battle.anim_seq")
+  local steps, at, disp = Q._steps, Q._i, Anim.displayHpRatio
+  local shown = 40
+  Anim.displayHpRatio = function(id, b) if id == 1 then return shown / 50, shown, 50 end return disp(id, b) end
+  frames(60)
+  Q._steps, Q._i = { { kind = "hitfx", data = { battler = 1 } }, { kind = "hp", data = { battler = 1, from = 40, to = 10, maxHp = 50 } } }, 1
+  Bu.on("battle.damage_dealt", { damage = 30, targetId = 1, move = { type = 1 }, effectiveness = 10 })
+  Anim.blinkMon(1)
+  local lands = clock
+  T.check(foe.hitAt == lands and foe.hitNow.early and foe.hitNow.n == 30 and foe.hitNow.move, "the flash: the hit, its number")
+  frames(31)
+  T.check(foe.hp == 10 and foe.ghost and foe.ghost > 39, "the bar down before the game's starts, its trailing end waiting")
+  Q._i = 2
+  Anim.tweenHp(1, 40, 10)
+  T.check(foe.hitNow.at == lands, "the game's bar: the same hit, not another")
+  shown = 20
+  frames(1)
+  T.check(foe.hp == 10 and foe.ghost and foe.ghost <= 20, "the trailing end goes with the game's")
+  shown = 10
+  frames(2)
+  T.check(foe.hp == 10 and not foe.hitNow.on, "and there they meet")
+  Q._steps, Q._i = { { kind = "hitfx" }, { kind = "msg", data = {} } }, 1
+  foe.hitAt = nil
+  Anim.blinkMon(1)
+  T.check(foe.hitAt == nil, "a substitute's: nothing on the box")
+  Q._steps, Q._i, Anim.displayHpRatio = steps, at, disp
+  frames(60)
+end
 -- (no two hits alike: by how much it took, how well it did, a critical one, what kind of attack)
 do
   local BV = Bu.state().deps.view
@@ -197,6 +228,10 @@ do
     "a bigger hit: longer, further, larger")
   T.check(hit(40, 5, 0).w < half.w and hit(40, 20, 0).w > half.w and hit(40, 40, 0).w > hit(40, 20, 0).w and hit(40, 10, 0, true).w > half.w,
     "not very effective lighter, super effective and critical heavier")
+  T.check(hit(5, 20, 10).big < 0.6 and hit(50, 5, 10).big > 1 and hit(50, 5, 10).big == hit(50, 20, 10).big, "its burst by the damage, not how well it did")
+  T.check(chip.quake == 0 and hit(5, 20, 0).quake > 0 and hit(5, 10, 0, true).quake > 0 and hit(5, 5, 0).quake == 0 and big.quake > hit(5, 20, 0).quake,
+    "super effective or critical: the box quakes, however little it took; both, harder")
+  T.check(hit(5, 20, 0).life >= BV.LOUD[1] and hit(5, 20, 0).loud == BV.LOUD[1] and hit(5, 10, 0, true).loud == BV.LOUD[2], "as long as the hit's sound is loud")
   local burn = hit(40, 10, 10)
   T.check(burn.slow and not half.slow and burn.fall > half.fall * 1.8 and BV.fallen(half, 0.4) > BV.fallen(burn, 0.4) + 0.3,
     "Fire's bar runs down, a blow's drops")

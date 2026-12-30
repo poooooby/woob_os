@@ -37,7 +37,7 @@ All notable changes to this mod are documented here, in
   effective it was. Healing and level ups light the box, and stat changes are tags beside it.
   A level up shows the level on a gold plate over its stats, each in its own colour and counting up. WoobleDex's Mega Evolution,
   Terastallization and Z-Power and Galar Rising's Dynamax have frames of their own, stacked with conditions. Works in
-  double battles, with WoobleView, by touch and beside Touch Battle. Every hit lands its own way: a scratch is a flick,
+  double battles, with WoobleView, by touch and beside Touch Battle. Every hit lands as the Pokémon flashes, its own way: a scratch is a flick,
   a heavy, super effective or critical one knocks the box back, a punch drops the bar at once and a burn runs it down.
   A fainted Pokémon's box pops, breaks to
   pieces after a critical, super effective or one-hit knockout, or sinks away when poison, a burn or the weather did it. A battle in Papermon's Battle Scenes keeps

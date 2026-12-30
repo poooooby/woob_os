@@ -197,6 +197,7 @@ Bu.on("battle.damage_dealt", { damage = 6, side = "enemy", target = { isPlayer =
 setHp(foe, 1, from - 6)
 draws(2)
 T.check(it.hit and it.hit.fx == "fire" and it.hit.n == 6 and it.hit.word, "a Fire hit: flames, its number, its word")
+T.check(it.hit.quake == 0 and it.hit.loud == (GEN == 1 and 0.3 or 0.4), "no quake for a weak one; the sound's length is this generation's")
 draws(70)
 T.check(not it.hit, "over after a moment")
 setHp(foe, 1, from - 2)

@@ -18,6 +18,7 @@ local max, min, floor = math.max, math.min, math.floor
 local PASSES = 24                 -- (asked a few times a frame: so many with none of our frames, and it's the game's again)
 local FRESH = 0.5
 local HEAL, LEVEL, ENTER = 0.85, 1.1, 0.30
+local LOST = 5                    -- (seconds a hit shown at the flash waits for the game's bar)
 local DOWN, HOLD, UP = 0.05, 0.08, 0.10
 local STILL = 0.18                -- (a bar at rest this long: its next fall is another hit)
 local COND = { SLP = 1, PSN = 2, BRN = 3, FRZ = 4, PAR = 5,
@@ -55,6 +56,7 @@ return function(H, Gd, deps)
   local K, T, V = deps.K, deps.T, deps.view
   local D = V.dialogue
   local engine, gen = H.engine, H.gen
+  if gen == 1 then V.LOUD = { 0.35, 0.3 } else V.LOUD = { 0.6, 0.4 } end
   local stats, growRows = STATS[gen], GROW[gen]
   local function call(f, ...)
     if type(f) ~= "function" then return nil end
@@ -228,7 +230,7 @@ return function(H, Gd, deps)
     end
     return s
   end
-  local function takeHit(m, from, to, hp)
+  local function takeHit(m, from, to, early)
     local n = floor(from + 0.5) - floor(to + 0.5)
     if n <= 0 then return end
     local h = m.hitNow
@@ -242,7 +244,7 @@ return function(H, Gd, deps)
     end
     ty = ty or BY_COND[m.cond or 0]
     h.fx, h.c1, h.c2 = FX[ty or 0] or "star", V.TYPE[ty or 0] or V.TYPE[0], PALE
-    h.n, h.crit, h.from, h.to, h.on = n, crit, from, to, true
+    h.n, h.crit, h.from, h.to, h.on, h.early, h.at = n, crit, from, to, true, early or false, now()
     h.eff = eff
     V.weigh(h, m.max or from, eff, ty, not eff and BY_COND[m.cond or 0] ~= nil)
     h.word = eff and (eff >= 20 and T("touch.super") or eff > 0 and eff < 10 and T("touch.weak")) or nil
@@ -274,7 +276,10 @@ return function(H, Gd, deps)
     m.max = top
     hp = max(0, tonumber(hp) or 0)
     if m.hpWas and hp < m.hpWas then
-      if m.way ~= -1 or t - m.moved > STILL then takeHit(m, m.hpWas, max(0, min(hp, to or hp))) end
+      local h = m.hitNow
+      -- (the hit shown at the flash: its bar, started)
+      if h and h.on and h.early then
+      elseif m.way ~= -1 or t - m.moved > STILL then takeHit(m, m.hpWas, max(0, min(hp, to or hp))) end
       m.way, m.moved = -1, t
     elseif m.hpWas and hp > m.hpWas then
       if m.way ~= 1 or t - m.moved > STILL then m.healAt, m.hitAt = t, nil end
@@ -284,7 +289,11 @@ return function(H, Gd, deps)
     -- (the bar goes down as the hit is, in step with the game's own: a blow's most of it at once, the slow kinds steadily)
     local h = m.hitNow
     if h and h.on then
-      if hp > h.from or hp <= h.to then h.on = false
+      if hp > h.from or hp <= h.to or h.early and t - h.at > LOST and hp == h.from then h.on = false
+      elseif h.early then
+        -- (down at the flash, at its own speed; the bar's trailing end with the game's own, which comes after)
+        m.hp = h.from + (h.to - h.from) * V.fallen(h, (t - h.at) / h.fall)
+        if m.ghost then m.ghost = min(m.ghost, hp) end
       else m.hp = h.from + (h.to - h.from) * V.fallen(h, (h.from - hp) / (h.from - h.to)) end
     end
     m.lv = lv
@@ -693,6 +702,38 @@ return function(H, Gd, deps)
     return r
   end
 
+  -- the Pokémon flashes (generation 1: shakes, too): what its bar is about to go down by, from what the game has queued
+  local function takeFlash(b, hit)
+    if b ~= battleOf or type(b.queue) ~= "table" then return end
+    if gen == 1 then
+      local ty = hit and (hit.animType or hit.blink and (hit.blink.isPlayer and 1 or 4))
+      if not (ty == 1 or ty == 2 or ty == 4 or ty == 5) then return end
+      local who = ty < 3 and b.player or b.enemy
+      for i = 1, min(6, #b.queue) do
+        local q = b.queue[i]
+        if q.anim or q.hitRow then return end
+        if q.drain then
+          local from, to = tonumber(who and who.shownHP), tonumber(q.stopAt or who and who.mon and who.mon.hp)
+          if (q.battler == nil or q.battler == who) and from and to and to < from then takeHit(boxes[who == b.player and 0 or 1], from, max(0, to), true) end
+          return
+        end
+      end
+      return
+    end
+    local side, to = b.hpAnim and b.hpAnim.side, b.hpAnim and b.hpAnim.to
+    for i = 1, side and 0 or min(6, #b.queue) do
+      local q = b.queue[i]
+      if q.kind == "move" then return end
+      if q.kind == "damage" then side, to = q.side, q.hp break end
+    end
+    local from = side and b.shownHp and tonumber(b.shownHp[side])
+    to = tonumber(to)
+    if from and to and to < from then takeHit(boxes[side == "player" and 0 or 1], from, max(0, to), true) end
+  end
+  function impl.flash(o, b, hit, ...)
+    if not failed and deps.on() then pcall(takeFlash, b, hit) end
+    return o(b, hit, ...)
+  end
   function Bu.wrap()
     local B, Ch = battleClass(), choiceClass()
     if not (B and B.statusHUDVisible and B.bottomUIVisible) or (gen == 1 and not (B.drawHUDs and B.drawBallRow and Ch)) then return false end
@@ -707,6 +748,7 @@ return function(H, Gd, deps)
       end
       around(B, "statusHUDVisible", "status")
       around(B, "bottomUIVisible", "bottom")
+      around(B, gen == 1 and "applyHitFx" or "playHitSound", "flash")
       if gen == 2 then
         around(B, "drawEnemyHud", "hud")
         around(B, "drawPlayerHud", "hud")
@@ -773,7 +815,7 @@ return function(H, Gd, deps)
     else m.hit = nil end
     if m.ghost then
       if m.ghost <= m.hp then m.ghost = nil
-      elseif not m.hitAt then m.ghost = max(m.hp, m.ghost - m.max * min(0.1, max(0, t - m.at)) * 1.6) end
+      elseif not m.hitAt and not (m.hitNow and m.hitNow.on and m.hitNow.early) then m.ghost = max(m.hp, m.ghost - m.max * min(0.1, max(0, t - m.at)) * 1.6) end
     end
     local u = m.healAt and max(0, t - m.healAt) / HEAL
     m.heal = u and u >= 0 and u < 1 and u or nil

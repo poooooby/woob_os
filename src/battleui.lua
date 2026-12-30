@@ -23,6 +23,7 @@ local max, min, floor = math.max, math.min, math.floor
 local PASSES = 3
 local FRESH = 0.5
 local HEAL, LEVEL, ENTER = 0.85, 1.1, 0.30
+local LOST = 4               -- (seconds a hit shown at the flash waits for the game's bar)
 local DOWN, HOLD, UP = 0.05, 0.08, 0.10
 local MOST = 7
 local TOKEN = "woob_os"           -- (the menu's mode while the game would draw it: none it knows)
@@ -466,10 +467,16 @@ return function(engine, deps)
   end
 
   -- ------- a hit, a cure: from the game's bar starting to move
-  local function takeHit(id, from, to)
+  -- (early: at the Pokémon's flash; the game's bar starts only when that's over, and is then the same hit)
+  local function takeHit(id, from, to, early)
     local m = boxes[id]
     if not m or not (from and to) or from == to then return end
     local t = now()
+    local was = m.hitNow
+    if not early and was and was.early and was.on and was.from == from and was.to == to then
+      was.early = false
+      return
+    end
     if to > from then
       m.healAt, m.hitAt = t, nil
       if m.hitNow then m.hitNow.on = false end
@@ -492,9 +499,22 @@ return function(engine, deps)
     h.word = eff and (eff >= 20 and T("touch.super") or eff > 0 and eff < 10 and T("touch.weak")) or nil
     h.eff = eff
     V.weigh(h, m.max or from, eff, ty, not eff and BY_COND[m.cond or 0] ~= nil)
-    h.on = true
+    h.on, h.early, h.at = true, early or false, t
     m.hitAt, m.healAt = t, nil
     if m.ghost == nil or m.ghost < from then m.ghost = from end
+  end
+  -- the Pokémon flashes: what its bar is about to go down by, from the steps that follow (a substitute's: nothing)
+  local function takeFlash(id)
+    local Q = engine("src.core.game3.battle.anim_seq")
+    local steps, at = Q and Q._steps, Q and tonumber(Q._i)
+    local d = steps and at and steps[at + 1]
+    if not (d and d.kind == "hp" and type(d.data) == "table") then return end
+    d = d.data
+    local A = anim()
+    if A and call(A.idOf, d.battler or d.side) == id then
+      local from, to = tonumber(d.from), tonumber(d.to)
+      if from and to and to < from then takeHit(id, from, to, true) end
+    end
   end
   function Bu.on(name, ev)
     if name ~= "battle.damage_dealt" or type(ev) ~= "table" or not deps.on() then return end
@@ -581,6 +601,14 @@ return function(engine, deps)
     if panel and guard(takeStats, growth()) then return end
     return o(...)
   end
+  function impl.blink(o, side, ...)
+    if not failed and deps.on() then
+      local A = anim()
+      local id = A and call(A.idOf, side)
+      if id then pcall(takeFlash, id) end
+    end
+    return o(side, ...)
+  end
   function impl.tween(o, side, from, to, ...)
     if not failed and deps.on() then
       local A = anim()
@@ -609,6 +637,7 @@ return function(engine, deps)
       around(Chrome, "drawPanel", "panel")
       around(Chrome, "drawPartyBar", "bar")
       around(A, "tweenHp", "tween")
+      around(A, "blinkMon", "blink")
       around(Msg, "draw", "message")
       around(Ch, "draw", "choice")
       around(growth(), "draw", "stats")
@@ -656,8 +685,12 @@ return function(engine, deps)
   local function ageBox(m, t)
     local h = m.hitNow
     -- (the bar goes down at the hit's own speed; the game's own always takes the same. Never past where the game's stops)
-    if h and h.on and m.hitAt then
-      local k = (t - m.hitAt) / h.fall
+    -- (its bar never came: a battle ended under it)
+    if h and h.on and h.early and t - (h.at or t) > LOST then h.on = false end
+    if h and h.on then
+      local k = (t - h.at) / h.fall
+      -- (the bar's trailing end goes down with the game's own, which comes after the flash)
+      if m.ghost then m.ghost = min(m.ghost, max(h.to, m.hp)) end
       if k < 1 then m.hp = h.from + (h.to - h.from) * V.fallen(h, k)
       elseif m.hp <= h.to + 0.01 then h.on = false
       else m.hp = h.to end
@@ -671,7 +704,7 @@ return function(engine, deps)
     -- (the bar's trailing end: held through the hit, then down after it)
     if m.ghost then
       if m.ghost <= m.hp then m.ghost = nil
-      elseif not m.hitAt then m.ghost = max(m.hp, m.ghost - m.max * min(0.1, max(0, t - m.at)) * 1.6) end
+      elseif not m.hitAt and not (h and h.on) then m.ghost = max(m.hp, m.ghost - m.max * min(0.1, max(0, t - m.at)) * 1.6) end
     end
     local u = m.healAt and (t - m.healAt) / HEAL
     m.heal = u and u >= 0 and u < 1 and u or nil
