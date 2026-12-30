@@ -829,7 +829,8 @@ return function(engine, deps)
   end
   function Bp.onFrames(inner, ...)
     inner(...)
-    if hidden then
+    -- (our own battle boxes ask it themselves: src/battleui.lua)
+    if hidden and not (deps.asked and deps.asked()) then
       local ok, err = pcall(prompt, ui())
       if not ok and deps.log and not Bp.promptFailed then
         Bp.promptFailed = true
@@ -882,6 +883,9 @@ return function(engine, deps)
   function Bp.state()
     return { up = Bp.isUp(), scene = scene, m = M, press = press, pend = pend, hidden = hidden, met = met, metNow = metNow }
   end
+  -- the menu it has on its buttons while the game draws the bar: "menu" | "moves" | "target" | nil ; the commands' words
+  function Bp.asks() return hidden end
+  Bp.words, Bp.status = commandWords, status
   Bp.follow = follow
   -- (the gimmick's button is on the panel now: the other mods' own stands back)
   -- (under OmniUI theirs is in its console, and stays)

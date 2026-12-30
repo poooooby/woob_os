@@ -146,6 +146,7 @@ return {
     ["settings.opt.touchBattle"] = "Berøringskamp",
     ["settings.opt.touchStart"] = "START-meny med berøring",
     ["settings.opt.dialogueBoxes"] = "Dialogbokser",
+    ["settings.opt.battleUi"] = "Kampskjerm",
     ["settings.opt.touchMatchup"] = "Typeeffektivitet",
     ["settings.opt.effDetailed"] = "Detaljert",
     ["settings.opt.effLimited"] = "Begrenset",

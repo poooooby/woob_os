@@ -2484,8 +2484,9 @@ HeartGold / SoulSilver's lower screen.
 - **The lettering** (`src/battle_words.lua`): each word painted once (outline, gradient, shadow) into a canvas at the
   device's own pixels and kept, 140 at most. Goldman, M PLUS 1p Black for Japanese; Retro: Press Start 2P (its accented
   capitals drawn at full height with dots of our own, `MARK`) and x8y12pxDenkiChip. `tools/build_battle_fonts.py` cuts
-  M PLUS to the letters Japanese games use. Hangul, Chinese and, in Retro, letters the pixel faces lack are written in the
-  kit's own type (`plain`).
+  M PLUS to the letters Japanese games use. Korean: Black Han Sans, Retro Galmuri 11 Bold (cut to Latin and KS X 1001).
+  Chinese and letters none of those has: the engine's own PlainPixel (`any` / `pixelAny`, `engine` in place of `file`,
+  a second stroke for weight). `faceFor(s)` picks one per word; every face gets the outline and the gradient.
 - **Words**: the commands from the game's own text (`gText_BattleMenu`, `gText_SafariZoneMenu`), so a translation mod's
   show; the English ones in WoobOS's language (`touch.*`).
 - **Tests:** `tests/touchbattle_test.lua` (every Gen 3 game). Drivers in the scratchpad: `touchreal_driver.lua` (a wild
@@ -2960,19 +2961,46 @@ widest line on any page.
 Leaders and the Elite Four by their trainer's constant, else their team's commonest type), else their sprite (`L.GFX`).
 Two trainers at once: `TrainerSight._pair`. A cutscene with no selected person: somebody near with a sprite of their own
 whose cart name is the one spoken. Item messages (`std:0`, `1`, `7`-`9`) carry no name. Never from a name alone.
+A message that names its speaker is known by its address in the cart first: `src/dialogue_who.lua`, per game, the look's
+key, `"name"` (somebody with no look of their own) or `"none"` (an "IN BAG:" that is nobody). Made by
+`tools/build_speakers.lua` from the cart's scripts (`<game> > <dir>/<game>.txt` for each, then `join <dir>`). Only a
+message not in the table (another mod's) goes by the name spoken.
 
 **Languages and translation mods.** The words are the ones the game would draw, translated already. A name before them is
 told by letters, in any alphabet (`spoken`: accented capitals, "MAMAN : ", a full-width colon, kana / hangul of 8 at
 most); a translation written "Archie: ..." keeps the name in the words. A trainer's class and name go through the engine's
-Strings catalogue, then the class's `gTrainerClassNames` override (`inWords`); looks go by ids whatever the names say, but
-for the cutscene case, which needs the trainer's name translated as the words have it (else the plain box). Yes / No asked
-as a list is known by the cart's words or the translated ones. Kept names are let go on `save.loaded` (`Dg.forget`). A
+Strings catalogue, then the class's `gTrainerClassNames` override (`inWords`); looks go by ids whatever the names say,
+cutscenes by the message's address; only another mod's message needs the name as the words have it (else the plain box).
+Yes / No asked as a list is known by the list's number (`YES_NO`; Ruby / Sapphire have none). Kept names are let go on `save.loaded` (`Dg.forget`). A
 letter none of our fonts has (`Tf.has`: Inter, then the engine's PlainPixel; much of Chinese) leaves the message or the
 answers to the game's box, whose font a translation can bring. A line too long to stay clear of the type symbol dims it (`tx.over`). See it in eight alphabets: scratchpad
 `lang_driver.lua`.
 
 **Taps** set the game's own cursor and press A. Left to the game: battles, the Day Care's list, the Battle Frontier's
 exchange counters.
+
+### The battle UI (the option `battleUi`, off by default)
+
+`src/battleui.lua` (Bu, `X._test.battleUi`), its page `src/apps/battleui_view.lua`, effects `src/battleui_shaders.lua`.
+Gen 3. Only the drawing is ours: the game's turns, timing, cursors and buttons are untouched.
+
+- **Noted, then drawn.** `Bu.wrap` stands in for `Ui.draw` / `drawMenuFrames` / `voiceoverDim`, `Healthbox.draw`,
+  `BattleChrome.drawPanel` / `drawPartyBar`, `Anim.tweenHp` and the message's, choice's and stats window's draws. Each notes
+  what the game would have drawn; the shell's `Sh.frame` draws it (`Bu.frame`) at the window's own pixels. More than
+  `PASSES` draws of the game with no frame of ours: the game's own again. While the game would draw its menu, `Ui._mode`
+  holds a token (so it draws none), given back right after; `putBack` runs on every way out.
+- **A failure of ours** puts the game's own boxes back for the session (`failed`).
+- **Where.** WoobleView's `uiMap()`, else `Renderer:frameRects()`. With WoobleView's bands the foe's box goes up, but never
+  so far that its marks leave the window (`MARKS`). Without it the picture stops at y 112 and `V.ground` fills under it;
+  the panel is 42 tall from 112.8, so a back sprite's cut never shows.
+- **Buttons.** The touch panel's keys (`keys.button`) on a dark board: asleep in a deep shade, the one the game's cursor is
+  on in full colour, bigger, the board's frame going to its colour. 1..4 in the game's own 2 x 2 order.
+- **Hits.** `battle.damage_dealt` keeps each hit's type and effectiveness; `tweenHp` picks the one with the same amount as
+  the bar starts moving, so it shows when the game shows it.
+- **The owner's other mods.** Drawing none of the game's boxes means theirs aren't drawn on them either, so their data is
+  read: WoobleDex `exports.battleHud` (`types`, `mark`, `chips`, `zPower`), Galar Rising `exports.dynamaxShown`,
+  WoobleView `claimBattleText` / `boxDrop`. Each is optional. OmniUI on: ours stands down.
+- Tests: `tests/battleui_test.lua`.
 
 ## The Pokémon Center
 

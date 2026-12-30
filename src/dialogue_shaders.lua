@@ -31,7 +31,7 @@ vec4 position(mat4 transform_projection, vec4 vertex_position) {
 uniform WHP vec4 rect; uniform WHP float rad; uniform WHP float lip; uniform WHP float unit; uniform float res;
 uniform WHP float px; uniform WHP float skew; uniform WHP float bw;
 uniform vec3 top; uniform vec3 foot; uniform vec3 edge; uniform vec3 c1; uniform vec3 c2;
-uniform WHP float t; uniform float strong; uniform float alpha; uniform WHP float sweep; uniform WHP float reach;
+uniform WHP float t; uniform float strong; uniform float alpha; uniform WHP float reach;
 WHP float hash(WHP vec2 p) {
   WHP vec3 a = fract(vec3(p.xyx) * 0.1031);
   a += dot(a, a.yzx + 33.33);
@@ -106,11 +106,6 @@ vec4 effect(vec4 c, Image tx, vec2 tc, vec2 sc) {
       // (a plate: bevelled all through, as the menus' keys are)
       float k = px > 0.0 ? step(in1, px * 1.01) : 1.0 - smoothstep(0.0, unit * 1.5, in1);
       f += (l > 0.0 ? vec3(0.50) * l : edge * 0.55 * l) * k;
-    }
-    WHP float u = (p.x + p.y * 0.55 - sweep) / unit;
-    if (abs(u) < 30.0) {
-      float w = px > 0.0 ? step(abs(u), 5.0) + step(abs(u - 9.0), 1.0) : exp(-u * u * 0.03) + exp(-(u - 14.0) * (u - 14.0) * 0.4) * 0.6;
-      f += (vec3(1.0) - f) * w * 0.34;
     }
     r = vec4(mix(r.rgb, f, cf), max(r.a, cf));
   }

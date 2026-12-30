@@ -494,6 +494,50 @@ do
   T.eq(Dg._.trainer(tid).class, Dg._.flat(info.className), "and the game's again")
 end
 
+-- ------- who's talking and Yes / No by the cart's own numbers, whatever the words are
+do
+  local who = dofile("mods/woob_os/src/dialogue_who.lua")[GAME]
+  local Sp = req("src.core.game3.scripting.space")
+  local vm0 = Sp.vm
+  local look, at
+  for k, list in pairs(who) do if k ~= "name" and k ~= "none" then look, at = k, list:match("%x+") break end end
+  local function run(rows, i, data0)
+    Sp.vm = { ctx = { selectedLocalId = 0, pc = { listKey = "s", index = i }, stack = {}, data = { [0] = data0 } }, adapters = {},
+              scripts = { s = rows }, isRunning = function() return true end }
+  end
+  run({ { op = "message", ptr = "g3:08" .. at }, { op = "waitmessage" } }, 3)
+  say("Jemand: Hallo, du!")
+  frame(1)
+  T.check(m.look and m.look.key == look and m.name == "Jemand" and line(1) == "Hallo, du!", "the cart's message by its address: " .. look .. ", its name in small letters")
+  run({ { op = "message", ptr = 0 } }, 2, "g3:08" .. at)
+  say("ohne Namen")
+  frame(1)
+  T.check(m.look and m.look.key == look and m.name == nil, "through a shared script; the name left out of a translation")
+  run({ { op = "message", ptr = "g3:08" .. who.none:match("%x+") } }, 2)
+  say("SAC : 3 objets")
+  frame(1)
+  T.check(m.name == nil and line(1) == "SAC : 3 objets", "a word and a colon that's nobody's name")
+  run({ { op = "message", ptr = "g3:08ffffff" } }, 2)
+  say("Jemand: Hallo")
+  frame(1)
+  T.check(m.look == nil and m.name == nil, "a message that isn't the cart's: told by its letters")
+  local yes = ({ firered = 0, leafgreen = 0, emerald = 94 })[GAME]
+  if yes then
+    say("Hm?", { stay = true })
+    run({ { op = "multichoice", 20, 8, yes, 0 } }, 2)
+    Choice.multi({ "Aye", "Nay" }, 0, noop, {})
+    frame(2)
+    T.check(m.yesno, "Yes / No by the list's number")
+    run({ { op = "multichoice", 20, 8, yes + 1, 0 } }, 2)
+    Choice.reset() frame(1)
+    Choice.multi({ "Aye", "Nay" }, 0, noop, {})
+    frame(2)
+    T.check(not m.yesno, "another list isn't")
+    Choice.reset()
+  end
+  Sp.vm = vm0
+end
+
 -- ------- garbage
 say("A quiet line of words\nand another one here.")
 frame(400)

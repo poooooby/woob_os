@@ -1,0 +1,236 @@
+-- Standalone: luajit mods/woob_os/tests/battleui_test.lua [game] (from the gen1recomp root; needs that cart
+-- imported, Emerald by default).
+--
+-- A battle's boxes, words and menus in WoobOS's look (src/battleui.lua, src/apps/battleui_view.lua): off unless turned
+-- on; the game's own draws noted and drawn by ours, its menu's mode given back every time; the boxes' names, HP and
+-- conditions; a hit's type and number; the marks inside the window; taps on the game's own cursor; a failure of ours =
+-- the game's own boxes back. The game's draw is stood in for (which of its parts it calls, in its order).
+package.path = "./?.lua;./?/init.lua;" .. package.path
+
+local T = require("tests.modkit")
+local GAME = arg[1] or "emerald"
+
+local clock = 100
+local function noop() end
+local fontOf = {}
+local function newFont(px, size)
+  if type(px) ~= "number" then px = size or 12 end
+  local f = fontOf[px]
+  if not f then
+    f = { getWidth = function(_, s) return #tostring(s) * px * 0.55 end, getHeight = function() return px * 1.2 end,
+          getWrap = function(_, s) return 0, { s } end }
+    fontOf[px] = f
+  end
+  return f
+end
+local G = setmetatable({ newFont = newFont, getFont = function() return newFont(12) end,
+                         getDimensions = function() return 1080, 2400 end,
+                         newMesh = function() error("no meshes headless") end },
+                       { __index = function() return noop end })
+love = { timer = { getTime = function() return clock end }, graphics = G }
+
+require("src.core.GameVersion").set(GAME)
+do
+  local CacheBlob = require("src.import.CacheBlob")
+  require("src.core.game3.dataset").cache = function()
+    return {
+      read = function(_, rel)
+        local f = io.open(GAME .. "/" .. rel, "rb")
+        if not f then return nil end
+        local bytes = f:read("*a")
+        f:close()
+        return CacheBlob.decode(rel, bytes)
+      end,
+      exists = function(_, rel)
+        local f = io.open(GAME .. "/" .. rel, "rb")
+        if f then f:close() end
+        return f ~= nil
+      end,
+    }
+  end
+end
+
+-- the game's battle draw, its parts called as it calls them
+local Ui, Battle = require("src.core.game3.battle.ui"), require("src.core.game3.battle")
+local H, Chrome = require("src.core.game3.battle.healthbox"), require("src.ui.game3.battle_chrome")
+local Anim, Choice = require("src.core.game3.battle.anim"), require("src.ui.game3.choice")
+local own = { box = 0, panel = 0, frames = 0, seen = nil }
+H.draw = function() own.box = own.box + 1 end
+Chrome.drawPanel = function() own.panel = own.panel + 1 end
+Ui.drawMenuFrames = function() own.frames = own.frames + 1 end
+Ui.voiceoverDim = function() return 0 end
+Anim.tweenHp = function() end
+Ui.draw = function()
+  local st = Ui._st
+  H.draw("enemy", st.enemy, {})
+  H.draw("player", st.player, {})
+  Chrome.drawPanel(Ui._mode == "menu" and "command" or Ui._mode == "moves" and "moves" or "none")
+  own.seen = Ui._mode
+  Ui.drawMenuFrames("command")
+  Ui.voiceoverDim()
+  if own.choice then Choice.draw() end
+end
+
+local run = T.sdk.loadMods({ "mods/woob_os" }, { data = {}, generation = 3 })
+T.eq(#run.errors, 0, "loads clean (" .. tostring(run.errors[1]) .. ")")
+run.loader.events:emit("game.ready", {})
+local X = run.loader.exports.woob_os._test
+local Bu, V = X.battleUi, X.battleUiView
+T.check(Bu ~= nil and V ~= nil, "it's there")
+local opts = run.loader.modOptions
+opts.woob_os = opts.woob_os or {}
+local o = opts.woob_os
+local d0 = Ui.draw
+Bu.wrap()
+T.check(Ui.draw == d0, "wrapped again: the same wrap")
+
+local Party, P = require("src.core.game3.party"), require("src.core.game3.pokemon")
+local function mon(n, lv, moves)
+  local list = { party = {} }
+  Party.giveMon(list, P.speciesFromNational(n), lv)
+  local m = list.party[1]
+  m.moves, m.pp, m.maxPp = moves or { 33 }, {}, {}
+  for i = 1, #m.moves do m.pp[i], m.maxPp[i] = 10, 20 end
+  return m
+end
+local function battler(id, m, t1)
+  return { id = id, side = id % 2 == 0 and "player" or "enemy", mon = m, species = P.speciesOf(m), type1 = t1, type2 = t1 }
+end
+local torchic, seedot = mon(255, 14, { 52, 64, 45, 91 }), mon(273, 9)
+local st = { wild = true, playerParty = { torchic, mon(25, 14), mon(129, 14) }, foeParty = { seedot }, absent = {} }
+st.playerParty[2].status1, st.playerParty[3].hp = 8, 0
+st.player, st.enemy = battler(0, torchic, 10), battler(1, seedot, 12)
+st.battlers = { [0] = st.player, [1] = st.enemy }
+Ui._st, Ui._mode, Ui._headless, Ui._menuIndex, Ui._moveIndex, Ui._active, Ui._queue = st, "menu", nil, 1, 1, 0, {}
+Battle._active, Battle._st, Battle._phase = true, st, "command"
+
+-- (the boxes slid in already)
+for _, hb in pairs(Anim.stage() and Anim.stage().healthbox or {}) do if type(hb) == "table" then hb.visible, hb.ox, hb.oy = true, 0, 0 end end
+
+local S = 4
+local VP = { width = 960, height = 640, gameX = 0, gameY = 0, gameWidth = 960, gameHeight = 640, scale = S }
+local R = require("src.render.Renderer")
+R.frameRects = function() return { uox = 0, uoy = 0, Ux = S } end
+local function frames(n)
+  local up
+  for _ = 1, n or 1 do
+    clock = clock + 1 / 60
+    Ui.draw()
+    up = Bu.frame(G, VP)
+  end
+  return up
+end
+
+-- ------- when it's ours
+T.check(not frames(2), "off unless turned on")
+T.check(own.box == 4 and own.panel == 2 and own.frames == 2, "off: the game's own draws")
+o.battleUi = true
+own.box, own.panel, own.frames = 0, 0, 0
+T.check(frames(40), "on: ours")
+local s = Bu.state()
+T.check(not s.failed, "nothing failed")
+T.check(own.box == 0 and own.panel == 0 and own.frames == 0, "on: none of the game's boxes")
+T.check(own.seen ~= "menu", "the game's menu: not drawn")
+T.eq(Ui._mode, "menu", "its mode given back")
+o.modernMenus = false
+T.check(not frames(1), "Modern Menus off: the game's")
+o.modernMenus = nil
+Ui._mode = "bag"
+frames(1)
+T.check(Bu.state().panel == nil, "the game's Bag over it: not ours")
+Ui._mode = "menu"
+frames(40)
+
+-- ------- the boxes, the commands
+s = Bu.state()
+local foe, me = s.boxes[1], s.boxes[0]
+T.check(foe.name == "Seedot" and foe.lv == 9 and me.name == "Torchic" and me.lv == 14, "the names, the levels")
+T.check(me.hp == torchic.hp and me.max > 0, "its HP")
+T.check(foe.nTypes == 1 and foe.types[1] == 12 and me.types[1] == 10, "the types")
+s = Bu.state()
+T.eq(s.panel, "command", "the commands")
+T.eq(table.concat(s.ask.labels, "|"), "FIGHT|BAG|POKÉMON|RUN", "their words")
+T.check(s.ask.party[1] == "ok" and s.ask.party[2] == "hurt" and s.ask.party[3] == "out" and not s.ask.party[4], "POKéMON: how the party is")
+local xs = {}
+for i = 1, 4 do
+  local x, y = V.at(i)
+  T.check(x and x > 0 and x < 960 and y > 112 * S and y < 160 * S, "command " .. i .. " under the picture")
+  xs[i] = { x, y }
+end
+T.check(xs[1] and xs[4] and xs[2][1] > xs[1][1] and xs[3][2] > xs[1][2] and xs[2][2] == xs[1][2], "two by two, as the game's cursor goes")
+
+-- ------- a hit, a cure
+Bu.on("battle.damage_dealt", { damage = 7, targetId = 1, move = { type = 10 }, effectiveness = 20 })
+Anim.tweenHp("enemy", foe.hp, foe.hp - 7)
+T.check(foe.hitNow and foe.hitNow.fx == "fire" and foe.hitNow.n == 7 and foe.hitNow.word, "a Fire hit: flames, its number, its word (" .. tostring(foe.hitNow and foe.hitNow.fx) .. ")")
+frames(30)
+Anim.tweenHp("enemy", 3, 9)
+T.check(foe.healAt ~= nil and foe.hitAt == nil, "a cure: its light")
+frames(30)
+T.check(not Bu.state().failed, "both drawn")
+
+-- ------- taps
+local function tap(id)
+  local x, y = V.at(id)
+  Bu.pointer({ phase = "pressed", id = 1, x = x, y = y, gameX = x, gameY = y })
+  frames(3)
+  Bu.pointer({ phase = "released", id = 1, x = x, y = y, gameX = x, gameY = y })
+  frames(14)
+end
+tap(3)
+T.eq(Ui._menuIndex, 3, "a tap on POKéMON: the game's own cursor there")
+Ui._menuIndex, Ui._mode = 1, "moves"
+frames(20)
+s = Bu.state()
+T.check(s.panel == "moves" and s.ask.n == 4 and s.ask.moves[1].name == "Ember" and s.ask.moves[1].pp == "PP 10/20", "the moves, their PP")
+T.eq(Ui._mode, "moves", "the moves' mode given back")
+tap(2)
+T.eq(Ui._moveIndex, 2, "a tap on a move: the game's cursor there")
+
+-- ------- a question: the scene dimmed behind it, clear again after
+do
+  T.eq(Bu.state().veil, 0, "no question: not dimmed")
+  Choice.active, Choice.options, Choice.cursor, Choice.kind, Choice.generation = true, { "YES", "NO" }, 1, "yesno", 77
+  own.choice = true
+  frames(30)
+  T.check(Bu.state().m.nChoices == 2 and Bu.state().veil == 1, "a question: dimmed behind its answers")
+  own.choice, Choice.active, Choice.options = nil, false, nil
+  frames(20)
+  T.eq(Bu.state().veil, 0, "answered: clear again")
+end
+
+-- ------- WoobleView's bands: the marks on a box never leave the window
+Bu.state().deps.uiMap = function() return { x = 0, y = 0, sx = S, banded = true, topY = -14 * S, split = 40 } end
+local K, tops = X.kit, {}
+local foeBox = Bu.state().boxes[1]
+local place0 = K.place
+local box1 = V.box
+K.place = function(g, x, y, sc, t) tops.y, tops.s = y, sc return place0(g, x, y, sc, t) end
+V.box = function(m, t) if m == foeBox then tops[1], tops[2] = tops.y, tops.s end return box1(m, t) end
+frames(1)
+K.place, V.box = place0, box1
+T.check(tops[1] and tops[1] + (foe.y - 6.5) * tops[2] >= 0, "the foe's marks inside the window")
+T.check(tops[2] < S, "the box a little smaller than the game's")
+Bu.state().deps.uiMap = nil
+
+-- ------- the garbage, then a failure of ours
+frames(200)
+local best = 1e9
+for _ = 1, 6 do
+  collectgarbage() collectgarbage("stop")
+  local g0 = collectgarbage("count")
+  for _ = 1, 60 do clock = clock + 1 / 60 Ui.draw() Bu.frame(G, VP) end
+  best = math.min(best, (collectgarbage("count") - g0) / 60)
+  collectgarbage("restart")
+end
+T.check(best < 2.5, ("next to no garbage: %.2f KB a frame"):format(best))
+local box0 = V.box
+V.box = function() error("on purpose") end
+frames(1)
+V.box = box0
+own.box, own.panel = 0, 0
+frames(2)
+T.check(Bu.state().failed and own.box == 4 and own.panel == 2, "ours failed: the game's own boxes back for good")
+T.eq(Ui._mode, "moves", "and its mode")
+
+T.finish("woob_os battle UI (" .. GAME .. ")")

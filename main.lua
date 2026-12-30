@@ -131,7 +131,9 @@ return function(mod)
                startPad = loadSibling(mod, "src/startpad.lua"), startView = loadSibling(mod, "src/apps/startpad_view.lua"),
                savePad = loadSibling(mod, "src/savepad.lua"), saveView = loadSibling(mod, "src/apps/savepad_view.lua"),
                dialogue = loadSibling(mod, "src/dialogue.lua"), dialogueView = loadSibling(mod, "src/apps/dialogue_view.lua"),
-               dialogueLooks = loadSibling(mod, "src/dialogue_looks.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua") }
+               dialogueLooks = loadSibling(mod, "src/dialogue_looks.lua"), dialogueWho = loadSibling(mod, "src/dialogue_who.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua"),
+               battleUi = loadSibling(mod, "src/battleui.lua"), battleUiView = loadSibling(mod, "src/apps/battleui_view.lua"),
+               battleUiShaders = loadSibling(mod, "src/battleui_shaders.lua") }
   local Arrange = loadSibling(mod, "src/arrange.lua")
   local makeMart, martWindow = loadSibling(mod, "src/mart.lua"), loadSibling(mod, "src/apps/mart.lua")
   -- the real shops: every shop counter opens the Mart full screen (src/realshop.lua; src/shop.lua the
@@ -1803,6 +1805,7 @@ return function(mod)
         omni = SC.omniOn,
         gimmicks = SC.battleGimmicks and SC.battleGimmicks(engine, { other = SC.other, log = say,
           hosting = function() return SC.pad ~= nil and SC.pad.hosting() end }) or nil,
+        asked = function() return SC.asked ~= nil and SC.asked() end,
         gear = SC.kantoGear, save = mod.save, sprite = env.dexSprite, haptic = env.haptic,
         se = function(name, alt) Sh.se(name, alt) end,
         tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end,
@@ -1895,7 +1898,7 @@ return function(mod)
     local okD, errD = pcall(function()
       local keys = SC.battleView(Kit, env, { words = SC.padWords, shaders = SC.battleShaders, log = SC.say })
       SC.dlgView = SC.dialogueView(Kit, env, { words = SC.padWords, keys = keys, shaders = SC.dialogueShaders, log = SC.say })
-      SC.dlg = SC.dialogue(engine, { K = Kit, T = T, view = SC.dlgView, looks = SC.dialogueLooks, now = env.now,
+      SC.dlg = SC.dialogue(engine, { K = Kit, T = T, view = SC.dlgView, looks = SC.dialogueLooks, who = SC.dialogueWho, now = env.now,
         haptic = env.haptic, omni = SC.omniOn, log = SC.say, has = Tf and Tf.has,
         on = function() return option("modernMenus", true) ~= false and option("dialogueBoxes", false) == true end,
         tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end })
@@ -1906,7 +1909,35 @@ return function(mod)
     end
   end
   env.dialogueBoxes = function() return SC.dlg ~= nil end
-  Sh = makeShell(mod, { sfx = SC.ui, battlePad = SC.pad, startPad = SC.start, savePad = SC.save, dialogue = SC.dlg, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+  -- a battle's boxes, words and menus in WoobOS's look (src/battleui.lua; the option "battleUi", under Modern Menus)
+  if SC.battleUi and SC.battleUiView and SC.battleUiShaders and SC.dlg and SC.padWords then
+    local okU, errU = pcall(function()
+      local function part(id, name)
+        local m = SC.other(id)
+        return m and m.exports and m.exports[name] or nil
+      end
+      local function keys() return SC.battleView(Kit, env, { words = SC.padWords, shaders = SC.battleShaders, log = SC.say }) end
+      local talk = SC.dialogueView(Kit, env, { words = SC.padWords, keys = keys(), shaders = SC.dialogueShaders, log = SC.say })
+      SC.buView = SC.battleUiView(Kit, env, { words = SC.padWords, keys = keys(), dialogue = talk, shaders = SC.battleUiShaders, log = SC.say })
+      SC.bu = SC.battleUi(engine, { K = Kit, T = T, view = SC.buView, dlg = SC.dlg, now = env.now, haptic = env.haptic,
+        omni = SC.omniOn, log = SC.say, pad = SC.pad,
+        on = function() return option("modernMenus", true) ~= false and option("battleUi", false) == true end,
+        eff = function() return option("touchMatchup", "limited") end,
+        tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end,
+        uiMap = function() local f = part("gen3-hd-sprites", "uiMap") return f and f() or nil end,
+        claim = function(on) local f = part("gen3-hd-sprites", "claimBattleText") if f then f("woob_os", on) end end,
+        drop = function() local f = part("gen3-hd-sprites", "boxDrop") return f and f() or 0 end,
+        hud = function() return part("national_dex_gen3", "battleHud") end,
+        dynamax = function(b) local f = part("max_raids", "dynamaxShown") if f then return f(b) end return false end })
+      SC.asked = function() return SC.bu.taking() end
+    end)
+    if not okU then
+      SC.bu = nil
+      mod.log:warn("no battle boxes: %s", tostring(errU))
+    end
+  end
+  env.battleUi = function() return SC.bu ~= nil end
+  Sh = makeShell(mod, { sfx = SC.ui, battlePad = SC.pad, startPad = SC.start, savePad = SC.save, dialogue = SC.dlg, battleUi = SC.bu, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         gearPanel = GearPanel,
                         notify = Nt, tick = tick, frame = frame, session = session,
                         townmap = TownMap, scenes = SC.host, map3d = env.map3d, pokenav = Pokenav,
@@ -2137,6 +2168,10 @@ return function(mod)
       local okD, errD = pcall(SC.dlg.wrap)
       if not okD then mod.log:warn("the dialogue boxes keep their own look: %s", tostring(errD)) end
     end
+    if SC.bu then
+      local okU, errU = pcall(SC.bu.wrap)
+      if not okU then mod.log:warn("the battle's boxes keep their own look: %s", tostring(errU)) end
+    end
     -- (Kanto Gear on: the touch panel's options out of the list -- MODS, OPTIONS, the launcher's)
     if not env.touchBattle() then pcall(SC.dropOptions, mod, loadSibling(mod, "options.lua")) end
     if SC.tc then
@@ -2254,6 +2289,7 @@ return function(mod)
   mod.events:on("checkpoint.restored", reloadSaved)
   -- (a new map or a loaded save: the next PC boots again)
   mod.events:on("map.entered", function() Sh.forget() end)
+  if SC.bu then mod.events:on("battle.damage_dealt", function(ev) SC.bu.on("battle.damage_dealt", ev) end) end
   -- (the Kanto Gear panel closed before the save changes: by save.loaded the engine has swapped the new session in, and
   -- a table's held win settled on close would be paid into the save just loaded. On Gen 3 the field is already torn
   -- down at save.loading -- no session -- and its windows settle into the session they were opened with, the one being
@@ -2329,7 +2365,7 @@ return function(mod)
     end
     return { pick = pick, isOpen = function() return picking ~= nil end }
   end)()
-  mod.exports._test = { dialogue = SC.dlg, dialogueView = SC.dlgView, startPad = SC.start, savePad = SC.save, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
+  mod.exports._test = { battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, startPad = SC.start, savePad = SC.save, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
                         mart = env.mart, auction = env.auction, slots = env.slots, casino = env.casino, cage = env.cage, pcgames = env.pcgames, gts = env.gts,
                         bank = env.bank, journal = env.journal, challenges = env.challenges, errands = env.errands,
                         swarm = env.swarm, news = env.news, story = env.story, pokecenter = env.pokecenter, menus = env.menus, scenes = SC.scenes, sceneHost = SC.host, optionsScreen = SC.options, modsScreen = env.modsScreen, objectives = env.objectives,

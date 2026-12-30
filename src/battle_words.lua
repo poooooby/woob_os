@@ -13,7 +13,8 @@
 --   Wd.flush()            the kept words let go (a window resized: their canvases may be blank)
 --
 -- The faces (assets/fonts, each SIL Open Font License 1.1, credited in the README): Goldman, M PLUS 1p Black for
--- Japanese; in the Retro themes Press Start 2P, x8y12pxDenkiChip for Japanese, both a dot to a whole number of pixels.
+-- Japanese, Black Han Sans for Korean; in the Retro themes Press Start 2P, x8y12pxDenkiChip, Galmuri 11 Bold, each a dot
+-- to a whole number of pixels. Letters none of them has (Chinese): the engine's own PlainPixel, drawn the same way.
 
 local floor, ceil, max, min, cos, sin, pi = math.floor, math.ceil, math.max, math.min, math.cos, math.sin, math.pi
 local WHITE = { 255, 255, 255 }
@@ -25,6 +26,10 @@ local FACES = {
   kana = { file = "assets/fonts/mplus/MPLUS1p-Black.ttf", lean = 0.18, k = 0.94, cap = 0.76, tall = 0.82 },
   pixel = { file = "assets/fonts/pressstart/PressStart2P-Regular.ttf", lean = 0, cap = 0.875, dot = 8 },
   pixelKana = { file = "assets/fonts/denkichip/x8y12pxDenkiChip.ttf", lean = 0, cap = 0.76, tall = 0.82, dot = 12, gap = true },
+  hangul = { file = "assets/fonts/blackhansans/BlackHanSans-Regular.ttf", lean = 0.18, k = 1.04, cap = 0.72, tall = 0.80 },
+  pixelHangul = { file = "assets/fonts/galmuri/Galmuri11-Bold.ttf", lean = 0, cap = 0.75, tall = 0.92, dot = 12 },
+  any = { engine = "assets/fonts/plainpixel/PlainPixel-Regular.ttf", lean = 0.12, k = 1.1, cap = 0.76, tall = 0.86, heavy = true },
+  pixelAny = { engine = "assets/fonts/plainpixel/PlainPixel-Regular.ttf", lean = 0, cap = 0.76, tall = 0.86, dot = 15, heavy = true },
 }
 
 -- Press Start 2P squeezes an accented capital into a capital's height: its plain capital at full height instead, the
@@ -78,7 +83,7 @@ return function(K, deps)
     local f = of[p]
     if not f then
       local F = FACES[face]
-      if data[face] == nil then data[face] = deps.font and deps.font(F.file) or false end
+      if data[face] == nil then data[face] = F.engine or deps.font and deps.font(F.file) or false end
       if not data[face] then return nil end
       -- (sized in the device's pixels: the canvases are too)
       f = love.graphics.newFont(data[face], p, F.dot and "mono" or "normal", 1)
@@ -87,40 +92,44 @@ return function(K, deps)
     end
     return f
   end
-  -- (words for the kit's own type: hangul, which none of the faces has, a character the Japanese face lacks -- Chinese --
-  -- and in the pixel faces any letter they lack: their dots are no size for another face's)
-  local probes, plainOf, nPlain = {}, {}, 0
-  local function plain(s)
+  -- the face a word is written in, kept per word: Korean, Japanese and Chinese by its letters, and the engine's own where
+  -- that one lacks some of them (a pixel face with any other's letters in it is no size for them; the smooth Latin one
+  -- has Inter behind it)
+  local probes, faceOf, nFace = {}, {}, 0
+  local function faceFor(s)
     local at = K.retro() and 2 or 1
-    local of = plainOf[at]
-    if not of then of = {} plainOf[at] = of end
-    local v = of[s]
-    if v == nil then
-      v = s:find("[\234-\237]") ~= nil
-      if not v and (isKana(s) or at == 2 and s:find("[\128-\255]")) then
-        local face = at == 1 and "kana" or isKana(s) and "pixelKana" or "pixel"
-        local dot = FACES[face].dot
-        if fontOf(face, dot or 12) then
+    local of = faceOf[at]
+    if not of then of = {} faceOf[at] = of end
+    local face = of[s]
+    if face == nil then
+      local hangul = s:find("[\234-\237]") ~= nil
+      if at == 2 then face = hangul and "pixelHangul" or isKana(s) and "pixelKana" or "pixel"
+      else face = hangul and "hangul" or isKana(s) and "kana" or "latin" end
+      if face ~= "latin" and s:find("[\128-\255]") then
+        local size = FACES[face].dot or 12
+        if fontOf(face, size) then
           local f = probes[face]
-          if not f then f = love.graphics.newFont(data[face], dot or 12, dot and "mono" or "normal", 1) probes[face] = f end
+          if not f then f = love.graphics.newFont(data[face], size, FACES[face].dot and "mono" or "normal", 1) probes[face] = f end
           for ch in s:gmatch(CHAR) do
-            if #ch > 1 and not CAPS[ch] and f.hasGlyphs and not f:hasGlyphs(ch) then v = true break end
+            if #ch > 1 and not CAPS[ch] and f.hasGlyphs and not f:hasGlyphs(ch) then
+              face = at == 2 and "pixelAny" or "any"
+              break
+            end
           end
         end
       end
-      if nPlain > 400 then plainOf, nPlain = {}, 0 of = {} plainOf[at] = of end
-      of[s], nPlain = v, nPlain + 1
+      if nFace > 400 then faceOf, nFace = {}, 0 of = {} faceOf[at] = of end
+      of[s], nFace = face, nFace + 1
     end
-    return v
+    return face
   end
-  -- the face, its size in device pixels, and how many of them a pixel face's dot takes
+  -- its size in device pixels, and how many of them a pixel face's dot takes
   local function pick(s, size)
     local dev = size * K.sc * Wd.dpi()
-    if K.retro() then
-      if isKana(s) then return "pixelKana", 12, max(1, floor(dev / 12 + 0.2)) end
-      return "pixel", 8, max(1, floor(dev * 0.1 + 0.4))
-    end
-    local face = isKana(s) and "kana" or "latin"
+    local face = faceFor(s)
+    local dot = FACES[face].dot
+    if dot == 8 then return face, 8, max(1, floor(dev * 0.1 + 0.4)) end
+    if dot then return face, dot, max(1, floor(dev / dot + 0.2)) end
     return face, max(7, floor(dev * FACES[face].k + 0.5)), 1
   end
   local function lineW(f, s, gap)
@@ -139,7 +148,6 @@ return function(K, deps)
   local function gapOf(face, p) return FACES[face].gap and p / 12 or 0 end
 
   function Wd.width(s, size)
-    if not dead and plain(s) then return K.width(s, size) end
     local face, p, z = pick(s, size)
     local f = not dead and fontOf(face, p)
     if not f then return K.width(s, size) end
@@ -252,6 +260,8 @@ return function(K, deps)
       end
       G.setColor(1, 1, 1, 1)
       put(0, 0)
+      -- (the engine's face is thin: a second stroke by the first)
+      if F.heavy then put(dotted and 1 or p / 15, 0) end
     end)
     G.setShader()
     -- (the target back before the pop: it would put the scissor back for the wrong one)
@@ -289,7 +299,7 @@ return function(K, deps)
     if not s or s == "" then return end
     if w then size = shrink(s, size, w) end
     a = a or 1
-    if not ready() or plain(s) then
+    if not ready() then
       K.bold(s, x, cy - size * 0.62, size, ink or WHITE, align, align and box or nil, a)
       return
     end

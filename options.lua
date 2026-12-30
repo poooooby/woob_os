@@ -216,6 +216,14 @@ return {
     description = "FireRed, LeafGreen, Ruby, Sapphire and Emerald: what people say, signs, Yes / No and lists of answers in WoobOS's theme, with a look of their own for trainers: moving scenes for Gym Leaders, the Elite Four, Champions, rivals and the villain teams. Tap an answer to pick it, the box to go on. Not in battles, nor while OmniUI draws the boxes.",
   },
   {
+    key = "battleUi",
+    label = "- Battle UI",
+    type = "toggle",
+    default = false,
+    visible_if = { key = "modernMenus", equals = true },
+    description = "FireRed, LeafGreen, Ruby, Sapphire and Emerald: a battle's HP boxes, text, commands, moves and Yes / No in WoobOS's theme. The boxes show what a Pokémon has -- a burn, a freeze, low HP, and with WoobleDex and Galar Rising a Mega Evolution, Terastallization, Z-Power or Dynamax -- and take each hit by its type. Not while OmniUI draws the battle.",
+  },
+  {
     key = "gearMenus",
     label = "- Kanto Gear Battle Menus",
     type = "toggle",

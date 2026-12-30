@@ -150,6 +150,7 @@ return {
     ["settings.opt.touchBattle"] = "Touch Battle",
     ["settings.opt.touchStart"] = "Touch START Menu",
     ["settings.opt.dialogueBoxes"] = "Dialogue Boxes",
+    ["settings.opt.battleUi"] = "Battle UI",
     ["settings.opt.touchMatchup"] = "Type Effectiveness",
     ["settings.opt.effDetailed"] = "Detailed",
     ["settings.opt.effLimited"] = "Limited",

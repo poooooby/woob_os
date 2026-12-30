@@ -37,8 +37,25 @@ The **Dialogue** option (Dialogue Boxes in Settings) puts the words people say, 
 in WoobOS's theme, on FireRed, LeafGreen, Ruby, Sapphire and Emerald. Trainers have a box of their own with their name on
 it. Gym Leaders, the Elite Four, the Champion, your rival and Teams Rocket, Aqua and Magma have moving scenes: water for
 a Water-type Leader, flames for a Fire-type one, and so on. Swimmers, Hikers, Bug Catchers and everyone else have a still
-one. Tap an answer to pick it, or the box to go on; buttons work as ever. It's off until you turn it on, and battles keep
-the game's own box.
+one. Tap an answer to pick it, or the box to go on; buttons work as ever. It's off until you turn it on. Battles
+have an option of their own, below.
+
+## ⚔️ In battle
+
+The **Battle UI** option dresses a whole battle in WoobOS's theme on FireRed, LeafGreen, Ruby, Sapphire and Emerald: both
+sides' HP boxes, the words, Fight / Bag / Pokémon / Run, your moves in their types' colours, and Yes and No. The boxes
+react to what's going on:
+
+- **Conditions:** a burned Pokémon's box burns, a frozen one ices over, poison drips, paralysis crackles, and a sleeping
+  one drifts among the stars. Low HP pulses a slow red. They stack.
+- **Hits:** the box shakes with the move's type (flames, leaves, lightning, water and more), with the damage and how
+  effective it was. Healing runs a light up the bar, and a level up flashes gold.
+- **Stats:** a small tag beside the box for each stat raised or lowered.
+- **WoobleDex and Galar Rising:** Mega Evolution, Terastallization, Z-Power and Dynamax each give the box a frame of
+  their own, over whatever condition it has.
+
+The Pokémon button shows how your party is doing, and Type Matchup's tags are on the moves. Tap or use buttons. It's off
+until you turn it on, and OmniUI's battle screens stay when that's on.
 
 ## 🎒 The Bag
 

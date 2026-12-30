@@ -29,7 +29,14 @@ All notable changes to this mod are documented here, in
   Yes and No, lists of answers and the money, Coins, Berry Powder and lift windows, in WoobOS's themes. Trainers have a
   look of their own: Gym Leaders by their type, the Elite Four, the Champion, rivals, Frontier Brains and Teams Rocket,
   Aqua and Magma with moving scenes (water, flames, grass, boulders and more), everybody else a still one, with their
-  name on a plate. Tap an answer to pick it, or the box to go on. Battles keep their own box.
+  name on a plate. Tap an answer to pick it, or the box to go on. Battles have Battle UI.
+- **Battle UI** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): a battle's HP boxes, words,
+  commands, moves and Yes / No in WoobOS's themes. The boxes react: a burn burns, a freeze ices over, poison drips,
+  paralysis crackles, sleep drifts, low HP pulses red, and each hit lands with its type's effect, its damage and how
+  effective it was. Healing and level ups light the box, and stat changes are tags beside it. WoobleDex's Mega Evolution,
+  Terastallization and Z-Power and Galar Rising's Dynamax have frames of their own, stacked with conditions. Works in
+  double battles, with WoobleView, by touch and beside Touch Battle. Under Modern Menus in WoobOS's options and in
+  Settings > Features.
 - **Drag to rearrange your party**: on the Pokémon menu, drag a Pokémon onto another with a finger or the mouse and the
   two trade places. On every game.
 - **Button Hints** (Auto, On, Off; Auto unless you change it): the row at the foot of WoobOS's screens that says what each

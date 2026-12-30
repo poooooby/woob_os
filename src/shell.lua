@@ -1428,6 +1428,18 @@ return function(mod, deps)
         if not top.drawUnder then return end
       end
     end
+    -- (a battle's own boxes, words and menus in our look: src/battleui.lua; under the touch panel)
+    if not h and deps.battleUi and G and type(viewport) == "table" then
+      local d0 = Gs.depth(G)
+      G.push("all")
+      G.origin()
+      G.setScissor()
+      G.setShader()
+      G.setBlendMode("alpha")
+      pcall(deps.battleUi.frame, G, viewport)
+      Gs.unwind(d0 and d0 + 1, G)
+      G.pop()
+    end
     -- (a battle's touch panel, under the picture on an upright screen: src/battlepad.lua; the touch pad, whose place
     -- it takes, put away while it's up)
     -- (and the START menu's keys and SAVE's page, over the field: src/startpad.lua, src/savepad.lua)
@@ -1545,6 +1557,7 @@ return function(mod, deps)
       if used ~= nil then return used end
     end
     if deps.calls and deps.calls.isOpen() then return deps.calls.pointer(ev) end
+    if deps.battleUi and deps.battleUi.pointer(ev) then return true end
     if deps.dialogue then
       local used = deps.dialogue.pointer(ev)
       if used ~= nil then return used end

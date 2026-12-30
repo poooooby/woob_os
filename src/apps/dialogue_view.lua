@@ -9,7 +9,8 @@
 --   V.hitAt(x, y) -> an answer's number | "box" | nil ; V.flush()
 --
 -- m: text (src/dialogue.lua's page, `book` every page of what's said: lines[i] = { n, runs[j] = { n, cum[k], ink } }), shown (how many letters) ; name ;
---    look ; sign ; arrow ; enter 0..1 ; sweep 0..1 | nil ; since (the scene's clock's start)
+--    look ; sign ; arrow ; enter 0..1 ; since (the scene's clock's start)
+--    high, foot, wide: a box of its own height, this far off the picture's foot, this wide (a battle's)
 --    choices[1..nChoices] (nShow of them from base + 1), sel, cols, pressId, pressK, rise 0..1 ; infos[1..nInfos] { label, value }
 
 local floor, ceil, max, min, sin, abs = math.floor, math.ceil, math.max, math.min, math.sin, math.abs
@@ -48,7 +49,6 @@ return function(K, env, deps)
   local function send(s, name, v) if s:hasUniform(name) then s:send(name, v) end end
   local function tone(to, c) to[1], to[2], to[3] = c[1] / 255, c[2] / 255, c[3] / 255 return to end
 
-  local sweepAt = -1e6
   -- a box: x, y, w, h units ; top, foot its paper, edge its frame's colour ; bw the frame's width (0: a plate) ;
   -- skew ; look (its scene) ; a clear
   local function box(x, y, w, h, rad, top, foot, edge, bw, skew, look, a)
@@ -77,7 +77,6 @@ return function(K, env, deps)
     s:send("foot", tone(B, foot))
     s:send("edge", tone(C, edge))
     s:send("alpha", a)
-    s:send("sweep", sweepAt)
     if look then
       send(s, "c1", tone(D, look.c1))
       send(s, "c2", tone(E, look.c2))
@@ -213,7 +212,7 @@ return function(K, env, deps)
     local w = 0
     for i = 1, m.nChoices do w = max(w, Wd.width(m.choices[i], size)) end
     local bw = min(max(tall and 70 or 52, w + 22), (room - 10 - (cols - 1) * 5) / cols)
-    km.sel, km.pressId, km.pressK, km.enter, km.sweep = m.sel, m.pressId, m.pressK or 0, m.rise or 1, m.sweep
+    km.sel, km.pressId, km.pressK, km.enter = m.sel, m.pressId, m.pressK or 0, m.rise or 1
     keys.reset(km, t)
     local x0 = right - bw * cols - (cols - 1) * 5
     if two and tall then x0 = right - bw end
@@ -263,21 +262,22 @@ return function(K, env, deps)
     local look, retro = m.look, K.retro()
     local name = K.themeName()
     local dark = name ~= "light" and name ~= "retro"
-    local bw = widthOf(room)
+    local bw = m.wide or widthOf(room)
     local x = (room - bw) / 2
-    local bottom = foot - FOOT - LIP + (1 - e) * 16
+    local bottom = foot - (m.foot or FOOT) - LIP + (1 - e) * 16
     local top, plateEnd = bottom, 0
     if m.text then
       local ts = K.textScale()
       local step = STEP * (1 + (ts - 1) * 0.9)
       local n = max(2, #m.text.lines)
       local bh = n * step + PADY * 2 - 1.5
+      local more = max(0, (m.high or 0) - bh)
+      bh = bh + more
       local wide = bw - PADX * 2 - 7
       local clear = look and (look.mark or look.letter) and 32 or nil
       local SIZE = sizeFor(m.text, wide, clear)
       local ma = clear and m.text.over and a * 0.26 or a
       top = bottom - bh
-      sweepAt = m.sweep and K.X(x) + (-60 + m.sweep * (bw + 160)) * sc + K.Y(top) * 0.55 or -1e6
       local P = PAPER[name] or PAPER.light
       local edge = look and look.edge or m.sign and GREY or BLUE
       if not retro then
@@ -299,7 +299,7 @@ return function(K, env, deps)
           K.sprite("type" .. look.mark, mx, my + float, s, 0, WHITE, ma)
         end
       end
-      words(m, x + PADX, top + PADY + (step - SIZE) / 2 - 1.6, step, inkOf(look, dark), a, SIZE, dark or look and look.top)
+      words(m, x + PADX, top + PADY + more / 2 + (step - SIZE) / 2 - 1.6, step, inkOf(look, dark), a, SIZE, dark or look and look.top)
       if m.arrow and m.nChoices == 0 then
         local ax, ay = x + bw - 10, top + bh - 7.4 + sin(t * 6) * 0.9
         K.col(dark and WHITE or DARK, 0.9 * a)

@@ -139,6 +139,7 @@ return {
     ["settings.opt.touchBattle"] = "タッチバトル",
     ["settings.opt.touchStart"] = "タッチSTARTメニュー",
     ["settings.opt.dialogueBoxes"] = "メッセージウィンドウ",
+    ["settings.opt.battleUi"] = "バトル画面",
     ["settings.opt.touchMatchup"] = "タイプの あいしょう",
     ["settings.opt.effDetailed"] = "くわしく",
     ["settings.opt.effLimited"] = "ひかえめ",

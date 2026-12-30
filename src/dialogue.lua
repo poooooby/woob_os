@@ -23,7 +23,6 @@ local ENTER, LEAVE, RISE = 0.26, 0.12, 0.30
 local AWAY = 0.30              -- (seconds gone after which it comes in afresh: between two boxes of one talk it stays)
 local FRESH = 0.5
 local DOWN, HOLD, UP = 0.05, 0.08, 0.10
-local SWEEP, SWEEP_EVERY = 1.15, 7
 local MOST = 7                 -- (answers shown at once in a list; more scroll)
 local PASSES = 3               -- (the game's draws since our last frame: more, and ours isn't running)
 local NEAR = 9                 -- (cells: who's near enough to be the one talking)
@@ -37,6 +36,8 @@ local INKS = {
 -- glyphs told by their number: the PkMn tiles, "Lv", small letters, the Pokéblock's word
 local GLYPH = { [0x34] = "Lv", [0x2C] = "er", [0x84] = "e", [0xA0] = "re", [0x77] = " ", [0x55] = "PO", [0x56] = "Ké",
                 [0x57] = "BL", [0x58] = "OC", [0x59] = "K" }
+-- each cart's list that asks Yes or No (its number, whatever it's written as)
+local YES_NO = { firered = 0, leafgreen = 0, emerald = 94 }
 -- the game's shared scripts that tell what the player got (nobody's words)
 local TELLS = { ["std:0"] = true, ["std:1"] = true, ["std:7"] = true, ["std:8"] = true, ["std:9"] = true }
 
@@ -142,7 +143,8 @@ return function(engine, deps)
   end
   -- "ARCHIE: ..." -> his name and how many letters it takes (shown on the plate instead). In any language a translation
   -- brings: accented capitals, "MAMAN : ", a full-width colon; letters with no capitals (kana, hangul) by their length
-  local function spoken(list)
+  -- `sure`: the cart has a name there (src/dialogue_who.lua): it may be written with small letters
+  local function spoken(list, sure)
     local name, count, wide, spaced, last, colon = "", 0, false, false, nil, nil
     for i = 1, min(list.n, 24) do
       local c = list[i]
@@ -152,13 +154,13 @@ return function(engine, deps)
         if count == 0 then return nil end
         last = " "
       else
-        if NOT_NAME[c.s] or #c.s == 1 and c.s:find("[%d%l]") or smallLetter(c.s) and not (c.s == "\195\169" and last == "K") then return nil end
+        if NOT_NAME[c.s] or #c.s == 1 and c.s:find(sure and "%d" or "[%d%l]") or not sure and smallLetter(c.s) and not (c.s == "\195\169" and last == "K") then return nil end
         if last == " " then name, spaced = name .. " ", true end
         name, count, last = name .. c.s, count + 1, c.s
         wide = wide or c.s:byte() >= 227
       end
     end
-    if not colon or count < 2 or wide and (spaced or count > 8) then return nil end
+    if not colon or count < 2 or wide and not sure and (spaced or count > 8) then return nil end
     local nx = list[colon + 1]
     if nx and not nx.nl and not BLANK[nx.s] and not wide and list[colon].s == ":" then return nil end
     local at = colon
@@ -294,6 +296,41 @@ return function(engine, deps)
     local s = t.class ~= "" and who ~= "" and t.class .. " " .. who or who ~= "" and who or t.class
     return s ~= "" and s or nil
   end
+  -- the script's row that did `op` last, a few rows back from where it's waiting
+  local function lastRow(vm, op)
+    local pc = vm and vm.ctx and vm.ctx.pc
+    local rows = pc and vm.scripts and vm.scripts[pc.listKey]
+    if type(rows) ~= "table" then return nil end
+    local at = tonumber(pc.index) or 1
+    for i = at - 1, max(1, at - 4), -1 do
+      local row = rows[i]
+      if row and row.op and row.op:sub(1, #op) == op then return row end
+    end
+  end
+  -- who the cart has saying this message, by its address: a look's key | "name" (somebody else) | "none" (nobody: "IN
+  -- BAG: ") | nil (not one of the cart's, or nobody named)
+  local whoAt, whoGame = nil, nil
+  local function speaker()
+    local Sp, Rt = engine("src.core.game3.scripting.space"), engine("src.core.game3.runtime")
+    local vm = Sp and Sp.vm
+    if not (deps.who and vm and vm.ctx and call(vm.isRunning, vm)) then return nil end
+    local row = lastRow(vm, "message")
+    if not row then return nil end
+    local key = row.ptr or row[1]
+    if key == nil or key == 0 then key = vm.ctx.data and vm.ctx.data[0] end
+    if type(key) == "number" then key = ("g3:%08x"):format(key) end
+    local at = type(key) == "string" and key:match("^g3:08(%x+)$")
+    if not at then return nil end
+    local s = Rt and call(Rt.getSession)
+    local game = s and s.version or call(engine("src.core.GameVersion").get)
+    if whoGame ~= game then
+      whoAt, whoGame = {}, game
+      for look, list in pairs(deps.who[game] or {}) do
+        for a in list:gmatch("%x+") do whoAt[a] = look end
+      end
+    end
+    return whoAt[at]
+  end
   -- the trainer a person's own script fights
   local ofScript = {}
   local function fights(key)
@@ -359,7 +396,7 @@ return function(engine, deps)
     end
   end
   local pairAt = 0
-  local function whose(sign, name)
+  local function whose(sign, name, by)
     if sign then return nil, nil end
     local Sp, Ob = engine("src.core.game3.scripting.space"), engine("src.core.game3.objects")
     local vm = Sp and Sp.vm
@@ -388,13 +425,16 @@ return function(engine, deps)
       end
       look = look or L.of(spriteKeys()[spriteOf(eo, ctx, Sp.store) or -1])
     end
-    if not look and name then look = L.of(bystander(name, ctx, Sp.store)) end
+    -- (the cart's own message: whoever says it there, not the person the script began with ; a name read off the words
+    -- only for a message that isn't the cart's)
+    if by and by ~= "name" and by ~= "none" then look = L.of(by) or look
+    elseif by == nil and not look and name then look = L.of(bystander(name, ctx, Sp.store)) end
     if tells then who = nil end
     return look, who
   end
 
   -- ------- a box's page, read once
-  local book
+  local book, by
   local pagesOf, pageAt, colorsOf, text, unread, whoLook, whoName, nameSaid = nil, nil, nil, nil, false, nil, nil, nil
   local function read(Msg)
     local pages, at = Msg._pages, Msg._page
@@ -406,18 +446,19 @@ return function(engine, deps)
     if fresh then
       -- (one page only the game can draw: all of it the game's, not a box that changes looks halfway)
       unread, nameSaid, book = false, nil, {}
+      by = not sign and speaker() or nil
       for i = 1, #pages do
         local list = letters(pages[i], Msg._colors)
         if not list then unread = true break end
         local who, skip
-        if not sign then who, skip = spoken(list) end
+        if not sign and by ~= "none" then who, skip = spoken(list, by ~= nil) end
         book[i] = lay(list, skip or 0)
         book[i].name, book[i].book = who, book
       end
     end
     if unread or not book[at] then return false end
     local name = book[at].name
-    if fresh then whoLook, whoName = whose(sign, name) end
+    if fresh then whoLook, whoName = whose(sign, name, by) end
     if name then nameSaid = name end
     text = book[at]
     M.look, M.name, M.sign = whoLook, nameSaid or whoName, sign
@@ -449,8 +490,12 @@ return function(engine, deps)
       M.choices[i] = s or ""
     end
     -- (FireRed / LeafGreen ask some Yes / No as a list: the same cart words, the same two buttons)
-    -- (in a translation the list may hold the cart's words or the translated ones)
-    askYes = count == 2 and isWord(options[1], "gText_Yes") and isWord(options[2], "gText_No")
+    -- by the list's number ; else (another mod's list) by its words, the cart's or the translated ones
+    local Sp = engine("src.core.game3.scripting.space")
+    local vm = Sp and Sp.vm
+    local row = count == 2 and vm and vm.ctx and call(vm.isRunning, vm) and lastRow(vm, "multichoice")
+    local id = row and tonumber(row.listId or row[3])
+    askYes = id ~= nil and id == YES_NO[call(engine("src.core.GameVersion").get) or ""] or count == 2 and isWord(options[1], "gText_Yes") and isWord(options[2], "gText_No")
     press = nil
     return askOk
   end
@@ -653,8 +698,6 @@ return function(engine, deps)
     local F = mod("fade")
     M.fade = 1 - max(0, min(1, (F and tonumber(F.t) or 0) / 16))
     M.enter = max(0, min(1, (t - openAt) / ENTER))
-    local s = (t - openAt - 0.1) % SWEEP_EVERY / SWEEP
-    M.sweep = s <= 1 and s >= 0 and s or nil
     return draw(G, vp, area, t)
   end
   function Dg.frame(G, vp, area)
@@ -702,6 +745,6 @@ return function(engine, deps)
     pagesOf, askOf = nil, nil
   end
   function Dg.state() return { m = M, up = Dg.isUp(), failed = failed, press = press, passes = passes } end
-  Dg._ = { letters = letters, spoken = spoken, lay = lay, flat = flat, inWords = inWords, trainer = trainer, spriteKeys = spriteKeys, nameKeys = nameKeys }
+  Dg._ = { letters = letters, spoken = spoken, lay = lay, flat = flat, inWords = inWords, trainer = trainer, speaker = speaker, spriteKeys = spriteKeys, nameKeys = nameKeys }
   return Dg
 end

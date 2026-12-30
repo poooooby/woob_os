@@ -642,7 +642,7 @@ do
   end
   local F = require and loadfile("mods/woob_os/src/battle_words.lua")()(K, { shaders = {} }).FACES
   local set = {}
-  for k, v in pairs(F) do set[k] = cmap(v.file) end
+  for k, v in pairs(F) do if v.file then set[k] = cmap(v.file) end end   -- (the engine's own face is not in the mod)
   for _, l in ipairs({ "en", "de", "es", "fr", "it", "ja", "nb", "pt-br" }) do
     local words = dofile("mods/woob_os/lang/" .. l .. ".lua").strings
     local miss = {}

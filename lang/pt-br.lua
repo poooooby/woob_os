@@ -138,6 +138,7 @@ return {
     ["settings.opt.touchBattle"] = "Batalha por toque",
     ["settings.opt.touchStart"] = "Menu START por toque",
     ["settings.opt.dialogueBoxes"] = "Caixas de diálogo",
+    ["settings.opt.battleUi"] = "Interface de batalha",
     ["settings.opt.touchMatchup"] = "Eficácia dos tipos",
     ["settings.opt.effDetailed"] = "Detalhada",
     ["settings.opt.effLimited"] = "Limitada",

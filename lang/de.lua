@@ -139,6 +139,7 @@ return {
     ["settings.opt.touchBattle"] = "Touch-Kampf",
     ["settings.opt.touchStart"] = "Touch-START-Menü",
     ["settings.opt.dialogueBoxes"] = "Dialogfenster",
+    ["settings.opt.battleUi"] = "Kampfanzeige",
     ["settings.opt.touchMatchup"] = "Typeneffektivität",
     ["settings.opt.effDetailed"] = "Ausführlich",
     ["settings.opt.effLimited"] = "Begrenzt",
