@@ -4,7 +4,7 @@
 -- FireRed, LeafGreen, Ruby, Sapphire, Emerald, in the field.
 --
 --   Dg = Dialogue(engine, deps)   deps: K, T, view (V), looks (src/dialogue_looks.lua) ; on() -> the option ; omni() ->
---     OmniUI draws the boxes itself ; now() ; tap(btn) (a real press, for the next step) ; haptic(kind) ; log(fmt, ...)
+--     OmniUI draws the boxes itself ; has(ch) -> our fonts have that letter ; now() ; tap(btn) (a real press, for the next step) ; haptic(kind) ; log(fmt, ...)
 --   Dg.wrap()                once per process (game.ready)
 --   Dg.frame(G, vp, area) -> true   while one's up (the shell: render.hud, nothing else of ours open)
 --   Dg.pointer(ev) -> true | nil ; Dg.isUp() ; Dg.state() (tests, drivers)
@@ -40,8 +40,26 @@ local GLYPH = { [0x34] = "Lv", [0x2C] = "er", [0x84] = "e", [0xA0] = "re", [0x77
 -- the game's shared scripts that tell what the player got (nobody's words)
 local TELLS = { ["std:0"] = true, ["std:1"] = true, ["std:7"] = true, ["std:8"] = true, ["std:9"] = true }
 
+-- spaces (a plain one, a no-break one, the narrow one, the ideographic one) ; what a name never holds
+local BLANK = { [" "] = true, ["\194\160"] = true, ["\226\128\175"] = true, ["\227\128\128"] = true }
+local SIGNS = { ["♂"] = true, ["♀"] = true }     -- (the kit draws these itself)
+local NOT_NAME = {}
+for c in ('! ? , " ( ) ¡ ¿ « » „ “ ” … ！ ？ 、 。 ， （ ） 「 」 『 』'):gmatch("%S+") do NOT_NAME[c] = true end
+-- a small letter beyond ASCII: Latin (ß apart), Greek, Cyrillic
+local function smallLetter(ch)
+  local a, b = ch:byte(1, 2)
+  if #ch ~= 2 then return false end
+  local cp = (a - 192) * 64 + b - 128
+  if cp >= 0xE0 and cp <= 0xFF then return cp ~= 0xF7 end
+  if cp >= 0x100 and cp <= 0x17F then
+    if cp >= 0x139 and cp <= 0x148 or cp >= 0x179 and cp <= 0x17E then return cp % 2 == 0 end
+    return cp ~= 0x178 and cp % 2 == 1
+  end
+  return cp >= 0x3AC and cp <= 0x3CE or cp >= 0x430 and cp <= 0x45F
+end
+
 return function(engine, deps)
-  local Dg = { INKS = INKS, tap = deps.tap }
+  local Dg = { INKS = INKS, tap = deps.tap, has = deps.has }
   local K, T, V, L = deps.K, deps.T, deps.view, deps.looks
   local function call(f, ...)
     if type(f) ~= "function" then return nil end
@@ -103,7 +121,10 @@ return function(engine, deps)
     for kind, val, cur in FF.scanTokens(text, colors) do
       local s
       if kind == "nl" then s = "\n"
-      elseif kind == "char" then s = val == "¥" and "₽" or val
+      elseif kind == "char" then
+        s = val == "¥" and "₽" or val
+        -- (a letter none of our fonts has: a translation that brings its own font draws it in the game's box)
+        if #val > 1 and s == val and not SIGNS[val] and Dg.has and not Dg.has(val) then return nil end
       elseif kind == "glyph" then
         if val == 0x53 then s = plain and "PK" or ""
         elseif val == 0x54 then s = plain and "MN" or K.PKMN
@@ -119,18 +140,29 @@ return function(engine, deps)
     list.n = n
     return list
   end
-  -- "ARCHIE: ..." -> his name and how many letters it takes (shown on the plate instead)
+  -- "ARCHIE: ..." -> his name and how many letters it takes (shown on the plate instead). In any language a translation
+  -- brings: accented capitals, "MAMAN : ", a full-width colon; letters with no capitals (kana, hangul) by their length
   local function spoken(list)
-    local line, n = "", 0
-    for i = 1, min(list.n, 18) do
-      if list[i].nl then break end
-      line, n = line .. list[i].s, i
+    local name, count, wide, spaced, last, colon = "", 0, false, false, nil, nil
+    for i = 1, min(list.n, 24) do
+      local c = list[i]
+      if c.nl then return nil end
+      if c.s == ":" or c.s == "\239\188\154" then colon = i break end
+      if BLANK[c.s] then
+        if count == 0 then return nil end
+        last = " "
+      else
+        if NOT_NAME[c.s] or #c.s == 1 and c.s:find("[%d%l]") or smallLetter(c.s) and not (c.s == "\195\169" and last == "K") then return nil end
+        if last == " " then name, spaced = name .. " ", true end
+        name, count, last = name .. c.s, count + 1, c.s
+        wide = wide or c.s:byte() >= 227
+      end
     end
-    local name = line:match("^([^:%d%l]+[^:%d%l%s]) ?: ") or line:match("^([^:%d%l]+[^:%d%l%s]) ?:$")
-    if not name or name:find("[!%?,\"%(]") then return nil end
-    local at = 0
-    for i = 1, n do if list[i].s == ":" then at = i break end end
-    while list[at + 1] and (list[at + 1].s == " " or list[at + 1].nl) do at = at + 1 end
+    if not colon or count < 2 or wide and (spaced or count > 8) then return nil end
+    local nx = list[colon + 1]
+    if nx and not nx.nl and not BLANK[nx.s] and not wide and list[colon].s == ":" then return nil end
+    local at = colon
+    while list[at + 1] and (BLANK[list[at + 1].s] or list[at + 1].nl) do at = at + 1 end
     return name, at
   end
   local function lay(list, skip)
@@ -198,6 +230,21 @@ return function(engine, deps)
     end
     return best
   end
+  -- a class's or a trainer's name as a translation mod has it: under the game's English in the engine's Strings, or the
+  -- class's own words put over the cart's; else as the game's data (which a mod may have changed too)
+  local function inWords(raw, label, i)
+    if type(raw) ~= "string" or raw == "" then return raw end
+    local S = engine("src.core.Strings")
+    local got = S and call(S.lookup, raw)
+    if type(got) == "string" and got ~= "" and got ~= raw then return got end
+    local RT = label and i and engine("src.core.game3.rom_text")
+    local key = RT and call(RT.key, label, i)
+    if key and RT.overrides and RT.overrides[key] ~= nil then
+      got = call(RT.plain, key)
+      if type(got) == "string" and got ~= "" then return got end
+    end
+    return raw
+  end
   local ofTrainer = {}
   local function trainer(tid)
     local got = ofTrainer[tid]
@@ -224,7 +271,7 @@ return function(engine, deps)
           key = key or plain and "rival" or elite and L.elite(mostly(info.party)) or L.leader(mostly(info.party))
         end
       end
-      got = { key = key, class = flat(info.className) or "", who = flat(info.name) or "", rival = rival ~= nil and (key == "rival" or key == "champion") }
+      got = { key = key, class = flat(inWords(info.className, "gTrainerClassNames", tonumber(info.class))) or "", who = flat(inWords(info.name)) or "", rival = rival ~= nil and (key == "rival" or key == "champion") }
     end
     ofTrainer[tid] = got
     return got
@@ -242,7 +289,7 @@ return function(engine, deps)
     if t.rival then
       local Tr = engine("src.core.game3.scripting.trainers")
       local info = Tr and call(Tr.info, t.id, { rivalName = rivalName() })
-      who = info and flat(info.name) or who
+      who = info and flat(inWords(info.name)) or who
     end
     local s = t.class ~= "" and who ~= "" and t.class .. " " .. who or who ~= "" and who or t.class
     return s ~= "" and s or nil
@@ -286,7 +333,11 @@ return function(engine, deps)
       if info and info.name and info.name ~= "" and names[info.name] == nil then
         local t = trainer(id)
         local look = t and L.of(t.key)
-        if look and look.live then names[info.name] = t.key end
+        if look and look.live then
+          names[info.name] = t.key
+          -- (and as a translation has it: the words name them so)
+          if t.who ~= "" and names[t.who] == nil then names[t.who] = t.key end
+        end
       end
     end
     return names
@@ -382,6 +433,11 @@ return function(engine, deps)
 
   -- ------- the answers, read once a question
   local askOf, askOk, askGen, askYes = nil, false, nil, false
+  local function isWord(s, key)
+    local RT, IR = engine("src.core.game3.rom_text"), engine("src.core.game3.scripting.text_ir")
+    if not RT then return false end
+    return s == call(RT.plain, key) or IR ~= nil and s == call(IR.toPlain, call(RT.ir, key), {})
+  end
   local function readAnswers(options, gen, count)
     if options == askOf and gen == askGen then return askOk end
     askOf, askGen, askOk = options, gen, true
@@ -393,8 +449,8 @@ return function(engine, deps)
       M.choices[i] = s or ""
     end
     -- (FireRed / LeafGreen ask some Yes / No as a list: the same cart words, the same two buttons)
-    local RT = engine("src.core.game3.rom_text")
-    askYes = count == 2 and RT ~= nil and options[1] == call(RT.plain, "gText_Yes") and options[2] == call(RT.plain, "gText_No")
+    -- (in a translation the list may hold the cart's words or the translated ones)
+    askYes = count == 2 and isWord(options[1], "gText_Yes") and isWord(options[2], "gText_No")
     press = nil
     return askOk
   end
@@ -646,6 +702,6 @@ return function(engine, deps)
     pagesOf, askOf = nil, nil
   end
   function Dg.state() return { m = M, up = Dg.isUp(), failed = failed, press = press, passes = passes } end
-  Dg._ = { letters = letters, spoken = spoken, lay = lay, flat = flat, trainer = trainer, spriteKeys = spriteKeys, nameKeys = nameKeys }
+  Dg._ = { letters = letters, spoken = spoken, lay = lay, flat = flat, inWords = inWords, trainer = trainer, spriteKeys = spriteKeys, nameKeys = nameKeys }
   return Dg
 end

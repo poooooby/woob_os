@@ -1896,7 +1896,7 @@ return function(mod)
       local keys = SC.battleView(Kit, env, { words = SC.padWords, shaders = SC.battleShaders, log = SC.say })
       SC.dlgView = SC.dialogueView(Kit, env, { words = SC.padWords, keys = keys, shaders = SC.dialogueShaders, log = SC.say })
       SC.dlg = SC.dialogue(engine, { K = Kit, T = T, view = SC.dlgView, looks = SC.dialogueLooks, now = env.now,
-        haptic = env.haptic, omni = SC.omniOn, log = SC.say,
+        haptic = env.haptic, omni = SC.omniOn, log = SC.say, has = Tf and Tf.has,
         on = function() return option("modernMenus", true) ~= false and option("dialogueBoxes", false) == true end,
         tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end })
     end)
@@ -2269,6 +2269,7 @@ return function(mod)
     end
   end)
   mod.events:on("save.loaded", function(ev)
+    if SC.dlg then SC.dlg.forget() end
     Sh.forget()
     Sh.closeGear()
     reloadSaved()

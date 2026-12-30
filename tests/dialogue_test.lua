@@ -78,7 +78,7 @@ FF.draw = function() return 0, 0, 0 end
 Chrome.promptArrow = noop
 if GAME == "ruby" or GAME == "sapphire" then
   -- (their fonts' faces aren't in a test's cache)
-  FF.measure, FF.advance = function(t) return 6 * #tostring(t) end, function() return 6 end
+  FF.measure, FF.advance = function(t) return 6 * select(2, tostring(t):gsub("[^\128-\191]", "")) end, function() return 6 end
 end
 if not pcall(Chrome.arrowSpec) then Chrome._arrowSpec = { lastPage = false, period = 8 } end
 for _, name in ipairs({ "map_name_popup", "map_preview_screen", "mon_pic", "museum_fossil_pic", "wireless_icon" }) do pcall(req, "src.ui.game3." .. name) end
@@ -422,6 +422,76 @@ do
   T.check(m.look and m.look.key == "g_rock", "two at once: the first")
   TS._pair = nil
   Sp.vm, Sp.bundle, Ob.find = vm0, b0, f0
+end
+
+-- ------- other languages, and translation mods
+do
+  local function named(s)
+    local L = Dg._.letters(s, nil)
+    local n, skip = Dg._.spoken(L)
+    return tostring(n) .. "|" .. tostring(n and L[skip + 1] and L[skip + 1].s or nil)
+  end
+  for _, e in ipairs({
+    { "MAMAN : Bonjour!", "MAMAN|B" }, { "ÉVELYNE: Ah!", "ÉVELYNE|A" }, { "MAMAN\194\160: Oui", "MAMAN|O" }, { "LT. SURGE: Hey", "LT. SURGE|H" },
+    { "TÊTE D'ŒUF: Oh", "TÊTE D'ŒUF|O" }, { "МИША: Да", "МИША|Д" }, { "ŁUKASZ: Tak", "ŁUKASZ|T" }, { "ヒガナ：ふふ", "ヒガナ|ふ" }, { "ヒガナ:ふふ", "ヒガナ|ふ" },
+    { "オダマキ:\nやあ", "オダマキ|や" }, { "민진: 안녕", "민진|안" }, { "POKéMON FAN: Hi", "POKéMON FAN|H" }, { "ARCHIE:\nWe", "ARCHIE|W" },
+    { "Écoute: oui", "nil|nil" }, { "ÇA VA? OUI: oui", "nil|nil" }, { "¡OYE, TÚ: ven", "nil|nil" }, { "À côté: ici", "nil|nil" }, { "Да: нет", "nil|nil" },
+    { "これは とても: ながい", "nil|nil" }, { "A:B", "nil|nil" }, { "DAS:IST", "nil|nil" }, { " : x", "nil|nil" }, { ":", "nil|nil" },
+  }) do T.eq(named(e[1]), e[2], "a name before the words: " .. e[1]) end
+  say("MÈRE : Où vas-tu ?\n¡Ñandú! „Größe“ ふしぎ 한국 Привет")
+  T.check(frame(2) and own.msg == 0 and m.name == "MÈRE" and line(2) == "¡Ñandú! „Größe“ ふしぎ 한국 Привет", "any letters: ours, whole")
+  do
+    local has = Dg.has
+    Dg.has = function(ch) return ch ~= "馆" end
+    say("道馆馆主")
+    T.check(not frame(20) and own.msg == 20, "a letter none of our fonts has: the game's box")
+    say("道主", { stay = true })
+    Choice.multi({ "主", "馆" }, 0, noop, {})
+    frame(2)
+    T.check(own.win > 0 and own.msg == 0, "among the answers: the game's list")
+    Choice.reset()
+    Dg.has = has
+  end
+  say("ひとつめの ぎょう\nふたつめ\fつぎ")
+  T.check(frame(2) and line(2) == "ふたつめ" and m.arrow, "kana")
+
+  local S, RT = req("src.core.Strings"), req("src.core.game3.rom_text")
+  local tid, info
+  for id = 1, 900 do
+    local t = Dg._.trainer(id)
+    if t and t.key and t.key:sub(1, 2) == "g_" and not t.rival then tid, info = id, req("src.core.game3.scripting.trainers").get(id) break end
+  end
+  local key = Dg._.trainer(tid).key
+  local yes0, no0 = RT.plain("gText_Yes"), RT.plain("gText_No")
+  S.load({ strings = { [info.className] = "CHAMPION D'ARÈNE", [info.name] = "PIERRE", [yes0] = "OUI", [no0] = "NON" } })
+  Dg.forget()
+  local t = Dg._.trainer(tid)
+  T.eq(t.class .. " " .. t.who .. " " .. t.key, "CHAMPION D'ARÈNE PIERRE " .. key, "a translation's class and name; the look the same")
+  T.eq(Dg._.nameKeys().PIERRE, key, "known by the name the words use")
+  local function yn(a, b)
+    Choice.reset()
+    Choice.multi({ a, b }, 0, noop, {})
+    frame(2)
+    return m.yesno and own.win == 0
+  end
+  say("Alors ?", { stay = true })
+  T.check(yn("OUI", "NON") and m.choices[1] == "OUI", "Yes / No as a list, translated")
+  T.check(yn(yes0, no0), "or left as the cart's")
+  T.check(not yn("NON", "OUI") and not yn("A", "B"), "nothing else")
+  Choice.reset()
+  Choice.yesNo(noop)
+  frame(2)
+  T.check(m.yesno and m.choices[1] == "OUI" and m.choices[2] == "NON", "the question's own")
+  Choice.reset()
+  S.load({})
+  -- (a class's words put over the cart's)
+  local ck = RT.key("gTrainerClassNames", tonumber(info.class))
+  RT.overrides[ck] = req("src.core.game3.scripting.text_ir").fromAscii("ARENALEITER")
+  Dg.forget()
+  T.eq(Dg._.trainer(tid).class, "ARENALEITER", "a class's own words changed by a mod")
+  RT.overrides[ck] = nil
+  Dg.forget()
+  T.eq(Dg._.trainer(tid).class, Dg._.flat(info.className), "and the game's again")
 end
 
 -- ------- garbage

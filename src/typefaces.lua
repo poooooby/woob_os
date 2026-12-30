@@ -232,6 +232,23 @@ return function(deps)
     elseif inter or plain then pcall(font.setFallbacks, font, inter or plain) end
   end
 
+  -- can one letter be drawn at all (by Inter or the engine's own, one of which is behind every face) ; true where
+  -- it can't be told
+  local canDraw = {}
+  function Tf.has(ch)
+    local v = canDraw[ch]
+    if v == nil then
+      v = false
+      for i = 1, 2 do
+        local f = fontAt(i == 1 and fileOf(byId[BASE], false) or PLAIN, 12)
+        local ok, got = pcall(function() return f.hasGlyphs == nil or f:hasGlyphs(ch) end)
+        if not f or not ok or got then v = true break end
+      end
+      canDraw[ch] = v
+    end
+    return v
+  end
+
   Tf.refresh()
   return Tf
 end

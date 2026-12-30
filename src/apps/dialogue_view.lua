@@ -134,16 +134,16 @@ return function(K, env, deps)
           w = max(w, lw)
         end
       end
-      -- (clear of the symbol at the right too, as long as that doesn't make it small)
+      -- (clear of the symbol at the right too, as long as that doesn't make it small: the symbol gives way then)
       local size = w > room and SIZE * room / w or SIZE
-      if clear and w > room - clear then size = min(size, max(SIZE * (room - clear) / w, SIZE * 0.86)) end
+      if clear and w > room - clear then size = min(size, max(SIZE * (room - clear) / w, SIZE * 0.78)) end
+      tx.over = clear ~= nil and size * w / SIZE > room - clear + 3
       tx.room, tx.scale, tx.face, tx.clear, tx.size = room, K.textScale(), face, clear, size
     end
     return tx.size
   end
-  local function words(m, x, y, step, ink, a, room, dark)
+  local function words(m, x, y, step, ink, a, SIZE, dark)
     local left = m.shown
-    local SIZE = sizeFor(m.text, room, m.look and (m.look.mark or m.look.letter) and 32 or nil)
     for i = 1, #m.text.lines do
       if left <= 0 then return end
       local ln = m.text.lines[i]
@@ -198,7 +198,7 @@ return function(K, env, deps)
   end
   local MANY = BLUE
   local km = { sel = 0, focus = true, pressId = nil, pressK = 0, enter = 1 }
-  local function answers(m, right, foot, room, tall, vp, area, t)
+  local function answers(m, right, foot, room, tall, vp, area, t, plateEnd)
     local n, base, cols = m.nShow or m.nChoices, m.base or 0, max(1, m.cols or 1)
     local rows = ceil(n / cols)
     local two = m.yesno and n == 2
@@ -215,8 +215,11 @@ return function(K, env, deps)
     local bw = min(max(tall and 70 or 52, w + 22), (room - 10 - (cols - 1) * 5) / cols)
     km.sel, km.pressId, km.pressK, km.enter, km.sweep = m.sel, m.pressId, m.pressK or 0, m.rise or 1, m.sweep
     keys.reset(km, t)
-    local x0, y0 = right - bw * cols - (cols - 1) * 5, foot - rows * (bh + gap)
+    local x0 = right - bw * cols - (cols - 1) * 5
     if two and tall then x0 = right - bw end
+    -- (a long name's plate reaches under them: over it)
+    if plateEnd > x0 then foot = foot - min(8, max(0, high - rows * (bh + gap))) end
+    local y0 = foot - rows * (bh + gap)
     for i = 1, n do
       local x = x0 + ((i - 1) % cols) * (bw + 5)
       local y = y0 + floor((i - 1) / cols) * (bh + gap)
@@ -263,12 +266,16 @@ return function(K, env, deps)
     local bw = widthOf(room)
     local x = (room - bw) / 2
     local bottom = foot - FOOT - LIP + (1 - e) * 16
-    local top = bottom
+    local top, plateEnd = bottom, 0
     if m.text then
       local ts = K.textScale()
       local step = STEP * (1 + (ts - 1) * 0.9)
       local n = max(2, #m.text.lines)
       local bh = n * step + PADY * 2 - 1.5
+      local wide = bw - PADX * 2 - 7
+      local clear = look and (look.mark or look.letter) and 32 or nil
+      local SIZE = sizeFor(m.text, wide, clear)
+      local ma = clear and m.text.over and a * 0.26 or a
       top = bottom - bh
       sweepAt = m.sweep and K.X(x) + (-60 + m.sweep * (bw + 160)) * sc + K.Y(top) * 0.55 or -1e6
       local P = PAPER[name] or PAPER.light
@@ -285,14 +292,14 @@ return function(K, env, deps)
         local mx, my = x + bw - 31, top + bh / 2
         local float = look.live and sin(t * 1.3) * 0.7 or 0
         if look.letter then
-          Wd.draw(look.letter, mx - 14, my, s * 1.02, edge, "center", 28, nil, true, a)
+          Wd.draw(look.letter, mx - 14, my, s * 1.02, edge, "center", 28, nil, true, ma)
         elseif K.sprite then
           -- (a disc under it, so the scene never swallows it)
-          K.sprite("type" .. look.mark, mx + 0.7, my + float + 0.9, s, 0, DARK, 0.42 * a)
-          K.sprite("type" .. look.mark, mx, my + float, s, 0, WHITE, a)
+          K.sprite("type" .. look.mark, mx + 0.7, my + float + 0.9, s, 0, DARK, 0.42 * ma)
+          K.sprite("type" .. look.mark, mx, my + float, s, 0, WHITE, ma)
         end
       end
-      words(m, x + PADX, top + PADY + (step - SIZE) / 2 - 1.6, step, inkOf(look, dark), a, bw - PADX * 2 - 7, dark or look and look.top)
+      words(m, x + PADX, top + PADY + (step - SIZE) / 2 - 1.6, step, inkOf(look, dark), a, SIZE, dark or look and look.top)
       if m.arrow and m.nChoices == 0 then
         local ax, ay = x + bw - 10, top + bh - 7.4 + sin(t * 6) * 0.9
         K.col(dark and WHITE or DARK, 0.9 * a)
@@ -301,14 +308,14 @@ return function(K, env, deps)
         G.polygon("fill", K.X(ax - 2.6), K.Y(ay - 2.1), K.X(ax + 2.6), K.Y(ay - 2.1), K.X(ax), K.Y(ay + 1.9))
       end
       K.themeHold(false)
-      if m.name then plate(m.name, x + 7, top - 8.4, look, bw - 20, a) end
+      if m.name then plateEnd = x + 7 + plate(m.name, x + 7, top - 8.4, look, bw - 20, a) + (retro and 0 or 12) end
       boxHit[1], boxHit[2], boxHit[3], boxHit[4] = K.X(x), K.Y(top), bw * sc, (bh + LIP) * sc
     end
     if m.nInfos > 0 then
       local gy = tall and (area and area[2] or 0) / sc + 8 or (tonumber(vp.gameY) or 0) / sc + 6
       info(m, x, gy, a)
     end
-    if m.nChoices > 0 then answers(m, x + bw - 1, top - (m.text and 5 or 0), room, tall, vp, area, t) end
+    if m.nChoices > 0 then answers(m, x + bw - 1, top - (m.text and 5 or 0), room, tall, vp, area, t, plateEnd) end
     G.setColor(1, 1, 1, 1)
   end
 

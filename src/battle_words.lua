@@ -33,11 +33,13 @@ local MARK = {
   acute = { at = 3, "...###..", "..###..." }, grave = { at = 3, ".###....", "..###..." },
   circ = { at = 3, "..###...", ".##.##.." }, trema = { at = 3, ".##.##..", ".##.##.." },
   tilde = { at = 3, ".###.##.", "##.###.." }, ring = { at = 3, "..###...", ".##.##..", "..###..." },
-  cedil = { at = -7, "...##...", "..##...." },
+  cedil = { at = -7, "...##...", "..##...." }, dot = { at = 3, "...##...", "...##..." },
+  breve = { at = 3, ".##..##.", "..####.." }, caron = { at = 3, ".##.##..", "..###..." },
 }
 local CAPS = {}
-for mark, list in pairs({ acute = "ÁA ÉE ÍI ÓO ÚU ÝY", grave = "ÀA ÈE ÌI ÒO ÙU", circ = "ÂA ÊE ÎI ÔO ÛU",
-    trema = "ÄA ËE ÏI ÖO ÜU ŸY", tilde = "ÃA ÑN ÕO", ring = "ÅA", cedil = "ÇC" }) do
+for mark, list in pairs({ acute = "ÁA ÉE ÍI ÓO ÚU ÝY ĆC ŃN ŚS ŹZ", grave = "ÀA ÈE ÌI ÒO ÙU", circ = "ÂA ÊE ÎI ÔO ÛU",
+    trema = "ÄA ËE ÏI ÖO ÜU ŸY", tilde = "ÃA ÑN ÕO", ring = "ÅA", cedil = "ÇC ŞS", dot = "ŻZ İI ĖE", breve = "ĞG ĂA",
+    caron = "ČC ĎD ĚE ŇN ŘR ŠS ŤT ŽZ" }) do
   for w in list:gmatch("%S+") do CAPS[w:sub(1, -2)] = { w:sub(-1), MARK[mark] } end
 end
 local CHAR = "[%z\1-\127\194-\244][\128-\191]*"
@@ -85,6 +87,32 @@ return function(K, deps)
     end
     return f
   end
+  -- (words for the kit's own type: hangul, which none of the faces has, a character the Japanese face lacks -- Chinese --
+  -- and in the pixel faces any letter they lack: their dots are no size for another face's)
+  local probes, plainOf, nPlain = {}, {}, 0
+  local function plain(s)
+    local at = K.retro() and 2 or 1
+    local of = plainOf[at]
+    if not of then of = {} plainOf[at] = of end
+    local v = of[s]
+    if v == nil then
+      v = s:find("[\234-\237]") ~= nil
+      if not v and (isKana(s) or at == 2 and s:find("[\128-\255]")) then
+        local face = at == 1 and "kana" or isKana(s) and "pixelKana" or "pixel"
+        local dot = FACES[face].dot
+        if fontOf(face, dot or 12) then
+          local f = probes[face]
+          if not f then f = love.graphics.newFont(data[face], dot or 12, dot and "mono" or "normal", 1) probes[face] = f end
+          for ch in s:gmatch(CHAR) do
+            if #ch > 1 and not CAPS[ch] and f.hasGlyphs and not f:hasGlyphs(ch) then v = true break end
+          end
+        end
+      end
+      if nPlain > 400 then plainOf, nPlain = {}, 0 of = {} plainOf[at] = of end
+      of[s], nPlain = v, nPlain + 1
+    end
+    return v
+  end
   -- the face, its size in device pixels, and how many of them a pixel face's dot takes
   local function pick(s, size)
     local dev = size * K.sc * Wd.dpi()
@@ -111,6 +139,7 @@ return function(K, deps)
   local function gapOf(face, p) return FACES[face].gap and p / 12 or 0 end
 
   function Wd.width(s, size)
+    if not dead and plain(s) then return K.width(s, size) end
     local face, p, z = pick(s, size)
     local f = not dead and fontOf(face, p)
     if not f then return K.width(s, size) end
@@ -260,7 +289,7 @@ return function(K, deps)
     if not s or s == "" then return end
     if w then size = shrink(s, size, w) end
     a = a or 1
-    if not ready() then
+    if not ready() or plain(s) then
       K.bold(s, x, cy - size * 0.62, size, ink or WHITE, align, align and box or nil, a)
       return
     end

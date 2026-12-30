@@ -2484,7 +2484,8 @@ HeartGold / SoulSilver's lower screen.
 - **The lettering** (`src/battle_words.lua`): each word painted once (outline, gradient, shadow) into a canvas at the
   device's own pixels and kept, 140 at most. Goldman, M PLUS 1p Black for Japanese; Retro: Press Start 2P (its accented
   capitals drawn at full height with dots of our own, `MARK`) and x8y12pxDenkiChip. `tools/build_battle_fonts.py` cuts
-  M PLUS to the letters Japanese games use.
+  M PLUS to the letters Japanese games use. Hangul, Chinese and, in Retro, letters the pixel faces lack are written in the
+  kit's own type (`plain`).
 - **Words**: the commands from the game's own text (`gText_BattleMenu`, `gText_SafariZoneMenu`), so a translation mod's
   show; the English ones in WoobOS's language (`touch.*`).
 - **Tests:** `tests/touchbattle_test.lua` (every Gen 3 game). Drivers in the scratchpad: `touchreal_driver.lua` (a wild
@@ -2959,6 +2960,16 @@ widest line on any page.
 Leaders and the Elite Four by their trainer's constant, else their team's commonest type), else their sprite (`L.GFX`).
 Two trainers at once: `TrainerSight._pair`. A cutscene with no selected person: somebody near with a sprite of their own
 whose cart name is the one spoken. Item messages (`std:0`, `1`, `7`-`9`) carry no name. Never from a name alone.
+
+**Languages and translation mods.** The words are the ones the game would draw, translated already. A name before them is
+told by letters, in any alphabet (`spoken`: accented capitals, "MAMAN : ", a full-width colon, kana / hangul of 8 at
+most); a translation written "Archie: ..." keeps the name in the words. A trainer's class and name go through the engine's
+Strings catalogue, then the class's `gTrainerClassNames` override (`inWords`); looks go by ids whatever the names say, but
+for the cutscene case, which needs the trainer's name translated as the words have it (else the plain box). Yes / No asked
+as a list is known by the cart's words or the translated ones. Kept names are let go on `save.loaded` (`Dg.forget`). A
+letter none of our fonts has (`Tf.has`: Inter, then the engine's PlainPixel; much of Chinese) leaves the message or the
+answers to the game's box, whose font a translation can bring. A line too long to stay clear of the type symbol dims it (`tx.over`). See it in eight alphabets: scratchpad
+`lang_driver.lua`.
 
 **Taps** set the game's own cursor and press A. Left to the game: battles, the Day Care's list, the Battle Frontier's
 exchange counters.
