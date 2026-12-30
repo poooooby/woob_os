@@ -919,7 +919,8 @@ return function(ctx, env)
     pane(b, 4)
     if not L then return end
     local tc = TIER_C[L.tier]
-    local ps = compact and 18 or (tall and 24 or 26)
+    -- (a low card's picture gives way to the price, over the bid's controls)
+    local ps = compact and max(10, min(18, h - BH * 2 - 23)) or (tall and 24 or 26)
     local ax, ay = x + 3 + ps / 2, y + 3 + ps / 2
     -- (a phone's: the tier's line and the types' a little lower, clear of the name)
     local d1, d2 = tall and 1.5 or 0, tall and 2.8 or 0

@@ -396,6 +396,13 @@ return function(K, env, T, Bx, st, A)
     local lw = K.width(modeName, 4.2)
     local onW = min(w * 0.42, lw + 14)
     local offW = FOOT_H > 9 and 14 or 10
+    -- (the box's count keeps its room: narrower segments, then the one in use without its name)
+    local cw = K.width(countText(Bx.count(session(), st.box)), 4.4) + 2
+    if onW + offW * 2 + cw > w then
+      offW = max(9.5, (w - cw - onW) / 2)
+      onW = max(11, min(onW, w - cw - offW * 2))
+    end
+    local named = onW >= min(lw, K.width(modeName, K.fit(modeName, 4.2, max(1, onW - 11.5)))) + 10.5
     local tw = onW + offW * 2
     local tb = K.R(x, y, tw, FOOT_H)
     local lk = K.look()
@@ -421,8 +428,8 @@ return function(K, env, T, Bx, st, A)
     for k = 1, 3 do
       local sx = segX(x, m, onW, offW, k)
       if k == m then
-        modeIcon(G, k, sx + 5.2, y + FOOT_H / 2, 5.6, K.WHITE, 1)
-        K.text(modeName, sx + 9.6, y + 2.2 + (FOOT_H - 9) / 2, K.fit(modeName, 4.2, onW - 11.5), K.WHITE)
+        modeIcon(G, k, sx + (named and 5.2 or onW / 2), y + FOOT_H / 2, 5.6, K.WHITE, 1)
+        if named then K.text(modeName, sx + 9.6, y + 2.2 + (FOOT_H - 9) / 2, K.fit(modeName, 4.2, onW - 11.5), K.WHITE) end
         K.addHit(K.R(sx, y, onW, FOOT_H), "win", A.MODE + m % 3 + 1)
       else
         modeIcon(G, k, sx + offW / 2, y + FOOT_H / 2, 6, V.modeColor[k], 1)

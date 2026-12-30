@@ -86,7 +86,7 @@ return function(deps)
   -- (the item on the pad and the ball in its cradle: `item` units across)
   D.SHELF = { h = 28, item = 18 }
   D.PAGE = { height = 160 + D.SHELF.h, minWidth = 220, maxWidth = 300, portraitWidth = 146,
-             portraitHeight = 300 + D.SHELF.h, portraitAspect = 1.15, phone = true, tallWidth = 138, sideHeight = 172 }
+             portraitHeight = 300 + D.SHELF.h, portraitAspect = 1.15, phone = true, tallWidth = 138, sideHeight = 172, least = 166 }
   -- (the pad: its body and the hints under it; the screen 130-odd units tall, edge to edge)
   D.PAD_PAGE = { height = 160, minWidth = 230, maxWidth = 300, portraitWidth = 146, portraitHeight = 290,
                  portraitAspect = 1.0, phone = true, tallWidth = 140, sideHeight = 138 }
@@ -2731,7 +2731,7 @@ return function(deps)
     local L = { pw = pw, ph = ph, portrait = portrait }
     -- (upright the hints have a row of their own on the chin: a shorter chin while they're not shown)
     -- (and on its side by touch: as thin as the W and the power button)
-    local chinH = portrait and K.hintsShown() and 34 or K.side() and not K.hintsShown() and 14 or 22
+    local chinH = portrait and K.hintsShown() and 34 or K.side() and (K.hintsShown() and 18 or 14) or 22
     -- the monitor above the shelf
     local mh = ph - D.SHELF.h
     L.mh = mh

@@ -337,6 +337,12 @@ return function(ctx, env)
       K.bold(second, tx, mid + 3 - fs * 0.6, fs, RK.white)
     elseif room > 16 then
       local fs = K.fit(title, 5.6, max(10, room - (room - bw > 40 and bw + 3 or 0)))
+      -- (K.fit stops at a floor: a narrow phone's goes on to the room there is)
+      for _ = 1, 3 do
+        local tw = K.boldWidth(title, fs)
+        if tw <= room then break end
+        fs = fs * room / tw
+      end
       K.bold(title, tx, y + 5.5 + o - fs * 0.62, fs, RK.white)
       local nx = tx + K.width(title, fs) + 3
       if badge and nx + bw <= left - 2 then

@@ -22,6 +22,22 @@ return {
     description = "Bigger text in every WoobOS app. Words that don't fit get a little smaller to stay in place. Also in Settings > Display.",
   },
   {
+    key = "uiScale",
+    label = "UI Scale",
+    type = "choice",
+    default = "normal",
+    choices = { { "Small", "small" }, { "Normal", "normal" }, { "Large", "large" } },
+    description = "The size of everything on the PC, WoobPad and WoobOS's full-screen menus: buttons and pictures too, where Text Size is the words alone. Large shows less at once, Small more. A phone has its own, below. Also in Settings > Display.",
+  },
+  {
+    key = "phoneScale",
+    label = "Phone UI Scale",
+    type = "choice",
+    default = "normal",
+    choices = { { "Small", "small" }, { "Normal", "normal" }, { "Large", "large" } },
+    description = "The same for a phone: held upright, or on its side played by touch alone. On its side with a controller, UI Scale counts. Also in Settings > Display.",
+  },
+  {
     key = "buttonHints",
     label = "Button Hints",
     type = "choice",

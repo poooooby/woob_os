@@ -522,7 +522,11 @@ return function(ctx, env)
     local beside = K.side()
     local ty = y + h - (beside and 21.5 or 30) - bh - g * (beside and 10 or 17) - sp * 4
     local hh, ds = 21, 3.5
-    if tall then hh, ds = max(21, min(58, ty - y - 28)), 4.2 end
+    if tall then hh, ds = max(21, min(58, ty - y - 28)), 4.2
+    elseif beside then
+      -- (a low card: the hero gives way to the words, a line or two of them)
+      hh = max(13, min(21, ty - y - 5.5 - K.lineH(ds) * 2.6))
+    end
     -- (the hero: the job's colour, its tile, its picture big and faint at the right)
     local hero = K.R(x + 2, y + 2, w - 4, hh)
     if not K.plate(hero, 4, job.color) then

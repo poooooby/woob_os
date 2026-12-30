@@ -1092,7 +1092,7 @@ return function(deps)
   -- finger is really on; a big thing under the finger (a card, a list's row) is only passed over for one of those
   function K.hitAt(list, n, x, y, scale)
     local s = scale or sc
-    local least = MV.big and MV.SLOP * s or 0
+    local least = MV.lift and MV.SLOP * s or 0
     local on = nil
     local best, bd = nil, nil
     for i = n or #list, 1, -1 do
@@ -1227,7 +1227,7 @@ return function(deps)
   -- line given a width it fitted at 1x shrinks back into it rather than wrap or run over
   local TS = 1
   function K.setTextScale(v) TS = max(1, min(1.6, tonumber(v) or 1)) end
-  -- (what a text of `size` units is drawn at. On a phone (MV.big, set by K.frame) small text is lifted towards a
+  -- (what a text of `size` units is drawn at. On a phone (MV.lift, set by K.frame) small text is lifted towards a
   -- readable size, the smaller the more -- 3.2 units to 4.5, 4.6 to 5.4, 6.4 and up as they are -- so captions can
   -- be read and still look like captions; the player's text size counts for a little less on top of that.
   -- K.textAt(s): exactly s times as big, whatever the player's or the phone's; nil back)
@@ -1236,13 +1236,13 @@ return function(deps)
   local function eff(size)
     if overTS then return size * overTS end
     size = size * MV.z
-    if MV.big then return (size < LIFT_AT and size + (LIFT_AT - size) * LIFT or size) * (1 + (TS - 1) * 0.5) end
+    if MV.lift then return (size < LIFT_AT and size + (LIFT_AT - size) * LIFT or size) * (1 + (TS - 1) * 0.5) end
     return size * TS
   end
   -- (the size drawn at `e`: eff's other way)
   local function uneff(e)
     if overTS then return e / overTS end
-    if MV.big then
+    if MV.lift then
       e = e / (1 + (TS - 1) * 0.5)
       if e < LIFT_AT then e = (e - LIFT_AT * LIFT) / (1 - LIFT) end
       return max(0.1, e / MV.z)
@@ -1604,22 +1604,35 @@ return function(deps)
     end
     local portrait = aw / ah < page.portraitAspect
     local pw, ph
-    local side = false
+    local side, touch = false, false
     if portrait then
       -- (page.tallWidth: a phone's own width, narrower -- the PC's bezels thinner there)
-      sc = min(aw / (page.tallWidth and ah > aw * 1.6 and page.tallWidth or page.portraitWidth), ah / (page.portraitHeight * (page.tallWidth and ah > aw * 1.6 and 0.93 or 1)))
+      local wide, high = page.portraitWidth, page.portraitHeight
+      if page.phone and ah > aw * 1.6 then
+        wide, high = (page.tallWidth or wide) / MV.phoneScale, high * (page.tallWidth and 0.93 or 1) / MV.phoneScale
+      elseif page.phone then
+        -- (never narrower than its layouts were made for)
+        wide, high = wide / min(1, MV.scale), high / MV.scale
+      end
+      sc = min(aw / wide, ah / high)
       pw, ph = aw / sc, ah / sc
     else
       -- (page.sideHeight: a phone on its side played by touch alone, its page shorter so that all of it is bigger)
       side = page.phone == true and aw > ah * 1.7 and MV.phone ~= nil and MV.phone() == true
-      sc = min(ah / (side and page.sideHeight or page.height), aw / page.minWidth)
-      pw, ph = min(side and page.sideWidth or page.maxWidth, aw / sc), ah / sc
+      touch = side
+      local f = page.phone and (side and MV.phoneScale or MV.scale) or 1
+      -- (Large never shorter than page.least: the PC's monitor and shelf take their room first)
+      sc = min(ah / max((side and page.sideHeight or page.height) / f, page.least or 0), aw / page.minWidth)
+      pw, ph = min(page.maxWidth / min(1, f), aw / sc), ah / sc
+      -- (Large on any other screen: a page about as short as that phone's, so laid out as one)
+      if f > 1 and not side and ph <= page.sideHeight * 1.1 then side = true end
     end
     ox, oy = ax + (aw - pw * sc) / 2, ay
     -- (a phone: a tall screen held upright, or one on its side played by touch alone. K.tall(): upright)
     MV.tall = page.phone == true and portrait and ph > pw * 1.6
     MV.side = side
     MV.big = MV.tall or side
+    MV.lift = MV.tall or touch
     overTS, MV.z = nil, 1
     K.sc, K.ox, K.oy, K.ww, K.wh = sc, ox, oy, ww, wh
     K.t = clock or 0
@@ -1635,6 +1648,14 @@ return function(deps)
   -- (a strip of tabs)
   function K.tabH(h) return MV.tall and max(h, MV.TAB) or MV.side and max(h, MV.TAB) or h end
   function K.setPhone(fn) MV.phone = fn end
+  -- the UI's scale ("small" / "normal" / "large"): any screen's, and a phone's -- upright, or on its side by touch
+  -- alone -- which has less room to give (options uiScale, phoneScale). Pages with `phone` alone: the PC, WoobPad, the
+  -- full-screen menus; not the Kanto Gear's nor the panels over the game, sized by its picture
+  MV.SCALES, MV.PHONE_SCALES = { small = 0.87, large = 1.16 }, { small = 0.9, large = 1.08 }
+  MV.scale, MV.phoneScale = 1, 1
+  function K.setScale(any, phone)
+    MV.scale, MV.phoneScale = MV.SCALES[any] or 1, MV.PHONE_SCALES[phone] or 1
+  end
   -- a stepper's - / + held down repeats (touch has no Up / Down for tens): `h = K.newHold()` once; while
   -- drawing, `K.holdBegin(h)` then `K.holdZone(h, rect, d)` per button; the window's pointer hands its
   -- presses to `K.holdPointer(h, phase, x, y, id, scroll)` (a window with a pointer gets its drags there, not
@@ -1690,7 +1711,7 @@ return function(deps)
     if MV.look then MV.look.frame(g) end
     nRect, nHitRec, fade, sHold = 0, 0, 1, 0
     MV.mute, MV.clipN, MV.slideN = 0, 0, 0
-    MV.big, MV.tall, MV.side, overTS, MV.z = false, false, false, nil, 1
+    MV.big, MV.tall, MV.side, MV.lift, overTS, MV.z = false, false, false, false, nil, 1
     retroOn, accCur = retroTheme, nil
     for i = #hits, 1, -1 do hits[i] = nil end
     sc, ox, oy = scale, x, y

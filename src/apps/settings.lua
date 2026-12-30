@@ -45,9 +45,14 @@ local TEXT_WORDS = { [100] = "settings.textNormal", [115] = "settings.textLarge"
 local THEME_CHOICES = { "light", "dark", "oled", "retro", "retroDark" }
 local THEME_WORDS = { light = "settings.themeLight", dark = "settings.themeDark", oled = "settings.themeOled",
                       retro = "settings.themeRetro", retroDark = "settings.themeRetroDark" }
+local SCALE_CHOICES = { "small", "normal", "large" }
+local SCALE_WORDS = { small = "settings.opt.scaleSmall", normal = "settings.textNormal", large = "settings.textLarge" }
 local DISPLAY_TOGGLES = {
   { key = "theme", label = "settings.theme", choices = THEME_CHOICES, default = "light", words = THEME_WORDS },
   { key = "textSize", label = "settings.textSize", choices = TEXT_CHOICES, default = 100, words = TEXT_WORDS },
+  -- (how big everything is, and on a phone: the mod's own options)
+  { key = "uiScale", label = "settings.opt.uiScale", choices = SCALE_CHOICES, default = "normal", words = SCALE_WORDS, opt = true },
+  { key = "phoneScale", label = "settings.opt.phoneScale", choices = SCALE_CHOICES, default = "normal", words = SCALE_WORDS, opt = true },
   -- (the typeface: the ones with the language's letters, env.typefaces(); shown by their own names)
   { key = "typeface", label = "settings.typeface", choices = { "inter" }, default = "rubik", faces = true },
   -- (what each button does, along a screen's foot: the mod's own option)
@@ -941,7 +946,7 @@ return function(ctx, env)
   -- the kit lets them go -- and never past half the row; vp keeps them clear of the < >)
   local function capsuleW(t, rw, vp)
     local most = 0
-    for k = 1, #t.choices do most = max(most, K.width(choiceWords(t, t.choices[k]), 4.4)) end
+    for k = 1, #t.choices do most = max(most, K.boldWidth(choiceWords(t, t.choices[k]), 4.4)) end
     return min(max(32, most + 10 + vp * 2 + 1), max(32, rw * 0.5))
   end
   W._capsuleW, W._choiceWords = capsuleW, choiceWords
@@ -989,8 +994,11 @@ return function(ctx, env)
       rise(ve, 0, 3 * (t.dir or 1))
       local vt, room = choiceWords(t, t.shown), vb[3] - 10 - vp * 2
       local vs = K.fit(vt, 4.4, room)
+      -- (drawn in the SemiBold, wider than the face K.fit measures)
+      local bw = K.boldWidth(vt, vs)
+      if bw > room then vs = vs * room / bw * 0.98 end
       -- (kept for the tests: words wider than their room -- the value's would wrap onto a second line)
-      t.over = K.width(vt, vs) > room + 0.01 or K.width(label, ls) > vb[1] - 1 - lx + 0.01
+      t.over = K.boldWidth(vt, vs) > room + 0.01 or K.width(label, ls) > vb[1] - 1 - lx + 0.01
       K.bold(vt, vb[1] + 5 + vp, vb[2] + 1.4 + (vh - 8) / 2, vs, UI.accent, "center", room)
       settle(ve)
     else

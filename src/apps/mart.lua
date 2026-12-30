@@ -1024,9 +1024,13 @@ return function(ctx, env)
     -- (in the Bag: a little chip)
     local bt = inBagText(st.inBag)
     local bw = K.width(bt, 3.5) + 4
-    K.col(tc, 0.2)
-    K.box("fill", K.R(tx, ty + 10.6, bw, 5 + (K.textScale() - 1) * 1.5), 2.5)
-    K.text(bt, tx + 2, ty + 11.3, 3.5, SOFT)
+    local ch = 5 + (K.textScale() - 1) * 1.5
+    -- (a low card: only where it clears the stepper)
+    if h - 26 - up * 2 >= 10.6 + ch then
+      K.col(tc, 0.2)
+      K.box("fill", K.R(tx, ty + 10.6, bw, ch), 2.5)
+      K.text(bt, tx + 2, ty + 11.3, 3.5, SOFT)
+    end
     K.setFade(f0)
     if big and r.desc ~= "" then
       -- (the words, as many whole lines as fit above the stepper)

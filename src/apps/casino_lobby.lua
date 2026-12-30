@@ -2022,6 +2022,8 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
       local l1, l2 = dropLines(nm, ns, room)
       local n2 = l2 ~= "" and 2 or 1
       local step = K.lineH(ns) * 1.16
+      -- (nor for two: the name on one, cut)
+      if n2 == 2 and step * 2 + costH > ah + 0.5 then n2, l1 = 1, cut(48, nm, ns, room) end
       local ty = ay + max(0, (ah - n2 * step - costH) / 2)
       K.bold(l1, tx, inLine(ty, ns), ns, RK.white)
       if n2 == 2 then K.bold(l2, tx, inLine(ty + step, ns), ns, RK.white) end

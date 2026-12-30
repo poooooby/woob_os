@@ -3126,6 +3126,17 @@ from) and calls its `flyTo(mapId)`: the flight runs in the overworld's own updat
   mode / AREA / the switch off, with a stand-in for the game's TownMap: it loads a picture). In the game:
   scratchpad `fly1_driver.lua` (`mods_run.sh red <tag> fly1_driver.lua woob_os`).
 
+## The UI's scale
+
+Options `uiScale` and `phoneScale` (small / normal / large; `K.setScale`, both mains' `applyTextSize`, at once on
+`mod.options_changed`). `K.frame` makes a page shorter or narrower by the factor, so everything on it is bigger:
+`MV.SCALES` (0.87 / 1.16) for any screen, `MV.PHONE_SCALES` (0.9 / 1.08) for a tall one or a phone on its side by touch.
+Only pages with `phone = true`: the PC, WoobPad, the full-screen host -- not the Kanto Gear's, nor the panels over the
+game (battle, START, dialogue), sized by its picture. Never past `minWidth` nor `page.least` (the PC's monitor and shelf
+take theirs first), so a 4:3 screen grows less. Large on a wide screen is about the height of a phone's sideways page and
+is laid out as one (`K.side()`, `K.big()`); what's for fingers alone -- small text lifted, the wider reach of a tap -- goes
+by `MV.lift`. Check a screen at Large with scratchpad `sc1.sh <tag> <w> <h> <uiScale> <phoneScale> <touch|->`, `sc_rep.sh`.
+
 ## The options' tree
 
 `options.lua` is in order: the look and feel, the PC and WoobPad, the 3D map, then `modernUi` over everything WoobOS

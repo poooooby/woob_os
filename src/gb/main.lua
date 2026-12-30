@@ -994,6 +994,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   -- when the Settings app changes it
   local function applyTextSize()
     SC.hintMode = option("buttonHints", "auto")
+    Kit.setScale(option("uiScale", "normal"), option("phoneScale", "normal"))
     local pct = Settings and Settings.textSize(option("textSize", 100)) or tonumber(option("textSize", 100)) or 100
     Kit.setTextScale(pct / 100)
     -- (the theme, the same way: Light, Dark or OLED)
@@ -1004,6 +1005,9 @@ return function(mod, loadSibling, optionsRow, fontData)
     if Tf and Tf.refresh() then Kit.resetFaces() end
   end
   applyTextSize()
+  mod.events:on("mod.options_changed", function(ev)
+    if type(ev) == "table" and ev.mod == mod.id then applyTextSize() end
+  end)
   -- once a second: R-Bay's auctions and the GTS settle, challenges and errands, the News's day, a Badge
   -- (is a window of ours carrying a Pokémon: Boxes' hand, on the PC, WoobPad or full screen for another mod)
   local function carrying()

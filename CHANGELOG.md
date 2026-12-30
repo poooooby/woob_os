@@ -47,6 +47,9 @@ All notable changes to this mod are documented here, in
 
 - **Show Touch Pad**: with the game's touch pad turned off and no controller or keyboard in use, tap the screen and a
   button brings it back, at the title and in the game. Turning it off by touch in OPTIONS asks first. On every game.
+- **UI Scale** and **Phone UI Scale** (Small, Normal, Large): how big everything is on the PC, WoobPad and the
+  full-screen menus, buttons and pictures too. A phone held upright, or sideways and played by touch alone, has its own.
+  In WoobOS's options and in Settings > Display.
 
 ### Changed
 - **WoobOS's options are sorted**, with one switch over them: **Modern UI**. On, it opens to everything WoobOS puts in

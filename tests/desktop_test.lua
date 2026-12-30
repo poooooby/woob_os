@@ -3573,19 +3573,19 @@ do
     SW.displayRows()
     local rows
     for _, sec in ipairs(SW.SECTIONS) do if sec.id == "display" then rows = sec.toggles end end
-    -- (after Theme, Text Size, Typeface, Button Hints, 24-Hour Clock and Boot Screen)
-    T.check(#rows == 7 and rows[7].key == "lightMode", "Display: the Light Strip's row, nothing under it at Default")
+    -- (after Theme, Text Size, UI Scale, Phone UI Scale, Typeface, Button Hints, 24-Hour Clock and Boot Screen)
+    T.check(#rows == 9 and rows[9].key == "lightMode", "Display: the Light Strip's row, nothing under it at Default")
     local c0 = SW.state.toggleCursor
-    SW.state.toggleCursor = 7
+    SW.state.toggleCursor = 9
     press("a")
-    T.check(Set.get("lightMode") == "single" and #rows == 8 and rows[8].key == "lightColor" and rows[8].under,
+    T.check(Set.get("lightMode") == "single" and #rows == 10 and rows[10].key == "lightColor" and rows[10].under,
       "A: Single Colour, its colour under it")
-    SW.state.toggleCursor = 8
+    SW.state.toggleCursor = 10
     press("right")
     T.check(Set.get("lightColor") == "indigo", "Right: the next colour")
-    SW.state.toggleCursor = 7
+    SW.state.toggleCursor = 9
     press("a")
-    T.check(Set.get("lightMode") == "multi" and #rows == 8 and rows[8].key == "lightTheme", "A: Multicolour, a theme under it")
+    T.check(Set.get("lightMode") == "multi" and #rows == 10 and rows[10].key == "lightTheme", "A: Multicolour, a theme under it")
     for _, th in ipairs(E.lightColors.THEMES) do
       E.setSetting("lightTheme", th)
       local ok = pcall(draw, 2)
@@ -3595,7 +3595,7 @@ do
     local per = garbageOf(60)
     T.check(per < 0.3, ("a theme's strips: next to no garbage (%.3f KB a frame)"):format(per))
     press("a")
-    T.check(Set.get("lightMode") == "default" and #rows == 7, "A: Default again, the row under it gone")
+    T.check(Set.get("lightMode") == "default" and #rows == 9, "A: Default again, the row under it gone")
     SW.state.toggleCursor = c0
   end)()
   -- (the mod's own options in Settings: Display's 24-hour clock and boot screen, Map's objectives and inverts,
@@ -3620,11 +3620,12 @@ do
     end
     local c0, s0 = SW.state.toggleCursor, SW.state.section
     local _, disp = sectionOf("display")
-    T.check(disp.toggles[4].key == "buttonHints" and disp.toggles[5].key == "clock24" and disp.toggles[6].key == "boot", "Display: Button Hints, 24-Hour Clock and Boot Screen")
-    go("display", 5)
+    T.check(disp.toggles[2].key == "textSize" and disp.toggles[3].key == "uiScale" and disp.toggles[4].key == "phoneScale"
+      and disp.toggles[6].key == "buttonHints" and disp.toggles[7].key == "clock24" and disp.toggles[8].key == "boot", "Display: Button Hints, 24-Hour Clock and Boot Screen")
+    go("display", 7)
     press("a")
     T.check(opts.clock24 == true and Set.get("clock24") == nil, "A: the 24-hour clock, the mod option itself")
-    go("display", 6)
+    go("display", 8)
     press("a")
     T.check(opts.boot == false, "A: no boot screen")
     press("a")
@@ -3742,6 +3743,31 @@ do
     T.check(Set.get("boot") == nil and Set.get("clock24") == nil, "(nothing kept in Settings for them)")
     SW.state.toggleCursor, SW.state.section, SW.state.toggleTop = c0, s0, 0
   end)()
+  -- (the UI's scale: any screen's and a phone's, each its own; pages that aren't a phone's kind left as they are)
+  do
+    local Kt, G = X._test.kit, love.graphics
+    local vpAt = { noSafeArea = true }
+    local function unit(w, h, page)
+      vpAt.width, vpAt.height = w, h
+      local pw = Kt.frame(G, vpAt, page, 0)
+      return Kt.sc, pw
+    end
+    local menus, pc = X._test.townmap.PAGE, X._test.desktop.PAGE
+    local gear = { height = 144, minWidth = 160, maxWidth = 160, portraitWidth = 160, portraitHeight = 144, portraitAspect = 0.5 }
+    local wide, tall, own, desk = unit(1280, 720, menus), unit(540, 1200, menus), unit(640, 576, gear), unit(1280, 720, pc)
+    Kt.setScale("large", "normal")
+    local w1, pw1 = unit(1280, 720, menus)
+    T.check(w1 > wide * 1.15 and pw1 >= menus.minWidth and Kt.side(), "UI Scale Large: a wide screen's menus bigger, laid out as a phone's on its side")
+    local d1 = unit(1280, 720, pc)
+    T.check(d1 > desk * 1.08 and 720 / d1 >= pc.least - 0.01, "the PC too, never shorter than it can be")
+    T.check(unit(540, 1200, menus) == tall and unit(640, 576, gear) == own, "a phone's own scale, and the Kanto Gear's page, untouched")
+    Kt.setScale("small", "small")
+    T.check(unit(1280, 720, menus) < wide and unit(540, 1200, menus) < tall and unit(640, 576, gear) == own, "Small: both smaller")
+    Kt.setScale("normal", "large")
+    T.check(unit(540, 1200, menus) > tall * 1.05 and unit(1280, 720, menus) == wide, "Phone UI Scale Large: a phone's alone")
+    Kt.setScale("normal", "normal")
+    T.check(unit(540, 1200, menus) == tall and unit(1280, 720, menus) == wide and not Kt.big(), "Normal: as they were")
+  end
   -- (dark: a white card goes dark, words go light, a strong colour stays, a held scene keeps its own; the
   -- window's own accent -- its backdrop's colour, still in force after the draw -- put away first)
   Kt.accent(nil)

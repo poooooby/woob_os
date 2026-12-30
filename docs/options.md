@@ -13,6 +13,8 @@ whichever place you changed last is the one that counts.
 |---|---|---|---|
 | Theme | Light / Dark / OLED / Retro / Retro Dark | Light | The look of every WoobOS screen. Light, Dark and OLED are glass, each screen in a colour of its own (the Pokémon's type, the Bag's pocket, the app's) with slanted title plates and tabs; OLED's backgrounds are true black. Retro and Retro Dark are after the GBA games' own menus: flat cream or navy panels with hard frames, square corners and striped backgrounds, in a pixel typeface (Settings > Display > Typeface changes it), with a retro-futuristic PC and an item lift in place of the pad's beam. The market stalls keep their scene for the time of day. |
 | Text Size | Normal / Large / Larger | Normal | Bigger text in every app. |
+| UI Scale | Small / Normal / Large | Normal | How big everything is on the PC, WoobPad and WoobOS's full-screen menus: buttons and pictures too, where Text Size is the words alone. Large shows less at once, Small more. Also in Settings > Display. |
+| Phone UI Scale | Small / Normal / Large | Normal | The same for a phone, held upright or on its side and played by touch alone. On its side with a controller connected, UI Scale counts. Also in Settings > Display. |
 | Button Hints | Auto / On / Off | Auto | The row at the foot of WoobOS's screens that says what each button does. Auto hides it while you play by touch with no controller connected, and the screen gets the room. Also in Settings > Display. |
 | 24-Hour Clock | On / Off | Off | The clock as 15:30 instead of 3:30 PM, on the PC and WoobPad. |
 | Menu Sounds | On / Off | On | WoobOS's own sounds in its menus and apps, as loud as the game's SFX VOL. Off, they use the game's. Also in Settings > Gameplay. |

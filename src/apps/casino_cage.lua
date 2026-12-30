@@ -1483,7 +1483,8 @@ return function(ctx, env)
       K.text(r.levelT, tx, ty + 5.6, 3.5, RK.ash, al, tw)
       if r.offer then
         local room = tw - bw - 4
-        caption(T("cage.appraised"), tx, by - 0.2, room, 3.3)
+        -- (a low card: the level alone over the offer)
+        if ty + 5.6 + K.lineH(3.5) * 1.1 <= by - 0.2 then caption(T("cage.appraised"), tx, by - 0.2, room, 3.3) end
         Ck.money(r.offer, tx, by + 4, fitMoney(r.offer, 5.4, room), RK.amber)
       else
         K.text(r.why or "", tx, ty + 10.4, 3.3, RK.crimson, al, tw - bw - 4)
