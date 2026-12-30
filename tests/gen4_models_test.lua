@@ -341,6 +341,51 @@ do
   check("counted", env.challenges ~= nil and #env.challenges.list(p) == 5)
   ev("pokemon.caught", { speciesId = 25, mon = p.party[3], isNew = true })
   check("a catch", J.catch() and J.catch().sp == 25)
+  -- (the same through the engine's API 3: its converted records in, the game's own kept -- src/api3.lua)
+  do
+    local EvM, HkM, data = require("src.mods.Events"), require("src.mods.Hooks"), {}
+    game.data = data
+    require("src.mods.DSRecords").bind(data, game)
+    local loader = { generation = 4, version = "heartgold", events = EvM.new(), hooks = HkM.new(), _game = function() return game end }
+    local api = require("src.mods.UnifiedCallbacks").new(loader, "woob_os")
+    Play.attach({ events = api.events }, J)
+    local caught, wins = J.count("caught"), J.count("trainer")
+    loader.events:emit("pokemon.caught", { battle = b, game = game, mon = p.party[2], species = p.party[2].species,
+      speciesId = p.party[2].species, isNew = false })
+    check("API 3: a catch", J.count("caught") == caught + 1 and J.catch().sp == p.party[2].species, J.catch().sp)
+    loader.events:emit("pokemon.evolved", { mon = p.party[2], fromSpecies = 25, toSpecies = 26 })
+    check("API 3: an evolution", J.log()[1].k == "evolve" and J.log()[1].from == 25 and J.log()[1].sp == 26, J.log()[1].from)
+    loader.events:emit("egg.hatched", { mon = p.party[2], species = 172, slot = 2 })
+    check("API 3: a hatch", J.log()[1].k == "hatch" and J.log()[1].sp == p.party[2].species)
+    local mine2, foe2 = Gd.full(p.party[1]), Gd.full(p.party[2])
+    local bt = { cart = cart, player = p, ally = mine2, foe = foe2, active = 1, enemyIndex = 1, turns = 4,
+      trainer = { name = "FALKNER", title = "LEADER", party = { foe2 } },
+      position = function(_, m) if m == mine2 then return 1, 1 elseif m == foe2 then return 2, 1 end end,
+      indexAt = function() return 1 end }
+    game.battle = bt
+    loader.events:emit("battle.started", { battle = bt, kind = "trainer", trainerClass = 66, speciesId = foe2.species, level = 4 })
+    loader.events:emit("battle.damage_dealt", { battle = bt, user = mine2, target = foe2, move = { id = 33, name = "Tackle" }, damage = 9, crit = true, typeMult = 20 })
+    loader.events:emit("battle.fainted", { battle = bt, sideName = "enemy", speciesId = foe2.species, battlerId = 1, turn = 4 })
+    loader.events:emit("battle.ended", { battle = bt, result = "win" })
+    local g3 = J.gym()
+    check("API 3: a win", J.count("trainer") == wins + 1 and g3 and g3.me == 1 and g3.fin and g3.fin.mv == 33 and g3.fin.crit
+      and g3.fin.by == p.party[1].species, g3 and g3.fin and g3.fin.mv)
+    game.battle = nil
+    -- (the swarm, its map and its species by name)
+    local names, by = require("src.mods.gen4.MapNames"), {}
+    for num, name in pairs(names) do by[name] = num end
+    check("API 3: a map by its name", Play.mapKey("ROUTE_33") == tostring(by.ROUTE_33) and Play.mapKey(41) == "41")
+    env.swarm.now = function() return 1e9 end
+    api.hooks:wrap("encounter.species", function(nxt, enc, ctx) return env.swarm.hook(nxt(enc, ctx), ctx) end)
+    local got = loader.hooks:call("encounter.species", function(e) return e end, { species = 16, level = 3 },
+      { mapId = names[tonumber(today.key)], terrain = "land" })
+    check("API 3: the swarm on its route", got and tonumber(got.species) == today.species, got and got.species)
+    env.swarm.now = day0
+    local ids = require("src.mods.gen4.Ids").of(cart)
+    local off = 0
+    for i = 1, 493 do if Gd.speciesId(i) ~= ids:name("species", i) or Gd.speciesNumber(Gd.speciesId(i)) ~= i then off = off + 1 end end
+    check("API 3: species' ids are the engine's", off == 0, off)
+  end
   for _, e in ipairs(env.challenges.list(p)) do check("a goal's words", not env.challenges.text(e):find("%?") and not env.challenges.text(e):find("%%"), env.challenges.text(e)) end
   check("errands on the board", #env.errands.board(p) > 0)
   -- (sent and home again, its EXP earned)

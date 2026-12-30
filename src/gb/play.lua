@@ -117,16 +117,28 @@ return function(H, Gd, deps)
 
   -- ------- the events, as the journal reads them
 
+  -- (API 3's records: the game's own fields are in `native`, a battler's in its Pokemon's; Gold / Silver / Crystal's own
+  -- ids differ from API 3's for two species)
+  local OWN = gen == 2 and { FARFETCHD = "FARFETCH_D", MR_MIME = "MR__MIME" } or {}
+  local function ownId(id) return OWN[id] or id end
   local function species(b)
     if type(b) ~= "table" then return nil end
+    local own = type(b.native) == "table" and b.native or type(b.mon) == "table" and b.mon.native
+    if type(own) == "table" and type(own.species) == "string" then return own.species end
     if type(b.species) == "string" then return b.species end
     if type(b.mon) == "table" then return b.mon.species end
     return nil
   end
   local fightKind, fightName, fightClass, fightLeader, startAt, endAt = nil, nil, nil, false, -10, -10
   local function now() return love and love.timer and love.timer.getTime() or os.clock() end
-  local function sideOf(battle, battler)
+  -- (whose: API 3's battler says; Gold / Silver / Crystal's events give the side's own record or its name)
+  local function sideOf(battle, battler, side)
+    if type(battler) == "table" and (battler.side == "player" or battler.side == "enemy") then return battler.side end
+    if side == "player" or side == "enemy" then return side end
     if type(battle) ~= "table" then return nil end
+    if type(side) == "table" and type(battle.sides) == "table" then
+      if side == battle.sides[1] then return "player" elseif side == battle.sides[2] then return "enemy" end
+    end
     local e = battle.enemy
     if battler ~= nil and (battler == e or (type(e) == "table" and battler == e.mon)) then return "enemy" end
     return "player"
@@ -179,7 +191,7 @@ return function(H, Gd, deps)
       if type(m) == "table" and m.species then foe[#foe + 1] = { species = m.species } end
     end
     return { kind = kind, battle = { wild = kind == "wild", link = kind == "link",
-                                     player = { species = species(b.player) }, enemy = { species = species(b.enemy) or ev.species },
+                                     player = { species = species(b.player) }, enemy = { species = species(b.enemy) or ownId(ev.species) },
                                      foeParty = foe } }
   end
   translate["battle.ended"] = function(ev)
@@ -196,27 +208,27 @@ return function(H, Gd, deps)
                                             turn = tonumber(b.turn) or tonumber(b.turnCount) or 0 } }
   end
   translate["battle.damage_dealt"] = function(ev)
-    local tside = sideOf(ev.battle, ev.target)
+    local tside = sideOf(ev.battle, ev.target, ev.side)
     local uside = tside == "enemy" and "player" or "enemy"
     return { targetId = tside == "enemy" and 2 or 1, user = { side = uside, species = species(ev.user) },
              move = { id = ev.moveId or (type(ev.move) == "table" and ev.move.id) }, moveId = ev.moveId,
              typeMult = ev.typeMult, crit = ev.crit, battle = ev.battle }
   end
   translate["battle.battler_switched"] = function(ev)
-    local side = sideOf(ev.battle, ev.battler)
+    local side = sideOf(ev.battle, ev.battler, ev.side)
     return { sideName = side, speciesId = species(ev.battler), battler = { species = species(ev.battler) } }
   end
   translate["battle.fainted"] = function(ev)
-    local side = sideOf(ev.battle, ev.battler)
+    local side = sideOf(ev.battle, ev.battler, ev.side)
     return { sideName = side, battlerId = side == "enemy" and 2 or 1, battler = { species = species(ev.battler), side = side },
              battle = ev.battle }
   end
   translate["pokemon.caught"] = function(ev)
-    return { speciesId = ev.species or (type(ev.mon) == "table" and ev.mon.species), mon = ev.mon, isNew = ev.isNew }
+    return { speciesId = species(ev.mon) or ownId(ev.species), mon = ev.mon, isNew = ev.isNew }
   end
-  translate["egg.hatched"] = function(ev) return { mon = ev.mon, species = ev.species } end
+  translate["egg.hatched"] = function(ev) return { mon = ev.mon, species = ownId(ev.species) } end
   translate["pokemon.evolved"] = function(ev)
-    return { fromSpeciesId = ev.fromSpecies, toSpeciesId = ev.toSpecies, mon = ev.mon }
+    return { fromSpeciesId = ownId(ev.fromSpecies), toSpeciesId = ownId(ev.toSpecies), mon = ev.mon }
   end
   translate["pokemon.level_up"] = function(ev) return ev end
   translate["map.entered"] = function(ev) return { mapId = ev and ev.mapId } end

@@ -60,6 +60,18 @@ return function(H, Gd, deps)
     return got
   end
   function Pl.mapNow(s) return s and s.map and tostring(s.map) or nil end
+  -- (an encounter's map: the engine names it, "ROUTE_33", where our routes go by number)
+  local numbers
+  function Pl.mapKey(id)
+    if tonumber(id) then return tostring(tonumber(id)) end
+    if not numbers then
+      local Names = engine("src.mods.gen4.MapNames")
+      if not Names then return Pl.mapNow(H.session()) end
+      numbers = {}
+      for n, name in pairs(Names) do numbers[name] = tostring(n) end
+    end
+    return numbers[id]
+  end
   function Pl.outbreak(s)
     local Sw = engine("src.core.game4.field.Swarm")
     if not (Sw and s and call(Sw.active, s) == true) then return nil end
@@ -68,7 +80,9 @@ return function(H, Gd, deps)
   end
 
   -- ------- the events
+  -- (API 3's records: a battler has its side, a Pokemon the game's own fields in `native`)
   local function sideOf(b, mon)
+    if type(mon) == "table" and (mon.side == "player" or mon.side == "enemy") then return mon.side end
     local side = type(b) == "table" and b.position and call(b.position, b, mon)
     return side == 1 and "player" or side and "enemy" or nil
   end
@@ -80,7 +94,11 @@ return function(H, Gd, deps)
     local cls = type(t.title) == "string" and t.title ~= "" and Gd.title(t.title) or nil
     return nm or cls, nm and cls or nil
   end
-  local function spOf(mon) return type(mon) == "table" and Gd.def(mon.species) or nil end
+  local function spOf(mon)
+    if type(mon) ~= "table" then return nil end
+    local own = type(mon.native) == "table" and mon.native or type(mon.mon) == "table" and mon.mon.native
+    return type(own) == "table" and Gd.def(own.species) or Gd.speciesNumber(mon.species)
+  end
   local translate = {}
   translate["battle.started"] = function(ev)
     local b = type(ev.battle) == "table" and ev.battle or {}
@@ -108,7 +126,7 @@ return function(H, Gd, deps)
     local tside = sideOf(ev.battle, ev.target) or "enemy"
     return { targetId = tside == "enemy" and 2 or 1, typeMult = ev.typeMult, crit = ev.crit,
              user = { side = sideOf(ev.battle, ev.user), species = spOf(ev.user) },
-             move = { num = tonumber(type(ev.move) == "table" and ev.move.id or ev.move) },
+             move = { num = tonumber(type(ev.move) == "table" and (ev.move.num or ev.move.id) or ev.move) },
              battle = { turn = tonumber(type(ev.battle) == "table" and ev.battle.turns) or 0 } }
   end
   translate["battle.battler_switched"] = function(ev)
@@ -121,9 +139,9 @@ return function(H, Gd, deps)
   translate["pokemon.caught"] = function(ev)
     return { speciesId = Gd.def(ev.speciesId) or spOf(ev.mon), mon = ev.mon, isNew = ev.isNew, ballId = nil }
   end
-  translate["egg.hatched"] = function(ev) return { mon = ev.mon, species = ev.species } end
+  translate["egg.hatched"] = function(ev) return { mon = ev.mon, species = Gd.speciesNumber(ev.species) } end
   translate["pokemon.evolved"] = function(ev)
-    return { fromSpeciesId = ev.fromSpecies, toSpeciesId = ev.toSpecies, mon = ev.mon }
+    return { fromSpeciesId = Gd.speciesNumber(ev.fromSpecies), toSpeciesId = Gd.speciesNumber(ev.toSpecies), mon = ev.mon }
   end
   translate["pokemon.level_up"] = function(ev) return ev end
   translate["map.entered"] = function() return { mapId = Pl.mapNow(H.session()) } end

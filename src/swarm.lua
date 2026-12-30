@@ -8,7 +8,8 @@
 --
 --   Sw = Swarm(engine, deps)  deps: seed(s) ; day(t) (local days) ; now() ; badges(s) ; on() ; session() ;
 --       routes() (the Game Boy games: { { key = mapId, mapId, here = { [species] = true }, min, max } ... } in
---       the game's order, and every land species; ctx.mapId is then the key)
+--       the game's order, and every land species; ctx.mapId is then the key, or mapKey(ctx.mapId)) ;
+--       idOf(species) -> its string id, as API 3 has it (none: the species is its id)
 --   Sw.today(s) -> { day, key ("group:num"), mapId, species, min, max } | nil
 --   Sw.species() -> today's species id (the session's) or nil ; Sw.on()
 --   Sw.encounter(enc, ctx) -> enc (the swarm's species on its route, sometimes)
@@ -109,13 +110,20 @@ return function(engine, deps)
     local R = love and love.math and love.math.random
     return R and R() or math.random()
   end
+  -- the hook as API 3 hands it over: the encounter met, the swarm's species under its string id
+  function Sw.hook(enc, ctx)
+    local ok, got = pcall(Sw.encounter, enc, ctx)
+    if not ok or got == nil then return enc end
+    if got ~= enc and deps.idOf then got.species = deps.idOf(got.species) end
+    return got
+  end
   -- the encounter.species hook's turn: the swarm's species, on its route, on land, sometimes
   function Sw.encounter(enc, ctx)
     if type(enc) ~= "table" or type(ctx) ~= "table" or ctx.terrain == "water" then return enc end
     local p = Sw.today(deps.session and deps.session())
     if not p then return enc end
     if deps.routes then
-      if tostring(ctx.mapId) ~= p.key or roll() >= CHANCE then return enc end
+      if tostring(deps.mapKey and deps.mapKey(ctx.mapId) or ctx.mapId) ~= p.key or roll() >= CHANCE then return enc end
       local lo, hi = p.min, p.max
       return { species = p.species, level = min(hi, max(lo, lo + floor(roll() * (hi - lo + 1)))) }
     end

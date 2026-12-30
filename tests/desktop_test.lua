@@ -3123,7 +3123,8 @@ T.check(en and en["app.items"] == "Items", "English loads (lang/en.lua)")
 local missing, named = {}, 0
 do
 -- (engine events' names; the Casino's hosts' families of lines -- "host.fight" .. "." .. event .. "." .. n)
-local NOT_WORDS = { ["game.ready"] = true, ["map.entered"] = true, ["host.blackjack"] = true, ["host.fight"] = true,
+-- (and the names of tables on a cart: gear.*)
+local NOT_WORDS = { ["gear.fly"] = true, ["gear.places"] = true, ["game.ready"] = true, ["map.entered"] = true, ["host.blackjack"] = true, ["host.fight"] = true,
                     ["host.holdem"] = true, ["host.roulette"] = true, ["host.race.pa"] = true, ["host.race.ci"] = true,
                     ["host.slots"] = true, ["host.cage"] = true,
                     ["host.prizes"] = true, ["host.tour"] = true, ["host.dojo"] = true }

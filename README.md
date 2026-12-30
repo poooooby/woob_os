@@ -12,9 +12,13 @@ your choosing. Walk up to any PC, in a Pokémon Center or in your bedroom, and i
 It doesn't stop at the PC. **WoobPad** carries the same desktop with you as a tablet from the START menu,
 and the Pokédex, the Town Map, the shops and the Pokémon Center all get a modern, glassy look to match.
 
-WoobOS is a mod for [Gen1Recomp](https://github.com/bryanthaboi/gen1recomp) and works on all eleven of its
-games: Red, Blue, Yellow, Gold, Silver, Crystal, FireRed, LeafGreen, Ruby, Sapphire and Emerald. Play it
+WoobOS is a mod for [Gen1Recomp](https://github.com/bryanthaboi/gen1recomp) and works on its eleven Game Boy and
+GBA games: Red, Blue, Yellow, Gold, Silver, Crystal, FireRed, LeafGreen, Ruby, Sapphire and Emerald. Play it
 with a controller, a touch screen, or a mouse and keyboard.
+
+> **HeartGold and SoulSilver are a preview.** The engine's support for them is still being built, and so is WoobOS's.
+> Things will be missing, and an update to either can break something until the other catches up. Keep a backup of
+> your save. [What's there](docs/games.md#heartgold-and-soulsilver-preview)
 
 ## ✨ What's inside
 

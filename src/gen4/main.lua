@@ -14,6 +14,9 @@ return function(mod, loadSibling, fontData)
   local Arrange, Icons = part("src/arrange.lua"), part("src/icons.lua")
   local makeNotify, makeNotes, makeFrost = part("src/notify.lua"), part("src/notes.lua"), part("src/frost.lua")
   local makeTownMap = part("src/townmap.lua")
+  -- (the 3D map: the shared window and drawing over this game's own land, src/gen4/map3d.lua / map3d_land.lua)
+  local MAP = { scene = part("src/map3d/scene.lua"), render = part("src/map3d/render.lua"), marks = part("src/marks.lua"),
+                model = part("src/gen4/map3d.lua"), land = part("src/gen4/map3d_land.lua") }
   local SC = { controlsScreen = part("src/controls_screen.lua"), touchKeep = part("src/touchkeep.lua"),
                hintKeys = part("src/hint_keys.lua"), haptics = part("src/haptics.lua"), sfx = part("src/sfx.lua"),
                battleWords = part("src/battle_words.lua"), battleShaders = part("src/battle_shaders.lua"),
@@ -36,7 +39,7 @@ return function(mod, loadSibling, fontData)
   -- what there is of WoobOS here: the options' rows (the engine's own list and the Settings app's) and that app's sections
   local FEATURES = {}
   for k in ("theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
-    .. "language wallpaper display notify watch game features swarms modernUi modernMenus pokedex"):gmatch("%S+") do FEATURES[k] = true end
+    .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex"):gmatch("%S+") do FEATURES[k] = true end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
   local T = makeI18n and makeI18n({
@@ -210,7 +213,31 @@ return function(mod, loadSibling, fontData)
       Nt.push(kind, data, quiet or seen or false)
     end,
   }) or nil
+  if MAP.scene and MAP.render and MAP.model and MAP.land and Play then
+    local function now()
+      local t = os.date("*t")
+      return t.hour, t.min
+    end
+    local Gd = env.gd
+    env.map3d = {
+      model = MAP.model(Host, Gd, { place = Play.place, log = warn,
+        land = MAP.land(Host, Gd, { log = warn, clock = function() return env.map3d.clock() end }) }),
+      render = MAP.render({ log = warn }), clock = now,
+      flyCheck = function(ctx, s) return env.map3d.model.flyCheck(s or (ctx and ctx.session) or session()) end,
+      fly = function(ctx, _, place)
+        local Model = env.map3d.model
+        local mon, why = Model.flyCheck(ctx.session or session())
+        if not mon then return false, why end
+        if not Model.canFlyTo(place) then return false, "none" end
+        ctx.done()
+        return Model.flyTo(place), "none"
+      end,
+      invert = function() return option("mapInvertX", false) == true, option("mapInvertY", false) == true end,
+    }
+    if MAP.marks then env.marks = MAP.marks({ save = mod.save }) end
+  end
   local Apps = makeApps({
+    map = env.map3d and function(ctx, e) return MAP.scene(ctx, e, { mode = "app" }) end or nil,
     icons = Icons,
     removed = Settings and function() return Settings.get("removedApps", "") end or nil,
     saveRemoved = Settings and function(text) Settings.set("removedApps", text) end or nil,
@@ -310,7 +337,7 @@ return function(mod, loadSibling, fontData)
   deskDeps.bootLook = env.boot
   Desktop = makeDesktop(deskDeps)
   Watch = makeDesktop(setmetatable({ device = "pad" }, { __index = deskDeps }))
-  local hostDeps = { kit = Kit, T = T, env = env, se = env.se, log = function(fmt, ...) mod.log:warn(fmt, ...) end }
+  local hostDeps = { kit = Kit, T = T, env = env, scene = MAP.scene, se = env.se, log = function(fmt, ...) mod.log:warn(fmt, ...) end }
   local TownMap = makeTownMap and makeTownMap(hostDeps) or nil
   SC.host = makeTownMap and makeTownMap(hostDeps) or nil
   env.pad = { transfer = function(id, dir, kind)
@@ -431,7 +458,8 @@ return function(mod, loadSibling, fontData)
   end
   Sh = makeShell(mod, { touchKeep = SC.keep, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         notify = Nt, tick = tick, session = session, townmap = TownMap, host = Host, frame = frame,
-                        scenes = SC.host,
+                        scenes = SC.host, map3d = env.map3d,
+                        map3dOn = function() return env.map3d ~= nil and (not Settings or Settings.get("map3d", true) ~= false) end,
                         dexOn = env.dex and function()
                           return env.dexOption() and (not Settings or Settings.get("pokedexApp", true) ~= false)
                         end or nil,
@@ -462,7 +490,7 @@ return function(mod, loadSibling, fontData)
   if Play then Play.attach(mod, env.journal) end
   if env.swarm then
     mod.hooks:wrap("encounter.species", function(nxt, enc, ctx, ...)
-      return env.swarm.encounter(nxt(enc, ctx, ...), ctx)
+      return env.swarm.hook(nxt(enc, ctx, ...), ctx)
     end)
   end
 
@@ -476,6 +504,10 @@ return function(mod, loadSibling, fontData)
     list = function() return Apps.apps end,
     icons = Apps.icons,
   }
+  do
+    local makePick = part("src/pick.lua")
+    mod.exports.boxes = makePick and makePick({ shell = function() return Sh end, apps = Apps, session = session, warn = warn })
+  end
   mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
                         settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host,
                         sceneHost = SC.host, tree = SC.tree, play = Play,

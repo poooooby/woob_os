@@ -61,7 +61,8 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/gb/main.lua` | The Game Boy games' wiring (Red / Blue / Yellow, Gold / Silver / Crystal): main.lua hands over to it on generation 1 or 2 |
 | `src/gen4/main.lua`, `src/gen4/host.lua` | HeartGold / SoulSilver's wiring and host (generation 4) |
 | `src/gen4/apps.lua`, `src/gen4/*.lua` | its apps' models, the shared windows' interfaces over the DS save and cart |
-| `src/plain_events.lua` | The engine's events and hooks unconverted, on every game (API 3) |
+| `src/api3.lua` | The engine's mod API 3: which hooks go on its converted buses, which on the plain one, and why |
+| `src/pick.lua` | `exports.boxes`: another mod asking the player for a Pokémon, on every game |
 | `src/gb/host.lua` | Their host for the shell: the game's state stack, sounds, the free test, the PC takeover, the START rows, Gen 2's Pokégear and decorations |
 | `src/gb/data.lua`, `src/gb/art.lua` | Their facts (species, names, types, items, money, Badges) and pictures (icons and front pictures baked in colour once) |
 | `src/gb/boxes.lua`, `items.lua`, `mail.lua`, `hall.lua`, `mart.lua`, `dex.lua` | Their models, each with its Gen 3 counterpart's interface |
@@ -349,8 +350,8 @@ local opened = boxes and boxes.pick(session, {
 -- opened false: the Desktop option is off, or something of ours is already up -> your own screen
 ```
 
-It's `Sh.openFull("storage", ..., { pick = spec })` (main.lua `exports.boxes`, Gen 3 only; `isOpen()` while
-up): `ctx.pick` puts the window in its choosing mode (src/apps/boxes.lua `P`): A on a Pokémon is a sheet
+It's `Sh.openFull("storage", ..., { pick = spec })` (`src/pick.lua`, on every game; the Pokémon handed to `can` and
+`onSelect` is the game's own record; `isOpen()` while up): `ctx.pick` puts the window in its choosing mode (src/apps/boxes.lua `P`): A on a Pokémon is a sheet
 of Choose / Summary, START or the box's name is Jump to Box, SELECT and the modes' icons do nothing, no
 carrying, items or release, and the summary never reorders moves. `party == false` -> `st.noParty`: the
 view leaves the party out (`geo.partyW` / `slotW` 0, so `cellAt` never finds it; the box gets its room),
@@ -2063,12 +2064,33 @@ states on `game.stack`, the save is plain tables on `game.save`. `main.lua` retu
   engine itself makes 30-120 KB of garbage a frame in the field and its own menus; measure ours as the
   difference (the pad, the Map: none over the engine's).
 
+## API 3 (2026-12-30)
+
+The engine's portable mod API (its `docs/modding.md` "Portable API 3", `docs/mod-api-ds.md`), on every game we run on.
+Its events and hooks give a listener the same record whatever the game: species, moves and items by string ids, stats
+named alike, a battler's `side`, and the game's own fields copied into `native`. What a hook changes goes back through
+the engine's own checks.
+
+- **Every event** goes through it, and every hook but the ones in `DIRECT` (`src/api3.lua`): the per-frame ones, whose
+  arguments it passes on as they are at 4 to 5 KB of tables a frame; `script.command`, where a copy of the running script's
+  context isn't the one running; `ui.start_menu.items`, where it wraps every added row's `onSelect` and calls it without
+  arguments, which breaks an API 1 or 2 mod's row that ours merely passed on (worth a PR to the engine).
+- **Our models keep the game's own ids.** So a listener reads `mon.native` for what it stores (`own` in
+  `src/journal.lua`, `species` in `src/gb/play.lua`, `spOf` in `src/gen4/play.lua`) and never compares a payload's
+  Pokémon with one of the game's by identity: it's a copy. `Sw.hook` answers `encounter.species` with the string id.
+- **Ids that differ**: Gold / Silver / Crystal's `FARFETCH_D` and `MR__MIME` are `FARFETCHD` and `MR_MIME` in API 3 (`OWN`).
+  HeartGold names maps (`ROUTE_33`), where we go by number: `Pl.mapKey`; its species' ids are spelled from the cart's
+  names: `Gd.speciesId` / `speciesNumber`.
+- **`mod:supports(surface, name)`** before anything optional, not the generation (`A.supports`).
+- **For other mods**: `exports.apps` and `exports.boxes` are the same on every game.
+
+Test: `tests/api3_test.lua [game]` (the real loader, on Gen 1 / 2 / 3) and `tests/gen4_models_test.lua`'s "API 3" checks.
+
 ## HeartGold and SoulSilver (2026-12-30)
 
-Branch `gen4`. The DS games take only a mod of API 3 that names them (`"api": 3`, `"gen4"` in `games`). API 3 also hands
-`mod.events` / `mod.hooks` converted copies of every payload, on all the games: 4 to 5 KB a frame for the shell's hooks,
-and species ids the swarm doesn't know. `src/plain_events.lua` puts the plain buses (`src.mods.Runtime`'s) back first
-thing in main.lua, owned by this mod as before.
+Branch `gen4`. A preview, and called one wherever players read about it: the engine's DS support is unfinished and will
+break under us; we follow it, or send it a PR. The DS games take only a mod of API 3 that names them (`"api": 3`,
+`"gen4"` in `games`): "API 3" below.
 
 - **What there is**: the PC's desktop, WoobPad, Settings, themes, languages, notifications and the apps (below). `FEATURES` in `src/gen4/main.lua` is the list: the engine's options page keeps only those rows, and the Settings
   app asks `env.has(id)` for its sections and rows. A new feature adds its option there.
@@ -2097,9 +2119,27 @@ thing in main.lua, owned by this mod as before.
   effects and all). `live.typed`: the window types it, answers with `live.choice` (two or three), and may hang up.
 - **The Radio** (`src/gen4/radio.lua`): the engine's `Radio` with a stand-in for the Pokégear. Its dial is a disc, ours
   a band: `KNOBS` gives each station a place.
+- **The 3D map**: `src/gen4/map3d.lua` is the model (the interface of `src/map3d/model.lua`), `src/gen4/map3d_land.lua` the
+  drawing: these games' land is already 3D, so nothing is built from tiles. A region has `native` (the land: `prepare /
+  ready / progress / good / problem / limit / release / draw`), and `src/map3d/render.lua` draws that after its sky and
+  before its weather and frost; the flat map is the same meshes from above. The shared window does the rest.
+  - The outdoor matrix (0) is 47 x 17 blocks of 32 x 32 tiles; one map unit is 16 tiles, so a block is 2 units. Johto is
+    columns 0-29, Kanto 27-46. A mesh per block model and area, drawn wherever the matrix uses it; textures in three
+    array images (32 px twice, 64 px); the light is the game's own table by the hour, the windows' night pictures too.
+  - Squares the matrix leaves empty between lands are filled from the woods or rock beside them; those the sea reaches
+    are sea, drawn far past the edges. Rock walls stand where a block is higher than the one beside it.
+  - **The models have no backs** (the game only looks north): `region.turn` holds the yaw (`scene.lua` `stepCamera`).
+  - What's shown follows the save: `mapUnlock` 0 / 1 / 2 hides Kanto (`limit`), towns' visited flags are `0x9B0 + n`, and
+    Johto and Kanto can't be flown between, as on the game's map.
+  - The host wraps `FlyMap.new` (`H.takeMap`): Fly from the party menu and the Centers' wall map open ours; the answer
+    goes back as the game's does. The Pokégear's own map card is left alone.
+  - No objectives and no GPS there yet. A mod can't use `ffi`: the meshes are filled with `setVertex`, in slices.
+  - The engine at 0.4.23 crashes as any Fly takes off, with no mod on: `Game4:field` takes `Show.camera` (a zoom's record)
+    for a doorway's `camera()` (`self.scene.passage`). Its own to fix; scratchpad `hg_rawfly.lua` shows it, and
+    `hg_fly.lua` stands in for it to test ours.
 
-Tests: `tests/gen4_host_test.lua` (stand-ins, no cart), `tests/gen4_models_test.lua` (every model over the real cart;
-skipped without HeartGold). In the engine: scratchpad `hg_driver.lua` (one screen or two,
+Tests: `tests/gen4_host_test.lua` (stand-ins, no cart), `tests/gen4_models_test.lua` and `tests/gen4_map_test.lua` (every
+model and the map over the real cart; skipped without HeartGold). In the engine: scratchpad `hg_driver.lua` (one screen or two,
 `DUAL`), `hgt_driver.lua` (by touch) through `carno.sh`, over the engine's own `tests/gen4/support/goldenrod_save.lua`.
 
 ## The real shops

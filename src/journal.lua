@@ -115,10 +115,16 @@ return function(engine, deps)
     if Port then return type(v) == "string" and v ~= "" and v or nil end
     return tonumber(v)
   end
+  -- (API 3's record of a Pokemon: the game's own fields, which this keeps its records by, are in `native`)
+  local function own(mon)
+    return type(mon) == "table" and type(mon.native) == "table" and mon.native or mon
+  end
   local function speciesOf(mon)
+    mon = own(mon)
     return mon and spId(mon.species or mon.speciesId) or nil
   end
   local function shiny(mon)
+    mon = own(mon)
     if Port then return type(mon) == "table" and Port.shiny(mon) or false end
     -- (a Pokémon without a personality reads as shiny to the engine: only a real one counts)
     if type(mon) ~= "table" or mon.personality == nil then return false end
@@ -138,6 +144,8 @@ return function(engine, deps)
   end
   local function spOf(b)
     if type(b) ~= "table" then return nil end
+    -- (API 3's battler: its species is an id of every game's, its Pokemon has this game's)
+    if type(b.mon) == "table" and type(b.mon.native) == "table" then return speciesOf(b.mon) end
     return spId(b.species or b.speciesId) or speciesOf(b.mon)
   end
   local function join(list, sp)

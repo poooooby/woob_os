@@ -251,6 +251,7 @@ return function(d)
   end
   env.swarm = M4.swarm and Play and M4.swarm(noEngine, {
     now = os.time, session = session, seed = seed, routes = Play.routes, day = day, badges = badges,
+    mapKey = Play.mapKey, idOf = Gd.speciesId,
     on = function() return option("desktop", true) ~= false and (not Settings or Settings.get("swarms", true) ~= false) end,
   }) or nil
   env.journal = M4.journal and M4.journal(noEngine, {

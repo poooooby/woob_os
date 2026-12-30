@@ -125,7 +125,11 @@ return function(ctx, env, opts)
     local r = st.region
     local size = r and max(r.w, r.h) or 24
     local world = r and r.world
-    if z == 1 then return size * (world and 1.05 or 1.25) end
+    if z == 1 then
+      -- (a region much wider than it's tall: nearer in a wide window, the whole of it still in view)
+      if r and r.native then return size * max(0.72, min(1.6, 1.45 * st.rect.h / max(1, st.rect.w))) end
+      return size * (world and 1.05 or 1.25)
+    end
     if z == 2 then return world and max(12, size * 0.32) or size * 0.55 end
     if z == 3 then return world and max(5.5, size * 0.13) or size * 0.3 end
     return CLOSE_DIST
@@ -943,6 +947,12 @@ return function(ctx, env, opts)
       g.yaw = g.yaw + st.stickX * STICK_TURN * dt * ix
       g.pitch = max(PITCH_MIN, min(PITCH_MAX, g.pitch - st.stickY * STICK_TILT * dt * iy))
       c.yaw, c.pitch = g.yaw, g.pitch
+    end
+    -- (land made to be seen from one side: region.turn, how far the view turns from it)
+    local lim = st.region and st.region.turn
+    if lim then
+      g.yaw = max(-lim, min(lim, g.yaw))
+      c.yaw = max(-lim, min(lim, c.yaw))
     end
     local k = 1 - exp(-EASE * dt)
     c.x, c.y, c.z = c.x + (g.x - c.x) * k, c.y + (g.y - c.y) * k, c.z + (g.z - c.z) * k

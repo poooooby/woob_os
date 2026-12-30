@@ -228,12 +228,53 @@ return function(mod, deps)
       end
     end
     origBegin = w.orig
+    H.takeMap()
     w.id = H.PC_SCRIPT
     w.impl = function(ev)
       if not cur or cur.events ~= ev then return false end
       return H.openPc()
     end
     return true
+  end
+
+  -- ------- the town map: Fly's from the party menu and the one on a Pokemon Center's wall, ours in their place (START:
+  -- the game's own). It sits in game.menu as the game's does, and answers as the game's does: onDone(map | nil)
+  function H.takeMap()
+    local F = engine("src.core.game4.FlyMap")
+    if not (F and type(F.new) == "function") then return end
+    local w = rawget(F, "__woobOs")
+    if not w then
+      w = { orig = F.new }
+      F.__woobOs = w
+      F.new = function(game, onDone, wall)
+        if w.impl then
+          local ok, got = pcall(w.impl, game, onDone, wall)
+          if ok and got then return got end
+        end
+        return w.orig(game, onDone, wall)
+      end
+    end
+    local function nothing() end
+    w.impl = function(game, onDone, wall)
+      if not (Sh and Sh.openMapScreen) or (deps.enabled and not deps.enabled()) then return nil end
+      H.bind(game)
+      local answered = false
+      local function answer(map)
+        if answered then return end
+        answered = true
+        onDone(map)
+      end
+      local opened = Sh.openMapScreen({ session = game.player, mode = wall and "town" or "fly",
+        onPick = function(_, place) answer(place and place.spawn) end,
+        onClose = function() answer(nil) end,
+        classic = function()
+          if answered then return end
+          game.menu = w.orig(game, onDone, wall)
+          game.fieldPanel = true
+        end })
+      if not opened then return nil end
+      return { woobOsMap = true, update = nothing, draw = nothing, keypressed = nothing, mousepressed = nothing }
+    end
   end
 
   -- ------- the Pokedollar sign, from the cart's own font (its "$"): px a font size -> its width; draw or only measure

@@ -1551,9 +1551,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   if Play and env.journal then pcall(Play.attach, mod, env.journal) end
   if env.swarm then
     mod.hooks:wrap("encounter.species", function(nxt, enc, ctx, ...)
-      local got = nxt(enc, ctx, ...)
-      local ok, swapped = pcall(env.swarm.encounter, got, ctx)
-      return ok and swapped or got
+      return env.swarm.hook(nxt(enc, ctx, ...), ctx)
     end)
   end
 
@@ -1582,6 +1580,10 @@ return function(mod, loadSibling, optionsRow, fontData)
     list = function() return Apps.apps end,
     icons = Apps.icons,
   }
+  do
+    local makePick = loadSibling(mod, "src/pick.lua")
+    mod.exports.boxes = makePick and makePick({ shell = function() return Sh end, apps = Apps, session = session, warn = warn })
+  end
   mod.exports._test = { titleMenu = SC.tt, titleView = SC.ttView, newGame = SC.ng, newGameView = SC.ngView, townmap = TownMap, battleUi = SC.bu, battleUiView = SC.buView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, env = env, i18n = T, gd = Gd, art = Art,
                         marks = env.marks, gps = Gps,
                         bx = env.bx, inv = env.inv, mb = env.mb, hall = env.hall, oak = env.oak, port = Port, play = Play,

@@ -27,6 +27,7 @@ tests/touchkeep_test.lua
 tests/run_all.lua
 tests/sfx_test.lua
 tests/call_test.lua
+tests/api3_test.lua
 tests/world_test.lua
 tests/world3d_test.lua
 tests/gps_test.lua
@@ -121,3 +122,4 @@ docs/screenshots/murders-count.png
 docs/screenshots/live-fights.png
 tests/gen4_host_test.lua
 tests/gen4_models_test.lua
+tests/gen4_map_test.lua

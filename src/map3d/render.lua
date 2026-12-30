@@ -452,7 +452,9 @@ return function(deps)
   local SEA_DARK = { 0.16, 0.22, 0.42 }
   local meshesOf = setmetatable({}, { __mode = "k" })
   local flatShader, flatTried = nil, false
+  local drawNativeFlat
   function R.drawPicture(G, region, rect)
+    if region.native then return drawNativeFlat(G, region, rect) end
     -- (the world built to scale: its own tiles' picture, two pixels a tile, once its meshes are made;
     -- the tiles' own art over it near)
     local wm = region.world and meshesOf[region]
@@ -1875,7 +1877,8 @@ return function(deps)
   -- (why the map couldn't be drawn in 3D, in the GPU's or the engine's own words: shown on the map so a
   -- device's failure can be read off it)
   local problem = nil
-  function R.problem() return problem end
+  local lastNative = nil
+  function R.problem() return problem or (lastNative and lastNative.problem()) or nil end
   local shader, shaderTried = nil, false
   local function getShader(G)
     if shaderTried then return shader end
@@ -1950,16 +1953,25 @@ return function(deps)
     return meshesOf[region] == nil
   end
   -- -> true while there's more to make
+  -- (region.native: a drawing of its own for the land, HeartGold / SoulSilver's: src/gen4/map3d_land.lua)
   function R.prepare(G, region, budget)
+    if region and region.native then
+      if not (G and G.newMesh) then return false end
+      return region.native.prepare(G, budget)
+    end
     if not (region and region.world) or meshesOf[region] ~= nil or not (G and G.newMesh) then return false end
     -- (made even when the shader can't be: the flat map's picture comes from this job too)
     getShader(G)
     return stepJob(G, region, budget or 0.004)
   end
-  function R.ready(region) return not (region and region.world) or meshesOf[region] ~= nil end
+  function R.ready(region)
+    if region and region.native then return region.native.ready() end
+    return not (region and region.world) or meshesOf[region] ~= nil
+  end
   -- how far its meshes are made, 0..1 (for the map's loading bar)
   function R.progress(region)
     if R.ready(region) then return 1 end
+    if region.native then return region.native.progress() end
     local p = progOf[region]
     return p and p.r or 0
   end
@@ -1967,14 +1979,19 @@ return function(deps)
   local function meshes(G, region)
     local m = meshesOf[region]
     if m == nil then
-      if region.world then
+      if region.native then
+        if not region.native.ready() then region.native.prepare(G, 0.012) end
+        if not region.native.good() then return nil end
+        m = { native = region.native }
+        meshesOf[region] = m
+      elseif region.world then
         stepJob(G, region, 0.012)
         return meshesOf[region] or nil
       else
         m = { land = landMesh(G, region), slab = slabMesh(G, region), sea = seaMesh(G, region),
               towns = townMesh(G, region), clouds = cloudMesh(G, region) }
       end
-      if not (m and m.land) then m = false end
+      if not (m and (m.land or m.native)) then m = false end
       meshesOf[region] = m
     end
     return m or nil
@@ -2279,6 +2296,32 @@ return function(deps)
     end
   end
 
+  -- (a region's own drawing seen from straight above: the same meshes under the flat camera, what's higher over
+  -- what's lower)
+  local VPN = {}
+  function drawNativeFlat(G, region, rect)
+    local nat = region.native
+    lastNative = nat
+    local w, h = max(1, floor(rect.w)), max(1, floor(rect.h))
+    if not nat.ready() then nat.prepare(G, 0.012) end
+    local c = nat.good() and target(G, w, h)
+    if not c then return false end
+    for i = 1, 16 do VPN[i] = VPF[i] end
+    VPN[6], VPN[7] = 0, -0.02
+    local outer = G.getCanvas and G.getCanvas() or nil
+    G.push("all")
+    G.origin()
+    G.setScissor()
+    G.setCanvas(TARGET)
+    G.clear(SEA_DARK[1], SEA_DARK[2], SEA_DARK[3], 1, false, true)
+    nat.draw(G, VPN, 0, 0, true)
+    G.setCanvas(outer)
+    G.pop()
+    G.setColor(1, 1, 1, 1)
+    G.draw(c, rect.x, rect.y)
+    return true
+  end
+
   -- the region into rect (window pixels) at time t; night / dusk 0..1 -> true when drawn in 3D
   function R.draw(G, region, rect, t, night, dusk, storm, weather, skyOpts)
     night, dusk = night or 0, dusk or 0
@@ -2303,6 +2346,12 @@ return function(deps)
     drawSky(G, w, h, night, dusk, t, skyOpts)
     light(night, dusk)
     CLOUD[1], CLOUD[2] = region.x0 - 2, region.w + 4
+    lastNative = region.native
+    if m.native then
+      -- (over the sky: its own meshes, shader and light)
+      m.native.draw(G, VPF, t, night)
+      G.setDepthMode("always", false)
+    end
     G.setShader(sh)
     sh:send("uViewProj", "column", VPF)
     pcall(sh.send, sh, "uTime", t % 3600)
@@ -2337,7 +2386,7 @@ return function(deps)
       for i = 1, #m.ground do G.draw(m.ground[i]) end
       if m.buildings then G.draw(m.buildings) end
       if m.landmarks then G.draw(m.landmarks) end
-    else
+    elseif m.land then
       G.draw(m.land)
     end
     if m.slab then G.draw(m.slab) end

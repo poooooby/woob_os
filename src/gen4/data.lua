@@ -29,6 +29,18 @@ return function(H)
   end
   Gd.call = call
 
+  -- (a file of the cart's as numbers: little-endian, from 0)
+  function Gd.reader(bytes)
+    local r = { size = #bytes }
+    function r.sub(at, n) return bytes:sub(at + 1, at + n) end
+    function r.u8(at) return (bytes:byte(at + 1)) end
+    function r.u16(at) local a, b = bytes:byte(at + 1, at + 2) return a + b * 256 end
+    function r.u32(at) local a, b, c, d = bytes:byte(at + 1, at + 4) return a + b * 256 + c * 65536 + d * 16777216 end
+    function r.s16(at) local n = r.u16(at) return n >= 32768 and n - 65536 or n end
+    function r.s32(at) local n = r.u32(at) return n >= 2147483648 and n - 4294967296 or n end
+    return r
+  end
+
   -- ------- the cart's words (kept per cart)
   local texts, textFor = nil, nil
   function Gd.text(bank, id)
@@ -92,6 +104,32 @@ return function(H)
     got = Gd.title(raw)
     spNames[sp] = got
     return got
+  end
+  -- (the engine's API 3 names species by string ids made from the cart's own names, the same on every game: src/api3.lua)
+  local ids, byId
+  local function spell(text)
+    text = text:gsub("\226\128\153", ""):gsub("'", ""):gsub("\195\169", "E"):gsub("\195\137", "E")
+      :gsub("\226\153\128", "_F"):gsub("\226\153\130", "_M")
+    return (text:upper():gsub("[^%w]+", "_"):gsub("^_+", ""):gsub("_+$", ""))
+  end
+  local function named()
+    if byId and ids[1] then return end
+    ids, byId = {}, {}
+    for i = 1, Gd.SPECIES do
+      local id = spell(Gd.text(237, i) or "")
+      if id ~= "" then ids[i], byId[id] = id, i end
+    end
+  end
+  function Gd.speciesId(sp)
+    named()
+    return ids[tonumber(sp)]
+  end
+  -- (a species' number: from its id, a number, or a number as text)
+  function Gd.speciesNumber(id)
+    local n = tonumber(id)
+    if n or type(id) ~= "string" then return Gd.def(n) end
+    named()
+    return byId[id]
   end
   local list
   function Gd.species()

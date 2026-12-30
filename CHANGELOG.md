@@ -6,12 +6,15 @@ All notable changes to this mod are documented here, in
 ## [Unreleased]
 
 ### Added
-- **HeartGold and SoulSilver**, the first part: the Pokémon Center's PC as the WoobOS desktop and WoobPad in the START
+- **HeartGold and SoulSilver, as a preview.** The engine's support for them is still being built and so is ours: things
+  are missing, and updates to either can break something until the other catches up. What's here: the Pokémon Center's PC as the WoobOS desktop and WoobPad in the START
   menu, with the themes, wallpapers, languages and Settings, on one screen or two. The apps are here too: Boxes
   (with the game's wallpapers), Mail, the Mart, the Bank, R-Bay, GTS, the Casino, Errands, Challenges, the News, the Hall
   of Fame, the Pokédex (Johto and National, moves, evolutions, forms, and where to find each one by the time of day, the
   rods, Rock Smash and Headbutt), the Phone and the Radio. START's Pokédex is WoobOS's, the game's own a button away.
   Classic PC is the game's PC menu with everything in it; the Pokégear is an app on WoobPad.
+  And the 3D map: Johto and Kanto from the game's own land, buildings and light, by day and by night, in the Map app, for
+  Fly and for the Pokémon Center's wall map.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your
   Pokémon on it, the Bag, Pokémon and Run; your moves in their types' colours with their PP; whom to aim at in a double

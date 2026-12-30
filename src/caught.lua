@@ -139,7 +139,9 @@ return function(engine, deps)
     Cg.answer = nil
     if not a then return nil end
     local P = engine("src.core.game3.pokemon")
-    local sp = mon and tonumber(call(P and P.speciesOf, mon))
+    -- (API 3's record: the game's own fields are in `native`)
+    local own = type(mon) == "table" and type(mon.native) == "table" and mon.native or mon
+    local sp = own and tonumber(call(P and P.speciesOf, own))
     if sp and sp ~= a.sp then return nil end
     if a.nick == false or a.nick == nil then return false end
     return a.nick

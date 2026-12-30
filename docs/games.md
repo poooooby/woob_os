@@ -1,6 +1,7 @@
 # What each game has
 
-WoobOS works on all eleven of Gen1Recomp's games. The desktop, WoobPad, most apps, the 3D map, OPTIONS and the
+WoobOS works on Gen1Recomp's eleven Game Boy and GBA games, with HeartGold and SoulSilver as a
+[preview](#heartgold-and-soulsilver-preview). The desktop, WoobPad, most apps, the 3D map, OPTIONS and the
 modern [Bag, Pokémon menu and summary](in-game.md) are the same everywhere, with each game's own Pokémon, items
 and moves. A few things depend on what the game itself had.
 
@@ -32,12 +33,26 @@ Everything, plus:
 - FLY, the TOWN MAP and the houses' wall maps open the 3D map, and the Map app flies too. There's no GPS,
   but markers work.
 
+## HeartGold and SoulSilver (preview)
+
+These two are a preview: the engine's own support for them is still being built, and WoobOS follows it. Expect gaps,
+and expect an update to the engine or to WoobOS to break something now and then until the two match again. Keep a
+backup of your save, and please report what you find.
+
+- **The PC and WoobPad**, on one screen or two, with the themes, wallpapers, languages and Settings.
+- **The apps:** Boxes, Mail, the Mart, the Bank, R-Bay, GTS, R//OCKET.EXE, Errands, Challenges, the News, the Hall of
+  Fame, the Pokédex, the Phone and the Radio. The Pokégear is an app on WoobPad, and Classic PC opens the game's own PC.
+- **The 3D map** of Johto and Kanto, made of the game's own land, buildings and light, day and night. It's an app on the PC
+  and WoobPad, and it opens for Fly and for the map on a Pokémon Center's wall (**START** there for the game's own). It
+  turns as far as the land has sides to show. Markers work; objectives and the GPS don't come with these two games.
+- **Still the game's own:** its battles, the Pokégear's map, the Bag, the Pokémon menu, the trainer card and OPTIONS.
+
 ## Item pictures on the Game Boy games
 
 Red, Blue, Yellow, Gold, Silver and Crystal have no pictures for their items. If you've also imported
 Emerald, FireRed or LeafGreen, the Mart, the Bag and the other apps show that game's item pictures (a TM
 as a disc in its move's type's colour). Otherwise each item is a tile in its pocket's colour.
 
-## Not on the Game Boy games
+## Only on Ruby, Sapphire and Emerald
 
-Condition, Ribbons and the PokéNav are Ruby, Sapphire and Emerald's only.
+Condition, Ribbons and the PokéNav.

@@ -48,8 +48,15 @@ do
   end
 end
 
-local run = T.sdk.loadMods({ "mods/woob_os" }, { data = {}, generation = 3 })
+-- (the tables API 3 names a species from, as the game lends them)
+local gamePokemon = require("src.core.game3.pokemon")
+gamePokemon.name(1)
+local run = T.sdk.loadMods({ "mods/woob_os" }, { data = { gen3Pokemon = gamePokemon }, generation = 3 })
 T.eq(#run.errors, 0, "loads clean (" .. tostring(run.errors[1]) .. ")")
+do
+  local game = { data = { gen3Pokemon = gamePokemon } }
+  run.loader._game = function() return game end
+end
 run.loader.events:emit("game.ready", {})
 local X = run.loader.exports.woob_os
 -- (an update's notice stays out of the way)

@@ -1067,7 +1067,11 @@ return function(H, Gd, deps)
     local n = floor(tonumber(ev.damage) or 0)
     if n <= 0 then return end
     local id
-    if gen == 1 then id = ev.target and (ev.target.isPlayer and 0 or 1) else id = ev.side == "player" and 0 or ev.side == "enemy" and 1 or nil end
+    if gen == 1 then
+      -- (API 3's battler has its side)
+      local t = ev.target
+      id = t and ((t.isPlayer or t.side == "player") and 0 or 1)
+    else id = ev.side == "player" and 0 or ev.side == "enemy" and 1 or nil end
     if not id then return end
     if hits.n >= 24 then hits.n = 0 end
     hits.n = hits.n + 1
