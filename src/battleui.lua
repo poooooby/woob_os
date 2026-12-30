@@ -293,6 +293,7 @@ return function(engine, deps)
     m.lv = floor(tonumber(p and p.displayLevel or b.mon and b.mon.level) or 1)
     if m.lvWas and m.lv > m.lvWas then m.levelAt = now() end
     m.lvWas = m.lv
+    V.watch(m, b.mon, st, now())
     m.exp = id == 0 and not double and A.displayExpRatio and A.displayExpRatio("player", b) or nil
     return true
   end
@@ -479,6 +480,7 @@ return function(engine, deps)
     end
     if to > from then
       m.healAt, m.hitAt = t, nil
+      V.mend(m, to - from)
       if m.hitNow then m.hitNow.on = false end
       return
     end

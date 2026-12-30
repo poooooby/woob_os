@@ -202,7 +202,7 @@ draws(70)
 T.check(not it.hit, "over after a moment")
 setHp(foe, 1, from - 2)
 draws(2)
-T.check(it.heal and not it.hit, "a cure: its light")
+T.check(it.heal and not it.hit and it.healN == 4, "HP back: its light, how much (" .. tostring(it.healN) .. ")")
 draws(70)
 lead.level = 25
 if GEN == 2 then b.shownLevel, lead.maxHp = 25, (lead.maxHp or lead.stats.hp) + 3 end

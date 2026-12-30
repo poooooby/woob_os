@@ -26,7 +26,7 @@ WHP float h1(WHP float n) { return hash(vec2(n, n * 1.7 + 3.1)); }
 WHP float noise(WHP vec2 p) { WHP vec2 i = floor(p); WHP vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
 WHP float fbm(WHP vec2 p) { return noise(p) * 0.55 + noise(p * 2.03 + 7.1) * 0.28 + noise(p * 4.1 + 3.7) * 0.17; }
-vec4 over(vec4 a, vec3 c, float s) { s = clamp(s, 0.0, 1.0); float o = s + a.a * (1.0 - s); return vec4(o > 0.0 ? (c * s + a.rgb * a.a * (1.0 - s)) / o : c, o); }
+vec4 over(vec4 a, vec3 c, float s) { s = clamp(s, 0.0, 1.0); if (s < 0.004) return a; float o = s + a.a * (1.0 - s); return vec4(o > 0.0 ? (c * s + a.rgb * a.a * (1.0 - s)) / o : c, o); }
 WHP float sd(WHP vec2 p, WHP vec2 h, WHP float r) { WHP vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 // how far round the edge a point is, in units, from the top left clockwise
 WHP float round_(WHP vec2 p, WHP vec2 h) {
@@ -414,7 +414,7 @@ vec4 fx(WHP vec2 p, WHP vec2 h, WHP float d) {
   o = over(o, vec3(0.30, 0.95, 0.50), exp(-max(d, 0.0) * 0.40) * step(0.0, d) * 0.55 * f);
   if (d < 0.0) o = over(o, vec3(0.42, 1.0, 0.60), exp(-abs(p.y - h.y + u * h.y * 2.6) * 0.20) * 0.55 * f);
   for (int j = 0; j < 9; j++) { WHP float i = float(j); WHP float life = clamp(u * 1.5 - h1(i) * 0.5, 0.0, 1.0);
-    WHP vec2 r = abs(p - vec2((h1(i + 5.0) * 2.0 - 1.0) * h.x, h.y - life * (h.y * 2.0 + 8.0))); WHP float s = 1.1 + 1.0 * h1(i + 8.0);
+    WHP vec2 r = abs(p - vec2((h1(i + 5.0) * 2.0 - 1.0) * h.x, h.y - life * (h.y * 2.0 + 8.0))); WHP float s = (1.1 + 1.0 * h1(i + 8.0)) * big;
     WHP float l = min(max(r.x - s, r.y - s * 0.34), max(r.y - s, r.x - s * 0.34)); float a = sin(3.14159 * life);
     o = over(o, vec3(0.05, 0.42, 0.20), smoothstep(0.7, 0.3, l) * a * 0.7); o = over(o, vec3(0.80, 1.0, 0.86), smoothstep(0.25, -0.05, l) * a); }
   return o;
@@ -435,4 +435,80 @@ S.hit_ring = hit([[
   for (int j = 0; j < 3; j++) { WHP float i = float(j); WHP float g = clamp(u * 1.5 - i * 0.22, 0.0, 1.0); WHP float R = 28.0 * (1.0 - (1.0 - g) * (1.0 - g)); WHP float wob = sin(an * 5.0 + t * 7.0 + i * 2.0) * 1.3; WHP float w = 3.2 * (1.0 - g);
     float l = abs(r - R - wob); o = over(o, c1, smoothstep(w + 0.6, w * 0.6, l) * step(0.01, g) * (1.0 - g)); o = over(o, c2, smoothstep(w * 0.5, w * 0.1, l) * step(0.01, g) * (1.0 - g)); }
 ]])
+-- a condition gone, `u` 0..1 (its own scene drawn under this, going): the ice cracks and flies, the fire goes out in
+-- smoke, the Zs pop, anything else is rinsed off ; sparkles at the end of each
+local GLINT = [[
+vec4 glints(vec4 o, WHP vec2 p, WHP vec2 h, vec3 c, float from) {
+  for (int j = 0; j < 7; j++) { WHP float i = float(j); WHP float v = clamp((u - from - 0.07 * i * (1.0 - from)) / 0.36, 0.0, 1.0);
+    WHP vec2 at_ = vec2((h1(i + 21.0) * 2.0 - 1.0) * h.x * 0.94, (mod(i, 2.0) < 0.5 ? -1.0 : 1.0) * h.y * (0.55 + 0.6 * h1(i + 25.0)));
+    WHP vec2 r = abs(p - at_); WHP float s = (2.6 + 3.2 * h1(i + 29.0)) * sin(3.14159 * v) + 0.001; WHP float l = sqrt(r.x / s) + sqrt(r.y / s);
+    float on = step(0.001, v) * step(v, 0.999);
+    o = over(o, c, smoothstep(1.35, 0.95, l) * 0.8 * on); o = over(o, vec3(1.0), smoothstep(0.95, 0.70, l) * on); }
+  return o;
+}
+]]
+S.cure_freeze = GLINT .. [[
+vec4 fx(WHP vec2 p, WHP vec2 h, WHP float d) {
+  vec4 o = vec4(0.0); vec3 ice = vec3(0.62, 0.88, 1.0); vec3 deep = vec3(0.20, 0.56, 0.88);
+  WHP float v = clamp((u - 0.18) / 0.82, 0.0, 1.0);
+  if (d < 1.5 && u < 0.18) {
+    WHP vec2 g = p * 0.085; WHP vec2 gi = floor(g); WHP float m = 9.0; WHP float m2 = 9.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+      WHP vec2 c = gi + vec2(float(x), float(y)); WHP vec2 r = c + vec2(hash(c), hash(c + 7.7)) - g; WHP float l = length(r);
+      if (l < m) { m2 = m; m = l; } else if (l < m2) m2 = l; }
+    float on = smoothstep(-h.x, h.x, mix(-h.x, h.x * 3.0, u / 0.18) - abs(p.x));
+    o = over(o, deep, smoothstep(0.16, 0.08, m2 - m) * on * 0.8); o = over(o, vec3(1.0), smoothstep(0.08, 0.02, m2 - m) * on);
+  }
+  if (u >= 0.18) {
+    if (d < 0.0) o = over(o, vec3(0.9, 0.97, 1.0), 0.8 * exp(-v * 9.0));
+    for (int j = 0; j < 18; j++) { WHP float i = float(j); WHP float sy = mod(i, 2.0) < 0.5 ? -1.0 : 1.0;
+      WHP vec2 a = vec2(((floor(i * 0.5) + 0.2 + 0.6 * h1(i)) / 9.0 * 2.0 - 1.0) * h.x, sy * h.y);
+      WHP vec2 c = a + vec2(a.x * 0.22 + (h1(i + 3.0) - 0.5) * 14.0, sy * 5.0 - 9.0 * h1(i + 5.0)) * (1.0 - (1.0 - v) * (1.0 - v)) + vec2(0.0, 24.0 * v * v);
+      WHP float an = h1(i + 7.0) * 6.28 + v * (h1(i + 9.0) - 0.5) * 11.0; WHP vec2 q = p - c; q = vec2(q.x * cos(an) + q.y * sin(an), q.y * cos(an) - q.x * sin(an)); q.x *= 0.55 + 0.6 * h1(i + 11.0);
+      WHP float s = (1.0 + 1.5 * h1(i + 13.0)) * (1.0 - 0.45 * v);
+      WHP float l = max(max(q.y, -0.5 * q.y + 0.866 * q.x), -0.5 * q.y - 0.866 * q.x) - s; float al = smoothstep(1.0, 0.62, v);
+      o = over(o, deep, smoothstep(0.75, 0.35, l) * al); o = over(o, mix(ice, vec3(1.0), step(0.0, q.x) * 0.75), smoothstep(0.2, -0.15, l) * al); }
+  }
+  return glints(o, p, h, ice, 0.45);
+}
+]]
+S.cure_burn = GLINT .. [[
+vec4 fx(WHP vec2 p, WHP vec2 h, WHP float d) {
+  vec4 o = vec4(0.0); float f = clamp(1.0 - u * 2.4, 0.0, 1.0);
+  o = over(o, vec3(1.0, 0.36, 0.05), exp(-d * d * 0.16) * 0.7 * f * f);
+  if (d < 0.0) o = over(o, vec3(0.30, 0.30, 0.36), 0.35 * sin(3.14159 * clamp(u * 1.7, 0.0, 1.0)));
+  for (int j = 0; j < 13; j++) { WHP float i = float(j); WHP float v = clamp((u - 0.02 - 0.22 * h1(i + 2.0)) / 0.70, 0.0, 1.0); WHP float go = 1.0 - (1.0 - v) * (1.0 - v);
+    WHP vec2 c = vec2(((i + 0.5) / 13.0 * 2.0 - 1.0) * h.x * 0.94 + sin(v * 4.0 + i) * 2.2, -h.y + 1.0 - go * (7.0 + 9.0 * h1(i + 4.0)));
+    WHP float r = (2.0 + 3.6 * go) * (0.7 + 0.6 * h1(i + 6.0)); WHP float l = length(p - c) - r + (noise(p * 0.34 + vec2(i * 5.0, -t * 1.2)) - 0.5) * 1.7;
+    float a = smoothstep(0.0, 0.10, v) * smoothstep(1.0, 0.40, v);
+    o = over(o, vec3(0.42, 0.43, 0.50), smoothstep(1.2, -2.2, l) * a * 0.62); o = over(o, vec3(0.86, 0.87, 0.92), smoothstep(0.2, -4.0, l + (p.y - c.y) * 0.45) * a * 0.75); }
+  return glints(o, p, h, vec3(1.0, 0.72, 0.30), 0.40);
+}
+]]
+S.cure_sleep = GLINT .. [[
+vec4 fx(WHP vec2 p, WHP vec2 h, WHP float d) {
+  vec4 o = vec4(0.0); vec3 day = vec3(1.0, 0.93, 0.62);
+  WHP float x = mix(-h.x - 20.0, h.x + 20.0, clamp(u * 1.7, 0.0, 1.0));
+  if (d < 0.0) { o = over(o, vec3(0.20, 0.22, 0.58), 0.45 * smoothstep(x - 6.0, x + 14.0, p.x) * clamp(1.0 - u * 1.3, 0.0, 1.0)); o = over(o, day, exp(-abs(p.x - x + p.y * 0.4) * 0.11) * 0.85); }
+  o = over(o, day, exp(-abs(d) * 0.55) * exp(-abs(p.x - x) * 0.06) * 0.8);
+  for (int j = 0; j < 3; j++) { WHP float i = float(j); WHP float v = clamp((u - 0.04 - i * 0.11) / 0.30, 0.0, 1.0); WHP float go = 1.0 - (1.0 - v) * (1.0 - v);
+    WHP vec2 q = p - vec2(h.x - 33.0 - i * 7.5, -h.y - 2.2 - i * 2.4); WHP float r = length(q); WHP float R = 1.6 + (4.0 + i) * go; float a = (1.0 - v) * step(0.001, v);
+    WHP float n = abs(fract(atan(q.y, q.x) / 6.28318 * 7.0 + i * 0.3) - 0.5);
+    WHP float l = max(abs(r - R) - 1.3 * (1.0 - 0.6 * v), (0.22 - n) * r * 0.9);
+    o = over(o, vec3(0.16, 0.16, 0.45), smoothstep(1.0, 0.4, l) * a); o = over(o, vec3(0.90, 0.93, 1.0), smoothstep(0.3, -0.1, l) * a); }
+  return glints(o, p, h, day, 0.35);
+}
+]]
+-- (c1 the condition's colour, c2 its lighter one: it runs off from the top, a bright line over what's left)
+S.cure_clear = GLINT .. [[
+vec4 fx(WHP vec2 p, WHP vec2 h, WHP float d) {
+  vec4 o = vec4(0.0); WHP float y = mix(-h.y - 4.0, h.y + 8.0, clamp(u * 1.9, 0.0, 1.0)) + 1.6 * sin(p.x * 0.12 + u * 9.0); float left = smoothstep(y - 0.4, y + 0.6, p.y); float f = clamp(1.0 - u * 1.2, 0.0, 1.0);
+  if (d < 0.0) { o = over(o, c1, 0.55 * left * f); o = over(o, vec3(1.0), exp(-max(y - p.y, 0.0) * 0.30) * step(p.y, y) * 0.75); }
+  o = over(o, c1, smoothstep(2.2, 1.4, abs(d)) * left * f); o = over(o, c2, smoothstep(1.4, 0.3, abs(p.y - y)) * step(d, 1.0));
+  for (int j = 0; j < 10; j++) { WHP float i = float(j); WHP float v = clamp((u - 0.36 - 0.12 * h1(i)) / 0.46, 0.0, 1.0);
+    WHP float l = length(p - vec2(((i + 0.5) / 10.0 * 2.0 - 1.0) * h.x * 0.92 + h1(i + 3.0) * 4.0, h.y + 1.0 + v * 7.0 + v * v * 12.0)) - (1.0 + 1.1 * h1(i + 6.0)) * (1.0 - 0.6 * v); float a = step(0.001, v) * (1.0 - v);
+    o = over(o, c1 * 0.7, smoothstep(0.8, 0.3, l) * a); o = over(o, c2, smoothstep(0.2, -0.3, l) * a); }
+  return glints(o, p, h, c2, 0.30);
+}
+]]
 return { names = S, src = function(n) return HEAD .. S[n] .. FOOT end }

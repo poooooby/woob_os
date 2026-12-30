@@ -26,6 +26,11 @@ local COND = {
   { "brn", { 232, 78, 32 }, "burn" }, { "frz", { 60, 164, 220 }, "freeze" }, { "par", { 226, 164, 0 }, "para" },
   { "tox", { 104, 30, 150 }, "poison", { 96, 24, 140 }, { 200, 90, 255 } },
 }
+-- a condition gone: its scene, that scene's colours
+local CURES = { { "cure_sleep" }, { "cure_clear", { 158, 62, 198 }, { 226, 150, 250 } }, { "cure_burn" }, { "cure_freeze" },
+  { "cure_clear", { 255, 200, 20 }, { 255, 246, 176 } }, { "cure_clear", { 96, 24, 140 }, { 200, 90, 255 } } }
+local CURE = 1.05   -- (seconds)
+local MEND = { 0, 214, 84 }
 -- the types by the game's numbers (18: Fairy)
 local TYPE = { [0] = { 144, 148, 120 }, { 200, 62, 44 }, { 110, 140, 226 }, { 160, 64, 168 }, { 206, 160, 62 }, { 176, 146, 60 },
   { 132, 160, 24 }, { 104, 86, 156 }, { 120, 130, 156 }, { 90, 160, 140 }, { 240, 100, 30 }, { 44, 124, 240 }, { 62, 168, 60 },
@@ -161,6 +166,21 @@ return function(K, env, deps)
     h.quake = min(1.7, h.quake)
     h.loud = V.LOUD[eff and eff >= 20 and 1 or 2]
     if h.quake > 0 then h.life = max(h.life, h.loud) end
+  end
+  -- HP back: how much, how much of its most
+  function V.mend(m, n)
+    m.healN = max(0, floor(n + 0.5))
+    m.healW = min(1, n / max(1, m.max or 1)) ^ 0.7
+  end
+  -- its condition gone while the same Pokémon stands there, in the same battle, not fainted: m.cure 0..1, m.cureOf which
+  function V.watch(m, mon, battle, t)
+    if m.condMon ~= mon or m.condIn ~= battle then m.condMon, m.condIn, m.cureAt = mon, battle, nil
+    elseif m.condWas and not m.cond and m.hp > 0 then m.cureOf, m.cureAt = m.condWas, t
+    elseif m.cond then m.cureAt = nil end
+    m.condWas = m.cond
+    local u = m.cureAt and max(0, t - m.cureAt) / CURE
+    m.cure = u and u < 1 and u or nil
+    if not m.cure then m.cureAt = nil end
   end
   -- how far down the bar is, k 0..1 of its time: a blow's most at once, the rest settling ; the slow ones' steady
   function V.fallen(h, k)
@@ -327,6 +347,12 @@ return function(K, env, deps)
     if m.low then wear("low", x, y, w, h, t, a) end
     if m.wear then wear(m.wear, x, y, w, h, t, 0.9 * a, m.c1, m.c2) end
     if cond then wear(cond[3], x, y, w, h, t, a, cond[4], cond[5]) end
+    local cure = m.cure and not cond and COND[m.cureOf]
+    if cure then
+      -- (what it wore goes: the ice all at once, as it breaks)
+      local k = m.cureOf == 4 and (m.cure < 0.18 and 1 or 0) or max(0, 1 - m.cure * 4)
+      if k > 0 then wear(cure[3], x, y, w, h, t, a * k, cure[4], cure[5]) end
+    end
     if m.level then wear("level", x, y, w, h, t, a, nil, nil, m.level) end
 
     K.themeHold(true)
@@ -365,6 +391,12 @@ return function(K, env, deps)
       pill(cond and cond[2] or FOE, bx - 1, by - (slim and 0.5 or 0.8), cw, bh + (slim and 1 or 1.6), 2.2, a)
       Wd.draw(word, bx - 1, by + bh / 2, slim and 3.9 or 4.9, cond and cond[2] or FOE, "center", cw, cw - 2, false, a)
       bx, bw = bx + cw + 1, bw - cw - 1
+    elseif cure and m.cure < 0.35 then
+      -- (its tag shrinks away, the bar growing back over it)
+      local k = 1 - (m.cure / 0.35) ^ 2
+      local cw = (slim and 14 or 19) * k
+      pill(cure[2], bx - 1, by - (slim and 0.5 or 0.8), cw, bh + (slim and 1 or 1.6), 2.2, a * k)
+      bx, bw = bx + cw + k, bw - cw - k
     elseif m.caught then
       if a > 0.5 then keys.ball(bx + 2.4, by + bh / 2, slim and 2.8 or 3.3, "ok", true) end
       bx, bw = bx + 7, bw - 7
@@ -421,7 +453,21 @@ return function(K, env, deps)
       end
       if hit.word then Wd.draw(hit.word, x, m.foe and y + h + 6.5 or y - (slim and 5 or 7), 6, hit.c1, "center", w, w - 4, false, ha) end
     elseif m.heal then
-      wear("heal", x, y, w, h, t, a, nil, nil, m.heal)
+      local mw = m.healW or 0.5
+      wear("heal", x, y, w, h, t, a, nil, nil, m.heal, nil, nil, 0.75 + 0.7 * mw)
+      if (m.healN or 0) > 0 then
+        local up = 1 - (1 - min(1, m.heal * 2.2)) ^ 3
+        local ha = a * (m.heal > 0.8 and (1 - m.heal) / 0.2 or 1)
+        local s = floor((slim and 8.4 or 11) * (0.78 + 0.5 * mw) * (1.25 - 0.25 * up) * 2 + 0.5) / 2
+        local mid = max(x + 20, min(x + w - 16, bx + bw * max(0, min(1, m.hp / m.max))))
+        local yy = m.foe and by - up * (slim and 9 or 15) or by + 8 - up * 9
+        local at = number(m.healN, mid + spread(m.healN, s) / 2, yy, s, MEND, true, ha)
+        Wd.draw("+", at - Wd.width("+", s), yy, s, MEND, nil, nil, nil, true, ha)
+      end
+    end
+    if cure then
+      local c = CURES[m.cureOf]
+      wear(c[1], x, y, w, h, t, a, c[2], c[3], m.cure)
     end
     K.themeHold(false)
   end

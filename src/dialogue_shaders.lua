@@ -50,7 +50,7 @@ WHP float fbm(WHP vec2 p) {
 // `b` laid over `a` (straight alpha)
 vec4 over(vec4 a, vec3 c, float k) {
   k = clamp(k, 0.0, 1.0);
-  float o = k + a.a * (1.0 - k);
+  if (k < 0.004) return a; float o = k + a.a * (1.0 - k);
   return vec4(o > 0.0 ? (c * k + a.rgb * a.a * (1.0 - k)) / o : c, o);
 }
 float ink(WHP float d) { return clamp(0.5 - d * 1.6, 0.0, 1.0); }

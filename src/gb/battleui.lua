@@ -282,7 +282,10 @@ return function(H, Gd, deps)
       elseif m.way ~= -1 or t - m.moved > STILL then takeHit(m, m.hpWas, max(0, min(hp, to or hp))) end
       m.way, m.moved = -1, t
     elseif m.hpWas and hp > m.hpWas then
-      if m.way ~= 1 or t - m.moved > STILL then m.healAt, m.hitAt = t, nil end
+      if m.way ~= 1 or t - m.moved > STILL then
+        m.healAt, m.hitAt = t, nil
+        V.mend(m, max(hp, to or hp) - m.hpWas)
+      end
       m.way, m.moved = 1, t
     end
     m.hpWas, m.hp = hp, hp
@@ -301,6 +304,7 @@ return function(H, Gd, deps)
     m.lvWas = lv or m.lvWas
     m.cond = kind and COND[kind] or nil
     if m.cond == 2 and gen == 1 and tag == "toxic" then m.cond = 6 end
+    V.watch(m, mon, b, t)
     local code = T.code and T.code() or "en"
     if m.wordOf ~= m.cond or m.wordIn ~= code then m.wordOf, m.wordIn, m.condWord = m.cond, code, m.cond and T("sum.status." .. WORD[m.cond]) or nil end
     m.tag = not m.cond and kind and tag ~= nil and flat(tag) or nil

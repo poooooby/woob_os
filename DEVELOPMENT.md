@@ -3056,6 +3056,13 @@ scene out: on Crystal with it there our no goes only to `drawEnemyHud` / `drawPl
   scratch, about 1.8 for all of it; a little more when critical). `h.quake`: super effective or critical, the box shakes
   however little it took, harder for both or for 4x, from the hit's sound (it plays with the flash) for as long as that
   is loud (`V.LOUD`, measured per generation).
+- **HP back, a condition gone**: `V.mend(m, n)` keeps how much for the "+N" and the crosses' size. `V.watch(m, mon, battle,
+  t)`, once a read, sees a condition go (`m.cure` 0..1, `m.cureOf` which): only for the same Pokémon in the same battle with
+  HP left, so a switch, a faint or a Pokémon Center between battles shows nothing. `CURES` has each one's scene
+  (`cure_freeze / burn / sleep / clear`), drawn over the condition's own, which goes under it. When: as the game takes its
+  icon off (Gen 3 after the move's words).
+- **Black specks on Android**: `over` leaves out anything under 0.004. A phone's 16-bit floats divide by next to nothing there
+  (NaN, drawn black); look at a new effect with `LOVE_GRAPHICS_USE_OPENGLES=1`, a desktop's own mode doesn't show it.
 - **On the flash** (`takeFlash`): the games blink the Pokémon with the hit's sound and move its bar only after that (32
   frames on Gen 3, up to 60 on Gen 1, the hit's animation on Gen 2). The hit lands at the blink instead: Gen 3 wraps
   `Anim.blinkMon` and reads the `hp` step that follows (`AnimSeq._steps`), Gen 1 `applyHitFx` and its queued drain, Gen 2

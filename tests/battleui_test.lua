@@ -182,7 +182,29 @@ Anim.tweenHp("enemy", foe.hp, foe.hp - 7)
 T.check(foe.hitNow and foe.hitNow.fx == "fire" and foe.hitNow.n == 7 and foe.hitNow.word, "a Fire hit: flames, its number, its word (" .. tostring(foe.hitNow and foe.hitNow.fx) .. ")")
 frames(30)
 Anim.tweenHp("enemy", 3, 9)
-T.check(foe.healAt ~= nil and foe.hitAt == nil, "a cure: its light")
+T.check(foe.healAt ~= nil and foe.hitAt == nil and foe.healN == 6, "HP back: its light, how much")
+-- (a condition gone: its own way out ; not for another Pokémon in its place, a new battle, or one that fainted)
+do
+  local BV = Bu.state().deps.view
+  local m, one, two, fight = { hp = 5, cond = 4 }, {}, {}, {}
+  BV.watch(m, one, fight, 1)
+  T.check(not m.cure, "frozen: nothing gone")
+  m.cond = nil
+  BV.watch(m, one, fight, 1.1)
+  T.check(m.cure == 0 and m.cureOf == 4, "thawed: the ice goes")
+  BV.watch(m, one, fight, 1.6)
+  T.check(m.cure and m.cure > 0.4 and m.cure < 0.6, "on its way")
+  BV.watch(m, one, fight, 2.6)
+  T.check(not m.cure, "over after a moment")
+  local function gone(what) m.cond = 2 BV.watch(m, one, fight, 3) m.cond = nil what() BV.watch(m, one, fight, 3.1) local c = m.cure m.hp = 5 return c end
+  T.check(gone(function() end) and not gone(function() m.hp = 0 end), "poison: cured, but not by fainting")
+  m.cond = 2 BV.watch(m, one, fight, 4) m.cond = nil BV.watch(m, two, fight, 4.1)
+  T.check(not m.cure, "another Pokémon sent out: nothing was cured")
+  m.cond = 2 BV.watch(m, two, fight, 5) m.cond = nil BV.watch(m, two, {}, 5.1)
+  T.check(not m.cure, "healed between battles: nothing shown at the next one")
+  m.cond = 2 BV.watch(m, two, fight, 6) m.cond = nil BV.watch(m, two, fight, 6.1) m.cond = 1 BV.watch(m, two, fight, 6.2)
+  T.check(not m.cure, "asleep before it's over: that's shown")
+end
 frames(30)
 T.check(not Bu.state().failed, "both drawn")
 -- (a hit lands with the Pokémon's flash, not when the game's bar gets going after it: once, and down to stay)
