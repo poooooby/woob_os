@@ -180,8 +180,8 @@ return function(K, env, deps)
     local bw = w - pad * 2 + 1
     if m.balls then
       -- (the Safari Zone: no HP, the balls left)
-      K.ballMark(x + pad + 6, by + 9, 6, 0, false, a)
-      number(m.balls, x + w - pad + 1, by + 9, 10, edge, false, a)
+      if a > 0.5 then keys.ball(x + pad + 7, by + 5.6, 7, "ok") end
+      number(m.balls, x + w - pad + 1, by + 5.6, 12, edge, true, a)
       K.themeHold(false)
       return
     end
@@ -192,7 +192,7 @@ return function(K, env, deps)
       Wd.draw(word, bx - 1, by + bh / 2, slim and 3.9 or 4.9, cond and cond[2] or FOE, "center", cw, cw - 2, false, a)
       bx, bw = bx + cw + 1, bw - cw - 1
     elseif m.caught then
-      K.ballMark(bx + 2.4, by + bh / 2, slim and 2.8 or 3.3, 0, false, a)
+      if a > 0.5 then keys.ball(bx + 2.4, by + bh / 2, slim and 2.8 or 3.3, "ok", true) end
       bx, bw = bx + 7, bw - 7
     end
     local nsz = slim and 5 or 6.6

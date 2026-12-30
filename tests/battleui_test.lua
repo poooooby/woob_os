@@ -138,6 +138,18 @@ o.modernMenus = nil
 Ui._mode = "bag"
 frames(1)
 T.check(Bu.state().panel == nil, "the game's Bag over it: not ours")
+-- (the battle opening: ours from the first frame, the curtain's bars over it)
+do
+  local stage0, rect0, bars = Anim.stage, G.rectangle, {}
+  Anim.stage = function() return { win0 = { 48, 113 }, healthbox = {} } end
+  G.rectangle = function(m, x, y, w, h) bars[#bars + 1] = { x, y, w, h } return rect0(m, x, y, w, h) end
+  Ui._mode, own.panel = "menu", 0
+  frames(1)
+  local b = bars[#bars]
+  Anim.stage, G.rectangle = stage0, rect0
+  T.eq(own.panel, 0, "the curtain opening: not the game's box")
+  T.check(b and b[2] == 113 * S and b[4] == 47 * S, "its lower bar over ours")
+end
 Ui._mode = "menu"
 frames(40)
 

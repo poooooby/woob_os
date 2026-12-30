@@ -318,6 +318,7 @@ return function(K, env, deps)
     G.setColor(low, low, low, 1)
     G.circle("fill", x, y, p * 0.19)
   end
+  V.ball = ball
   local function row(list, x, y, size, step, right)
     for i = 1, 6 do
       local cx = right and x - (6 - i) * step or x + (i - 1) * step

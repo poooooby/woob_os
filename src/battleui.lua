@@ -82,11 +82,7 @@ return function(engine, deps)
     if Rse and Rse.active and call(Rse.active) or Evo and Evo.open == true or Stack and Stack.top and call(Stack.top) ~= nil then return true end
     -- (Oak's voice dims the battle, and says it in a box of its own)
     if Ui._oak and (tonumber(Ui._oak.y) or 0) > 0 then return true end
-    -- (the battle's curtain, opening and closing)
-    local A, BT = anim(), engine("src.core.game3.battle_transition")
-    local stage = A and A.stage and call(A.stage)
-    local win = stage and stage.win0
-    if win and ((tonumber(win[1]) or 0) > 0 or (tonumber(win[2]) or 160) < 160) then return true end
+    local BT = engine("src.core.game3.battle_transition")
     return BT ~= nil and BT.isActive ~= nil and call(BT.isActive) and true or false
   end
   local function wanted()
@@ -614,10 +610,13 @@ return function(engine, deps)
     if map and tonumber(map.x) and tonumber(map.sx) then
       place.x, place.y, place.s = map.x, map.y, map.sx
       place.bare = false
+      -- (the battle's curtain: across WoobleView's whole view, or where the picture is)
+      place.winBottom = map.winSerial and map.winSerial == map.serial and tonumber(map.winBottom) or nil
       place.topY, place.split = map.banded and tonumber(map.topY) or map.y, map.banded and tonumber(map.split) or -1
       return
     end
     place.bare = true
+    place.winBottom = nil
     local R = engine("src.render.Renderer")
     local r = R and R.frameRects and call(R.frameRects, R)
     if type(r) == "table" and tonumber(r.uox) and tonumber(r.uoy) and tonumber(r.Ux) then place.x, place.y, place.s = r.uox, r.uoy, r.Ux
@@ -752,6 +751,19 @@ return function(engine, deps)
     K.vignette(K.R(-place.x / s, -place.y / s, (tonumber(vp.width) or 0) / s, (tonumber(vp.height) or 0) / s), 1.25 * veil * veil * (3 - 2 * veil) * clear)
     K.themeHold(false)
   end
+  -- the battle's curtain as it opens: the game drew its black bars under ours, so the lower one goes over the text box
+  -- again (nothing of ours is up yet under the upper one)
+  local function curtain(G)
+    local A = anim()
+    local stage = A and A.stage and call(A.stage)
+    local win = stage and stage.win0
+    if not win then return end
+    local bottom = place.winBottom or place.y + (tonumber(win[2]) or 160) * place.s
+    local foot = place.y + 160 * place.s
+    G.setColor(0, 0, 0, 1)
+    if bottom < foot then G.rectangle("fill", place.x, bottom, 240 * place.s, foot - bottom) end
+    G.setColor(1, 1, 1, 1)
+  end
   local sizeW, sizeH = nil, nil
   local function step(G, vp)
     local t = now()
@@ -761,6 +773,8 @@ return function(engine, deps)
     local F = engine("src.ui.game3.fade")
     local clear = 1 - max(0, min(1, (F and tonumber(F.t) or 0) / 16))
     local any = false
+    -- (sliding in from the picture's sides: never over what's beside it)
+    if place.bare then G.setScissor(max(0, place.x), 0, 240 * place.s, max(1, tonumber(vp.height) or 0)) end
     for i = 1, 2 do
       local b = bars[i]
       if b.on and clear > 0 then
@@ -780,6 +794,7 @@ return function(engine, deps)
         V.box(m, t)
       end
     end
+    if place.bare then G.setScissor() end
     if panel then
       any = true
       if panel ~= openKey then openKey, openAt = panel, t end
@@ -824,7 +839,10 @@ return function(engine, deps)
         drawStats()
       end
     else openKey, veil = nil, 0 end
-    if any then shownAt = t end
+    if any then
+      curtain(G)
+      shownAt = t
+    end
     return any
   end
 

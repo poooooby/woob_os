@@ -2993,6 +2993,9 @@ Gen 3. Only the drawing is ours: the game's turns, timing, cursors and buttons a
 - **Where.** WoobleView's `uiMap()`, else `Renderer:frameRects()`. With WoobleView's bands the foe's box goes up, but never
   so far that its marks leave the window (`MARKS`). Without it the picture stops at y 112 and `V.ground` fills under it;
   the panel is 42 tall from 112.8, so a back sprite's cut never shows.
+- **The opening curtain** (`stage.win0`). The game's black bars are under ours, so `curtain` draws the lower one again over
+  the text box; WoobleView's Fill Screen puts them elsewhere and says where (`uiMap().winBottom` while `winSerial ==
+  serial`). Without WoobleView boxes sliding in are cut at the picture's sides.
 - **Buttons.** The touch panel's keys (`keys.button`) on a dark board: asleep in a deep shade, the one the game's cursor is
   on in full colour, bigger, the board's frame going to its colour. 1..4 in the game's own 2 x 2 order.
 - **Hits.** `battle.damage_dealt` keeps each hit's type and effectiveness; `tweenHp` picks the one with the same amount as
