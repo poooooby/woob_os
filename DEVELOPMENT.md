@@ -3018,8 +3018,9 @@ Gen 3. Only the drawing is ours: the game's turns, timing, cursors and buttons a
   shown HP starting to fall; its type comes from `battle.damage_dealt`. A stamp may be a hair later than the frame's
   own clock: ages are clamped at 0, or the effect is dropped before it shows.
 - `battle.move_grid_navigation` is answered true while it's ours: the moves are 2 x 2 in every layout.
-- Layouts (`placeOf`): 160 and 304 wide, the extended HUD at the window's edges, WoobleView's `uiMap`. `V.ground` only where
-  the picture reaches both sides of the window: round a floating one it was a loose rectangle.
+- Layouts (`placeOf`): 160 and 304 wide, the extended HUD at the window's edges, WoobleView's `uiMap`. `V.ground` runs
+  from side to side of the window, from where the back sprite is cut (`place.cut`: the extended HUD moves the foot down, not the
+  picture) to the window's bottom, or the picture's on an upright phone.
 - "met" in mod.save: the species battled, for the Limited match-ups.
 - Tests: `tests/battleui_gb_test.lua [red|...|crystal]`, over the engines' own battles.
 

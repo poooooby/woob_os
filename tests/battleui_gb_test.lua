@@ -243,6 +243,27 @@ do
   stack.states[#stack.states] = nil
 end
 
+-- ------- the extended HUD: at the window's edges, whatever comes up over the battle
+do
+  local ext, tall = b.extendedHUD, VP.height
+  b.extendedHUD, VP.height = function() return true end, 800
+  draws(2)
+  local p = Bu.state().place
+  local y, top = p.y, p.top
+  T.check(y + 144 * p.s == 800 and p.cut < y, "the foot at the window's bottom, the picture where it was")
+  stack.states[#stack.states + 1] = require("src.ui.ChoiceBox").new(game, noop, {})
+  draws(2)
+  T.check(hud == false and p.y == y and p.top == top, "a question: nothing moves")
+  stack.states[#stack.states] = nil
+  local ph = b.phase
+  b.phase = "stats-box"
+  draws(2)
+  T.check(p.y == y and p.top == top, "a level's stats: nothing moves")
+  b.phase = ph
+  b.extendedHUD, VP.height = ext, tall
+  draws(2)
+end
+
 -- ------- the garbage, then a failure of ours
 b.phase = "menu"
 draws(250)

@@ -261,7 +261,8 @@ return function(K, env, deps)
   function V.ground(c, a, L)
     L = L or GBA
     local G, sc = love.graphics, K.sc
-    local X, Y, w, h = K.X(0), K.Y(L.ground), L.w * sc, (L.h + 6) * sc
+    -- (gx, gy, gw, gh: a ground of its own, wider or higher than the page: the Game Boy games')
+    local X, Y, w, h = K.X(L.gx or 0), K.Y(L.gy or L.ground), (L.gw or L.w) * sc, (L.gh or L.h + 6) * sc
     K.themeHold(true)
     for i = 0, 7 do
       local k = 0.40 - i * 0.032

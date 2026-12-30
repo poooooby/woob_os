@@ -720,10 +720,10 @@ return function(H, Gd, deps)
       place.s = b:battlePanelScale(w, h)
       place.x, place.y = C.fitOriginFor(w, h, place.s, place.w / 8, 18)
     end
-    place.top = place.y
-    local list = b.game.stack.states
-    if b.extendedHUD and b:extendedHUD() and list[#list] == b and b.phase ~= "stats-box" then
-      -- (the game's EXTENDED HUD: at the window's top and foot)
+    place.top, place.cut = place.y, place.y
+    if b.extendedHUD and b:extendedHUD() then
+      -- (the game's EXTENDED HUD: at the window's top and foot -- the game's own only while nothing is over the battle, and
+      -- its boxes jump at each question, level up and menu: ours stay there)
       local P = engine("src.render.Playfield")
       local _, py, _, ph = 0, 0, w, h
       if P and P.rect then
@@ -822,6 +822,27 @@ return function(H, Gd, deps)
     if sawText then readPanel(b) else panel, asker, statsOf, owner = nil, nil, nil, nil end
     local clear, any, s = clearNow(b), false, place.s
     if clear <= 0 then return true end
+    -- the foot's page: as tall as the GBA games', or larger where the picture is narrow
+    local tall = 144 - place.foot
+    local kt = place.wide and tall / 48 or 1
+    local km = place.wide and kt or tall / 60
+    local L = PAGE
+    L.w, L.ground, L.h = place.w / km, place.foot / km, tall / km - 6
+    L.y = L.ground + 0.8
+    L.ask = place.wide and not (b.safari or b.demo) and floor(L.w * 0.40) or 0
+    -- the ground, under the boxes too
+    -- (from where the Pokémon's back is cut -- the picture stays where it was when the EXTENDED HUD moves the foot down --
+    -- and from side to side of the window ; to its bottom, or the picture's where much is left under it: a phone upright)
+    if panel and place.bare then
+      K.place(G, place.x, place.y, s * km, t)
+      local ks, high = s * km, tonumber(vp.height) or 0
+      local from, to = place.cut + place.foot * s, place.y + 144 * s
+      if high - to < tall * s then to = high end
+      L.gx, L.gw = -place.x / ks, (tonumber(vp.width) or 0) / ks
+      L.gy, L.gh = (from - place.y) / ks, (to - from) / ks
+      local ty = boxes[0].nTypes > 0 and not b.safari and boxes[0].types[1]
+      V.ground(ty and V.TYPE[ty] or V.TYPE[11], clear, L)
+    end
     -- the boxes: a little smaller than the GBA games', on a page of their own
     local kb = place.wide and 0.95 or 0.8
     local pw, foot = place.w / kb, place.foot / kb
@@ -852,20 +873,7 @@ return function(H, Gd, deps)
       if key ~= openKey then openKey, openAt = key, t end
       V.clear()
       pressStep(b, t)
-      -- the foot's page: as tall as the GBA games', or larger where the picture is narrow
-      local tall = 144 - place.foot
-      local kt = place.wide and tall / 48 or 1
-      local km = place.wide and kt or tall / 60
-      local L = PAGE
-      L.w, L.ground, L.h = place.w / km, place.foot / km, tall / km - 6
-      L.y = L.ground + 0.8
-      L.ask = place.wide and not (b.safari or b.demo) and floor(L.w * 0.40) or 0
       K.place(G, place.x, place.y, s * km, t)
-      -- (only from side to side of the window: round a picture smaller than it, a loose rectangle)
-      if place.bare and place.x <= 1.5 and place.x + place.w * s >= (tonumber(vp.width) or 0) - 1.5 then
-        local ty = boxes[0].nTypes > 0 and not b.safari and boxes[0].types[1]
-        V.ground(ty and V.TYPE[ty] or V.TYPE[11], clear, L)
-      end
       local dt = max(0, min(0.1, t - veilAt))
       veilAt = t
       veil = asker and min(1, veil + dt / 0.22) or max(0, veil - dt / 0.16)
