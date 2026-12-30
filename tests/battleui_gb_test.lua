@@ -245,22 +245,23 @@ end
 
 -- ------- the extended HUD: at the window's edges, whatever comes up over the battle
 do
-  local ext, tall = b.extendedHUD, VP.height
-  b.extendedHUD, VP.height = function() return true end, 800
+  local ext, tall, across = b.extendedHUD, VP.height, VP.width
+  b.extendedHUD, VP.height, VP.width = function() return true end, 800, 900
   draws(2)
   local p = Bu.state().place
-  local y, top = p.y, p.top
-  T.check(y + 144 * p.s == 800 and p.cut < y, "the foot at the window's bottom, the picture where it was")
+  local y, top, foot0 = p.y, p.top, p.bottom
+  local _, ky = V.at(3)
+  T.check(foot0 == 800 and top == 0 and (b.phase ~= "menu" or ky > 144 * p.s), "the foot down to the window's bottom, its keys larger")
   stack.states[#stack.states + 1] = require("src.ui.ChoiceBox").new(game, noop, {})
   draws(2)
-  T.check(hud == false and p.y == y and p.top == top, "a question: nothing moves")
+  T.check(hud == false and p.y == y and p.top == top and p.bottom == foot0, "a question: nothing moves")
   stack.states[#stack.states] = nil
   local ph = b.phase
   b.phase = "stats-box"
   draws(2)
-  T.check(p.y == y and p.top == top, "a level's stats: nothing moves")
+  T.check(p.y == y and p.top == top and p.bottom == foot0, "a level's stats: nothing moves")
   b.phase = ph
-  b.extendedHUD, VP.height = ext, tall
+  b.extendedHUD, VP.height, VP.width = ext, tall, across
   draws(2)
 end
 

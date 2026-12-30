@@ -696,16 +696,16 @@ return function(H, Gd, deps)
   end
 
   -- ------- the frame
-  -- where the game's picture is on the window: its left, its top (the foe's box), the top its foot goes by (upright or with
-  -- its HUD at the window's edges they part), a row's size ; its width, where its foot begins
-  local place = { x = 0, top = 0, y = 0, s = 1, w = 160, foot = 96, bare = true }
+  -- where the game's picture is on the window: its left, its top (the foe's box's: with the HUD at the window's edges they
+  -- part), where the foot ends, a row's size ; its width, the row its foot begins at
+  local place = { x = 0, top = 0, y = 0, bottom = 144, s = 1, w = 160, foot = 96, bare = true }
   local function placeOf(b, vp)
     local wide = b:wideLayout() and true or false
     place.wide, place.w, place.foot = wide, wide and 304 or 160, wide and gen == 1 and 104 or 96
     local map = deps.uiMap and deps.uiMap()
     if map and tonumber(map.x) and tonumber(map.sx) then
       place.x, place.y, place.s, place.bare = map.x, map.y, map.sx, false
-      place.top = map.banded and tonumber(map.topY) or map.y
+      place.top, place.bottom = map.banded and tonumber(map.topY) or map.y, map.y + 144 * map.sx
       return
     end
     place.bare = true
@@ -720,17 +720,19 @@ return function(H, Gd, deps)
       place.s = b:battlePanelScale(w, h)
       place.x, place.y = C.fitOriginFor(w, h, place.s, place.w / 8, 18)
     end
-    place.top, place.cut = place.y, place.y
-    if b.extendedHUD and b:extendedHUD() then
-      -- (the game's EXTENDED HUD: at the window's top and foot -- the game's own only while nothing is over the battle, and
-      -- its boxes jump at each question, level up and menu: ours stay there)
+    place.top, place.bottom = place.y, place.y + 144 * place.s
+    -- (the foot goes on to the window's own, but on a phone upright, half of it empty)
+    if w >= h or h - place.bottom < (144 - place.foot) * place.s then place.bottom = h end
+    if w >= h and b.extendedHUD and b:extendedHUD() then
+      -- (the game's EXTENDED HUD: the foe's box at the window's top -- the game's own only while nothing is over the battle,
+      -- and its boxes jump at each question, level up and menu: ours stay there. Yours stays over the foot)
       local P = engine("src.render.Playfield")
-      local _, py, _, ph = 0, 0, w, h
+      local py = 0
       if P and P.rect then
         local a, c, d, e = P.rect(w, h)
-        if tonumber(e) then _, py, _, ph = a, c, d, e end
+        if tonumber(e) then py = c end
       end
-      place.top, place.y = py, py + ph - 144 * place.s
+      place.top = py
     end
   end
 
@@ -808,7 +810,7 @@ return function(H, Gd, deps)
   end
 
   local W = { width = 1e6, height = 1e6 }
-  local PAGE = {}
+  local PAGE, STATP = {}, {}
   local veil, veilAt, sizeW, sizeH = 0, 0, nil, nil
   local function step(G, vp, b)
     local t = now()
@@ -822,24 +824,21 @@ return function(H, Gd, deps)
     if sawText then readPanel(b) else panel, asker, statsOf, owner = nil, nil, nil, nil end
     local clear, any, s = clearNow(b), false, place.s
     if clear <= 0 then return true end
-    -- the foot's page: as tall as the GBA games', or larger where the picture is narrow
-    local tall = 144 - place.foot
-    local kt = place.wide and tall / 48 or 1
-    local km = place.wide and kt or tall / 60
+    -- the foot's page, its top where the Pokémon's back is cut: down to the picture's foot, or the window's, and as much
+    -- larger as that leaves room for (no wider than its words need: the rest makes its keys taller)
+    local rows = 144 - place.foot
+    local cut = place.y + place.foot * s
+    local tall = place.bottom - cut
+    local kt = place.wide and rows / 48 or 1
+    local km = place.wide and kt or rows / 60
+    local ks = max(s * km, min(tall / (place.wide and 48 or 60), place.w * s / (place.wide and 224 or 190)))
     local L = PAGE
-    L.w, L.ground, L.h = place.w / km, place.foot / km, tall / km - 6
-    L.y = L.ground + 0.8
+    L.w, L.ground, L.h, L.y = place.w * s / ks, 0, tall / ks - 6, 0.8
     L.ask = place.wide and not (b.safari or b.demo) and floor(L.w * 0.40) or 0
-    -- the ground, under the boxes too
-    -- (from where the Pokémon's back is cut -- the picture stays where it was when the EXTENDED HUD moves the foot down --
-    -- and from side to side of the window ; to its bottom, or the picture's where much is left under it: a phone upright)
+    -- the ground, under the boxes too: from side to side of the window
     if panel and place.bare then
-      K.place(G, place.x, place.y, s * km, t)
-      local ks, high = s * km, tonumber(vp.height) or 0
-      local from, to = place.cut + place.foot * s, place.y + 144 * s
-      if high - to < tall * s then to = high end
-      L.gx, L.gw = -place.x / ks, (tonumber(vp.width) or 0) / ks
-      L.gy, L.gh = (from - place.y) / ks, (to - from) / ks
+      K.place(G, place.x, cut, ks, t)
+      L.gx, L.gy, L.gw, L.gh = -place.x / ks, 0, (tonumber(vp.width) or 0) / ks, tall / ks
       local ty = boxes[0].nTypes > 0 and not b.safari and boxes[0].types[1]
       V.ground(ty and V.TYPE[ty] or V.TYPE[11], clear, L)
     end
@@ -873,19 +872,19 @@ return function(H, Gd, deps)
       if key ~= openKey then openKey, openAt = key, t end
       V.clear()
       pressStep(b, t)
-      K.place(G, place.x, place.y, s * km, t)
+      K.place(G, place.x, cut, ks, t)
       local dt = max(0, min(0.1, t - veilAt))
       veilAt = t
       veil = asker and min(1, veil + dt / 0.22) or max(0, veil - dt / 0.16)
       if veil > 0 then
-        local ks = s * km
         K.themeHold(true)
-        K.vignette(K.R(-place.x / ks, -place.y / ks, (tonumber(vp.width) or 0) / ks, (tonumber(vp.height) or 0) / ks), 1.25 * veil * veil * (3 - 2 * veil) * clear)
+        K.vignette(K.R(-place.x / ks, -cut / ks, (tonumber(vp.width) or 0) / ks, (tonumber(vp.height) or 0) / ks), 1.25 * veil * veil * (3 - 2 * veil) * clear)
         K.themeHold(false)
       end
       if panel == "text" then
-        W.gameX, W.gameY, W.gameWidth, W.gameHeight, W.scale = place.x, place.y, place.w * s, 144 * s, s * kt
-        M.wide = place.w / kt - 4
+        local kw = place.wide and ks or ks / 0.8
+        W.gameX, W.gameY, W.gameWidth, W.gameHeight, W.scale = place.x, 0, place.w * s, place.bottom, kw
+        M.wide, M.high = place.w * s / kw - 4, tall / kw - 6
         if gen == 1 then M.text, M.shown, M.arrow = textOne(b) else M.text, M.shown, M.arrow = textTwo(b) end
         if not asker then askAt = t end
         M.rise, M.fade = max(0, min(1, (t - askAt) / 0.3)), clear
@@ -899,7 +898,8 @@ return function(H, Gd, deps)
       end
       if statsOf and readStats(statsOf) then
         K.place(G, place.x, place.top, s * km, t)
-        V.stats(grow, L)
+        STATP.w = place.w / km
+        V.stats(grow, STATP)
       end
     else openKey, veil = nil, 0 end
     if any then shownAt = t end

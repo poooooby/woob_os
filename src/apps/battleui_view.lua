@@ -343,7 +343,7 @@ return function(K, env, deps)
           local x, y = bx + 4.5 + (i - 1) % 2 * (kw + 1.6) - g, L.y + 3.8 + floor((i - 1) / 2) * (kh + 3) - g
           local w, h = kw + g * 2, kh + g * 2
           local pic = m.pics and m.pics[i] or (m.safari and SAFARI or ART)[o2]
-          keys.button(km, i, x, y, w, h, 4.8, c, pic[1], pic[2], h * (0.74 + 0.10 * k), 0.155, 0.5, 0.62 + 0.38 * k)
+          keys.button(km, i, x, y, w, h, 4.8, c, pic[1], pic[2], min(h, w * 0.29) * (0.74 + 0.10 * k), 0.155, 0.5, 0.62 + 0.38 * k)
           local pips = o2 == 3 and m.party
           keys.word(m.labels[i], x + w * 0.29, y + h / 2 - (pips and 1.8 * f or 0), 7.4 * f + 0.5 * k, c, "center", w * 0.68, w * 0.65)
           if pips then
