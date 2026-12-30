@@ -2,7 +2,7 @@
 -- type, a cure. Each is one quad round the box, drawn over the last, so they stack.
 --   Fx.src(name) -> the shader's source ; Fx.names[name]
 -- `rect` the box (window units), `unit` a unit of the page, `px` a texel of the Retro themes (0: smooth), `t` seconds,
--- `k` how strong, `c1` / `c2` its colours, `u` 0..1 a hit's way, `at` where it lands from the box's middle (units).
+-- `big` a hit's size (1: as drawn), `k` how strong, `c1` / `c2` its colours, `u` 0..1 a hit's way, `at` where it lands from the box's middle (units).
 -- OpenGL ES (Android): WHP as in src/battle_shaders.lua, never a `precision` statement, no uniform in both stages.
 local HEAD = [[
 #ifdef GL_ES
@@ -20,7 +20,7 @@ vec4 position(mat4 transform_projection, vec4 vertex_position) { vPos = vertex_p
 #endif
 #ifdef PIXEL
 uniform WHP vec4 rect; uniform WHP float unit; uniform WHP float rad; uniform WHP float px; uniform WHP float t; uniform float k;
-uniform vec3 c1; uniform vec3 c2; uniform WHP float u; uniform WHP vec2 at;
+uniform vec3 c1; uniform vec3 c2; uniform WHP float u; uniform WHP vec2 at; uniform WHP float big;
 WHP float hash(WHP vec2 p) { WHP vec3 a = fract(vec3(p.xyx) * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
 WHP float h1(WHP float n) { return hash(vec2(n, n * 1.7 + 3.1)); }
 WHP float noise(WHP vec2 p) { WHP vec2 i = floor(p); WHP vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -363,8 +363,8 @@ vec4 fx(WHP vec2 p, WHP vec2 h, WHP float d) {
 -- a hit, `u` 0..1 of its way, at `at` (from the box's middle): a burst of its type's own
 local function hit(body) return [[
 vec4 fx(WHP vec2 p0, WHP vec2 h, WHP float d) {
-  vec4 o = vec4(0.0); WHP vec2 p = p0 - at; WHP float r = length(p); WHP float an = atan(p.y, p.x); float f = 1.0 - u; WHP float go = 1.0 - (1.0 - u) * (1.0 - u) * (1.0 - u);
-  if (d < 0.0) o = over(o, c1, f * f * 0.55);
+  vec4 o = vec4(0.0); WHP vec2 p = (p0 - at) / big; WHP float r = length(p); WHP float an = atan(p.y, p.x); float f = 1.0 - u; WHP float go = 1.0 - (1.0 - u) * (1.0 - u) * (1.0 - u);
+  if (d < 0.0) o = over(o, c1, f * f * 0.62 * min(big, 1.2));
   o = over(o, vec3(1.0), smoothstep(9.0 * f + 0.1, 0.0, r) * f);
 ]] .. body .. [[
   return o;

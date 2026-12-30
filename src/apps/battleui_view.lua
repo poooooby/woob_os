@@ -53,7 +53,7 @@ return function(K, env, deps)
   end
   local function send(s, n, v) if s:hasUniform(n) then s:send(n, v) end end
   -- a scene round a box ; false: none can be made here (the box's edge says it then)
-  local function wear(name, x, y, w, h, t, k, c1, c2, u, ax, ay)
+  local function wear(name, x, y, w, h, t, k, c1, c2, u, ax, ay, big)
     local s = S.names[name] and shader(name)
     if not s then return false end
     local G, sc, retro = love.graphics, K.sc, K.retro()
@@ -65,9 +65,11 @@ return function(K, env, deps)
     AT[1], AT[2] = ax or 0, ay or 0
     send(s, "rect", RECT) send(s, "unit", sc) send(s, "rad", retro and 1.5 or 6) send(s, "px", px)
     send(s, "t", t % 3600) send(s, "k", k or 1) send(s, "u", u or 0) send(s, "c1", A) send(s, "c2", B) send(s, "at", AT)
+    big = big or 1
+    send(s, "big", big)
     G.setShader(s)
     G.setColor(1, 1, 1, 1)
-    local m = u and 34 or 16
+    local m = u and floor(34 * max(1, big)) or 16
     G.rectangle("fill", K.X(x - m), K.Y(y - m), (w + m * 2) * sc, (h + m * 2) * sc)
     G.setShader()
     return true
@@ -137,6 +139,156 @@ return function(K, env, deps)
   end
   V.STORM = { 226, 30, 92 }
 
+  -- ------- how a hit lands. One's weight 0..1: how much of its HP it took, how well its type did, a critical one; how
+  -- fast by the kind of attack: a blow's bar drops at once and the box is knocked away, a burn's or a poison's runs down
+  local SLOW = { [3] = true, [7] = true, [10] = true, [11] = true, [12] = true, [14] = true, [18] = true }
+  -- h: n, crit ; top its most HP, eff 10 = as usual, ty the type (nil: unknown), cond: a condition's, between turns
+  function V.weigh(h, top, eff, ty, cond)
+    local w = min(1, h.n / max(1, top)) ^ 0.7
+    if eff and eff > 0 then w = w + (eff >= 40 and 0.24 or eff >= 20 and 0.14 or eff < 5 and -0.2 or eff < 10 and -0.12 or 0) end
+    if h.crit then w = w + 0.15 end
+    if cond then w = w * 0.7 end
+    w = max(0.04, min(1, w))
+    h.w, h.slow = w, cond or SLOW[ty or 0] or false
+    h.life = (h.slow and 0.6 or 0.45) + (h.slow and 0.8 or 0.75) * w
+    h.fall = h.slow and 0.35 + 0.75 * w or 0.14 + 0.24 * w
+    h.big = 0.55 + 0.85 * w
+  end
+  -- how far down the bar is, k 0..1 of its time: a blow's most at once, the rest settling ; the slow ones' steady
+  function V.fallen(h, k)
+    k = max(0, min(1, k))
+    if h.slow then return k * k * (3 - 2 * k) * 0.4 + k * 0.6 end
+    return 1 - (1 - k) * (1 - k) * (1 - k)
+  end
+
+  -- ------- fainted: its box, painted once as it was, goes. V.leave(m, t) -> false once it's gone. K is on its page
+  --   pop: swells, then shrinks to nothing ; slide: sinks behind its own foot ; shatter: breaks up, the pieces falling
+  --   and fading. Which: by what felled it (m.exit, for the tests)
+  V.LEAVE = { pop = 0.42, slide = 0.42, shatter = 0.95 }
+  function V.exit(m)
+    local h = m.hitNow
+    if not h or not h.to or h.to > 0 then return "pop" end
+    -- (no move's: a condition, the weather, a seed)
+    if not h.move then return "slide" end
+    if h.crit or h.eff and h.eff >= 20 or h.from >= m.max then return "shatter" end
+    return "pop"
+  end
+  local AROUND, COLS, ROWS = 14, 11, 5
+  local shards
+  local function forget(m)
+    if m.still then pcall(m.still.release, m.still) end
+    m.still, m.leftAt = nil, nil
+  end
+  V.forget = forget
+  local function rnd(i, k) local v = sin(i * 127.1 + k * 311.7) * 43758.5453 return v - floor(v) end
+  local function still(m, t, w, h)
+    local G, sc, ox, oy = love.graphics, K.sc, K.ox, K.oy
+    local ok, cv = pcall(G.newCanvas, max(1, floor((w + AROUND * 2) * sc)), max(1, floor((h + AROUND * 2) * sc)))
+    if not ok or not cv then return false end
+    local old = G.getCanvas()
+    local a, b, c, d = G.getScissor()
+    G.setCanvas(cv)
+    G.setScissor()
+    G.clear(0, 0, 0, 0)
+    K.place(G, (AROUND - m.x) * sc, (AROUND - m.y) * sc, sc, t)
+    m.hit, m.heal, m.level, m.aim = nil, nil, nil, nil
+    local a0 = m.a
+    m.a = 1
+    local fine, why = pcall(V.box, m, t)
+    m.a = a0
+    G.setCanvas(old)
+    if a then G.setScissor(a, b, c, d) end
+    K.place(G, ox, oy, sc, t)
+    if not fine then
+      cv:release()
+      error(why, 0)
+    end
+    m.still = cv
+    return true
+  end
+  local function broken(m, u, w, h, G)
+    local n = COLS * ROWS * 6
+    if not shards then shards = G.newMesh(n, "triangles", "stream") end
+    local sc, W, H = K.sc, w + AROUND * 2, h + AROUND * 2
+    local go, a = 1 - (1 - u) ^ 2.6, (m.a or 1) * (u < 0.35 and 1 or 1 - (u - 0.35) / 0.65)
+    local v = 0
+    -- (a corner of the grid, moved a little: the edges between pieces aren't a chequerboard's)
+    local function gx(i, j) return i <= 0 and 0 or i >= COLS and 1 or (i + (rnd(i + j * 31, 1) - 0.5) * 0.7) / COLS end
+    local function gy(i, j) return j <= 0 and 0 or j >= ROWS and 1 or (j + (rnd(i + j * 31, 2) - 0.5) * 0.7) / ROWS end
+    for j = 0, ROWS - 1 do
+      for i = 0, COLS - 1 do
+        local x0, y0, x1, y1 = gx(i, j), gy(i, j), gx(i + 1, j), gy(i + 1, j)
+        local x2, y2, x3, y3 = gx(i + 1, j + 1), gy(i + 1, j + 1), gx(i, j + 1), gy(i, j + 1)
+        for half = 0, 1 do
+          local s = (j * COLS + i) * 2 + half
+          local ax, ay, bx, by, cx, cy = x0, y0, x1, y1, x2, y2
+          if half == 1 then bx, by, cx, cy = x2, y2, x3, y3 end
+          local mx, my = (ax + bx + cx) / 3, (ay + by + cy) / 3
+          local far = 0.55 + 0.9 * rnd(s, 3)
+          local dx = ((mx - 0.5) * 62 + (rnd(s, 4) - 0.5) * 22) * go * far
+          local dy = ((my - 0.5) * 46 - 9 * rnd(s, 5)) * go * far + 44 * u * u
+          local turn, z = (rnd(s, 6) - 0.5) * 9 * u, 1 - 0.45 * u
+          local co, si = math.cos(turn) * z, sin(turn) * z
+          for q = 1, 3 do
+            local px, py = q == 1 and ax or q == 2 and bx or cx, q == 1 and ay or q == 2 and by or cy
+            local rx, ry = (px - mx) * W, (py - my) * H
+            v = v + 1
+            shards:setVertex(v, ((mx * W + dx + rx * co - ry * si) - W / 2) * sc, ((my * H + dy + rx * si + ry * co) - H / 2) * sc, px, py, a, a, a, a)
+          end
+        end
+      end
+    end
+    shards:setTexture(m.still)
+    G.draw(shards, K.X(m.x + w / 2), K.Y(m.y + h / 2))
+  end
+  function V.leave(m, t)
+    local size = m.slim and V.SIZE.slim or m.foe and V.SIZE.foe or V.SIZE.mine
+    local w, h = size[1], size[2]
+    local G = love.graphics
+    if not m.leftAt then
+      m.leftAt, m.exit = t, V.exit(m)
+      if not still(m, t, w, h) then m.still = nil end
+    end
+    local how = m.exit
+    local u = (t - m.leftAt) / V.LEAVE[how]
+    if u >= 1 or not m.still then
+      forget(m)
+      return false
+    end
+    local a, z, white = m.a or 1, 1, 0
+    if how == "pop" then
+      if u < 0.36 then z = 1 + 0.16 * sin(u / 0.36 * math.pi / 2) white = u / 0.36 * 0.5
+      else local k = (u - 0.36) / 0.64 z, white = 1.16 * (1 - k * k * k), 0.5 + 0.5 * k end
+    end
+    G.setBlendMode("alpha", "premultiplied")
+    if how == "shatter" then
+      white = max(0, 1 - u / 0.16)
+      G.setColor(1, 1, 1, 1)
+      broken(m, u, w, h, G)
+    elseif how == "slide" then
+      -- (down through its own foot, as its Pokémon went)
+      local p1, p2, p3, p4 = G.getScissor()
+      local x0, y0, cw, ch = K.X(m.x - AROUND), K.Y(m.y - AROUND), (w + AROUND * 2) * K.sc, (h + AROUND + 1) * K.sc
+      if p1 then G.intersectScissor(x0, max(0, y0), cw, max(0, ch)) else G.setScissor(x0, max(0, y0), max(0, cw), max(0, ch + min(0, y0))) end
+      G.setColor(a, a, a, a)
+      G.draw(m.still, x0, K.Y(m.y - AROUND + (h + AROUND) * u * u * (1.3 - 0.3 * u)))
+      if p1 then G.setScissor(p1, p2, p3, p4) else G.setScissor() end
+    else
+      G.setColor(a, a, a, a)
+      G.draw(m.still, K.X(m.x + w / 2), K.Y(m.y + h / 2), 0, z, z, m.still:getWidth() / 2, m.still:getHeight() / 2)
+    end
+    if white > 0 then
+      -- (lit as it goes: the same picture again, added)
+      G.setBlendMode("add", "premultiplied")
+      local l = white * 0.55 * a
+      G.setColor(l, l, l, 0)
+      G.draw(m.still, K.X(m.x + w / 2), K.Y(m.y + h / 2), 0, z, z, m.still:getWidth() / 2, m.still:getHeight() / 2)
+    end
+    G.setBlendMode("alpha", "alphamultiply")
+    G.setColor(1, 1, 1, 1)
+    return true
+  end
+
   function V.box(m, t)
     local size = m.slim and V.SIZE.slim or m.foe and V.SIZE.foe or V.SIZE.mine
     local w, h, x, y, a = size[1], size[2], m.x, m.y, m.a or 1
@@ -144,8 +296,16 @@ return function(K, env, deps)
     local slim, hit = m.slim, m.hit
     local cond = m.cond and COND[m.cond]
     if hit then
-      local f = (1 - hit.u) * (1 - hit.u) * (hit.crit and 1.7 or 1)
-      x, y = x + sin(hit.u * 34) * 3.2 * f, y + sin(hit.u * 27 + 1) * 1.5 * f
+      -- (a blow knocks it away and rattles it, the harder the farther; the slow kinds rock it)
+      local s, f = hit.u * hit.life, (1 - hit.u) * (1 - hit.u)
+      if hit.slow then
+        f = f * (0.8 + 3 * hit.w)
+        x, y = x + sin(s * 17) * f, y + sin(s * 12 + 1) * 0.5 * f
+      else
+        local knock = 9 * hit.w * hit.w * max(0, 1 - s / 0.22) ^ 2 * min(1, s / 0.03)
+        f = f * (0.9 + 5.6 * hit.w)
+        x, y = x + sin(s * 46) * f + (m.foe and -knock or knock), y + sin(s * 37 + 1) * 0.5 * f + (m.foe and -knock or knock) * 0.4
+      end
     end
     m.low = not m.balls and m.hp > 0 and m.hp / m.max <= 0.2
     local edge = edgeOf(m, cond)
@@ -235,10 +395,10 @@ return function(K, env, deps)
     if hit then
       local k = max(0, min(1, m.hp / m.max))
       local ax, ay = bx + bw * k - (x + w / 2), by + bh / 2 - (y + h / 2)
-      wear("hit_" .. hit.fx, x, y, w, h, t, a, hit.c1, hit.c2, hit.u, ax, ay)
+      wear("hit_" .. hit.fx, x, y, w, h, t, a, hit.c1, hit.c2, hit.u, ax, ay, hit.big)
       local up = 1 - (1 - min(1, hit.u * 2.2)) ^ 3
       local ha = a * (hit.u > 0.8 and (1 - hit.u) / 0.2 or 1)
-      local s = (slim and 8.4 or 11) * (hit.crit and 1.25 or 1) * (1.3 - 0.3 * up)
+      local s = (slim and 8.4 or 11) * (0.78 + 0.5 * hit.w) * (hit.crit and 1.15 or 1) * (1.3 - 0.3 * up)
       s = floor(s * 2 + 0.5) / 2
       local mid = max(x + 20, min(x + w - 16, x + w / 2 + ax))
       -- (a foe's flies up off its box; ours stays on it, the picture over it kept clear)

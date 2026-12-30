@@ -29,13 +29,16 @@ All notable changes to this mod are documented here, in
   Yes and No, lists of answers and the money, Coins, Berry Powder and lift windows, in WoobOS's themes. Trainers have a
   look of their own: Gym Leaders by their type, the Elite Four, the Champion, rivals, Frontier Brains and Teams Rocket,
   Aqua and Magma with moving scenes (water, flames, grass, boulders and more), everybody else a still one, with their
-  name on a plate. Tap an answer to pick it, or the box to go on. Battles have Battle UI.
+  name on a plate, kept through a long scene's item and system messages. Tap an answer to pick it, or the box to go on. Battles have Battle UI.
 - **Battle UI** (every game; off unless you turn it on): a battle's HP boxes, words, commands, moves and Yes / No in
   WoobOS's themes. The boxes react: a burn burns, a freeze ices over, poison drips,
   paralysis crackles, sleep drifts, low HP pulses red, and each hit lands with its type's effect, its damage and how
   effective it was. Healing and level ups light the box, and stat changes are tags beside it. WoobleDex's Mega Evolution,
   Terastallization and Z-Power and Galar Rising's Dynamax have frames of their own, stacked with conditions. Works in
-  double battles, with WoobleView, by touch and beside Touch Battle. A battle in Papermon's Battle Scenes keeps
+  double battles, with WoobleView, by touch and beside Touch Battle. Every hit lands its own way: a scratch is a flick,
+  a heavy, super effective or critical one knocks the box back, a punch drops the bar at once and a burn runs it down.
+  A fainted Pokémon's box pops, breaks to
+  pieces after a critical, super effective or one-hit knockout, or sinks away when poison, a burn or the weather did it. A battle in Papermon's Battle Scenes keeps
   Papermon's own boxes. Under Modern UI in WoobOS's options and in
   Settings > Features.
 - **Drag to rearrange your party**: on the Pokémon menu, drag a Pokémon onto another with a finger or the mouse and the

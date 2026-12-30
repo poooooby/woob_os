@@ -308,7 +308,8 @@ return function(engine, deps)
     end
   end
   -- who the cart has saying this message, by its address: a look's key | "name" (somebody else) | "none" (nobody: "IN
-  -- BAG: ") | nil (not one of the cart's, or nobody named)
+  -- BAG: ") | "on" (nobody named: whoever was last, in this script) | "a+b" (two people, a page each) | nil (not one of
+  -- the cart's, or nobody named)
   local whoAt, whoGame = nil, nil
   local function speaker()
     local Sp, Rt = engine("src.core.game3.scripting.space"), engine("src.core.game3.runtime")
@@ -396,6 +397,7 @@ return function(engine, deps)
     end
   end
   local pairAt = 0
+  local OWN = { rival = true, champion = true, elite = true }
   local function whose(sign, name, by)
     if sign then return nil, nil end
     local Sp, Ob = engine("src.core.game3.scripting.space"), engine("src.core.game3.objects")
@@ -427,7 +429,9 @@ return function(engine, deps)
     end
     -- (the cart's own message: whoever says it there, not the person the script began with ; a name read off the words
     -- only for a message that isn't the cart's)
-    if by and by ~= "name" and by ~= "none" then look = L.of(by) or look
+    if by and by ~= "name" and by ~= "none" and by ~= "on" then look = L.of(by:match("^[^+]+")) or look
+    -- (named, and nobody with a look of their own: not a Gym Leader's or a rival's because the script began with them)
+    elseif by == "name" and look and (OWN[look.key] or look.key:find("^[ge]_")) then look = nil
     elseif by == nil and not look and name then look = L.of(bystander(name, ctx, Sp.store)) end
     if tells then who = nil end
     return look, who
@@ -435,6 +439,8 @@ return function(engine, deps)
 
   -- ------- a box's page, read once
   local book, by
+  -- (the last one named in the script running: the cart names a person once, and not again after an item's message)
+  local last = { on = false, name = nil, look = nil }
   local pagesOf, pageAt, colorsOf, text, unread, whoLook, whoName, nameSaid = nil, nil, nil, nil, false, nil, nil, nil
   local function read(Msg)
     local pages, at = Msg._pages, Msg._page
@@ -451,15 +457,23 @@ return function(engine, deps)
         local list = letters(pages[i], Msg._colors)
         if not list then unread = true break end
         local who, skip
-        if not sign and by ~= "none" then who, skip = spoken(list, by ~= nil) end
+        if not sign and by ~= "none" and by ~= "on" then who, skip = spoken(list, by ~= nil) end
         book[i] = lay(list, skip or 0)
         book[i].name, book[i].book = who, book
       end
     end
     if unread or not book[at] then return false end
     local name = book[at].name
-    if fresh then whoLook, whoName = whose(sign, name, by) end
-    if name then nameSaid = name end
+    if fresh then
+      whoLook, whoName = whose(sign, name, by)
+      if by == "on" and last.on then whoLook, nameSaid = last.look, last.name end
+    end
+    if name then
+      -- (a second one, further on in the same message)
+      if nameSaid and nameSaid ~= name and by and by:find("+", 1, true) then whoLook = L.of(by:match("[^+]+$")) end
+      nameSaid = name
+      last.on, last.name, last.look = true, name, whoLook
+    end
     text = book[at]
     M.look, M.name, M.sign = whoLook, nameSaid or whoName, sign
     return true
@@ -703,6 +717,10 @@ return function(engine, deps)
   function Dg.frame(G, vp, area)
     if failed then return false end
     passes = 0
+    if last.on then
+      local Sp = engine("src.core.game3.scripting.space")
+      if not (Sp and Sp.vm and call(Sp.vm.isRunning, Sp.vm)) then last.on = false end
+    end
     local ok, got = pcall(step, G, vp, area)
     said, asked, listed = false, false, false
     for i = 1, #INFO do infoSaid[i] = false end
@@ -743,6 +761,7 @@ return function(engine, deps)
   function Dg.forget()
     names, people, ofTrainer, ofScript = nil, nil, {}, {}
     pagesOf, askOf = nil, nil
+    last.on = false
   end
   function Dg.state() return { m = M, up = Dg.isUp(), failed = failed, press = press, passes = passes } end
   Dg._ = { letters = letters, spoken = spoken, lay = lay, flat = flat, inWords = inWords, trainer = trainer, speaker = speaker, spriteKeys = spriteKeys, nameKeys = nameKeys }

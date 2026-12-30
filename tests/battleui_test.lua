@@ -184,6 +184,28 @@ Anim.tweenHp("enemy", 3, 9)
 T.check(foe.healAt ~= nil and foe.hitAt == nil, "a cure: its light")
 frames(30)
 T.check(not Bu.state().failed, "both drawn")
+-- (no two hits alike: by how much it took, how well it did, a critical one, what kind of attack)
+do
+  local BV = Bu.state().deps.view
+  local function hit(n, eff, ty, crit, cond)
+    local h = { n = n, crit = crit }
+    BV.weigh(h, 100, eff, ty, cond)
+    return h
+  end
+  local chip, half, big = hit(5, 10, 0), hit(40, 10, 0), hit(90, 20, 0, true)
+  T.check(chip.life < half.life and half.life < big.life and chip.fall < half.fall and half.fall < big.fall and chip.big < half.big and half.big < big.big,
+    "a bigger hit: longer, further, larger")
+  T.check(hit(40, 5, 0).w < half.w and hit(40, 20, 0).w > half.w and hit(40, 40, 0).w > hit(40, 20, 0).w and hit(40, 10, 0, true).w > half.w,
+    "not very effective lighter, super effective and critical heavier")
+  local burn = hit(40, 10, 10)
+  T.check(burn.slow and not half.slow and burn.fall > half.fall * 1.8 and BV.fallen(half, 0.4) > BV.fallen(burn, 0.4) + 0.3,
+    "Fire's bar runs down, a blow's drops")
+  local function exit(from, to, move, eff, crit) return BV.exit({ max = 100, hitNow = { from = from, to = to, move = move, eff = eff, crit = crit } }) end
+  T.check(exit(40, 0, true, 10) == "pop" and exit(40, 0, true, 20) == "shatter" and exit(40, 0, true, 10, true) == "shatter"
+    and exit(100, 0, true, 5) == "shatter" and exit(12, 0, false) == "slide" and exit(60, 20, true, 20) == "pop",
+    "a knockout's exit: a pop; to pieces when critical, super effective or in one hit; sinking when no move did it")
+  T.check(BV.fallen(half, 0) == 0 and BV.fallen(half, 1) == 1 and BV.fallen(burn, 1) == 1 and hit(12, nil, 3, nil, true).slow, "both end where the game's does")
+end
 
 -- ------- taps
 local function tap(id)

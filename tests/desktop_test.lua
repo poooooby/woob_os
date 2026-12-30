@@ -3146,7 +3146,7 @@ T.check(#FILES > 150, "the word check reads every file of the code (" .. #FILES 
 -- (canvases say their density: on Android a plain one holds more pixels than its size, so whatever reads its pixels
 -- back, or keeps pixel art in it, says dpiscale = 1. Those below are drawn back at the screen's own, never read)
 do
-  local OWN = { ["src/apps/trainercard.lua"] = 1, ["src/apps/type_art.lua"] = 2, ["src/townmap.lua"] = 3,
+  local OWN = { ["src/apps/battleui_view.lua"] = 1, ["src/apps/trainercard.lua"] = 1, ["src/apps/type_art.lua"] = 2, ["src/townmap.lua"] = 3,
                 ["src/wallpaper.lua"] = 2 }
   local plain = {}
   for _, file in ipairs(FILES) do

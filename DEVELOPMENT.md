@@ -2998,6 +2998,12 @@ A message that names its speaker is known by its address in the cart first: `src
 key, `"name"` (somebody with no look of their own) or `"none"` (an "IN BAG:" that is nobody). Made by
 `tools/build_speakers.lua` from the cart's scripts (`<game> > <dir>/<game>.txt` for each, then `join <dir>`). Only a
 message not in the table (another mod's) goes by the name spoken.
+The cart names a person once and not again after "RED received the POKéDEX." (Oak's parcel, Birch's lab, Sootopolis), so
+a message with no name can be marked `"on"`: whoever was named last in the running script (`last` in src/dialogue.lua,
+name and look; dropped when the script ends and on `save.loaded`). build_speakers.lua finds them by walking every script
+with a name already said; its `SKIP` (system messages, narration) and `ELSE` (somebody else, unnamed: a Grunt) are read
+through by hand, by address -- a message not in the table never takes a name from the one before. `"a+b"`: two people in
+one message, a page each (Wally, then Dad). `"name"` also drops a rival's / Leader's look the script began with.
 
 **Languages and translation mods.** The words are the ones the game would draw, translated already. A name before them is
 told by letters, in any alphabet (`spoken`: accented capitals, "MAMAN : ", a full-width colon, kana / hangul of 8 at
@@ -3038,6 +3044,13 @@ scene out: on Crystal with it there our no goes only to `drawEnemyHud` / `drawPl
   on in full colour, bigger, the board's frame going to its colour. 1..4 in the game's own 2 x 2 order.
 - **Hits.** `battle.damage_dealt` keeps each hit's type and effectiveness; `tweenHp` picks the one with the same amount as
   the bar starts moving, so it shows when the game shows it.
+- **A hit's weight** (`V.weigh`: the share of HP it took, its effectiveness, a critical one; 0..1) sets how long it shows,
+  the shake, the burst's and the number's size, and how fast the bar goes (`V.fallen`: a blow's drops, the `SLOW` types'
+  and a condition's runs down). Gen 3's bar takes `h.fall` seconds of ours, as the engine's drains all look alike, and may
+  settle a moment after the game's; the Game Boy games' stays in step with the game's own (`m.hp` from how far that is).
+- **Fainted** (`V.leave`): a box shown last frame, no longer drawn by the game and at no HP, is painted once into a canvas
+  and leaves: `V.exit` shatters it after a critical, super effective or one-hit knockout, sinks it when no move did it, else
+  pops it. Another Pokémon in its place, or the battle over: gone at once (`V.forget`).
 - **The owner's other mods.** Drawing none of the game's boxes means theirs aren't drawn on them either, so their data is
   read: WoobleDex `exports.battleHud` (`types`, `mark`, `chips`, `zPower`), Galar Rising `exports.dynamaxShown`,
   WoobleView `claimBattleText` / `boxDrop`. Each is optional. OmniUI on: ours stands down.

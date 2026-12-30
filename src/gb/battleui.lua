@@ -17,7 +17,7 @@
 local max, min, floor = math.max, math.min, math.floor
 local PASSES = 24                 -- (asked a few times a frame: so many with none of our frames, and it's the game's again)
 local FRESH = 0.5
-local HIT, HEAL, LEVEL, ENTER = 0.95, 0.85, 1.1, 0.30
+local HEAL, LEVEL, ENTER = 0.85, 1.1, 0.30
 local DOWN, HOLD, UP = 0.05, 0.08, 0.10
 local STILL = 0.18                -- (a bar at rest this long: its next fall is another hit)
 local COND = { SLP = 1, PSN = 2, BRN = 3, FRZ = 4, PAR = 5,
@@ -234,14 +234,17 @@ return function(H, Gd, deps)
     local h = m.hitNow
     if not h then h = {} m.hitNow = h end
     local ty, eff, crit
+    h.move = false
     -- (the first of its hits worked out and not shown that took as much, or felled it)
     for i = 1, hits.n do
       local e = hits[i]
-      if e.id == m.id and not e.used and (e.n == n or to <= 0 and e.n >= n) then ty, eff, crit, e.used = e.type, e.eff, e.crit, true break end
+      if e.id == m.id and not e.used and (e.n == n or to <= 0 and e.n >= n) then ty, eff, crit, e.used, h.move = e.type, e.eff, e.crit, true, true break end
     end
     ty = ty or BY_COND[m.cond or 0]
     h.fx, h.c1, h.c2 = FX[ty or 0] or "star", V.TYPE[ty or 0] or V.TYPE[0], PALE
-    h.n, h.crit = n, crit
+    h.n, h.crit, h.from, h.to, h.on = n, crit, from, to, true
+    h.eff = eff
+    V.weigh(h, m.max or from, eff, ty, not eff and BY_COND[m.cond or 0] ~= nil)
     h.word = eff and (eff >= 20 and T("touch.super") or eff > 0 and eff < 10 and T("touch.weak")) or nil
     m.hitAt, m.healAt = now(), nil
     if m.ghost == nil or m.ghost < from then m.ghost = from end
@@ -251,6 +254,8 @@ return function(H, Gd, deps)
     local t = now()
     local fresh = m.mon ~= mon
     if fresh then
+      V.forget(m)
+      if m.hitNow then m.hitNow.on = false end
       m.hit, m.heal, m.level, m.hitAt, m.healAt, m.levelAt, m.lvWas, m.ghost, m.hpWas = nil, nil, nil, nil, nil, nil, nil, nil, nil
     end
     if fresh or raw ~= m.raw then
@@ -276,6 +281,12 @@ return function(H, Gd, deps)
       m.way, m.moved = 1, t
     end
     m.hpWas, m.hp = hp, hp
+    -- (the bar goes down as the hit is, in step with the game's own: a blow's most of it at once, the slow kinds steadily)
+    local h = m.hitNow
+    if h and h.on then
+      if hp > h.from or hp <= h.to then h.on = false
+      else m.hp = h.from + (h.to - h.from) * V.fallen(h, (h.from - hp) / (h.from - h.to)) end
+    end
     m.lv = lv
     if lv and m.lvWas and lv > m.lvWas then m.levelAt = t end
     m.lvWas = lv or m.lvWas
@@ -757,7 +768,7 @@ return function(H, Gd, deps)
 
   local function ageBox(m, t)
     if m.hitAt then
-      local u = max(0, t - m.hitAt) / HIT -- (stamped after the frame read its clock)
+      local u = max(0, t - m.hitAt) / m.hitNow.life -- (stamped after the frame read its clock)
       if u >= 0 and u < 1 then m.hitNow.u, m.hit = u, m.hitNow else m.hitAt, m.hit = nil, nil end
     else m.hit = nil end
     if m.ghost then
@@ -882,7 +893,17 @@ return function(H, Gd, deps)
         K.place(G, place.x, m.foe and place.top or place.y, s * kb, t)
         ageBox(m, t)
         m.a = clear
+        if m.leftAt then V.forget(m) end
         V.box(m, t)
+        m.up = m.balls == nil
+      elseif m.up then
+        -- (no longer the game's to show. Down to nothing: it fainted, and its box goes)
+        if m.hp <= 0 or m.hitNow and m.hitNow.on and m.hitNow.to <= 0 then
+          any = true
+          m.a, m.hp = clear, 0
+          K.place(G, place.x, m.foe and place.top or place.y, s * kb, t)
+          if not V.leave(m, t) then m.up = false end
+        else m.up = false end
       end
     end
     if panel then
@@ -946,6 +967,10 @@ return function(H, Gd, deps)
     if b ~= battleOf then
       battleOf, hits.n, press = b, 0, nil
       boxes[0].mon, boxes[1].mon, boxes[0].balls, ask.who = nil, nil, nil, nil
+      for i = 0, 1 do
+        V.forget(boxes[i])
+        boxes[i].up = false
+      end
       meet(b)
     end
     local ok, got = pcall(step, G, vp, b)

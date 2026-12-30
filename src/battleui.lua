@@ -22,7 +22,7 @@
 local max, min, floor = math.max, math.min, math.floor
 local PASSES = 3
 local FRESH = 0.5
-local HIT, HEAL, LEVEL, ENTER = 0.95, 0.85, 1.1, 0.30
+local HEAL, LEVEL, ENTER = 0.85, 1.1, 0.30
 local DOWN, HOLD, UP = 0.05, 0.08, 0.10
 local MOST = 7
 local TOKEN = "woob_os"           -- (the menu's mode while the game would draw it: none it knows)
@@ -272,7 +272,11 @@ return function(engine, deps)
       m.statusRead = false
     end
     marks(m, st, b, ghost)
-    if m.monWas ~= b.mon then m.hit, m.heal, m.level, m.hitAt, m.healAt, m.levelAt, m.lvWas, m.ghost = nil, nil, nil, nil, nil, nil, nil, nil end
+    if m.leftAt then V.forget(m) end
+    if m.monWas ~= b.mon then
+      if m.hitNow then m.hitNow.on = false end
+      m.hit, m.heal, m.level, m.hitAt, m.healAt, m.levelAt, m.lvWas, m.ghost = nil, nil, nil, nil, nil, nil, nil, nil
+    end
     m.raw, m.monWas, m.speciesWas = raw, b.mon, b.species
     condOf(m, p, b)
     local code = T.code and T.code() or "en"
@@ -466,21 +470,29 @@ return function(engine, deps)
     local m = boxes[id]
     if not m or not (from and to) or from == to then return end
     local t = now()
-    if to > from then m.healAt, m.hitAt = t, nil return end
+    if to > from then
+      m.healAt, m.hitAt = t, nil
+      if m.hitNow then m.hitNow.on = false end
+      return
+    end
     local n = floor(from + 0.5) - floor(to + 0.5)
     if n <= 0 then return end
     local h = m.hitNow
     if not h then h = {} m.hitNow = h end
     local ty, eff, crit
-    -- (the first of its hits worked out and not shown that took as much)
+    h.move = false
+    -- (the first of its hits worked out and not shown that took as much, or felled it)
     for i = 1, hits.n do
       local e = hits[i]
-      if e.id == id and e.n == n and not e.used then ty, eff, crit, e.used = e.type, e.eff, e.crit, true break end
+      if e.id == id and not e.used and (e.n == n or to <= 0 and e.n >= n) then ty, eff, crit, e.used, h.move = e.type, e.eff, e.crit, true, true break end
     end
     ty = ty or BY_COND[m.cond or 0]
     h.fx, h.c1, h.c2 = FX[ty or 0] or "star", V.TYPE[ty or 0] or V.TYPE[0], PALE
     h.n, h.from, h.to, h.crit = n, from, to, crit
     h.word = eff and (eff >= 20 and T("touch.super") or eff > 0 and eff < 10 and T("touch.weak")) or nil
+    h.eff = eff
+    V.weigh(h, m.max or from, eff, ty, not eff and BY_COND[m.cond or 0] ~= nil)
+    h.on = true
     m.hitAt, m.healAt = t, nil
     if m.ghost == nil or m.ghost < from then m.ghost = from end
   end
@@ -642,9 +654,16 @@ return function(engine, deps)
   end
 
   local function ageBox(m, t)
+    local h = m.hitNow
+    -- (the bar goes down at the hit's own speed; the game's own always takes the same. Never past where the game's stops)
+    if h and h.on and m.hitAt then
+      local k = (t - m.hitAt) / h.fall
+      if k < 1 then m.hp = h.from + (h.to - h.from) * V.fallen(h, k)
+      elseif m.hp <= h.to + 0.01 then h.on = false
+      else m.hp = h.to end
+    end
     if m.hitAt then
-      local u = (t - m.hitAt) / HIT
-      local h = m.hitNow
+      local u = (t - m.hitAt) / h.life
       if u >= 0 and u < 1 then
         h.u, m.hit = u, h
       else m.hitAt, m.hit = nil, nil end
@@ -796,6 +815,20 @@ return function(engine, deps)
         ageBox(m, t)
         m.a, m.aim = clear, panel == "moves" and ask.target == id
         V.box(m, t)
+        m.up = m.balls == nil
+      elseif m and m.up then
+        -- (no longer the game's to show. Down to nothing: it fainted, its bar runs out and its box goes)
+        if m.hp <= 0 or m.hitAt and m.hitNow and m.hitNow.to <= 0 then
+          any = true
+          m.a, m.aim, m.hp = clear, false, 0
+          ontoBox(G, m, t)
+          if not m.leftAt then ageBox(m, t) end
+          if not m.leftAt and (m.hp > 0 or m.hit and m.hit.u * m.hit.life < m.hit.fall + 0.12) then V.box(m, t)
+          elseif clear <= 0 or not V.leave(m, t) then
+            V.forget(m)
+            m.up = false
+          end
+        else m.up = false end
       end
     end
     if place.bare then G.setScissor() end
@@ -859,7 +892,10 @@ return function(engine, deps)
     end
     if st ~= battleOf then
       battleOf, hits.n, press = st, 0, nil
-      for _, m in pairs(boxes) do m.monWas, m.raw, m.lvWas = nil, nil, nil end
+      for _, m in pairs(boxes) do
+        V.forget(m)
+        m.monWas, m.raw, m.lvWas, m.up = nil, nil, nil, false
+      end
       ask.forMon = nil
     end
     if not Ui then return false end

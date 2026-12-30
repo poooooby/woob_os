@@ -500,7 +500,7 @@ do
   local Sp = req("src.core.game3.scripting.space")
   local vm0 = Sp.vm
   local look, at
-  for k, list in pairs(who) do if k ~= "name" and k ~= "none" then look, at = k, list:match("%x+") break end end
+  for k, list in pairs(who) do if #k > 2 and k ~= "name" and k ~= "none" and not k:find("+", 1, true) then look, at = k, list:match("%x+") break end end
   local function run(rows, i, data0)
     Sp.vm = { ctx = { selectedLocalId = 0, pc = { listKey = "s", index = i }, stack = {}, data = { [0] = data0 } }, adapters = {},
               scripts = { s = rows }, isRunning = function() return true end }
@@ -513,6 +513,38 @@ do
   say("ohne Namen")
   frame(1)
   T.check(m.look and m.look.key == look and m.name == nil, "through a shared script; the name left out of a translation")
+  -- named once, then an item's message, then more of the same person's with no name: still theirs, till the script ends
+  local on, sys = "g3:08" .. who.on:match("%x+"), "g3:08ffffff"
+  local function speak(ptr, words) run({ { op = "message", ptr = ptr } }, 2) say(words) frame(1) end
+  speak("g3:08" .. at, "Jemand: Hallo, du!")
+  speak(sys, "WOOB erhielt etwas.")
+  T.check(m.name == nil and m.look == nil, "an item's message: nobody's")
+  speak(on, "Und noch etwas.")
+  T.check(m.name == "Jemand" and m.look and m.look.key == look and line(1) == "Und noch etwas.", "no name in the words: whoever was named last, their look too")
+  speak("g3:08" .. who.name:match("%x+"), "Anders: Ich auch.")
+  T.check(m.name == "Anders" and m.look == nil, "somebody else named: theirs, without the first one's look")
+  speak(on, "Gut so.")
+  T.check(m.name == "Anders" and m.look == nil, "and theirs what follows")
+  Sp.vm.isRunning = function() return false end
+  frame(1)
+  speak(on, "Ganz allein.")
+  T.check(m.name == nil, "another script: nobody named yet")
+  speak("g3:08" .. at, "Jemand: Hallo, du!")
+  Dg.forget()
+  speak(on, "Ganz allein.")
+  T.check(m.name == nil, "another save: forgotten")
+  for k, list in pairs(who) do
+    local a, b = k:match("^(.-)%+(.+)$")
+    if a then
+      run({ { op = "message", ptr = "g3:08" .. list:match("%x+") } }, 2)
+      say("Eins: Danke.\fZwei: Bitte.")
+      frame(1)
+      local one = m.name == "Eins" and m.look and m.look.key
+      Msg._page = 2
+      frame(1)
+      T.check(one == a and m.name == "Zwei" and m.look and m.look.key == b, "two people in one message, a page each: " .. k)
+    end
+  end
   run({ { op = "message", ptr = "g3:08" .. who.none:match("%x+") } }, 2)
   say("SAC : 3 objets")
   frame(1)
