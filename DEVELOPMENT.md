@@ -2288,20 +2288,21 @@ the party, the party's GIVE from the Bag) stays ours whatever its own switch say
 The game's own Summary, Party menu and Bag replaced on FireRed / LeafGreen / Ruby / Sapphire / Emerald by
 our own, in phases (the plan: the Summary, then the Party, then the Bag); the mod option `modernMenus`.
 
-- **The update's notice** (`src/notice.lua` No, `env.notice`; the card `src/apps/notice.lua`, app "notice", never
-  on the grid): `No.NOTICES` (each an `id`, the mod `option` it asks about, its words' keys); main.lua's `frame`
-  calls `No.step(game)` each frame (cheap: done once answered or none pending); free in the field `No.WAIT`
+- **The update's notice** (`src/notice.lua` No, `env.notice`; the page `src/apps/notice.lua`, app "notice", never on the
+  grid; every game): `No.NOTICES` (each an `id`, `was` the one it takes the place of, its `features`, its words' keys).
+  Both mains' `frame` call `No.step(game)` (cheap: done once answered or none pending); free in the field `No.WAIT`
   (1.5 s) -> the newest unseen opens through `Sh.openFull("notice", ..., { fade, chrome = false, notice })`
-  (`ctx.notice`; the window asks `ctx.seeField(true)` on its first draw). The look is the other windows' glass:
-  `K.backdrop` in the page's two colours faded in over the field (0.94: a hint of it stays), the page's pocket
-  picture scattered (`typeArt.scatter`), a glass card with a coloured head (`K.grad`) and the picture peeking
-  from its foot, popping in (`outBack`) for each page. No | Yes (Left / Right, A; B is No; touch): `No.answer`
-  sets the option as the mod list's own screen does (the engine's `src.mods.ManagerState.new(game):setOption(
-  modId, key, value)`: `loader.modOptions`, the save's options, `game:writeOptions()`, `mod.options_changed`)
-  and marks the id in Settings `noticesSeen` (comma-separated, the installation's) at once; then the note
-  (`notice.menus.after`) and OK. A later update's notice: a new entry (new id) and its words. Gen 3 only. Test:
-  `tests/menus_test.lua` (the end); driver scratchpad `notice_driver.lua` (Settings' writes and
-  `game.writeOptions` stood in for; `ANSWER=no`). A new game's notice shows in the moving truck (dark behind).
+  (`ctx.notice`; the window asks `ctx.seeField(true)` on its first draw). Now `newLook-1`: a tile for each option of the
+  look this game has (`deps.has`; the touch ones where it's played by touch alone). Yes (`No.answer`) sets them all, the
+  ones other games have too, as the mod list's own screen does (`src.mods.ManagerState.new(game):setOption(modId, key,
+  value)`: `loader.modOptions`, the save's options, `game:writeOptions()`, `mod.options_changed`). No changes nothing,
+  except that whoever never answered `modernMenus-1` keeps the game's own menus. The id goes into Settings `noticesSeen`
+  (comma-separated, the installation's) at once; then the note and OK. All of it on already (`No.asks` false): the note
+  alone. The strip asks not to run other UI mods with WoobOS, in red while `env.omniOn()`; no mod is named (the owner). A
+  later update's notice: a new entry (new id) and its words. Test: `tests/menus_test.lua` (the end); driver scratchpad
+  `nl_driver.lua` through `tt.sh` (`OMNI=1`, `BYTOUCH=1`, `LANGC`).
+- **The title menu's corner**: `mark` (titlemenu_view.lua) writes "WoobOS v" and `env.version`, the manifest's. On the
+  title menu alone, not the New Game screens after it (the owner).
 - **OPTIONS > WOOBOS** (`src/options_row.lua`, installed at the top of main.lua so every game has it): the engine's
   `ui.options.rows` hook (`next()` first, ours on the end: it lands with the other mods' rows after MODS), its
   value "N OPTIONS" counted once from `loader.optionSchemas`. Chosen: Gen 3 `src.ui.game3.mod_manager.show` (the

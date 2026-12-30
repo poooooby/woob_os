@@ -64,7 +64,8 @@ return function(mod, loadSibling, optionsRow, fontData)
   local summaryCtl = loadSibling(mod, "src/apps/summary_ctl.lua")
   local typeArt = loadSibling(mod, "src/apps/type_art.lua")
   -- (the modern screens over the game's own: OPTIONS, and the scene host's moments -- kept in one table)
-  local SC = { optScreen = loadSibling(mod, "src/options_screen.lua"), optWindow = loadSibling(mod, "src/apps/options.lua"),
+  local SC = { notice = loadSibling(mod, "src/notice.lua"), noticeWindow = loadSibling(mod, "src/apps/notice.lua"),
+               optScreen = loadSibling(mod, "src/options_screen.lua"), optWindow = loadSibling(mod, "src/apps/options.lua"),
                modsScreen = loadSibling(mod, "src/mods_screen.lua"),
                battleSounds = loadSibling(mod, "src/battle_sounds.lua"),
                controlsScreen = loadSibling(mod, "src/controls_screen.lua"),
@@ -992,6 +993,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     return w
   end
   -- (one of the desktop's pictures, white, centred on cx, cy in units; tile: the colour its holes show)
+  env.version = version
   env.icon = function(name, cx, cy, s, a, tile)
     if Icons then pcall(Icons.draw, Kit.graphics(), name, Kit.X(cx), Kit.Y(cy), s * Kit.sc, a, tile) end
   end
@@ -1063,6 +1065,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   end
   local function frame(game)
     gfx.gfxCheck()
+    if env.notice then env.notice.step(game) end
     if SC.hp then SC.hp.step() end
     if SC.ui then SC.ui.step() end
     local m3 = env.map3d
@@ -1102,6 +1105,22 @@ return function(mod, loadSibling, optionsRow, fontData)
     mapPrep.built[rid], mapPrep.want = true, nil
   end
 
+  -- (another mod, asked for once everything is loaded)
+  SC.others = {}
+  SC.other = function(id)
+    if SC.others[id] == nil then
+      local ok, m = pcall(mod.find, id)
+      if not SC.allLoaded then return ok and m or nil end
+      SC.others[id] = ok and m or false
+    end
+    return SC.others[id] or nil
+  end
+  env.omniOn = function()
+    if not SC.other("omni_ui") then return false end
+    local g = Sh.game()
+    local o = g and g.mods and g.mods.modOptions and g.mods.modOptions.omni_ui
+    return not (type(o) == "table" and o.overlay == false)
+  end
   -- a battle's boxes, words and menus in WoobOS's look (src/gb/battleui.lua; the option "battleUi", under Modern UI)
   -- the screens' look (src/look.lua): the kit's shared pieces in the dialogue boxes' frames, keys and lettering
   if SC.look and SC.battleWords and SC.battleShaders and SC.dialogueShaders then
@@ -1118,16 +1137,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     and SC.dialogueShaders and env.K and Gd and T then
     local okU, errU = pcall(function()
       local function say(fmt, ...) mod.log:warn(fmt, ...) end
-      -- (another mod, asked for once everything is loaded)
-      local others = {}
-      local function other(id)
-        if others[id] == nil then
-          local ok, m = pcall(mod.find, id)
-          if not SC.allLoaded then return ok and m or nil end
-          others[id] = ok and m or false
-        end
-        return others[id] or nil
-      end
+      local other = SC.other
       local words = SC.battleWords(Kit, { shaders = SC.battleShaders, log = say,
         font = function(rel) return fontData and fontData(mod, mod.assets:path(rel)) or nil end,
         fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
@@ -1146,12 +1156,7 @@ return function(mod, loadSibling, optionsRow, fontData)
         numbers = function() return option("battleNumbers", true) ~= false end,
         moved = function() if SC.bs then SC.bs.moved() end end,
         mult = function(...) if env.party and env.party.mult then return env.party.mult(...) end end,
-        omni = function()
-          if not other("omni_ui") then return false end
-          local g = Sh.game()
-          local o = g and g.mods and g.mods.modOptions and g.mods.modOptions.omni_ui
-          return not (type(o) == "table" and o.overlay == false)
-        end,
+        omni = env.omniOn,
         tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end,
         scene = function() return other("papermon_battles") and true or false end,
         uiMap = function()
@@ -1528,6 +1533,20 @@ return function(mod, loadSibling, optionsRow, fontData)
       local ok, swapped = pcall(env.swarm.encounter, got, ctx)
       return ok and swapped or got
     end)
+  end
+
+  -- an update's notice (src/notice.lua): the first time free in the field, the newest one not yet seen
+  if SC.notice and SC.noticeWindow then
+    Apps.register({ id = "notice", labelKey = "notice.title", label = "Notice", glyph = "pokeball",
+                    color = { 10, 132, 255 }, order = 99, pad = false, available = function() return false end,
+                    window = function(ctx, e) return SC.noticeWindow(ctx, e) end })
+    local HAS = { modernMenus = SC.gbMenus, battleUi = SC.bu, titleMenu = SC.tt }
+    env.notice = SC.notice(engine, { Sh = Sh, Settings = Settings, modId = mod.id or "woob_os", session = session,
+      modern = function() return option("modernUi", true) ~= false end,
+      option = function(key) return option(key, key == "modernMenus") == true end,
+      has = function(key) return HAS[key] ~= nil and HAS[key] ~= false end,
+      touch = function() return env.hintKeys ~= nil and env.hintKeys.touchOnly() == true end,
+      log = function(fmt, ...) mod.log:warn(fmt, ...) end })
   end
 
   mod.exports.apps = {

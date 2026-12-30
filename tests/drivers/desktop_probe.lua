@@ -57,6 +57,8 @@ local function body(game, log)
   local s0 = Runtime.getSession()
   s0.money = 12345
   local X = game.mods.exports.woob_os
+  -- (an update's notice stays out of the way)
+  if X and X._test and X._test.env.notice then X._test.env.notice.WAIT = math.huge end
   -- (Meowth's tour of the Casino: kept from playing here, and from marking the player's own Settings)
   if X and X._test and X._test.env then
     X._test.env.casinoTourSeen = function() return true end

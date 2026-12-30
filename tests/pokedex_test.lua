@@ -65,6 +65,8 @@ local run = T.sdk.loadMods({ "mods/woob_os" }, { data = {}, generation = 3 })
 T.eq(#run.errors, 0, "loads clean (" .. tostring(run.errors[1]) .. ")")
 run.loader.events:emit("game.ready", {})
 local X = run.loader.exports.woob_os
+-- (an update's notice stays out of the way)
+if X and X._test and X._test.env.notice then X._test.env.notice.WAIT = math.huge end
 local Sh, Tm, Apps = X._test.shell, X._test.townmap, X._test.apps
 local Settings, K, env = X._test.settings, X._test.kit, X._test.env
 local Stack = require("src.ui.game3.stack")

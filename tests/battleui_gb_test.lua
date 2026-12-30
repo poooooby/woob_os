@@ -72,6 +72,8 @@ function fs.getDirectoryItems(p) if p == "mods" then return { "woob_os" } end re
 local run = T.sdk.loadMods({ "mods/woob_os" }, { generation = GEN, data = data, fs = fs })
 T.eq(#run.errors, 0, "loads clean on " .. GAME .. " (" .. tostring(run.errors[1]) .. ")")
 local X = run.loader.exports.woob_os._test
+-- (an update's notice stays out of the way)
+if X and X.env.notice then X.env.notice.WAIT = math.huge end
 X.settings.cache = { read = function() return nil end, write = noop }
 local Bu, V = X.battleUi, X.battleUiView
 T.check(Bu ~= nil and V ~= nil, "it's there")

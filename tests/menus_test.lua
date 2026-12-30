@@ -1695,8 +1695,8 @@ Mn.on = false
 T.check(Mn.openBag(s.bag, { session = s }) == false, "the option off: not ours")
 Mn.on = nil
 
--- ------- the update's notice: free in the field a moment -> the question; the answer is the mod option (as
--- the mod list sets it) and the notice seen; the note; never again
+-- ------- the update's notice: free in the field a moment -> the question; the answer is the mod options (as
+-- the mod list sets them) and the notice seen; the note; never again
 do
   local Settings, No = X._test.settings, X._test.env.notice
   local cache0, free0 = Settings.cache, Sh.free
@@ -1710,7 +1710,7 @@ do
   local t, game = 100, {}
   No.now = function() return t end
   Sh.free = function() return true end
-  T.check(No and No.pending() and No.pending().id == "modernMenus-1", "the Modern Menus notice not yet seen")
+  T.check(No and No.pending() and No.pending().id == "newLook-1", "the new look's notice not yet seen")
   No.step(game)
   T.check(not Tm.isOpen(), "not the moment the field's free")
   t = t + 2
@@ -1723,7 +1723,8 @@ do
   T.check(Wn.focus == 1, "Left: No")
   pframe(1, "a")
   T.check(Wn.page == "after" and set[1] == "woob_os:modernMenus:false", "No: the option off (" .. tostring(set[1]) .. ")")
-  T.check(No.seen("modernMenus-1") and No.pending() == nil, "seen the moment it's answered")
+  T.check(#set == 1, "and nothing else touched")
+  T.check(No.seen("newLook-1") and No.pending() == nil, "seen the moment it's answered")
   K.setTextScale(1.3)
   T.check(pcall(pframe, 10), "the note at 130%")
   K.setTextScale(1)
@@ -1732,6 +1733,35 @@ do
   t = t + 5
   No.step(game)
   T.check(not Tm.isOpen(), "never again")
+  -- (whoever answered the notice before it: No changes nothing ; Yes: every option of the look, the touch ones only
+  -- where it's played by touch)
+  local n, Hk = No.NOTICES[#No.NOTICES], X._test.env.hintKeys
+  local touch0 = Hk.touchOnly
+  Hk.touchOnly = function() return false end
+  Settings.set("noticesSeen", "modernMenus-1")
+  T.check(No.pending() == n, "asked again of whoever answered the last one")
+  set = {}
+  No.answer(n, false, game)
+  T.check(#set == 0, "No: nothing changed")
+  local function got(k) for _, v in ipairs(set) do if v == "woob_os:" .. k .. ":true" then return true end end return false end
+  No.answer(n, true, game)
+  T.check(got("modernMenus") and got("battleUi") and got("dialogueBoxes") and got("titleMenu") and #set == 4, "Yes: the look's options (" .. #set .. ")")
+  T.check(#No.features(n) == 4 and No.asks(n), "four tiles, something to ask")
+  Hk.touchOnly = function() return true end
+  set = {}
+  No.answer(n, true, game)
+  T.check(got("touchBattle") and got("touchStart") and #set == 6, "by touch: the touch ones too")
+  T.check(#No.features(n) == 6, "and their tiles")
+  -- (all of it on already: only told, and seen as it opens)
+  local asks0 = No.asks
+  No.asks = function() return false end
+  Settings.set("noticesSeen", "")
+  local told = Sh.openFull("notice", s, nil, nil, { fade = true, chrome = false, noHints = true, notice = n })
+  T.check(told and Tm.state().win.state.page == "after" and No.seen("newLook-1"), "all on already: the note alone")
+  pframe(3)
+  pframe(1, "a")
+  T.check(not Tm.isOpen(), "and away")
+  No.asks, Hk.touchOnly = asks0, touch0
   Settings.set("noticesSeen", seen0)
   Sh.free, Settings.cache, MS.new = free0, cache0, new0
 end

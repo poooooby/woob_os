@@ -56,6 +56,8 @@ local run = T.sdk.loadMods({ "mods/woob_os" }, { data = {}, generation = 3 })
 T.eq(#run.errors, 0, "loads clean (" .. tostring(run.errors[1]) .. ")")
 run.loader.events:emit("game.ready", {})
 local X = run.loader.exports.woob_os
+-- (an update's notice stays out of the way)
+if X and X._test and X._test.env.notice then X._test.env.notice.WAIT = math.huge end
 -- (the PC's fade in from the field and the pad's slide take time: off here; desktop_test and pad_test check them)
 if X and X._test and X._test.desktop and X._test.desktop.FADE then
   X._test.desktop.FADE.IN = 0

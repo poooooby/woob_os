@@ -80,6 +80,8 @@ local run = T.sdk.loadMods({ "mods/woob_os" }, { data = {}, generation = 3 })
 T.eq(#run.errors, 0, "loads clean (" .. tostring(run.errors[1]) .. ")")
 run.loader.events:emit("game.ready", {})
 local X = run.loader.exports.woob_os._test
+-- (an update's notice stays out of the way)
+if X and X.env.notice then X.env.notice.WAIT = math.huge end
 local Bu, V = X.battleUi, X.battleUiView
 T.check(Bu ~= nil and V ~= nil, "it's there")
 local opts = run.loader.modOptions

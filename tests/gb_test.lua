@@ -107,6 +107,13 @@ end
 local run = T.sdk.loadMods({ "mods/woob_os" }, { generation = GEN, data = data, fs = testFs() })
 T.eq(#run.errors, 0, "loads clean on " .. GAME .. " (" .. tostring(run.errors[1]) .. ")")
 local X = run.loader.exports.woob_os
+-- (an update's notice stays out of the way)
+if X and X._test and X._test.env.notice then X._test.env.notice.WAIT = math.huge end
+do
+  local No, keys = X._test.env.notice, {}
+  for _, f in ipairs(No.features(No.NOTICES[1])) do keys[#keys + 1] = f.key end
+  T.check(table.concat(keys, " ") == "modernMenus battleUi titleMenu", "the new look's notice: what this game has (" .. table.concat(keys, " ") .. ")")
+end
 -- (the PC's fade in from the field and the pad's slide take time: off here; desktop_test and pad_test check them)
 if X and X._test and X._test.desktop and X._test.desktop.FADE then
   X._test.desktop.FADE.IN = 0

@@ -63,6 +63,8 @@ local got
 Boot.update = function(_, inp) got = inp:wasPressed("a") and "a" or inp:wasPressed("b") and "b" or nil end
 run.loader.events:emit("game.ready", { game = game })
 local X = run.loader.exports.woob_os._test
+-- (an update's notice stays out of the way)
+if X and X.env.notice then X.env.notice.WAIT = math.huge end
 X.settings.cache = { read = function() return nil end, write = noop }
 local Ti, TV, Ng, NV = X.titleMenu, X.titleView, X.newGame, X.newGameView
 T.check(Ti and TV and Ng and NV, "they're there")

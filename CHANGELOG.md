@@ -37,6 +37,10 @@ All notable changes to this mod are documented here, in
   on stage, a Pokémon out of its ball, the boy and the girl side by side, names typed on WoobOS's keyboard, Gold /
   Silver / Crystal's clock under a sky by the hour, FireRed / LeafGreen's pages on the controls and the world. By touch
   or controller, upright or wide, in every theme and language. Under Modern UI. OmniUI's title menu stays while it's on.
+- **A notice for the new look** (every game): the first time you're out in the field, a page in the same look asks once
+  whether to use it. Yes turns on Modern Menus, Battle UI, Dialogue Boxes and Title Menu, and the touch ones when you play
+  by touch; No leaves everything as it was. It also says not to run WoobOS together with other UI mods.
+- **WoobOS and its version** in the corner of the title menu.
 - **Battle UI** (every game; off unless you turn it on): a battle's HP boxes, words, commands, moves and Yes / No in
   WoobOS's themes. The boxes react: a burn burns, a freeze ices over, poison drips,
   paralysis crackles, sleep drifts, low HP pulses red, and each hit lands with its type's effect, its damage and how

@@ -56,6 +56,8 @@ local function body(game, log, auto)
   local Screens, Bag = require("src.ui.game3.screens"), require("src.core.game3.bag")
   local s = Runtime.getSession()
   local X = game.mods and game.mods.exports and game.mods.exports.woob_os
+  -- (an update's notice stays out of the way)
+  if X and X._test and X._test.env.notice then X._test.env.notice.WAIT = math.huge end
   if not (X and X._test) then
     log("WoobOS isn't loaded")
     return

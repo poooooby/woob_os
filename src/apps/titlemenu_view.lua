@@ -312,6 +312,14 @@ return function(K, env, deps)
     K.themeHold(false)
   end
 
+  -- whose screen this is, small in the bottom right corner, under the keys ; M the page's margin
+  local who = "WoobOS" .. (env.version and " v" .. env.version or "")
+  local function mark(pw, ph, M, a)
+    K.themeHold(true)
+    Wd.draw(who, M, ph - M * 0.42, M < 10 and 5 or 4.6, INK, "right", pw - M * 2, pw * 0.6, false, a, WHITE)
+    K.themeHold(false)
+  end
+
   -- a sheet over the page: a question or the game's word on the save
   local function sheet(m, look, pw, ph, t)
     local G = love.graphics
@@ -433,6 +441,7 @@ return function(K, env, deps)
         key(m, look, i, kx, ky + j * (kh + gap), kw, kh, main)
       end
     end
+    mark(pw, ph, M, 0.9 * K.outCubic(min(1, m.enter * 1.6)))
     if m.scene ~= "menu" then sheet(m, look, pw, ph, t) end
     if m.white > 0 then
       G.setColor(1, 1, 1, m.white * m.white)

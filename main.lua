@@ -1623,6 +1623,7 @@ return function(mod)
   -- (the wallet, as the Game Boy games' env.money reads theirs)
   env.money = function(s) return math.max(0, math.floor(tonumber(s and s.money) or 0)) end
   -- (one of the desktop's pictures, white, centred on cx, cy in units; tile: the colour its holes show)
+  env.version = version
   env.icon = function(name, cx, cy, s, a, tile)
     if Icons then pcall(Icons.draw, Kit.graphics(), name, Kit.X(cx), Kit.Y(cy), s * Kit.sc, a, tile) end
   end
@@ -2133,9 +2134,16 @@ return function(mod)
     Apps.register({ id = "notice", labelKey = "notice.title", label = "Notice", glyph = "pokeball",
                     color = { 10, 132, 255 }, order = 99, pad = false, available = function() return false end,
                     window = function(ctx, e) return noticeWindow(ctx, e) end })
-    env.notice = makeNotice(engine, { modern = function() return option("modernUi", true) ~= false end, Sh = Sh, Settings = Settings, modId = mod.id or "woob_os",
-                                      log = function(fmt, ...) mod.log:warn(fmt, ...) end })
+    local HAS = { modernMenus = env.menus, battleUi = SC.bu, titleMenu = SC.tt, dialogueBoxes = SC.dlg,
+                  touchBattle = not SC.kantoGear() and SC.pad, touchStart = SC.start }
+    env.notice = makeNotice(engine, { Sh = Sh, Settings = Settings, modId = mod.id or "woob_os", session = session,
+      modern = function() return option("modernUi", true) ~= false end,
+      option = function(key) return option(key, key == "modernMenus") == true end,
+      has = function(key) return HAS[key] ~= nil and HAS[key] ~= false end,
+      touch = function() return env.hintKeys ~= nil and env.hintKeys.touchOnly() == true end,
+      log = function(fmt, ...) mod.log:warn(fmt, ...) end })
   end
+  env.omniOn = SC.omniOn
   -- the moments we stage (src/scenes.lua): an evolution, a catch's page and a Pokémon's nickname, full screen
   -- on the scene host; each a switch under Modern Menus
   if SC.make and SC.evolve and SC.caught and SC.evolutionWindow and SC.caughtWindow and env.sceneFx then
