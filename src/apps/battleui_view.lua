@@ -446,7 +446,7 @@ return function(K, env, deps)
       local mid = max(x + 20, min(x + w - 16, x + w / 2 + ax))
       -- (a foe's flies up off its box; ours stays on it, the picture over it kept clear)
       local yy = m.foe and by - up * (slim and 9 or 15) or by + 8 - up * 9
-      if hit.n and hit.n > 0 then
+      if hit.n and hit.n > 0 and V.numbers ~= false then
         local nw2 = spread(hit.n, s)
         local at = number(hit.n, mid + nw2 / 2, yy, s, hit.c1, true, ha)
         Wd.draw("-", at - Wd.width("-", s), yy, s, hit.c1, nil, nil, nil, true, ha)
@@ -455,7 +455,7 @@ return function(K, env, deps)
     elseif m.heal then
       local mw = m.healW or 0.5
       wear("heal", x, y, w, h, t, a, nil, nil, m.heal, nil, nil, 0.75 + 0.7 * mw)
-      if (m.healN or 0) > 0 then
+      if (m.healN or 0) > 0 and V.numbers ~= false then
         local up = 1 - (1 - min(1, m.heal * 2.2)) ^ 3
         local ha = a * (m.heal > 0.8 and (1 - m.heal) / 0.2 or 1)
         local s = floor((slim and 8.4 or 11) * (0.78 + 0.5 * mw) * (1.25 - 0.25 * up) * 2 + 0.5) / 2

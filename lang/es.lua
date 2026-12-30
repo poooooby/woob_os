@@ -143,6 +143,7 @@ return {
     ["settings.opt.touchStart"] = "Menú START táctil",
     ["settings.opt.dialogueBoxes"] = "Cuadros de diálogo",
     ["settings.opt.battleUi"] = "Interfaz de combate",
+    ["settings.opt.battleNumbers"] = "Números de daño",
     ["settings.opt.touchMatchup"] = "Eficacia de tipos",
     ["settings.opt.effDetailed"] = "Detallada",
     ["settings.opt.effLimited"] = "Limitada",

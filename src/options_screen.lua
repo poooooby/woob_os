@@ -485,6 +485,8 @@ return function(engine, deps)
     wrapFn(engine("src.mods.ManagerState"), "openOptions", "__woobOsOptions", function(self, m) return openModPage(self, m) end)
   end
   Os.openModPage = openModPage
+  -- (whether a mod's page is ours at all)
+  Os.pagesOn = on
 
   return Os
 end

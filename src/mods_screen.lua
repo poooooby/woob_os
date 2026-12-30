@@ -12,6 +12,7 @@
 --   Mm = ModsScreen(engine, deps)   deps: Sh, Os (src/options_screen.lua's), T, on() -> the switch, gen (1 | 2 | 3),
 --                                   noId (src/gb/host.lua's H.noId, Game Boy), log
 --   Mm.model(game, opts) -> the window's model { kind = "mods", top(ui) -> page, ... } ; Mm.isOpen()
+--   Mm.flush() (once a frame: a shortcut that asked for no page gets the list)
 --   Mm.wrap() (Gen 3, at game.ready) ; Mm.install(screens) (Game Boy) ; Mm.inWindow (set by an open OPTIONS window)
 --   ui (the window's): push(page), ok(text), confirm(text, yes), toast(text), close(), refresh()
 
@@ -394,8 +395,53 @@ return function(engine, deps)
     return true
   end
 
+  -- a mod's own row in OPTIONS (WOOBOS, WOOBLEDEX, WOOBLEVIEW ...): it opens the manager and at once asks it for that
+  -- mod's page. The page is ours, so the manager's own screen must never come up under it: B would land there. The
+  -- mod gets a manager off the stack; its page opens in our OPTIONS window, or alone over whatever's up
+  local function page(ms, m)
+    local id = type(m) == "table" and m.id or nil
+    if not id or not Os then return false end
+    if Os.inWindow and Os.inWindow(id) then return true end
+    return Os.openModPage ~= nil and Os.openModPage(ms, m) == true
+  end
+  local asked, lent = nil, nil
+  local function shortcut(MM, game)
+    if open or MM.open or not (Os and Os.pagesOn and Os.pagesOn()) then return false end
+    local ms = manager(game)
+    if not ms then return false end
+    asked = { ms = ms, game = game }
+    ms.openOptions = function(self, m)
+      if page(self, m) then self.screen, asked = "options", nil end
+    end
+    MM._mgr, lent = ms, ms
+    return true
+  end
+  function Mm.flush()
+    if not lent then return end
+    local MM, was = engine("src.ui.game3.mod_manager"), asked
+    if MM and MM._mgr == lent and not MM.open then MM._mgr = nil end
+    asked, lent = nil, nil
+    if not (was and MM) then return end
+    -- (no page asked for, or it has none: MODS itself, as the row meant)
+    local Runtime = engine("src.core.game3.runtime")
+    local w = rawget(MM, "__woobOsMods")
+    if on() then
+      local model = Mm.model(was.game, {})
+      if model and (Mm.inWindow and Mm.inWindow(model)
+        or openFull(model, Runtime and call(Runtime.getSession) or {}, nil)) then return end
+    end
+    if w then
+      w.bypass = true
+      pcall(w.orig, { game = was.game })
+      w.bypass = false
+    end
+  end
+
   -- Gen 3: the game's own screen's show
   local function openMods3(orig, opts)
+    if type(opts) == "table" and opts.game and not opts.session and not opts.onClose then
+      return shortcut(engine("src.ui.game3.mod_manager"), opts.game)
+    end
     if open or not on() or not (Sh and Sh.openFull) or type(opts) ~= "table" or not opts.game or not opts.session then
       return false
     end
@@ -447,7 +493,29 @@ return function(engine, deps)
   function Mm.install(screens)
     if not (screens and screens.register) then return false end
     local noId = deps.noId or function(t) return t end
-    local function own(game) return engine("src.mods.ManagerState").new(game) end
+    local function drop(game, s)
+      local list = game.stack and game.stack.states or {}
+      for i = #list, 1, -1 do if list[i] == s then table.remove(list, i) return end end
+    end
+    -- (the game's own, for the title screen or with our MODS off: a page asked for as it's opened is ours alone, the
+    -- manager gone from under it)
+    local function own(game)
+      local ms = engine("src.mods.ManagerState").new(game)
+      local fresh = true
+      ms.update = function(self, ...)
+        fresh, self.update = false, nil
+        return self:update(...)
+      end
+      ms.openOptions = function(self, m)
+        self.openOptions = nil
+        if fresh and Os and Os.pagesOn and Os.pagesOn() and page(self, m) then
+          drop(game, self)
+          return
+        end
+        return self:openOptions(m)
+      end
+      return ms
+    end
     screens:register("ManagerState", { new = function(game, ...)
       local playing = type(game) == "table" and game.save ~= nil and (game.phase == nil or game.phase == "play"
         or game.phase == "field")
@@ -475,6 +543,13 @@ return function(engine, deps)
         game.stack:push(own(game))
       end })
       if not model then return own(game) end
+      -- (asked at once for a mod's page, a mod's own row in OPTIONS: that page alone)
+      c.byId = model.ms.byId
+      c.openOptions = function(self, m)
+        if self.opened or self.done or not page(model.ms, m) then return end
+        self.done, self.screen = true, "options"
+        drop(game, self)
+      end
       c.draw = function(self)
         if not self.isOpaque then return end
         local G = love and love.graphics

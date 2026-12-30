@@ -96,7 +96,7 @@ tap another, and the two change places. In a double battle, HP at the top shows 
 
 **Type Matchup**, under it, tags each move with how well it does. Limited says Super effective, Not very effective or
 No effect once you've battled that species before or caught it; Detailed gives the number every time. Both go by the
-types alone, so an Ability such as Levitate isn't counted.
+types alone, so an Ability such as Levitate isn't counted. With WoobleDex, its Type Hints option turned off hides the tags too.
 
 With Kanto Gear showing its own screen, a battle's Bag, Pokémon menu and summary open there instead, laid out
 for its shape with larger text, while the battle stays on the game's screen. **Kanto Gear Battle Menus** turns

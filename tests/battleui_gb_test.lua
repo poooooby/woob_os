@@ -128,6 +128,19 @@ local function draw()
 end
 local function draws(n) local up for _ = 1, n or 1 do up = draw() end return up end
 T.check(not draws(3) and hud ~= false, "off unless turned on: the game's own")
+-- (a ball thrown: the foe's box clears while it flies past, ours stays)
+local function ballTest()
+  local was = { b.animPlaying, b.animName, b.anim }
+  local foeBox, myBox = Bu.state().boxes[1], Bu.state().boxes[0]
+  draws(20)
+  T.check(foeBox.a > 0.95, "the foe's box whole (" .. tostring(foeBox.a) .. ")")
+  if GEN == 1 then b.animPlaying, b.animName = true, "TOSS_ANIM" else b.anim = setmetatable({ animId = "ANIM_THROW_POKE_BALL" }, { __index = function() return noop end }) end
+  draws(12)
+  T.check(foeBox.a < 0.2 and myBox.a > 0.95, "a ball flying past: it clears, ours stays (" .. tostring(foeBox.a) .. ")")
+  b.animPlaying, b.animName, b.anim = was[1], was[2], was[3]
+  draws(20)
+  T.check(foeBox.a > 0.95, "and back")
+end
 o.battleUi = true
 clock = clock + 3
 
@@ -140,6 +153,8 @@ T.check(draws(40), "on: ours")
 T.check(hud == false and foot == false, "the game's own boxes and foot not drawn")
 local s = Bu.state()
 T.check(not s.failed, "nothing failed")
+ballTest()
+T.check(not Bu.state().failed, "nor then")
 local me, it = s.boxes[0], s.boxes[1]
 T.check(me.name == "Charmeleon" and me.lv == 24 and it.name == "Squirtle" and it.lv == 20, "the names, the levels (" .. tostring(me.name) .. ", " .. tostring(it.name) .. ")")
 T.check(me.types[1] == 10 and it.types[1] == 11, "the types, by the windows' numbers")

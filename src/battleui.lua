@@ -823,9 +823,24 @@ return function(engine, deps)
     if bottom < foot then G.rectangle("fill", place.x, bottom, 240 * place.s, foot - bottom) end
     G.setColor(1, 1, 1, 1)
   end
+  -- a ball thrown at a foe flies up behind its box, which is drawn over the whole picture: the box all but clears while
+  -- it passes, wherever the scene has it (WoobleView, a 3D battle), and is back by the time it opens
+  local away, awayAt = 0, 0
+  local function ballPast(t)
+    local A = anim()
+    local stage = A and A.stage and call(A.stage)
+    local b = stage and stage.ball
+    local over = b and b.visible and b.side == "enemy" and (tonumber(b.x) or 999) < 150
+    local dt = max(0, min(0.1, t - awayAt))
+    awayAt = t
+    away = over and min(1, away + dt / 0.07) or max(0, away - dt / 0.18)
+    return 1 - 0.88 * away
+  end
   local sizeW, sizeH = nil, nil
   local function step(G, vp)
     local t = now()
+    V.numbers = not deps.numbers or deps.numbers()
+    local past = ballPast(t)
     if sizeW and (sizeW ~= vp.width or sizeH ~= vp.height) then V.flush() end
     sizeW, sizeH = vp.width, vp.height
     placeOf(vp)
@@ -849,7 +864,7 @@ return function(engine, deps)
         any = true
         ontoBox(G, m, t)
         ageBox(m, t)
-        m.a, m.aim = clear, panel == "moves" and ask.target == id
+        m.a, m.aim = m.foe and clear * past or clear, panel == "moves" and ask.target == id
         V.box(m, t)
         m.up = m.balls == nil
       elseif m and m.up then
@@ -961,6 +976,8 @@ return function(engine, deps)
     elsewhere = yes == false and deps.scene ~= nil and deps.scene()
     return yes
   end
+  -- (a menu of ours waits for an answer: its presses sound like our menus', src/battle_sounds.lua)
+  function Bu.menuUp() return Bu.isUp() and panel ~= nil and (panel ~= "text" or M.nChoices > 0) end
   function Bu.isUp() return not failed and now() - shownAt < FRESH end
 
   -- ------- by touch: a command, a move, an answer ; the box goes on

@@ -889,11 +889,35 @@ return function(H, Gd, deps)
   local W = { width = 1e6, height = 1e6 }
   local PAGE, STATP = {}, {}
   local veil, veilAt, sizeW, sizeH = 0, 0, nil, nil
+  -- (a thrown ball flies up behind the foe's box, which is over the whole picture: the box all but clears while it passes)
+  local away, awayAt, thrown, thrownAt = 0, 0, nil, 0
+  local function ballPast(b, t)
+    local toss
+    if gen == 1 then toss = b.animPlaying and type(b.animName) == "string" and b.animName:find("TOSS", 1, true) and b.animName or nil
+    else toss = b.anim and b.anim.animId == "ANIM_THROW_POKE_BALL" and b.anim or nil end
+    if toss ~= thrown then thrown, thrownAt = toss, t end
+    local over = toss ~= nil and t - thrownAt < 0.75
+    local dt = max(0, min(0.1, t - awayAt))
+    awayAt = t
+    away = over and min(1, away + dt / 0.07) or max(0, away - dt / 0.18)
+    return 1 - 0.88 * away
+  end
+  -- (a step of the cursor: these games make no sound of it, our menus do)
+  local selWas, selKey = nil, nil
+  local function stepped()
+    local list = asker ~= nil
+    local key = list and "answer" or panel ~= "text" and panel or nil
+    local sel = key and (list and M.sel or ask.sel) or nil
+    if key and key == selKey and sel ~= selWas and not press and deps.moved then deps.moved() end
+    selWas, selKey = sel, key
+  end
   local function step(G, vp, b)
     local t = now()
     if sizeW and (sizeW ~= vp.width or sizeH ~= vp.height) then V.flush() end
     sizeW, sizeH = vp.width, vp.height
     placeOf(b, vp)
+    V.numbers = not deps.numbers or deps.numbers()
+    local past = ballPast(b, t)
     menuAt = b.phase == "menu" or b.phase == "moveSelect" or b.phase == "moves"
     if menuAt then hits.n = 0 end
     local showFoe, showMe
@@ -939,7 +963,7 @@ return function(H, Gd, deps)
         else m.x, m.y = pw - V.SIZE.mine[1] - 5, foot - V.SIZE.mine[2] - 5 end
         K.place(G, place.x, m.foe and place.top or place.y, s * kb, t)
         ageBox(m, t)
-        m.a = clear
+        m.a = m.foe and clear * past or clear
         if m.leftAt then V.forget(m) end
         V.box(m, t)
         m.up = m.balls == nil
@@ -959,6 +983,7 @@ return function(H, Gd, deps)
       if key ~= openKey then openKey, openAt = key, t end
       V.clear()
       pressStep(b, t)
+      stepped()
       K.place(G, place.x, cut, ks, t)
       local dt = max(0, min(0.1, t - veilAt))
       veilAt = t
@@ -1032,6 +1057,8 @@ return function(H, Gd, deps)
   end
   -- (a screen of ours over the whole battle: nothing to draw, still ours when it goes)
   function Bu.rest() passes, seen, sawHud, sawText, drewHud = 0, nil, false, false, false end
+  -- (a menu of ours waits for an answer: its presses sound like our menus', src/battle_sounds.lua)
+  function Bu.menuUp() return Bu.isUp() and panel ~= nil and (panel ~= "text" or M.nChoices > 0) end
   function Bu.isUp() return not failed and now() - shownAt < FRESH end
   function Bu.taking() return false end
 

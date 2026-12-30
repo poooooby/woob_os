@@ -365,6 +365,50 @@ do
   V.stats = stats
   SG.close({ silent = true })
 end
+-- a menu's presses in our own sounds, everything else the game's ; the numbers' option ; a ball past the foe's box
+do
+  local Audio, Ids = require("src.core.game3.audio"), require("src.core.game3.se_ids")
+  local slot = rawget(Audio, "__woobOsBattleSe")
+  T.check(slot ~= nil, "the game's select sound asked about")
+  local heard, through, down, menu = {}, 0, nil, true
+  local orig = slot.orig
+  slot.orig = function() through = through + 1 end
+  local on = true
+  local Bs = assert(loadfile("mods/woob_os/src/battle_sounds.lua"))()(require, { gen = 3, on = function() return on end,
+    menu = function() return menu end, pressed = function(k) return down == k end, se = function(p) heard[#heard + 1] = p end })
+  local was = slot.instead
+  Bs.wrap()
+  Audio.playSe(Ids.SE_SELECT)
+  down = "a" Audio.playSe(Ids.SE_SELECT)
+  down = "b" Audio.playSe(Ids.SE_SELECT)
+  T.eq(table.concat(heard, " "), "ui.move ui.confirm ui.back", "a step, a choice, a way back: ours")
+  T.eq(through, 0, "and not the game's on top")
+  Audio.playSe(Ids.SE_EXP)
+  menu = false Audio.playSe(Ids.SE_SELECT)
+  menu, on = true, false Audio.playSe(Ids.SE_SELECT)
+  T.check(through == 3 and #heard == 3, "another sound, no menu of ours, Menu Sounds off: the game's (" .. through .. ")")
+  slot.instead, slot.orig = was, orig
+
+  local mo = run.loader.modOptions
+  local o = mo.woob_os
+  T.check(Bu.state().deps.numbers() == true, "the numbers on as it comes")
+  o.battleNumbers = false
+  frames(1)
+  T.check(V.numbers == false, "Hit Numbers off: none")
+  o.battleNumbers = nil
+  local ball = Anim.stage().ball
+  local x, vis, side = ball.x, ball.visible, ball.side
+  frames(2)
+  local foeBox, myBox = Bu.state().boxes[1], Bu.state().boxes[0]
+  T.check(foeBox.a > 0.95, "the foe's box whole")
+  ball.x, ball.visible, ball.side = 90, true, "enemy"
+  frames(12)
+  T.check(foeBox.a < 0.2 and myBox.a > 0.95, "a ball flying past: it clears, ours stays (" .. tostring(foeBox.a) .. ")")
+  ball.x = 176
+  frames(20)
+  T.check(foeBox.a > 0.95, "the ball there: back")
+  ball.x, ball.visible, ball.side = x, vis, side
+end
 local box0 = V.box
 V.box = function() error("on purpose") end
 frames(1)

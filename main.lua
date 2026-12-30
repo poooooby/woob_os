@@ -117,6 +117,7 @@ return function(mod)
                caughtWindow = loadSibling(mod, "src/apps/caught.lua"), fx = loadSibling(mod, "src/apps/scene_fx.lua"),
                optScreen = loadSibling(mod, "src/options_screen.lua"), optWindow = loadSibling(mod, "src/apps/options.lua"),
                modsScreen = loadSibling(mod, "src/mods_screen.lua"),
+               battleSounds = loadSibling(mod, "src/battle_sounds.lua"),
                controlsScreen = loadSibling(mod, "src/controls_screen.lua"),
                touchKeep = loadSibling(mod, "src/touchkeep.lua"), hintKeys = loadSibling(mod, "src/hint_keys.lua"), haptics = loadSibling(mod, "src/haptics.lua"),
                sfx = loadSibling(mod, "src/sfx.lua"), fieldCall = loadSibling(mod, "src/fieldcall.lua"),
@@ -1695,6 +1696,7 @@ return function(mod)
     if env.bx and env.bx.forgetPictures then env.bx.forgetPictures() end
   end
   local function frame(game)
+    if env.modsScreen then env.modsScreen.flush() end
     SC.gfxCheck()
     if SC.hp then SC.hp.step() end
     if SC.ui then SC.ui.step() end
@@ -1784,6 +1786,14 @@ return function(mod)
     return m
   end
   SC.kantoGear = function() return SC.other("kanto_gear") ~= false end
+  -- (how well a move does: our option, and WoobleDex's Type Hints off says no to ours as well)
+  SC.moveHints = function()
+    local g = Sh and Sh.game and Sh.game()
+    local dex = g and g.mods and g.mods.modOptions and g.mods.modOptions.national_dex_gen3
+    if type(dex) == "table" and dex.type_hints == false and SC.other("national_dex_gen3") then return "off" end
+    return option("touchMatchup", "limited")
+  end
+  SC.numbers = function() return option("battleNumbers", true) ~= false end
   SC.omniOn = function()
     if not SC.other("omni_ui") then return false end
     local g = Sh.game()
@@ -1812,7 +1822,7 @@ return function(mod)
       SC.padView, SC.padWords = view, words
       SC.pad = SC.battlePad(engine, { K = Kit, T = T, view = view, now = env.now, typeName = env.typeName,
         on = function() return SC.tree.on("touchBattle", false) end,
-        eff = function() return option("touchMatchup", "limited") end,
+        eff = SC.moveHints,
         -- (OmniUI's overlay on: it keeps the battle's bar away for its own console, which takes no touches)
         omni = SC.omniOn,
         gimmicks = SC.battleGimmicks and SC.battleGimmicks(engine, { other = SC.other, log = say,
@@ -1944,7 +1954,7 @@ return function(mod)
         omni = SC.omniOn, log = SC.say, pad = SC.pad,
         scene = function() return SC.other("papermon_battles") ~= false end,
         on = function() return SC.tree.on("battleUi", false) end,
-        eff = function() return option("touchMatchup", "limited") end,
+        eff = SC.moveHints, numbers = SC.numbers,
         tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end,
         uiMap = function() local f = part("gen3-hd-sprites", "uiMap") return f and f() or nil end,
         claim = function(on) local f = part("gen3-hd-sprites", "claimBattleText") if f then f("woob_os", on) end end,
@@ -2262,6 +2272,13 @@ return function(mod)
     if SC.dlg then
       local okD, errD = pcall(SC.dlg.wrap)
       if not okD then mod.log:warn("the dialogue boxes keep their own look: %s", tostring(errD)) end
+    end
+    if SC.battleSounds and (SC.bu or SC.pad) then
+      SC.bs = SC.battleSounds(engine, { gen = 3, on = function() return option("uiSounds", true) ~= false end,
+        menu = function() return SC.bu ~= nil and SC.bu.menuUp() or SC.pad ~= nil and SC.pad.menuUp() end,
+        pressed = function(k) local g = Sh.game() return g ~= nil and g.input ~= nil and g.input:wasPressed(k) == true end,
+        se = function(name) Sh.se(name) end })
+      pcall(SC.bs.wrap)
     end
     if SC.bu then
       local okU, errU = pcall(SC.bu.wrap)

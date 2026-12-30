@@ -66,6 +66,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   -- (the modern screens over the game's own: OPTIONS, and the scene host's moments -- kept in one table)
   local SC = { optScreen = loadSibling(mod, "src/options_screen.lua"), optWindow = loadSibling(mod, "src/apps/options.lua"),
                modsScreen = loadSibling(mod, "src/mods_screen.lua"),
+               battleSounds = loadSibling(mod, "src/battle_sounds.lua"),
                controlsScreen = loadSibling(mod, "src/controls_screen.lua"),
                touchKeep = loadSibling(mod, "src/touchkeep.lua"), hintKeys = loadSibling(mod, "src/hint_keys.lua"), haptics = loadSibling(mod, "src/haptics.lua"),
                sfx = loadSibling(mod, "src/sfx.lua"),
@@ -1135,7 +1136,15 @@ return function(mod, loadSibling, optionsRow, fontData)
       SC.buView = SC.battleUiView(Kit, env, { words = words, keys = keys(), dialogue = talk, shaders = SC.battleUiShaders, log = say })
       SC.bu = SC.battleUi(Host, Gd, { K = Kit, T = T, view = SC.buView, now = env.now, haptic = env.haptic, log = say, save = mod.save,
         on = function() return SC.tree.on("battleUi", false) end,
-        eff = function() return option("touchMatchup", "limited") end,
+        -- (WoobleDex's Type Hints off says no to ours as well)
+        eff = function()
+          local g = Sh.game()
+          local dex = g and g.mods and g.mods.modOptions and g.mods.modOptions.national_dex_gen3
+          if type(dex) == "table" and dex.type_hints == false and other("national_dex_gen3") then return "off" end
+          return option("touchMatchup", "limited")
+        end,
+        numbers = function() return option("battleNumbers", true) ~= false end,
+        moved = function() if SC.bs then SC.bs.moved() end end,
         mult = function(...) if env.party and env.party.mult then return env.party.mult(...) end end,
         omni = function()
           if not other("omni_ui") then return false end
@@ -1418,6 +1427,13 @@ return function(mod, loadSibling, optionsRow, fontData)
     if SC.tt then
       local okT, gotT = pcall(SC.ttPort.wrap, SC.tt)
       if not (okT and gotT) then mod.log:warn("the game keeps its own title menu: %s", tostring(gotT)) end
+    end
+    if SC.battleSounds and SC.bu then
+      SC.bs = SC.battleSounds(engine, { gen = gen, on = function() return option("uiSounds", true) ~= false end,
+        menu = function() return SC.bu.menuUp() end,
+        pressed = function(k) local g = Sh.game() return g ~= nil and g.input ~= nil and g.input:wasPressed(k) == true end,
+        se = function(name) Sh.se(name) end })
+      pcall(SC.bs.wrap)
     end
     if SC.bu then
       local okB, gotB = pcall(SC.bu.wrap)

@@ -7,7 +7,7 @@
 --   Ot.define(mod, rows, leave)             the rows given to the engine, those named in leave (a set) left out
 --
 -- An option's visible_if (options.lua) names its parent alone, and the engine's own options screen looks no further:
--- with Modern UI off it would hide Modern Menus and leave its switches standing. So while Modern UI is off they name
+-- with Modern UI off it would hide Modern Menus (and Battle UI) and leave its switches standing. So while Modern UI is off they name
 -- it themselves -- the same tables the engine holds, changed as the option changes, before it makes its rows again.
 
 return function(option)
@@ -22,7 +22,7 @@ return function(option)
   local under, heard = {}, false
   function Ot.fit()
     local parent = option("modernUi", true) ~= false and "modernMenus" or "modernUi"
-    for _, c in ipairs(under) do c.key = parent end
+    for _, u in ipairs(under) do u.at.key = parent == "modernUi" and parent or u.key end
   end
   function Ot.define(mod, rows, leave)
     local keep = {}
@@ -31,7 +31,7 @@ return function(option)
       if not (leave and leave[r.key]) then
         keep[#keep + 1] = r
         local c = r.visible_if
-        if type(c) == "table" and c.key == "modernMenus" then under[#under + 1] = c end
+        if type(c) == "table" and (c.key == "modernMenus" or c.key == "battleUi") then under[#under + 1] = { at = c, key = c.key } end
       end
     end
     mod.options:define(keep)

@@ -144,6 +144,7 @@ return {
     ["settings.opt.touchStart"] = "Touch-START-Menü",
     ["settings.opt.dialogueBoxes"] = "Dialogfenster",
     ["settings.opt.battleUi"] = "Kampfanzeige",
+    ["settings.opt.battleNumbers"] = "Schadenszahlen",
     ["settings.opt.touchMatchup"] = "Typeneffektivität",
     ["settings.opt.effDetailed"] = "Ausführlich",
     ["settings.opt.effLimited"] = "Begrenzt",

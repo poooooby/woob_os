@@ -656,6 +656,28 @@ do
   -- (a switch flipped here is kept by the loader in the engine's options file: not from a test)
   local saveState = run.loader._saveState
   run.loader._saveState = function() end
+  -- (another mod's own row: the manager opened with no session and at once asked for that mod's page. The page alone,
+  -- the game's manager never under it; no page asked for: the list)
+  do
+    MM.show({ game = game })
+    local ms = MM._mgr
+    T.check(ms ~= nil and not MM.open and not Stack.has("mod_manager"), "a mod's row: a manager lent, the game's not opened")
+    ms:openOptions(ms.byId.woob_os)
+    T.check(ms.screen == "options" and Ts.isOpen(), "  its page ours, the mod told it's there")
+    Mm.flush()
+    T.check(MM._mgr == nil and not Mm.isOpen(), "  the lent one taken back, no list")
+    frame(5)
+    frame(1, "b")
+    frame(20)
+    T.check(not Ts.isOpen() and not MM.open and not Stack.has("mod_manager"), "  B: away, nothing of the game's under it")
+    MM.show({ game = game })
+    Mm.flush()
+    T.check(Mm.isOpen() and Tm.isOpen() and not MM.open, "a row that asks for no page: MODS, ours")
+    frame(5)
+    frame(1, "b")
+    frame(20)
+    T.check(not Mm.isOpen() and not MM.open, "  B: closed")
+  end
   local closedM = 0
   MM.show({ game = game, session = s, onClose = function() closedM = closedM + 1 end })
   T.check(Tm.isOpen() and Tm.state().ctx.app == "options" and Mm.isOpen() and not MM.open, "MODS: ours, full screen")

@@ -49,8 +49,8 @@ All notable changes to this mod are documented here, in
   a heavy one a big burst that knocks the box back, a super effective or critical one shakes it with its sound, a punch drops the bar at once and a burn runs it down.
   A fainted Pokémon's box pops, breaks to
   pieces after a critical, super effective or one-hit knockout, or sinks away when poison, a burn or the weather did it. A battle in Papermon's Battle Scenes keeps
-  Papermon's own boxes. Under Modern UI in WoobOS's options and in
-  Settings > Features.
+  Papermon's own boxes. Its menus have WoobOS's own sounds, and **Hit Numbers** turns off the numbers that fly off
+  the boxes. Under Modern UI in WoobOS's options and in Settings > Features.
 - **Drag to rearrange your party**: on the Pokémon menu, drag a Pokémon onto another with a finger or the mouse and the
   two trade places. On every game.
 - **Button Hints** (Auto, On, Off; Auto unless you change it): the row at the foot of WoobOS's screens that says what each
@@ -88,6 +88,10 @@ All notable changes to this mod are documented here, in
 - **Menus over a list** (the Pokémon menu's, the Bag's) no longer let the words under them show through.
 
 ### Fixed
+- **Options**: opening another mod's settings from its own row (WoobleDex, WoobleView, WoobleSpawns) and going back with
+  B no longer lands on the game's old mod list.
+- **Battle UI and Touch Battle**: WoobleDex's Type Hints turned off leaves the moves' effectiveness out here too, and a
+  thrown Poké Ball no longer goes behind the wild Pokémon's HP box: the box clears while it flies past.
 - The trainer card on Ruby and Sapphire shows the right trainer's picture.
 - The Casino on a phone held sideways: the Cage's, the Dojo's and the lobby's words no longer run into each other, and
   the way to the Dojo is a bigger button.

@@ -80,6 +80,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/newgame.lua`, `src/newgame_gen3.lua`, `src/gb/newgame.lua`, `src/apps/newgame_view.lua` | The New Game screens: the same, over the professor's speech |
 | `src/savepad.lua`, `src/apps/savepad_view.lua` | The touch save screen: the game's SAVE as a page of that sheet |
 | `src/startpad.lua`, `src/apps/startpad_view.lua` | The touch START menu: the game's rows as keys, their order, its presses; its drawing over an instance of the battle panel's buttons |
+| `src/battle_sounds.lua` | A battle's menus with our own sounds, while they're drawn by us |
 | `src/battlepad.lua`, `src/battle_gimmicks.lua`, `src/apps/battlepad_view.lua`, `src/battle_words.lua`, `src/battle_shaders.lua` | The touch battle panel: when it's up and its presses in the game's menu, its drawing, its lettering, its shaders |
 | `src/scenes.lua`, `src/evolve.lua`, `src/caught.lua`, `src/keyboard.lua`, `src/apps/evolution.lua`, `src/apps/caught.lua`, `src/apps/scene_fx.lua` | The staged scenes: an evolution, a first catch's page, the nickname keyboard; their windows and shared effects |
 | `src/trainercard.lua`, `src/apps/trainercard.lua` | The trainer card's takeover and its window (tiers, pages, the turn; the trainer's picture trimmed to its drawn pixels once, `Tc._trimmed`, through a canvas at `dpiscale = 1`: Android is always high-density, and a canvas whose pixels are read back, or that keeps pixel art, must say so (desktop_test lists the few that don't), its scale floored only when that loses under 15%, `Tc.fill`) |
@@ -2388,6 +2389,12 @@ works there since `H.isTop`). Tests: tests/gb_test.lua's OPTIONS block.
 
 ### The MODS screen (`menuMods`)
 
+A mod's own row in OPTIONS (WoobleDex, WoobleView, WoobleSpawns) calls `mod_manager.show({ game = game })` -- no session --
+and at once `_mgr:openOptions(entry)`. The game's screen must never open for that: our page would lie over it and B would
+land there. `shortcut` lends the mod a manager off the stack whose `openOptions` opens the page in our OPTIONS window (or
+alone, on the scene host); `Mm.flush`, a frame later, opens the list when no page was asked for. The Game Boy games: the
+carrier's own `openOptions` (`page`, `drop`).
+
 `src/mods_screen.lua` (Mm, `env.modsScreen`) builds the engine's `ManagerState` off the stack (Gen 3 over a stand-in
 like `mod_manager.show`'s: `save.options`, `restartWithMods`; `enter()` as the game's does, seeding its first
 profile) and hands the OPTIONS window (`src/apps/options.lua`, model `kind = "mods"`, `model.top(ui)`) its pages: the
@@ -3057,6 +3064,12 @@ ours stand aside for a battle it has. Its claim is a no to `battle.status_hud_vi
 word (priority 1100, outside its 1000); on Crystal the game's own `drawEnemyHud` isn't reached while it has the battle. Told the boxes are hidden, it leaves its
 scene out: on Crystal with it there our no goes only to `drawEnemyHud` / `drawPlayerHud`, not to whoever else asks.
 
+- **Its sounds** (`src/battle_sounds.lua`): the game's one select sound (`playSe(SE_SELECT)`; `Press_AB` /
+  `Sfx_ReadText2` on the Game Boy games) is swapped by the button pressed while `Bu.menuUp()` (or the touch panel's) says
+  a menu of ours is asking. The Game Boy games step a cursor in silence: `Bs.moved()` from the box's own draw.
+- **A thrown ball** is in the picture, under our boxes: `ballPast` clears the foe's box while it flies past (it can't
+  be drawn again over it: WoobleView's scene and the 3D ones put it elsewhere).
+- **Effectiveness**: `deps.eff` says "off" when WoobleDex is there with `type_hints` off (`SC.moveHints`).
 - **Noted, then drawn.** `Bu.wrap` stands in for `Ui.draw` / `drawMenuFrames` / `voiceoverDim`, `Healthbox.draw`,
   `BattleChrome.drawPanel` / `drawPartyBar`, `Anim.tweenHp` and the message's, choice's and stats window's draws. Each notes
   what the game would have drawn; the shell's `Sh.frame` draws it (`Bu.frame`) at the window's own pixels. More than

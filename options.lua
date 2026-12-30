@@ -141,6 +141,14 @@ return {
     description = "A battle's HP boxes, text, commands, moves and Yes / No in WoobOS's theme. The boxes show what a Pokémon has -- a burn, a freeze, low HP, and with WoobleDex and Galar Rising a Mega Evolution, Terastallization, Z-Power or Dynamax -- and take each hit by its type. Not while OmniUI draws the battle.",
   },
   {
+    key = "battleNumbers",
+    label = "- Hit Numbers",
+    type = "toggle",
+    default = true,
+    visible_if = { key = "battleUi", equals = true },
+    description = "Battle UI's numbers for what a hit takes and what comes back, flying off the HP box. Off: the bar and its flash alone.",
+  },
+  {
     key = "touchBattle",
     label = "- Touch Battle",
     type = "toggle",
@@ -155,7 +163,7 @@ return {
     default = "limited",
     choices = { { "Detailed", "detailed" }, { "Limited", "limited" }, { "Off", "off" } },
     visible_if = { key = "modernUi", equals = true },
-    description = "How well each move does, on Touch Battle's and Battle UI's move buttons. Detailed: the number (4×, 2×, 1×, 0.5×, 0.25×, 0×), always. Limited: Super effective, Not very effective or No effect, once you've met the species in an earlier battle or caught it. By the types alone.",
+    description = "How well each move does, on Touch Battle's and Battle UI's move buttons. Detailed: the number (4×, 2×, 1×, 0.5×, 0.25×, 0×), always. Limited: Super effective, Not very effective or No effect, once you've met the species in an earlier battle or caught it. By the types alone. WoobleDex's Type Hints turned off leaves them out too.",
   },
   {
     key = "touchStart",

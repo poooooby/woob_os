@@ -880,6 +880,7 @@ return function(engine, deps)
     return true
   end
 
+  function Bp.menuUp() return Bp.isUp() and scene ~= "wait" end
   function Bp.state()
     return { up = Bp.isUp(), scene = scene, m = M, press = press, pend = pend, hidden = hidden, met = met, metNow = metNow }
   end
