@@ -21,6 +21,7 @@ tests/startpad_test.lua
 tools/build_battle_fonts.py
 tools/build_speakers.lua
 tests/optscreen_test.lua
+tests/touchkeep_test.lua
 tests/run_all.lua
 tests/sfx_test.lua
 tests/call_test.lua

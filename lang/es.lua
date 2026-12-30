@@ -1250,6 +1250,8 @@ return {
     ["ctl.release"] = "Suéltalo para fijarlo. Una segunda pulsación, Esc o un toque cancela.",
     ["ctl.reset"] = "Restablecer controles",
     ["ctl.resetAsk"] = "¿Restablecer todos los controles?",
+    ["touch.hideAsk"] = "¿Ocultar el panel táctil? Necesitarás un mando o un teclado para jugar. Para recuperarlo, toca la pantalla y elige Mostrar panel táctil.",
+    ["touch.show"] = "Mostrar panel táctil",
     ["ctl.restored"] = "Controles restablecidos",
     ["ctl.key.escape"] = "Esc",
     ["ctl.key.return"] = "Intro",

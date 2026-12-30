@@ -2269,6 +2269,9 @@ return {
     ["ctl.release"] = "Release it to set it. A second press, Esc or a tap cancels.",
     ["ctl.reset"] = "Reset all controls",
     ["ctl.resetAsk"] = "Put every control back to its default?",
+    -- (the game's TOUCH PAD option turned off with nothing but the screen to play with; the key that brings it back)
+    ["touch.hideAsk"] = "Hide the touch pad? You'll need a controller or a keyboard to play. To bring it back, tap the screen and pick Show Touch Pad.",
+    ["touch.show"] = "Show Touch Pad",
     ["ctl.restored"] = "Controls reset",
     ["ctl.key.escape"] = "Esc",
     ["ctl.key.return"] = "Enter",

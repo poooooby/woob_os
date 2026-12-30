@@ -214,7 +214,7 @@ return function(ctx, env)
     if n > 1 then
       local rx = x + w
       local newer, older = st.team > 1, st.team < n
-      if K.tall() then
+      if K.big() then
         K.arrowPill("right", rx - h, y, h, "win", NEWER, not newer)
         K.arrowPill("left", rx - h * 2 - 2, y, h, "win", OLDER, not older)
         K.text(posText(n * 1000 + (n - st.team + 1)), rx - h * 2 - 36, my - 2.2, 3.8, C.soft, "right", 31)

@@ -211,16 +211,26 @@ return function(K, env, T, st, A, KINDS)
   local function searchButton(bx, by, s)
     local b = K.R(bx, by, s, s)
     local on = st.focus == "searchBtn" and not st.kb
-    K.col(on and C.accent or C.white, on and 0.95 or 0.6)
-    K.box("fill", b, s / 2)
-    K.ring(b, s / 2, C.white, 0.85, 0.3)
-    if on then K.focusRing(b, s / 2) end
-    magnifier(bx + s / 2, by + s / 2, s * 0.3, on and C.white or C.accent)
+    if K.key(b, nil, on and C.accent or nil, true, on) then
+      K.themeHold(true)
+      magnifier(bx + s / 2, by + s / 2 - 0.5, s * 0.27, C.white)
+      K.themeHold(false)
+    else
+      K.col(on and C.accent or C.white, on and 0.95 or 0.6)
+      K.box("fill", b, s / 2)
+      K.ring(b, s / 2, C.white, 0.85, 0.3)
+      if on then K.focusRing(b, s / 2) end
+      magnifier(bx + s / 2, by + s / 2, s * 0.3, on and C.white or C.accent)
+    end
     K.addHit(b, "win", A.SEARCH)
   end
   -- Delete's mark: a key's outline pointing left, a cross in it
   local function backspace(cx, cy, r, c)
+    -- (in the words' colour: K.col is for fills, which the dark themes turn dark)
+    c = K.toneInk(c)
+    K.themeHold(true)
     K.col(c)
+    K.themeHold(false)
     G.setLineWidth(max(1, r * 0.2 * K.sc))
     local l, rr, t, b = cx - r * 1.3, cx + r * 1.1, cy - r * 0.75, cy + r * 0.75
     G.line(K.X(l), K.Y(cy), K.X(l + r * 0.6), K.Y(t), K.X(rr), K.Y(t), K.X(rr), K.Y(b), K.X(l + r * 0.6), K.Y(b),
@@ -311,10 +321,12 @@ return function(K, env, T, st, A, KINDS)
       local kyy = ky0 + (KB.row[k] - 1) * (kh + gap)
       local kbx = K.R(kx, kyy, kw, kh)
       local go = key == "GO"
-      K.col(KEY_SHADE)
-      K.box("fill", K.R(kx, kyy + 0.5, kw, kh), 2)
-      if go then K.col(C.accent) elseif key == "DEL" or key == "SPACE" then K.col(KEY_GREY) else K.col(C.white) end
-      K.box("fill", kbx, 2)
+      if not K.cap(kbx, key ~= "DEL" and key ~= "SPACE", go) then
+        K.col(KEY_SHADE)
+        K.box("fill", K.R(kx, kyy + 0.5, kw, kh), 2)
+        if go then K.col(C.accent) elseif key == "DEL" or key == "SPACE" then K.col(KEY_GREY) else K.col(C.white) end
+        K.box("fill", kbx, 2)
+      end
       if kb.typedK == k and clock - mv.typedClock < 0.14 then
         K.col(C.accent, 0.35)
         K.box("fill", kbx, 2)
@@ -737,8 +749,10 @@ return function(K, env, T, st, A, KINDS)
     for i = 1, #KINDS do
       local label = word(KIND_KEY[i])
       CHX[i], CHW[i] = cx, K.width(label, cs) + 6
-      K.col(C.track)
-      K.box("fill", K.R(cx, ky, CHW[i], chipH), chipH / 2)
+      if not K.key(K.R(cx, ky, CHW[i], chipH), nil, nil, true) then
+        K.col(C.track)
+        K.box("fill", K.R(cx, ky, CHW[i], chipH), chipH / 2)
+      end
       cx = cx + CHW[i] + 1.5
     end
     -- (the chosen chip's colour sliding between them)
@@ -746,13 +760,22 @@ return function(K, env, T, st, A, KINDS)
     local k0 = max(1, min(#KINDS, floor(mv.kindX)))
     local k1 = min(#KINDS, k0 + 1)
     local f = mv.kindX - k0
-    K.col(C.accent)
-    K.box("fill", K.R(CHX[k0] + (CHX[k1] - CHX[k0]) * f, ky, CHW[k0] + (CHW[k1] - CHW[k0]) * f, chipH), chipH / 2)
+    local lit = K.R(CHX[k0] + (CHX[k1] - CHX[k0]) * f, ky, CHW[k0] + (CHW[k1] - CHW[k0]) * f, chipH)
+    local lk = K.look()
+    if not K.key(lit, nil, C.accent, true) then
+      K.col(C.accent)
+      K.box("fill", lit, chipH / 2)
+    end
     for i = 1, #KINDS do
       local on = abs(mv.kindX - i) < 0.5
       local cb = K.R(CHX[i], ky, CHW[i], chipH)
-      K.text(word(KIND_KEY[i]), CHX[i], ky + (chipH - 4.2) / 2 + (3.5 - cs) * 0.6, cs, on and C.white or C.ink,
-        "center", CHW[i])
+      if lk then
+        lk.word(word(KIND_KEY[i]), CHX[i], ky + chipH / 2 - 0.4, cs, on and K.accented(C.accent) or K.SLATE, "center", CHW[i],
+          nil, on and 1 or 0.85)
+      else
+        K.text(word(KIND_KEY[i]), CHX[i], ky + (chipH - 4.2) / 2 + (3.5 - cs) * 0.6, cs, on and C.white or C.ink,
+          "center", CHW[i])
+      end
       K.addHit(cb, "win", A.KIND + i)
     end
     local rows = pg.moves[KINDS[st.kind]] or {}
@@ -903,9 +926,11 @@ return function(K, env, T, st, A, KINDS)
       rise(ein, 3)
       local tile = K.R(tx + 1, ty, tw - 2, th - 2)
       local shown = i == st.formAt
-      K.col(C.white, (shown and 0.78 or 0.32) * K.getFade())
-      K.box("fill", tile, 3)
-      if shown then K.ring(tile, 3, C.white, 0.9, 0.4) end
+      if not K.cell(tile, 3, shown) then
+        K.col(C.white, (shown and 0.78 or 0.32) * K.getFade())
+        K.box("fill", tile, 3)
+        if shown then K.ring(tile, 3, C.white, 0.9, 0.4) end
+      end
       if i == st.formSel and st.focus == "detail" and st.tabId == "forms" then
         K.ring(tile, 3, C.accent, 1, 0.8)
       end

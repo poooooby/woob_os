@@ -86,10 +86,10 @@ return function(deps)
   -- (the item on the pad and the ball in its cradle: `item` units across)
   D.SHELF = { h = 28, item = 18 }
   D.PAGE = { height = 160 + D.SHELF.h, minWidth = 220, maxWidth = 300, portraitWidth = 146,
-             portraitHeight = 300 + D.SHELF.h, portraitAspect = 1.15, phone = true, tallWidth = 138 }
+             portraitHeight = 300 + D.SHELF.h, portraitAspect = 1.15, phone = true, tallWidth = 138, sideHeight = 172 }
   -- (the pad: its body and the hints under it; the screen 130-odd units tall, edge to edge)
   D.PAD_PAGE = { height = 160, minWidth = 230, maxWidth = 300, portraitWidth = 146, portraitHeight = 290,
-                 portraitAspect = 1.0, phone = true, tallWidth = 140 }
+                 portraitAspect = 1.0, phone = true, tallWidth = 140, sideHeight = 138 }
   D.BEZEL = 6
   if PAD then D.PAGE = D.PAD_PAGE end
   -- the item pad (seconds): its light coming on / off; an item going out (dropping onto it,
@@ -303,6 +303,8 @@ return function(deps)
   -- (the transitions driver: the drawer's frosted glass made -- nil before it was first asked for)
   function D.frostMade() return Fr and Fr.made and Fr.made() or nil end
   function D.state() return r end
+  -- (an app over the whole screen, its own close button gone with its draw: src/shell.lua leaves the buttons out)
+  function D.failed() return r ~= nil and r.win ~= nil and r.win.fullscreen == true and r.winFailed == true end
 
   -- ------- the boot
 
@@ -2574,17 +2576,18 @@ return function(deps)
     local sb = L.screen
     K.addHit(sb, "dim")
     local mb = L.menuB
-    if not K.panel(mb, "float") then
-      K.shadow(mb, 4, 1.2, 0.3)
-      K.grad(mb, 4, C.sheet, C.sheetFoot)
+    if K.look() then
+      K.menuGlass(mb, 4)
+    else
+      if not K.panel(mb, "float") then
+        K.shadow(mb, 4, 1.2, 0.3)
+        K.grad(mb, 4, C.sheet, C.sheetFoot)
+      end
+      K.ring(mb, 4, BLACK, 0.12, 0.5)
     end
-    K.ring(mb, 4, BLACK, 0.12, 0.5)
     for i, label in ipairs(T.list(TEXT.menu)) do
       local row = K.R(mb[1] + 2, mb[2] + 2 + (i - 1) * K.tap(10), mb[3] - 4, K.tap(10))
-      if i == r.menuCursor then
-        K.col(C.accent)
-        K.box("fill", row, 2.5)
-      end
+      if i == r.menuCursor then K.selection(row, true, 2.5) end
       -- (at a bigger text size, kept inside the menu)
       local ms = K.textScale() > 1 and K.fit(label, 5, row[3] - 6) or 5
       K.text(label, row[1] + 4, row[2] + 2.4 + (row[4] - 10) / 2 + (5 - ms) * 0.5, ms, i == r.menuCursor and WHITE or C.ink)
@@ -2633,7 +2636,9 @@ return function(deps)
     K.box("fill", sb, D.SCREEN_RADIUS)
     K.addHit(sb, "dim")
     local ab = L.sheetB
-    if not K.panel(ab, "float") then
+    if K.look() then
+      K.menuGlass(ab, 6)
+    elseif not K.panel(ab, "float") then
       K.shadow(ab, 8, 2, 0.35)
       K.grad(ab, 8, C.sheet, C.sheetFoot)
     end
@@ -2650,9 +2655,11 @@ return function(deps)
       K.text(r.aboutLine, ab[1], ab[2] + 37, 5, C.soft, "center", ab[3])
       local bh = K.tap(13)
       local b = K.R(ab[1] + (ab[3] - 44) / 2, ab[2] + ab[4] - 5 - bh, 44, bh)
-      K.grad(b, bh / 2, light(C.accent, 0.15), dark(C.accent, 0.08))
-      K.label(T("button.ok"), b[1], b[2] + 3 + (bh - 13) / 2, 6, WHITE, "center", b[3])
-      K.ring(K.R(b[1] - 1.2, b[2] - 1.2, b[3] + 2.4, b[4] + 2.4), 7.5, C.accent, K.pulse(), 1)
+      if not K.key(b, T("button.ok"), C.accent, true, true, 6) then
+        K.grad(b, bh / 2, light(C.accent, 0.15), dark(C.accent, 0.08))
+        K.label(T("button.ok"), b[1], b[2] + 3 + (bh - 13) / 2, 6, WHITE, "center", b[3])
+        K.ring(K.R(b[1] - 1.2, b[2] - 1.2, b[3] + 2.4, b[4] + 2.4), 7.5, C.accent, K.pulse(), 1)
+      end
       K.addHit(b, "ok")
       return
     end
@@ -2667,7 +2674,9 @@ return function(deps)
       local b = K.R(ab[1] + 8 + (i - 1) * (bw + 4), ab[2] + ab[4] - 6 - bh, bw, bh)
       local on = yes == r.sheetYes
       local tint = yes and C.bad or C.soft
-      if on then
+      if K.key(b, T(yes and "button.logoff" or "button.cancel"), yes and C.bad or nil, true, on, 6) then
+        -- (a key: nothing more)
+      elseif on then
         K.grad(b, 6.5, light(tint, 0.15), dark(tint, 0.08))
         K.label(T(yes and "button.logoff" or "button.cancel"), b[1], b[2] + 3 + (bh - 13) / 2, 6, WHITE, "center", b[3])
         K.ring(K.R(b[1] - 1.2, b[2] - 1.2, b[3] + 2.4, b[4] + 2.4), 7.5, tint, K.pulse(), 1)
@@ -2721,7 +2730,8 @@ return function(deps)
     if PAD then return D.padLayout(pw, ph, portrait) end
     local L = { pw = pw, ph = ph, portrait = portrait }
     -- (upright the hints have a row of their own on the chin: a shorter chin while they're not shown)
-    local chinH = portrait and K.hintsShown() and 34 or 22
+    -- (and on its side by touch: as thin as the W and the power button)
+    local chinH = portrait and K.hintsShown() and 34 or K.side() and not K.hintsShown() and 14 or 22
     -- the monitor above the shelf
     local mh = ph - D.SHELF.h
     L.mh = mh
@@ -2760,7 +2770,7 @@ return function(deps)
   -- the pad: its body above the hints, a thin bezel round the screen
   function D.padLayout(pw, ph, portrait)
     local L = { pw = pw, ph = ph, portrait = portrait, pad = true }
-    local thin = K.tall()
+    local thin = K.big()
     local bz, m = thin and D.BEZEL - 1 or D.BEZEL, thin and 1 or 3
     L.body = { m, 3, pw - m * 2, ph - (K.hintsShown() and 16 or 6) }
     L.glassB = { L.body[1] + 1.1, L.body[2] + 1.1, L.body[3] - 2.2, L.body[4] - 2.2 }
@@ -2775,7 +2785,7 @@ return function(deps)
   function D.screenLayout(L)
     local sb = L.screen
     -- (a phone: the bar, the title strip, its close button and the menu's rows as tall as a finger asks)
-    local mh, th = K.tall() and 12 or 9, K.tall() and 15 or 10
+    local mh, th = K.tall() and 12 or K.side() and 10 or 9, K.tall() and 15 or K.side() and 12 or 10
     L.menubar = { sb[1], sb[2], sb[3], mh }
     L.wbutton = { sb[1] + 2, sb[2] + 0.5, mh + 2, mh - 1 }
     L.menuB = { sb[1] + 2, sb[2] + mh + 0.5, 72, 4 + 3 * K.tap(10) }
@@ -2791,8 +2801,9 @@ return function(deps)
     L.sheetB = { sb[1] + (sb[3] - aw) / 2, sb[2] + (sb[4] - 74) / 2, aw, 74 }
     -- the dock along the foot of the screen, the grid above it
     L.dockY = sb[2] + sb[4] - 27
-    local top = sb[2] + mh + 6
-    local gridH = L.dockY - 8 - top
+    -- (a phone on its side: closer to the bar and the dots, or a second row of icons is a hair short of room)
+    local top = sb[2] + mh + (K.side() and 3 or 6)
+    local gridH = L.dockY - (K.side() and 6 or 8) - top
     local cell = D.CELL
     L.cols = max(2, floor((sb[3] - 12) / cell.w))
     L.rows = max(1, floor(gridH / cell.h))

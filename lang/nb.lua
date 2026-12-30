@@ -1258,6 +1258,8 @@ return {
     ["ctl.release"] = "Slipp for å velge. Et nytt trykk, Esc eller et trykk på skjermen avbryter.",
     ["ctl.reset"] = "Tilbakestill kontroller",
     ["ctl.resetAsk"] = "Sette alle kontroller tilbake til standard?",
+    ["touch.hideAsk"] = "Skjule styreflaten? Du trenger da en kontroller eller et tastatur for å spille. Trykk på skjermen og velg Vis styreflate for å få den tilbake.",
+    ["touch.show"] = "Vis styreflate",
     ["ctl.restored"] = "Kontroller tilbakestilt",
     ["ctl.key.escape"] = "Esc",
     ["ctl.key.return"] = "Enter",

@@ -1251,6 +1251,8 @@ return {
     ["ctl.release"] = "Loslassen zum Festlegen. Ein zweiter Druck, Esc oder Tippen bricht ab.",
     ["ctl.reset"] = "Steuerung zurücksetzen",
     ["ctl.resetAsk"] = "Alle Tasten auf Standard zurücksetzen?",
+    ["touch.hideAsk"] = "Touchpad ausblenden? Zum Spielen brauchst du dann einen Controller oder eine Tastatur. Um es zurückzuholen, tippe auf den Bildschirm und wähle Touchpad anzeigen.",
+    ["touch.show"] = "Touchpad anzeigen",
     ["ctl.restored"] = "Steuerung zurückgesetzt",
     ["ctl.key.escape"] = "Esc",
     ["ctl.key.return"] = "Eingabe",

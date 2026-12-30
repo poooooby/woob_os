@@ -35,7 +35,7 @@ return function(deps)
   -- (any shape: the map fills the window; the hints along its foot. Upright, the taller the screen the narrower the
   -- page -- 9:16 about 146 units across, a phone's 9:20 the 132 -- so everything on it is bigger in the hand)
   Tm.PAGE = { height = 160, minWidth = 200, maxWidth = 400, portraitWidth = 132, portraitHeight = 260,
-              portraitAspect = 0.9, phone = true }
+              portraitAspect = 0.9, phone = true, sideHeight = 134 }
   Tm.REPEAT_START, Tm.REPEAT_EVERY = 20, 4
   Tm.FOOT = 14
   -- (the strip for the hints: none while they're not shown -- the option, or playing by touch: K.hintsShown)
@@ -49,11 +49,15 @@ return function(deps)
   local function now() return love and love.timer and love.timer.getTime() or 0 end
   local function log(fmt, ...) if deps.log then deps.log(fmt, ...) end end
 
+  local fails = 0      -- (its window's draws that failed in a row)
   function Tm.isOpen() return r ~= nil end
+  -- (nothing to be seen or tapped: the shell leaves the game's buttons out, B the way out)
+  function Tm.failed() return r ~= nil and fails > 5 end
   function Tm.state() return r end
 
   function Tm.open(ctx, opts)
     ctx.app = opts.app or "map"
+    fails = 0
     -- (the map's card keeps clear of the hints' glass along the foot)
     if not opts.maker then opts.footer = foot() end
     local ok, w
@@ -503,7 +507,7 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
     end
     local pw, ph = K.frame(G, vp, Tm.PAGE, clock - r.t0)
     local FOOT = foot()
-    local TOOL = K.tall() and 17 or TOOL_H
+    local TOOL = K.tall() and 17 or K.side() and 14 or TOOL_H
     if not r.opts.maker then r.opts.footer = FOOT end
     local b = r.body
     local w = r.win
@@ -547,7 +551,7 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
       local back = T and T(r.opts.backKey or "pokenav.back") or "PokeNav"
       local bw
       local keyed = K.keyed()
-      local pillH, py = K.tall() and K.navH(TOOL) or 8, 0
+      local pillH, py = K.big() and K.navH(8) or 8, 0
       if keyed then
         py = (TOOL - pillH) / 2
         bw = K.pill(back, 3, py, pillH, "back", nil, true) + 5
@@ -593,7 +597,8 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
     local d0 = K.depth(G)
     local ok, err = pcall(w.draw, b, clock, pw < ph)
     K.unwind(d0, G)
-    if not ok then log("the full-screen %s's draw failed: %s", tostring(app), tostring(err)) end
+    if not ok and fails == 0 then log("the full-screen %s's draw failed: %s", tostring(app), tostring(err)) end
+    fails = ok and 0 or fails + 1
     if r and K.accentNow then r.acc = K.accentNow() end
     K.scissor()
     -- (the window closed itself while drawing -- a lesson's last press, an HP bar's end: nothing more of it)

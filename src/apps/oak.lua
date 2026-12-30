@@ -62,7 +62,9 @@ return function(ctx, env)
   end
   local wordsFit = {}
 
+  -- (the look's: night's panel framed in the PC's teal, in every theme)
   local function panel(b, rad)
+    if K.night(b, rad, C.seen) then return end
     K.grad(b, rad, C.panelTop, C.panelFoot)
     K.ring(b, rad, C.white, 0.1, 0.4)
   end

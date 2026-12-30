@@ -120,8 +120,8 @@ return function(deps)
   local darkN, retroTheme, retroOn, sHold = false, false, false, 0
   -- (per theme: the light end's elevated grey, the grounds' grey, the mid greys' end; Retro Dark's neutrals' hue
   -- and saturation)
-  local TONE = { [1] = { e = 0.17, b = 0.105, m = 0.40 }, [2] = { e = 0.105, b = 0.0, m = 0.36 },
-                 [4] = { e = 0.2, b = 0.115, m = 0.42, h = 0.625, s = 0.32 } }
+  local TONE = { [1] = { e = 0.215, b = 0.145, m = 0.42 }, [2] = { e = 0.105, b = 0.0, m = 0.36 },
+                 [4] = { e = 0.24, b = 0.15, m = 0.44, h = 0.625, s = 0.32 } }
   -- (Retro's neutrals times this: cream)
   local CREAM = { 0.98, 0.965, 0.9 }
   -- the retro palette, per theme (final colours: drawn as they are). panel / panelHi (raised) / panelLo (sunk),
@@ -197,13 +197,13 @@ return function(deps)
     if kept then return kept end
     local h, s, l = hsl(c[1] / 255, c[2] / 255, c[3] / 255)
     local out = c
-    if l <= 0.5 and not (s > 0.5 and l > 0.3) then out = fromHsl(h, s, math.max(1 - l * 0.85, s <= 0.5 and 0.77 or 0), c[4])
+    if l <= 0.5 and not (s > 0.5 and l > 0.3) then out = fromHsl(h, s, math.max(1 - l * 0.85, s <= 0.5 and 0.83 or 0), c[4])
     elseif s > 0.5 and l > 0.3 and l < 0.48 then
       -- (a strong colour too deep to read on the dark: the Mart's gold prices, a deep green: a lighter shade)
       out = fromHsl(h, s, 0.66, c[4])
     elseif s <= 0.5 and l > 0.5 and l < 0.7 then
       -- (a middle grey, the small words': lighter, the dark themes' grounds have colour in them)
-      out = fromHsl(h, s, 0.7, c[4])
+      out = fromHsl(h, s, 0.77, c[4])
     end
     -- (a strong colour still too dark to read on the dark by its luminance -- the screen's colour as words: a
     -- blue or an indigo at a lightness that reads on white is ~2.4:1 on black -- lifted until it reads)
@@ -1604,18 +1604,22 @@ return function(deps)
     end
     local portrait = aw / ah < page.portraitAspect
     local pw, ph
+    local side = false
     if portrait then
       -- (page.tallWidth: a phone's own width, narrower -- the PC's bezels thinner there)
       sc = min(aw / (page.tallWidth and ah > aw * 1.6 and page.tallWidth or page.portraitWidth), ah / (page.portraitHeight * (page.tallWidth and ah > aw * 1.6 and 0.93 or 1)))
       pw, ph = aw / sc, ah / sc
     else
-      sc = min(ah / page.height, aw / page.minWidth)
-      pw, ph = min(page.maxWidth, aw / sc), ah / sc
+      -- (page.sideHeight: a phone on its side played by touch alone, its page shorter so that all of it is bigger)
+      side = page.phone == true and aw > ah * 1.7 and MV.phone ~= nil and MV.phone() == true
+      sc = min(ah / (side and page.sideHeight or page.height), aw / page.minWidth)
+      pw, ph = min(side and page.sideWidth or page.maxWidth, aw / sc), ah / sc
     end
     ox, oy = ax + (aw - pw * sc) / 2, ay
     -- (a phone: a tall screen held upright, or one on its side played by touch alone. K.tall(): upright)
     MV.tall = page.phone == true and portrait and ph > pw * 1.6
-    MV.big = MV.tall or (page.phone == true and not portrait and aw > ah * 1.7 and MV.phone ~= nil and MV.phone() == true)
+    MV.side = side
+    MV.big = MV.tall or side
     overTS, MV.z = nil, 1
     K.sc, K.ox, K.oy, K.ww, K.wh = sc, ox, oy, ww, wh
     K.t = clock or 0
@@ -1625,9 +1629,11 @@ return function(deps)
   -- (a row, a button, a tab: the same everywhere) ; K.setPhone(fn): playing on a phone by touch alone (main.lua)
   function K.tall() return MV.tall == true end
   function K.big() return MV.big == true end
-  function K.tap(h) return MV.tall and max(h, MV.TAP) or h end
+  -- K.side(): on its side, played by touch alone; the least there is less, its page being shorter
+  function K.side() return MV.side == true end
+  function K.tap(h) return MV.tall and max(h, MV.TAP) or MV.side and max(h, MV.TAP - 2) or h end
   -- (a strip of tabs)
-  function K.tabH(h) return MV.tall and max(h, MV.TAB) or h end
+  function K.tabH(h) return MV.tall and max(h, MV.TAB) or MV.side and max(h, MV.TAB) or h end
   function K.setPhone(fn) MV.phone = fn end
   -- a stepper's - / + held down repeats (touch has no Up / Down for tens): `h = K.newHold()` once; while
   -- drawing, `K.holdBegin(h)` then `K.holdZone(h, rect, d)` per button; the window's pointer hands its
@@ -1684,7 +1690,7 @@ return function(deps)
     if MV.look then MV.look.frame(g) end
     nRect, nHitRec, fade, sHold = 0, 0, 1, 0
     MV.mute, MV.clipN, MV.slideN = 0, 0, 0
-    MV.big, MV.tall, overTS, MV.z = false, false, nil, 1
+    MV.big, MV.tall, MV.side, overTS, MV.z = false, false, false, nil, 1
     retroOn, accCur = retroTheme, nil
     for i = #hits, 1, -1 do hits[i] = nil end
     sc, ox, oy = scale, x, y
@@ -2441,8 +2447,9 @@ return function(deps)
   -- ; K.pill(label, x, y, h, kind, arg, back, on) -> its width ; K.arrowPill(dir, x, y, h, kind, arg, off): dir
   -- "up" | "down" | "left" | "right", `off` nowhere to go
   MV.NIGHT = { { 46, 52, 74 }, { 62, 70, 96 } }
-  MV.OFF, MV.OFF_DARK = { 176, 184, 202 }, { 70, 76, 94 }
-  MV.SLATE = { 104, 114, 138 }
+  MV.OFF, MV.OFF_DARK = { 176, 184, 202 }, { 98, 104, 126 }
+  MV.SLATE = { 118, 128, 156 }
+  K.SLATE = MV.SLATE
   -- K.key(b, label, c, on, focused, size) -> true: a glossy key in c (nil: slate), its lip inside b, `label` in the
   -- display face (nil: the caller writes on it) ; off, a pale key asleep. false without the look: the caller's own
   function K.key(b, label, c, on, focused, size)
@@ -2454,6 +2461,17 @@ return function(deps)
     local h = lk.key(b, rad, c, 1)
     if label then lk.word(label, b[1], b[2] + h / 2, lk.fit(label, size or 4.6, b[3] - 5), c, "center", b[3], nil, on == false and 0.7 or 1) end
     return true
+  end
+  -- K.cap(b, plain, go) -> true: a keyboard's key (a letter's; else Delete's, space's; `go` in the accent)
+  MV.CAP = {
+    light = { 232, 235, 243 }, lightGrey = { 184, 190, 206 }, dark = { 116, 124, 152 }, darkGrey = { 82, 88, 110 },
+  }
+  function K.cap(b, plain, go)
+    local lk = K.look()
+    if not lk then return false end
+    local f = MV.CAP
+    return lk.key(b, 2, go and K.accented(UI.accent) or (darkN and (plain and f.dark or f.darkGrey)
+      or (plain and f.light or f.lightGrey)), 1) ~= false
   end
   -- K.plate(b, rad, c, a) -> true: a bevelled plate over a pane, in c (a chosen row) ; false without the look
   function K.plate(b, rad, c, a)
@@ -2473,7 +2491,7 @@ return function(deps)
     box("fill", b, rad)
     return true
   end
-  function K.navH(h) return MV.tall and MV.NAV or h end
+  function K.navH(h) return MV.tall and MV.NAV or MV.side and max(h, MV.NAV - 2) or h end
   -- the ways back and a bar's words as keys: on a phone, and on a wide screen wherever the look's shader draws
   function K.keyed() return MV.tall == true or K.look() ~= nil and K.look() ~= false end
   function MV.pillSize(h) return h >= 11 and 5.6 or 4.2 end
@@ -2657,7 +2675,7 @@ return function(deps)
   -- over b (the first colour, the second, a violet, a pink); colours 0..1, numbers only
   local blobMesh
   local function blob(cx, cy, rx, ry, r, g, bl, a)
-    if darkN and hold == 0 then a = a * (themeN == 2 and 0.4 or 0.62) end
+    if darkN and hold == 0 then a = a * (themeN == 2 and 0.4 or 0.8) end
     G.setColor(r, g, bl, a * fade)
     G.draw(blobMesh, X(cx), Y(cy), 0, rx * sc, ry * sc)
   end
@@ -2709,7 +2727,7 @@ return function(deps)
     local dk = darkN and hold == 0
     local wm = 0
     if dk then r, g, bl, r2, g2, b2, wm = MV.amber(r, g, bl, r2, g2, b2) end
-    if dk then G.setColor(0.09 + r * (0.22 + 0.06 * wm), 0.1 - 0.02 * wm + g * 0.22, 0.14 - 0.1 * wm + bl * 0.22, fade)
+    if dk then G.setColor(0.11 + r * (0.32 + 0.06 * wm), 0.12 - 0.03 * wm + g * 0.32, 0.16 - 0.12 * wm + bl * 0.32, fade)
     else G.setColor(0.86 + (r - 0.86) * 0.42, 0.85 + (g - 0.85) * 0.42, 0.8 + (bl - 0.8) * 0.42, fade) end
     box("fill", b)
     local Pp = hold > 0 and RP[3] or P
@@ -2814,7 +2832,7 @@ return function(deps)
     if themeN == 2 and dk then
       G.setColor(0, 0, 0, fade)
     elseif dk then
-      G.setColor(0.1 + r * (0.2 + 0.06 * wm), 0.1 - 0.02 * wm + g * 0.2, 0.12 - 0.09 * wm + bl * 0.2, fade)
+      G.setColor(0.13 + r * (0.34 + 0.06 * wm), 0.13 - 0.04 * wm + g * 0.34, 0.15 - 0.12 * wm + bl * 0.34, fade)
     else
       G.setColor(0.93 + (r - 0.93) * 0.3, 0.93 + (g - 0.93) * 0.3, 0.95 + (bl - 0.95) * 0.3, fade)
     end

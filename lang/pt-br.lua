@@ -1250,6 +1250,8 @@ return {
     ["ctl.release"] = "Solte para definir. Um segundo toque, Esc ou um toque na tela cancela.",
     ["ctl.reset"] = "Redefinir controles",
     ["ctl.resetAsk"] = "Restaurar todos os controles ao padrão?",
+    ["touch.hideAsk"] = "Ocultar o touchpad? Você vai precisar de um controle ou teclado para jogar. Para trazê-lo de volta, toque na tela e escolha Mostrar touchpad.",
+    ["touch.show"] = "Mostrar touchpad",
     ["ctl.restored"] = "Controles redefinidos",
     ["ctl.key.escape"] = "Esc",
     ["ctl.key.return"] = "Enter",

@@ -621,7 +621,7 @@ return function(ctx, env)
   -- (theta: the turn, -pi/2 .. pi/2 (0 face on); the card's rect in units)
   -- (an arrow beside the card, turning it)
   local function cardArrow(ax, cy, dir, arg, r)
-    local ar = r or 5
+    local ar = r or K.side() and 7 or 5
     local b = K.R(ax - ar, cy - ar, ar * 2, ar * 2)
     K.glass(b, ar, 0.16, C.white, 0.5, 0.5)
     K.chevron(ax + (dir > 0 and 0.4 or -0.4), cy, r and 4 or 2.4, C.white, dir, 0.9)

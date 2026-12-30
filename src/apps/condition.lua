@@ -385,6 +385,8 @@ return function(ctx, env)
       G.circle("line", K.X(cx), K.Y(cy), rad * (0.5 + (1 - glow) * 0.75) * K.sc)
     end
     -- (the sheen: sparkles twinkling round it)
+    -- (gold in every theme: on the dark ones a pale yellow would turn olive)
+    K.themeHold(true)
     for s = 1, r.sparkles do
       local a = clock * 0.6 + s * 2 * pi / max(1, r.sparkles)
       local sx, sy = cx + cos(a) * rad * 1.05, cy + sin(a) * rad * 0.95
@@ -395,6 +397,7 @@ return function(ctx, env)
       G.polygon("fill", px, py - u * 1.6, px + u * 0.4, py, px, py + u * 1.6, px - u * 0.4, py)
       G.polygon("fill", px - u * 1.6, py, px, py - u * 0.4, px + u * 1.6, py, px, py + u * 0.4)
     end
+    K.themeHold(false)
     -- (the sheen as a bar along the foot, filling to it)
     mv.sheen = K.approach(mv.sheen, r.sheen, dt, 6)
     local sb = K.R(x + 6, y + h - 7, w - 12, 2.4)
@@ -408,8 +411,10 @@ return function(ctx, env)
     K.box("fill", sb, 1.2)
     local fw = sb[3] * mv.sheen / 255
     if fw > 0.2 then
+      K.themeHold(true)
       K.col(SPARK)
       K.box("fill", K.R(sb[1], sb[2], max(2.4, fw), sb[4]), 1.2)
+      K.themeHold(false)
     end
     K.text(T("cond.sheen"), x + 6, sheenY, 3.6, WHITE, nil, nil, 0.7)
     K.text(num(floor(mv.sheen + 0.5)), x + 6, sheenY, 3.6, WHITE, "right", w - 12, 0.85)

@@ -1250,6 +1250,8 @@ return {
     ["ctl.release"] = "Relâchez pour valider. Un second appui, Échap ou un toucher annule.",
     ["ctl.reset"] = "Réinitialiser les commandes",
     ["ctl.resetAsk"] = "Rétablir toutes les commandes par défaut ?",
+    ["touch.hideAsk"] = "Masquer le pavé tactile ? Il faudra une manette ou un clavier pour jouer. Pour le retrouver, touchez l'écran et choisissez Afficher le pavé tactile.",
+    ["touch.show"] = "Afficher le pavé tactile",
     ["ctl.restored"] = "Commandes réinitialisées",
     ["ctl.key.escape"] = "Échap",
     ["ctl.key.return"] = "Entrée",

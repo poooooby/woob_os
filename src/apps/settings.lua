@@ -491,7 +491,17 @@ return function(ctx, env)
     end
   end
 
-  function W.scroll(dy)
+  -- (x, y: the finger's or the wheel's place, window pixels: over the sections it scrolls those)
+  function W.scroll(dy, x, y)
+    local sa = st.sideArea
+    if x and y and sa and sa[3] > 0 and not st.portrait and K.inside(sa, (x - K.ox) / K.sc, (y - K.oy) / K.sc) then
+      st.sideTop, st.sideFree = max(0, (st.sideTop or 0) - dy), true
+      return
+    end
+    if section() == "language" then
+      st.langTop, st.langFree = max(0, min(st.langMost or 0, (st.langTop or 0) - dy)), true
+      return
+    end
     local list = toggles()
     if list then
       st.toggleTop = max(0, min(max(0, #list - st.toggleVisible), st.toggleTop - dy / TOGGLE_H))
@@ -694,12 +704,27 @@ return function(ctx, env)
   local function drawSide(x, y, w, h, clock, dt, live, full)
     -- (beside the setting, every section in the pane: rows a little shorter when there are more than fit;
     -- in portrait the pane as tall as its rows)
-    local rh = full and ROW_H or min(ROW_H, (h - 5) / #SECTIONS - 1)
+    -- (a phone on its side: rows a finger tall, the list scrolled)
+    local rh = full and ROW_H or K.side() and K.tap(0) or min(ROW_H, (h - 5) / #SECTIONS - 1)
     local step = rh + 1
     local dy = (rh - 13) / 2
     if full then h = min(h, 5 + #SECTIONS * step) end
-    K.glass(K.R(x, y, w, h), 5, 0.42)
-    local y0 = y + 3
+    local pane = K.R(x, y, w, h)
+    K.glass(pane, 5, 0.42)
+    local most = max(0, 5 + #SECTIONS * step - h)
+    if st.section ~= mv.sideOf then
+      -- (the chosen one kept in sight, with a bit of its neighbour)
+      mv.sideOf = st.section
+      st.sideTop = min(max(st.sideTop or 0, st.section * step + 5 + step * 0.4 - h), (st.section - 1.4) * step)
+    end
+    st.sideTop, st.sideStep = max(0, min(most, st.sideTop or 0)), step
+    st.sideArea = st.sideArea or {}
+    st.sideArea[1], st.sideArea[2], st.sideArea[3], st.sideArea[4] = x, y, most > 0 and w or 0, h
+    mv.sideTop = st.sideFree and st.sideTop or approach(mv.sideTop or st.sideTop, st.sideTop, dt, 18)
+    st.sideFree = false
+    local clip = most > 0 and pane or nil
+    if clip then K.scissor(clip) end
+    local y0 = y + 3 - mv.sideTop
     mv.sideY = approach(mv.sideY, st.section, dt, 22)
     local sideFocus = st.focus == "side"
     local hb = K.R(x + 2.5, y0 + (mv.sideY - 1) * step, w - 5, rh)
@@ -743,15 +768,27 @@ return function(ctx, env)
       end
       if full then K.chevron(rb[1] + rb[3] - 4, rb[2] + rh / 2, 3.4, lit and C.white or UI.tertiary, 1) end
       settle(e)
-      if live then K.addHit(rb, "win", SIDE + i - 1) end
+      if live then K.addHit(rb, "win", SIDE + i - 1, clip) end
     end
+    if clip then K.scissor(bodyNow) end
   end
 
   local function drawLanguage(x, y, w, h, clock, dt, live)
     local n = #st.langs
     local ce = outCubic((clock - mv.secAt - 0.03) / 0.32)
     rise(ce, 6)
-    local gb = K.R(x, y + TITLE_H, w, n * LANG_H)
+    -- (more of them than there's room for: the list scrolls under its title)
+    local most = max(0, TITLE_H + n * LANG_H + 2 - h)
+    if st.langCursor ~= mv.langOf then
+      mv.langOf = st.langCursor
+      st.langTop = min(max(st.langTop or 0, TITLE_H + (st.langCursor + 0.4) * LANG_H - h), (st.langCursor - 1.4) * LANG_H)
+    end
+    st.langTop, st.langMost = max(0, min(most, st.langTop or 0)), most
+    mv.langTop = st.langFree and st.langTop or approach(mv.langTop or st.langTop, st.langTop, dt, 18)
+    st.langFree = false
+    local clip = most > 0 and K.R(x - 1, y + TITLE_H - 1, w + 2, h - TITLE_H + 1) or nil
+    if clip then K.scissor(clip) end
+    local gb = K.R(x, y + TITLE_H - mv.langTop, w, n * LANG_H)
     K.glass(gb, 4)
     glide(st.langCursor, dt)
     rowHighlight(gb[1], gb[2], gb[3], LANG_H, mv.rowY)
@@ -780,7 +817,12 @@ return function(ctx, env)
         check(rb[1] + rb[3] - 7.5 - cs / 2, rb[2] + LANG_H / 2 - cs / 2, cs, UI.accent)
       end
       settle(e)
-      if live then K.addHit(rb, "win", LANG + i) end
+      if live then K.addHit(rb, "win", LANG + i, clip) end
+    end
+    if clip then
+      K.scissor(bodyNow)
+      settle(ce)
+      return
     end
     local note, ny = T("settings.languageNote"), gb[2] + gb[4] + 3
     drawNote(note, x + 2, ny, 4.2, w - 4)
@@ -942,9 +984,11 @@ return function(ctx, env)
       elseif t.shown ~= v then t.shown, t.at = v, clock end
       local vh = 8 + dy * 1.5
       local vb = K.R(rb[1] + rb[3] - 4 - cw, rb[2] + (TOGGLE_H - vh) / 2, cw, vh)
-      K.col(C.white, on and 0.85 or 0.55)
-      K.box("fill", vb, vh / 2)
-      K.ring(vb, vh / 2, on and UI.accent or C.white, on and 0.8 or 0.8, 0.35)
+      if not K.cell(vb, 2.6, on) then
+        K.col(C.white, on and 0.85 or 0.55)
+        K.box("fill", vb, vh / 2)
+        K.ring(vb, vh / 2, on and UI.accent or C.white, on and 0.8 or 0.8, 0.35)
+      end
       K.chevron(vb[1] + 3.5, vb[2] + vh / 2, 3.4, UI.accent, -1)
       K.chevron(vb[1] + vb[3] - 3.5, vb[2] + vh / 2, 3.4, UI.accent, 1)
       -- (the new value sliding in from the side it stepped to)

@@ -253,7 +253,12 @@ return function(K, env, T, Bx, st, A)
         K.col(C.accent, 0.16)
         K.graphics().circle("fill", K.X(cx), K.Y(y + HEAD_H / 2), 4 * K.sc)
       end
-      K.chevron(cx, y + HEAD_H / 2, 4, C.accent, d)
+      if K.keyed() then
+        local s = HEAD_H - 2.6
+        K.arrowPill(d < 0 and "left" or "right", d < 0 and x + 1.4 or x + w - 1.4 - s, y + 1.3, s)
+      else
+        K.chevron(cx, y + HEAD_H / 2, 4, C.accent, d)
+      end
     end
     K.addHit(g.prev, "win", A.PREV)
     K.addHit(g.next, "win", A.NEXT)

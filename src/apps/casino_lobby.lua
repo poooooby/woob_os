@@ -229,6 +229,21 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
     c.out = cutTo(text, size, room)
     return c.out
   end
+  -- (how many lines a name breaks into in that room, a word at a time; counted again when the name, size or room
+  -- changes)
+  local broken = { name = false, size = -1, room = -1, n = 1 }
+  local function linesOf(name, size, room)
+    local c = broken
+    if c.name == name and c.size == size and c.room == room then return c.n end
+    c.name, c.size, c.room = name, size, room
+    local n, line = 1, nil
+    for word in name:gmatch("%S+") do
+      local with = line and line .. " " .. word or word
+      if line and K.boldWidth(with, size) > room then n, line = n + 1, word else line = with end
+    end
+    c.n = n
+    return n
+  end
   -- (the drop's prize name: one line when it fits, else broken at a space into two -- "10th Anniversary" / "Latios":
   -- an ellipsis would cut the Pokémon off -- the second cut short only if it still can't fit; made when the name, size
   -- or room changes)
@@ -237,13 +252,13 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
     local c = dropCut
     if c.name == name and c.size == size and c.room == room then return c.l1, c.l2 end
     c.name, c.size, c.room = name, size, room
-    if K.width(name, size) <= room then
+    if K.boldWidth(name, size) <= room then
       c.l1, c.l2 = name, ""
     else
       -- (the last space that leaves a first line that fits; none: the whole name cut short on one line)
       local at
       for i = #name - 1, 2, -1 do
-        if name:byte(i) == 32 and K.width(name:sub(1, i - 1), size) <= room then at = i; break end
+        if name:byte(i) == 32 and K.boldWidth(name:sub(1, i - 1), size) <= room then at = i; break end
       end
       if at then
         c.l1, c.l2 = name:sub(1, at - 1), cutTo(name:sub(at + 1), size, room)
@@ -1992,10 +2007,9 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
     local room = x + w - 2.6 - tx
     local nm = p.name or "?"
     local ns = 3.5 * z
-    local over = K.width(nm, ns) / max(1, room)
-    local lines = over <= 1 and 1 or (over <= 1.7 and 2 or 3)
     local costH = lineOf(3.5 * z) + 0.8
-    if lines == 3 then ns = 3.2 * z end
+    if K.width(nm, ns) > room * 1.7 then ns = 3.2 * z end
+    local lines = linesOf(nm, ns, room - 0.5)
     local cy
     if lines * lineOf(ns) + costH <= ah + 0.5 then
       -- (as its words break)

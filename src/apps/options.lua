@@ -108,7 +108,7 @@ return function(ctx, env)
     p.cur = max(1, min(p.cur, #p.rows))
   end
   -- (what a model's rows reach in the window: MODS' pages, questions, notes)
-  local finish
+  local finish, step
   local ui = {}
   function ui.push(p)
     push(p)
@@ -203,8 +203,14 @@ return function(ctx, env)
     end
     refresh(p)
   end
-  local function step(p, r, dir)
+  function step(p, r, dir, sure)
     if not (r and r.step) then return false end
+    -- (the game's own touch pad, turned off by somebody with nothing else to play with: asked first)
+    if r.id == "touchControls" and not sure and env.padSetting and env.padSetting() ~= false and env.hintKeys
+      and env.hintKeys.touchOnly() then
+      ui.confirm(T("touch.hideAsk"), function() step(p, r, dir, true) end)
+      return true
+    end
     local was, key = r.valueText, keyOf(r)
     local ok, res = pcall(r.step, ectx, dir)
     if not ok then return false end
@@ -494,16 +500,20 @@ return function(ctx, env)
       local pt = r.padText or "—"
       local pw = max(ch + 2, K.width(pt, 4.2) + 5)
       px = px - pw
-      K.col(C.accent, r.padText and 0.16 or 0.07)
-      K.box("fill", K.R(px, cy, pw, ch), 2)
+      if not K.cell(K.R(px, cy, pw, ch), 2, r.padText ~= nil) then
+        K.col(C.accent, r.padText and 0.16 or 0.07)
+        K.box("fill", K.R(px, cy, pw, ch), 2)
+      end
       K.bold(pt, px, cy + (ch - 4.2 * 1.2) / 2, 4.2, r.padText and C.accent or C.faint, "center", pw)
       local kt = r.keyText or "—"
       local kw = max(ch + 2, K.width(kt, 4.2) + 5)
       px = px - 2 - kw
       local kb = K.R(px, cy, kw, ch)
-      K.col(C.track)
-      K.box("fill", kb, 2)
-      K.ring(kb, 2, C.line, 1, 0.35)
+      if not K.cap(kb, true) then
+        K.col(C.track)
+        K.box("fill", kb, 2)
+        K.ring(kb, 2, C.line, 1, 0.35)
+      end
       K.bold(kt, px, cy + (ch - 4.2 * 1.2) / 2, 4.2, r.keyText and C.ink or C.faint, "center", kw)
       cw = right - px
       if r.isSet then

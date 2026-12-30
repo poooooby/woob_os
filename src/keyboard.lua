@@ -71,10 +71,6 @@ local C = {
   accent = { 10, 132, 255 }, grey = { 206, 210, 220 }, shade = { 0, 0, 0, 0.13 }, full = { 255, 59, 48 },
 }
 
--- (the bevelled keys' faces, a letter's and a Shift's)
-local FACE = {
-  light = { 232, 235, 243 }, lightGrey = { 184, 190, 206 }, dark = { 84, 90, 112 }, darkGrey = { 56, 60, 76 },
-}
 
 return function(K, T)
   local Kb = {}
@@ -245,7 +241,6 @@ return function(K, T)
     local L = LAYOUT[kb.page]
     local ky0 = y + 3 + fh + 3
     local unit = (w - 6) / 10
-    local lk, dark = K.look and K.look(), K.theme and K.theme() ~= "light"
     for k = 1, #L.keys do
       local key = L.keys[k]
       local kx = x + 3 + L.x0[k] * unit + 0.8
@@ -254,8 +249,7 @@ return function(K, T)
       local kbx = K.R(kx, kyy, kw, kh)
       local ok = key == "OK"
       local plain = not SPECIAL[key] or key == "SHIFT" and kb.page == "upper"
-      if lk and lk.key(kbx, 2, ok and K.accented(C.accent) or (dark and (plain and FACE.dark or FACE.darkGrey)
-        or (plain and FACE.light or FACE.lightGrey)), 1) then
+      if K.cap and K.cap(kbx, plain, ok) then
         -- (a bevelled key: the look's)
       else
         K.col(C.shade)

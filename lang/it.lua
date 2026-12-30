@@ -1250,6 +1250,8 @@ return {
     ["ctl.release"] = "Rilascialo per confermare. Una seconda pressione, Esc o un tocco annulla.",
     ["ctl.reset"] = "Ripristina i comandi",
     ["ctl.resetAsk"] = "Ripristinare tutti i comandi?",
+    ["touch.hideAsk"] = "Nascondere il touchpad? Per giocare servirà un controller o una tastiera. Per riaverlo, tocca lo schermo e scegli Mostra touchpad.",
+    ["touch.show"] = "Mostra touchpad",
     ["ctl.restored"] = "Comandi ripristinati",
     ["ctl.key.escape"] = "Esc",
     ["ctl.key.return"] = "Invio",

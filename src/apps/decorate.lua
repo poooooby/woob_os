@@ -376,9 +376,15 @@ return function(ctx, env)
       local more = k == 1 and st.tabX > 0.5 or k == 2 and st.tabX < st.tabMost - 0.5
       local bx = k == 1 and x or x + w - ARROW
       local b = K.R(k == 1 and bx or bx + 1.5, y, ARROW - 1.5, h)
-      K.col(C.white, more and 0.5 or 0.2)
-      K.box("fill", b, 2.5)
-      K.chevron(b[1] + b[3] / 2, y + h / 2, 4.4, C.ink, k == 1 and -1 or 1, more and 0.9 or 0.25)
+      if K.key(b, nil, nil, more) then
+        K.themeHold(true)
+        K.chevron(b[1] + b[3] / 2, y + h / 2 - 0.5, 4.4, C.white, k == 1 and -1 or 1, more and 1 or 0.6)
+        K.themeHold(false)
+      else
+        K.col(C.white, more and 0.5 or 0.2)
+        K.box("fill", b, 2.5)
+        K.chevron(b[1] + b[3] / 2, y + h / 2, 4.4, C.ink, k == 1 and -1 or 1, more and 0.9 or 0.25)
+      end
       if more then K.addHit(K.R(bx, y - 1, ARROW, h + 2), "win", k == 1 and EARLIER or LATER) end
     end
   end
@@ -488,6 +494,10 @@ return function(ctx, env)
   local function button(i, act, bx, by, bw, bh)
     local b = K.R(bx, by, bw, bh)
     local rad = min(3, bh / 2)
+    local lit = st.focus == "acts" and st.act == i and not st.confirm
+    if K.key(b, T(act.key), act.danger and C.danger or C.accent, true, lit, K.tall() and 5.4 or 4.6) then
+      return K.addHit(b, "win", ACT + i)
+    end
     if act.danger then
       K.col(C.white, 0.75)
       K.box("fill", b, rad)
@@ -499,7 +509,7 @@ return function(ctx, env)
     local label = T(act.key)
     local fs = K.fit(label, K.tall() and 5.4 or 4.6, bw - 3)
     K.bold(label, bx, by + (bh - fs * 1.2) / 2, fs, act.danger and C.danger or C.white, "center", bw)
-    if st.focus == "acts" and st.act == i and not st.confirm then K.focusRing(b, rad, 0.75 + 0.25 * K.pulse()) end
+    if lit then K.focusRing(b, rad, 0.75 + 0.25 * K.pulse()) end
     K.addHit(b, "win", ACT + i)
   end
 

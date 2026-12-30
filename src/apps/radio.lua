@@ -427,6 +427,9 @@ return function(ctx, env)
     if tall then
       K.arrowPill("left", x + 3, y + 3, ab, "win", LEFT)
       K.arrowPill("right", x + w - 3 - ab, y + 3, ab, "win", RIGHT)
+    elseif K.keyed() then
+      K.arrowPill("left", lb[1], lb[2], ab, "win", LEFT)
+      K.arrowPill("right", rb[1], rb[2], ab, "win", RIGHT)
     else
       K.chevron(lb[1] + 5, lb[2] + ab / 2, 3.8, K.UI.accent, -1)
       K.chevron(rb[1] + 4, rb[2] + ab / 2, 3.8, K.UI.accent, 1)

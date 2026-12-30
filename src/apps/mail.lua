@@ -304,7 +304,7 @@ return function(ctx, env)
   end
 
   -- (the folders' strip: a thumb's on a phone)
-  local function segH() return K.tall() and 15 or SEG_H end
+  local function segH() return K.tall() and 15 or K.side() and 14 or SEG_H end
   local function drawSegs(x, y, w, dt)
     local target = st.folder == "inbox" and 1 or 2
     mv.seg = mv.seg and approach(mv.seg, target, dt, 18) or target
@@ -394,6 +394,8 @@ return function(ctx, env)
     local cb = K.R(x + 4.5, y + 4.5 + (1 - e) * 6, w - 9, cardH)
     fade(e)
     K.shadow(cb, 5, 1.2, 0.2)
+    -- (stationery: paper in every theme, its words dark on it)
+    K.themeHold(true)
     K.col(C.paper)
     K.box("fill", cb, 5)
     K.grad(K.R(cb[1], cb[2], cb[3], 12), 5, K.light(tc, 0.1), K.dark(tc, 0.1))
@@ -424,6 +426,7 @@ return function(ctx, env)
     local fe = outCubic((t - 0.2) / 0.3)
     K.bold(row.from, cb[1] + 5, cb[2] + cardH - 8, 4.6, C.ink, "right", cb[3] - 10, fe)
     K.text(T("mail.from"), cb[1] + 5, cb[2] + cardH - 8, 4.2, C.soft, nil, nil, fe)
+    K.themeHold(false)
     unfade()
     -- the actions: the first filled, the rest grey; the focus ring on the one chosen
     local acts = ACTIONS[st.folder]
@@ -482,15 +485,19 @@ return function(ctx, env)
     for i = 1, #st.party do
       local cl, rw = (i - 1) % 2, floor((i - 1) / 2)
       local pb = K.R(ab[1] + 4 + cl * (cw + 4), ab[2] + 12 + rw * chh, cw, chh - 2)
-      K.col(C.white, 0.38)
-      K.box("fill", pb, 3.5)
+      if not K.cell(pb, 3, false) then
+        K.col(C.white, 0.38)
+        K.box("fill", pb, 3.5)
+      end
       K.addHit(pb, "win", MON + i - 1)
     end
     local cp = st.party[st.partyCursor]
     if cp then
       local hb = K.R(mv.monX, mv.monY, cw, chh - 2)
-      K.col(C.white, 0.92)
-      K.box("fill", hb, 3.5)
+      if not K.cell(hb, 3, not cp.held) then
+        K.col(C.white, 0.92)
+        K.box("fill", hb, 3.5)
+      end
       K.ring(hb, 3.5, cp.held and C.faint or UI.accent, 0.55 + 0.35 * K.pulse(), 0.6)
     end
     for i = 1, #st.party do
@@ -551,7 +558,7 @@ return function(ctx, env)
     else
       local lw = min(110, floor(w * 0.44))
       drawSegs(x, y, lw, dt)
-      drawList(x + M, y + SEG_H + 1, lw - M * 2, h - SEG_H - 4, clock, dt)
+      drawList(x + M, y + segH() + 1, lw - M * 2, h - segH() - 4, clock, dt)
       drawReader(x + lw - 1.5, y + 1, w - lw + 1.5 - M + 1.5, h - 2.5, clock)
     end
     K.scissor(body)

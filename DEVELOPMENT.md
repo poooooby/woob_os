@@ -2725,7 +2725,29 @@ by touch (`K.setPhone`). Everywhere else each of these gives back what it was gi
 A window uses these, never sizes of its own. Its row height is in its draw, its hits and its scrolling: change all of them.
 The windows' strip and menu bar are `D.screenLayout`'s (`tall` ones). `page.tallWidth`: the PC's and WoobPad's bezels are
 thinner on a phone and the page narrower by as much. Measure with scratchpad `one_show.sh <tag> <scenes>` / `phone_menus.lua`:
-`audit.txt` has each picture's smallest text and targets in dp, clips and overlaps.
+`audit.txt` has each picture's smallest text and targets in dp, clips and overlaps; `touchsize.sh <tag>`: every screen,
+upright and sideways, the small targets listed.
+
+**On its side** (`K.side()`: a `phone` page wider than 1.7 times its height, `MV.phone()`: a phone with nothing but touch):
+the page is shorter (`page.sideHeight`: 134 the menus', 172 the PC's, 138 WoobPad's), so all of it is bigger, and `K.tap` / `K.tabH` /
+`K.navH` give 12 / 12 / 11. The PC's chin is as thin as its W with the hints away. What no longer fits scrolls (Settings'
+sections and languages) or goes beside (an errand's pay). `K.big()` is either way round.
+
+### Never locked out of the touch pad
+
+- **The game's TOUCH PAD option** is read by the engine's `TouchControls:applyOptions` into the same `enabled` the shell's
+  `pad()` puts away and back. `followSetting` (src/shell.lua) wraps `applyOptions` (`TC.__woobOs`) so that a change made
+  while the pad's away -- our own OPTIONS -- is what it goes back to. `Sh.padSetting()`: the option as the player left it.
+- **Turned off by touch alone**, the OPTIONS window asks first (`touch.hideAsk`; `Hk.touchOnly()`).
+- **The way back**: `src/touchkeep.lua` (`X._test.touchKeep`). With the option off, the engine's pad `active` (a phone) and
+  `touchOnly()`, a touch brings up "Show Touch Pad" at the screen's foot for five seconds; tapped, it turns the option on
+  and keeps it. Drawn after everything else (`Sh.rescue`), only where the game waits on buttons (`Sh.padWanted`: not
+  over a screen of ours played by touch). The touch that brought it up goes on to the game.
+- **A screen that can't be drawn** has nothing to tap: `Tm.failed()` / `D.failed()` make `needsButtons` say yes, so the pad
+  stays out and B leaves. The naming keyboard too.
+- **What's left in the engine's pad** (`ghostPad`'s stand-ins) undoes itself once the shell hasn't drawn for half a second:
+  the game left in the middle of a battle.
+- Test `tests/touchkeep_test.lua`; driver scratchpad `tk_driver.lua` through `carno.sh` with `POKEPORT_TOUCH=1`.
 
 ### Button Hints
 
@@ -3252,6 +3274,9 @@ outlined lettering, a dark tab board; Retro's on a grid of pixels.
   tints the panel (slate mixed with it is a brown). `inkOf` keeps the greys in order: ink, soft, faint.
 - `K.col` is for fills: the dark themes turn a white fill dark. A scene's light goes through `Fx.lit` / `Fx.glow`
   (`src/apps/scene_fx.lua`); a sign in the words' colour takes `K.toneInk` first, drawn under `K.themeHold`.
+- `K.cap(b, plain, go)`: an on-screen keyboard's key (the nickname keyboard, the Pokédex's search). `Lk.call`: a phone
+  call's box in the field, which fades (`src/fieldcall.lua`).
+- Paper that is paper (Mail's letter) and a gold that must stay one (Condition's sheen) are drawn under `K.themeHold`.
 - The Casino's lobby, Cage and Prize Vault keep their terminal look; only their buttons are the shared keys.
 
 ### The Retro themes

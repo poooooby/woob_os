@@ -118,7 +118,7 @@ return function(mod)
                optScreen = loadSibling(mod, "src/options_screen.lua"), optWindow = loadSibling(mod, "src/apps/options.lua"),
                modsScreen = loadSibling(mod, "src/mods_screen.lua"),
                controlsScreen = loadSibling(mod, "src/controls_screen.lua"),
-               hintKeys = loadSibling(mod, "src/hint_keys.lua"), haptics = loadSibling(mod, "src/haptics.lua"),
+               touchKeep = loadSibling(mod, "src/touchkeep.lua"), hintKeys = loadSibling(mod, "src/hint_keys.lua"), haptics = loadSibling(mod, "src/haptics.lua"),
                sfx = loadSibling(mod, "src/sfx.lua"), fieldCall = loadSibling(mod, "src/fieldcall.lua"),
                objectives = loadSibling(mod, "src/map3d/objectives.lua"),
                objectivesView = loadSibling(mod, "src/map3d/objectives_view.lua"),
@@ -1948,7 +1948,15 @@ return function(mod)
     end
   end
   env.battleUi = function() return SC.bu ~= nil end
-  Sh = makeShell(mod, { sfx = SC.ui, battlePad = SC.pad, startPad = SC.start, savePad = SC.save, dialogue = SC.dlg, battleUi = SC.bu, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+  env.padSetting = function() return Sh.padSetting() end
+  if SC.touchKeep then
+    SC.keep = SC.touchKeep({ engine = engine, kit = Kit, T = T, setting = env.padSetting,
+      show = function() Sh.showPad() end, se = function(name) Sh.se(name) end,
+      touchOnly = function() return env.hintKeys ~= nil and env.hintKeys.touchOnly() end,
+      now = function() return love and love.timer and love.timer.getTime() or 0 end,
+      log = function(fmt, ...) mod.log:warn(fmt, ...) end })
+  end
+  Sh = makeShell(mod, { touchKeep = SC.keep, sfx = SC.ui, battlePad = SC.pad, startPad = SC.start, savePad = SC.save, dialogue = SC.dlg, battleUi = SC.bu, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         gearPanel = GearPanel,
                         notify = Nt, tick = tick, frame = frame, session = session,
                         townmap = TownMap, scenes = SC.host, map3d = env.map3d, pokenav = Pokenav,
@@ -2376,7 +2384,7 @@ return function(mod)
     end
     return { pick = pick, isOpen = function() return picking ~= nil end }
   end)()
-  mod.exports._test = { battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, startPad = SC.start, savePad = SC.save, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
+  mod.exports._test = { touchKeep = SC.keep, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, startPad = SC.start, savePad = SC.save, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
                         mart = env.mart, auction = env.auction, slots = env.slots, casino = env.casino, cage = env.cage, pcgames = env.pcgames, gts = env.gts,
                         bank = env.bank, journal = env.journal, challenges = env.challenges, errands = env.errands,
                         swarm = env.swarm, news = env.news, story = env.story, pokecenter = env.pokecenter, menus = env.menus, scenes = SC.scenes, sceneHost = SC.host, optionsScreen = SC.options, modsScreen = env.modsScreen, objectives = env.objectives,

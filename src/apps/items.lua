@@ -398,7 +398,7 @@ return function(ctx, env)
     K.col(C.white, 0.32)
     K.box("fill", tb, rad)
     K.ring(tb, rad, C.white, 0.7, 0.3)
-    local tall = K.tall()
+    local tall = K.big()
     local off = min(tall and 12 or 9, (w - 1) / (n + 2))
     local lead = tall and 5.5 or 4.2
     local onW = w - 1 - off * (n - 1)
@@ -459,7 +459,7 @@ return function(ctx, env)
     st[name].hx, st[name].hy = x, y + headH
     local arg = name == "pc" and SORT_BUTTON or SORT_BAG
     local pw = 22
-    if K.tall() then
+    if K.big() then
       local ph = K.navH(6.4)
       pw = K.pillW(T("items.sort"), ph) + 5
       K.pill(T("items.sort"), x + w + 3 - pw, y + (headH - ph) / 2, ph, "win", arg)
@@ -715,7 +715,7 @@ return function(ctx, env)
     if st.menu ~= mv.menu then mv.menu, mv.menuAt, mv.menuCur = st.menu, clock, nil end
     local bagOn = st.focus == "bag" and 1 or 0
     local tall = K.tall()
-    rowH, headH = K.tap(ROW_H), tall and 16 or HEAD_H
+    rowH, headH = K.tap(ROW_H), tall and 16 or K.side() and 14 or HEAD_H
     mv.fk = mv.fk and approach(mv.fk, bagOn, dt, 14) or bagOn
     local footH = tall and 34 or (portrait and min(30, floor(h * 0.16)) or FOOT_H)
     local footY = y + h - footH - M

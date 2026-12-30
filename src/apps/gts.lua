@@ -908,11 +908,14 @@ return function(ctx, env)
     local since = clock - mv.listAt
     if not accept then
       local hh = 10
-      if K.tall() then
+      if K.big() then
         local ah = K.navH(10)
         hh = ah + 3
         K.arrowPill("left", x + 2, y + 1.5, ah, "win", BOX_PREV)
         K.arrowPill("right", x + w - 2 - ah, y + 1.5, ah, "win", BOX_NEXT)
+      elseif K.keyed() then
+        K.arrowPill("left", x + 1.6, y + 1.4, 7.6, "win", BOX_PREV)
+        K.arrowPill("right", x + w - 9.2, y + 1.4, 7.6, "win", BOX_NEXT)
       else
         K.chevron(x + 5, y + 5.3, 4, C.accent, -1)
         K.addHit(K.R(x, y, 12, 10), "win", BOX_PREV)
@@ -1011,6 +1014,8 @@ return function(ctx, env)
     if st.picking then
       if K.tall() then
         K.arrowPill("left", x + 2, y + 2, K.navH(10), "win", PICK_BACK)
+      elseif K.keyed() then
+        K.arrowPill("left", x + 1.6, y + 1.4, 7.6, "win", PICK_BACK)
       else
         K.chevron(x + 4.5, y + 5, 3.2, C.accent, -1)
         K.addHit(K.R(x, y, 12, 10), "win", PICK_BACK)
@@ -1372,6 +1377,9 @@ return function(ctx, env)
       local nh = K.navH(10)
       if back then bkw = K.pill(back, sx + 2.5, sy + 2, nh, "win", NO) + 2.5
       else K.arrowPill("left", sx + 2.5, sy + 2, nh, "win", NO) end
+    elseif K.keyed() then
+      if back then bkw = K.pill(back, sx + 2.5, sy + 2, 8, "win", NO) + 2.5
+      else K.arrowPill("left", sx + 2.5, sy + 2, 8, "win", NO) end
     else
       if back then
         K.text(back, sx + 2.5, sy + 3.4, K.fit(back, 3.6, bkw - 2), C.accent)
@@ -1434,11 +1442,13 @@ return function(ctx, env)
         local col, row = (i - 1) % per, floor((i - 1) / per)
         local cb = K.R(sx + 4 + col * cw + 0.5, sy + 36 + dn + row * step, cw - 1, chh)
         local on = i == st.levels
-        K.col(on and C.accent or C.fill)
-        K.box("fill", cb, 2.5)
         local label = rangeText(i)
-        local fs = K.fit(label, tall and 4.2 or 3.4, cb[3] - 1.5)
-        K.text(label, cb[1], tall and cb[2] + (chh - fs * 1.2) / 2 or cb[2] + 2.3, fs, on and C.white or C.ink, "center", cb[3])
+        if not K.key(cb, label, on and C.accent or nil, true, false, tall and 4.6 or 4) then
+          K.col(on and C.accent or C.fill)
+          K.box("fill", cb, 2.5)
+          local fs = K.fit(label, tall and 4.2 or 3.4, cb[3] - 1.5)
+          K.text(label, cb[1], tall and cb[2] + (chh - fs * 1.2) / 2 or cb[2] + 2.3, fs, on and C.white or C.ink, "center", cb[3])
+        end
         K.addHit(cb, "win", LEVEL + i)
       end
       local go = K.R(sx + 6, sy + sh - 3 - K.tap(10), sw - 12, K.tap(10))

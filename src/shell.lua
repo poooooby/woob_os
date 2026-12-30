@@ -137,19 +137,69 @@ return function(mod, deps)
   -- (or left on but neither drawn nor pressed, `ghost`: a mod that lays a battle out above the touch pad while it's
   -- there -- WoobleView before 0.21.0 -- would move the picture into the panel's place the moment it went)
   local ghosted = nil
-  local function nothing() end
+  -- (when the shell last drew: what it leaves in the engine's touch pad stands only while it does -- the game left
+  -- in the middle of a battle, the pad's own come back by themselves)
+  local aliveAt = nil
+  local function wall() return love and love.timer and love.timer.getTime() or 0 end
+  local function alive() return aliveAt ~= nil and wall() - aliveAt < 0.5 end
   local function ghostPad(on)
     local TC = engine("src.core.TouchControls")
     if not TC then return end
     if on and not ghosted then
       if TC.reset then pcall(TC.reset, TC) end
-      ghosted = { draw = TC.draw, touchpressed = TC.touchpressed }
-      TC.draw, TC.touchpressed = nothing, nothing
+      local g = { draw = TC.draw, touchpressed = TC.touchpressed }
+      local function back()
+        if TC.draw == g.noDraw then TC.draw = g.draw end
+        if TC.touchpressed == g.noPress then TC.touchpressed = g.touchpressed end
+        if ghosted == g then ghosted = nil end
+      end
+      g.back = back
+      g.noDraw = function(...)
+        if alive() then return end
+        back()
+        return g.draw(...)
+      end
+      g.noPress = function(...)
+        if alive() then return end
+        back()
+        return g.touchpressed(...)
+      end
+      ghosted = g
+      TC.draw, TC.touchpressed = g.noDraw, g.noPress
     elseif ghosted and not on then
-      if TC.draw == nothing then TC.draw = ghosted.draw end
-      if TC.touchpressed == nothing then TC.touchpressed = ghosted.touchpressed end
-      ghosted = nil
+      ghosted.back()
     end
+  end
+  -- the game's own TOUCH PAD option, as the player left it. Changed while the pad's put away (our own OPTIONS), it's
+  -- what the pad goes back to: else turned off it came back all the same, and turned on it stayed away
+  local function followSetting()
+    local TC = engine("src.core.TouchControls")
+    if not (TC and type(TC.applyOptions) == "function") then return end
+    local w = rawget(TC, "__woobOs")
+    if not w then
+      w = { orig = TC.applyOptions }
+      TC.__woobOs = w
+      TC.applyOptions = function(self, ...)
+        local res = w.orig(self, ...)
+        if w.impl then pcall(w.impl, self) end
+        return res
+      end
+    end
+    w.impl = function(self)
+      if not (padHidden and alive()) then return end
+      padPrev = self.enabled
+      self.enabled = false
+    end
+  end
+  followSetting()
+  function Sh.padSetting()
+    if padHidden then return padPrev ~= false end
+    local TC = engine("src.core.TouchControls")
+    return not TC or TC.enabled ~= false
+  end
+  function Sh.showPad()
+    local TC = engine("src.core.TouchControls")
+    if padHidden then padPrev = true elseif TC then TC.enabled = true end
   end
   -- (`keepHelp`: the touch battle panel, the battle under it still played by a controller)
   local function pad(hide, keepTouch, keepHelp)
@@ -370,6 +420,8 @@ return function(mod, deps)
     if not h then return false end
     local r = h.state and h.state()
     if not r then return false end
+    -- (one that can't be drawn has nothing to tap: B is its way out)
+    if h.failed and h.failed() then return true end
     if h == Tm then return r.ctx ~= nil and r.ctx.app == "map" end
     return r.winApp ~= nil and r.winApp.id == "pcgames"
   end
@@ -422,6 +474,7 @@ return function(mod, deps)
   local function scenePadless()
     local r = Ts and Ts.state and Ts.state()
     local w = r and r.win
+    if Ts and Ts.failed and Ts.failed() then return false end
     return w ~= nil and type(w.noPad) == "function" and w.noPad() == true
   end
   -- (the viewport handed on with that area: kept, refilled each frame)
@@ -1297,6 +1350,7 @@ return function(mod, deps)
   end
   function Sh.frame(game, viewport)
     frameN = frameN + 1
+    aliveAt = wall()
     local G = love and love.graphics
     local t = love and love.timer and love.timer.getTime() or 0
     if deps.tick and (t - tickAt >= 1 or t < tickAt) then
@@ -1536,6 +1590,28 @@ return function(mod, deps)
     G.pop()
     if not ok and log then log:warn("the desktop's draw failed: %s", tostring(err)) end
   end
+  -- the way back to the touch pad (src/touchkeep.lua): where the game itself waits on buttons
+  local function padWanted()
+    if sceneTop() or battleUp then return false end
+    local h = host()
+    return not h or gameAbove or needsButtons(h)
+  end
+  Sh.padWanted = padWanted
+  function Sh.rescue(viewport)
+    local Tk = deps.touchKeep
+    local G = love and love.graphics
+    if not (Tk and Tk.showing() and G and type(viewport) == "table") then return end
+    local d0 = Gs.depth(G)
+    G.push("all")
+    G.origin()
+    G.setScissor()
+    G.setShader()
+    G.setBlendMode("alpha")
+    local ok, err = pcall(Tk.frame, G, viewport, padWanted(), host() ~= nil)
+    Gs.unwind(d0 and d0 + 1, G)
+    G.pop()
+    if not ok and log then log:warn("the touch pad's way back failed: %s", tostring(err)) end
+  end
   local fieldSw = { press = nil }
   -- a press, a move, a release: the one open takes it; a tap on the field's banner opens the
   -- pad on that notification's app, a swipe up puts it away (still in the drawer's list); nil: not ours
@@ -1654,6 +1730,7 @@ return function(mod, deps)
         if not okG and log then log:warn("the Gear's screen failed: %s", tostring(errG)) end
       end
       Sh.frame(game, viewport)
+      Sh.rescue(viewport)
       return res
     end)
     -- (the Kanto Gear apps' screen: outside the Gear's own wraps, which stand down while it's up)
@@ -1662,6 +1739,8 @@ return function(mod, deps)
       mod.hooks:wrap("render.window", function(nxt, game, ctx) return Gp.window(nxt, game, ctx) end, 1100)
     end
     mod.hooks:wrap("input.pointer", function(nxt, game, ev)
+      local Tk = deps.touchKeep
+      if Tk and Tk.pointer(ev, padWanted(), game) then return true end
       local used = Sh.pointer(ev)
       if used ~= nil then return used end
       return nxt(game, ev)

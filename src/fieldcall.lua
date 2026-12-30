@@ -395,9 +395,17 @@ return function(deps)
     local held = st.press and st.press.yes == yes and st.press.inside
     local fill = yes and C.green or C.red
     hold(true)
-    K.col(held and K.dark(fill, 0.18) or fill, a)
-    K.box("fill", b, K.retro() and 0 or h / 2)
-    if yes then K.ring(b, K.retro() and 0 or h / 2, C.ink, (0.25 + 0.35 * abs(sin(t * 3.4))) * a, 0.6) end
+    fill = held and K.dark(fill, 0.18) or fill
+    local lk = K.look()
+    if lk then
+      -- (a glossy key: what's on it goes by its face, above its lip)
+      if yes then K.ring(K.R(x - 1, y - 1, w + 2, h + 2), 4.4, C.green, (0.3 + 0.5 * abs(sin(t * 3.4))) * a, 0.9) end
+      h = lk.key(b, 3.4, fill, a) or h
+    else
+      K.col(fill, a)
+      K.box("fill", b, K.retro() and 0 or h / 2)
+      if yes then K.ring(b, K.retro() and 0 or h / 2, C.ink, (0.25 + 0.35 * abs(sin(t * 3.4))) * a, 0.6) end
+    end
     local turn = yes and sin(t * 22) * 0.16 * max(0, sin(t * 3.3)) or 2.35
     handset(x + h / 2 + 0.8, y + h / 2, h * 0.9, a, turn)
     local word = T(yes and "call.accept" or "call.decline")
@@ -405,7 +413,8 @@ return function(deps)
     local kw = st.keys and K.hintsWidth(keys) - 2 or 0
     local tx, tw = x + h + 0.8, w - h - 5.5 - kw
     local size = K.fit(word, 5, tw)
-    K.bold(word, tx, y + (h - size * 1.2) / 2, size, C.ink, nil, nil, a)
+    if lk then lk.word(word, tx, y + h / 2, lk.fit(word, 5, tw), fill, nil, nil, nil, a)
+    else K.bold(word, tx, y + (h - size * 1.2) / 2, size, C.ink, nil, nil, a) end
     if kw > 0 and a > 0.95 then K.hints(keys, K.R(x + w - kw - 3, y + (h - 8) / 2, kw + 2, 8), C.ink, false, C.ink, C.key) end
     hold(false)
     setHit(yes and acceptHit or declineHit, b)
@@ -546,7 +555,12 @@ return function(deps)
     local b = K.R((x1 + x2 - w) / 2 + dx, foot - FOOT - h + (1 - k) * (h + FOOT + 2), w, h)
     local a = min(1, k * 1.6)
     local rad = 7
-    if not (a >= 0.999 and K.panel(b, "float", C.card)) then
+    -- (the look's: night's panel in every theme, framed in the caller's colour, or a call's green)
+    local lk = K.look()
+    if lk then
+      K.shadow(b, rad, 1.6, 0.4 * a)
+      lk.call(b, 5, talk and C.green or st.tint, a)
+    elseif not (a >= 0.999 and K.panel(b, "float", C.card)) then
       K.shadow(b, rad, 1.6, 0.4 * a)
       K.col(C.card, 0.97 * a)
       K.box("fill", b, rad)

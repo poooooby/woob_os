@@ -1128,7 +1128,7 @@ return function(ctx, env)
     local d = (bh - 9) / 2
     local b = K.R(x, y, w, bh)
     K.glass(b, 3, 0.5, GLASS, 0.22, 0.18)
-    K.chevron(x + 4.5, y + 4.5 + d, 4.4, C.text, -1)
+    if K.look() then K.arrowPill("left", x + 1, y + 1, bh - 2) else K.chevron(x + 4.5, y + 4.5 + d, 4.4, C.text, -1) end
     K.addHit(K.R(x, y, tall and w or 14, bh), "win", RECAP_BACK)
     local pw = pill(T("auction.ended"), x + 9.5, y + 2.2 + d, 3.4, C.redDeep)
     local note = T("auction.over")

@@ -518,7 +518,9 @@ return function(ctx, env)
     local g = K.textScale() - 1
     local bh, tall = K.tap(10), K.tall()
     local sp = tall and 1 or 0
-    local ty = y + h - 30 - bh - g * 17 - sp * 4
+    -- (a phone on its side, its page shorter: the pay beside the types, not under them)
+    local beside = K.side()
+    local ty = y + h - (beside and 21.5 or 30) - bh - g * (beside and 10 or 17) - sp * 4
     local hh, ds = 21, 3.5
     if tall then hh, ds = max(21, min(58, ty - y - 28)), 4.2 end
     -- (the hero: the job's colour, its tile, its picture big and faint at the right)
@@ -570,11 +572,12 @@ return function(ctx, env)
     K.rise(e4, 3)
     chip(bestText(job.level), x + 4, ty + 11.5 + g * 6.5 + sp, 3.3, C.soft)
     local f = p.hours >= 8 and 5 or (p.hours >= 4 and 3 or 1)
-    K.text(T("errands.pays"), x + 4, ty + 18.2 + g * 11.1 + sp * 2, 3.2, C.faint)
-    local my = ty + 22 + g * 14.6 + sp * 2.5
-    local lw2 = money(job.money[1] * f, x + 4, my, 4, C.gold)
-    K.text("-", x + 5.5 + lw2, my, 4, C.soft)
-    money(job.money[2] * f, x + 9 + lw2 + K.width("-", 4) * g / (1 + g) + g * 2, my, 4, C.gold)
+    local px = beside and x + w * 0.56 or x + 4
+    K.text(T("errands.pays"), px, beside and ty + g * 1.3 or ty + 18.2 + g * 11.1 + sp * 2, 3.2, C.faint)
+    local my = beside and ty + 4.6 + g * 3.2 or ty + 22 + g * 14.6 + sp * 2.5
+    local lw2 = money(job.money[1] * f, px, my, 4, C.gold)
+    K.text("-", px + 1.5 + lw2, my, 4, C.soft)
+    money(job.money[2] * f, px + 5 + lw2 + K.width("-", 4) * g / (1 + g) + g * 2, my, 4, C.gold)
     K.settle(e4)
     local gb = K.R(x + 4, y + h - 3 - bh, w - 8, bh)
     local can = not p.taken and #Er.out() < Er.MAX
@@ -633,8 +636,8 @@ return function(ctx, env)
   local function drawPickTop(x, y, w, job)
     local label = T("errands.jobs")
     local side, d = K.width(label, 4.2) + 10, 0
-    if K.tall() then
-      local ph = K.navH(9)
+    if K.keyed() then
+      local ph = K.tall() and K.navH(9) or 8
       side, d = K.pill(label, x, y + 0.5, ph, "win", TAB_JOBS, true) + 2, (ph - 8) / 2
     else
       K.chevron(x + 2, y + 4.5, 4.2, C.accent, -1)
@@ -653,6 +656,9 @@ return function(ctx, env)
     if tall then
       K.arrowPill("left", x + 1, y + 1, K.navH(10), "win", BOX_PREV)
       K.arrowPill("right", x + w - 1 - K.navH(10), y + 1, K.navH(10), "win", BOX_NEXT)
+    elseif K.keyed() then
+      K.arrowPill("left", x + 1.6, y + 1.4, 7.6, "win", BOX_PREV)
+      K.arrowPill("right", x + w - 9.2, y + 1.4, 7.6, "win", BOX_NEXT)
     else
       K.chevron(x + 5, y + 5.3, 4, C.accent, -1)
       K.addHit(K.R(x, y, 12, 10), "win", BOX_PREV)

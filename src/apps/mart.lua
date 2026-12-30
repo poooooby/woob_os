@@ -925,7 +925,22 @@ return function(ctx, env)
     local sb = K.R(x, y, sw, bh)
     K.glass(sb, bh / 2, 0.62)
     local ac = actColor(st.mode == "sell")
-    for side = 0, 1 do
+    -- (the look's: - and + keys of their own)
+    local keyed = K.look() ~= nil
+    if keyed then
+      for side = 0, 1 do
+        local s = bh - 1.6
+        local kb = K.R(side == 0 and sb[1] + 0.8 or sb[1] + sw - 0.8 - s, sb[2] + 0.8, s, s)
+        K.key(kb, nil, ac, true)
+        local cx, cy = kb[1] + s / 2, kb[2] + s / 2 - 0.5
+        K.themeHold(true)
+        K.col(WHITE)
+        K.box("fill", K.R(cx - 1.6 * k, cy - 0.4 * k, 3.2 * k, 0.8 * k), 0.2 * k)
+        if side == 1 then K.box("fill", K.R(cx - 0.4 * k, cy - 1.6 * k, 0.8 * k, 3.2 * k), 0.2 * k) end
+        K.themeHold(false)
+      end
+    end
+    for side = keyed and 2 or 0, 1 do
       local cx = side == 0 and sb[1] + 5 * k or sb[1] + sb[3] - 5 * k
       K.col(ac, 0.14)
       G.circle("fill", K.X(cx), K.Y(sb[2] + 5 * k), 3.7 * k * K.sc)

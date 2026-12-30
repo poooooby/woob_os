@@ -67,7 +67,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   local SC = { optScreen = loadSibling(mod, "src/options_screen.lua"), optWindow = loadSibling(mod, "src/apps/options.lua"),
                modsScreen = loadSibling(mod, "src/mods_screen.lua"),
                controlsScreen = loadSibling(mod, "src/controls_screen.lua"),
-               hintKeys = loadSibling(mod, "src/hint_keys.lua"), haptics = loadSibling(mod, "src/haptics.lua"),
+               touchKeep = loadSibling(mod, "src/touchkeep.lua"), hintKeys = loadSibling(mod, "src/hint_keys.lua"), haptics = loadSibling(mod, "src/haptics.lua"),
                sfx = loadSibling(mod, "src/sfx.lua"),
                gbOptions = loadSibling(mod, "src/gb/options.lua"), keyboard = loadSibling(mod, "src/keyboard.lua"),
                trainerCard = loadSibling(mod, "src/gb/trainercard.lua"),
@@ -1148,7 +1148,15 @@ return function(mod, loadSibling, optionsRow, fontData)
     end
   end
   env.battleUi = function() return SC.bu ~= nil end
-  Sh = makeShell(mod, { require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch, battleUi = SC.bu,
+  env.padSetting = function() return Sh.padSetting() end
+  if SC.touchKeep then
+    SC.keep = SC.touchKeep({ engine = engine, kit = Kit, T = T, setting = env.padSetting,
+      show = function() Sh.showPad() end, se = function(name) Sh.se(name) end,
+      touchOnly = function() return env.hintKeys ~= nil and env.hintKeys.touchOnly() end,
+      now = function() return love and love.timer and love.timer.getTime() or 0 end,
+      log = function(fmt, ...) mod.log:warn(fmt, ...) end })
+  end
+  Sh = makeShell(mod, { touchKeep = SC.keep, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch, battleUi = SC.bu,
                         notify = Nt, tick = tick, session = session, townmap = TownMap, host = Host, frame = frame,
                         scenes = SC.host,
                         fieldDraw = function(G, vp, free, t)

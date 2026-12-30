@@ -45,20 +45,29 @@ All notable changes to this mod are documented here, in
 - **R-Bay and the GTS show what you already have**: a small Poké Ball by the name of a Pokémon whose species is in
   your party or Boxes. On every game.
 
+- **Show Touch Pad**: with the game's touch pad turned off and no controller or keyboard in use, tap the screen and a
+  button brings it back, at the title and in the game. Turning it off by touch in OPTIONS asks first. On every game.
+
 ### Changed
 - **A new look for every screen**, after the battle and dialogue boxes: framed panels, glossy buttons and tabs, bold
-  lettering, in all five themes and on every game. Notifications wear their app's colour.
-- **Dark and OLED** carry more of each screen's colour, and their small words are brighter.
+  lettering, in all five themes and on every game, the phone calls in the field too. Notifications wear their app's
+  colour.
+- **Dark** and **Retro Dark** are lighter: brighter panels and buttons, more of each screen's colour behind them. OLED
+  stays black, with more colour too. Small words are brighter in all three.
 - **Bigger on a phone held upright**: every full-screen menu, the PC and WoobPad are larger on tall screens, and small
   words are lifted the most. The Pokémon menu fills its cards with a large picture, the types by name and a wide HP bar;
   the summary's text, picture and rows are bigger too.
 - **One set of buttons for a thumb**: on a phone held upright the way back, Close, the previous / next arrows, tabs, rows
   and menus are the same shape and size on every screen, from the summary and the Pokédex to Settings and the PC's apps.
   A tap a little beside a small button still counts.
+- **Bigger on a phone held sideways**: played by touch, the full-screen menus, the PC and WoobPad are larger there too,
+  with taller tabs, rows and arrows. Settings' sections and languages scroll.
 - **Menus over a list** (the Pokémon menu's, the Bag's) no longer let the words under them show through.
 
 ### Fixed
-- The dark themes: an evolution's flash and sparkles are white, and the nickname keyboard's Shift and Delete can be seen.
+- The dark themes: an evolution's flash and sparkles are white, and the nickname keyboard's Shift and Delete can be seen,
+  a letter's paper is white and Condition's sheen is gold.
+- **The Casino's lobby**: a long prize name no longer runs over its price.
 - **The touch battle panel flashing**: with an older WoobleView (before 0.21.0) the panel and the touch pad took turns
   every frame. The panel stays up.
 - **GTS**: the list of species to ask for can be dragged past its first page.

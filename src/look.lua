@@ -20,9 +20,9 @@ local min, max, abs, floor = math.min, math.max, math.abs, math.floor
 local WHITE, BOARD, SLATE = { 255, 255, 255 }, { 46, 52, 74 }, { 104, 114, 138 }
 local PAPER = {
   light = { { 255, 255, 255 }, { 232, 238, 248 }, { 150, 162, 188 } },
-  dark = { { 64, 68, 84 }, { 44, 48, 62 }, { 112, 120, 146 } },
+  dark = { { 84, 90, 112 }, { 60, 65, 85 }, { 140, 148, 176 } },
   retro = { { 255, 253, 244 }, { 240, 236, 219 }, { 104, 112, 140 } },
-  retroDark = { { 48, 56, 98 }, { 34, 41, 74 }, { 92, 108, 160 } },
+  retroDark = { { 60, 70, 120 }, { 45, 54, 96 }, { 112, 128, 184 } },
   oled = { { 24, 26, 33 }, { 8, 9, 13 }, { 74, 80, 100 } },
 }
 -- (small panes -- a grid's cells, chips -- keep a thinner frame: the big ones lead)
@@ -101,7 +101,7 @@ return function(K, deps)
   end
   -- (the dark themes' paper takes a little of the screen's colour, or every screen is the same grey ; K.mix keeps
   -- each one made)
-  local TINGE = { dark = 0.13, oled = 0.07 }
+  local TINGE = { dark = 0.18, oled = 0.07 }
   local function ground()
     local P = paper()
     local k, c = TINGE[K.themeName()], K.accentNow()
@@ -153,6 +153,11 @@ return function(K, deps)
     local P = PAPER.dark
     if tint then return Lk.box(b, rad, tint, tint, tint, 0, small and 0.8 or 1.3, 0, 1, 1.12, 0.84) end
     return Lk.box(b, rad, P[1], P[2], edge or P[3], small and SMALL or 0.9, small and 0.8 or 1.3, 0, 1, 0.92, 0.8)
+  end
+  -- a phone call's box in the field: night's paper, framed in c, `a` as it comes and goes
+  function Lk.call(b, rad, c, a)
+    local P = PAPER.dark
+    return Lk.box(b, rad, P[1], P[2], c, BIG, 1.5, 0, a, 0.92, 0.8)
   end
   -- (its lip inside b: a row of keys stays where it was)
   function Lk.key(b, rad, c, a)
