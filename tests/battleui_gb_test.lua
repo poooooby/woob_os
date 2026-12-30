@@ -90,11 +90,11 @@ end
 run.loader.events:emit("game.ready", { game = game })
 local rows = {}
 for _, r in ipairs(run.loader.optionSchemas.woob_os) do rows[r.key] = r end
-T.check(rows.battleUi and rows.touchMatchup and rows.touchMatchup.visible_if.key == "battleUi", "its options, Type Matchup under it")
+T.check(rows.battleUi and rows.touchMatchup and rows.touchMatchup and rows.touchMatchup.visible_if.key == "modernUi" and not rows.touchBattle and not rows.fieldCalls, "its options under Modern UI, the GBA games' left out")
 local opts = run.loader.modOptions
 opts.woob_os = opts.woob_os or {}
 local o = opts.woob_os
-o.modernMenus, o.battleUi, o.touchMatchup = true, nil, "detailed"
+o.modernUi, o.battleUi, o.touchMatchup = true, nil, "detailed"
 
 -- ------- the engine's own battle
 local function mon(sp, lv)
@@ -154,11 +154,11 @@ T.check(hud ~= false, "another screen over the battle: the game's own")
 stack.states[#stack.states] = nil
 draws(2)
 T.check(hud == false, "gone: ours")
-o.modernMenus = false
+o.modernUi = false
 clock = clock + 3
 draws(2)
-T.check(hud ~= false, "Modern Menus off: the game's own")
-o.modernMenus = true
+T.check(hud ~= false, "Modern UI off: the game's own")
+o.modernUi = true
 clock = clock + 3
 draws(30)
 

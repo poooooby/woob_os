@@ -73,6 +73,8 @@ return function(engine, deps)
     if done then return end
     local Sh = deps.Sh
     if not (Sh and Sh.free and Sh.openFull) then return end
+    -- (Modern UI off: nothing to ask about)
+    if deps.modern and not deps.modern() then return end
     local t = No.now()
     if not Sh.free(game) then freeSince = nil return end
     if not freeSince then freeSince = t end

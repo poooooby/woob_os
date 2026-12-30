@@ -31,6 +31,9 @@ local STYLE = {
   trainer = { PURPLE, "medal" }, trainer_link = { PURPLE, "medal" }, pokenav = { ORANGE, "radar" }, option = { GREY, "gear" },
   mods = { TEAL, "appstore" }, exit = { GREY, "power" }, retire = { ORANGE, "shoes" }, retire_frontier = { ORANGE, "shoes" },
 }
+-- (other mods' rows that say nothing of a picture: one that suits them, by the row's key. Only the picture: a row
+-- renamed or translated has the stand-in)
+local SUITS = { ["=TROPHIES"] = "trophy", kanto_pinball = "gamepad" }
 -- (another mod's: one of these, always the same for the same row)
 local OTHER = { { 232, 74, 150 }, { 0, 150, 200 }, { 116, 104, 232 }, { 236, 92, 60 }, { 214, 120, 20 }, { 178, 72, 200 } }
 local STAND_IN = "cube"
@@ -111,7 +114,7 @@ return function(engine, deps)
     t.color, t.glyph, t.other = st and st[1] or nil, st and st[2] or nil, st == nil
     if not st then
       t.color = colour(e.color) or OTHER[hash(t.key) % #OTHER + 1]
-      t.glyph = type(e.glyph) == "string" and deps.glyphs and call(deps.glyphs, e.glyph) and e.glyph or STAND_IN
+      t.glyph = type(e.glyph) == "string" and deps.glyphs and call(deps.glyphs, e.glyph) and e.glyph or SUITS[t.key] or STAND_IN
     end
   end
 

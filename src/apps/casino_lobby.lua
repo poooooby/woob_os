@@ -1896,7 +1896,7 @@ return function(env, Ck, Cs, st, games, nameKey, tagKey, session)
     local vw = K.width(view, fs) + 4
     -- (K.fit stops at a floor: a title that still doesn't fit beside the link gives way to it)
     local room = w - vw - 8
-    if K.width(cap, fs) <= room then K.bold(cap, x + 3, inLine(y + 2.2, fs), fs, RK.ash) end
+    if K.boldWidth(cap, fs) <= room - 1 then K.bold(cap, x + 3, inLine(y + 2.2, fs), fs, RK.ash) end
     K.bold(view, x + w - vw - 3, inLine(y + 2.2, fs), fs, RK.amber)
     K.chevron(x + w - 3.6, y + 2.2 + lineOf(fs) * 0.5, 1.4 * z, RK.amber, 1)
     local headH = 3 + lineOf(fs) + 1.2

@@ -196,6 +196,7 @@ return function(mod)
     if ok and v ~= nil then return v end
     return default
   end
+  SC.tree = loadSibling(mod, "src/options_tree.lua")(option)
   -- (each modern menu's own option, under Modern Menus)
   local MENU_OPTION = { bag = "menuBag", party = "menuParty", summary = "menuSummary", evolution = "menuEvolution",
                         catch = "menuCatch" }
@@ -1200,7 +1201,7 @@ return function(mod)
   end
   -- (the mod's option: off, the game's own Pokédex everywhere and no app; read when asked, never per frame)
   -- (the Pokédex: one of Modern Menus' categories, so off with it)
-  env.dexOption = function() return option("modernMenus", true) ~= false and option("pokedex", true) ~= false end
+  env.dexOption = function() return SC.tree.menu("pokedex") end
   -- (the WoobPad option: off, no START row, and the game's own PokéNav)
   env.padOption = function() return option("woobpad", true) ~= false end
   -- (WoobleSpawns, modern_spawns: the wild Pokémon it places, for the Where tab; its species by id, a
@@ -1751,7 +1752,7 @@ return function(mod)
   if SC.fieldCall and env.phone and Kit then
     SC.calls = SC.fieldCall({
       K = Kit, T = T, engine = engine, now = env.now, se = env.se, phone = env.phone, glyph = Desktop.glyph,
-      on = function() return option("desktop", true) ~= false and option("fieldCalls", true) ~= false end,
+      on = function() return option("desktop", true) ~= false and SC.tree.on("fieldCalls", true) end,
       area = function(vp) return Sh and Sh.touchArea and Sh.touchArea(vp) or nil end,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end,
     })
@@ -1764,15 +1765,8 @@ return function(mod)
     bridge = function() return engine("src.render.SecondScreen") end,
     log = function(fmt, ...) mod.log:warn(fmt, ...) end,
   }) or nil
-  -- a battle's touch panel (src/battlepad.lua; the option "touchBattle", under Modern Menus). Kanto Gear's screen has a
+  -- a battle's touch panel (src/battlepad.lua; the option "touchBattle", under Modern UI). Kanto Gear's screen has a
   -- battle's commands already: with it on there's no panel, and no option for one
-  SC.dropOptions = function(m, rows)
-    local keep = {}
-    for _, r in ipairs(rows) do
-      if r.key ~= "touchBattle" and r.key ~= "touchMatchup" then keep[#keep + 1] = r end
-    end
-    m.options:define(keep)
-  end
   -- (asked once every mod's loaded, then kept: mod.find makes a handle a call)
   SC.other = function(id)
     SC.others = SC.others or {}
@@ -1810,7 +1804,7 @@ return function(mod)
       local view = SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = say })
       SC.padView, SC.padWords = view, words
       SC.pad = SC.battlePad(engine, { K = Kit, T = T, view = view, now = env.now, typeName = env.typeName,
-        on = function() return option("modernMenus", true) ~= false and option("touchBattle", false) == true end,
+        on = function() return SC.tree.on("touchBattle", false) end,
         eff = function() return option("touchMatchup", "limited") end,
         -- (OmniUI's overlay on: it keeps the battle's bar away for its own console, which takes no touches)
         omni = SC.omniOn,
@@ -1860,7 +1854,7 @@ return function(mod)
     end
   end
   env.touchBattle = function() return SC.pad ~= nil and not SC.kantoGear() end
-  -- the START menu for touch (src/startpad.lua; the option "touchStart", under Modern Menus): the same buttons, a view
+  -- the START menu for touch (src/startpad.lua; the option "touchStart", under Modern UI): the same buttons, a view
   -- of its own
   if SC.startPad and SC.startView and SC.padWords then
     local okS, errS = pcall(function()
@@ -1869,7 +1863,7 @@ return function(mod)
       SC.startPadView = view
       local P3 = function() return engine("src.core.game3.pokemon") end
       local padDeps = { K = Kit, T = T, view = view, now = env.now, haptic = env.haptic, omni = SC.omniOn,
-        on = function() return option("modernMenus", true) ~= false and option("touchStart", false) == true end,
+        on = function() return SC.tree.on("touchStart", false) end,
         se = function(name) Sh.se(name) end, log = SC.say,
         glyphs = function(name) return Icons ~= nil and Icons.has(name) end,
         order = function() return Settings and Settings.get("startOrder", nil) or nil end,
@@ -1903,7 +1897,7 @@ return function(mod)
     end
   end
   env.touchStart = function() return SC.start ~= nil end
-  -- the dialogue boxes in WoobOS's look (src/dialogue.lua; the option "dialogueBoxes", under Modern Menus): its answers
+  -- the dialogue boxes in WoobOS's look (src/dialogue.lua; the option "dialogueBoxes", under Modern UI): its answers
   -- on buttons of their own
   if SC.dialogue and SC.dialogueView and SC.dialogueLooks and SC.dialogueShaders and SC.padWords then
     local okD, errD = pcall(function()
@@ -1911,7 +1905,7 @@ return function(mod)
       SC.dlgView = SC.dialogueView(Kit, env, { words = SC.padWords, keys = keys, shaders = SC.dialogueShaders, log = SC.say })
       SC.dlg = SC.dialogue(engine, { K = Kit, T = T, view = SC.dlgView, looks = SC.dialogueLooks, who = SC.dialogueWho, now = env.now,
         haptic = env.haptic, omni = SC.omniOn, log = SC.say, has = Tf and Tf.has,
-        on = function() return option("modernMenus", true) ~= false and option("dialogueBoxes", false) == true end,
+        on = function() return SC.tree.on("dialogueBoxes", false) end,
         tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end })
     end)
     if not okD then
@@ -1920,7 +1914,7 @@ return function(mod)
     end
   end
   env.dialogueBoxes = function() return SC.dlg ~= nil end
-  -- a battle's boxes, words and menus in WoobOS's look (src/battleui.lua; the option "battleUi", under Modern Menus)
+  -- a battle's boxes, words and menus in WoobOS's look (src/battleui.lua; the option "battleUi", under Modern UI)
   if SC.battleUi and SC.battleUiView and SC.battleUiShaders and SC.dlg and SC.padWords then
     local okU, errU = pcall(function()
       local function part(id, name)
@@ -1932,7 +1926,7 @@ return function(mod)
       SC.buView = SC.battleUiView(Kit, env, { words = SC.padWords, keys = keys(), dialogue = talk, shaders = SC.battleUiShaders, log = SC.say })
       SC.bu = SC.battleUi(engine, { seeing = function() return Sh ~= nil and Sh.seeing() end, K = Kit, T = T, view = SC.buView, dlg = SC.dlg, now = env.now, haptic = env.haptic,
         omni = SC.omniOn, log = SC.say, pad = SC.pad,
-        on = function() return option("modernMenus", true) ~= false and option("battleUi", false) == true end,
+        on = function() return SC.tree.on("battleUi", false) end,
         eff = function() return option("touchMatchup", "limited") end,
         tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end,
         uiMap = function() local f = part("gen3-hd-sprites", "uiMap") return f and f() or nil end,
@@ -1992,7 +1986,7 @@ return function(mod)
   if not okI then mod.log:warn("the desktop's hooks failed: %s", tostring(errI)) end
   local RealShop = makeRealShop and makeShop and ShopThemes and env.mart and makeRealShop(engine, {
     Sh = Sh, base = env.mart, T = T, makeShop = makeShop, themes = ShopThemes, clerk = env.clerk, place = placeName,
-    on = function() return option("realShops", true) ~= false end,
+    on = function() return SC.tree.on("realShops", true) end,
     log = function(fmt, ...) mod.log:warn(fmt, ...) end,
   }) or nil
   env.realShop = RealShop
@@ -2007,7 +2001,7 @@ return function(mod)
   if makePokecenter and makeHealmon then
     env.pokecenter = makeHealmon({
       K = env.K, T = T, now = env.now, monIconOf = env.monIconOf,
-      on = function() return option("pokecenter", true) ~= false end,
+      on = function() return SC.tree.on("pokecenter", true) end,
       probe = makePokecenter(engine, { titled = T and T.titled,
         info = function(mon) return env.bx and env.bx.info and env.bx.info(mon, T) or nil end }),
     })
@@ -2040,7 +2034,7 @@ return function(mod)
       -- (Modern Menus, then the category's own -- Bag / Pokémon Menu / Summary -- and Battle Menus for one in a
       -- battle: each shown in the options only while Modern Menus is on)
       Sh = Sh, on = function(kind, battle)
-        if option("modernMenus", true) == false then return false end
+        if not SC.tree.on("modernMenus", true) then return false end
         local key = MENU_OPTION[kind]
         if key and option(key, true) == false then return false end
         if battle and option("menuBattle", true) == false then return false end
@@ -2048,7 +2042,7 @@ return function(mod)
       end,
       feed = function(input) Sh.feedHost(input) end,
       -- (a battle's menus on the Kanto Gear's screen: the option, with Kanto Gear there to stand down)
-      gear = function() return option("gearMenus", true) == true and Gear ~= nil and Gear.bound() end,
+      gear = function() return SC.tree.menu("gearMenus") and Gear ~= nil and Gear.bound() end,
       partyUi = function(s) return env.party and env.party.partyUi(s) or nil end,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end,
     })
@@ -2059,7 +2053,7 @@ return function(mod)
     Apps.register({ id = "notice", labelKey = "notice.title", label = "Notice", glyph = "pokeball",
                     color = { 10, 132, 255 }, order = 99, pad = false, available = function() return false end,
                     window = function(ctx, e) return noticeWindow(ctx, e) end })
-    env.notice = makeNotice(engine, { Sh = Sh, Settings = Settings, modId = mod.id or "woob_os",
+    env.notice = makeNotice(engine, { modern = function() return option("modernUi", true) ~= false end, Sh = Sh, Settings = Settings, modId = mod.id or "woob_os",
                                       log = function(fmt, ...) mod.log:warn(fmt, ...) end })
   end
   -- the moments we stage (src/scenes.lua): an evolution, a catch's page and a Pokémon's nickname, full screen
@@ -2092,7 +2086,7 @@ return function(mod)
     local Scenes = SC.make(engine, {
       Sh = Sh, log = warn,
       on = function(kind)
-        if option("modernMenus", true) == false then return false end
+        if not SC.tree.on("modernMenus", true) then return false end
         return option(MENU_OPTION[kind] or "", true) ~= false
       end,
       evolve = SC.evolve(engine, { kit = Kit, log = warn }),
@@ -2122,7 +2116,7 @@ return function(mod)
         return (g == "firered" or g == "leafgreen") and "frlg" or "rse"
       end,
       on = function()
-        return option("modernMenus", true) ~= false and option("menuOptions", true) ~= false
+        return SC.tree.menu("menuOptions")
       end })
     env.optionsScreen = SC.options
     if type(optionsRow) == "table" then
@@ -2135,7 +2129,7 @@ return function(mod)
     if SC.modsScreen then
       env.modsScreen = SC.modsScreen(engine, { Sh = Sh, Os = SC.options, T = T, gen = 3,
         log = function(fmt, ...) mod.log:warn(fmt, ...) end,
-        on = function() return option("modernMenus", true) ~= false and option("menuMods", true) ~= false end })
+        on = function() return SC.tree.menu("menuMods") end })
     end
     -- CONTROLS (OPTIONS > Controls), a page of the same window (src/controls_screen.lua)
     if SC.controlsScreen then
@@ -2167,7 +2161,7 @@ return function(mod)
                     window = function(ctx, e) return SC.trainerCardWindow(ctx, e) end })
     SC.tc = SC.trainerCard(engine, {
       Sh = Sh, T = T, kit = Kit, dex = env.dex, gameId = function() return Sh.gameId and Sh.gameId() or "firered" end,
-      on = function() return option("modernMenus", true) ~= false and option("menuTrainerCard", true) ~= false end,
+      on = function() return SC.tree.menu("menuTrainerCard") end,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end,
     })
     env.trainerCard = SC.tc
@@ -2191,8 +2185,11 @@ return function(mod)
       local okU, errU = pcall(SC.bu.wrap)
       if not okU then mod.log:warn("the battle's boxes keep their own look: %s", tostring(errU)) end
     end
-    -- (Kanto Gear on: the touch panel's options out of the list -- MODS, OPTIONS, the launcher's)
-    if not env.touchBattle() then pcall(SC.dropOptions, mod, loadSibling(mod, "options.lua")) end
+    -- (the options as a tree, without what this game hasn't got -- and, Kanto Gear on, the touch panel's)
+    pcall(function()
+      SC.tree.define(mod, loadSibling(mod, "options.lua"), { pokegear = true, touchBattle = not env.touchBattle(),
+        fieldCalls = not (env.phone and env.phone.family and env.phone.family() == "emerald") })
+    end)
     if SC.tc then
       local okT, errT = pcall(SC.tc.wrap)
       if not okT then mod.log:warn("the game keeps its own trainer card: %s", tostring(errT)) end

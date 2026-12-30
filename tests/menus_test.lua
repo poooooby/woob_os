@@ -293,6 +293,9 @@ do
   o.modernMenus = false
   T.check(not Mn.allowed("bag", false) and not Mn.allowed("party", false) and not Mn.allowed("summary", false)
           and not X._test.env.dexOption(), "Modern Menus off: every one, the Pokédex too")
+  o.modernMenus, o.modernUi = nil, false
+  T.check(not Mn.allowed("bag", false) and not X._test.env.dexOption(), "Modern UI off: Modern Menus' too")
+  o.modernUi = nil
   L.modOptions.woob_os = keep
   -- (the options page: each one shown only with Modern Menus on)
   local rows = dofile("mods/woob_os/options.lua")
@@ -300,7 +303,7 @@ do
   for _, r in ipairs(rows) do
     if r.visible_if and r.visible_if.key == "modernMenus" and r.visible_if.equals == true then under[#under + 1] = r.key end
   end
-  T.eq(table.concat(under, " "), "pokedex menuBag menuParty menuSummary menuOptions menuMods menuEvolution menuCatch menuTrainerCard menuBattle touchBattle touchStart dialogueBoxes battleUi gearMenus",
+  T.eq(table.concat(under, " "), "pokedex menuBag menuParty menuSummary menuTrainerCard menuBattle gearMenus menuEvolution menuCatch menuOptions menuMods",
        "under Modern Menus: " .. table.concat(under, " "))
   for _, r in ipairs(rows) do
     local n = #r.label:gsub("[\128-\191]", "")

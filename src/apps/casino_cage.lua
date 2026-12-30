@@ -624,8 +624,13 @@ return function(ctx, env)
   end
   -- a text's size made to fit a width (K.fit never goes under 3.5: the small print here does)
   local function fitS(text, size, w)
-    local tw = K.width(text, size)
-    return (tw > w and tw > 0) and size * w / tw or size
+    -- (measured again: a phone's small words are lifted, so they don't shrink evenly)
+    for _ = 1, 6 do
+      local tw = K.width(text, size)
+      if tw <= w + 0.05 or tw <= 0 then break end
+      size = size * w / tw
+    end
+    return size
   end
   local function panel(b, a)
     Ck.chamfer(b, 2.4, RK.gunmetal, 0.9 * (a or 1), RK.slate, 0.9 * (a or 1))
@@ -1221,6 +1226,12 @@ return function(ctx, env)
     local cardsH = stacked and cardH * 2 + gap or cardH
     local footH = 5.6 * z
     if cardsH + stepH + tileH + gap * 2 + footH > h then footH = 0 end
+    -- (a phone on its side: the note's room to the amount, its words over it; the cut's on Cash Out too)
+    local capH = 3.6 * z * 1.4
+    if K.side() and z < 1 then
+      footH, stepH = 0, stepH + footH
+      capH = max(capH, K.lineH(3.6 * z) * 1.3)
+    end
     local total = cardsH + stepH + tileH + gap * 2 + footH
     local oy = y + max(0, (h - total) * 0.34)
     -- the balances: Pokédollars as a wad of notes, R-Chips in stacks
@@ -1275,11 +1286,11 @@ return function(ctx, env)
     local n = STEPS[st.step]
     local cap = 3.6 * z
     caption(T("cage.amount"), x + 1, ay0, w - 2, cap, RK.white)
-    stepper(K.R(x, ay0 + cap * 1.4, w, stepH - cap * 1.4), n, false, st.focus == 1, A.DOWN, A.UP)
+    stepper(K.R(x, ay0 + capH, w, stepH - capH), n, false, st.focus == 1, A.DOWN, A.UP)
     -- the tiles
     local ty = ay0 + stepH + gap
     local g2 = 2.4 * z
-    local allW = max(30 * z, w * 0.25)
+    local allW = max(30 * z, w * (K.side() and 0.29 or 0.25))
     local tw = (w - allW - g2 * 2) / 2
     tile(K.R(x, ty, tw, tileH), T("cage.buyTile"), true, n * Cs.RATE, false, n, 1, st.focus == 2 and st.col == 1, A.BUY,
       cash < n * Cs.RATE)
@@ -1328,9 +1339,9 @@ return function(ctx, env)
     -- (upright: the piece, its name and worth share the room over the count and Trade; short: the piece at the left)
     local th = K.tap(10)
     local upper = b[4] - 8 - th * 2
-    local icon = tall and min(34, b[3] * 0.5, upper - 17) or min(30, b[4] - 10)
+    local icon = tall and min(34, b[3] * 0.5, upper - (K.side() and 21 or 17)) or min(30, b[4] - 10)
     local ix = tall and b[1] + (b[3] - icon) / 2 or b[1] + 5
-    local iy = tall and b[2] + 3 + max(0, (upper - icon - 16) * 0.45) or b[2] + (b[4] - icon) / 2 - 1.2
+    local iy = tall and b[2] + 3 + max(0, (upper - icon - (K.side() and 20 or 16)) * 0.45) or b[2] + (b[4] - icon) / 2 - 1.2
     local cx = ix + icon / 2
     if mv.picOf ~= r.id then mv.picOf, mv.picAt = r.id, t end
     local e = K.outBack(min(1, (t - mv.picAt) / 0.3))
@@ -1451,7 +1462,7 @@ return function(ctx, env)
         y2, left = y2 + 4.6, left - 4.6
       end
       if r.offer then
-        if left >= 12 then
+        if left >= (K.side() and 14 or 12) then
           caption(T("cage.appraised"), tx, y2 + 0.4, tw, 3.5, nil, "center")
           y2, left = y2 + 4.2, left - 4.2
         end

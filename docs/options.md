@@ -2,7 +2,7 @@
 
 In the game's OPTIONS menu, WOOBOS opens these directly. They're also under MODS > WoobOS.
 
-They're in WoobOS's own Settings app too, on the PC and WoobPad: the takeovers and Modern Menus under Features,
+They're in WoobOS's own Settings app too, on the PC and WoobPad: Desktop, WoobPad and Modern UI, with everything under it, under Features,
 the 24-hour clock and the boot screen under Display, Menu Sounds and Haptics under Gameplay, Map Objectives and Invert X / Y under Map. Those are the
 same switches in both places. The theme, the text size and Overworld GPS are kept by Settings as well: for those,
 whichever place you changed last is the one that counts.
@@ -11,37 +11,38 @@ whichever place you changed last is the one that counts.
 
 | Option | Choices | Default | What it does |
 |---|---|---|---|
-| Desktop | On / Off | On | Off: every PC opens the game's own menu, and WoobPad, the 3D Town Map, the Pokédex, the field's banners, WoobOS's phone calls and the daily swarm are off too. |
-| Boot Screen | On / Off | On | The W boot screen before the desktop. |
-| 24-Hour Clock | On / Off | Off | The clock as 15:30 instead of 3:30 PM, on the PC and WoobPad. |
 | Theme | Light / Dark / OLED / Retro / Retro Dark | Light | The look of every WoobOS screen. Light, Dark and OLED are glass, each screen in a colour of its own (the Pokémon's type, the Bag's pocket, the app's) with slanted title plates and tabs; OLED's backgrounds are true black. Retro and Retro Dark are after the GBA games' own menus: flat cream or navy panels with hard frames, square corners and striped backgrounds, in a pixel typeface (Settings > Display > Typeface changes it), with a retro-futuristic PC and an item lift in place of the pad's beam. The market stalls keep their scene for the time of day. |
 | Text Size | Normal / Large / Larger | Normal | Bigger text in every app. |
 | Button Hints | Auto / On / Off | Auto | The row at the foot of WoobOS's screens that says what each button does. Auto hides it while you play by touch with no controller connected, and the screen gets the room. Also in Settings > Display. |
-| Haptics | On / Off | On | A light rumble on a controller, or a phone's own vibration, for what matters in WoobOS's screens: something put down, opened or switched, the next Pokémon, Pocket or page, something that can't be done, a win. As strong as the game's VIBRATION setting, and off with it. |
+| 24-Hour Clock | On / Off | Off | The clock as 15:30 instead of 3:30 PM, on the PC and WoobPad. |
 | Menu Sounds | On / Off | On | WoobOS's own sounds in its menus and apps, as loud as the game's SFX VOL. Off, they use the game's. Also in Settings > Gameplay. |
+| Haptics | On / Off | On | A light rumble on a controller, or a phone's own vibration, for what matters in WoobOS's screens: something put down, opened or switched, the next Pokémon, Pocket or page, something that can't be done, a win. As strong as the game's VIBRATION setting, and off with it. |
+| Desktop | On / Off | On | Off: every PC opens the game's own menu, and WoobPad, the 3D Town Map, the Pokédex, the field's banners, WoobOS's phone calls and the daily swarm are off too. |
+| Boot Screen | On / Off | On | The W boot screen before the desktop. |
 | WoobPad | On / Off | On | Off: no WoobPad and no notification banners over the field (the PC still shows them), and the START menu's PokéNav (Ruby, Sapphire, Emerald) and Pokégear (Gold, Silver, Crystal) are the game's own. |
-| Pokégear | On / Off | On | Gold, Silver and Crystal. Off: the game's own Pokégear. |
-| Real Shops | On / Off | On | Off: every shop counter opens the game's own shop menu. |
-| Pokémon Center | On / Off | On | The healing machine's monitor over the room while your team heals. Off: the game's machine alone. |
-| Modern Menus | On / Off | On | WoobOS's look for the game's menus, each with its own switch below (shown while it's on). Off: the game's own, every one. |
-| - Pokédex | On / Off | On | Off: the game's own Pokédex, and no Pokédex app. Shown while Modern Menus is on. |
-| - Bag | On / Off | On | The Bag, from the START menu and in battle; on FireRed, LeafGreen, Ruby, Sapphire and Emerald also choosing from it (planting a Berry, the Berry Blender, the PC's items, selling, the Battle Pyramid). Off: the game's own Bag. Shown while Modern Menus is on. |
-| - Pokémon Menu | On / Off | On | The Pokémon menu, and choosing from it (giving and using items, a team, the Move Tutor). Off: the game's own. Shown while Modern Menus is on. |
-| - Options | On / Off | On | OPTIONS in glass: whole names, switches and arrows, the rows other mods add tagged and set apart, and each mod's options page with its options as a tree and their descriptions. Off: the game's own. Shown while Modern Menus is on. |
-| - Mods | On / Off | On | MODS in glass: the installed mods in a section for each kind, each with its switch and where it stands, and a page of its own with its options, load order and what it may touch. Off: the game's own. Shown while Modern Menus is on. |
-| - Summary | On / Off | On | A Pokémon's summary, choosing a move to forget, and choosing a move for an Ether, a PP Up or the Move Deleter (Red to Crystal). Off: the game's own. Shown while Modern Menus is on. |
-| - Evolution | On / Off | On | A Pokémon evolving, full screen with light and sparkles: the old one and the new one trading places, the flash, the new one. Off: the game's own. Shown while Modern Menus is on. |
-| - Catch & Name | On / Off | On | After a first catch, the Pokémon's Pokédex page and the question to nickname it, with a modern keyboard; the same keyboard for every Pokémon's nickname (a catch, an Egg, a gift). Off: the game's own. Shown while Modern Menus is on. |
-| - Trainer Card | On / Off | On | The trainer card full screen in glass: a foil card in its tier's colour that turns over to your badges and your records. Off: the game's own. Shown while Modern Menus is on. |
-| - Battle Menus | On / Off | On | Off: the game's own Bag, Pokémon menu and summary in a battle (out of battle, as their own switches say). Shown while Modern Menus is on. |
-| - Touch Battle | On / Off | Off | FireRed, LeafGreen, Ruby, Sapphire, Emerald, on a phone held upright: a battle's commands as big buttons in the space under the picture. Shown while Modern Menus is on; not with Kanto Gear, whose screen has a battle's commands. |
-| - Touch START | On / Off | Off | FireRed, LeafGreen, Ruby, Sapphire, Emerald: START as big keys, at the foot of an upright screen or down the side of a wide one, other mods' entries included, and the save screen with it. Hold a key to move it (SELECT with a controller). Not while OmniUI draws the menu. |
-| - Dialogue | On / Off | Off | FireRed, LeafGreen, Ruby, Sapphire, Emerald: what people say, signs, Yes / No and lists of answers in WoobOS's theme, with a look of their own for trainers. Not in battles (Battle UI has those), nor while OmniUI draws the boxes. |
-| - Battle UI | On / Off | Off | A battle's HP boxes, words, commands, moves and Yes / No in WoobOS's theme, with effects for conditions, low HP, hits and gimmicks. Shown while Modern Menus is on; not while OmniUI is on. |
-| - Type Matchup | Detailed / Limited / Off | Limited | How well each move does, on the move buttons of Touch Battle and Battle UI. Detailed: the number, always. Limited: words, for species you've battled before or caught. Shown while Touch Battle or Battle UI is on. |
-| - Kanto Gear Battle Menus | On / Off | On | With Kanto Gear showing its own screen (a second display, or beside the game), a battle's Bag, Pokémon menu and summary open there, larger, and the battle stays on the game's screen. Shown while Modern Menus is on. |
-| Phone Calls | On / Off | On | Emerald. A call while you're out walking rings in a WoobOS banner, to accept or decline, and plays in a small box with the caller's picture. A story call can only be accepted. Off: the game's own call window. Also in Settings > Features. |
 | Map Objectives | Enabled / Spoilers / Off | Enabled | A small window on the 3D map with the place's story moments, Gyms, key items, people and shops, ticked once done. Enabled keeps story moments still ahead as ???; Spoilers names them. |
 | Overworld GPS | On / Off | Off | With a waypoint set, an arrow by your trainer on the field points the way (FireRed, LeafGreen, Ruby, Sapphire, Emerald, Gold, Silver, Crystal). |
 | Map: Invert X | On / Off | Off | The 3D map's camera turns the other way. |
 | Map: Invert Y | On / Off | Off | The 3D map's camera tilts the other way. |
+| **Modern UI** | On / Off | On | WoobOS's screens in place of the game's: battles, touch controls, dialogue, shops, the Pokémon Center and every menu. While it's on, each has its own switch under it (a "-" here). Off: the game's own, every one. |
+| - Battle UI | On / Off | Off | A battle's HP boxes, words, commands, moves and Yes / No in WoobOS's theme, with effects for conditions, low HP, hits and gimmicks. Not while OmniUI is on. |
+| - Touch Battle | On / Off | Off | FireRed, LeafGreen, Ruby, Sapphire, Emerald, on a phone held upright: a battle's commands as big buttons in the space under the picture. Not with Kanto Gear, whose screen has a battle's commands. |
+| - Type Matchup | Detailed / Limited / Off | Limited | How well each move does, on the move buttons of Touch Battle and Battle UI. Detailed: the number, always. Limited: words, for species you've battled before or caught. |
+| - Touch START | On / Off | Off | FireRed, LeafGreen, Ruby, Sapphire, Emerald: START as big keys, at the foot of an upright screen or down the side of a wide one, other mods' entries included, and the save screen with it. Hold a key to move it (SELECT with a controller). Not while OmniUI draws the menu. |
+| - Dialogue | On / Off | Off | FireRed, LeafGreen, Ruby, Sapphire, Emerald: what people say, signs, Yes / No and lists of answers in WoobOS's theme, with a look of their own for trainers. Not in battles (Battle UI has those), nor while OmniUI draws the boxes. |
+| - Real Shops | On / Off | On | Off: every shop counter opens the game's own shop menu. |
+| - Poké Center | On / Off | On | The healing machine's monitor over the room while your team heals. Off: the game's machine alone. |
+| - Pokégear | On / Off | On | Gold, Silver and Crystal. Off: the game's own Pokégear. |
+| - Phone Calls | On / Off | On | Emerald. A call while you're out walking rings in a WoobOS banner, to accept or decline, and plays in a small box with the caller's picture. A story call can only be accepted. Off: the game's own call window. Also in Settings > Features. |
+| - Modern Menus | On / Off | On | WoobOS's look for the game's menus, each with its own switch below (shown while it's on). Off: the game's own, every one. |
+| - - Pokédex | On / Off | On | Off: the game's own Pokédex, and no Pokédex app. |
+| - - Bag | On / Off | On | The Bag, from the START menu and in battle; on FireRed, LeafGreen, Ruby, Sapphire and Emerald also choosing from it (planting a Berry, the Berry Blender, the PC's items, selling, the Battle Pyramid). Off: the game's own Bag. |
+| - - Pokémon Menu | On / Off | On | The Pokémon menu, and choosing from it (giving and using items, a team, the Move Tutor). Off: the game's own. |
+| - - Summary | On / Off | On | A Pokémon's summary, choosing a move to forget, and choosing a move for an Ether, a PP Up or the Move Deleter (Red to Crystal). Off: the game's own. |
+| - - Trainer Card | On / Off | On | The trainer card full screen in glass: a foil card in its tier's colour that turns over to your badges and your records. Off: the game's own. |
+| - - Battle Menus | On / Off | On | Off: the game's own Bag, Pokémon menu and summary in a battle (out of battle, as their own switches say). |
+| - - Kanto Gear Battle Menus | On / Off | On | With Kanto Gear showing its own screen (a second display, or beside the game), a battle's Bag, Pokémon menu and summary open there, larger, and the battle stays on the game's screen. |
+| - - Evolution | On / Off | On | A Pokémon evolving, full screen with light and sparkles: the old one and the new one trading places, the flash, the new one. Off: the game's own. |
+| - - Catch & Name | On / Off | On | After a first catch, the Pokémon's Pokédex page and the question to nickname it, with a modern keyboard; the same keyboard for every Pokémon's nickname (a catch, an Egg, a gift). Off: the game's own. |
+| - - Options | On / Off | On | OPTIONS in glass: whole names, switches and arrows, the rows other mods add tagged and set apart, and each mod's options page with its options as a tree and their descriptions. Off: the game's own. |
+| - - Mods | On / Off | On | MODS in glass: the installed mods in a section for each kind, each with its switch and where it stands, and a page of its own with its options, load order and what it may touch. Off: the game's own. |

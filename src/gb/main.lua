@@ -100,6 +100,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     if ok and v ~= nil then return v end
     return default
   end
+  SC.tree = loadSibling(mod, "src/options_tree.lua")(option)
   local version = "0.1.0"
   pcall(function()
     local m = mod.manifest
@@ -109,7 +110,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   local Sh
   -- (the Pokédex in the START menu's place: the mod's option, then Settings > Gameplay)
   local function dexOn()
-    return option("modernMenus", true) ~= false and option("pokedex", true) ~= false
+    return SC.tree.menu("pokedex")
       and (not Settings or Settings.get("pokedexApp", true) ~= false)
   end
   local env
@@ -123,7 +124,7 @@ return function(mod, loadSibling, optionsRow, fontData)
       return (type(o) == "table" and tonumber(o.sfxVol) or 7) / 7
     end }) or nil
   local Host = makeHost(mod, { gen = gen, ui = SC.ui, require = require, log = mod.log, dexOn = dexOn,
-                               gearOn = function() return option("pokegear", true) ~= false end,
+                               gearOn = function() return SC.tree.on("pokegear", true) end,
                                padOn = function() return not env or env.padOption() end,
                                enabled = function() return option("desktop", true) ~= false end })
   local engine = Host.engine
@@ -677,7 +678,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   end
   -- the Pokédex (src/gb/dex.lua): the window is Gen 3's; the picture a breathing still with a hop when chosen
   -- (the Pokédex: one of Modern Menus' categories, so off with it)
-  env.dexOption = function() return option("modernMenus", true) ~= false and option("pokedex", true) ~= false end
+  env.dexOption = function() return SC.tree.menu("pokedex") end
   -- (the WoobPad option: off, no START row, and the game's own Pokégear from START)
   env.padOption = function() return option("woobpad", true) ~= false end
   if Gd and makeDex then
@@ -1091,7 +1092,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     mapPrep.built[rid], mapPrep.want = true, nil
   end
 
-  -- a battle's boxes, words and menus in WoobOS's look (src/gb/battleui.lua; the option "battleUi", under Modern Menus)
+  -- a battle's boxes, words and menus in WoobOS's look (src/gb/battleui.lua; the option "battleUi", under Modern UI)
   -- the screens' look (src/look.lua): the kit's shared pieces in the dialogue boxes' frames, keys and lettering
   if SC.look and SC.battleWords and SC.battleShaders and SC.dialogueShaders then
     local okL, errL = pcall(function()
@@ -1124,7 +1125,7 @@ return function(mod, loadSibling, optionsRow, fontData)
       local talk = SC.dialogueView(Kit, env, { words = words, keys = keys(), shaders = SC.dialogueShaders, log = say })
       SC.buView = SC.battleUiView(Kit, env, { words = words, keys = keys(), dialogue = talk, shaders = SC.battleUiShaders, log = say })
       SC.bu = SC.battleUi(Host, Gd, { K = Kit, T = T, view = SC.buView, now = env.now, haptic = env.haptic, log = say, save = mod.save,
-        on = function() return option("modernMenus", true) ~= false and option("battleUi", false) == true end,
+        on = function() return SC.tree.on("battleUi", false) end,
         eff = function() return option("touchMatchup", "limited") end,
         mult = function(...) if env.party and env.party.mult then return env.party.mult(...) end end,
         omni = function()
@@ -1175,7 +1176,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     env.realShop = makeGbShop(Host, Gd, {
       Sh = Sh, base = env.mart, T = T, makeShop = makeShop, themes = ShopThemes, clerk = env.clerk,
       place = Play and Play.place or nil, screens = mod.content and mod.content.screens,
-      on = function() return option("realShops", true) ~= false end,
+      on = function() return SC.tree.on("realShops", true) end,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end,
     })
     local okS, errS = pcall(env.realShop.install)
@@ -1186,7 +1187,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   if makePokecenter and makeHealmon and Gd then
     env.pokecenter = makeHealmon({
       K = env.K, T = T, now = env.now, monIconOf = env.monIconOf,
-      on = function() return option("pokecenter", true) ~= false end,
+      on = function() return SC.tree.on("pokecenter", true) end,
       probe = makePokecenter(Host, Gd, { titled = T and T.titled,
         info = function(mon) return env.bx and env.bx.info and env.bx.info(mon, T) or nil end }),
     })
@@ -1203,7 +1204,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     Apps.register({ id = "options", labelKey = "opt.title", label = "Options", glyph = "pokeball",
                     color = { 142, 142, 147 }, order = 99, pad = false, available = function() return false end,
                     window = function(ctx, e) return SC.optWindow(ctx, e) end })
-    local function optOn() return option("modernMenus", true) ~= false and option("menuOptions", true) ~= false end
+    local function optOn() return SC.tree.menu("menuOptions") end
     SC.options = SC.optScreen(engine, { Sh = Sh, on = optOn, family = function() return Host.family end,
                                         log = function(fmt, ...) mod.log:warn(fmt, ...) end })
     env.optionsScreen = SC.options
@@ -1217,7 +1218,7 @@ return function(mod, loadSibling, optionsRow, fontData)
                       color = { 255, 184, 40 }, order = 99, pad = false, available = function() return false end,
                       window = function(ctx, e) return SC.trainerCardWindow(ctx, e) end })
       SC.tc = SC.trainerCard(Host, { Sh = Sh, T = T, kit = Kit, dex = env.dex, screens = mod.content and mod.content.screens,
-        on = function() return option("modernMenus", true) ~= false and option("menuTrainerCard", true) ~= false end,
+        on = function() return SC.tree.menu("menuTrainerCard") end,
         log = function(fmt, ...) mod.log:warn(fmt, ...) end })
       env.trainerCard = SC.tc
       local okT, errT = pcall(SC.tc.install)
@@ -1227,7 +1228,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     if SC.modsScreen then
       env.modsScreen = SC.modsScreen(engine, { Sh = Sh, Os = SC.options, T = T, gen = gen, noId = Host.noId,
         log = function(fmt, ...) mod.log:warn(fmt, ...) end,
-        on = function() return option("modernMenus", true) ~= false and option("menuMods", true) ~= false end })
+        on = function() return SC.tree.menu("menuMods") end })
       local okM, errM = pcall(env.modsScreen.install, mod.content and mod.content.screens)
       if not okM then mod.log:warn("the game keeps its own MODS: %s", tostring(errM)) end
     end
@@ -1281,7 +1282,7 @@ return function(mod, loadSibling, optionsRow, fontData)
       Sh = Sh, party = env.party, bag = env.bagRules, screens = mod.content and mod.content.screens,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end,
       on = function(kind, battle)
-        if option("modernMenus", true) == false then return false end
+        if not SC.tree.on("modernMenus", true) then return false end
         local key = MENU_OPTION[kind]
         if key and option(key, true) == false then return false end
         if battle and option("menuBattle", true) == false then return false end
@@ -1322,7 +1323,7 @@ return function(mod, loadSibling, optionsRow, fontData)
       Sh = Sh, T = T, kit = Kit, screens = mod.content and mod.content.screens, dexInfo = dexInfo,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end,
       on = function(kind)
-        if option("modernMenus", true) == false then return false end
+        if not SC.tree.on("modernMenus", true) then return false end
         return option(SCENE_OPTION[kind] or "", true) ~= false
       end,
     })
@@ -1334,15 +1335,8 @@ return function(mod, loadSibling, optionsRow, fontData)
   if not okI then mod.log:warn("the desktop's hooks failed: %s", tostring(errI)) end
   mod.events:on("game.ready", function(ev)
     -- (the touch battle panel is the GBA games': its options out of the list here)
-    pcall(function()
-      local keep = {}
-      for _, r in ipairs(loadSibling(mod, "options.lua")) do
-        -- (the moves' tags are the Battle UI's here)
-        if r.key == "touchMatchup" then r.visible_if = { key = "battleUi", equals = true } end
-        if r.key ~= "touchBattle" and r.key ~= "touchStart" and r.key ~= "dialogueBoxes" then keep[#keep + 1] = r end
-      end
-      mod.options:define(keep)
-    end)
+    pcall(SC.tree.define, mod, loadSibling(mod, "options.lua"),
+      { touchBattle = true, touchStart = true, dialogueBoxes = true, fieldCalls = true })
     if ev and ev.game then Host.bind(ev.game) end
     local ok, err = pcall(Sh.ready)
     if not ok then mod.log:warn("the PC keeps its own menu: %s", tostring(err)) end

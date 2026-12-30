@@ -533,7 +533,7 @@ local MP = pg()
 T.check(MP and MP.mod == "woob_os" and #st().pages == 2, "WOOBOS: its page in ours, not the mod manager")
 local _, mb = rowAt(MP, "menuBag")
 local _, mm = rowAt(MP, "modernMenus")
-T.check(mb and mb.depth == 1 and mm and mm.depth == 0, "Bag under Modern Menus: one level in")
+T.check(mb and mb.depth == 2 and mm and mm.depth == 1, "Modern Menus under Modern UI, Bag under that")
 T.check(mb and not mb.label:find("^%-"), "its label without the old screen's \"- \" (" .. tostring(mb and mb.label) .. ")")
 T.check(mm and mm.desc and #mm.desc > 20, "Modern Menus' description, for the card along the foot")
 local n0 = #MP.rows
@@ -547,6 +547,25 @@ T.check(MP.rows[MP.cur].id == "modernMenus", "the cursor still on it")
 frame(1, "a")
 frame(2)
 T.check(#MP.rows == n0 and rowAt(MP, "menuBag") ~= nil, "on again: back")
+-- (Modern UI over them all; the engine's own screen looks one parent up, so the switches name the one that's off)
+moveTo(MP, (rowAt(MP, "modernUi")))
+frame(1, "a")
+frame(2)
+T.check(rowAt(MP, "modernMenus") == nil and rowAt(MP, "menuBag") == nil and rowAt(MP, "realShops") == nil, "Modern UI off: all of it folded away")
+do
+  local ms = require("src.mods.ManagerState").new(ctxGame or run.game or { mods = run.loader, save = { options = {} } })
+  local schema = run.loader.optionSchemas.woob_os
+  local function shown()
+    local n = 0
+    for _, r in ipairs(ms:buildOptionRows({ id = "woob_os" }, schema)) do if r.id == "menuBag" or r.id == "modernMenus" or r.id == "realShops" then n = n + 1 end end
+    return n
+  end
+  T.eq(shown(), 0, "the engine's own page: none of it either")
+  frame(1, "a")
+  frame(2)
+  T.eq(shown(), 3, "on: there again")
+end
+T.check(#MP.rows == n0, "and in ours")
 K.setTextScale(1.3)
 T.check(pcall(frame, 10), "the page's text at 130%")
 K.setTextScale(1)

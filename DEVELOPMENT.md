@@ -2122,7 +2122,7 @@ The mod option `realShops`; with it off, or anything failing, the game's own scr
 
 ## The touch START menu
 
-Option `touchStart` (off; under Modern Menus), Gen 3. `src/startpad.lua` (Sp, `X._test.startPad`) wraps the engine's
+Option `touchStart` (off; under Modern UI), Gen 3. `src/startpad.lua` (Sp, `X._test.startPad`) wraps the engine's
 `start_menu` functions once per process (`StartMenu.__woobOsStart = { own, impl }`): `draw` draws nothing while ours is
 up (the game's again within half a second should ours stop being drawn; for good after an error), `move` / `confirm` /
 `cancel` / `update` take the buttons.
@@ -2135,7 +2135,9 @@ up (the game's again within half a second should ours stop being drawn; for good
   POKéMON, SAVE and an EXIT that only closes (Ruby / Sapphire) have places of their own; an EXIT that asks to leave
   (`exitConfirms`) is the TITLE SCREEN key. `STYLE` has the known ids' colours and pictures; any other row gets a
   stand-in (the cube, a colour of `OTHER` by its key). **For other mods:** a row may carry `glyph` (a name from
-  `exports.apps.icons()`) and `color` (`{ r, g, b }`, 0..255) and is drawn with those.
+  `exports.apps.icons()`) and `color` (`{ r, g, b }`, 0..255) and is drawn with those. Rows without an id are fine (the
+  achievements mod's TROPHIES has only its words; `SUITS` gives a few such rows a picture): a tap runs the row's own
+  `onSelect` in the game's menu, the touch pad comes back for whatever it opens, and START is there again after.
 - **The order:** Settings `startOrder`, ids joined by commas (a row without an id: `=` and its words). `arrange` puts a
   row it doesn't name after the one it follows in the game's list; `keep` leaves rows not here now where they were.
 - **The drawing** (`src/apps/startpad_view.lua`): a second instance of the battle panel's view lends its buttons,
@@ -2453,7 +2455,7 @@ HeartGold / SoulSilver's lower screen.
   into the panel's room (a WoobleView without it: the panel may stand aside for one). The foot is WoobleView's `exports.uiMap()` while it places the picture, else
   `Renderer:frameRects()` (`uoy + uvph`): the hud's own viewport is laid out for the touch pad on an upright screen and
   is wrong for a battle. Never while `Ui.bottomUIVisible()` says no (another mod has the battle's menu), nor with Kanto
-  Gear on: main.lua's `SC.kantoGear`, which also takes both options out of the list (`mod.options:define` at game.ready)
+  Gear on: main.lua's `SC.kantoGear`, which also takes its option out of the list (`SC.tree.define` at game.ready)
   and out of Settings (`env.touchBattle`).
 - **It decides nothing.** A press puts the game's own cursor on it (`_menuIndex`, `_moveIndex`, `_target.cursor`,
   `Choice.cursor`) and hands the game's `Ui.handleInput` one A (or B): its rules, refusals and words are the game's.
@@ -2958,7 +2960,7 @@ cards' held item is a small mark (`heldMark`, blue for mail). `itemIcon` returns
 
 ## The dialogue boxes (2026-12-29)
 
-Option `dialogueBoxes` (off; under Modern Menus), Gen 3, in the field. `src/dialogue.lua` (Dg, `X._test.dialogue`),
+Option `dialogueBoxes` (off; under Modern UI), Gen 3, in the field. `src/dialogue.lua` (Dg, `X._test.dialogue`),
 its drawing `src/apps/dialogue_view.lua` (answers on an instance of the battle panel's view), looks
 `src/dialogue_looks.lua`, scenes `src/dialogue_shaders.lua` (one shader a scene, the box's frame in the same pass).
 Test `tests/dialogue_test.lua`.
@@ -3124,13 +3126,23 @@ from) and calls its `flyTo(mapId)`: the flight runs in the overworld's own updat
   mode / AREA / the switch off, with a stand-in for the game's TownMap: it loads a picture). In the game:
   scratchpad `fly1_driver.lua` (`mods_run.sh red <tag> fly1_driver.lua woob_os`).
 
+## The options' tree
+
+`options.lua` is in order: the look and feel, the PC and WoobPad, the 3D map, then `modernUi` over everything WoobOS
+puts in place of the game's screens, `modernMenus` the last of those with its own under it. `src/options_tree.lua`
+(`SC.tree` in both mains) is how code asks: `SC.tree.on(key, default)` for one of Modern UI's, `SC.tree.menu(key)` for
+one of Modern Menus' -- never `option(...)` alone, or Modern UI off leaves it on. `define(mod, rows, leave)` gives the
+engine the rows at `game.ready` without those this game hasn't got (each main's list). The engine's own options page looks
+only one `visible_if` up, so while Modern UI is off Modern Menus' switches name `modernUi` themselves (`Ot.fit`, the
+same tables, changed on `mod.options_changed`). A new takeover: a row here under `modernUi`, its key in
+`src/apps/settings.lua`'s `FEATURES` (`has` when only some games have it), a word `settings.opt.<key>`, `docs/options.md`.
+
 ## The mod's options in Settings (2026-12-08)
 
 Every row of `options.lua` is in the Settings app too (`src/apps/settings.lua`): Display's `clock24` / `boot`,
 Map's `mapObjectives` (a choice) / `mapInvertX` / `mapInvertY`, and a Features section (`FEATURES`: `desktop`,
-`woobpad`, `pokegear` with `family = "gen2"`, `realShops`, `pokecenter`, `modernMenus`, then `MENU_ROWS` -- the
-Modern Menus switches, `under`, listed only while it's on: `featureRows()`, made again on open and when its row
-changes). A row with `opt = true` is the mod option itself, nothing kept in Settings: read through
+`woobpad`, `modernUi` and all under it, `deep` how far in; `has` the ones this game has; `featureRows()` makes the list
+again on open and when a row changes). A row with `opt = true` is the mod option itself, nothing kept in Settings: read through
 `env.option(key, default)` (the mains' `option()`, what the game reads) and set through `env.setOption(key, v)` =
 the engine's `ManagerState.new(game):setOption(modId, key, v)` (as OPTIONS / MODS and the update's notice do:
 `mod.options` updated, the engine's options.lua written, `mod.options_changed` sent), the game from `Sh.game()`

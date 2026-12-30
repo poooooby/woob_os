@@ -580,7 +580,7 @@ return function(ctx, env)
     Ck.chamfer(K.R(x, y, w, h), 2.6, V.wall, 1, RK.slate, 0.95)
     -- (the head: the counter at the left, the limited ones' tab at the right)
     -- (a phone: a thumb's height for the Dojo's plate, the small words a step bigger)
-    local tall = K.tall()
+    local tall = K.big()
     local hh = tall and K.tap(0) + 1 or 9.4 + gx * 3
     local fs = 4.6
     K.col(RK.obsidian, 0.5)

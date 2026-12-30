@@ -179,8 +179,9 @@ R//OCKET.EXE's Pokémon are drawn by the artists of PMD SpriteCollab: [who drew 
 
 ⚙️ **Settings** holds the language, wallpaper, theme, text size, typeface, button hints, the 24-hour clock, the boot screen,
 notifications for each app, and switches for WoobPad, the 3D map, Overworld GPS, Map Objectives, the PokéNav apps,
-daily swarms, menu sounds and haptics. Its Features page has what WoobOS takes over: the PC desktop, WoobPad, the Pokégear (Gold, Silver,
-Crystal), Real Shops, the Pokémon Center and Modern Menus, each menu with its own switch. Every one of
+daily swarms, menu sounds and haptics. Its Features page has what WoobOS takes over: the PC desktop, WoobPad and Modern UI, which opens to a
+switch for each of the game's screens WoobOS has one for: battles, touch controls, dialogue, shops, the Pokémon Center,
+the Pokégear, phone calls and every menu. Every one of
 [WoobOS's options](options.md) is here, the same switch as in OPTIONS.
 
 The themes are Light, Dark and OLED, all in glass, and Retro and Retro Dark: every screen after the GBA games'

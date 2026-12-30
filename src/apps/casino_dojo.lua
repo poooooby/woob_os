@@ -321,8 +321,13 @@ return function(ctx, env)
   end
   -- a small text's size made to fit a width (K.fit stops short of the small print)
   local function fitS(text, size, w)
-    local tw = K.width(text, size)
-    return (tw > w and tw > 0) and size * w / tw or size
+    -- (measured again: a phone's small words are lifted, so they don't shrink evenly)
+    for _ = 1, 6 do
+      local tw = K.width(text, size)
+      if tw <= w + 0.05 or tw <= 0 then break end
+      size = size * w / tw
+    end
+    return size
   end
   local function grad(x, y, w, h, top, foot, a)
     K.grad(K.R(x, y, w, h), 0, top, foot, a)
@@ -724,7 +729,7 @@ return function(ctx, env)
     local on = st.row == i
     local fs = min(3.6, h * 0.48)
     rectA(c, on and 1 or 0.75, x + 0.8, y + h * 0.22, 0.9, h * 0.56, 0.3)
-    local lw = min(w * 0.3, K.tall() and 29 or 21)
+    local lw = min(w * (K.side() and 0.38 or 0.3), K.tall() and 29 or K.side() and 26 or 21)
     local ly = y + (h - K.lineH(fs)) / 2
     if on then K.bold(LABEL_UP[i], x + 3, ly, fitS(LABEL_UP[i], fs, lw - 3.4), RK.white)
     else K.text(LABEL_UP[i], x + 3, ly, fitS(LABEL_UP[i], fs, lw - 3.4), RK.ash) end
@@ -835,6 +840,11 @@ return function(ctx, env)
     end
     local fs = r * 0.5
     local full = Dj.TOTAL and tot >= Dj.TOTAL
+    -- (a small ring on a phone, its small words lifted: the total alone, in the middle)
+    if K.big() and K.lineH(r * 0.22) > r * 0.36 then
+      fs = r * 0.62
+      return K.bold(numText(tot), cx - r, cy - K.lineH(fs) * 0.6, fs, full and D.brassTop or RK.white, "center", r * 2)
+    end
     K.bold(numText(tot), cx - r, cy - fs * 0.78, fs, full and D.brassTop or RK.white, "center", r * 2)
     local sub = Dj.TOTAL and OF_TOTAL or EFFORT_W
     K.text(sub, cx - r, cy + fs * 0.32, fitS(sub, r * 0.22, r * 1.3), RK.ash, "center", r * 2)

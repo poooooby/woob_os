@@ -138,9 +138,9 @@ start(battle())
 T.check(not frames(2), "off unless turned on")
 o.touchBattle = true
 T.check(frames(40), "on: up")
-o.modernMenus = false
-T.check(not frames(1), "Modern Menus off: not up")
-o.modernMenus = nil
+o.modernUi = false
+T.check(not frames(1), "Modern UI off: not up")
+o.modernUi = nil
 T.check(not frames(1, { width = 2400, height = 1080, gameX = 0, gameY = 0, gameWidth = 960, gameHeight = 640 }), "a wide screen: not up")
 T.check(not frames(1, { width = 1080, height = 1640, gameX = 60, gameY = 880, gameWidth = 960, gameHeight = 640 }), "no room under the picture: not up")
 local bottom = Ui.bottomUIVisible
@@ -740,8 +740,8 @@ do
   T.check(X._test.env.touchBattle() == false, "with Kanto Gear: not offered in Settings")
   local after, n = loader.optionSchemas.woob_os, 0
   T.check(type(after) == "table" and #after > 20, "the other options kept")
-  for _, r in ipairs(after or {}) do if r.key == "touchBattle" or r.key == "touchMatchup" then n = n + 1 end end
-  T.eq(n, 0, "its options out of the list")
+  for _, r in ipairs(after or {}) do if r.key == "touchBattle" then n = n + 1 end end
+  T.eq(n, 0, "its option out of the list")
   T.check(Ui.draw == d0, "ready again: the same wraps")
   o.touchBattle = true
   start(battle())

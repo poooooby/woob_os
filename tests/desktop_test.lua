@@ -3661,55 +3661,66 @@ do
     keys = {}
     for _, t in ipairs(feat.toggles) do keys[#keys + 1] = t.key end
     local list = table.concat(keys, ",")
-    -- (Emerald: Phone Calls too, every row after it one further down)
+    -- (Emerald: Phone Calls too)
     local em = X._test.env.phone.family() == "emerald"
     local dn = em and 1 or 0
-    T.eq(list, "desktop,woobpad," .. (em and "fieldCalls," or "") .. "realShops,pokecenter,modernMenus,pokedex,menuBag,menuParty,menuSummary,menuBattle,"
-      .. "touchBattle,touchStart,dialogueBoxes,battleUi,gearMenus,menuOptions,menuMods,menuEvolution,menuCatch,menuTrainerCard",
-      "Features: the takeovers, Modern Menus' switches under it (no Pokégear on a GBA game)")
-    T.check(feat.toggles[6 + dn].under and not feat.toggles[5 + dn].under, "(its switches drawn under it)")
+    T.eq(list, "desktop,woobpad,modernUi,battleUi,touchBattle,touchStart,dialogueBoxes,realShops,pokecenter,"
+      .. (em and "fieldCalls," or "") .. "modernMenus,pokedex,menuBag,menuParty,menuSummary,menuTrainerCard,menuBattle,"
+      .. "gearMenus,menuEvolution,menuCatch,menuOptions,menuMods",
+      "Features: the PC, WoobPad, Modern UI's own under it, Modern Menus' under that (no Pokégear on a GBA game)")
+    local all = #feat.toggles
+    local function at(key) for i, t in ipairs(feat.toggles) do if t.key == key then return i end end end
+    local function flip(key)
+      local i = at(key)
+      T.check(i ~= nil, "a row for " .. key)
+      if i then go("features", i) press("a") end
+    end
+    T.check(feat.toggles[at("modernUi")].deep == 0 and feat.toggles[at("battleUi")].deep == 1
+      and feat.toggles[at("menuBag")].deep == 2, "(each drawn as deep as it stands)")
     if em then
-      go("features", 3)
-      press("a")
+      flip("fieldCalls")
       T.check(opts.fieldCalls == false, "A: Phone Calls off")
       press("a")
       T.check(opts.fieldCalls == true, "A: Phone Calls on again")
     end
-    go("features", 4 + dn)
-    press("a")
+    flip("pokecenter")
     T.check(opts.pokecenter == false, "A: the Pokémon Center off")
-    go("features", 5 + dn)
-    press("a")
-    T.check(opts.modernMenus == false and #feat.toggles == 5 + dn, "A: Modern Menus off, its switches gone")
+    flip("modernMenus")
+    T.check(opts.modernMenus == false and #feat.toggles == 10 + dn, "A: Modern Menus off, its switches gone")
     local ok = pcall(draw, 2)
     T.check(ok and not D.state().winFailed, "Features draws")
+    flip("modernUi")
+    T.check(opts.modernUi == false and #feat.toggles == 3, "A: Modern UI off, all under it gone")
+    T.check(pcall(draw, 2) and not D.state().winFailed, "Features draws")
     press("a")
-    T.check(opts.modernMenus == true and #feat.toggles == 20 + dn, "A: on, its switches back")
-    -- (Type Matchup under Touch Battle, while that's on; neither where there's no panel to have)
-    go("features", 11 + dn)
-    T.eq(feat.toggles[11 + dn].key, "touchBattle", "Touch Battle, under Battle Menus")
-    press("a")
-    T.check(opts.touchBattle == true and feat.toggles[12 + dn].key == "touchMatchup", "A: Touch Battle on, Type Matchup under it")
-    go("features", 12 + dn)
+    T.check(opts.modernUi == true and #feat.toggles == 10 + dn, "A: on, back as they were: Modern Menus still off")
+    flip("modernMenus")
+    T.check(opts.modernMenus == true and #feat.toggles == all, "A: on, its switches back")
+    -- (Type Matchup under Touch Battle and Battle UI, while either's on; not where there's no panel to have)
+    flip("touchBattle")
+    T.check(opts.touchBattle == true and at("touchMatchup") ~= nil, "A: Touch Battle on, Type Matchup there")
+    go("features", at("touchMatchup"))
     press("right")
     T.eq(opts.touchMatchup, "off", "Right: Off")
     press("left")
     press("left")
     T.eq(opts.touchMatchup, "detailed", "Left twice: Detailed")
-    go("features", 11 + dn)
-    press("a")
-    T.check(opts.touchBattle == false and #feat.toggles == 20 + dn, "A: off again, its row gone")
-    opts.touchBattle, opts.touchMatchup = nil, nil
+    flip("touchBattle")
+    T.check(opts.touchBattle == false and #feat.toggles == all, "A: off again, its row gone")
+    flip("battleUi")
+    T.check(at("touchMatchup") ~= nil, "Battle UI alone: Type Matchup there")
+    flip("battleUi")
+    opts.touchBattle, opts.touchMatchup, opts.battleUi = nil, nil, nil
     local tb0 = envS.touchBattle
     envS.touchBattle = function() return false end
     SW.featureRows()
-    T.eq(#feat.toggles, 19 + dn, "with Kanto Gear: no Touch Battle row")
+    T.eq(#feat.toggles, all - 1, "with Kanto Gear: no Touch Battle row")
     envS.touchBattle = tb0
     SW.featureRows()
     envS.gearBound = gb0
-    go("features", 20 + dn)
+    go("features", #feat.toggles)
     press("a")
-    T.check(opts.menuTrainerCard == false, "A on the last: the Trainer Card off")
+    T.check(opts.menuMods == false, "A on the last: Mods off")
     -- (every row's label in its room and every value in its capsule, at 100% and 130%)
     local Kt = X._test.kit
     local over = {}

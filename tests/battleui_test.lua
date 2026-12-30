@@ -132,9 +132,9 @@ T.check(not s.failed, "nothing failed")
 T.check(own.box == 0 and own.panel == 0 and own.frames == 0, "on: none of the game's boxes")
 T.check(own.seen ~= "menu", "the game's menu: not drawn")
 T.eq(Ui._mode, "menu", "its mode given back")
-o.modernMenus = false
-T.check(not frames(1), "Modern Menus off: the game's")
-o.modernMenus = nil
+o.modernUi = false
+T.check(not frames(1), "Modern UI off: the game's")
+o.modernUi = nil
 Ui._mode = "bag"
 frames(1)
 T.check(Bu.state().panel == nil, "the game's Bag over it: not ours")

@@ -11,7 +11,7 @@ All notable changes to this mod are documented here, in
   Pokémon on it, the Bag, Pokémon and Run; your moves in their types' colours with their PP; whom to aim at in a double
   battle; Yes and No; a Safari battle's own commands. Tap anywhere to go on through the words. The game's box keeps its
   words, both teams' Poké Balls show who's left, and a controller works on it too. In every theme and language, with
-  WoobleView or without. Under Modern Menus in WoobOS's options and in Settings > Features; not offered with Kanto Gear.
+  WoobleView or without. Under Modern UI in WoobOS's options and in Settings > Features; not offered with Kanto Gear.
   WoobleDex's Mega Evolution, Z-Power, Ultra Burst and Terastallization and Galar Rising's Dynamax get a button by BACK,
   with one more to switch between them; hold a move to put it in another's place; HP shows the numbers in a double
   battle. The panel stays up through their scenes, and a tap skips one. With OmniUI on, the buttons come up under its
@@ -23,7 +23,7 @@ All notable changes to this mod are documented here, in
   carries your Pokémon with their HP; everything else on the game's menu has a key, other mods' entries too. Hold a key to
   move it somewhere else (SELECT with a controller): your order is kept. Swipe the menu down or tap the field to put it
   away. SAVE is a page of the same menu: who's playing, your party, Badges, Pokédex and play time, with big answers,
-  and it says how the save went. The on-screen buttons stand aside while it's open. Under Modern Menus in WoobOS's options and in Settings >
+  and it says how the save went. The on-screen buttons stand aside while it's open. Under Modern UI in WoobOS's options and in Settings >
   Features. With OmniUI drawing the menu, OmniUI's stays.
 - **Dialogue Boxes** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): what people say, signs,
   Yes and No, lists of answers and the money, Coins, Berry Powder and lift windows, in WoobOS's themes. Trainers have a
@@ -35,7 +35,7 @@ All notable changes to this mod are documented here, in
   paralysis crackles, sleep drifts, low HP pulses red, and each hit lands with its type's effect, its damage and how
   effective it was. Healing and level ups light the box, and stat changes are tags beside it. WoobleDex's Mega Evolution,
   Terastallization and Z-Power and Galar Rising's Dynamax have frames of their own, stacked with conditions. Works in
-  double battles, with WoobleView, by touch and beside Touch Battle. Under Modern Menus in WoobOS's options and in
+  double battles, with WoobleView, by touch and beside Touch Battle. Under Modern UI in WoobOS's options and in
   Settings > Features.
 - **Drag to rearrange your party**: on the Pokémon menu, drag a Pokémon onto another with a finger or the mouse and the
   two trade places. On every game.
@@ -49,6 +49,10 @@ All notable changes to this mod are documented here, in
   button brings it back, at the title and in the game. Turning it off by touch in OPTIONS asks first. On every game.
 
 ### Changed
+- **WoobOS's options are sorted**, with one switch over them: **Modern UI**. On, it opens to everything WoobOS puts in
+  place of the game's screens (Battle UI, Touch Battle, Touch START, Dialogue, Real Shops, the Pokémon Center, the
+  Pokégear, Phone Calls and Modern Menus with its own switches); off, the game's own, all at once. Your choices are kept.
+  An option your game has no use for isn't listed. The same in Settings > Features.
 - **A new look for every screen**, after the battle and dialogue boxes: framed panels, glossy buttons and tabs, bold
   lettering, in all five themes and on every game, the phone calls in the field too. Notifications wear their app's
   colour.
@@ -65,6 +69,8 @@ All notable changes to this mod are documented here, in
 - **Menus over a list** (the Pokémon menu's, the Bag's) no longer let the words under them show through.
 
 ### Fixed
+- The Casino on a phone held sideways: the Cage's, the Dojo's and the lobby's words no longer run into each other, and
+  the way to the Dojo is a bigger button.
 - The dark themes: an evolution's flash and sparkles are white, and the nickname keyboard's Shift and Delete can be seen,
   a letter's paper is white and Condition's sheen is gold.
 - **The Casino's lobby**: a long prize name no longer runs over its price.

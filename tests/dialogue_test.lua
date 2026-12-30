@@ -133,9 +133,9 @@ say("Hello there!")
 T.check(not frame(3) and own.msg == 3, "off unless turned on: the game's box, every frame")
 o.dialogueBoxes = true
 T.check(frame(1) and own.msg == 0, "on: ours, the game's left out")
-o.modernMenus = false
-T.check(not frame(1) or own.msg == 1, "Modern Menus off: the game's")
-o.modernMenus = nil
+o.modernUi = false
+T.check(not frame(1) or own.msg == 1, "Modern UI off: the game's")
+o.modernUi = nil
 
 -- ------- the words, as the game counts them
 Msg.reset() frame(40)

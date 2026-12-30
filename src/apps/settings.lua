@@ -74,28 +74,23 @@ local MAP_TOGGLES = {
   { key = "mapInvertX", label = "settings.opt.mapInvertX", default = false, opt = true },
   { key = "mapInvertY", label = "settings.opt.mapInvertY", default = false, opt = true },
 }
--- (Features: the mod's options for what WoobOS takes over, each set as OPTIONS sets it; Modern Menus' own
--- switches under it while it's on, Pokégear's only on Gold / Silver / Crystal, Phone Calls on Emerald; made when the window opens)
-local FEATURES = {
-  { key = "desktop", label = "settings.opt.desktop", opt = true },
-  { key = "woobpad", label = "settings.opt.woobpad", opt = true },
-  { key = "pokegear", label = "settings.opt.pokegear", opt = true, family = "gen2" },
-  { key = "fieldCalls", label = "settings.opt.fieldCalls", opt = true, calls = true },
-  { key = "realShops", label = "settings.opt.realShops", opt = true },
-  { key = "pokecenter", label = "settings.opt.pokecenter", opt = true },
-  { key = "modernMenus", label = "settings.opt.modernMenus", opt = true },
-}
-local MENU_ROWS = {}
-for _, k in ipairs({ "pokedex", "menuBag", "menuParty", "menuSummary", "menuBattle", "touchBattle", "touchMatchup", "touchStart", "dialogueBoxes", "battleUi", "gearMenus", "menuOptions",
-                     "menuMods", "menuEvolution", "menuCatch", "menuTrainerCard" }) do
-  local r = { key = k, label = "settings.opt." .. k, opt = true, under = true }
-  -- (the touch battle panel: off unless turned on; its tags a choice)
+-- (Features: the mod's options for what WoobOS takes over, each set as OPTIONS sets it and in its order (options.lua):
+-- the PC, WoobPad, then Modern UI with its own under it while it's on, Modern Menus' under that; made when the window
+-- opens. `deep`: how deep a row stands)
+local FEATURES = {}
+for k in ("desktop woobpad modernUi battleUi touchBattle touchStart touchMatchup dialogueBoxes realShops pokecenter "
+  .. "pokegear fieldCalls modernMenus pokedex menuBag menuParty menuSummary menuTrainerCard menuBattle gearMenus "
+  .. "menuEvolution menuCatch menuOptions menuMods"):gmatch("%S+") do
+  local n = #FEATURES
+  local r = { key = k, label = "settings.opt." .. k, opt = true, deep = n < 3 and 0 or n < 13 and 1 or 2 }
+  r.under = r.deep > 0
+  -- (off unless turned on)
   if k == "touchBattle" or k == "touchStart" or k == "dialogueBoxes" or k == "battleUi" then r.default = false end
   if k == "touchMatchup" then
     r.choices, r.default = { "detailed", "limited", "off" }, "limited"
     r.words = { detailed = "settings.opt.effDetailed", limited = "settings.opt.effLimited", off = "settings.opt.effOff" }
   end
-  MENU_ROWS[#MENU_ROWS + 1] = r
+  FEATURES[n + 1] = r
 end
 local FEATURE_TOGGLES = {}
 local NAV_TOGGLES = {
@@ -125,8 +120,8 @@ local ALL_SECTIONS = {
   { id = "features", key = "settings.features", tile = C.featureTile, toggles = FEATURE_TOGGLES,
     note = "settings.featuresNote" },
 }
--- (a switch's hit: TOGGLE + its section's place * 20 + its row)
-local TOGGLE_SPAN = 20
+-- (a switch's hit: TOGGLE + its section's place * 40 + its row)
+local TOGGLE_SPAN = 40
 local M, GAP = 3, 2
 local ROW_H, LANG_H, TOGGLE_H, TITLE_H = 13, 11, 13, 12
 local SIDE, LANG, WALL, BACK, FIT, TOGGLE = 1, 100, 200, 300, 400, 500
@@ -198,32 +193,30 @@ return function(ctx, env)
     end
   end
 
+  -- (a feature this game or this setup hasn't got has no row)
+  local has
+  function has(key)
+    if key == "pokegear" then return ctx and ctx.family == "gen2" end
+    if key == "fieldCalls" then return env.phone and env.phone.family and env.phone.family() == "emerald" end
+    if key == "gearMenus" then return env.gearBound and env.gearBound() end
+    if key == "touchBattle" or key == "touchStart" or key == "dialogueBoxes" or key == "battleUi" then
+      return env[key] and env[key]()
+    end
+    -- (the moves' tags: on Touch Battle's buttons and Battle UI's, while either's on)
+    if key == "touchMatchup" then
+      return env.option and (has("touchBattle") and env.option("touchBattle", false) == true
+        or has("battleUi") and env.option("battleUi", false) == true)
+    end
+    return true
+  end
   local function featureRows()
     for i = #FEATURE_TOGGLES, 1, -1 do FEATURE_TOGGLES[i] = nil end
-    local fam = ctx and ctx.family
-    for _, t in ipairs(FEATURES) do
-      -- (the field's calls: the one game that has them)
-      local here = not t.calls or (env.phone and env.phone.family and env.phone.family() == "emerald")
-      if here and (not t.family or t.family == fam) then FEATURE_TOGGLES[#FEATURE_TOGGLES + 1] = t end
+    local deep = 0
+    if not env.option or env.option("modernUi", true) ~= false then
+      deep = (not env.option or env.option("modernMenus", true) ~= false) and 2 or 1
     end
-    if not env.option or env.option("modernMenus", true) ~= false then
-      for _, t in ipairs(MENU_ROWS) do
-        -- (Kanto Gear Battle Menus: only with Kanto Gear there to put them on)
-        -- (Touch Battle only where there's a panel to have -- a GBA game, no Kanto Gear -- its tags while it's on)
-        local touch = t.key == "touchBattle" or t.key == "touchMatchup"
-        local here = not touch or (env.touchBattle ~= nil and env.touchBattle()
-          and (t.key == "touchBattle" or env.option("touchBattle", false) == true))
-        if t.key == "touchStart" then here = env.touchStart ~= nil and env.touchStart() end
-        if t.key == "dialogueBoxes" then here = env.dialogueBoxes ~= nil and env.dialogueBoxes() end
-        if t.key == "battleUi" then here = env.battleUi ~= nil and env.battleUi() end
-        -- (the moves' tags are on the battle's own buttons too)
-        if t.key == "touchMatchup" and not here then
-          here = env.battleUi ~= nil and env.battleUi() and env.option("battleUi", false) == true
-        end
-        if here and (t.key ~= "gearMenus" or (env.gearBound and env.gearBound())) then
-          FEATURE_TOGGLES[#FEATURE_TOGGLES + 1] = t
-        end
-      end
+    for _, t in ipairs(FEATURES) do
+      if t.deep <= deep and has(t.key) then FEATURE_TOGGLES[#FEATURE_TOGGLES + 1] = t end
     end
   end
   W.featureRows = featureRows
@@ -383,8 +376,8 @@ return function(ctx, env)
         setValue(t, not toggled(st.toggleCursor))
         if env.haptic then env.haptic("select") end
       end
-      -- (Modern Menus: its own switches come or go under it)
-      if t and (t.key == "modernMenus" or t.key == "touchBattle") then featureRows() end
+      -- (one with others under it: they come or go)
+      if t and t.deep then featureRows() end
     elseif section() == "language" then
       local l = st.langs[st.langCursor]
       if l and env.setLanguage then env.setLanguage(l.code) end
@@ -967,7 +960,7 @@ return function(ctx, env)
       if popped then G.pop() end
       lx = rb[1] + TOGGLE_H + 3
     elseif t.under then
-      lx = rb[1] + TOGGLE_H + 3
+      lx = rb[1] + (t.deep and 5 + t.deep * 7 or TOGGLE_H + 3)
     end
     local label = T(t.label)
     drawing = true

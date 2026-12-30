@@ -147,9 +147,9 @@ local drew = 0
 local realDraw = own.draw
 o.touchStart = true
 T.check(open(), "on: up")
-o.modernMenus = false
-T.check(not frames(1), "Modern Menus off: not up")
-o.modernMenus = nil
+o.modernUi = false
+T.check(not frames(1), "Modern UI off: not up")
+o.modernUi = nil
 T.check(frames(5), "up again")
 T.eq(keys(), "pokedex " .. (keys():find("woob_watch") and "bag woob_watch trainer" or "bag trainer") .. " option exit", "the game's rows, in its order")
 T.eq(m.party.label .. "|" .. m.save, "PARTY|SAVE", "the party and SAVE have places of their own")
