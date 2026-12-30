@@ -2241,4 +2241,53 @@ do
   VP.width, VP.height = w0, h0
 end
 
+-- ------- a battle's switch: both matchup chips on every card, whatever it holds (a tester's Magneton had none: its
+-- held item took the end of the row)
+do
+  local w0, h0 = VP.width, VP.height
+  local Pt, Pk = X._test.env.party, require("src.core.game3.pokemon")
+  local PM, Bt = require("src.ui.game3.party_menu"), require("src.core.game3.battle")
+  local match0, sprite0, active0 = Pt.matchup, K.sprite3, Bt._active
+  s.party = {}
+  for _, n in ipairs({ 82, 257, 445, 282, 121, 3 }) do
+    local sp = Pk.speciesFromNational(n) or Pk.speciesFromNational(82)
+    Party.giveMon(s, sp, 40)
+  end
+  for _, mon in ipairs(s.party) do mon.heldItem = POTION end
+  Pt.matchup = function() return 0.25, 0.25 end   -- (the widest words)
+  Bt._active = true
+  for _, sz in ipairs({ { 540, 1200 }, { 480, 320 }, { 320, 480 } }) do
+    VP.width, VP.height = sz[1], sz[2]
+    PM.show(s.party, nil, { session = s, mode = "battle_switch", battle = true, activeSlot = 1,
+                            validate = function() return nil end, onSelect = function() end, onClose = function() end })
+    local Q = Tm.isOpen() and Tm.state().win.state.party
+    T.check(Q ~= nil and Q.cards[1].item ~= nil, sz[1] .. " x " .. sz[2] .. ": the switch, each holding something")
+    pframe(60)
+    for _, scale in ipairs({ 1, 1.3 }) do
+      K.setTextScale(scale)
+      pframe(5)
+      local chips, out = 0, 0
+      K.sprite3 = function(name, x, y, w, h, ...)
+        if name == "chipAtk" or name == "chipDef" then
+          chips = chips + 1
+          for i = 1, Q.n do
+            if y >= Q.gy[i] and y < Q.gy[i] + Q.gh[i] and x >= Q.gx[i] and x < Q.gx[i] + Q.gw[i]
+              and x + w > Q.gx[i] + Q.gw[i] then out = out + 1 end
+          end
+        end
+        return sprite0(name, x, y, w, h, ...)
+      end
+      pframe(1)
+      K.sprite3 = sprite0
+      T.eq(chips, 2 * Q.n, ("%d x %d at %d%%: a sword and a shield on every card"):format(sz[1], sz[2], scale * 100))
+      T.eq(out, 0, "  none past its card's edge")
+    end
+    K.setTextScale(1)
+    PM.close()
+    if Tm.isOpen() then pframe(1, "b") end
+  end
+  Pt.matchup, Bt._active = match0, active0
+  VP.width, VP.height = w0, h0
+end
+
 T.finish("woob_os menus (" .. GAME .. ")")

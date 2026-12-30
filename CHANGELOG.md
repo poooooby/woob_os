@@ -96,6 +96,8 @@ All notable changes to this mod are documented here, in
 - **Menus over a list** (the Pokémon menu's, the Bag's) no longer let the words under them show through.
 
 ### Fixed
+- Switching in a battle: a Pokémon holding an item shows its matchup chips like the others. On a phone held upright they
+  could be left out for want of room, and with bigger text on a wide screen too.
 - **Options**: opening another mod's settings from its own row (WoobleDex, WoobleView, WoobleSpawns) and going back with
   B no longer lands on the game's old mod list.
 - **Battle UI and Touch Battle**: WoobleDex's Type Hints turned off leaves the moves' effectiveness out here too, and a
