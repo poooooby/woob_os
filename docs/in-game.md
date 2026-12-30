@@ -31,6 +31,15 @@ up. Then the monitor folds away by itself. It never holds the game up: the nurse
 On a wide screen it stands at the right, beside you and the nurse; on a tall one it sits above the room. It
 wears your WoobOS theme, glass in Light, Dark and OLED, framed panels in Retro and Retro Dark.
 
+## 💬 What people say
+
+The **Dialogue** option (Dialogue Boxes in Settings) puts the words people say, signs, Yes and No and lists of answers
+in WoobOS's theme, on FireRed, LeafGreen, Ruby, Sapphire and Emerald. Trainers have a box of their own with their name on
+it. Gym Leaders, the Elite Four, the Champion, your rival and Teams Rocket, Aqua and Magma have moving scenes: water for
+a Water-type Leader, flames for a Fire-type one, and so on. Swimmers, Hikers, Bug Catchers and everyone else have a still
+one. Tap an answer to pick it, or the box to go on; buttons work as ever. It's off until you turn it on, and battles keep
+the game's own box.
+
 ## 🎒 The Bag
 
 On every game, the Bag opens in glass from the START menu and in battle. Each pocket is a page (FireRed and

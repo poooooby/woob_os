@@ -129,7 +129,9 @@ return function(mod)
                battleWords = loadSibling(mod, "src/battle_words.lua"), battleGimmicks = loadSibling(mod, "src/battle_gimmicks.lua"),
                battleShaders = loadSibling(mod, "src/battle_shaders.lua"),
                startPad = loadSibling(mod, "src/startpad.lua"), startView = loadSibling(mod, "src/apps/startpad_view.lua"),
-               savePad = loadSibling(mod, "src/savepad.lua"), saveView = loadSibling(mod, "src/apps/savepad_view.lua") }
+               savePad = loadSibling(mod, "src/savepad.lua"), saveView = loadSibling(mod, "src/apps/savepad_view.lua"),
+               dialogue = loadSibling(mod, "src/dialogue.lua"), dialogueView = loadSibling(mod, "src/apps/dialogue_view.lua"),
+               dialogueLooks = loadSibling(mod, "src/dialogue_looks.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua") }
   local Arrange = loadSibling(mod, "src/arrange.lua")
   local makeMart, martWindow = loadSibling(mod, "src/mart.lua"), loadSibling(mod, "src/apps/mart.lua")
   -- the real shops: every shop counter opens the Mart full screen (src/realshop.lua; src/shop.lua the
@@ -1887,7 +1889,24 @@ return function(mod)
     end
   end
   env.touchStart = function() return SC.start ~= nil end
-  Sh = makeShell(mod, { sfx = SC.ui, battlePad = SC.pad, startPad = SC.start, savePad = SC.save, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+  -- the dialogue boxes in WoobOS's look (src/dialogue.lua; the option "dialogueBoxes", under Modern Menus): its answers
+  -- on buttons of their own
+  if SC.dialogue and SC.dialogueView and SC.dialogueLooks and SC.dialogueShaders and SC.padWords then
+    local okD, errD = pcall(function()
+      local keys = SC.battleView(Kit, env, { words = SC.padWords, shaders = SC.battleShaders, log = SC.say })
+      SC.dlgView = SC.dialogueView(Kit, env, { words = SC.padWords, keys = keys, shaders = SC.dialogueShaders, log = SC.say })
+      SC.dlg = SC.dialogue(engine, { K = Kit, T = T, view = SC.dlgView, looks = SC.dialogueLooks, now = env.now,
+        haptic = env.haptic, omni = SC.omniOn, log = SC.say,
+        on = function() return option("modernMenus", true) ~= false and option("dialogueBoxes", false) == true end,
+        tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end })
+    end)
+    if not okD then
+      SC.dlg = nil
+      mod.log:warn("no dialogue boxes: %s", tostring(errD))
+    end
+  end
+  env.dialogueBoxes = function() return SC.dlg ~= nil end
+  Sh = makeShell(mod, { sfx = SC.ui, battlePad = SC.pad, startPad = SC.start, savePad = SC.save, dialogue = SC.dlg, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         gearPanel = GearPanel,
                         notify = Nt, tick = tick, frame = frame, session = session,
                         townmap = TownMap, scenes = SC.host, map3d = env.map3d, pokenav = Pokenav,
@@ -2114,6 +2133,10 @@ return function(mod)
       if okS and SC.save then okS, errS = pcall(SC.save.wrap) end
       if not okS then mod.log:warn("the START menu keeps its own look: %s", tostring(errS)) end
     end
+    if SC.dlg then
+      local okD, errD = pcall(SC.dlg.wrap)
+      if not okD then mod.log:warn("the dialogue boxes keep their own look: %s", tostring(errD)) end
+    end
     -- (Kanto Gear on: the touch panel's options out of the list -- MODS, OPTIONS, the launcher's)
     if not env.touchBattle() then pcall(SC.dropOptions, mod, loadSibling(mod, "options.lua")) end
     if SC.tc then
@@ -2305,7 +2328,7 @@ return function(mod)
     end
     return { pick = pick, isOpen = function() return picking ~= nil end }
   end)()
-  mod.exports._test = { startPad = SC.start, savePad = SC.save, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
+  mod.exports._test = { dialogue = SC.dlg, dialogueView = SC.dlgView, startPad = SC.start, savePad = SC.save, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
                         mart = env.mart, auction = env.auction, slots = env.slots, casino = env.casino, cage = env.cage, pcgames = env.pcgames, gts = env.gts,
                         bank = env.bank, journal = env.journal, challenges = env.challenges, errands = env.errands,
                         swarm = env.swarm, news = env.news, story = env.story, pokecenter = env.pokecenter, menus = env.menus, scenes = SC.scenes, sceneHost = SC.host, optionsScreen = SC.options, modsScreen = env.modsScreen, objectives = env.objectives,

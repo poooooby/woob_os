@@ -86,11 +86,11 @@ local FEATURES = {
   { key = "modernMenus", label = "settings.opt.modernMenus", opt = true },
 }
 local MENU_ROWS = {}
-for _, k in ipairs({ "pokedex", "menuBag", "menuParty", "menuSummary", "menuBattle", "touchBattle", "touchMatchup", "touchStart", "gearMenus", "menuOptions",
+for _, k in ipairs({ "pokedex", "menuBag", "menuParty", "menuSummary", "menuBattle", "touchBattle", "touchMatchup", "touchStart", "dialogueBoxes", "gearMenus", "menuOptions",
                      "menuMods", "menuEvolution", "menuCatch", "menuTrainerCard" }) do
   local r = { key = k, label = "settings.opt." .. k, opt = true, under = true }
   -- (the touch battle panel: off unless turned on; its tags a choice)
-  if k == "touchBattle" or k == "touchStart" then r.default = false end
+  if k == "touchBattle" or k == "touchStart" or k == "dialogueBoxes" then r.default = false end
   if k == "touchMatchup" then
     r.choices, r.default = { "detailed", "limited", "off" }, "limited"
     r.words = { detailed = "settings.opt.effDetailed", limited = "settings.opt.effLimited", off = "settings.opt.effOff" }
@@ -214,6 +214,7 @@ return function(ctx, env)
         local here = not touch or (env.touchBattle ~= nil and env.touchBattle()
           and (t.key == "touchBattle" or env.option("touchBattle", false) == true))
         if t.key == "touchStart" then here = env.touchStart ~= nil and env.touchStart() end
+        if t.key == "dialogueBoxes" then here = env.dialogueBoxes ~= nil and env.dialogueBoxes() end
         if here and (t.key ~= "gearMenus" or (env.gearBound and env.gearBound())) then
           FEATURE_TOGGLES[#FEATURE_TOGGLES + 1] = t
         end

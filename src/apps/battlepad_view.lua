@@ -629,6 +629,12 @@ return function(K, env, deps)
     return pw, ph
   end
   V.button, V.word, V.ground, V.hit = button, word, ground, hit
+  -- (another drawing's own frame, its units already set: only the buttons begun again)
+  function V.reset(m, t)
+    cur, clock, nHits, nKey, enter = m, t, 0, 0, m.enter or 1
+    keyDrop, keyE, sweepAt = 0, 1, -1e5
+  end
+  function V.clear() nHits = 0 end
   function V.setBounds(x, y, w, h) bounds[1], bounds[2], bounds[3], bounds[4] = x, y, w, h end
   -- (how far down the last button's words go with it, and how clear it is)
   function V.key() return keyDrop, keyE end

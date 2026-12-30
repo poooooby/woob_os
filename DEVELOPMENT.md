@@ -2932,6 +2932,37 @@ cards' held item is a small mark (`heldMark`, blue for mail). `itemIcon` returns
   pack (no field moves there). In-game: the scratchpad's `party_driver.lua` (START, the menu, the summary,
   SWITCH, TAKE, GIVE through the game's bag, a Potion, a Rare Candy, a battle's SHIFT).
 
+## The dialogue boxes (2026-12-29)
+
+Option `dialogueBoxes` (off; under Modern Menus), Gen 3, in the field. `src/dialogue.lua` (Dg, `X._test.dialogue`),
+its drawing `src/apps/dialogue_view.lua` (answers on an instance of the battle panel's view), looks
+`src/dialogue_looks.lua`, scenes `src/dialogue_shaders.lua` (one shader a scene, the box's frame in the same pass).
+Test `tests/dialogue_test.lua`.
+
+**Only the drawing is ours.** `Dg.wrap` wraps `UiPass.drawUi` (to know whose call it is) and the `draw` of Message,
+Choice, the script list menu, MoneyBox, CoinsBox, BerryPowderBox and ElevatorWindow; never `show`, `update` or input.
+A stand-in notes "the game would draw this now" and the shell's render.hud draws what was noted (`Dg.frame`), under every
+window of ours. So a box that's open but hidden is never shown.
+
+**The game's own box is drawn instead** when: the option or Modern Menus is off; OmniUI's overlay is on; a battle, a
+battle's transition, the naming screen, the Seagallop, Help or the barn-door wipe is up; a screen or scene calls the
+draw itself (the egg, the evolution: a `hideBelow` layer on top); the frame is braille / battle / voiceover, or Ruby /
+Sapphire's auto-scroll; the text has pen codes or glyphs `letters` can't read (the whole message, not one page); our
+frame hasn't run for `PASSES` of the game's; or anything of ours failed once (`failed`, for the session). The stand-ins
+never throw: ui_pass calls `Message.draw()` bare.
+
+**Letters** are counted as `FrlgFont.countChars` does (a line's end is one), so `Message._revealed` shows the same ones.
+A name before the words ("ARCHIE: ...") goes on the plate and is taken off the count. One text size a message, by its
+widest line on any page.
+
+**Whose words**: the running script's selected person: the `trainerbattle` in their own script (class -> `L.CLASS`; Gym
+Leaders and the Elite Four by their trainer's constant, else their team's commonest type), else their sprite (`L.GFX`).
+Two trainers at once: `TrainerSight._pair`. A cutscene with no selected person: somebody near with a sprite of their own
+whose cart name is the one spoken. Item messages (`std:0`, `1`, `7`-`9`) carry no name. Never from a name alone.
+
+**Taps** set the game's own cursor and press A. Left to the game: battles, the Day Care's list, the Battle Frontier's
+exchange counters.
+
 ## The Pokémon Center
 
 Since 2026-12-26 the Pokémon Center is one thing: the healing machine's monitor, drawn over the field while the

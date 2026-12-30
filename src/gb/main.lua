@@ -1267,7 +1267,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     pcall(function()
       local keep = {}
       for _, r in ipairs(loadSibling(mod, "options.lua")) do
-        if r.key ~= "touchBattle" and r.key ~= "touchMatchup" and r.key ~= "touchStart" then keep[#keep + 1] = r end
+        if r.key ~= "touchBattle" and r.key ~= "touchMatchup" and r.key ~= "touchStart" and r.key ~= "dialogueBoxes" then keep[#keep + 1] = r end
       end
       mod.options:define(keep)
     end)

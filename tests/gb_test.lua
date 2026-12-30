@@ -121,7 +121,7 @@ do
   -- (game.ready takes the GBA games' touch battle panel out of the options)
   run.loader.events:emit("game.ready", {})
   local rows, touch = run.loader.optionSchemas.woob_os, false
-  for _, r in ipairs(rows or {}) do if r.key == "touchBattle" or r.key == "touchMatchup" or r.key == "touchStart" then touch = true end end
+  for _, r in ipairs(rows or {}) do if r.key == "touchBattle" or r.key == "touchMatchup" or r.key == "touchStart" or r.key == "dialogueBoxes" then touch = true end end
   T.check(type(rows) == "table" and #rows > 20 and not touch, "no touch battle panel in the options here")
 end
 T.eq(H.gameId(), GAME, "the game's id")

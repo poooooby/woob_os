@@ -208,6 +208,14 @@ return {
     description = "FireRed, LeafGreen, Ruby, Sapphire and Emerald: the START menu as big keys in Touch Battle's look, at the foot of an upright screen or down the side of a wide one. Everything on it is the game's own menu, other mods' entries too, and SAVE is a page of it. Hold a key to put it elsewhere (SELECT with buttons). Not while OmniUI draws the menu.",
   },
   {
+    key = "dialogueBoxes",
+    label = "- Dialogue",
+    type = "toggle",
+    default = false,
+    visible_if = { key = "modernMenus", equals = true },
+    description = "FireRed, LeafGreen, Ruby, Sapphire and Emerald: what people say, signs, Yes / No and lists of answers in WoobOS's theme, with a look of their own for trainers: moving scenes for Gym Leaders, the Elite Four, Champions, rivals and the villain teams. Tap an answer to pick it, the box to go on. Not in battles, nor while OmniUI draws the boxes.",
+  },
+  {
     key = "gearMenus",
     label = "- Kanto Gear Battle Menus",
     type = "toggle",

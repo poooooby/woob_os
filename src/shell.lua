@@ -1481,6 +1481,18 @@ return function(mod, deps)
       G.pop()
       if not okF and log then log:warn("the GPS's arrow failed: %s", tostring(errF)) end
     end
+    -- (what people say, in our own boxes: src/dialogue.lua)
+    if not h and deps.dialogue and G and type(viewport) == "table" then
+      local d0 = Gs.depth(G)
+      G.push("all")
+      G.origin()
+      G.setScissor()
+      G.setShader()
+      G.setBlendMode("alpha")
+      pcall(deps.dialogue.frame, G, viewport, touchArea(viewport))
+      Gs.unwind(d0 and d0 + 1, G)
+      G.pop()
+    end
     -- (the WoobPad option off, or the Desktop's: no banner over the field -- its tap would open WoobPad; the PC's
     -- desktop still shows them)
     if not h and ((deps.padOn and not deps.padOn()) or (Sh.enabled and not Sh.enabled())) then return end
@@ -1533,6 +1545,10 @@ return function(mod, deps)
       if used ~= nil then return used end
     end
     if deps.calls and deps.calls.isOpen() then return deps.calls.pointer(ev) end
+    if deps.dialogue then
+      local used = deps.dialogue.pointer(ev)
+      if used ~= nil then return used end
+    end
     -- (a finger on the banner: up, it follows and may go; let go where it was, WoobPad opens on its app. Not
     -- with the WoobPad option off: no banner then, the tap the game's)
     if Nt and type(ev) == "table" and not (deps.padOn and not deps.padOn()) and not (Sh.enabled and not Sh.enabled()) then
