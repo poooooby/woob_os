@@ -3052,6 +3052,8 @@ scene out: on Crystal with it there our no goes only to `drawEnemyHud` / `drawPl
   the shake, the burst's and the number's size, and how fast the bar goes (`V.fallen`: a blow's drops, the `SLOW` types'
   and a condition's runs down). Gen 3's bar takes `h.fall` seconds of ours, as the engine's drains all look alike, and may
   settle a moment after the game's; the Game Boy games' stays in step with the game's own (`m.hp` from how far that is).
+- **A level's stats** (`V.stats(m, L, t)`): rows { label, n, plus, c } (`c` a key of its `STAT` colours, the third in each
+  `GROW` row) and `lv` on the plate; they come in anew when the box opens or turns its page.
 - **Fainted** (`V.leave`): a box shown last frame, no longer drawn by the game and at no HP, is painted once into a canvas
   and leaves: `V.exit` shatters it after a critical, super effective or one-hit knockout, sinks it when no move did it, else
   pops it. Another Pokémon in its place, or the battle over: gone at once (`V.forget`).

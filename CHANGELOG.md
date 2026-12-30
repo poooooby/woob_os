@@ -34,7 +34,8 @@ All notable changes to this mod are documented here, in
 - **Battle UI** (every game; off unless you turn it on): a battle's HP boxes, words, commands, moves and Yes / No in
   WoobOS's themes. The boxes react: a burn burns, a freeze ices over, poison drips,
   paralysis crackles, sleep drifts, low HP pulses red, and each hit lands with its type's effect, its damage and how
-  effective it was. Healing and level ups light the box, and stat changes are tags beside it. WoobleDex's Mega Evolution,
+  effective it was. Healing and level ups light the box, and stat changes are tags beside it.
+  A level up shows the level on a gold plate over its stats, each in its own colour and counting up. WoobleDex's Mega Evolution,
   Terastallization and Z-Power and Galar Rising's Dynamax have frames of their own, stacked with conditions. Works in
   double battles, with WoobleView, by touch and beside Touch Battle. Every hit lands its own way: a scratch is a flick,
   a heavy, super effective or critical one knocks the box back, a punch drops the bar at once and a burn runs it down.

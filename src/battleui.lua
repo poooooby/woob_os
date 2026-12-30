@@ -36,8 +36,8 @@ local FX = { [0] = "star", "star", "ring", "ring", "shards", "shards", "leaf", "
 local BY_COND = { [2] = 3, [6] = 3, [3] = 10 }
 local STATS = { { "attack", "ATK" }, { "defense", "DEF" }, { "spAtk", "SPA" }, { "spDef", "SPD" }, { "speed", "SPE" },
                 { "accuracy", "ACC" }, { "evasion", "EVA" } }
-local GROW = { { "maxHp", "dex.stat.hp" }, { "atk", "dex.stat.atk" }, { "def", "dex.stat.def" }, { "spa", "dex.stat.spa" },
-               { "spd", "dex.stat.spd" }, { "spe", "dex.stat.spe" } }
+local GROW = { { "maxHp", "dex.stat.hp", "hp" }, { "atk", "dex.stat.atk", "atk" }, { "def", "dex.stat.def", "def" }, { "spa", "dex.stat.spa", "spa" },
+               { "spd", "dex.stat.spd", "spd" }, { "spe", "dex.stat.spe", "spe" } }
 local GOLD, PALE, PINK, VIOLET = { 255, 206, 74 }, { 255, 250, 224 }, { 255, 120, 200 }, { 150, 90, 255 }
 local EFFWORD = { [4] = "4×", [2] = "2×", [0.5] = "0.5×", [0.25] = "0.25×", [0] = "0×" }
 
@@ -690,10 +690,11 @@ return function(engine, deps)
     for i = 1, 6 do
       local k, r = GROW[i][1], grow[i]
       local new = tonumber(S._newStats and S._newStats[k]) or 0
-      r.label, r.plus = T(GROW[i][2]), one
+      r.label, r.plus, r.c = T(GROW[i][2]), one, GROW[i][3]
       r.n = one and new - (tonumber(S._oldStats and S._oldStats[k]) or 0) or new
     end
-    V.stats(grow)
+    grow.lv = tonumber(S._mon and S._mon.level)
+    V.stats(grow, nil, now())
   end
 
   -- what's asked, in as many lines as it takes beside the commands

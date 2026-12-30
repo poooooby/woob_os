@@ -32,9 +32,9 @@ local STATS = {
     { "accuracy", "ACC" }, { "evasion", "EVA" } },
 }
 local GROW = {
-  { { "attack", "dex.stat.atk" }, { "defense", "dex.stat.def" }, { "speed", "dex.stat.spe" }, { "special", "dex.stat.spc" } },
-  { { "attack", "dex.stat.atk" }, { "defense", "dex.stat.def" }, { "specialAttack", "dex.stat.spa" }, { "specialDefense", "dex.stat.spd" },
-    { "speed", "dex.stat.spe" } },
+  { { "attack", "dex.stat.atk", "atk" }, { "defense", "dex.stat.def", "def" }, { "speed", "dex.stat.spe", "spe" }, { "special", "dex.stat.spc", "spc" } },
+  { { "attack", "dex.stat.atk", "atk" }, { "defense", "dex.stat.def", "def" }, { "specialAttack", "dex.stat.spa", "spa" }, { "specialDefense", "dex.stat.spd", "spd" },
+    { "speed", "dex.stat.spe", "spe" } },
 }
 local PALE = { 255, 250, 224 }
 local EFFWORD = { [4] = "4×", [2] = "2×", [0.5] = "0.5×", [0.25] = "0.25×", [0] = "0×" }
@@ -798,7 +798,8 @@ return function(H, Gd, deps)
       st = grow.st
     end
     if type(st) ~= "table" then return false end
-    for i = 1, #growRows do grow[i].label, grow[i].n, grow[i].plus = T(growRows[i][2]), tonumber(st[growRows[i][1]]) or 0, false end
+    for i = 1, #growRows do grow[i].label, grow[i].n, grow[i].plus, grow[i].c = T(growRows[i][2]), tonumber(st[growRows[i][1]]) or 0, false, growRows[i][3] end
+    grow.lv = tonumber(mon.level)
     return true
   end
 
@@ -939,7 +940,7 @@ return function(H, Gd, deps)
       if statsOf and readStats(statsOf) then
         K.place(G, place.x, place.top, s * km, t)
         STATP.w = place.w / km
-        V.stats(grow, STATP)
+        V.stats(grow, STATP, t)
       end
     else openKey, veil = nil, 0 end
     if any then shownAt = t end

@@ -281,6 +281,33 @@ for _ = 1, 6 do
   collectgarbage("restart")
 end
 T.check(best < 2.5, ("next to no garbage: %.2f KB a frame"):format(best))
+-- (a level's stats: what went up, then what they are, the level over them)
+do
+  local SG = require("src.ui.game3.stat_growth")
+  local function show() clock = clock + 1 / 60 Ui.draw() SG.draw() Bu.frame(G, VP) end
+  local stats, seen = V.stats, {}
+  V.stats = function(g, L, t) seen.g, seen.t = g, t return stats(g, L, t) end
+  SG.open({ level = 25 }, { maxHp = 60, atk = 40, def = 30, spa = 41, spd = 32, spe = 50 }, { maxHp = 63, atk = 41, def = 32, spa = 41, spd = 33, spe = 52 }, noop)
+  show()
+  local g = seen.g
+  T.check(g and g.lv == 25 and type(seen.t) == "number", "a level up: ours, its level")
+  T.check(g and g[1].plus and g[1].n == 3 and g[4].n == 0 and g[1].c == "hp" and g[6].c == "spe", "what each went up by, in its colour")
+  SG._page = 2
+  show()
+  T.check(g and not g[1].plus and g[1].n == 63, "then what they are")
+  for _ = 1, 60 do show() end
+  local least = 1e9
+  for _ = 1, 6 do
+    collectgarbage() collectgarbage("stop")
+    local g0 = collectgarbage("count")
+    for _ = 1, 60 do show() end
+    least = math.min(least, (collectgarbage("count") - g0) / 60)
+    collectgarbage("restart")
+  end
+  T.check(least < 2.5, ("next to no garbage: %.2f KB a frame"):format(least))
+  V.stats = stats
+  SG.close({ silent = true })
+end
 local box0 = V.box
 V.box = function() error("on purpose") end
 frames(1)

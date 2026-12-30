@@ -4,7 +4,7 @@
 --
 --   V = view(K, env, deps)   deps: words (Wd) ; keys (an instance of the battle panel's view: its buttons) ;
 --                            dialogue (an instance of the dialogue boxes' view) ; shaders ; log(fmt, ...)
---   V.box(m, t)              one HP box, K placed on the game's 240 x 160 ; V.menu(m, t) ; V.stats(m, t) ; V.flush()
+--   V.box(m, t)              one HP box, K placed on the game's 240 x 160 ; V.menu(m, t) ; V.stats(m, L, t) ; V.flush()
 --   V.SIZE.foe / mine / slim   { w, h }
 --
 -- A page L (menu, ground, stats): { w, y, h, ground, ask } -- its width, the board's top and height, the ground's top,
@@ -557,20 +557,65 @@ return function(K, env, deps)
     love.graphics.setColor(1, 1, 1, 1)
   end
 
-  -- a level's stats: how much each went up, then what they are
-  function V.stats(m, L)
-    local P, name = PAPER[K.themeName()] or PAPER.light, K.themeName()
-    local ink = (name == "light" or name == "retro") and DARK or WHITE
-    local x, y, w, n = (L or GBA).w - 94, 6, 88, m.n or 6
-    D.box(x, y, w, n * 11 + 8, 7, P[1], P[2], GOLD, 2, 0, nil, 1)
+  -- a level's stats: how much each went up, then what they are. The level on a gold plate over the box's edge, each stat
+  -- a row in its own colour, coming in one after another and counting up
+  -- (m: rows { label, n, plus, c (STAT's) }, n how many, lv)
+  -- (the summary's hues, deep enough for white words)
+  local STAT = { hp = { 226, 58, 58 }, atk = { 232, 112, 36 }, def = { 204, 154, 10 }, spa = { 76, 120, 240 }, spd = { 52, 160, 66 },
+                 spe = { 226, 80, 146 }, spc = { 134, 92, 232 } }
+  local ROW, HEAD = 11.2, 9.5
+  local PLATE = { { 250, 176, 24 }, { 214, 122, 4 } }
+  local statAt, statFrom, statPlus = -10, 0, nil
+  function V.stats(m, L, t)
+    local P = PAPER[K.themeName()] or PAPER.light
+    local w, n = 90, m.n or 6
+    local x, y = (L or GBA).w - w - 4, 8
+    local h = HEAD + n * ROW + 3
+    -- (up anew, or its other page)
+    if t - statAt > 0.3 or statPlus ~= m[1].plus then statFrom, statPlus = t, m[1].plus end
+    statAt = t
+    local since = t - statFrom
+    D.box(x, y, w, h, 7, P[1], P[2], GOLD, 2, 0, nil, 1)
     K.themeHold(true)
+    local retro = K.retro()
     for i = 1, n do
-      local r, cy = m[i], y + 1 + i * 11
-      K.text(r.label, x + 10, cy - 4.4, 7, ink, nil, 48, 1)
-      local at = number(math.abs(r.n), x + w - 9, cy, 7, r.plus and UP or GOLD, false, 1)
-      if r.plus then Wd.draw(r.n < 0 and "-" or "+", at - Wd.width("+", 7), cy, 7, UP) end
+      local r, k = m[i], max(0, min(1, (since - (i - 1) * 0.045) / 0.22))
+      k = 1 - (1 - k) ^ 3
+      local c = STAT[r.c] or STAT.hp
+      local ry, dx = y + HEAD + (i - 1) * ROW, (1 - k) * 3.5
+      local rh = ROW - 1.4
+      local cy = ry + rh / 2
+      pill(c, x + 5 + dx, ry, w - 10, rh, 2.6, 0.24 * k)
+      pill(c, x + 5 + dx, ry, 2.4, rh, retro and 0 or 1.2, k)
+      local size = 6.8
+      -- (as many as it takes: a small gain is there at once)
+      local shown = floor(math.abs(r.n) * min(1, k * 1.05) + 0.5)
+      local at = number(shown, x + w - 8.5 + dx, cy, size, r.plus and UP or c, false, k)
+      if r.plus then
+        at = at - Wd.width("+", size)
+        Wd.draw(r.n < 0 and "-" or "+", at, cy, size, UP, nil, nil, nil, false, k)
+      end
+      Wd.draw(r.label, x + 10.5 + dx, cy, 5.8, c, nil, nil, at - x - dx - 13, false, k)
+    end
+    -- the plate, its arrows up
+    if m.lv then
+      local lw = Wd.width("Lv", 6) + 2
+      local nw, d = 0, max(0, floor(m.lv))
+      repeat nw, d = nw + Wd.width(DIGIT[d % 10], 7.4), floor(d / 10) until d == 0
+      local pw = lw + nw + 24
+      local px, py = x + (w - pw) / 2, y - 5.5
+      D.box(px, py, pw, 12.5, 4, PLATE[1], PLATE[2], WHITE, 0.9, 0, nil, 1)
+      Wd.draw("Lv", px + 12, py + 6.4, 6, PLATE[2], nil, nil, nil, false, 1)
+      number(m.lv, px + pw - 12, py + 6.2, 7.4, PLATE[2], false, 1)
+      K.col(WHITE, 1)
+      local G, up = love.graphics, max(0, math.sin(t * 5)) * 0.9
+      for s = -1, 1, 2 do
+        local ax, ay = px + pw / 2 + s * (pw / 2 - 6.6), py + 6.3 - up
+        G.polygon("fill", K.X(ax - 2.6), K.Y(ay + 1.9), K.X(ax + 2.6), K.Y(ay + 1.9), K.X(ax), K.Y(ay - 2.3))
+      end
     end
     K.themeHold(false)
+    love.graphics.setColor(1, 1, 1, 1)
   end
 
   -- a side's Poké Balls, as the battle begins and between two Pokémon (b as the game draws it: src/battleui.lua)
