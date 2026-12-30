@@ -1861,6 +1861,7 @@ return function(mod)
   -- the START menu for touch (src/startpad.lua; the option "touchStart", under Modern UI): the same buttons, a view
   -- of its own
   if SC.startPad and SC.startView and SC.padWords then
+    SC.CONDITION = { "sum.status.psn", "sum.status.par", "sum.status.slp", "sum.status.frz", "sum.status.brn" }
     local okS, errS = pcall(function()
       local keys = SC.battleView(Kit, env, { words = SC.padWords, shaders = SC.battleShaders, log = SC.say, glyph = Desktop.glyph })
       local view = SC.startView(Kit, env, { V = keys, words = SC.padWords })
@@ -1884,6 +1885,13 @@ return function(mod)
         end,
         hp = function(mon) return tonumber(mon.hp) or 0, tonumber(mon.maxHp or mon.maxHP or (mon.stats and mon.stats.hp)) or 0 end,
         egg = function(mon) return P3().isEgg(mon) end,
+        -- (as the party menu's cards: src/party.lua)
+        status = function(mon)
+          local SD = engine("src.core.game3.summary_data")
+          local id = SD and SD.statusAilment(mon)
+          local key = SC.CONDITION[id]
+          if key then return id, T(key) end
+        end,
         safe = function()
           local SA = engine("src.core.SafeArea")
           if SA and SA.windowRect then return SA.windowRect() end

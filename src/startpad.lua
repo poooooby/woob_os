@@ -4,7 +4,8 @@
 --
 --   Sp = StartPad(engine, deps)   deps: K, T, view (P), on() -> the option ; omni() -> OmniUI draws the menu itself ;
 --     se(name) ; haptic(kind) ; now() ; order() -> text | nil ; saveOrder(text) ; place() -> where the player is ;
---     money() -> words ; safe() -> x, y, w, h (window units) ; hp(mon) -> hp, max ; egg(mon) ; other(entry) -> the
+--     money() -> words ; safe() -> x, y, w, h (window units) ; hp(mon) -> hp, max ; egg(mon) ; status(mon) ->
+--     its condition's id and word (src/party.lua's) | nil ; other(entry) -> the
 --     mod that added a row, unused ; glyphs (src/icons.lua's has) ; log(fmt, ...)
 --   Sp.wrap()                    the game's menu, once per process (game.ready)
 --   Sp.frame(G, vp, t) -> true   while it's drawn (the shell: render.hud, nothing else of ours open)
@@ -215,6 +216,8 @@ return function(engine, deps)
       if mon then hp, most = call(deps.hp, mon) end
       b.k = most and most > 0 and max(0, min(1, (hp or 0) / most)) or 1
       b.egg = mon ~= nil and deps.egg ~= nil and call(deps.egg, mon) == true
+      b.st, b.word = nil, nil
+      if mon and not b.egg and b.k > 0 and deps.status then b.st, b.word = call(deps.status, mon) end
     end
   end
 

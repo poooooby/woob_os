@@ -2,7 +2,7 @@
 -- of the same sheet (src/apps/savepad_view.lua). FireRed, LeafGreen, Ruby, Sapphire, Emerald.
 --
 --   Sv = SavePad(engine, deps)   deps: K, T, view (startpad_view's P, its page set by savepad_view), on(), omni(),
---     se, haptic, now, place, hp, egg, safe, log: as src/startpad.lua's
+--     se, haptic, now, place, hp, egg, status, safe, log: as src/startpad.lua's
 --   Sv.wrap() ; Sv.frame(G, vp, t) -> true while it's drawn ; Sv.pointer(ev) -> true | nil ; Sv.isUp() ; Sv.state()
 --
 -- It decides nothing and writes nothing: a key sets the game's cursor and calls its own `confirm` / `cancel`, in the
@@ -94,6 +94,8 @@ return function(engine, deps)
       if mon then hp, most = call(deps.hp, mon) end
       b.k = most and most > 0 and max(0, min(1, (hp or 0) / most)) or 1
       b.egg = mon ~= nil and deps.egg ~= nil and call(deps.egg, mon) == true
+      b.st, b.word = nil, nil
+      if mon and not b.egg and b.k > 0 and deps.status then b.st, b.word = call(deps.status, mon) end
     end
   end
   local SAY = { ask = "start.save_ask", over = "start.save_over", saving = "start.saving", saved = "start.saved",

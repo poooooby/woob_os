@@ -10,7 +10,7 @@
 --
 -- m: scene "menu" | "quit" | "save" (P.page(m, x0, w, top, foot, ink, t): src/apps/savepad_view.lua) ; slide 0..1 (how far in it is) ; sel, focus, pressId, pressK, enter, sweep, c1, c2 (as the
 --   battle's) ; place, money, note (words; note: the Safari's or the Pyramid's own, in the money's place) ; party (a key
---   or nil: { label }), mons, bars[i] { k, c } ; tiles[i] { label, color, glyph, other, cx, cy (kept here) }, nTiles ;
+--   or nil: { label }), mons, bars[i] { k, egg, st, word } ; tiles[i] { label, color, glyph, other, cx, cy (kept here) }, nTiles ;
 --   top (the first row shown, eased) ; held (the tile picked up), hx, hy (the finger, units; nil: by buttons) ;
 --   save, close, ask, yes, no (words; save nil: none)
 -- Ids: PARTY, SAVE, CLOSE, YES, NO ; TILE + i
@@ -24,6 +24,8 @@ local MOST_ROWS = 3
 local PAGE = { portraitAspect = 99, portraitWidth = 180, portraitHeight = 156, height = 100, minWidth = 180, maxWidth = 180 }
 local CONTENT = 208
 local DARK, DUSK = { 4, 44, 26 }, { 34, 32, 52 }
+-- (a condition's colour: poisoned, paralysed, asleep, frozen, burned ; white words read on each)
+local COND = { { 160, 64, 170 }, { 196, 144, 0 }, { 100, 108, 150 }, { 40, 144, 204 }, { 226, 86, 30 } }
 local HP = { { 176, 255, 96 }, { 255, 214, 40 }, { 255, 96, 84 } }
 
 return function(K, env, deps)
@@ -64,6 +66,23 @@ return function(K, env, deps)
   local cur
   local function tileLabel(i) return cur.tiles[i].label end
 
+  -- a Pokémon's condition: its word on a tag in the condition's colour, its foot at `foot` (the save page's too)
+  function P.tag(b, cx, foot, w, h, a)
+    local c = b.word and COND[b.st]
+    if not c then return end
+    local size = h * 0.86
+    local tw = K.boldWidth(b.word, size)
+    if tw > w - 1.6 then size = size * (w - 1.6) / tw end
+    local r = K.retro() and 0 or h * 0.3
+    K.themeHold(true)
+    K.col(WHITE, a)
+    K.box("fill", K.R(cx - w / 2 - 0.5, foot - h - 0.5, w + 1, h + 1), r + 0.5)
+    K.col(c, a)
+    K.box("fill", K.R(cx - w / 2, foot - h, w, h), r)
+    K.bold(b.word, cx - w / 2, foot - h / 2 - size * 0.6, size, WHITE, "center", w, a)
+    K.themeHold(false)
+  end
+
   local function party(m, x0, w, y, h)
     V.button(m, PARTY, x0 + M, y, w - M * 2, h, 8, GREEN, "ball", nil, h * 1.5, 0.86, 0.5, K.retro() and 0.18 or 0.13)
     V.word(m.party.label, x0 + M + 7, y + h * 0.24, h * 0.27, GREEN, nil, nil, w * 0.6, true)
@@ -90,6 +109,7 @@ return function(K, env, deps)
         end
         K.themeHold(false)
       end
+      if b.st then P.tag(b, cx, foot - 1.6, iw - 6, min(6.4, h * 0.17), e) end
     end
     K.rescissor()
   end

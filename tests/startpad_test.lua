@@ -154,6 +154,18 @@ T.check(frames(5), "up again")
 T.eq(keys(), "pokedex " .. (keys():find("woob_watch") and "bag woob_watch trainer" or "bag trainer") .. " option exit", "the game's rows, in its order")
 T.eq(m.party.label .. "|" .. m.save, "PARTY|SAVE", "the party and SAVE have places of their own")
 T.check(m.bars[1].k == 1 and m.bars[2].k == 0.15 and m.bars[3].k == 0, "the party's HP")
+-- (a condition's tag: each one's, none for a healthy or a fainted one; drawn)
+do
+  for id, v in ipairs({ 0x08, 0x40, 0x03, 0x20, 0x10 }) do
+    s.party[1].status, s.party[3].status = v, v
+    open()
+    T.check(m.bars[1].st == id and type(m.bars[1].word) == "string", "condition " .. id .. " on its Pokemon")
+    T.check(m.bars[2].st == nil and m.bars[3].st == nil, "none on a healthy or a fainted one")
+  end
+  s.party[1].status, s.party[3].status = nil, nil
+  open()
+  T.check(m.bars[1].st == nil, "cured: no tag")
+end
 T.eq(m.tiles[#m.tiles].label, "TITLE SCREEN", "an EXIT that leaves the game says so")
 for _, id in ipairs({ V.PARTY, V.SAVE, V.CLOSE, V.TILE + 1, V.TILE + m.nTiles }) do
   local x, y = V.at(id)

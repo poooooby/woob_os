@@ -2127,6 +2127,9 @@ Option `touchStart` (off; under Modern UI), Gen 3. `src/startpad.lua` (Sp, `X._t
 up (the game's again within half a second should ours stop being drawn; for good after an error), `move` / `confirm` /
 `cancel` / `update` take the buttons.
 
+A Pokémon's condition is a tag over its HP bar (`P.tag` in startpad_view.lua, the save page's too): `deps.status(mon)` gives
+the id and word the party menu uses; none for an egg or a fainted one.
+
 - **It decides nothing:** a key sets `StartMenu.cursor` and calls the game's own `confirm`, in the game's step (`todo`,
   carried out from `update`), never from the touch. So link rooms, the Safari Zone, the Pyramid, SAVE and every mod's
   `onSelect` are as they were. Emerald's PokéNav lesson (`_tutorial`: its script waits on a row by its place) and

@@ -31,6 +31,9 @@ return function(K, env, deps)
       end
     end
     K.rescissor()
+    for i = 1, n do
+      if m.bars[i].st then P.tag(m.bars[i], x + 5 + (i - 0.5) * iw, y + h * 0.632, iw - 6, min(6.4, h * 0.1), 1) end
+    end
     K.col(K.UI.label, 0.16)
     K.box("fill", K.R(x + 7, y + h * 0.655, w - 14, 0.7), 0)
     local cw = (w - 8) / p.nStats
