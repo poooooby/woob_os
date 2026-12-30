@@ -159,7 +159,11 @@ return function(engine, deps)
       if type(m) ~= "table" then return art end
       if type(m.badges) == "table" and m.badges.png then art.badges = call(Kit.image, m.badges.png) end
       local root = m.badges and type(m.badges.png) == "string" and m.badges.png:match("^(.-)rse/trainer_card/")
-      if type(m.pics) == "table" and root then
+      if type(m.pics) == "table" and type(m.pics.male) == "table" then
+        -- (Ruby / Sapphire: the card's own two pictures, by name)
+        art.male = call(Kit.image, m.pics.male.png)
+        art.female = type(m.pics.female) == "table" and call(Kit.image, m.pics.female.png) or nil
+      elseif type(m.pics) == "table" and root then
         -- (Emerald: the trainers' front pictures, by number)
         art.male = call(Kit.rgbaImage, root .. "trainers/front/" .. tostring(m.pics.male) .. ".rgba", 64, 64)
         art.female = call(Kit.rgbaImage, root .. "trainers/front/" .. tostring(m.pics.female) .. ".rgba", 64, 64)
@@ -196,6 +200,39 @@ return function(engine, deps)
       local iw, ih = art.badges:getDimensions()
       art.quads = {}
       for i = 0, 7 do art.quads[i + 1] = love.graphics.newQuad(i * 16, 0, 16, 16, iw, ih) end
+    end
+    return art
+  end
+
+  -- the pictures alone (the title menu's too: src/title_gen3.lua)
+  function Tc.pictures(female)
+    local a = findArt()
+    local G = love and love.graphics
+    local K = deps.kit
+    local art = {}
+    local portraitImg = female and (a.female or a.male) or (a.male or a.female)
+    local portraitBox = trimmed(portraitImg)
+    function art.portrait(cx, foot, w, h)
+      local img = portraitImg
+      if not (img and K and G) then return false end
+      local tb = portraitBox
+      local iw, ih = img:getDimensions()
+      if tb then iw, ih = tb[3], tb[4] end
+      local px = Tc.fill(min(w / iw, h / ih) * K.sc)
+      local dw, dh = iw * px, ih * px
+      G.setColor(1, 1, 1, K.getFade())
+      if tb then
+        G.draw(img, tb.quad, K.X(cx) - dw / 2, K.Y(foot) - dh, 0, px, px)
+      else
+        G.draw(img, K.X(cx) - dw / 2, K.Y(foot) - dh, 0, px, px)
+      end
+      return true
+    end
+    function art.badge(_, i, cx, cy, size, _, have)
+      if not (a.badges and a.quads and a.quads[i] and K and G) then return end
+      local px = size / 16 * K.sc
+      if have then G.setColor(1, 1, 1, K.getFade()) else G.setColor(0, 0, 0, 0.55 * K.getFade()) end
+      G.draw(a.badges, a.quads[i], K.X(cx) - 8 * px, K.Y(cy) - 8 * px, 0, px, px)
     end
     return art
   end
@@ -272,35 +309,7 @@ return function(engine, deps)
       local sp = tonumber(mon.species or mon.sp)
       if sp and sp > 0 then card.party[#card.party + 1] = { sp = sp, level = tonumber(mon.level), mon = mon } end
     end
-    -- (the pictures)
-    local a = findArt()
-    local G = love and love.graphics
-    local K = deps.kit
-    card.art = {}
-    local portraitImg = card.female and (a.female or a.male) or (a.male or a.female)
-    local portraitBox = trimmed(portraitImg)
-    function card.art.portrait(cx, foot, w, h)
-      local img = portraitImg
-      if not (img and K and G) then return false end
-      local tb = portraitBox
-      local iw, ih = img:getDimensions()
-      if tb then iw, ih = tb[3], tb[4] end
-      local px = Tc.fill(min(w / iw, h / ih) * K.sc)
-      local dw, dh = iw * px, ih * px
-      G.setColor(1, 1, 1, K.getFade())
-      if tb then
-        G.draw(img, tb.quad, K.X(cx) - dw / 2, K.Y(foot) - dh, 0, px, px)
-      else
-        G.draw(img, K.X(cx) - dw / 2, K.Y(foot) - dh, 0, px, px)
-      end
-      return true
-    end
-    function card.art.badge(_, i, cx, cy, size, _, have)
-      if not (a.badges and a.quads and a.quads[i] and K and G) then return end
-      local px = size / 16 * K.sc
-      if have then G.setColor(1, 1, 1, K.getFade()) else G.setColor(0, 0, 0, 0.55 * K.getFade()) end
-      G.draw(a.badges, a.quads[i], K.X(cx) - 8 * px, K.Y(cy) - 8 * px, 0, px, px)
-    end
+    card.art = Tc.pictures(card.female)
     local g = gid()
     card.sounds = g == "emerald" and { flip = "SE_RG_CARD_FLIP", close = "SE_RG_CARD_FLIPPING" }
       or (rs() and { flip = "ui.page", close = "ui.back" })

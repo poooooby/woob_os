@@ -13,6 +13,7 @@ local RUNS = {
   { "scenes", { "emerald", "firered" } }, { "pokedex", { "emerald", "firered" } }, { "gps", { "emerald", "firered" } },
   { "optscreen", { "" } }, { "casino", { "firered" } }, { "sfx", { "" } },
   { "call", { "emerald", "ruby", "firered" } },
+  { "title", GEN3 }, { "title_gb", GB },
 }
 
 local only = {}

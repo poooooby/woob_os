@@ -17,6 +17,8 @@ tests/battleui_test.lua
 tests/battleui_gb_test.lua
 tests/dialogue_test.lua
 tests/savepad_test.lua
+tests/title_test.lua
+tests/title_gb_test.lua
 tests/startpad_test.lua
 tools/build_battle_fonts.py
 tools/build_speakers.lua

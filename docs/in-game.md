@@ -40,6 +40,19 @@ a Water-type Leader, flames for a Fire-type one, and so on. Swimmers, Hikers, Bu
 one. Tap an answer to pick it, or the box to go on; buttons work as ever. It's off until you turn it on. Battles
 have an option of their own, below.
 
+## 🎬 The title menu and a new game
+
+With the **Title Menu** option on, what follows the title screen fills the window on every game, over a moving scene of
+that game's own: Charizard in the flames, Kyogre in the rain, Suicune under the aurora.
+
+- **Continue** is the big one, on a card that says whose save it is: your trainer, where they are, money, play time,
+  Pokédex, badges and party. New Game asks first when there's a save.
+- **A new game** opens the same way: the professor on stage, the Pokémon out of its ball, the boy and the girl side by
+  side to pick from, your name (and your rival's) typed on WoobOS's keyboard, and Gold, Silver and Crystal's clock under
+  a sky that follows the hour you set. FireRed and LeafGreen's pages on the controls are there too.
+
+Tap anything, or use the buttons as ever. It's off until you turn it on.
+
 ## ⚔️ In battle
 
 The **Battle UI** option dresses a whole battle in WoobOS's theme, on every game: both sides' HP boxes, the

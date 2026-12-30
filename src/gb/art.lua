@@ -216,7 +216,7 @@ return function(H, Gd, K, deps)
       return
     end
     local e = Art.icon(sp, mon)
-    if not e then return end
+    if not e then return false end
     local q = e.quads[(frame or 0) % e.frames] or e.quads[0]
     local G = K.graphics()
     G.setColor(r or 1, g or 1, b or 1, a or 1)

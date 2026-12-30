@@ -125,6 +125,14 @@ return {
     description = "WoobOS's screens in place of the game's: battles, touch controls, dialogue, shops, the Pokémon Center and every menu, each with a switch below. Off: the game's own.",
   },
   {
+    key = "titleMenu",
+    label = "- Title Menu",
+    type = "toggle",
+    default = false,
+    visible_if = { key = "modernUi", equals = true },
+    description = "The menu after the title screen, full screen and moving, each game with a look of its own: Continue with your trainer, party, badges, money and where you are, New Game, and the rest; then a new game's opening too: the professor, boy or girl, your name, the clock. By touch or controller. Not while OmniUI is on.",
+  },
+  {
     key = "battleUi",
     label = "- Battle UI",
     type = "toggle",

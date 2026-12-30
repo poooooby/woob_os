@@ -137,6 +137,8 @@ return function(K, T)
     if key == "MARKS" then setPage(kb, "marks") return "page" end
     if key == "ABC" then setPage(kb, kb.text == "" and "upper" or "lower") return "page" end
     if Kb.len(kb) >= kb.max then return "full" end
+    -- (kb.only: the letters the game has, where it lacks some of ours)
+    if kb.only and not kb.only[key == "SPACE" and " " or key] then return "full" end
     if key == "SPACE" then
       if kb.text == "" or kb.text:sub(-1) == " " then return "full" end
       kb.text = kb.text .. " "
@@ -276,7 +278,7 @@ return function(K, T)
         elseif key == "MARKS" then label, ls = "123", 4
         elseif key == "ABC" then label, ls = "ABC", 4 end
         local fs = K.fit(label, ls, kw - 2)
-        K.text(label, kx, kyy + (kh - fs * 1.2) / 2, fs, ok and C.white or C.ink, "center", kw)
+        K.text(label, kx, kyy + (kh - fs * 1.2) / 2, fs, ok and C.white or kb.only and not SPECIAL[key] and not kb.only[key] and C.faint or C.ink, "center", kw)
       end
       if hit then K.addHit(kbx, "win", hit + k) end
     end

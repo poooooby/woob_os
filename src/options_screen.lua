@@ -382,8 +382,15 @@ return function(engine, deps)
     -- (the family by the game: Emerald's OPTIONS may come through FireRed's module, which hands it on)
     if deps.family then family = deps.family() or family end
     if open or not on() or not (Sh and Sh.openFull) then return false end
-    -- (an OPTIONS with no save loaded -- the title screen's -- stays the game's)
-    if not opts or not opts.session then return false end
+    -- (an OPTIONS with no save loaded -- the title screen's -- stays the game's, unless the title's menu is ours: then
+    -- it's asked with a session of its own, holding nothing but the options)
+    if not opts then return false end
+    if not opts.session then
+      if not (deps.fromTitle and deps.fromTitle(opts.game)) then return false end
+      local Profile = engine("src.core.game3.profile")
+      local now = Profile and call(Profile.active)
+      opts = { game = opts.game, session = { version = now and now.id }, onClose = opts.onClose }
+    end
     local Options, Runtime = engine("src.core.game3.options"), engine("src.core.game3.runtime")
     local game = opts.game or (Runtime and Runtime._game)
     local engineOpts = Options and call(Options.engine, opts.session) or (game and game.options)
@@ -456,7 +463,22 @@ return function(engine, deps)
     w.impl, w.log = impl, function(fmt, ...) log(fmt, ...) end
   end
 
+  -- (the title's menu waits for "is OPTIONS open": Emerald's asks the stack for its own layer, so ours answers too)
+  local function wrapOpen(M)
+    if type(M) ~= "table" or type(M.isOpen) ~= "function" then return end
+    local w = M.__woobOsOpen
+    if not w then
+      w = { orig = M.isOpen }
+      M.__woobOsOpen = w
+      M.isOpen = function(...) return w.ours ~= nil and w.ours() or w.orig(...) end
+    end
+    w.ours = function() return open end
+  end
+
   function Os.wrap()
+    for _, name in ipairs({ "src.ui.game3.option_menu", "src.ui.game3.rse.option_menu", "src.ui.game3.rs.option_menu" }) do
+      wrapOpen(engine(name))
+    end
     wrapFn(engine("src.ui.game3.option_menu"), "show", "__woobOsOptions", function(opts) return openOptions("frlg", opts) end)
     wrapFn(engine("src.ui.game3.rse.option_menu"), "show", "__woobOsOptions", function(opts) return openOptions("rse", opts) end)
     wrapFn(engine("src.ui.game3.rs.option_menu"), "show", "__woobOsOptions", function(opts) return openOptions("rs", opts) end)

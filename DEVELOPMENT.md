@@ -76,6 +76,8 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/menus.lua`, `src/apps/menus.lua`, `src/apps/summary_ctl.lua`, `src/apps/boxes_summary.lua` | The modern menus' takeover (Summary, Party, Bag) and their host window; the summary's controller and drawing, shared with Boxes |
 | `src/party.lua`, `src/apps/party.lua`, `src/apps/party_view.lua` | The Pokémon menu: its rules, its state and input, its drawing |
 | `src/bag_rules.lua`, `src/apps/bag.lua`, `src/apps/bag_view.lua` | The Bag: its rules (use, give, toss, sell, the catch chance), its pages, its drawing |
+| `src/titlemenu.lua`, `src/title_gen3.lua`, `src/gb/title.lua`, `src/apps/titlemenu_view.lua`, `src/title_shaders.lua` | The title menu: its state, the game's side of it per family, its drawing, each game's scene |
+| `src/newgame.lua`, `src/newgame_gen3.lua`, `src/gb/newgame.lua`, `src/apps/newgame_view.lua` | The New Game screens: the same, over the professor's speech |
 | `src/savepad.lua`, `src/apps/savepad_view.lua` | The touch save screen: the game's SAVE as a page of that sheet |
 | `src/startpad.lua`, `src/apps/startpad_view.lua` | The touch START menu: the game's rows as keys, their order, its presses; its drawing over an instance of the battle panel's buttons |
 | `src/battlepad.lua`, `src/battle_gimmicks.lua`, `src/apps/battlepad_view.lua`, `src/battle_words.lua`, `src/battle_shaders.lua` | The touch battle panel: when it's up and its presses in the game's menu, its drawing, its lettering, its shaders |
@@ -2124,6 +2126,29 @@ The mod option `realShops`; with it off, or anything failing, the game's own scr
   the scratchpad's `stallshot/`. In-game, Slateport's two decoration stalls opened no shop at all in the
   driver's runs (the engine runs `pokemartdecoration` only with the VM's `specialLayout` family "rse");
   the vitamin stall (the Energy Guru) opens ours; the TM stall's vendor isn't there in a new game.
+
+## The title menu and the New Game screens
+
+Option `titleMenu` (off; under Modern UI), every game; both stand aside for OmniUI. Each is a state module
+(`src/titlemenu.lua` Ti, `src/newgame.lua` Ng), a port per family that reads the game and presses its buttons
+(`src/title_gen3.lua` / `src/gb/title.lua`, `src/newgame_gen3.lua` / `src/gb/newgame.lua`) and one view. The port's
+shape is in each state module's header. Drawn from the shell's `render.hud` like the other panels; the pointer is theirs
+while they're up.
+
+- **They decide nothing.** The game's list, speech, clock and names run untouched underneath: a press sets the game's own
+  cursor and is handed on as that game's A or B. A failure (`state().failed`, logged) leaves the game's own screen for
+  good; so does a screen over the speech that isn't known (another mod's).
+- **The title's wraps:** Gen 3 `Boot.update` (`__woobOsTitle`), Gold / Silver / Crystal `MainMenu.update`, Red / Blue /
+  Yellow the plain Menu `TitleState.openMenu` puts up, its rows known by the list the game hands to the mods' hook.
+- **The card** reads the save from the disk on a copy; no session is touched.
+- **The speech** (`port.read(R)`, each frame): who's on stage, what's printed so far and the whole of it (so the size
+  doesn't change as it types), what's asked. The view has its own stage motion. Names are typed on `src/keyboard.lua`:
+  the game's naming screen is wrapped only to be kept quiet, then told the name (`Naming.close`, `accept`, `confirm`);
+  `kb.only` greys the letters a Game Boy game doesn't have.
+- **Red / Blue / Yellow's people** are four greys, painted in colours of our own by hand (`sheet` / `cutOut`): the
+  game's palette shader carries its fade while a picture is coming on.
+- Tests `tests/title_test.lua`, `tests/title_gb_test.lua`. In the engine, Gen 2 needs `POKEPORT_BOOT_CINEMA=1` to boot
+  through its title under a driver.
 
 ## The touch START menu
 

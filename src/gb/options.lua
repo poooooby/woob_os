@@ -6,7 +6,7 @@
 -- game's screen does once it closes -- Gen 1's pops itself, then onCancel(); Gen 2's hands onDone(options) to its
 -- caller, which pops it. A row that opens one of the game's screens (the mod manager, the palettes, the shaders,
 -- the controls) opens it over ours; ours waits under it. The title screen's OPTIONS (no game in play) stays the
--- game's.
+-- game's, unless the title's menu is ours (deps.fromTitle).
 --
 --   Go = GbOptions(H, Os, deps)   Os: src/options_screen.lua's (its words, pages, a mod's page) ; deps: Sh, on(),
 --                                 screens (mod.content.screens), log
@@ -242,7 +242,7 @@ return function(H, Os, deps)
     local ok, got = false, false
     if model then
       open = true
-      ok, got = pcall(Sh.openFull, "options", self.game.save, function() self.finish() end, nil,
+      ok, got = pcall(Sh.openFull, "options", self.game.save or {}, function() self.finish() end, nil,
                       { menu = model, chrome = false, noHints = true, grow = true })
       if not ok then log("the modern OPTIONS failed to open: %s", tostring(got)) end
     end
@@ -265,7 +265,7 @@ return function(H, Os, deps)
       local M = engine(PATH)
       -- (ours only in play: the title screen's, and a group's own page, stay the game's)
       local playing = type(game) == "table" and game.save ~= nil and (game.phase == nil or game.phase == "play"
-        or game.phase == "field")
+        or game.phase == "field") or deps.fromTitle ~= nil and deps.fromTitle() == true
       if not (M and on() and playing and not opts.rows) then return M.new(game, opts) end
       local c = H.noId({ update = carrierUpdate, draw = carrierDraw, isOpaque = true, game = game, opts = opts })
       c.finish = function()

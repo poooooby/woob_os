@@ -31,6 +31,12 @@ All notable changes to this mod are documented here, in
   look of their own: Gym Leaders by their type, the Elite Four, the Champion, rivals, Frontier Brains and Teams Rocket,
   Aqua and Magma with moving scenes (water, flames, grass, boulders and more), everybody else a still one, with their
   name on a plate, kept through a long scene's item and system messages. Tap an answer to pick it, or the box to go on. Battles have Battle UI.
+- **Title Menu** (every game; off unless you turn it on): the menu after the title screen, full screen over a moving
+  scene of each game's own. Continue comes first, on a card with your trainer, where they are, money, play time, Pokédex,
+  badges and party; New Game asks before a save is started over. A new game's opening is made over with it: the professor
+  on stage, a Pokémon out of its ball, the boy and the girl side by side, names typed on WoobOS's keyboard, Gold /
+  Silver / Crystal's clock under a sky by the hour, FireRed / LeafGreen's pages on the controls and the world. By touch
+  or controller, upright or wide, in every theme and language. Under Modern UI. OmniUI's title menu stays while it's on.
 - **Battle UI** (every game; off unless you turn it on): a battle's HP boxes, words, commands, moves and Yes / No in
   WoobOS's themes. The boxes react: a burn burns, a freeze ices over, poison drips,
   paralysis crackles, sleep drifts, low HP pulses red, and each hit lands with its type's effect, its damage and how
@@ -82,6 +88,7 @@ All notable changes to this mod are documented here, in
 - **Menus over a list** (the Pokémon menu's, the Bag's) no longer let the words under them show through.
 
 ### Fixed
+- The trainer card on Ruby and Sapphire shows the right trainer's picture.
 - The Casino on a phone held sideways: the Cage's, the Dojo's and the lobby's words no longer run into each other, and
   the way to the Dojo is a bigger button.
 - The dark themes: an evolution's flash and sparkles are white, and the nickname keyboard's Shift and Delete can be seen,

@@ -1505,8 +1505,11 @@ return function(mod, deps)
     -- (a battle's touch panel, under the picture on an upright screen: src/battlepad.lua; the touch pad, whose place
     -- it takes, put away while it's up)
     -- (and the START menu's keys and SAVE's page, over the field: src/startpad.lua, src/savepad.lua)
-    for i = 1, 3 do
-      local panel = i == 1 and deps.battlePad or i == 2 and deps.startPad or i == 3 and deps.savePad or nil
+    -- (and the title's menu, over the whole window: src/titlemenu.lua)
+    -- (and the New Game screens, the same way: src/newgame.lua)
+    for i = 1, 5 do
+      local panel = i == 1 and deps.battlePad or i == 2 and deps.startPad or i == 3 and deps.savePad
+        or i == 4 and deps.titleMenu or i == 5 and deps.newGame or nil
       local up = false
       if panel and G and type(viewport) == "table" and not h then
         local d0 = Gs.depth(G)
@@ -1582,6 +1585,8 @@ return function(mod, deps)
       local keep = gameAbove or needsButtons(h)
       pad(true, keep)
       local area = keep and touchArea(viewport) or nil
+      -- (Options from the title's menu: the menu under it as it comes and goes)
+      if seeField and deps.titleMenu then pcall(deps.titleMenu.under, G, viewport) end
       ok, err = pcall(h.draw, G, area and withArea(viewport, area) or viewport)
     else
       ok, err = pcall(Nt.drawField, G, viewport, Sh.free(game), t)
@@ -1638,6 +1643,14 @@ return function(mod, deps)
     end
     if deps.savePad then
       local used = deps.savePad.pointer(ev)
+      if used ~= nil then return used end
+    end
+    if deps.titleMenu then
+      local used = deps.titleMenu.pointer(ev)
+      if used ~= nil then return used end
+    end
+    if deps.newGame then
+      local used = deps.newGame.pointer(ev)
       if used ~= nil then return used end
     end
     if deps.calls and deps.calls.isOpen() then return deps.calls.pointer(ev) end
@@ -1730,6 +1743,10 @@ return function(mod, deps)
         if not okG and log then log:warn("the Gear's screen failed: %s", tostring(errG)) end
       end
       Sh.frame(game, viewport)
+      if deps.titleMenu and type(viewport) == "table" and love and love.graphics then
+        pcall(deps.titleMenu.veil, love.graphics, viewport)
+        if deps.newGame then pcall(deps.newGame.veil, love.graphics, viewport) end
+      end
       Sh.rescue(viewport)
       return res
     end)

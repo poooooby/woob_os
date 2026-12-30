@@ -184,6 +184,11 @@ return function(K, env, deps)
     return w
   end
 
+  -- (the New Game screens' boxes, in a page of their own: src/apps/newgame_view.lua)
+  V.plate = plate
+  function V.time(t) clock = t end
+  V.PAPER = PAPER
+
   local GO = { GREEN, RED }
   local function more(x, y, dir, t)
     local G, k = love.graphics, sin(t * 5) * 0.6 * dir

@@ -129,6 +129,9 @@ return function(mod)
                battleWords = loadSibling(mod, "src/battle_words.lua"), battleGimmicks = loadSibling(mod, "src/battle_gimmicks.lua"),
                battleShaders = loadSibling(mod, "src/battle_shaders.lua"),
                startPad = loadSibling(mod, "src/startpad.lua"), startView = loadSibling(mod, "src/apps/startpad_view.lua"),
+               titleMenu = loadSibling(mod, "src/titlemenu.lua"), titleView = loadSibling(mod, "src/apps/titlemenu_view.lua"),
+               titleShaders = loadSibling(mod, "src/title_shaders.lua"), titlePort = loadSibling(mod, "src/title_gen3.lua"),
+               newGame = loadSibling(mod, "src/newgame.lua"), newGameView = loadSibling(mod, "src/apps/newgame_view.lua"), newGamePort = loadSibling(mod, "src/newgame_gen3.lua"),
                savePad = loadSibling(mod, "src/savepad.lua"), saveView = loadSibling(mod, "src/apps/savepad_view.lua"),
                dialogue = loadSibling(mod, "src/dialogue.lua"), dialogueView = loadSibling(mod, "src/apps/dialogue_view.lua"),
                dialogueLooks = loadSibling(mod, "src/dialogue_looks.lua"), dialogueWho = loadSibling(mod, "src/dialogue_who.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua"), look = loadSibling(mod, "src/look.lua"),
@@ -394,7 +397,7 @@ return function(mod)
       e = ok and type(got) == "table" and got.image and got.quads and got or false
       iconOf[mon] = e
     end
-    if not e then return end
+    if not e then return false end
     local q = e.quads[frame or 0] or e.quads[0]
     if not q then return end
     local G = Kit.graphics()
@@ -1896,6 +1899,7 @@ return function(mod)
           local SA = engine("src.core.SafeArea")
           if SA and SA.windowRect then return SA.windowRect() end
         end }
+      SC.padDeps = padDeps
       SC.start = SC.startPad(engine, padDeps)
       -- (SAVE, on the same sheet)
       if SC.savePad and SC.saveView then
@@ -1956,6 +1960,58 @@ return function(mod)
     end
   end
   env.battleUi = function() return SC.bu ~= nil end
+  -- the title menu (src/titlemenu.lua; the option "titleMenu", under Modern UI): Continue, New Game and the rest over
+  -- the game's own
+  if SC.titleMenu and SC.titleView and SC.titleShaders and SC.titlePort and SC.padWords and T then
+    local okM, errM = pcall(function()
+      local keys = SC.battleView(Kit, env, { words = SC.padWords, shaders = SC.battleShaders, log = SC.say, glyph = Desktop.glyph })
+      env.speciesOf = function(nat)
+        local P = engine("src.core.game3.pokemon")
+        return P and P.speciesFromNational(nat) or nil
+      end
+      SC.ttView = SC.titleView(Kit, env, { V = keys, words = SC.padWords, shaders = SC.titleShaders, log = SC.say,
+        tag = SC.startPadView and SC.startPadView.tag or nil })
+      local pd = SC.padDeps or {}
+      SC.ttPort = SC.titlePort(engine, { game = function() return Sh and Sh.game() end,
+        gameId = function() return Sh.gameId and Sh.gameId() or "firered" end,
+        place = function(s)
+          local SaveMenu = engine("src.ui.game3.save_menu")
+          local n = SaveMenu and SaveMenu.locationName(s)
+          return type(n) == "string" and n ~= "" and T.place(n) or nil
+        end,
+        hp = pd.hp, egg = pd.egg, status = pd.status,
+        options = function() return SC.options ~= nil and SC.tree.menu("menuOptions") end,
+        art = function(female) return SC.tc and SC.tc.pictures(female) or nil end })
+      SC.tt = SC.titleMenu({ K = Kit, T = T, view = SC.ttView, port = SC.ttPort, now = env.now, haptic = env.haptic,
+        omni = SC.omniOn, on = function() return SC.tree.on("titleMenu", false) end,
+        se = function(name) Sh.se(name) end, safe = pd.safe, log = SC.say })
+    end)
+    if not okM then
+      SC.tt = nil
+      mod.log:warn("no title menu: %s", tostring(errM))
+    end
+  end
+  env.titleMenu = function() return SC.tt ~= nil end
+  -- (and the New Game screens after it: src/newgame.lua)
+  if SC.tt and SC.newGame and SC.newGameView and SC.newGamePort and SC.dialogueView and SC.dialogueShaders and env.keyboard then
+    local okN, errN = pcall(function()
+      local keys = SC.battleView(Kit, env, { words = SC.padWords, shaders = SC.battleShaders, log = SC.say, glyph = Desktop.glyph })
+      local talk = SC.dialogueView(Kit, env, { words = SC.padWords, keys = keys, shaders = SC.dialogueShaders, log = SC.say })
+      SC.ngPort = SC.newGamePort(engine, { K = Kit, game = function() return Sh and Sh.game() end,
+        gameId = function() return Sh.gameId and Sh.gameId() or "firered" end })
+      SC.ngView = SC.newGameView(Kit, env, { V = keys, words = SC.padWords, looks = SC.titleShaders.LOOKS, title = SC.ttView, talk = talk,
+        port = SC.ngPort, keyboard = env.keyboard })
+      SC.ng = SC.newGame({ K = Kit, T = T, view = SC.ngView, port = SC.ngPort, keyboard = env.keyboard, now = env.now, haptic = env.haptic,
+        omni = SC.omniOn, on = function() return SC.tree.on("titleMenu", false) end,
+        tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end,
+        isDown = function(btn) local g = Sh.game() return g and g.input and g.input:isDown(btn) end,
+        se = function(name) Sh.se(name) end, safe = SC.padDeps and SC.padDeps.safe, log = SC.say })
+    end)
+    if not okN then
+      SC.ng = nil
+      mod.log:warn("no New Game screens: %s", tostring(errN))
+    end
+  end
   env.padSetting = function() return Sh.padSetting() end
   if SC.touchKeep then
     SC.keep = SC.touchKeep({ engine = engine, kit = Kit, T = T, setting = env.padSetting,
@@ -1964,7 +2020,7 @@ return function(mod)
       now = function() return love and love.timer and love.timer.getTime() or 0 end,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end })
   end
-  Sh = makeShell(mod, { touchKeep = SC.keep, sfx = SC.ui, battlePad = SC.pad, startPad = SC.start, savePad = SC.save, dialogue = SC.dlg, battleUi = SC.bu, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+  Sh = makeShell(mod, { touchKeep = SC.keep, sfx = SC.ui, battlePad = SC.pad, startPad = SC.start, savePad = SC.save, titleMenu = SC.tt, newGame = SC.ng, dialogue = SC.dlg, battleUi = SC.bu, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         gearPanel = GearPanel,
                         notify = Nt, tick = tick, frame = frame, session = session,
                         townmap = TownMap, scenes = SC.host, map3d = env.map3d, pokenav = Pokenav,
@@ -2131,6 +2187,10 @@ return function(mod)
       end,
       on = function()
         return SC.tree.menu("menuOptions")
+      end,
+      -- (from the title: only while its menu is ours)
+      fromTitle = function(game)
+        return SC.tt ~= nil and type(game) == "table" and game.phase == "boot" and SC.tree.on("titleMenu", false) and not SC.tt.state().failed
       end })
     env.optionsScreen = SC.options
     if type(optionsRow) == "table" then
@@ -2190,6 +2250,14 @@ return function(mod)
       local okS, errS = pcall(SC.start.wrap)
       if okS and SC.save then okS, errS = pcall(SC.save.wrap) end
       if not okS then mod.log:warn("the START menu keeps its own look: %s", tostring(errS)) end
+    end
+    if SC.ng then
+      local okN, errN = pcall(SC.ngPort.wrap, SC.ng)
+      if not okN then mod.log:warn("the New Game screens' keyboard: %s", tostring(errN)) end
+    end
+    if SC.tt then
+      local okM, errM = pcall(SC.ttPort.wrap, SC.tt)
+      if not okM then mod.log:warn("the title keeps its own menu: %s", tostring(errM)) end
     end
     if SC.dlg then
       local okD, errD = pcall(SC.dlg.wrap)
@@ -2395,7 +2463,7 @@ return function(mod)
     end
     return { pick = pick, isOpen = function() return picking ~= nil end }
   end)()
-  mod.exports._test = { touchKeep = SC.keep, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, startPad = SC.start, savePad = SC.save, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
+  mod.exports._test = { touchKeep = SC.keep, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, startPad = SC.start, savePad = SC.save, titleMenu = SC.tt, titleView = SC.ttView, newGame = SC.ng, newGameView = SC.ngView, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
                         mart = env.mart, auction = env.auction, slots = env.slots, casino = env.casino, cage = env.cage, pcgames = env.pcgames, gts = env.gts,
                         bank = env.bank, journal = env.journal, challenges = env.challenges, errands = env.errands,
                         swarm = env.swarm, news = env.news, story = env.story, pokecenter = env.pokecenter, menus = env.menus, scenes = SC.scenes, sceneHost = SC.host, optionsScreen = SC.options, modsScreen = env.modsScreen, objectives = env.objectives,

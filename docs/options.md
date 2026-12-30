@@ -27,6 +27,7 @@ whichever place you changed last is the one that counts.
 | Map: Invert X | On / Off | Off | The 3D map's camera turns the other way. |
 | Map: Invert Y | On / Off | Off | The 3D map's camera tilts the other way. |
 | **Modern UI** | On / Off | On | WoobOS's screens in place of the game's: battles, touch controls, dialogue, shops, the Pokémon Center and every menu. While it's on, each has its own switch under it (a "-" here). Off: the game's own, every one. |
+| - Title Menu | On / Off | Off | The menu after the title screen, full screen: Continue with your trainer, party, badges, money and place, New Game and the rest, and a new game's opening (the professor, boy or girl, your name, the clock). Not while OmniUI is on. |
 | - Battle UI | On / Off | Off | A battle's HP boxes, words, commands, moves and Yes / No in WoobOS's theme, with effects for conditions, low HP, hits and gimmicks. Not while OmniUI is on. |
 | - Touch Battle | On / Off | Off | FireRed, LeafGreen, Ruby, Sapphire, Emerald, on a phone held upright: a battle's commands as big buttons in the space under the picture. Not with Kanto Gear, whose screen has a battle's commands. |
 | - Type Matchup | Detailed / Limited / Off | Limited | How well each move does, on the move buttons of Touch Battle and Battle UI. Detailed: the number, always. Limited: words, for species you've battled before or caught. |
