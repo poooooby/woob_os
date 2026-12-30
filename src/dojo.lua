@@ -25,6 +25,12 @@ local STATS3 = {
   { key = "def", id = "def", label = "dex.stat.def" }, { key = "spa", id = "spa", label = "dex.stat.spa" },
   { key = "spd", id = "spd", label = "dex.stat.spd" }, { key = "spe", id = "spe", label = "dex.stat.spe" },
 }
+-- (HeartGold / SoulSilver: a list on the record, HP, Attack, Defense, Speed, Special Attack, Special Defense)
+local STATS4 = {
+  { key = 1, id = "hp", label = "dex.stat.hp" }, { key = 2, id = "atk", label = "dex.stat.atk" },
+  { key = 3, id = "def", label = "dex.stat.def" }, { key = 5, id = "spa", label = "dex.stat.spa" },
+  { key = 6, id = "spd", label = "dex.stat.spd" }, { key = 4, id = "spe", label = "dex.stat.spe" },
+}
 local STATS_GB = {
   { key = "hp", id = "hp", label = "dex.stat.hp" }, { key = "attack", id = "atk", label = "dex.stat.atk" },
   { key = "defense", id = "def", label = "dex.stat.def" }, { key = "special", id = "spc", label = "dex.stat.spc" },
@@ -37,7 +43,7 @@ return function(deps)
   local Cs, Bx = deps.casino, deps.bx
   local gb = deps.gen == 1 or deps.gen == 2
   local Dj = { PER_EV = PER_EV, RESET = RESET, CAP = CAP, TOTAL = (not gb) and 510 or nil, PACKS = { 10, 50, "max" },
-               STATS = gb and STATS_GB or STATS3 }
+               STATS = gb and STATS_GB or deps.gen == 4 and STATS4 or STATS3 }
   local STATS = Dj.STATS
 
   function Dj.party(s)
@@ -60,7 +66,7 @@ return function(deps)
       if type(mon.statExp) ~= "table" then mon.statExp = { hp = 0, attack = 0, defense = 0, speed = 0, special = 0 } end
       return mon.statExp
     end
-    if type(mon.evs) ~= "table" then mon.evs = {} end
+    if type(mon.evs) ~= "table" then mon.evs = deps.gen == 4 and { 0, 0, 0, 0, 0, 0 } or {} end
     return mon.evs
   end
   function Dj.points(mon, i)

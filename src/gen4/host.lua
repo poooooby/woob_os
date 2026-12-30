@@ -46,7 +46,7 @@ return function(mod, deps)
 
   -- ------- sounds: the apps' Gen 3 names as the DS game's sequences; one it hasn't is quiet (our own cover the menus)
   H.SFX = { SE_SELECT = 1500, SE_BAG_CURSOR = 1500, SE_PIN = 1500, SE_BALL_CLICK = 1500, SE_PC_ON = 1547, SE_PC_LOGIN = 1548,
-            SE_PC_OFF = 1549, SE_POKENAV_ON = 1548, SE_POKENAV_HANG_UP = 1549 }
+            SE_PC_OFF = 1549, SE_POKENAV_ON = 1548, SE_POKENAV_CALL = 2168, SE_POKENAV_HANG_UP = 2170 }
   function H.sfx(id)
     local a = cur and cur.audio
     if id and a and a.effect then pcall(a.effect, a, id) end
@@ -156,6 +156,16 @@ return function(mod, deps)
     g.pc = pc
     holdUntil(function() return g.pc ~= pc end)
   end
+  -- (the naming screen, as the field shows one: a box's name; `done` once it's answered)
+  function H.naming(screen, done)
+    local g = cur
+    screen.onAccept = function(...)
+      if g.namingScreen == screen then g.namingScreen = nil end
+      done(...)
+    end
+    g.namingScreen = screen
+    holdUntil(function() return g.namingScreen ~= screen end)
+  end
   local origBegin
   function H.gamePc()
     local ev = cur and cur.events
@@ -258,8 +268,18 @@ return function(mod, deps)
   end
   function H.startRows(rows, row)
     if type(rows) ~= "table" then return rows end
+    for _, e in ipairs(rows) do if e.woobOs then return rows end end
+    -- (the Pokedex: ours, the game's own still a button away; asked when it's chosen)
     for _, e in ipairs(rows) do
-      if e.woobOs then return rows end
+      if e.id == "dex" and e.onSelect then
+        local orig = e.onSelect
+        e.onSelect = function(...)
+          if Sh and Sh.openDex and Sh.openDex(nil, {}, function() orig() end) then return end
+          return orig(...)
+        end
+      end
+    end
+    for _, e in ipairs(rows) do
       -- (the contest's, the Union Room's: theirs have no Pokegear button of ours to take)
       if e.id == "gear" then
         local orig = e.onSelect

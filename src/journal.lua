@@ -110,6 +110,8 @@ return function(engine, deps)
   local Port = deps.port
   -- (a species: Gen 3's numbers; the Game Boy games' string ids as they are)
   local function spId(v)
+    -- (HeartGold / SoulSilver: National Dex numbers)
+    if Port and Port.gen == 4 then return tonumber(v) end
     if Port then return type(v) == "string" and v ~= "" and v or nil end
     return tonumber(v)
   end

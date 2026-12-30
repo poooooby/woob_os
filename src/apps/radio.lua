@@ -30,12 +30,12 @@ local TINT = {
   OAKS_POKEMON_TALK = { 70, 170, 90 }, POKEDEX_SHOW = { 226, 70, 72 }, POKEMON_MUSIC = { 150, 100, 220 },
   LUCKY_CHANNEL = { 232, 168, 32 }, BUENAS_PASSWORD = { 236, 96, 160 }, UNOWN_RADIO = { 110, 110, 130 },
   PLACES_AND_PEOPLE = { 60, 130, 220 }, LETS_ALL_SING = { 255, 140, 40 }, POKE_FLUTE_RADIO = { 0, 170, 170 },
-  EVOLUTION_RADIO = { 170, 40, 60 }, ROCKET_RADIO = { 60, 40, 50 },
+  EVOLUTION_RADIO = { 170, 40, 60 }, TRAINER_PROFILES = { 60, 130, 220 }, POKEMON_DRAMA = { 196, 90, 170 }, ROCKET_RADIO = { 60, 40, 50 },
 }
 local EMBLEM = {
   OAKS_POKEMON_TALK = "speech", POKEDEX_SHOW = "dex", POKEMON_MUSIC = "headphones", LUCKY_CHANNEL = "medal",
   BUENAS_PASSWORD = "letters", UNOWN_RADIO = "eye", PLACES_AND_PEOPLE = "map", LETS_ALL_SING = "mic",
-  POKE_FLUTE_RADIO = "speaker", EVOLUTION_RADIO = "wifi", ROCKET_RADIO = "rocket",
+  POKE_FLUTE_RADIO = "speaker", EVOLUTION_RADIO = "wifi", TRAINER_PROFILES = "speech", POKEMON_DRAMA = "mic", ROCKET_RADIO = "rocket",
 }
 local C = { ink = { 28, 28, 30 }, soft = { 112, 112, 120 }, faint = { 162, 162, 170 }, white = { 255, 255, 255 },
             black = { 0, 0, 0 }, red = { 255, 59, 48 }, slate = { 120, 132, 178 }, static = { 150, 150, 160 } }
@@ -259,7 +259,7 @@ return function(ctx, env)
     end
     ty = ty + K.lineH(SUB) * 1.35
     local eqW = min(tw, 60)
-    drawEq(align == "center" and tx + (tw - eqW) / 2 or tx, ty, eqW, 5, clock, tint, song ~= nil)
+    drawEq(align == "center" and tx + (tw - eqW) / 2 or tx, ty, eqW, 5, clock, tint, song ~= nil or Rd.playing ~= nil and Rd.playing())
   end
 
   -- the transcript: ON AIR and the frequency up top; the lines, newest at the foot typing in

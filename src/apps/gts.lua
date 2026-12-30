@@ -275,7 +275,9 @@ return function(ctx, env)
     st.reveal = {
       mon = mon, t0 = now(), tier = sh.tier, name = info and info.name or "?", level = tonumber(mon.level) or 1,
       ot = T.f("gts.ot", sh.who[1], regionName(sh.who[2])), item = item and T.f("gts.holding", item) or nil,
-      ivs = (mon.ivs and ((mon.ivs.hp or 0) + (mon.ivs.atk or 0) + (mon.ivs.def or 0) + (mon.ivs.spa or 0)
+      -- (HeartGold / SoulSilver: a list, HP to Special Defense)
+      ivs = (mon.ivs and mon.ivs[1] and (mon.ivs[1] + mon.ivs[2] + mon.ivs[3] + mon.ivs[4] + mon.ivs[5] + mon.ivs[6])
+        or mon.ivs and ((mon.ivs.hp or 0) + (mon.ivs.atk or 0) + (mon.ivs.def or 0) + (mon.ivs.spa or 0)
         + (mon.ivs.spd or 0) + (mon.ivs.spe or 0))) or 0,
       evolve = Gx.evolveTarget(s, mon), shiny = info and info.shiny == true,
       sp = (tonumber(mon.species or mon.speciesId) or mon.species),

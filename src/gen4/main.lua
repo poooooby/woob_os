@@ -20,11 +20,23 @@ return function(mod, loadSibling, fontData)
                dialogueShaders = part("src/dialogue_shaders.lua"), look = part("src/look.lua"),
                titleShaders = part("src/title_shaders.lua") }
   if not (makeKit and makeApps and makeDesktop and makeShell and makeHost) then return end
+  -- the apps' models of this game's (src/gen4), and the shared windows and models over them
+  local G4, W4, M4 = {}, {}, {}
+  for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio" }) do
+    G4[k] = part("src/gen4/" .. k .. ".lua")
+  end
+  for _, k in ipairs({ "boxes", "boxes_view", "boxes_summary", "mail", "hall", "mart", "bank", "auction", "slots", "gts",
+                       "challenges", "errands", "news", "appstore", "summary_ctl", "type_art", "pokedex", "pokedex_view", "phone", "radio" }) do
+    W4[k] = part("src/apps/" .. k .. ".lua")
+  end
+  for _, k in ipairs({ "bank", "auction", "slots", "gts", "swarm", "journal", "challenges", "errands", "news" }) do
+    M4[k] = part("src/" .. k .. ".lua")
+  end
 
   -- what there is of WoobOS here: the options' rows (the engine's own list and the Settings app's) and that app's sections
   local FEATURES = {}
   for k in ("theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
-    .. "language wallpaper display notify watch game features"):gmatch("%S+") do FEATURES[k] = true end
+    .. "language wallpaper display notify watch game features swarms modernUi modernMenus pokedex"):gmatch("%S+") do FEATURES[k] = true end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
   local T = makeI18n and makeI18n({
@@ -177,24 +189,69 @@ return function(mod, loadSibling, fontData)
   end
   env.log = warn
   env.has = function(key) return FEATURES[key] == true end
-  env.dexOption = function() return false end
+  env.dexOption = function() return SC.tree.menu("pokedex") end
   env.padOption = function() return option("woobpad", true) ~= false end
   env.money = function(s) return s and tonumber(s.money) or 0 end
 
   local Desktop, Watch
   local Nt
+  -- (src/gen4/apps.lua: every app's model on env, over this game's save)
+  local makeModels = part("src/gen4/apps.lua")
+  local Play = makeModels and makeModels({
+    mod = mod, env = env, host = Host, kit = Kit, T = T, settings = Settings, option = option, load = part, warn = warn,
+    game = G4, shared = M4, windows = W4,
+    -- (a banner, unless its app's window is what's on the screen)
+    notify = function(kind, data, quiet, app)
+      if not Nt then return end
+      local w = Desktop and Desktop.isOpen() and Desktop.state()
+      local p = Watch and Watch.isOpen() and Watch.state()
+      local seen = w and w.winApp and w.winApp.id == app or p and p.winApp and p.winApp.id == app
+        or Sh ~= nil and Sh.showing ~= nil and Sh.showing(app)
+      Nt.push(kind, data, quiet or seen or false)
+    end,
+  }) or nil
   local Apps = makeApps({
     icons = Icons,
     removed = Settings and function() return Settings.get("removedApps", "") end or nil,
     saveRemoved = Settings and function(text) Settings.set("removedApps", text) end or nil,
-    -- (the game's own Boxes, the desktop back after them)
+    -- (the game's own Boxes, the desktop back after them: only without ours)
     openBoxes = function(ctx) ctx.over(Host.boxes) end,
+    boxes = env.bx and W4.boxes and W4.boxes_view
+      and function(ctx, e) return W4.boxes(ctx, e, W4.boxes_view, W4.boxes_summary) end or nil,
+    store = W4.appstore,
+    mail = env.mb and W4.mail or nil,
+    hall = env.hall and W4.hall or nil,
+    hallTeams = env.hall and function(ctx) return env.hall.count(ctx.session or session()) end or nil,
+    mart = env.mart and W4.mart or nil,
+    bank = env.bank and W4.bank or nil,
+    auction = env.auction and W4.auction or nil,
+    auctionBadge = env.auction and function() return env.auction.unread() end or nil,
+    slots = env.slots and (env.casinoWindow or W4.slots) or nil,
+    gts = env.gts and W4.gts or nil,
+    gtsBadge = env.gts and function() return env.gts.waiting() end or nil,
+    challenges = env.challenges and W4.challenges or nil,
+    challengesBadge = env.challenges and function(ctx) return env.challenges.waiting(ctx and ctx.session or session()) end
+      or nil,
+    errands = env.errands and W4.errands or nil,
+    errandsBadge = env.errands and function() return env.errands.waiting() end or nil,
+    news = env.news and W4.news or nil,
+    phone = env.phone and W4.phone or nil,
+    phoneAvailable = env.phone and function(ctx) return env.phone.available(ctx.session or session()) end or nil,
+    pokedex = env.dex and W4.pokedex and W4.pokedex_view and function(ctx, e) return W4.pokedex(ctx, e, W4.pokedex_view) end or nil,
+    pokedexAvailable = env.dex and function(ctx)
+      return env.dexOption() and env.dex.available(ctx.session or session())
+    end or nil,
     settings = T and Settings and settingsWindow or nil,
   })
   -- the game's own PC menu, whole: its Boxes' modes, Mail, Seals, the Photo Album, the Professor's rating
   Apps.register({ id = "gamepc", labelKey = "app.gamepc", label = "Classic PC", glyph = "cube", color = { 104, 116, 140 },
                   order = 30, pad = false, available = function(ctx) return ctx.mode == "select" end,
                   open = function(ctx) ctx.over(Host.gamePc) end })
+  -- the Radio, once the Pokegear has its card
+  if env.radio and W4.radio then
+    Apps.register({ id = "radio", labelKey = "app.radio", label = "Radio", glyph = "radio", color = { 255, 120, 60 }, order = 31.5,
+                    available = function(ctx) return env.radio.available(ctx.session or session()) end, window = W4.radio })
+  end
   -- the Pokegear (Map, Phone, Radio), once the player has it: WoobPad has its button in the START menu
   Apps.register({ id = "pokegear", labelKey = "app.pokegear", label = "Pokégear", glyph = "phone", color = { 52, 199, 89 },
                   order = 24, available = function(ctx)
@@ -202,7 +259,7 @@ return function(mod, loadSibling, fontData)
                     return ctx.mode == "pad" and s ~= nil and s.gear == true
                   end, open = function(ctx) ctx.over(Host.gear) end })
   Nt = makeNotify and makeNotify({
-    K = Kit, T = T, now = env.now, epoch = os.time, apps = Apps,
+    K = Kit, T = T, now = env.now, epoch = os.time, apps = Apps, monIcon = env.monIcon,
     -- (a banner's sound alone: nothing felt in the hand while walking about)
     se = function(name, alt) Host.se(name, alt) end,
     glyph = function(...) if Desktop then return Desktop.glyph(...) end end,
@@ -299,8 +356,39 @@ return function(mod, loadSibling, fontData)
   mod.events:on("mod.options_changed", function(ev)
     if type(ev) == "table" and ev.mod == mod.id then applyTextSize() end
   end)
-  local function tick() applyTextSize() end
+  -- (a Pokemon in Boxes' hand: nothing that gives or takes one meanwhile)
+  local function carrying()
+    local function on(w) return type(w) == "table" and type(w.moving) == "function" and w.moving() == true end
+    return Desktop.isOpen() and on(Desktop.window()) or Watch.isOpen() and on(Watch.window()) or false
+  end
+  -- once a second: what R-Bay, the GTS, the Cage, challenges, errands and the News have settled meanwhile
+  local function tick()
+    applyTextSize()
+    local open = Desktop.isOpen() and Desktop.state() or (Watch.isOpen() and Watch.state())
+    local s = open and open.ctx and open.ctx.session or session()
+    if not s then return end
+    local held = carrying()
+    if env.bx and not held then env.bx.reload() end
+    if env.auction and not held then
+      local okA, won, _, sp = pcall(env.auction.settle, s)
+      if okA and won and won > 0 and sp and Desktop.isOpen() then Desktop.padTransfer(sp, "in", "ball") end
+    end
+    if env.gts and not held then pcall(env.gts.settle, s) end
+    if env.cage and not held then pcall(env.cage.settle) end
+    if env.challenges then pcall(env.challenges.check, s) end
+    if env.errands and not held then pcall(env.errands.settle, s) end
+    if env.news then pcall(env.news.tick, s) end
+    if Play then pcall(Play.tick, s) end
+  end
+  -- (the window's mode set again empties every canvas: pictures kept in one made again)
+  local gfx = {}
   local function frame()
+    local gr, FR = love and love.graphics, engine("src.core.FaithfulRes")
+    if gr and gr.getDimensions then
+      local serial, w, h = FR and FR.modeSerial or 0, gr.getDimensions()
+      if gfx.w and (gfx.serial ~= serial or gfx.w ~= w or gfx.h ~= h) and env.forgetPictures then env.forgetPictures() end
+      gfx.serial, gfx.w, gfx.h = serial, w, h
+    end
     if SC.hp then SC.hp.step() end
     if SC.ui then SC.ui.step() end
   end
@@ -343,7 +431,11 @@ return function(mod, loadSibling, fontData)
   end
   Sh = makeShell(mod, { touchKeep = SC.keep, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         notify = Nt, tick = tick, session = session, townmap = TownMap, host = Host, frame = frame,
-                        scenes = SC.host, padOn = function() return env.padOption() end,
+                        scenes = SC.host,
+                        dexOn = env.dex and function()
+                          return env.dexOption() and (not Settings or Settings.get("pokedexApp", true) ~= false)
+                        end or nil,
+                        padOn = function() return env.padOption() end,
                         watchRow = function() return not Settings or Settings.get("watchRow", true) ~= false end,
                         watchLabel = function() return T and T("watch.start") or "WATCH" end })
   Sh.enabled = function() return option("desktop", true) ~= false end
@@ -361,7 +453,18 @@ return function(mod, loadSibling, fontData)
     if not ok then mod.log:warn("the PC keeps its own menu: %s", tostring(err)) end
   end)
   mod.events:on("map.entered", function() Sh.forget() end)
-  mod.events:on("save.loaded", function() Sh.forget() end)
+  mod.events:on("save.loaded", function()
+    Sh.forget()
+    if env.bx then env.bx.reload() end
+    if Play then Play.resetBadges() end
+  end)
+  -- (Pokemon on an errand or a deposit held in our data: what came due while the game was off)
+  if Play then Play.attach(mod, env.journal) end
+  if env.swarm then
+    mod.hooks:wrap("encounter.species", function(nxt, enc, ctx, ...)
+      return env.swarm.encounter(nxt(enc, ctx, ...), ctx)
+    end)
+  end
 
   mod.exports.apps = {
     register = function(app)
@@ -375,6 +478,6 @@ return function(mod, loadSibling, fontData)
   }
   mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
                         settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host,
-                        sceneHost = SC.host, tree = SC.tree,
+                        sceneHost = SC.host, tree = SC.tree, play = Play,
                         post = function(kind, data) if Nt then Nt.push(kind, data) end end }
 end

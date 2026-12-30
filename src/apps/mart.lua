@@ -426,7 +426,8 @@ return function(ctx, env)
   local SHADE = { 0, 0, 0 }
   local TAB_C = { { 255, 104, 104 }, { 72, 206, 150 }, { 255, 168, 60 }, { 96, 164, 255 } }
   local POCKET_C = { ITEMS = { 96, 164, 255 }, POKE_BALLS = { 255, 104, 104 }, TM_CASE = { 255, 168, 60 },
-                     BERRY_POUCH = { 130, 206, 80 } }
+                     BERRY_POUCH = { 130, 206, 80 }, MEDICINE = { 72, 206, 150 },
+                     MAIL = { 120, 196, 240 }, BATTLE_ITEMS = { 180, 126, 255 } }
   local GOODS = { { 255, 104, 104 }, { 72, 206, 150 }, { 255, 168, 60 }, { 96, 164, 255 }, { 240, 196, 80 },
                   { 180, 126, 255 } }
   -- (a real shop: its own look -- the awning's stripes, the shelves' goods, the lights behind)

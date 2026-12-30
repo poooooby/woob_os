@@ -172,7 +172,7 @@ return function(ctx, env)
     end
     -- (Gold / Silver / Crystal: the game rang already; a live call is the game's own script, its words
     -- followed as they come)
-    if not live then se("SE_POKENAV_CALL") end
+    if not live or live.typed then se("SE_POKENAV_CALL") end
     startCall({ contact = c, text = text, t0 = now(), name = c.name, pic = c.pic, live = live })
     refresh()
   end
@@ -187,16 +187,17 @@ return function(ctx, env)
   end
   local function endCall()
     if not st.call then return end
-    -- (a live call ends when the game's script does)
-    if st.call.live and not st.call.live.done then return end
+    -- (a live call ends when the game's script does; one the window types may be hung up at any time)
+    if st.call.live and not st.call.live.done and not st.call.live.typed then return end
     se("SE_POKENAV_HANG_UP")
     st.view = st.call.contact and "card" or "list"
     st.call, st.bubbles = nil, nil
   end
   -- A / a tap: the rest of the bubble at once, then the next one, then the call ends
-  local function nextPage()
+  -- (tapped: by a finger on the words, which never answers a question)
+  local function nextPage(tapped)
     local cl = st.call
-    if cl and cl.live and not cl.live.done then
+    if cl and cl.live and not cl.live.done and not cl.live.typed then
       -- (a tap: the game's A, to its box)
       return cl.live.press("a")
     end
@@ -211,9 +212,22 @@ return function(ctx, env)
     if cl.idx < #st.bubbles then
       cl.idx, cl.at, cl.full = cl.idx + 1, t, false
       se("ui.click")
+    elseif cl.live and not cl.live.done then
+      if cl.live.choice and tapped then return end
+      cl.live.press()
+      se("ui.click")
     else
       endCall()
     end
+  end
+
+  -- (a question whose words have all been said, on a call this window types)
+  local function asking()
+    local cl = st.call
+    local live = cl and cl.live
+    if not (live and live.typed and live.choice and st.bubbles) or cl.idx < #st.bubbles then return nil end
+    local b = st.bubbles[cl.idx]
+    return b and shownOf(cl, b, now()) >= b.n and live or nil
   end
 
   local cur
@@ -221,6 +235,16 @@ return function(ctx, env)
   function W.input(input, nav)
     cur = input
     if st.view == "call" then
+      local ask = asking()
+      if ask and (nav.left or nav.right or nav.up or nav.down) then
+        ask.move((nav.left or nav.up) and -1 or 1)
+        se("ui.move")
+        return true
+      elseif ask and pressed("b") then
+        ask.back()
+        se("ui.back")
+        return true
+      end
       if pressed("a") then nextPage() elseif pressed("b") then endCall() end
       return true
     end
@@ -262,8 +286,8 @@ return function(ctx, env)
     if arg == CALL then return call() end
     if arg == FAV then return fav() end
     if arg == END then return endCall() end
-    if arg == NEXT then return nextPage() end
-    if (arg == CHOICE + 1 or arg == CHOICE + 2) and st.call and st.call.live and st.call.live.choice then
+    if arg == NEXT then return nextPage(true) end
+    if type(arg) == "number" and arg > CHOICE and arg <= CHOICE + 4 and st.call and st.call.live and st.call.live.choice then
       -- (the YES / NO box's own cursor, then its A)
       local box = st.call.live.choice
       box.index = arg - CHOICE
@@ -818,12 +842,25 @@ return function(ctx, env)
   end
 
   -- a live call's YES / NO (the game's box under ours): two glass pills, the one its cursor is on lit
+  -- (side by side as wide as the longest, or one under another when they don't fit: -> n, each one's width, stacked)
+  local function choiceShape(box, w)
+    local labels = box.labels or {}
+    local n, longest = max(2, #labels), 0
+    for i = 1, #labels do longest = max(longest, K.width(tostring(labels[i]), 4.4) * 1.08) end
+    local pw = max(min(44, (w - 12 - n * 4) / n), longest + 8)
+    if pw * n + 4 * (n - 1) <= w - 8 then return n, pw, false end
+    return n, min(w - 16, max(60, longest + 12)), true
+  end
+  local function choiceHeight(box, w, bh)
+    local n, _, stacked = choiceShape(box, w)
+    return stacked and n * bh + (n - 1) * 2 or bh
+  end
   local function choiceRow(box, x, y, w, bh)
     local labels = box.labels or {}
-    local pw = min(44, (w - 20) / 2)
-    local x0 = x + (w - pw * 2 - 4) / 2
-    for i = 1, 2 do
-      local b = K.R(x0 + (i - 1) * (pw + 4), y, pw, bh)
+    local n, pw, stacked = choiceShape(box, w)
+    local x0 = x + (w - (stacked and pw or pw * n + 4 * (n - 1))) / 2
+    for i = 1, n do
+      local b = stacked and K.R(x0, y + (i - 1) * (bh + 2), pw, bh) or K.R(x0 + (i - 1) * (pw + 4), y, pw, bh)
       local on = box.index == i
       K.glass(b, bh / 2, on and 0.95 or 0.55)
       if on then K.ring(b, bh / 2, C.green, 0.6 + 0.3 * K.pulse(), 0.6) end
@@ -1016,13 +1053,20 @@ return function(ctx, env)
       end
       if cl.live then
         -- (the game's box on top, its words so far: every bubble shown whole, the newest last)
-        if cl.live.step() then
+        local grew = cl.live.step()
+        if grew and cl.live.typed then
+          -- (more to say: typed after what's been said)
+          cl.idx = (st.bubbles and #st.bubbles or 0) + 1
+          cl.text, cl.at, cl.full, st.bubbles = withoutName(cl.live.text, cl.name), t, false, nil
+        elseif grew then
           cl.text = withoutName(cl.live.text, cl.name)
           st.bubbles, cl.full, cl.idx = nil, true, 1000
         end
-        if cl.live.choice then choiceRow(cl.live.choice, x, y + h - 21 - pick, w, pick) end
+        if cl.live.choice and (not cl.live.typed or asking()) then
+          choiceRow(cl.live.choice, x, y + h - 21 - choiceHeight(cl.live.choice, w, pick), w, pick)
+        end
       end
-      drawBubbles(cl, x, y + M + 17.5, y + h - (cl.live and cl.live.choice and 23 + pick or 20), w, e, t, clock)
+      drawBubbles(cl, x, y + M + 17.5, y + h - (cl.live and cl.live.choice and 23 + choiceHeight(cl.live.choice, w, pick) or 20), w, e, t, clock)
     end
     -- (End)
     local last = st.bubbles and cl.idx >= #st.bubbles and e >= 1 and not (cl.live and not cl.live.done)

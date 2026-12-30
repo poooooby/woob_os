@@ -36,6 +36,8 @@ local VALUABLES = {
   [2] = { "NUGGET", "GOLD_LEAF", "SILVER_LEAF", "BIG_PEARL", "PEARL", "STAR_PIECE", "STARDUST", "BIG_MUSHROOM",
           "TINYMUSHROOM", "SLOWPOKETAIL", "BRICK_PIECE" },
   [1] = { "NUGGET" },
+  [4] = { "NUGGET", "BIG_PEARL", "PEARL", "STAR_PIECE", "STARDUST", "RARE_BONE", "HEART_SCALE", "BIG_MUSHROOM",
+          "TINY_MUSHROOM" },
 }
 
 return function(deps)

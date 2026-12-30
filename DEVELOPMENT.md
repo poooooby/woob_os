@@ -60,6 +60,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/townmap.lua` | The third host: the 3D map full screen in place of the game's Town Map / Fly map |
 | `src/gb/main.lua` | The Game Boy games' wiring (Red / Blue / Yellow, Gold / Silver / Crystal): main.lua hands over to it on generation 1 or 2 |
 | `src/gen4/main.lua`, `src/gen4/host.lua` | HeartGold / SoulSilver's wiring and host (generation 4) |
+| `src/gen4/apps.lua`, `src/gen4/*.lua` | its apps' models, the shared windows' interfaces over the DS save and cart |
 | `src/plain_events.lua` | The engine's events and hooks unconverted, on every game (API 3) |
 | `src/gb/host.lua` | Their host for the shell: the game's state stack, sounds, the free test, the PC takeover, the START rows, Gen 2's Pokégear and decorations |
 | `src/gb/data.lua`, `src/gb/art.lua` | Their facts (species, names, types, items, money, Badges) and pictures (icons and front pictures baked in colour once) |
@@ -2069,23 +2070,36 @@ Branch `gen4`. The DS games take only a mod of API 3 that names them (`"api": 3`
 and species ids the swarm doesn't know. `src/plain_events.lua` puts the plain buses (`src.mods.Runtime`'s) back first
 thing in main.lua, owned by this mod as before.
 
-- **What there is**: the PC's desktop, WoobPad, Settings, themes, languages, notifications' machinery (nothing sends one
-  yet). `FEATURES` in `src/gen4/main.lua` is the list: the engine's options page keeps only those rows, and the Settings
+- **What there is**: the PC's desktop, WoobPad, Settings, themes, languages, notifications and the apps (below). `FEATURES` in `src/gen4/main.lua` is the list: the engine's options page keeps only those rows, and the Settings
   app asks `env.has(id)` for its sections and rows. A new feature adds its option there.
 - **The host** (`H`, the same interface as `src/gb/host.lua`): states on `game.stack` (`dsCanvas`); while one's there
   `Game4:step` runs nothing else, and `render.hud` still draws over the whole window, both screens. `H.free` is
   `game:roaming()` with that stack empty. `game.save` is a function here: the player is `game.player`, the options
   `game.options` (so `gen = 3` to hint_keys, haptics and controls_screen, and a stand-in game for `ManagerState:setOption`).
 - **The PC**: every Center's is script 2010 of the common bank, begun by `field/Events.begin` (wrapped once per
-  process). The desktop takes its place; Boxes opens `field/PC.new` in mode 2 and Classic PC runs the script itself,
-  past the wrap: its Mail, Seals, Photo Album and the Professor's rating have no window of ours yet. `H.hold` with an
+  process). The desktop takes its place; Classic PC runs the script itself, past the wrap: its Seals, Photo Album and the
+  Professor's rating have no window of ours. `H.hold` with an
   `over()` test brings ours back.
 - **START**: the DS menu has eight fixed places, other rows going under OPTIONS. WoobPad takes the Pokégear's, by its
   id, and the Pokégear is an app on it (`FieldMenu.openGear` on the card used last; without a card it crashes). A
   ringing phone still answers from the button.
 - **₽** is the cart font's own `$` (`H.sign`).
+- **The apps**: `src/gen4/apps.lua` puts every model on `env`; the windows are the shared ones. An item outside
+  `src/gen4` is a string, `"I17"` (`Gd.key` / `Gd.num`): a plain number from shared code is Gen 3's and goes through
+  `Port.item`. `mon.item` in a record stays the game's number. A species is its National number, one of its forms
+  species + 1000 x form (the Pokédex's pages). No Items app: the game has no PC storage for items.
+- **Only `game4` modules**: the loader refuses a mod the other generations' (`src.import.gen5.Binary`, which the DS
+  engine itself reads with): `src/gen4/dex.lua` has its own small reader. The test's `H.engine` refuses them too.
+- **The Pokédex** (`src/gen4/dex.lua`): Johto's numbers `a/1/3/8`, heights / weights `a/2/1/4`, learnsets `a/0/3/3`,
+  wild tables through `Wild.table`, trees through `Headbutt.table` (the best of the kinds: which a tree is depends on the
+  Trainer ID). START's button is taken by its id `dex` in `H.startRows`, asked when it's chosen.
+- **The Phone** (`src/gen4/phone.lua`): the engine's `Calls`, run up to a question at once, as the Pokégear runs it (side
+  effects and all). `live.typed`: the window types it, answers with `live.choice` (two or three), and may hang up.
+- **The Radio** (`src/gen4/radio.lua`): the engine's `Radio` with a stand-in for the Pokégear. Its dial is a disc, ours
+  a band: `KNOBS` gives each station a place.
 
-Tests: `tests/gen4_host_test.lua` (stand-ins, no cart). In the engine: scratchpad `hg_driver.lua` (one screen or two,
+Tests: `tests/gen4_host_test.lua` (stand-ins, no cart), `tests/gen4_models_test.lua` (every model over the real cart;
+skipped without HeartGold). In the engine: scratchpad `hg_driver.lua` (one screen or two,
 `DUAL`), `hgt_driver.lua` (by touch) through `carno.sh`, over the engine's own `tests/gen4/support/goldenrod_save.lua`.
 
 ## The real shops
