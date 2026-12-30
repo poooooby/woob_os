@@ -7,6 +7,9 @@
 --   V.box(m, t)              one HP box, K placed on the game's 240 x 160 ; V.menu(m, t) ; V.stats(m, t) ; V.flush()
 --   V.SIZE.foe / mine / slim   { w, h }
 --
+-- A page L (menu, ground, stats): { w, y, h, ground, ask } -- its width, the board's top and height, the ground's top,
+-- the question's width (0: none) ; nil: the GBA games' 240 x 160. The Game Boy games' are src/gb/battleui.lua's.
+--
 -- m of a box: id, foe, slim, x, y ; name, sex "m" | "f" | nil, lv, hp, max, ghost (the bar's trailing end), exp, cond, tag
 --   (another mod's condition's word), caught, balls (the Safari Zone's), wear, c1, c2, mark (its word), types[1..nTypes],
 --   chips[1..nChips] { text, up } ; hit { fx, u, c1, c2, n, word, crit } ; heal, level 0..1 | nil ; a clear
@@ -254,9 +257,11 @@ return function(K, env, deps)
 
   -- the ground under the battle's picture, where the game's own box was: the colours of the Pokémon out, deep, two
   -- slanted bands across it (not where WoobleView's scene goes on under the box)
-  function V.ground(c, a)
+  local GBA = { w = 240, y = 112.8, h = 42, ground = 112, ask = 103 }
+  function V.ground(c, a, L)
+    L = L or GBA
     local G, sc = love.graphics, K.sc
-    local X, Y, w, h = K.X(0), K.Y(112), 240 * sc, 48 * sc
+    local X, Y, w, h = K.X(0), K.Y(L.ground), L.w * sc, (L.h + 6) * sc
     K.themeHold(true)
     for i = 0, 7 do
       local k = 0.40 - i * 0.032
@@ -265,7 +270,8 @@ return function(K, env, deps)
     end
     G.setColor(1, 1, 1, 0.055 * a)
     G.polygon("fill", X + 26 * sc, Y, X + 58 * sc, Y, X + 34 * sc, Y + h, X + 2 * sc, Y + h)
-    G.polygon("fill", X + 196 * sc, Y, X + 212 * sc, Y, X + 188 * sc, Y + h, X + 172 * sc, Y + h)
+    local far = X + w - 44 * sc
+    G.polygon("fill", far, Y, far + 16 * sc, Y, far - 8 * sc, Y + h, far - 24 * sc, Y + h)
     G.setColor(1, 1, 1, 0.16 * a)
     G.rectangle("fill", X, Y, w, max(1, 0.5 * sc))
     K.themeHold(false)
@@ -300,7 +306,10 @@ return function(K, env, deps)
     if on then for n = 1, 3 do frameC[n] = frameC[n] + (c[n] - frameC[n]) * min(1, dt * 12) end end
     return to, k
   end
+  -- (m.L its page ; m.order: which command each key is, 1 FIGHT 2 the Bag 3 POKéMON 4 RUN, where the game has them in
+  -- another order ; m.pics: a key's own picture)
   function V.menu(m, t)
+    local L = m.L or GBA
     local P, name = PAPER[K.themeName()] or PAPER.light, K.themeName()
     local ink = (name == "light" or name == "retro") and DARK or WHITE
     local a, dt = m.a or 1, max(0, min(0.1, t - litAt))
@@ -308,52 +317,62 @@ return function(K, env, deps)
     km.sel, km.enter, km.pressId, km.pressK = m.sel, m.enter or 1, m.pressId, m.pressK or 0
     keys.reset(km, t)
     local retro = K.retro()
+    local kh = (L.h - 12) / 2
     if m.kind == "command" then
-      D.box(2, 112.8, 103, 42, 7.5, P[1], P[2], MINE, 2, 0, nil, a)
-      D.box(107.5, 112.8, 130.5, 42, 7.5, NIGHT[1], NIGHT[2], frameC, 2, 0, nil, a)
-      K.themeHold(true)
-      local n = #m.ask
-      local step = m.askSize * 1.42
-      for i = 1, n do K.text(m.ask[i], 12, 133.8 - n * step / 2 + (i - 1) * step + (step - m.askSize) / 2 - 1.2, m.askSize, ink, nil, nil, a) end
-      K.themeHold(false)
+      local bx = L.ask > 0 and L.ask + 4.5 or 2
+      local bw = L.w - 2 - bx
+      local kw = (bw - 10.5) / 2
+      local f = min(kh / 15, kw / 60, 1.35)
+      if L.ask > 0 then
+        D.box(2, L.y, L.ask, L.h, 7.5, P[1], P[2], MINE, 2, 0, nil, a)
+        K.themeHold(true)
+        local n = #m.ask
+        local step = m.askSize * 1.42
+        for i = 1, n do K.text(m.ask[i], 12, L.y + L.h / 2 - n * step / 2 + (i - 1) * step + (step - m.askSize) / 2 - 1.2, m.askSize, ink, nil, nil, a) end
+        K.themeHold(false)
+      end
+      D.box(bx, L.y, bw, L.h, 7.5, NIGHT[1], NIGHT[2], frameC, 2, 0, nil, a)
       -- (the lit one last, over its neighbours)
       for o = 1, 5 do
         local i = o == 5 and m.sel or o
         if o == 5 or i ~= m.sel then
-          local c, k = wake(i, CMD[i], i == m.sel, dt)
+          local o2 = not m.safari and m.order and m.order[i] or i
+          local c, k = wake(i, CMD[o2], i == m.sel, dt)
           local g = retro and 0 or k * 1.1
-          local x, y = 112 + (i - 1) % 2 * 61.6 - g, 116.6 + floor((i - 1) / 2) * 18 - g
-          local w, h = 60 + g * 2, 15 + g * 2
-          local pic = (m.safari and SAFARI or ART)[i]
+          local x, y = bx + 4.5 + (i - 1) % 2 * (kw + 1.6) - g, L.y + 3.8 + floor((i - 1) / 2) * (kh + 3) - g
+          local w, h = kw + g * 2, kh + g * 2
+          local pic = m.pics and m.pics[i] or (m.safari and SAFARI or ART)[o2]
           keys.button(km, i, x, y, w, h, 4.8, c, pic[1], pic[2], h * (0.74 + 0.10 * k), 0.155, 0.5, 0.62 + 0.38 * k)
-          local pips = i == 3 and m.party
-          keys.word(m.labels[i], x + w * 0.29, y + h / 2 - (pips and 1.8 or 0), 7.4 + 0.5 * k, c, "center", w * 0.68, w * 0.65)
+          local pips = o2 == 3 and m.party
+          keys.word(m.labels[i], x + w * 0.29, y + h / 2 - (pips and 1.8 * f or 0), 7.4 * f + 0.5 * k, c, "center", w * 0.68, w * 0.65)
           if pips then
             local drop, clear = keys.key()
             K.themeHold(true)
             for j = 1, 6 do
               local p = PIP[m.party[j] or ""]
-              pill(p or DARK, x + w * 0.63 + (j - 3.5) * 4.6 - 1.4, y + h - 4.4 + drop, 2.8, 1.9, 0.9, (p and 0.75 + 0.25 * k or 0.35) * clear * a)
+              pill(p or DARK, x + w * 0.63 + ((j - 3.5) * 4.6 - 1.4) * f, y + h - 4.4 * f + drop, 2.8 * f, 1.9 * f, 0.9 * f, (p and 0.75 + 0.25 * k or 0.35) * clear * a)
             end
             K.themeHold(false)
           end
         end
       end
     else
-      D.box(2, 112.8, 236, 42, 7.5, NIGHT[1], NIGHT[2], frameC, 2, 0, nil, a)
+      D.box(2, L.y, L.w - 4, L.h, 7.5, NIGHT[1], NIGHT[2], frameC, 2, 0, nil, a)
+      local kw = (L.w - 14.8) / 2
+      local f = min(1 + (kh / 15 - 1) * 0.6, 1.3)
       for o = 1, 5 do
         local i = o == 5 and m.sel or o
         if (o == 5 or i ~= m.sel) and i <= m.n then
           local v = m.moves[i]
-          local c, k = wake(i, v.none and FOE or TYPE[v.type] or TYPE[0], i == m.sel, dt)
+          local c, k = wake(i, (v.none or v.off) and FOE or TYPE[v.type] or TYPE[0], i == m.sel, dt)
           local g = retro and 0 or k * 1.1
-          local x, y = 6.6 + (i - 1) % 2 * 114.2 - g, 116.6 + floor((i - 1) / 2) * 18 - g
-          local w, h = 112.6 + g * 2, 15 + g * 2
+          local x, y = 6.6 + (i - 1) % 2 * (kw + 1.6) - g, L.y + 3.8 + floor((i - 1) / 2) * (kh + 3) - g
+          local w, h = kw + g * 2, kh + g * 2
           local drawn = not v.none and v.type ~= 9 and v.type <= 18
-          keys.button(km, i, x, y, w, h, 4.8, c, drawn and "type" or nil, v.type, h * (0.72 + 0.08 * k), 0.085, 0.5, 0.62 + 0.38 * k, nil, m.from == i)
+          keys.button(km, i, x, y, w, h, 4.8, c, drawn and "type" or nil, v.type, h * (0.72 + 0.08 * k) / f, 0.085 * 112.6 / kw, 0.5, 0.62 + 0.38 * k, nil, m.from == i)
           if not v.none then
-            keys.word(v.name, x + 19, y + h / 2 - 1.8, 6.6 + 0.4 * k, c, nil, nil, 86)
-            keys.word(v.pp, x + 19, y + h / 2 + 4.3, 4.3, c, nil, nil, 44)
+            keys.word(v.name, x + 19, y + h / 2 - 1.8 * f, 6.6 * f + 0.4 * k, c, nil, nil, w - 26)
+            keys.word(v.pp, x + 19, y + h / 2 + 4.3 * f, 4.3 * f, c, nil, nil, 44)
             if v.eff and EFF[v.eff] then
               local drop, clear = keys.key()
               K.themeHold(true)
@@ -378,13 +397,13 @@ return function(K, env, deps)
   end
 
   -- a level's stats: how much each went up, then what they are
-  function V.stats(m)
+  function V.stats(m, L)
     local P, name = PAPER[K.themeName()] or PAPER.light, K.themeName()
     local ink = (name == "light" or name == "retro") and DARK or WHITE
-    local x, y, w = 146, 6, 88
-    D.box(x, y, w, 74, 7, P[1], P[2], GOLD, 2, 0, nil, 1)
+    local x, y, w, n = (L or GBA).w - 94, 6, 88, m.n or 6
+    D.box(x, y, w, n * 11 + 8, 7, P[1], P[2], GOLD, 2, 0, nil, 1)
     K.themeHold(true)
-    for i = 1, 6 do
+    for i = 1, n do
       local r, cy = m[i], y + 1 + i * 11
       K.text(r.label, x + 10, cy - 4.4, 7, ink, nil, 48, 1)
       local at = number(math.abs(r.n), x + w - 9, cy, 7, r.plus and UP or GOLD, false, 1)
@@ -411,8 +430,7 @@ return function(K, env, deps)
         local k = BALL[kind] or BALL.ok
         if k[1] == 0 then pill(FOE, cx - 1.4, b.y - 4.9, 2.8, 2.8, 1.4, 0.7 * a)
         else
-          K.ballMark(cx, b.y - 3.5, 3.6, 0, false, a * k[1])
-          if kind == "status" then pill(COND[5][2], cx + 0.8, b.y - 7.4, 3.2, 3.2, 1.6, a) end
+          if a > 0.35 then keys.ball(cx, b.y - 3.5, 3.9, kind == "faint" and "out" or kind == "status" and "hurt" or "ok", true) end
         end
       end
     end

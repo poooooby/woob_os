@@ -197,7 +197,7 @@ return {
     default = "limited",
     choices = { { "Detailed", "detailed" }, { "Limited", "limited" }, { "Off", "off" } },
     visible_if = { key = "touchBattle", equals = true },
-    description = "How well each move does, on Touch Battle's buttons. Detailed: the number (4×, 2×, 1×, 0.5×, 0.25×, 0×), always. Limited: Super effective, Not very effective or No effect, once you've met the species in an earlier battle or caught it. By the types alone.",
+    description = "How well each move does, on Touch Battle's and Battle UI's move buttons. Detailed: the number (4×, 2×, 1×, 0.5×, 0.25×, 0×), always. Limited: Super effective, Not very effective or No effect, once you've met the species in an earlier battle or caught it. By the types alone.",
   },
   {
     key = "touchStart",
@@ -221,7 +221,7 @@ return {
     type = "toggle",
     default = false,
     visible_if = { key = "modernMenus", equals = true },
-    description = "FireRed, LeafGreen, Ruby, Sapphire and Emerald: a battle's HP boxes, text, commands, moves and Yes / No in WoobOS's theme. The boxes show what a Pokémon has -- a burn, a freeze, low HP, and with WoobleDex and Galar Rising a Mega Evolution, Terastallization, Z-Power or Dynamax -- and take each hit by its type. Not while OmniUI draws the battle.",
+    description = "A battle's HP boxes, text, commands, moves and Yes / No in WoobOS's theme. The boxes show what a Pokémon has -- a burn, a freeze, low HP, and with WoobleDex and Galar Rising a Mega Evolution, Terastallization, Z-Power or Dynamax -- and take each hit by its type. Not while OmniUI draws the battle.",
   },
   {
     key = "gearMenus",

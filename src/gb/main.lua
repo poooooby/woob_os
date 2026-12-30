@@ -78,7 +78,12 @@ return function(mod, loadSibling, optionsRow, fontData)
                party = loadSibling(mod, "src/gb/party.lua"), menus = loadSibling(mod, "src/gb/menus.lua"),
                menusWindow = loadSibling(mod, "src/apps/menus.lua"), partyCtl = loadSibling(mod, "src/apps/party.lua"),
                partyView = loadSibling(mod, "src/apps/party_view.lua"), bag = loadSibling(mod, "src/gb/bag.lua"),
-               bagCtl = loadSibling(mod, "src/apps/bag.lua"), bagView = loadSibling(mod, "src/apps/bag_view.lua") }
+               bagCtl = loadSibling(mod, "src/apps/bag.lua"), bagView = loadSibling(mod, "src/apps/bag_view.lua"),
+               -- (a battle's boxes, words and menus: the GBA games' view over a model of its own)
+               battleUi = loadSibling(mod, "src/gb/battleui.lua"), battleUiView = loadSibling(mod, "src/apps/battleui_view.lua"),
+               battleUiShaders = loadSibling(mod, "src/battleui_shaders.lua"), battleView = loadSibling(mod, "src/apps/battlepad_view.lua"),
+               battleWords = loadSibling(mod, "src/battle_words.lua"), battleShaders = loadSibling(mod, "src/battle_shaders.lua"),
+               dialogueView = loadSibling(mod, "src/apps/dialogue_view.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua") }
   if not (makeKit and makeApps and makeDesktop and makeShell and makeHost) then return end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
@@ -1086,7 +1091,53 @@ return function(mod, loadSibling, optionsRow, fontData)
     mapPrep.built[rid], mapPrep.want = true, nil
   end
 
-  Sh = makeShell(mod, { require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+  -- a battle's boxes, words and menus in WoobOS's look (src/gb/battleui.lua; the option "battleUi", under Modern Menus)
+  if SC.battleUi and SC.battleUiView and SC.battleUiShaders and SC.battleView and SC.battleWords and SC.battleShaders and SC.dialogueView
+    and SC.dialogueShaders and env.K and Gd and T then
+    local okU, errU = pcall(function()
+      local function say(fmt, ...) mod.log:warn(fmt, ...) end
+      -- (another mod, asked for once everything is loaded)
+      local others = {}
+      local function other(id)
+        if others[id] == nil then
+          local ok, m = pcall(mod.find, id)
+          if not SC.allLoaded then return ok and m or nil end
+          others[id] = ok and m or false
+        end
+        return others[id] or nil
+      end
+      local words = SC.battleWords(Kit, { shaders = SC.battleShaders, log = say,
+        font = function(rel) return fontData and fontData(mod, mod.assets:path(rel)) or nil end,
+        fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
+      local function keys() return SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = say }) end
+      local talk = SC.dialogueView(Kit, env, { words = words, keys = keys(), shaders = SC.dialogueShaders, log = say })
+      SC.buView = SC.battleUiView(Kit, env, { words = words, keys = keys(), dialogue = talk, shaders = SC.battleUiShaders, log = say })
+      SC.bu = SC.battleUi(Host, Gd, { K = Kit, T = T, view = SC.buView, now = env.now, haptic = env.haptic, log = say, save = mod.save,
+        on = function() return option("modernMenus", true) ~= false and option("battleUi", false) == true end,
+        eff = function() return option("touchMatchup", "limited") end,
+        mult = function(...) if env.party and env.party.mult then return env.party.mult(...) end end,
+        omni = function()
+          if not other("omni_ui") then return false end
+          local g = Sh.game()
+          local o = g and g.mods and g.mods.modOptions and g.mods.modOptions.omni_ui
+          return not (type(o) == "table" and o.overlay == false)
+        end,
+        tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end,
+        uiMap = function()
+          local m = other("gen3-hd-sprites")
+          local f = m and m.exports and m.exports.uiMap
+          return f and f() or nil
+        end })
+      mod.events:on("battle.damage_dealt", function(ev) SC.bu.on("battle.damage_dealt", ev) end)
+      mod.hooks:wrap("battle.move_grid_navigation", function(nxt, b, ...) return SC.bu.grid(nxt, b, ...) end)
+    end)
+    if not okU then
+      SC.bu = nil
+      mod.log:warn("no battle boxes: %s", tostring(errU))
+    end
+  end
+  env.battleUi = function() return SC.bu ~= nil end
+  Sh = makeShell(mod, { require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch, battleUi = SC.bu,
                         notify = Nt, tick = tick, session = session, townmap = TownMap, host = Host, frame = frame,
                         scenes = SC.host,
                         fieldDraw = function(G, vp, free, t)
@@ -1267,13 +1318,20 @@ return function(mod, loadSibling, optionsRow, fontData)
     pcall(function()
       local keep = {}
       for _, r in ipairs(loadSibling(mod, "options.lua")) do
-        if r.key ~= "touchBattle" and r.key ~= "touchMatchup" and r.key ~= "touchStart" and r.key ~= "dialogueBoxes" and r.key ~= "battleUi" then keep[#keep + 1] = r end
+        -- (the moves' tags are the Battle UI's here)
+        if r.key == "touchMatchup" then r.visible_if = { key = "battleUi", equals = true } end
+        if r.key ~= "touchBattle" and r.key ~= "touchStart" and r.key ~= "dialogueBoxes" then keep[#keep + 1] = r end
       end
       mod.options:define(keep)
     end)
     if ev and ev.game then Host.bind(ev.game) end
     local ok, err = pcall(Sh.ready)
     if not ok then mod.log:warn("the PC keeps its own menu: %s", tostring(err)) end
+    SC.allLoaded = true
+    if SC.bu then
+      local okB, gotB = pcall(SC.bu.wrap)
+      if not (okB and gotB) then mod.log:warn("the game keeps its own battle boxes: %s", tostring(gotB)) end
+    end
     if SC.gbScenes then
       local okW, errW = pcall(SC.gbScenes.wrap)
       if not okW then mod.log:warn("the game keeps its own evolution: %s", tostring(errW)) end
@@ -1375,7 +1433,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     list = function() return Apps.apps end,
     icons = Apps.icons,
   }
-  mod.exports._test = { post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, env = env, i18n = T, gd = Gd, art = Art,
+  mod.exports._test = { battleUi = SC.bu, battleUiView = SC.buView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, env = env, i18n = T, gd = Gd, art = Art,
                         marks = env.marks, gps = Gps,
                         bx = env.bx, inv = env.inv, mb = env.mb, hall = env.hall, oak = env.oak, port = Port, play = Play,
                         mart = env.mart, bank = env.bank, auction = env.auction, slots = env.slots, casino = env.casino, cage = env.cage, gts = env.gts,

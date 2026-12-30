@@ -73,6 +73,8 @@ return function(engine, deps)
   -- (one of the game's own screens over the battle, or something about to cover it that's drawn under render.hud)
   local MENUS = { "summary_menu", "bag_menu", "party_menu", "pokedex", "naming" }
   local function covered(Ui)
+    -- (a screen of WoobOS's own growing in over it: ours under it, not the game's old boxes)
+    if deps.seeing and deps.seeing() then return false end
     if Ui._mode == "bag" or Ui._mode == "party" then return true end
     for i = 1, #MENUS do
       local m = engine("src.ui.game3." .. MENUS[i])
@@ -876,6 +878,7 @@ return function(engine, deps)
     return got
   end
   -- (the game's next draw says again what's there: what's asked stays for the taps in between)
+  function Bu.rest() passes = 0 end
   function Bu.isUp() return not failed and now() - shownAt < FRESH end
 
   -- ------- by touch: a command, a move, an answer ; the box goes on

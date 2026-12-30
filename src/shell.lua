@@ -1270,7 +1270,24 @@ return function(mod, deps)
   local battleUp, battleFailed = false, false
   -- (a scene coming in or going out over a menu of ours -- an evolution from the Bag's Rare Candy: the menu drawn
   -- under it, as it stood: ctx.frozen, nothing of it stepped)
+  local function battleUnder(G, viewport)
+    if not (deps.battleUi and G and type(viewport) == "table") then return end
+    local d0 = Gs.depth(G)
+    G.push("all")
+    G.origin()
+    G.setScissor()
+    G.setShader()
+    G.setBlendMode("alpha")
+    pcall(deps.battleUi.frame, G, viewport)
+    Gs.unwind(d0 and d0 + 1, G)
+    G.pop()
+  end
+  -- (a screen of ours up, the game's picture still seen under it)
+  function Sh.seeing() return seeField or sceneSee end
   local function underScene(G, viewport)
+    if not (Tm and Tm.isOpen()) and deps.battleUi then
+      if seeField or sceneSee then battleUnder(G, viewport) else deps.battleUi.rest() end
+    end
     if not (Ts.growing and Ts.growing() and Tm and Tm.isOpen()) then return end
     local st = Tm.state()
     local c = st and st.ctx
@@ -1429,17 +1446,8 @@ return function(mod, deps)
       end
     end
     -- (a battle's own boxes, words and menus in our look: src/battleui.lua; under the touch panel)
-    if not h and deps.battleUi and G and type(viewport) == "table" then
-      local d0 = Gs.depth(G)
-      G.push("all")
-      G.origin()
-      G.setScissor()
-      G.setShader()
-      G.setBlendMode("alpha")
-      pcall(deps.battleUi.frame, G, viewport)
-      Gs.unwind(d0 and d0 + 1, G)
-      G.pop()
-    end
+    -- (and under a screen of ours still growing in over it, or going: the game's old boxes never show through)
+    if not h or seeField then battleUnder(G, viewport) elseif deps.battleUi then deps.battleUi.rest() end
     -- (a battle's touch panel, under the picture on an upright screen: src/battlepad.lua; the touch pad, whose place
     -- it takes, put away while it's up)
     -- (and the START menu's keys and SAVE's page, over the field: src/startpad.lua, src/savepad.lua)

@@ -30,8 +30,8 @@ All notable changes to this mod are documented here, in
   look of their own: Gym Leaders by their type, the Elite Four, the Champion, rivals, Frontier Brains and Teams Rocket,
   Aqua and Magma with moving scenes (water, flames, grass, boulders and more), everybody else a still one, with their
   name on a plate. Tap an answer to pick it, or the box to go on. Battles have Battle UI.
-- **Battle UI** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): a battle's HP boxes, words,
-  commands, moves and Yes / No in WoobOS's themes. The boxes react: a burn burns, a freeze ices over, poison drips,
+- **Battle UI** (every game; off unless you turn it on): a battle's HP boxes, words, commands, moves and Yes / No in
+  WoobOS's themes. The boxes react: a burn burns, a freeze ices over, poison drips,
   paralysis crackles, sleep drifts, low HP pulses red, and each hit lands with its type's effect, its damage and how
   effective it was. Healing and level ups light the box, and stat changes are tags beside it. WoobleDex's Mega Evolution,
   Terastallization and Z-Power and Galar Rising's Dynamax have frames of their own, stacked with conditions. Works in

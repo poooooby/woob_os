@@ -1919,7 +1919,7 @@ return function(mod)
       local function keys() return SC.battleView(Kit, env, { words = SC.padWords, shaders = SC.battleShaders, log = SC.say }) end
       local talk = SC.dialogueView(Kit, env, { words = SC.padWords, keys = keys(), shaders = SC.dialogueShaders, log = SC.say })
       SC.buView = SC.battleUiView(Kit, env, { words = SC.padWords, keys = keys(), dialogue = talk, shaders = SC.battleUiShaders, log = SC.say })
-      SC.bu = SC.battleUi(engine, { K = Kit, T = T, view = SC.buView, dlg = SC.dlg, now = env.now, haptic = env.haptic,
+      SC.bu = SC.battleUi(engine, { seeing = function() return Sh ~= nil and Sh.seeing() end, K = Kit, T = T, view = SC.buView, dlg = SC.dlg, now = env.now, haptic = env.haptic,
         omni = SC.omniOn, log = SC.say, pad = SC.pad,
         on = function() return option("modernMenus", true) ~= false and option("battleUi", false) == true end,
         eff = function() return option("touchMatchup", "limited") end,

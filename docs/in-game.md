@@ -42,9 +42,9 @@ have an option of their own, below.
 
 ## ⚔️ In battle
 
-The **Battle UI** option dresses a whole battle in WoobOS's theme on FireRed, LeafGreen, Ruby, Sapphire and Emerald: both
-sides' HP boxes, the words, Fight / Bag / Pokémon / Run, your moves in their types' colours, and Yes and No. The boxes
-react to what's going on:
+The **Battle UI** option dresses a whole battle in WoobOS's theme, on every game: both sides' HP boxes, the
+words, Fight / Bag / Pokémon / Run, your moves in their types' colours, and Yes and No. The boxes react to what's going
+on:
 
 - **Conditions:** a burned Pokémon's box burns, a frozen one ices over, poison drips, paralysis crackles, and a sleeping
   one drifts among the stars. Low HP pulses a slow red. They stack.

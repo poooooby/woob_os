@@ -249,6 +249,7 @@ return function(H, Gd, deps)
     local k = tonumber(call(TC.effectiveness, moveType, defTypes))
     return k and k / 10 or nil
   end
+  Pt.mult = mult
   local function speciesTypes(sp)
     local def = Gd.def(sp)
     local t = def and def.types

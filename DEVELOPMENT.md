@@ -3005,6 +3005,24 @@ Gen 3. Only the drawing is ours: the game's turns, timing, cursors and buttons a
   WoobleView `claimBattleText` / `boxDrop`. Each is optional. OmniUI on: ours stands down.
 - Tests: `tests/battleui_test.lua`.
 
+**The Game Boy games** (`src/gb/battleui.lua`, the same page, effects and dialogue view):
+
+- The engines ask `BattleState:statusHUDVisible` / `bottomUIVisible` before drawing their boxes. `Bu.wrap` wraps both on the
+  class (once per process, `__woobOsBattleUi`, `impl` swapped per mod instance): the original is called, "it would draw" is
+  noted, and false is answered while it's ours. Generation 1 also needs `drawBallRow`, `drawHUDs`, `holdPage` and the
+  draws of `ChoiceBox`, `BattleState.StatBox`, `TextBox` and `MoveLearnMenu`, states of their own over the battle. Any other
+  state over it: the game's, but a screen of WoobOS's (`H.mine`).
+- **Under a screen of ours** growing in or going (`Sh.seeing()`), on every game, the shell still draws `Bu.frame`, so the
+  game's old boxes never show through; once it covers the battle, `Bu.rest()` keeps the count of draws down.
+- Everything shown is read from the battle in the shell's frame (`readOne` / `readTwo` / `readPanel`). A hit is told by the
+  shown HP starting to fall; its type comes from `battle.damage_dealt`. A stamp may be a hair later than the frame's
+  own clock: ages are clamped at 0, or the effect is dropped before it shows.
+- `battle.move_grid_navigation` is answered true while it's ours: the moves are 2 x 2 in every layout.
+- Layouts (`placeOf`): 160 and 304 wide, the extended HUD at the window's edges, WoobleView's `uiMap`. `V.ground` only where
+  the picture reaches both sides of the window: round a floating one it was a loose rectangle.
+- "met" in mod.save: the species battled, for the Limited match-ups.
+- Tests: `tests/battleui_gb_test.lua [red|...|crystal]`, over the engines' own battles.
+
 ## The Pokémon Center
 
 Since 2026-12-26 the Pokémon Center is one thing: the healing machine's monitor, drawn over the field while the

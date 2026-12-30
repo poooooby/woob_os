@@ -179,6 +179,11 @@ return function(mod, deps)
   -- OmniUI dresses -- and drives -- a state by it, the game's own screen it thinks it is)
   local NO_ID = { __newindex = function(t, k, v) if k ~= "screenId" then rawset(t, k, v) end end }
   function H.noId(t) return setmetatable(t, NO_ID) end
+  -- (a state of ours: a carrier, a host's)
+  function H.mine(s)
+    local mt = type(s) == "table" and getmetatable(s) or nil
+    return mt ~= nil and (mt == NO_ID or mt == FWD)
+  end
   -- (no `isMenu` on any state of ours here: another mod that dresses the game's own menus -- OmniUI -- takes a state
   -- with it for a small menu over whatever it knows underneath, and draws that over ours; one it doesn't know, it
   -- leaves alone. The engine reads it only for the game's speed, and nothing under ours updates while it's up)

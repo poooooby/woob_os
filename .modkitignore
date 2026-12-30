@@ -14,6 +14,7 @@ tests/menus_test.lua
 tests/scenes_test.lua
 tests/touchbattle_test.lua
 tests/battleui_test.lua
+tests/battleui_gb_test.lua
 tests/dialogue_test.lua
 tests/savepad_test.lua
 tests/startpad_test.lua
