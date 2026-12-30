@@ -131,7 +131,7 @@ return function(mod)
                startPad = loadSibling(mod, "src/startpad.lua"), startView = loadSibling(mod, "src/apps/startpad_view.lua"),
                savePad = loadSibling(mod, "src/savepad.lua"), saveView = loadSibling(mod, "src/apps/savepad_view.lua"),
                dialogue = loadSibling(mod, "src/dialogue.lua"), dialogueView = loadSibling(mod, "src/apps/dialogue_view.lua"),
-               dialogueLooks = loadSibling(mod, "src/dialogue_looks.lua"), dialogueWho = loadSibling(mod, "src/dialogue_who.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua"),
+               dialogueLooks = loadSibling(mod, "src/dialogue_looks.lua"), dialogueWho = loadSibling(mod, "src/dialogue_who.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua"), look = loadSibling(mod, "src/look.lua"),
                battleUi = loadSibling(mod, "src/battleui.lua"), battleUiView = loadSibling(mod, "src/apps/battleui_view.lua"),
                battleUiShaders = loadSibling(mod, "src/battleui_shaders.lua") }
   local Arrange = loadSibling(mod, "src/arrange.lua")
@@ -1788,6 +1788,17 @@ return function(mod)
     local g = Sh.game()
     local o = g and g.mods and g.mods.modOptions and g.mods.modOptions.omni_ui
     return not (type(o) == "table" and o.overlay == false)
+  end
+  -- the screens' look (src/look.lua): the kit's shared pieces in the dialogue boxes' frames, keys and lettering
+  if SC.look and SC.battleWords and SC.battleShaders and SC.dialogueShaders then
+    local okL, errL = pcall(function()
+      local function say(fmt, ...) mod.log:warn(fmt, ...) end
+      SC.lookWords = SC.battleWords(Kit, { shaders = SC.battleShaders, log = say,
+        font = function(rel) return fontData and fontData(mod, mod.assets:path(rel)) or nil end,
+        fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
+      Kit.setLook(SC.look(Kit, { words = SC.lookWords, shaders = SC.dialogueShaders, log = say }))
+    end)
+    if not okL then mod.log:warn("the plain look: %s", tostring(errL)) end
   end
   if SC.battlePad and SC.battleView and SC.battleWords and SC.battleShaders and T then
     local okB, errB = pcall(function()

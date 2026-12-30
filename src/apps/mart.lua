@@ -789,17 +789,23 @@ return function(ctx, env)
     mv.tabK = K.approach(mv.tabK, want, mv.dt, 16)
     local c = curColor()
     local hb = K.R(x + mv.tabK * cw + 0.6, y + 0.6, cw - 1.2, h - 1.2)
-    K.col(SHADE, 0.08)
-    K.box("fill", K.R(hb[1], hb[2] + 0.4, hb[3], hb[4]), (h - 1.2) / 2)
-    K.col(c, 0.92)
-    K.box("fill", hb, (h - 1.2) / 2)
-    K.ring(hb, (h - 1.2) / 2, WHITE, 0.6, 0.35)
+    local lk = K.look()
+    if lk then lk.key(hb, 2.6, c, 1)
+    else
+      K.col(SHADE, 0.08)
+      K.box("fill", K.R(hb[1], hb[2] + 0.4, hb[3], hb[4]), (h - 1.2) / 2)
+      K.col(c, 0.92)
+      K.box("fill", hb, (h - 1.2) / 2)
+      K.ring(hb, (h - 1.2) / 2, WHITE, 0.6, 0.35)
+    end
     for i = 1, n do
       local key = st.mode == "buy" and st.tabs[i].key or st.pocketKeys[i]
       local label = T(key)
       local on = abs(mv.tabK - (i - 1)) < 0.5
       local fs = K.fit(label, 3.6, cw - 3)
-      if on then
+      if on and lk then
+        lk.word(label, x + (i - 1) * cw, y + h / 2 - 0.5, lk.fit(label, 3.9, cw - 4), c, "center", cw)
+      elseif on then
         K.bold(label, x + (i - 1) * cw, y + (h - fs * 1.2) / 2, fs, WHITE, "center", cw)
       else
         K.text(label, x + (i - 1) * cw, y + (h - fs * 1.2) / 2, fs, SOFT, "center", cw)
@@ -945,6 +951,9 @@ return function(ctx, env)
 
   -- the button: lit and breathing when it can be done, clear glass when it can't
   local function drawGo(b, label, on, sell, stepping, clock)
+    if K.key(b, label, sell and GREEN_DEEP or MART, on, stepping and st.keys, b[4] >= 12 and K.tall() and 6 or 5) then
+      return K.addHit(b, "win", STEP_GO)
+    end
     if on then
       local ac = actColor(sell)
       K.col(ac, 0.14 + 0.1 * sin(clock * 3))

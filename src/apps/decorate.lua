@@ -332,10 +332,10 @@ return function(ctx, env)
       local r = st.list.cats[i]
       local bx = x + 0.5 + (i - 1) * sw
       local on = abs(mv.tab - i) < 0.5
-      local white = on and slanted
+      local white = slanted and (on or K.look() ~= nil)
       local fs = K.fit(r.name, 4.2, sw - 3)
       if on then K.bold(r.name, bx, ny, fs, white and C.white or C.ink, "center", sw)
-      else K.text(r.name, bx, ny, fs, C.ink, "center", sw) end
+      else K.text(r.name, bx, ny, fs, white and C.white or C.ink, "center", sw) end
       local tw = K.width(r.countText, 3.3)
       -- (white on the tab's colour whatever the theme)
       if white then K.themeHold(true) end

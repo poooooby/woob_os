@@ -348,6 +348,25 @@ return function(K, env, T, A, sumView)
   -- a card's pane: the glass, its type's colour when it's the one chosen, a fainted one's red
   local function pane(b, rad, card, sel, mark)
     local t = card and not card.egg and card.t1 and TYPE[card.t1] or nil
+    local look = K.look()
+    if look then
+      local c = t or C.slate
+      if sel then
+        -- (two trading places: the old one's colour easing into the new one's)
+        local o = mv.was and mv.wasK < 1 and mv.was or c
+        local k = o ~= c and mv.wasK or 1
+        look.hero(b, rad, (o[1] + (c[1] - o[1]) * k) / 255, (o[2] + (c[2] - o[2]) * k) / 255, (o[3] + (c[3] - o[3]) * k) / 255)
+        if b[3] > b[4] * 2 then K.slash(b, 0.16, 0.7) end
+      else
+        look.cell(b, rad, false)
+      end
+      if card and card.statusId == 7 then
+        K.col(C.faint, sel and 0.16 or 0.12)
+        K.box("fill", b, rad)
+      end
+      if mark then K.ring(b, rad, mark, 0.95, 0.9) end
+      return
+    end
     if K.retro() then
       -- (retro: a framed panel -- the chosen one's solid in its type's colour)
       if sel then K.glass(b, rad, 0.72, t or C.slate) else K.glass(b, rad, 0.5) end
@@ -731,11 +750,14 @@ return function(K, env, T, A, sumView)
       local cw = K.width(label, bs) + K.width(cnt, cs) + 12
       local cb = K.R(x + w - bw - cw - 3, y + 1.5, cw, bh)
       local any = #P.order > 0
-      K.col(any and C.accent or C.white, any and 0.95 or 0.55)
-      K.box("fill", cb, bh / 2)
+      local keyed = K.key(cb, nil, C.accent, any, false)
+      if not keyed then
+        K.col(any and C.accent or C.white, any and 0.95 or 0.55)
+        K.box("fill", cb, bh / 2)
+      end
       if P.confirmFocus then K.ring(cb, bh / 2, C.accent, 0.9, 1) K.focusRing(cb, bh / 2) end
-      K.text(label, cb[1] + 4, cb[2] + (bh - bs * 1.2) / 2, bs, any and C.white or C.accent)
-      K.text(cnt, cb[1], cb[2] + (bh - cs * 1.2) / 2, cs, any and C.white or C.soft, "right", cw - 4)
+      K.text(label, cb[1] + 4, cb[2] + (bh - bs * 1.2) / 2, bs, (any or keyed) and C.white or C.accent)
+      K.text(cnt, cb[1], cb[2] + (bh - cs * 1.2) / 2, cs, (any or keyed) and C.white or C.soft, "right", cw - 4)
       K.addHit(cb, "win", A.CONFIRM)
       bw = bw + cw + 3
     end

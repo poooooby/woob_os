@@ -487,8 +487,10 @@ return function(ctx, env)
       if p.glide == nil then p.glide = p.cursor end
       p.glide = approach(p.glide, p.cursor, dt, 24)
       local hb = K.R(x + 1.5, y + (p.glide - 1 - top) * rowH + 0.4, w - 3, rowH - 0.8)
-      K.col(C.white, focused and 0.88 or 0.45)
-      K.box("fill", hb, 2.5)
+      if not K.wash(hb, 2.5, focused and 0.16 or 0.08) then
+        K.col(C.white, focused and 0.88 or 0.45)
+        K.box("fill", hb, 2.5)
+      end
       if focused then K.ring(hb, 2.5, ringC, 0.55 + 0.35 * K.pulse(), 0.6) end
     end
     local first = floor(top) + 1

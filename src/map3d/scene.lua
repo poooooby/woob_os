@@ -980,6 +980,7 @@ return function(ctx, env, opts)
 
   local function glass(b, rad, a, tint)
     -- (retro: a solid panel in its tint, framed; nothing frosted)
+    if K.night(b, rad, nil, tint ~= TINT and tint or nil) then return end
     if K.panel(b, nil, tint or TINT) then return end
     K.shadow(b, rad, 1.4, 0.3)
     local G = K.graphics()

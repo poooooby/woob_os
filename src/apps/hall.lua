@@ -233,10 +233,12 @@ return function(ctx, env)
   local function hero(x, y, w, h, m, clock, tall)
     local b = K.R(x, y, w, h)
     K.shadow(b, 5, 1.4, 0.1)
-    G.setColor(mv.r, mv.g, mv.b, 0.74 * K.getFade())
-    K.box("fill", b, 5)
-    K.grad(b, 5, SHADE_TOP, SHADE_FOOT)
-    K.ring(b, 5, C.white, 0.6, 0.4)
+    if not K.hero(b, 5, mv.r, mv.g, mv.b) then
+      G.setColor(mv.r, mv.g, mv.b, 0.74 * K.getFade())
+      K.box("fill", b, 5)
+      K.grad(b, 5, SHADE_TOP, SHADE_FOOT)
+      K.ring(b, 5, C.white, 0.6, 0.4)
+    end
     -- (where its picture goes, the words' block centred with it: the words' height, roughly; each line's
     -- step grows with the text size, by nothing at 100%)
     local gs = K.textScale() - 1
@@ -363,10 +365,12 @@ return function(ctx, env)
       K.rise(e, 5, mv.dir * 6)
       local b = K.R(cx, cy, cw, ch)
       if m then
-        K.col(C.white, 0.34)
-        K.box("fill", b, 3.5)
-        K.ring(b, 3.5, C.white, 0.75, 0.3)
         local on = i == p
+        if not K.cell(b, 3.5, on) then
+          K.col(C.white, 0.34)
+          K.box("fill", b, 3.5)
+          K.ring(b, 3.5, C.white, 0.75, 0.3)
+        end
         local small = ch < 30
         -- (the words' growth at the text size, nothing at 100%: the picture gives it up)
         local gw = (K.textScale() - 1) * (small and 4.6 or 9)

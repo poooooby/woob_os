@@ -425,6 +425,7 @@ return function(ctx, env)
   end
   -- a capsule: filled top to foot when on (a soft light breathing round it), grey when not
   local function button(b, label, on, focused, top, foot, clock)
+    if K.key(b, label, foot, on and true or false, focused, 4.6) then return end
     local rad = b[4] / 2
     if on then
       K.glow(b[1] + b[3] / 2, b[2] + b[4] / 2, b[3] * 0.62, b[4] * 1.3, top, 0.14 + 0.08 * sin(clock * 3))
@@ -522,8 +523,10 @@ return function(ctx, env)
     if tall then hh, ds = max(21, min(58, ty - y - 28)), 4.2 end
     -- (the hero: the job's colour, its tile, its picture big and faint at the right)
     local hero = K.R(x + 2, y + 2, w - 4, hh)
-    K.grad(hero, 4.5, K.light(job.color, 0.12), K.dark(job.color, 0.22))
-    K.grad(K.R(hero[1], hero[2], hero[3], 10), 4.5, GLOSS_TOP, GLOSS_FOOT, 0.6)
+    if not K.plate(hero, 4, job.color) then
+      K.grad(hero, 4.5, K.light(job.color, 0.12), K.dark(job.color, 0.22))
+      K.grad(K.R(hero[1], hero[2], hero[3], 10), 4.5, GLOSS_TOP, GLOSS_FOOT, 0.6)
+    end
     if env.glyph then
       local gs = min(36, hh - 2)
       pcall(env.glyph, K.graphics(), job.glyph, K.X(hero[1] + hero[3] - max(11, gs * 0.6)), K.Y(hero[2] + hero[4] / 2),

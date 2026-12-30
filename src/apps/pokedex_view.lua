@@ -430,9 +430,11 @@ return function(K, env, T, st, A, KINDS)
         local cb = K.R(cx, cy, cw, ch)
         local chosen = i == st.sel
         -- (each a pane of glass: clear while unseen, frosted once seen, brightest when chosen)
-        K.col(C.white, e.seen and (chosen and 0.8 or 0.42) or 0.16)
-        K.box("fill", cb, 3)
-        K.ring(cb, 3, C.white, e.seen and 0.75 or 0.4, 0.3)
+        if not (e.seen and K.cell(cb, 3, false)) then
+          K.col(C.white, e.seen and (chosen and 0.8 or 0.42) or 0.16)
+          K.box("fill", cb, 3)
+          K.ring(cb, 3, C.white, e.seen and 0.75 or 0.4, 0.3)
+        end
         local is = min(cw - 4, ch - 11)
         local ix, iy = cx + (cw - is) / 2, cy + 5.5 + (ch - 11 - is) / 2
         if e.seen and e.t1 and TYPE[e.t1] then
@@ -480,20 +482,24 @@ return function(K, env, T, st, A, KINDS)
     local b = K.R(x, y, w, h)
     K.shadow(b, 5, 1.4, 0.1)
     if not e.seen then
-      K.col(C.heroDark, 0.78)
-      K.box("fill", b, 5)
-      K.grad(b, 5, SHADE_TOP, SHADE_FOOT)
-      K.ring(b, 5, C.white, 0.35, 0.35)
+      if not K.night(b, 5) then
+        K.col(C.heroDark, 0.78)
+        K.box("fill", b, 5)
+        K.grad(b, 5, SHADE_TOP, SHADE_FOOT)
+        K.ring(b, 5, C.white, 0.35, 0.35)
+      end
       if env.monIcon then env.monIcon(e.sp, x + 5, y + 6, 38, 0, 0, 0, 0, 0.45) end
       K.label(e.numText, x + 50, y + 13, 3.6, C.white, nil, nil, 0.6)
       K.bold("???", x + 50, y + 18, 8, C.white)
       return h
     end
     -- (glass tinted in its first type's colour, turned to from the last one's: V.draw eases mv.r/g/b)
-    G.setColor(mv.r, mv.g, mv.b, 0.74)
-    K.box("fill", b, 5)
-    K.grad(b, 5, SHADE_TOP, SHADE_FOOT)
-    K.ring(b, 5, C.white, 0.6, 0.4)
+    if not K.hero(b, 5, mv.r, mv.g, mv.b) then
+      G.setColor(mv.r, mv.g, mv.b, 0.74)
+      K.box("fill", b, 5)
+      K.grad(b, 5, SHADE_TOP, SHADE_FOOT)
+      K.ring(b, 5, C.white, 0.6, 0.4)
+    end
     -- (a Poké Ball turning behind it all, faint; kept inside the backdrop)
     G.intersectScissor(K.X(x), K.Y(y), w * K.sc, h * K.sc)
     ballMarkBig(x + w - h * 0.3, y + h * 0.62, h * 0.6, clock * 0.18, 0.13)

@@ -2,7 +2,8 @@
 -- scene painted into its right side: water, fire, grass, rocks, ... Each scene is a function of its own put into the
 -- same shader, made the first time it's needed. One quad a box: nothing is built while drawing, and what moves is `t`.
 --
---   S.box(scene) -> the source   scene: a name in S.SCENES | nil (a plain box, a name's plate)
+--   S.box(scene, pane) -> the source ; pane: a screen's (src/look.lua)
+--                       scene: a name in S.SCENES | nil (a plain box, a name's plate)
 --
 -- A scene: vec4 scene(vec2 q, float h, float t) -- q in the game's own pixels, x from the box's right edge going left, y
 -- up from its foot; h the box's height; its colour and how strong (straight alpha). c1, c2 the theme's two colours.
@@ -99,6 +100,10 @@ vec4 effect(vec4 c, Image tx, vec2 tc, vec2 sc) {
       : vec2(box(p + vec2(1.0, 0.0), 0.0) - box(p - vec2(1.0, 0.0), 0.0), box(p + vec2(0.0, 1.0), 0.0) - box(p - vec2(0.0, 1.0), 0.0)) * 0.5;
     float l = dot(n, vec2(-0.42, -0.91));
     if (bw > 0.0) {
+#ifdef PANE
+      // (a tall pane in texels: light along its top edge alone, none half way down its sides)
+      if (px > 0.0) l = p.y - rect.y < px * 1.01 ? 0.5 : 0.0;
+#endif
       vec3 e = edge * (1.0 + 0.10 * l) + vec3(0.42) * max(l, 0.0) * (px > 0.0 ? step(in1, px) : clamp(1.0 - in1 / bw, 0.0, 1.0));
       f = mix(f, f * 0.80 + edge * 0.10, cover(in1 - bw - unit * 0.9) * (px > 0.0 ? 0.0 : 0.55));
       f = mix(f, e, cover(in1 - bw));
@@ -641,8 +646,8 @@ vec4 scene(WHP vec2 q, WHP float h, WHP float t) {
 
 return {
   SCENES = SCENES,
-  box = function(scene)
+  box = function(scene, pane)
     local s = scene and SCENES[scene]
-    return s and HEAD .. "#define SCENE 1\n" .. s .. BOX or HEAD .. BOX
+    return s and HEAD .. "#define SCENE 1\n" .. s .. BOX or HEAD .. (pane and "#define PANE 1\n" or "") .. BOX
   end,
 }

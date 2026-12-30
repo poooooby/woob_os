@@ -447,10 +447,11 @@ return function(ctx, env)
     -- (the chosen row's highlight, gliding from row to row)
     if mv.selY == nil then mv.selY = st.cursor else mv.selY = approach(mv.selY, st.cursor, dt, 24) end
     local hb = K.R(x + 1.2, y + 1 + (mv.selY - 1 - top) * rowH + 0.4, w - 2.4, rowH - 0.8)
-    if focused then
+    if focused and K.plate(hb, 3, C.accent) then
+    elseif focused then
       K.col(C.accent)
       K.box("fill", hb, 3.5)
-    else
+    elseif not K.wash(hb, 3.5) then
       K.col(C.white, 0.75)
       K.box("fill", hb, 3.5)
       K.ring(hb, 3.5, C.white, 0.9, 0.3)
@@ -542,10 +543,12 @@ return function(ctx, env)
     local b = K.R(x, y, w, h)
     local f0 = K.getFade()
     K.shadow(b, 5, 1.4, 0.1)
-    G.setColor(mv.r, mv.g, mv.b, 0.78 * f0)
-    K.box("fill", b, 5)
-    K.grad(b, 5, SHADE_TOP, SHADE_FOOT)
-    K.ring(b, 5, C.white, 0.6, 0.4)
+    if not K.hero(b, 5, mv.r, mv.g, mv.b) then
+      G.setColor(mv.r, mv.g, mv.b, 0.78 * f0)
+      K.box("fill", b, 5)
+      K.grad(b, 5, SHADE_TOP, SHADE_FOOT)
+      K.ring(b, 5, C.white, 0.6, 0.4)
+    end
     local sx, sy, sw, sh = clipTo(x, y, w, h)
     -- (a call's rings spreading faintly from the corner)
     for k = 0, 1 do
@@ -611,7 +614,16 @@ return function(ctx, env)
     local fs = K.fit(label, K.tall() and 5.6 or 4.8, bw - 14)
     local lw = K.width(label, fs)
     local gx = cb[1] + (bw - lw - 7) / 2
-    if c.canCall then
+    local lk = K.look()
+    if lk and c.canCall then
+      fs = lk.fit(label, K.tall() and 5.8 or 5, bw - 16)
+      lw = lk.width(label, fs)
+      gx = cb[1] + (bw - lw - 8) / 2
+      local kh = lk.key(cb, 3.4, C.green, 1)
+      handset(gx + 2.5, cb[2] + kh / 2, 8, 1)
+      lk.word(label, gx + 8, cb[2] + kh / 2, fs, C.green)
+    elseif K.key(cb, label, nil, false, false, 4.8) then
+    elseif c.canCall then
       K.shadow(cb, rad, 1, 0.12)
       K.col(C.green)
       K.box("fill", cb, rad)
@@ -632,9 +644,12 @@ return function(ctx, env)
     elseif mv.favOn ~= on then
       mv.favOn, mv.favAt = on, clock
     end
-    K.col(C.white, 0.6)
-    K.box("fill", fb, rad)
-    K.ring(fb, rad, C.white, 0.9, 0.35)
+    if lk then K.glass(K.R(fb[1], fb[2], fb[3], fb[4] - 1), 3.4, 0.6)
+    else
+      K.col(C.white, 0.6)
+      K.box("fill", fb, rad)
+      K.ring(fb, rad, C.white, 0.9, 0.35)
+    end
     local pt = clock - mv.favAt
     local k = 1
     if pt >= 0 and pt < 0.4 then

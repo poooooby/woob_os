@@ -703,10 +703,11 @@ return function(ctx, env)
     mv.sideY = approach(mv.sideY, st.section, dt, 22)
     local sideFocus = st.focus == "side"
     local hb = K.R(x + 2.5, y0 + (mv.sideY - 1) * step, w - 5, rh)
-    if sideFocus then
+    if sideFocus and K.plate(hb, 3, UI.accent) then
+    elseif sideFocus then
       K.col(UI.accent, 0.92)
       K.box("fill", hb, 3.5)
-    else
+    elseif not K.wash(hb, 3.5) then
       K.col(C.white, 0.72)
       K.box("fill", hb, 3.5)
       K.ring(hb, 3.5, C.white, 0.9, 0.35)

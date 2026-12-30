@@ -154,12 +154,14 @@ return function(K, env, T, A, partyView)
       if B.compact and env.typeArt then
         local pc = POCKET_C[p] or POCKET_C.ITEMS
         env.typeArt.pocket(p, sb[1] + sb[3] / 2, sb[2] + sb[4] / 2, sb[4] * 0.78, 0,
-          on and (slanted and C.white or pc[1]) or K.UI.secondary, on and 1 or 0.7)
+          (slanted and (on or K.look()) and C.white) or (on and pc[1]) or K.UI.secondary, on and 1 or 0.7)
       else
         local label = T(POCKET_KEY[p] or "pocket.ITEMS")
         local fs = K.fit(label, 4.2, sw - 2)
         local ty = sb[2] + (sb[4] - fs * 1.2) / 2
-        if on then K.bold(label, sb[1], ty, fs, slanted and C.white or K.UI.label, "center", sb[3])
+        local lk = slanted and K.look()
+        if lk then lk.tab(label, sb[1], y, sb[3], th, 4.2, on, K.accented(K.UI.accent))
+        elseif on then K.bold(label, sb[1], ty, fs, slanted and C.white or K.UI.label, "center", sb[3])
         else K.text(label, sb[1], ty, fs, K.UI.secondary, "center", sb[3]) end
       end
       K.addHit(sb, "win", A.POCKET + i)

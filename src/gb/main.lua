@@ -83,7 +83,7 @@ return function(mod, loadSibling, optionsRow, fontData)
                battleUi = loadSibling(mod, "src/gb/battleui.lua"), battleUiView = loadSibling(mod, "src/apps/battleui_view.lua"),
                battleUiShaders = loadSibling(mod, "src/battleui_shaders.lua"), battleView = loadSibling(mod, "src/apps/battlepad_view.lua"),
                battleWords = loadSibling(mod, "src/battle_words.lua"), battleShaders = loadSibling(mod, "src/battle_shaders.lua"),
-               dialogueView = loadSibling(mod, "src/apps/dialogue_view.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua") }
+               dialogueView = loadSibling(mod, "src/apps/dialogue_view.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua"), look = loadSibling(mod, "src/look.lua") }
   if not (makeKit and makeApps and makeDesktop and makeShell and makeHost) then return end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
@@ -1092,6 +1092,17 @@ return function(mod, loadSibling, optionsRow, fontData)
   end
 
   -- a battle's boxes, words and menus in WoobOS's look (src/gb/battleui.lua; the option "battleUi", under Modern Menus)
+  -- the screens' look (src/look.lua): the kit's shared pieces in the dialogue boxes' frames, keys and lettering
+  if SC.look and SC.battleWords and SC.battleShaders and SC.dialogueShaders then
+    local okL, errL = pcall(function()
+      local function say(fmt, ...) mod.log:warn(fmt, ...) end
+      SC.lookWords = SC.battleWords(Kit, { shaders = SC.battleShaders, log = say,
+        font = function(rel) return fontData and fontData(mod, mod.assets:path(rel)) or nil end,
+        fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
+      Kit.setLook(SC.look(Kit, { words = SC.lookWords, shaders = SC.dialogueShaders, log = say }))
+    end)
+    if not okL then mod.log:warn("the plain look: %s", tostring(errL)) end
+  end
   if SC.battleUi and SC.battleUiView and SC.battleUiShaders and SC.battleView and SC.battleWords and SC.battleShaders and SC.dialogueView
     and SC.dialogueShaders and env.K and Gd and T then
     local okU, errU = pcall(function()

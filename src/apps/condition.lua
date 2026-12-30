@@ -437,10 +437,11 @@ return function(ctx, env)
     -- (the chosen row's highlight, gliding from row to row)
     if mv.selY == nil then mv.selY = st.cursor else mv.selY = K.approach(mv.selY, st.cursor, dt, 24) end
     local hb = K.R(x + 1, y + (mv.selY - 1 - top) * rowH + 0.5, w - 2, rowH - 1)
-    if focused then
+    if focused and K.plate(hb, 3, UI.accent) then
+    elseif focused then
       K.col(UI.accent)
       K.box("fill", hb, 3)
-    else
+    elseif not K.wash(hb, 3) then
       K.col(WHITE, 0.7)
       K.box("fill", hb, 3)
       K.ring(hb, 3, WHITE, 0.9, 0.3)
@@ -518,6 +519,7 @@ return function(ctx, env)
   end
 
   local function glassButton(b, label, on)
+    if K.key(b, label, on and UI.accent or nil, true, false, 4.4) then return end
     local rad = min(b[4] / 2, 3.2)
     if on then
       K.col(UI.accent, 0.88)

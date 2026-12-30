@@ -240,6 +240,11 @@ return function(ctx, env)
   end
   -- Claim: gold, breathing
   local function claimButton(cb, size, focused, clock)
+    if K.look() then
+      K.glow(cb[1] + cb[3] / 2, cb[2] + cb[4] / 2, cb[3] * 0.7, cb[4] * 1.4, C.gold, 0.2 + 0.075 * (1 + sin(clock * 4)))
+      K.key(cb, T("challenges.claim"), C.goldDeep, true, focused, size + 0.2)
+      return
+    end
     local rad = cb[4] / 2
     local pulse = 0.5 + 0.5 * sin(clock * 4)
     K.glow(cb[1] + cb[3] / 2, cb[2] + cb[4] / 2, cb[3] * 0.7, cb[4] * 1.4, C.gold, 0.2 + 0.15 * pulse)

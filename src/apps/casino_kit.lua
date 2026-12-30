@@ -468,6 +468,12 @@ return function(env)
     elseif style == "red" then top, foot = C.redTop, C.redDeep
     elseif style == "green" then top, foot = C.greenTop, C.greenDark end
     local a = off and 0.38 or 1
+    if K.key(b, label, style == "gold" and C.goldDark or style == "red" and C.redTop or style == "green" and C.greenDark or nil,
+        not off, false, min((K.tall() and b[4] >= 12) and 5.8 or 5, b[4] * 0.56)) then
+      if focused then Ck.focus(b, rad) end
+      if arg and not off then K.addHit(b, "win", arg) end
+      return
+    end
     K.themeHold(true)
     if style == "glass" then
       Ck.pane(b, rad, focused and 0.24 or 0.12, 0.4)
@@ -603,6 +609,8 @@ return function(env)
   end
   function Ck.plate(b, top, deep, lean, a)
     lean = lean or b[4] * 0.36
+    local lk = K.look()
+    if lk and lk.box(K.R(b[1] + lean / 2, b[2], b[3] - lean, b[4]), 1.4, top, deep, deep, 0, 1, lean / b[4], a or 1) then return end
     K.themeHold(true)
     K.col(C.black, 0.3 * (a or 1))
     K.slant(K.R(b[1] + 0.4, b[2] + 0.6, b[3], b[4]), lean)

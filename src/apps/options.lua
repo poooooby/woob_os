@@ -429,6 +429,7 @@ return function(ctx, env)
   -- (a sheet's button: the chosen one ringed)
   local function sheetButton(sh, i, bx, by, bw, bh, word, strong)
     local b = K.R(bx, by, bw, bh)
+    if K.key(b, word, strong and C.accent or nil, true, sh.sel == i, 4.6) then return K.addHit(b, "win", A.SHEET + i) end
     K.col(strong and C.accent or C.track, strong and 1 or 0.5)
     K.box("fill", b, bh / 2)
     if sh.sel == i then K.ring(b, bh / 2, C.accent, 0.9, 0.7) end

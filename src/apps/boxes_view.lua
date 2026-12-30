@@ -393,19 +393,26 @@ return function(K, env, T, Bx, st, A)
     local offW = FOOT_H > 9 and 14 or 10
     local tw = onW + offW * 2
     local tb = K.R(x, y, tw, FOOT_H)
-    K.col(C.white, 0.32)
-    K.box("fill", tb, FOOT_H / 2)
-    K.ring(tb, FOOT_H / 2, C.white, 0.7, 0.3)
+    local lk = K.look()
+    if lk then lk.night(tb, 3)
+    else
+      K.col(C.white, 0.32)
+      K.box("fill", tb, FOOT_H / 2)
+      K.ring(tb, FOOT_H / 2, C.white, 0.7, 0.3)
+    end
     -- (the thumb between the segments' places as it slides)
     local k0 = max(1, min(3, floor(mv.mode)))
     local k1 = min(3, k0 + 1)
     local f = mv.mode - k0
     local thX = segX(x, m, onW, offW, k0) + (segX(x, m, onW, offW, k1) - segX(x, m, onW, offW, k0)) * f
     local mc = V.modeColor[m]
-    K.col(C.black, 0.1)
-    K.box("fill", K.R(thX + 0.5, y + 0.9, onW - 1, FOOT_H - 1), (FOOT_H - 1) / 2)
-    K.col(mc)
-    K.box("fill", K.R(thX + 0.5, y + 0.5, onW - 1, FOOT_H - 1), (FOOT_H - 1) / 2)
+    if lk then lk.plate(K.R(thX + 0.7, y + 0.7, onW - 1.4, FOOT_H - 1.4), 2.6, mc)
+    else
+      K.col(C.black, 0.1)
+      K.box("fill", K.R(thX + 0.5, y + 0.9, onW - 1, FOOT_H - 1), (FOOT_H - 1) / 2)
+      K.col(mc)
+      K.box("fill", K.R(thX + 0.5, y + 0.5, onW - 1, FOOT_H - 1), (FOOT_H - 1) / 2)
+    end
     for k = 1, 3 do
       local sx = segX(x, m, onW, offW, k)
       if k == m then

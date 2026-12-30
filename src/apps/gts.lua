@@ -738,6 +738,8 @@ return function(ctx, env)
   -- a capsule button: "go" (the accent, breathing), "ok" (green, breathing), "gray" (a grey fill, dark
   -- words), "off" (can't: grey, faint words)
   local function button(b, label, focused, kind, clock)
+    if K.key(b, label, kind == "ok" and C.green or kind ~= "gray" and C.accent or nil, kind ~= "off", focused,
+      K.tall() and b[4] >= 12 and 5.6 or 4.8) then return end
     local fill = kind == "ok" and C.green or ((kind == "off" or kind == "gray") and C.fill or C.accent)
     local rad = min(b[4] / 2, 3.2)
     if kind == "go" or kind == "ok" then
@@ -785,10 +787,12 @@ return function(ctx, env)
   -- a pane in the shown Pokémon's colour (the summary's hero): a light from the top, a Poké Ball turning
   local function hero(b, clock)
     K.shadow(b, 4, 1.2, 0.1)
-    G.setColor(mv.r, mv.g, mv.b, 0.74 * K.getFade())
-    K.box("fill", b, 4)
-    K.grad(b, 4, SHADE_TOP, SHADE_FOOT)
-    K.ring(b, 4, C.white, 0.6, 0.4)
+    if not K.hero(b, 4, mv.r, mv.g, mv.b) then
+      G.setColor(mv.r, mv.g, mv.b, 0.74 * K.getFade())
+      K.box("fill", b, 4)
+      K.grad(b, 4, SHADE_TOP, SHADE_FOOT)
+      K.ring(b, 4, C.white, 0.6, 0.4)
+    end
     G.intersectScissor(K.X(b[1]), K.Y(b[2]), b[3] * K.sc, b[4] * K.sc)
     ballMark(b[1] + b[3] - b[4] * 0.32, b[2] + b[4] * 0.6, b[4] * 0.62, clock * 0.18, 0.14)
     K.scissor(bodyNow)

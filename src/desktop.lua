@@ -1411,9 +1411,13 @@ return function(deps)
     local b = K.R(x, y, s, s)
     local rad = s * 0.24
     K.shadow(b, rad, 0.8, 0.28 * (a or 1))
-    K.grad(b, rad, light(app.color, 0.2), dark(app.color, 0.12), a)
-    K.grad(K.R(x + 0.8, y + 0.6, s - 1.6, s * 0.48), rad * 0.85, C.gloss, C.clear, a)
-    K.ring(b, rad, WHITE, 0.22 * (a or 1), 0.5)
+    local lk = K.look()
+    -- (a bevelled tile on its lip, as the battle's keys)
+    if not (lk and lk.plate(b, rad, app.color, a, s * 0.075)) then
+      K.grad(b, rad, light(app.color, 0.2), dark(app.color, 0.12), a)
+      K.grad(K.R(x + 0.8, y + 0.6, s - 1.6, s * 0.48), rad * 0.85, C.gloss, C.clear, a)
+      K.ring(b, rad, WHITE, 0.22 * (a or 1), 0.5)
+    end
     glyph(G, app.glyph, K.X(x + s / 2), K.Y(y + s / 2), s * K.sc, (a or 1) * K.getFade(), app.color)
     -- (a count on the corner, as a phone shows one: R-Bay's ended auctions)
     local n = app.badgeN
@@ -2296,6 +2300,13 @@ return function(deps)
     local glyphW = (app and app.glyph) and 9 or 2
     local w = 4 + glyphW + tw + 5 + lean
     local x = tb[1] - (1 - e) * (w + 8)
+    local lk = K.look()
+    if lk then
+      -- (a bevelled plate from past the left edge, the title in the display face)
+      ts = lk.fit(title, 5.2, tb[3] * 0.5)
+      w = 4 + glyphW + lk.width(title, ts) + 6 + lean
+      x = tb[1] - (1 - e) * (w + 8)
+    end
     K.scissor(tb)
     -- (the stripes: the tab's colour, paler)
     K.col(tabC, 0.45)
@@ -2303,14 +2314,19 @@ return function(deps)
     K.col(tabC, 0.2)
     K.slant(K.R(x + w - lean + 5.8, tb[2], 1.6 + lean, tb[4]), lean)
     K.themeHold(true)
+    if lk then lk.box(K.R(x - 12, tb[2] - 3, w + 12 - lean * 0.5, tb[4] + 1.6), 1.6, tabC, tabC, tabC, 0, 1.4, lean / tb[4], 1, 1.12, 0.86)
+    else
     K.col(tabC)
     K.slant(K.R(x - 2, tb[2], w + 2, tb[4]), 0, lean)
     K.col(K.BLACK, 0.1)
     K.box("fill", K.R(x - 2, tb[2] + tb[4] - 0.6, w - lean + 2, 0.6))
+    end
     if app and app.glyph then
       glyph(G, app.glyph, K.X(x + 4 + 3.6), K.Y(tb[2] + tb[4] / 2), 9.6 * K.sc, K.getFade(), tabC)
     end
-    K.bold(title, x + 4 + glyphW, tb[2] + (tb[4] - ts * 1.2) / 2, ts, K.WHITE)
+    if not (lk and lk.word(title, x + 4 + glyphW, tb[2] + tb[4] / 2 - 0.6, ts, tabC)) then
+      K.bold(title, x + 4 + glyphW, tb[2] + (tb[4] - ts * 1.2) / 2, ts, K.WHITE)
+    end
     K.themeHold(false)
     K.scissor(nil)
     -- the close button
@@ -2362,7 +2378,7 @@ return function(deps)
     else
     K.grad(tb, 0, UI.toolbar, UI.toolbarFoot)
     K.hairline(tb[1], tb[2] + tb[4] - 0.25, tb[3])
-    if not K.retro() then drawWindowHead(L, clock, portrait) else
+    if K.look() or not K.retro() then drawWindowHead(L, clock, portrait) else
     -- (only the red one does anything: the window is the whole screen)
     local cb = L.winClose
     local cx, cy = cb[1] + cb[3] / 2, cb[2] + cb[4] / 2

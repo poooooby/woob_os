@@ -299,12 +299,15 @@ return function(deps)
   -- a notification's card (units, in the frame the kit has): the app's round icon, its name and
   -- "now", the line, the Pokémon's icon at the right
   local INK, SOFT, CARD, EDGE = { 255, 255, 255 }, { 170, 172, 184 }, { 30, 31, 38 }, { 255, 255, 255, 0.1 }
+  local DARK, SLATE = { 34, 38, 52 }, { 104, 114, 138 }
   local GLASS, GLASS_EDGE, GLASS_SOFT = { 255, 255, 255, 0.16 }, { 255, 255, 255, 0.14 }, { 225, 228, 238 }
   function Nt.drawCard(rec, b, a, when, glass)
     K.auditLayer()
     a = a or 1
     local G = K.graphics()
     local rad = min(b[4] / 2, 6)
+    local lk = K.look()
+    if lk then return Nt.drawPlate(lk, rec, b, a, when) end
     if glass then
       K.col(GLASS, a)
       K.box("fill", b, rad)
@@ -362,16 +365,83 @@ return function(deps)
     if rec.sp and deps.monIcon then deps.monIcon(rec.sp, b[1] + b[3] - b[4] + 1, b[2] + 1, b[4] - 2) end
   end
 
+  -- the glass themes' card (src/look.lua): paper in a frame of the app's colour, its end a bevelled plate with the
+  -- app's picture, the app's name in the display face on it
+  function Nt.drawPlate(lk, rec, b, a, when)
+    local G = K.graphics()
+    local app = deps.apps and deps.apps.byId(rec.app)
+    local tile = app and app.color or SLATE
+    local P = lk.PAPER[K.themeName()] or lk.PAPER.light
+    local dark = K.themeName() ~= "light" and K.themeName() ~= "retro"
+    local x, y, w, h = b[1], b[2], b[3], b[4]
+    local f0 = K.getFade()
+    K.setFade(f0 * a)
+    K.shadow(b, 5, 2.2, 0.26)
+    lk.box(b, 5, P[1], P[2], tile, 1.3, 1.7, 0, 1)
+    -- (the plate inside the frame, the same gap all round: leaning, its foot reaches `out` further left than its
+    -- middle and its top as far right)
+    local gap = 2.9
+    local ph = h - gap * 2
+    local out = K.retro() and 0 or ph * 0.13
+    local px, pw = x + gap + out, h - 2
+    lk.box(K.R(px, y + gap, pw, ph), 2.2, tile, tile, tile, 0, 0, out * 2 / ph, 1, 1.12, 0.84)
+    -- (the picture settles onto it a moment after the card)
+    local s = ph * 0.86
+    if app and deps.glyph then
+      K.themeHold(true)
+      pcall(deps.glyph, G, app.glyph, K.X(px + pw / 2), K.Y(y + h / 2), s * K.sc, K.getFade(), tile)
+      K.themeHold(false)
+    end
+    local tx = px + pw + out + 3.5
+    -- (the time in its corner whatever the card holds; the Pokémon under it, the line of words stopping short of it)
+    local corner, ps = x + w - 6, h * 0.72
+    local right = rec.sp and x + w - ps - 5 or corner
+    local ts = min(4.7, h * 0.215)
+    local whenS = when or T("notify.now")
+    local ws = ts * 0.86
+    local ink, soft = dark and INK or DARK, dark and GLASS_SOFT or SLATE
+    K.themeHold(true)
+    K.text(whenS, tx, y + 3.4, ws, soft, "right", corner - tx)
+    local room = corner - tx - K.width(whenS, ws) - 3
+    lk.word(T(rec.title), tx, y + 3.2 + ts * 0.6, lk.fit(T(rec.title), ts * 1.06, room), tile, nil, nil, nil, 1, tile)
+    local f = lineFit(rec, right - tx, true)
+    local fs = f.size
+    if f.two then
+      local lh = fs * K.textScale() * 1.2
+      local ly = y + h - fs * 1.25 - 2.2
+      K.text(f.one, tx, ly - lh, fs, ink)
+      K.text(f.two, tx, ly, fs, ink)
+    else
+      K.text(f.one, tx, y + h - fs * 1.25 - 3.6, fs, ink)
+    end
+    K.themeHold(false)
+    if rec.sp and deps.monIcon then deps.monIcon(rec.sp, x + w - ps - 3.4, y + h - ps - 1.6, ps) end
+    K.setFade(f0)
+  end
+
   -- over the field: the banner sliding down from the top of the game's picture
   function Nt.drawField(G, vp, free, clock)
     fieldOn = false
     local rec, k = Nt.step(clock, free)
     if not rec then return false end
     local scale = tonumber(vp.scale) or ((tonumber(vp.gameWidth) or 240) / 240)
-    K.place(G, tonumber(vp.gameX) or 0, tonumber(vp.gameY) or 0, scale, clock)
+    -- (a phone upright: the picture is small on it, so across the window instead, under its status bar)
+    local vw, vh = tonumber(vp.width), tonumber(vp.height)
+    local tall = vw and vh and vh > vw * 1.2
+    local gx, gy = tonumber(vp.gameX) or 0, tonumber(vp.gameY) or 0
+    if tall then
+      gx, gy = 0, 0
+      if K.safeArea then
+        local okA, sx, sy, sw = pcall(K.safeArea)
+        if okA and sx and sw then gx, gy, vw = sx, sy, min(vw, sw) end
+      end
+      scale = vw / (FIELD.w + 12)
+    end
+    K.place(G, gx, gy, scale, clock)
     -- (in the middle of the picture, inside it: a Game Boy's is 160 wide, not 240)
     local pw = (tonumber(vp.gameWidth) or 0) / scale
     if pw <= 0 then pw = 240 end
+    if tall then pw = vw / scale end
     -- (and inside the window, where the picture is bigger than it)
     local x1, x2 = 0, pw
     if tonumber(vp.width) then x1, x2 = max(0, -K.ox / scale), min(pw, (vp.width - K.ox) / scale) end

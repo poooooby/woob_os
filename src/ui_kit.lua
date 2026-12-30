@@ -39,6 +39,7 @@ return function(deps)
 
   local WHITE, BLACK = { 255, 255, 255 }, { 0, 0, 0 }
   K.WHITE, K.BLACK = WHITE, BLACK
+  K.safeArea = deps.safeArea
 
   -- ------- colours: { r, g, b [, a] }, r g b 0..255, a 0..1
 
@@ -190,16 +191,19 @@ return function(deps)
     toneFill[themeN][c] = out
     return out
   end
-  local INK_LUM = 0.22
+  local INK_LUM = 0.3
   local function inkOf(c)
     local kept = toneInk[themeN][c]
     if kept then return kept end
     local h, s, l = hsl(c[1] / 255, c[2] / 255, c[3] / 255)
     local out = c
-    if l <= 0.5 and not (s > 0.5 and l > 0.3) then out = fromHsl(h, s, 1 - l * 0.85, c[4])
+    if l <= 0.5 and not (s > 0.5 and l > 0.3) then out = fromHsl(h, s, math.max(1 - l * 0.85, s <= 0.5 and 0.77 or 0), c[4])
     elseif s > 0.5 and l > 0.3 and l < 0.48 then
       -- (a strong colour too deep to read on the dark: the Mart's gold prices, a deep green: a lighter shade)
       out = fromHsl(h, s, 0.66, c[4])
+    elseif s <= 0.5 and l > 0.5 and l < 0.7 then
+      -- (a middle grey, the small words': lighter, the dark themes' grounds have colour in them)
+      out = fromHsl(h, s, 0.7, c[4])
     end
     -- (a strong colour still too dark to read on the dark by its luminance -- the screen's colour as words: a
     -- blue or an indigo at a lightness that reads on white is ~2.4:1 on black -- lifted until it reads)
@@ -454,6 +458,8 @@ return function(deps)
   end
   function K.themeName() return themeName end
   function K.retro() return retroOn end
+  -- (a scene keeping its own colours: the paper of the theme stays out of it)
+  function K.held() return hold > 0 end
   function K.themeHold(on)
     if on then hold = hold + 1 elseif hold > 0 then hold = hold - 1 end
   end
@@ -1567,9 +1573,14 @@ return function(deps)
     end
   end
 
+  -- the screens' look (src/look.lua), once there's one: the shared pieces below ask it first
+  function K.setLook(l) MV.look = l end
+  function K.look() return MV.look and MV.look.on() and MV.look or nil end
+
   -- start a frame: the page laid out on the window's safe area -> pw, ph (units), portrait
   function K.frame(g, vp, page, clock)
     G = g
+    if MV.look then MV.look.frame(g) end
     nRect, nHitRec, fade, riseDepth, hold, sHold = 0, 0, 1, 0, 0, 0
     MV.mute, MV.clipN, MV.slideN, MV.glassK, MV.caught = 0, 0, 0, nil, false
     MV.hkOn = false
@@ -1670,6 +1681,7 @@ return function(deps)
   -- field's banner, in the game's own pixels)
   function K.place(g, x, y, scale, clock)
     G = g
+    if MV.look then MV.look.frame(g) end
     nRect, nHitRec, fade, sHold = 0, 0, 1, 0
     MV.mute, MV.clipN, MV.slideN = 0, 0, 0
     MV.big, MV.tall, overTS, MV.z = false, false, nil, 1
@@ -2273,7 +2285,7 @@ return function(deps)
   -- ------- the windows' look (macOS / iOS): one palette and the controls every window shares
 
   local UI = {
-    label = { 28, 28, 30 }, secondary = { 112, 112, 120 }, tertiary = { 162, 162, 170 },
+    label = { 28, 28, 30 }, secondary = { 92, 95, 110 }, tertiary = { 134, 138, 154 },
     separator = { 60, 60, 67, 0.16 }, grouped = { 242, 242, 247 }, card = { 255, 255, 255 },
     sidebar = { 232, 232, 237 }, fill = { 118, 118, 128, 0.13 }, fillOn = { 118, 118, 128, 0.22 },
     accent = { 10, 132, 255 }, red = { 255, 59, 48 }, green = { 52, 199, 89 }, orange = { 255, 149, 0 },
@@ -2336,13 +2348,29 @@ return function(deps)
   -- K.titlePlate(title, x, y, w, h, size, align) -> true, the plate's right end ; in w from x, at the left or
   -- ("center") in its middle; false in the Retro themes and where there's no room: the caller writes its title
   function K.titlePlate(title, x, y, w, h, size, align)
-    if retroOn or not title or title == "" then return false end
+    if (retroOn and not K.look()) or not title or title == "" then return false end
     local lean = h * 0.36
     local fs = K.fit(title, size, w - lean * 2 - 14)
     local tw = width(title, fs)
     local pw = tw + 7 + lean
     if pw + 8 > w then return false end
     local px = align == "center" and x + (w - pw) / 2 or x
+    local lk = K.look()
+    if lk then
+      local c = K.accented(UI.accent)
+      pw = lk.width(title, fs) + 9 + lean
+      if pw + 8 > w then fs = fs * (w - 17 - lean) / (pw - 9 - lean) pw = w - 8 end
+      px = align == "center" and x + (w - pw) / 2 or x
+      hold = hold + 1
+      raw(c, 0.6)
+      slant(R(px + pw - lean * 0.5 + 1.6, y + 0.6, 2.6 + lean, h), lean)
+      raw(c, 0.3)
+      slant(R(px + pw - lean * 0.5 + 5.6, y + 0.6, 1.6 + lean, h), lean)
+      hold = hold - 1
+      lk.box(R(px + lean * 0.5, y, pw - lean, h), 1.6, c, c, c, 0, 1.3, 0.36, 1, 1.1, 0.88)
+      lk.word(title, px, y + h / 2, fs, c, "center", pw, pw - 6 - lean)
+      return true, px + pw + 7
+    end
     col(UI.accent, 0.45)
     slant(R(px + pw - lean + 1.4, y, 2.2 + lean, h), lean)
     col(UI.accent, 0.2)
@@ -2354,18 +2382,36 @@ return function(deps)
   end
   -- a list row's highlight: the accent while its list has the focus, grey when it doesn't
   function K.selection(b, focused, rad, c)
+    if focused and K.plate(b, rad or 2.5, c or UI.accent) then return end
     col(focused and (c or UI.accent) or UI.fillOn)
     box("fill", b, rad or 2.5)
     if focused then shine(b) end
   end
   -- the keyboard-focus ring macOS draws round a control
   function K.focusRing(b, rad, a)
+    if K.look() then
+      -- (breathing out from the control)
+      local o = 1.1 + 0.35 * math.sin((K.t or 0) * 5)
+      ring(R(b[1] - o, b[2] - o, b[3] + o * 2, b[4] + o * 2), (rad or 0) + o, UI.accent, a or 1, 1)
+      return
+    end
     ring(R(b[1] - 1, b[2] - 1, b[3] + 2, b[4] + 2), (rad or 0) + 1, UI.accent, (a or 1) * 0.6, 0.9)
   end
   -- a capsule button: style "accent" | "danger" (filled) | "gray" (a grey fill, dark words) |
   -- "tinted" (a pale accent fill, accent words); `focused` rings it
   function K.button(b, label, style, focused, size)
     local rad = min(b[4] / 2, 3.2)
+    local lk = K.look()
+    if lk then
+      local strong = style == "accent" or style == "danger"
+      local c = style == "danger" and UI.red or (strong or style == "tinted") and K.accented(UI.accent) or MV.SLATE
+      if focused then K.focusRing(b, rad) end
+      local h = lk.key(b, rad, c, 1)
+      size = size or 4.6
+      if MV.tall and b[4] >= 12 then size = max(size, 5.6) end
+      lk.word(label, b[1], b[2] + h / 2, lk.fit(label, size, b[3] - 5), c, "center", b[3])
+      return
+    end
     if style == "accent" or style == "danger" then
       col(style == "danger" and UI.red or UI.accent)
     elseif style == "tinted" then
@@ -2394,13 +2440,47 @@ return function(deps)
   -- MV.NAV tall, a thumb's; else as tall as the screen asks. K.navH(h) -> their height ; K.pillW(label, h, back)
   -- ; K.pill(label, x, y, h, kind, arg, back, on) -> its width ; K.arrowPill(dir, x, y, h, kind, arg, off): dir
   -- "up" | "down" | "left" | "right", `off` nowhere to go
+  MV.NIGHT = { { 46, 52, 74 }, { 62, 70, 96 } }
+  MV.OFF, MV.OFF_DARK = { 176, 184, 202 }, { 70, 76, 94 }
+  MV.SLATE = { 104, 114, 138 }
+  -- K.key(b, label, c, on, focused, size) -> true: a glossy key in c (nil: slate), its lip inside b, `label` in the
+  -- display face (nil: the caller writes on it) ; off, a pale key asleep. false without the look: the caller's own
+  function K.key(b, label, c, on, focused, size)
+    local lk = K.look()
+    if not lk then return false end
+    local rad = min(b[4] / 2, 3.4)
+    c = on == false and (darkN and MV.OFF_DARK or MV.OFF) or c and K.accented(c) or MV.SLATE
+    if focused then K.focusRing(b, rad) end
+    local h = lk.key(b, rad, c, 1)
+    if label then lk.word(label, b[1], b[2] + h / 2, lk.fit(label, size or 4.6, b[3] - 5), c, "center", b[3], nil, on == false and 0.7 or 1) end
+    return true
+  end
+  -- K.plate(b, rad, c, a) -> true: a bevelled plate over a pane, in c (a chosen row) ; false without the look
+  function K.plate(b, rad, c, a)
+    local lk = K.look()
+    return lk ~= nil and lk.plate(b, rad, K.accented(c), a)
+  end
+  -- K.hero(b, rad, r, g, bl), K.cell(b, rad, on, edge), K.night(b, rad, edge, tint) (src/look.lua) -> true ; false
+  -- without the look: the caller's own
+  function K.hero(b, rad, r, g, bl) local lk = MV.look return lk ~= nil and lk.hero(b, rad, r, g, bl) end
+  function K.cell(b, rad, on, edge) local lk = MV.look return lk ~= nil and lk.cell(b, rad, on, edge) end
+  function K.night(b, rad, edge, tint) local lk = MV.look return lk ~= nil and lk.night(b, rad, edge, tint) end
+  -- K.wash(b, rad, a) -> true: a chosen row whose list isn't being used, or one ringed, tinted in the screen's colour
+  -- (white showed on glass; on paper it's lost) ; false without the look
+  function K.wash(b, rad, a)
+    if not K.look() then return false end
+    col(UI.accent, a or 0.14)
+    box("fill", b, rad)
+    return true
+  end
   function K.navH(h) return MV.tall and MV.NAV or h end
   function MV.pillSize(h) return h >= 11 and 5.6 or 4.2 end
   function K.pillW(label, h, back)
     local s = MV.pillSize(h)
     return width(label, s) + h * 0.86 + (back and s * 0.9 or 0)
   end
-  function MV.pillFace(b, on)
+  function MV.pillFace(b, on, off)
+    if K.key(b, nil, (on or off == nil) and UI.accent or nil, not off) then return true end
     col(on and UI.accent or WHITE, on and 0.95 or 0.55)
     box("fill", b, b[4] / 2)
     ring(b, b[4] / 2, WHITE, 0.8, 0.3)
@@ -2409,8 +2489,15 @@ return function(deps)
     local s = MV.pillSize(h)
     local w = K.pillW(label, h, back)
     local b = R(x, y, w, h)
-    MV.pillFace(b, on)
     local lead = back and s * 0.9 or 0
+    if MV.pillFace(b, on) then
+      local lk, c = K.look(), K.accented(UI.accent)
+      local cy = y + (h - min(1.6, h * 0.13)) / 2
+      if back then K.chevron(x + h * 0.4 + s * 0.12, cy, s * 0.86, WHITE, -1) end
+      lk.word(label, x + h * 0.3 + lead, cy, lk.fit(label, s, w - h * 0.6 - lead), c, "center", w - h * 0.6 - lead)
+      if kind then K.addHit(b, kind, arg) end
+      return w
+    end
     local c = on and WHITE or UI.accent
     if back then K.chevron(x + h * 0.4 + s * 0.12, y + h / 2, s * 0.86, c, -1) end
     text(label, x + h * 0.43 + lead, y + (h - s * 1.2) / 2, s, c)
@@ -2420,12 +2507,12 @@ return function(deps)
   MV.ARROW = { up = -math.pi / 2, down = math.pi / 2, left = math.pi, right = 0 }
   function K.arrowPill(dir, x, y, h, kind, arg, off)
     local b = R(x, y, h, h)
-    MV.pillFace(b)
-    local a, cx, cy = MV.ARROW[dir], X(x + h / 2), Y(y + h / 2)
+    local keyed = MV.pillFace(b, false, off and true or false)
+    local a, cx, cy = MV.ARROW[dir], X(x + h / 2), Y(y + h / 2 - (keyed and min(0.8, h * 0.065) or 0))
     local r = h * 0.2 * sc
     local ca, sa = math.cos(a), math.sin(a)
-    ink(off and UI.tertiary or UI.accent, off and 0.5 or 1)
-    G.setLineWidth(max(1, h * 0.075 * sc))
+    if keyed then raw(WHITE, off and 0.6 or 1) else ink(off and UI.tertiary or UI.accent, off and 0.5 or 1) end
+    G.setLineWidth(max(1, h * (keyed and 0.1 or 0.075) * sc))
     -- (a chevron turned: its tip ahead, its arms back and out)
     local tx, ax, ay = r * 0.55, -r * 0.45, r
     G.line(cx + ax * ca - ay * sa, cy + ax * sa + ay * ca, cx + tx * ca, cy + tx * sa,
@@ -2540,6 +2627,7 @@ return function(deps)
     return true
   end
   function K.glass(b, rad, a, tint, sheen, edge)
+    if MV.look and MV.look.pane(b, rad, a, tint) then return end
     if retroOn then return retroPanel(b, a, tint) end
     K.shadow(b, rad, 1.2, 0.07)
     col(tint or WHITE, a or 0.5)
@@ -2565,7 +2653,7 @@ return function(deps)
   -- over b (the first colour, the second, a violet, a pink); colours 0..1, numbers only
   local blobMesh
   local function blob(cx, cy, rx, ry, r, g, bl, a)
-    if darkN and hold == 0 then a = a * (themeN == 2 and 0.3 or 0.42) end
+    if darkN and hold == 0 then a = a * (themeN == 2 and 0.4 or 0.62) end
     G.setColor(r, g, bl, a * fade)
     G.draw(blobMesh, X(cx), Y(cy), 0, rx * sc, ry * sc)
   end
@@ -2609,7 +2697,7 @@ return function(deps)
   end
   local function retroBackdrop(b, clock, r, g, bl, r2, g2, b2)
     local dk = darkN and hold == 0
-    if dk then G.setColor(0.07 + r * 0.13, 0.08 + g * 0.13, 0.12 + bl * 0.14, fade)
+    if dk then G.setColor(0.09 + r * 0.22, 0.1 + g * 0.22, 0.14 + bl * 0.22, fade)
     else G.setColor(0.86 + (r - 0.86) * 0.42, 0.85 + (g - 0.85) * 0.42, 0.8 + (bl - 0.8) * 0.42, fade) end
     box("fill", b)
     local Pp = hold > 0 and RP[3] or P
@@ -2710,7 +2798,7 @@ return function(deps)
     if themeN == 2 and dk then
       G.setColor(0, 0, 0, fade)
     elseif dk then
-      G.setColor(0.07 + r * 0.1, 0.07 + g * 0.1, 0.08 + bl * 0.1, fade)
+      G.setColor(0.1 + r * 0.2, 0.1 + g * 0.2, 0.12 + bl * 0.2, fade)
     else
       G.setColor(0.93 + (r - 0.93) * 0.3, 0.93 + (g - 0.93) * 0.3, 0.95 + (bl - 0.95) * 0.3, fade)
     end
@@ -2744,11 +2832,19 @@ return function(deps)
   -- tab in the accent at `shown` (1 .. n, eased by the caller): the words on the thumb are white. false in the
   -- Retro themes: the caller draws its own
   function K.tabTrack(x, y, w, h, n, shown)
-    if retroOn then return false end
+    if retroOn and not K.look() then return false end
     local dk = darkN and hold == 0
     local sw = (w - 1) / n
     local tx = x + 0.5 + (shown - 1) * sw
     local lean = h * 0.32
+    local lk = K.look()
+    if lk then
+      -- (a dark board, the chosen tab a key on it)
+      local c = K.accented(UI.accent)
+      lk.box(R(x + lean * 0.2, y, w - lean * 0.4, h), 1.6, MV.NIGHT[1], MV.NIGHT[2], MV.NIGHT[1], 0, 0, 0.32, 1)
+      lk.box(R(tx + lean * 0.2, y + 0.4, sw - lean * 0.4, h - 1.6), 1.4, c, c, c, 0, 0.9, 0.32, 1, 1.12, 0.88)
+      return true
+    end
     hold = hold + 1
     col(dk and BLACK or WHITE, dk and 0.45 or 0.4)
     slant(R(x - lean / 2, y, w + lean, h), lean)
@@ -2769,7 +2865,7 @@ return function(deps)
     local dk = darkN and hold == 0
     local sw = (w - 1) / n
     local tx = x + 0.5 + (shown - 1) * sw
-    if retroOn then
+    if retroOn and not K.look() then
       -- (retro: a sunk track, the thumb a raised tab)
       retroPanel(tb, 0.6, nil, "sunk")
       retroPanel(R(tx, y, sw + 1, h), 0.6, nil, "raised")
@@ -2782,7 +2878,10 @@ return function(deps)
       local sb = R(x + 0.5 + (i - 1) * sw, y + 0.5, sw, h - 1)
       local fs = K.fit(label, size or 4.3, sw - 2)
       local ty = sb[2] + (sb[4] - fs * 1.2) / 2
-      if math.abs(shown - i) < 0.5 then
+      local lk = K.look()
+      if lk then
+        lk.tab(label, sb[1], y, sb[3], h, size or 4.3, math.abs(shown - i) < 0.5, K.accented(UI.accent))
+      elseif math.abs(shown - i) < 0.5 then
         K.bold(label, sb[1], ty, fs, retroOn and UI.label or WHITE, "center", sb[3])
       else
         text(label, sb[1], ty, fs, UI.secondary, "center", sb[3])
@@ -2858,8 +2957,9 @@ return function(deps)
   function K.sheet(b, rad)
     K.auditLayer()
     rad = rad or 6
-    if retroOn then return retroPanel(b, 1, nil, "float") end
+    if retroOn and not K.look() then return retroPanel(b, 1, nil, "float") end
     K.shadow(b, rad, 1.6, 0.3)
+    if MV.look and MV.look.pane(b, rad, 1) then return end
     col(UI.card)
     box("fill", b, rad)
     ring(b, rad, BLACK, 0.06, 0.4)

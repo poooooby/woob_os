@@ -45,6 +45,8 @@ local TIER_C = {
 -- the glass: smoked panes over the backdrop's lights (Rocket reds and the shown Pokémon's type); each
 -- tier's colour washing down from the chosen one's header, a win's gold down its row; a pane's sheen
 local GLASS = { 12, 10, 14 }
+-- (the panels in WoobOS's look: a near black paper in a Rocket red frame)
+local NIGHT_TOP, NIGHT_FOOT, NIGHT_EDGE = { 44, 30, 38 }, { 20, 14, 20 }, { 150, 34, 46 }
 local TIER_WASH, TIER_CLEAR = {}, {}
 for k, c in pairs(TIER_C) do
   TIER_WASH[k], TIER_CLEAR[k] = { c[1], c[2], c[3], 0.34 }, { c[1], c[2], c[3], 0 }
@@ -510,7 +512,11 @@ return function(ctx, env)
     return drawn
   end
   -- a pane of the smoked glass
-  local function pane(b, rad, a) K.glass(b, rad or 4, a or 0.52, GLASS, 0.14, 0.15) end
+  local function pane(b, rad, a)
+    local lk = K.look()
+    if lk and lk.box(b, rad or 4, NIGHT_TOP, NIGHT_FOOT, NIGHT_EDGE, 1, 1.4, 0, 1) then return end
+    K.glass(b, rad or 4, a or 0.52, GLASS, 0.14, 0.15)
+  end
   -- something rising in: drawn at `e` of itself -> the fade to put back
   local function fadeTo(e)
     local f = K.getFade()
@@ -571,6 +577,8 @@ return function(ctx, env)
   end
   -- a highlight's sheen and its edge (the chosen row, the switch's thumb)
   local function lit(b, rad, c, a, ring)
+    local lk = K.look()
+    if lk and lk.box(b, rad, c, c, c, 0, 0, 0, 1, 0.3 + a * 0.9, 0.2 + a * 0.6) then return end
     K.col(c, a)
     K.box("fill", b, rad)
     K.grad(K.R(b[1], b[2], b[3], b[4] * 0.55), rad, SHEEN, SHEEN_END)
@@ -697,7 +705,10 @@ return function(ctx, env)
     local L = hotListing()
     local b = K.R(x, y, w, h)
     -- (the Rocket's red in the glass, its tier's light behind the Pokémon)
-    K.glass(b, 4, 0.55, C.heroTop, 0.18, 0.16)
+    local lk = K.look()
+    if not (lk and lk.box(b, 4, C.heroTop, NIGHT_FOOT, L and TIER_C[L.tier] or NIGHT_EDGE, 1, 1.4, 0, 1)) then
+      K.glass(b, 4, 0.55, C.heroTop, 0.18, 0.16)
+    end
     if not L then return end
     watch(L, clock)
     local tc = TIER_C[L.tier]
@@ -1001,6 +1012,14 @@ return function(ctx, env)
     money(amount, sb[1] + SW * 2 + 3, sb[2] + 4.2 + gx * 2 + bo, 5, (stepping or L.mine) and C.goldTop or C.faint)
     local go = K.R(x + 4, y + h - 3 - BH, w - 8, BH)
     local ended = left <= 30
+    if not ended and K.look() then
+      K.glow(go[1] + go[3] / 2, go[2] + go[4] / 2, go[3] * 0.62, go[4] * 1.3, C.red, 0.16 + 0.07 * (1 + sin(clock * 4)))
+    end
+    if K.key(go, T(L.mine and "auction.raise" or "auction.place"), C.red, not ended, stepping, 5) then
+      K.addHit(go, "win", STEP_GO)
+      goAt.x, goAt.y = go[1] + go[3] / 2, go[2]
+      return
+    end
     if ended then
       K.glass(go, 3.2, 0.06, C.white, 0.4, 0.14)
     else
