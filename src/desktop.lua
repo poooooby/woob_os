@@ -58,9 +58,9 @@ return function(deps)
   local Fr = deps.frost and deps.frost({ log = deps.log }) or nil
   local Nd    -- the notifications drawer (made below, once the glyphs are)
 
-  -- the boot (seconds): the screen black, the W with its progress bar (full FILL in, held full to
-  -- the end of LOGO), the desktop fading up
-  D.BOOT = { BLACK = 0.25, LOGO = 1.1, FILL = 0.75, REVEAL = 0.45 }
+  -- the boot (seconds): the screen black, the W folded over a glow with its progress bar (src/boot_look.lua; full
+  -- FILL in, held full to the end of LOGO), the desktop fading up
+  D.BOOT = { BLACK = 0.25, LOGO = 1.45, FILL = 1.05, REVEAL = 0.45 }
   -- how they come and go (seconds; 0: at once). The PC: the field to black, then the black off the PC, its boot
   -- starting from there (ctx.fade, ctx.seeField: the shell shows the field under the black); logged off, the same
   -- backwards -- the PC to black (LEAVE), then the black off the field (LIFT) and only then the game told. WoobPad:
@@ -2708,19 +2708,32 @@ return function(deps)
       r.chimed = true
       se("ui.pcOn")
     end
-    local la = min(1, into / 0.3) * (1 - out)
+    local a = 1 - out
+    local Bo = deps.bootLook
     local size = min(sb[4] * 0.34, sb[3] * 0.24)
-    local cx, cy = sb[1] + sb[3] / 2, sb[2] + sb[4] / 2 - 6
-    K.drawLogo(K.X(cx), K.Y(cy), size * K.sc, C.logo, la, C.logoSoft)
+    local cx, cy = sb[1] + sb[3] / 2, sb[2] + sb[4] / 2 - 9
+    local bw = min(60, sb[3] * 0.38)
+    local by = cy + size * 0.31 + 21
     -- (through the reveal too, full and fading with the W: a skip never leaves it cut short)
     local fill = D.bootFill(into)
-    local bw = min(56, sb[3] * 0.36)
-    local bar = K.R(cx - bw / 2, cy + size * 0.31 + 10, bw, 2)
-    K.col(WHITE, 0.18 * la)
-    K.box("fill", bar, 1)
-    if fill > 0 then
+    if Bo then
+      -- (the glow coming up from black ; on its way out the W steps forward a little)
+      K.scissor(sb)
+      Bo.back(sb, into, a * min(1, into / 0.35))
+      -- (skipped before it was written: whole on the way out)
+      local at = out > 0 and max(into, 2) or into
+      Bo.mark(cx, cy, size * (1 + 0.10 * out), at, a)
+      Bo.name(sb[1], cy + size * 0.31 + 10, sb[3], 8.5, at, a)
+      Bo.bar(cx - bw / 2, by, bw, 3, fill, a * min(1, into / 0.3))
+      Bo.foot(sb, a * min(1, into / 0.6))
+      K.scissor(nil)
+    else
+      local la = min(1, into / 0.3) * a
+      K.drawLogo(K.X(cx), K.Y(cy), size * K.sc, C.logo, la, C.logoSoft)
+      K.col(WHITE, 0.18 * la)
+      K.box("fill", K.R(cx - bw / 2, by, bw, 2), 1)
       K.col(WHITE, la)
-      K.box("fill", K.R(bar[1], bar[2], max(bar[4], bar[3] * fill), bar[4]), 1)
+      K.box("fill", K.R(cx - bw / 2, by, max(2, bw * fill), 2), 1)
     end
     G.setColor(1, 1, 1, 1)
   end

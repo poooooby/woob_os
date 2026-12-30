@@ -183,6 +183,21 @@ return function(deps)
     end
     return Tf.refresh()
   end
+  -- (a theme only being tried: the face it would come in, nothing saved ; nil: the real one again -> did it change)
+  function Tf.try(retro)
+    local id = nil
+    if retro ~= nil and deps.setting then
+      local cur = deps.setting("typeface", DEFAULT)
+      if retro and (cur == DEFAULT or cur == BASE) then
+        id = Tf.covers("pixelify") and "pixelify" or Tf.covers("dotgothic") and "dotgothic" or nil
+      elseif not retro and cur ~= "" and cur == deps.setting("typefaceAuto", "") then
+        local back = deps.setting("typefaceBack", DEFAULT)
+        id = byId[back] and back or DEFAULT
+      end
+    end
+    forced = id
+    return Tf.refresh()
+  end
   function Tf.fontFile(bold) return fileOf(byId[current], bold) end
   function Tf.metrics()
     local f = byId[current]

@@ -38,8 +38,12 @@ All notable changes to this mod are documented here, in
   Silver / Crystal's clock under a sky by the hour, FireRed / LeafGreen's pages on the controls and the world. By touch
   or controller, upright or wide, in every theme and language. Under Modern UI. OmniUI's title menu stays while it's on.
 - **A notice for the new look** (every game): the first time you're out in the field, a page in the same look asks once
-  whether to use it. Yes turns on Modern Menus, Battle UI, Dialogue Boxes and Title Menu, and the touch ones when you play
-  by touch; No leaves everything as it was. It also says not to run WoobOS together with other UI mods.
+  which parts of it you'd like: the theme, tried on the page as you go through them, Modern Menus, Battle UI, Dialogue Boxes and Title Menu, and the touch ones when you play
+  by touch. Each has a switch and a small moving preview, with your own party in it. Install puts your choices on, one
+  tick at a time, and takes you back to the game; Not now leaves everything as it was. It also says not to run WoobOS
+  together with other UI mods.
+- **The PC's boot made over**: the W is folded stroke by stroke over a glow in your game's colour, with a light running
+  along it, the name, a glossy bar and the version in the corner. Blocks and big dots in the Retro themes.
 - **WoobOS and its version** in the corner of the title menu.
 - **Battle UI** (every game; off unless you turn it on): a battle's HP boxes, words, commands, moves and Yes / No in
   WoobOS's themes. The boxes react: a burn burns, a freeze ices over, poison drips,

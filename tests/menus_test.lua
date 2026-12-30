@@ -1695,7 +1695,7 @@ Mn.on = false
 T.check(Mn.openBag(s.bag, { session = s }) == false, "the option off: not ours")
 Mn.on = nil
 
--- ------- the update's notice: free in the field a moment -> the question; the answer is the mod options (as
+-- ------- the update's notice: free in the field a moment -> the choices; the answer is the mod options (as
 -- the mod list sets them) and the notice seen; the note; never again
 do
   local Settings, No = X._test.settings, X._test.env.notice
@@ -1717,13 +1717,30 @@ do
   No.step(game)
   T.check(Tm.isOpen() and Tm.state().ctx.app == "notice", "free a moment: the notice opens")
   local Wn = Tm.state().win.state
+  local nf = #Wn.feats
   pframe(5)
-  T.check(Wn.page == "ask" and Wn.focus == 2, "the question, Yes chosen")
+  T.check(Wn.page == "ask" and Wn.focus == 1 and Wn.shown == 1 and nf >= 5 and Wn.feats[1].key == "theme", "the choices, the first one shown")
+  -- (the theme: worn by the page at once, nothing kept until Install)
+  local kept0, name0 = Settings.get("theme"), K.themeName()
+  pframe(1, "right")
+  T.check(K.themeName() ~= name0 and No.trial == K.themeName() and Settings.get("theme") == kept0, "Right: the next theme tried")
+  T.check(X._test.env.lookPreviews ~= nil, "and its preview drawn")
   pframe(1, "left")
-  T.check(Wn.focus == 1, "Left: No")
+  T.check(K.themeName() == name0, "Left: the one before")
+  pframe(1, "left")
+  T.check(K.themeName() ~= name0, "round the end")
+  pframe(1, "down")
+  T.check(Wn.focus == 2 and Wn.shown == 2, "Down: the next, shown")
   pframe(1, "a")
-  T.check(Wn.page == "after" and set[1] == "woob_os:modernMenus:false", "No: the option off (" .. tostring(set[1]) .. ")")
+  T.check(Wn.picks[Wn.feats[2].key] == false, "A: its switch off")
+  for _ = 1, nf do pframe(1, "down") end
+  T.check(Wn.focus == 52, "past the last: Install")
+  pframe(1, "left")
+  T.check(Wn.focus == 51, "Left: Not now")
+  pframe(1, "a")
+  T.check(Wn.page == "after" and set[1] == "woob_os:modernMenus:false", "Not now: the game's own menus kept (" .. tostring(set[1]) .. ")")
   T.check(#set == 1, "and nothing else touched")
+  T.check(K.themeName() == name0 and No.trial == nil and Settings.get("theme") == kept0, "the theme tried is gone")
   T.check(No.seen("newLook-1") and No.pending() == nil, "seen the moment it's answered")
   K.setTextScale(1.3)
   T.check(pcall(pframe, 10), "the note at 130%")
@@ -1741,17 +1758,26 @@ do
   Settings.set("noticesSeen", "modernMenus-1")
   T.check(No.pending() == n, "asked again of whoever answered the last one")
   set = {}
-  No.answer(n, false, game)
-  T.check(#set == 0, "No: nothing changed")
+  No.answer(n, nil, game)
+  T.check(#set == 0, "Not now: nothing changed")
   local function got(k) for _, v in ipairs(set) do if v == "woob_os:" .. k .. ":true" then return true end end return false end
-  No.answer(n, true, game)
-  T.check(got("modernMenus") and got("battleUi") and got("dialogueBoxes") and got("titleMenu") and #set == 4, "Yes: the look's options (" .. #set .. ")")
-  T.check(#No.features(n) == 4 and No.asks(n), "four tiles, something to ask")
+  local ALL = { modernMenus = true, battleUi = true, dialogueBoxes = true, titleMenu = true, touchBattle = true, touchStart = true }
+  No.answer(n, ALL, game)
+  T.check(got("battleUi") and got("dialogueBoxes") and got("titleMenu") and #set == 3, "all of it: those that were off (" .. #set .. ")")
+  set = {}
+  No.answer(n, { titleMenu = true }, game)
+  T.check(got("titleMenu") and #set == 2 and (set[1] == "woob_os:modernMenus:false" or set[2] == "woob_os:modernMenus:false"),
+    "one of them: it alone, and Modern Menus off as chosen (" .. table.concat(set, " ") .. ")")
+  T.check(#No.features(n) == 5 and No.asks(n), "four tiles, something to ask")
   Hk.touchOnly = function() return true end
   set = {}
-  No.answer(n, true, game)
-  T.check(got("touchBattle") and got("touchStart") and #set == 6, "by touch: the touch ones too")
-  T.check(#No.features(n) == 6, "and their tiles")
+  No.answer(n, ALL, game)
+  T.check(got("touchBattle") and got("touchStart") and #set == 5, "by touch: the touch ones too")
+  set = {}
+  No.answer(n, { theme = "oled", modernMenus = true, battleUi = X._test.env.option("battleUi", false) == true }, game)
+  T.check(set[1] == "woob_os:theme:oled" and Settings.get("theme") == "oled" and K.themeName() == "oled", "a theme chosen: the option and Settings")
+  X._test.env.setSetting("theme", name0)
+  T.check(#No.features(n) == 7, "and their tiles")
   -- (all of it on already: only told, and seen as it opens)
   local asks0 = No.asks
   No.asks = function() return false end
@@ -1761,7 +1787,38 @@ do
   pframe(3)
   pframe(1, "a")
   T.check(not Tm.isOpen(), "and away")
-  No.asks, Hk.touchOnly = asks0, touch0
+  No.asks = asks0
+  -- (Install: the choices ticked off by themselves, then back in the game)
+  Settings.set("noticesSeen", "")
+  set = {}
+  T.check(Sh.openFull("notice", s, nil, nil, { fade = true, chrome = false, noHints = true, notice = n }), "asked")
+  local win = Tm.state().win
+  local w = win.state
+  pframe(3)
+  win.tap(303)
+  T.check(K.themeName() == "oled" and w.picks.theme == "oled", "a tap on a theme in the preview wears it")
+  for i = 2, 7 do win.tap(i) pframe(2) T.check(w.shown == i and X._test.env.lookPreviews ~= nil, "a tap shows " .. w.feats[i].key) end
+  T.check(w.picks.touchStart == true, "the first tap only shows it")
+  win.tap(7)
+  win.tap(104)
+  T.check(w.picks.touchStart == false and w.picks[w.feats[4].key] == false, "again, or its switch: off")
+  pframe(1, "start")
+  T.check(w.page == "install" and #w.chosen == 5 and #set > 0 and No.seen("newLook-1"), "START: set and seen at once, five going on")
+  T.check(Settings.get("theme") == "oled" and No.trial == nil, "the theme kept with them")
+  pframe(1, "a")
+  T.check(w.leave == nil, "the press that chose it doesn't hurry it")
+  for _ = 1, 60 do if not Tm.isOpen() then break end clock = clock + 0.15 pframe(1) end
+  T.check(w.ticked == 5 and w.told and not Tm.isOpen(), "each ticked, told, and back in the game by itself")
+  Settings.set("noticesSeen", "")
+  X._test.env.setSetting("theme", name0)
+  Sh.openFull("notice", s, nil, nil, { fade = true, chrome = false, noHints = true, notice = n })
+  win = Tm.state().win
+  pframe(2)
+  for i = 2, 7 do win.tap(100 + i) end
+  pframe(1, "start")
+  T.check(win.state.page == "after" and win.state.yes == false, "all of it off, the theme as it was: nothing to install")
+  pframe(1, "a")
+  Hk.touchOnly = touch0
   Settings.set("noticesSeen", seen0)
   Sh.free, Settings.cache, MS.new = free0, cache0, new0
 end

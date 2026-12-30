@@ -85,7 +85,8 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/scenes.lua`, `src/evolve.lua`, `src/caught.lua`, `src/keyboard.lua`, `src/apps/evolution.lua`, `src/apps/caught.lua`, `src/apps/scene_fx.lua` | The staged scenes: an evolution, a first catch's page, the nickname keyboard; their windows and shared effects |
 | `src/trainercard.lua`, `src/apps/trainercard.lua` | The trainer card's takeover and its window (tiers, pages, the turn; the trainer's picture trimmed to its drawn pixels once, `Tc._trimmed`, through a canvas at `dpiscale = 1`: Android is always high-density, and a canvas whose pixels are read back, or that keeps pixel art, must say so (desktop_test lists the few that don't), its scale floored only when that loses under 15%, `Tc.fill`) |
 | `src/options_row.lua`, `src/options_screen.lua`, `src/mods_screen.lua`, `src/controls_screen.lua`, `src/apps/options.lua` | OPTIONS > WOOBOS, the OPTIONS / MODS / CONTROLS screens over the engine's own, drawn by one window |
-| `src/notice.lua`, `src/apps/notice.lua` | An update's notice, asking once about what it brings |
+| `src/notice.lua`, `src/apps/notice.lua`, `src/apps/look_previews.lua` | An update's notice, asking once about what it brings; its previews |
+| `src/boot_look.lua` | The PC's boot and the notice's install page: the W, its glow, the bar |
 | `src/pokecenter.lua`, `src/apps/pokecenter.lua`, `src/apps/pokecenter_view.lua`, `src/lighting.lua`, `src/nurse_art.lua` | The Pokémon Center: catching the nurse's script, the counter's window and drawing, its light pass, the nurse's sprite |
 | `src/realshop.lua`, `src/shop.lua`, `src/shop_themes.lua`, `src/apps/stall_view.lua` | The real shops: the counter's takeover, its model, each shop's look, the stalls out in the open |
 | `src/decorate.lua`, `src/apps/decorate.lua` | Decorate (Ruby / Sapphire / Emerald's bedroom and secret base): the game's decorations, placing with its cursor |
@@ -2292,15 +2293,26 @@ our own, in phases (the plan: the Summary, then the Party, then the Bag); the mo
   grid; every game): `No.NOTICES` (each an `id`, `was` the one it takes the place of, its `features`, its words' keys).
   Both mains' `frame` call `No.step(game)` (cheap: done once answered or none pending); free in the field `No.WAIT`
   (1.5 s) -> the newest unseen opens through `Sh.openFull("notice", ..., { fade, chrome = false, notice })`
-  (`ctx.notice`; the window asks `ctx.seeField(true)` on its first draw). Now `newLook-1`: a tile for each option of the
-  look this game has (`deps.has`; the touch ones where it's played by touch alone). Yes (`No.answer`) sets them all, the
-  ones other games have too, as the mod list's own screen does (`src.mods.ManagerState.new(game):setOption(modId, key,
-  value)`: `loader.modOptions`, the save's options, `game:writeOptions()`, `mod.options_changed`). No changes nothing,
-  except that whoever never answered `modernMenus-1` keeps the game's own menus. The id goes into Settings `noticesSeen`
-  (comma-separated, the installation's) at once; then the note and OK. All of it on already (`No.asks` false): the note
-  alone. The strip asks not to run other UI mods with WoobOS, in red while `env.omniOn()`; no mod is named (the owner). A
-  later update's notice: a new entry (new id) and its words. Test: `tests/menus_test.lua` (the end); driver scratchpad
-  `nl_driver.lua` through `tt.sh` (`OMNI=1`, `BYTOUCH=1`, `LANGC`).
+  (`ctx.notice`; the window asks `ctx.seeField(true)` on its first draw). Now `newLook-1`: a row with a switch for each
+  option of the look this game has (`deps.has`; the touch ones where it's played by touch alone), all on to begin with,
+  the chosen one shown by `src/apps/look_previews.lua` (drawn live from the kit: the player's theme, language and party,
+  the title's own backdrop through `env.titleBack`; no cart pictures shipped; going round by itself while the keys have
+  the focus). Install -> `No.answer(n, picks)`: only what differs is set, as the mod list's own screen does
+  (`src.mods.ManagerState.new(game):setOption(modId, key, value)`: `loader.modOptions`, the save's options,
+  `game:writeOptions()`, `mod.options_changed`); with all of it on, the options only other games have too. Not now
+  (`picks` nil) changes nothing, except that whoever never answered `modernMenus-1` keeps the game's own menus. The id goes
+  into Settings `noticesSeen` (comma-separated, the installation's) first. Everything's set before the install page
+  starts (the theme too: its row, first, wears each on the page itself through `No.try` -- the kit's theme and `Tf.try`'s
+  face, nothing saved, `applyTextSize` standing off while `No.trial` -- and the answer sets the mod option and Settings'
+  `theme`), so that page (`INST`'s times) is only shown: any press goes past it, and it closes from `W.input`, never in its
+  own draw. All of it on already (`No.asks` false): the note alone. The strip asks not to run other UI mods with WoobOS,
+  in red while `env.omniOn()`; no mod is named (the owner). A later update's notice: a new entry (new id) and its words.
+  Test: `tests/menus_test.lua` (the end); driver scratchpad `nl_driver.lua` through `tt.sh` (`OFFONE=1`, `BYTOUCH=1`,
+  `LANGC`).
+- **The boot's look** (`src/boot_look.lua` Bo, `env.boot`, the desktop's `deps.bootLook`): the PC's boot (`D.BOOT`'s times)
+  and the notice's install page. The W written stroke by stroke in its path's order, a light along it, both through a
+  canvas so it fades as one; `env.titleLook()`'s key colour. Without it the desktop draws the plain W. Driver scratchpad
+  `boot_driver.lua`.
 - **The title menu's corner**: `mark` (titlemenu_view.lua) writes "WoobOS v" and `env.version`, the manifest's. On the
   title menu alone, not the New Game screens after it (the owner).
 - **OPTIONS > WOOBOS** (`src/options_row.lua`, installed at the top of main.lua so every game has it): the engine's

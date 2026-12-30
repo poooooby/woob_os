@@ -963,6 +963,25 @@ return function(mod, loadSibling, optionsRow, fontData)
     notes = makeNotes,
     frost = makeFrost,
   })
+  local bootLook = loadSibling(mod, "src/boot_look.lua")
+  env.titleLook = function()
+    local id = gameId()
+    return SC.titleShaders and SC.titleShaders.LOOKS[id] or nil
+  end
+  env.boot = bootLook and bootLook(Kit, { version = version, colour = function()
+    local l = env.titleLook()
+    return l and l[5] or nil
+  end }) or nil
+  deskDeps.bootLook = env.boot
+  do
+    local vp = {}
+    env.titleBack = function(sx, sy, t)
+      vp.width, vp.height = Kit.ww, Kit.wh
+      SC.ttView.backdrop(Kit.graphics(), vp, env.titleLook(), sx, sy, t)
+    end
+    local previews = loadSibling(mod, "src/apps/look_previews.lua")
+    env.lookPreviews = previews and previews(Kit, env) or nil
+  end
   Desktop = makeDesktop(deskDeps)
   Watch = makeDesktop(setmetatable({ device = "pad" }, { __index = deskDeps }))
   Desktop0, Watch0 = Desktop, Watch
@@ -1006,8 +1025,11 @@ return function(mod, loadSibling, optionsRow, fontData)
     local pct = Settings and Settings.textSize(option("textSize", 100)) or tonumber(option("textSize", 100)) or 100
     Kit.setTextScale(pct / 100)
     -- (the theme, the same way: Light, Dark or OLED)
-    Kit.setTheme(Settings and Settings.theme(option("theme", "light")) or option("theme", "light"))
-    if Tf and Tf.themeChanged((Kit.THEMES[Kit.themeName()] or 0) >= 3) then Kit.resetFaces() end
+    -- (not over one being tried on the new look's page)
+    if not (env.notice and env.notice.trial) then
+      Kit.setTheme(Settings and Settings.theme(option("theme", "light")) or option("theme", "light"))
+      if Tf and Tf.themeChanged((Kit.THEMES[Kit.themeName()] or 0) >= 3) then Kit.resetFaces() end
+    end
     -- (the Overworld GPS switch: the mod option or Settings > Map, whichever changed last)
     if Settings then Settings.fieldGps(option("fieldGps", false)) end
     if Tf and Tf.refresh() then Kit.resetFaces() end
@@ -1542,6 +1564,7 @@ return function(mod, loadSibling, optionsRow, fontData)
                     window = function(ctx, e) return SC.noticeWindow(ctx, e) end })
     local HAS = { modernMenus = SC.gbMenus, battleUi = SC.bu, titleMenu = SC.tt }
     env.notice = SC.notice(engine, { Sh = Sh, Settings = Settings, modId = mod.id or "woob_os", session = session,
+      kit = Kit, faces = Tf, setSetting = env.setSetting,
       modern = function() return option("modernUi", true) ~= false end,
       option = function(key) return option(key, key == "modernMenus") == true end,
       has = function(key) return HAS[key] ~= nil and HAS[key] ~= false end,

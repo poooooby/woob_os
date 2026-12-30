@@ -3,18 +3,24 @@
 -- screen over the field (the app "notice", never on the grid; src/apps/notice.lua). Seen ids are kept in Settings
 -- "noticesSeen" (comma-separated; the installation's, not a save's), marked as soon as the player answers: it never
 -- shows again, even if the game closes on its last page. A new notice is a new id here (and its words).
--- The look's notice asks whether to use it: the answer is the real mod options, set as the mod list's own screen sets
+-- The look's notice asks which parts of it to use: the answers are the real mod options, set as the mod list's own screen sets
 -- them (the engine's src.mods.ManagerState setOption: the options the loader reads, saved to options.lua,
 -- mod.options_changed), so START > OPTIONS > MODS > WoobOS shows them and changes them after. The options are every
--- game's at once: Yes sets the ones this game hasn't got too. The touch ones only where it's played by touch alone.
+-- game's at once: with all of it chosen, the ones this game hasn't got too. The touch ones only where it's played by
+-- touch alone.
+--
+-- The theme is one of them, a choice (`themes`): tried on the page itself as it's gone through (No.try: nothing kept),
+-- kept only by the answer, as the mod option and Settings > Display's both.
 --
 --   No = notice(engine, deps)   deps: Sh ; Settings ; modId ; session() ; modern() ; option(key) -> on? ;
+--                               kit ; faces (src/typefaces.lua) ; setSetting(key, v) ;
 --                               has(key) -> has this game got it ; touch() -> played by touch alone ; log(fmt, ...)
---   No.NOTICES = { { id, was, features = { { key, icon, color, touch } }, titleKey, bodyKey, ... } }
+--   No.NOTICES = { { id, was, features = { { key, icon, color, touch } }, titleKey, ... } }
 --                               was: the notice it takes the place of
 --   No.pending() -> the newest unseen notice, or nil
 --   No.features(n) -> those this game has, in order ; No.asks(n) -> one of them is off: there's something to ask
---   No.step(game) (each frame: cheap; opens one when it's time) ; No.answer(n, yes, game) ; No.tell(n) (seen, nothing
+--   No.theme() -> the theme in force ; No.try(name | nil) (nil: the real one back) ; No.trial: the one being tried
+--   No.step(game) (each frame: cheap; opens one when it's time) ; No.answer(n, picks, game) ; No.tell(n) (seen, nothing
 --   set) ; No.seen(id) ; No.now: the clock (tests swap it)
 
 return function(engine, deps)
@@ -22,9 +28,12 @@ return function(engine, deps)
   local Settings = deps.Settings
 
   No.NOTICES = {
-    { id = "newLook-1", was = "modernMenus-1", titleKey = "notice.look.title", bodyKey = "notice.look.body",
+    { id = "newLook-1", was = "modernMenus-1", titleKey = "notice.look.title",
       onKey = "notice.look.on", offKey = "notice.look.off", afterKey = "notice.look.after",
       features = {
+        { key = "theme", color = { 88, 86, 214 }, themes = { "light", "dark", "oled", "retro", "retroDark" },
+          words = { light = "settings.themeLight", dark = "settings.themeDark", oled = "settings.themeOled",
+                    retro = "settings.themeRetro", retroDark = "settings.themeRetroDark" } },
         { key = "modernMenus", icon = "bag", color = { 30, 116, 255 } },
         { key = "battleUi", icon = "flame", color = { 226, 62, 58 } },
         { key = "dialogueBoxes", icon = "speech", color = { 20, 160, 92 } },
@@ -74,31 +83,68 @@ return function(engine, deps)
   function No.features(n)
     local out = {}
     for _, f in ipairs(n and n.features or {}) do
-      if (not f.touch or touch()) and (deps.has == nil or deps.has(f.key)) then out[#out + 1] = f end
+      if (not f.touch or touch()) and (f.themes and deps.kit or not f.themes and (deps.has == nil or deps.has(f.key))) then out[#out + 1] = f end
     end
     return out
   end
   function No.asks(n)
     for _, f in ipairs(No.features(n)) do
-      if not (deps.option and deps.option(f.key)) then return true end
+      if not f.themes and not (deps.option and deps.option(f.key)) then return true end
     end
     return false
   end
+  function No.theme() return deps.kit and deps.kit.themeName() or "light" end
+  local real = nil
+  function No.try(name)
+    local K, Tf = deps.kit, deps.faces
+    if not K or name == nil and not No.trial then return end
+    if not No.trial then real = K.themeName() end
+    No.trial = name
+    K.setTheme(name or real)
+    local function retro(t) return (K.THEMES[t] or 0) >= 3 end
+    -- (the face follows only between the Retro themes and the rest, as when the theme's really changed)
+    local want = nil
+    if name and retro(name) ~= retro(real) then want = retro(name) end
+    if Tf and Tf.try and Tf.try(want) then K.resetFaces() end
+  end
   function No.tell(n) if n then markSeen(n.id) end end
 
-  -- the player's answer: the options set, the notice seen (before its last page shows). No leaves everything as it
-  -- was: whoever never answered the notice before this one keeps the game's own menus (Modern Menus is on until told)
-  function No.answer(n, yes, game)
-    if not n then return end
+  -- what the player chose: picks[key] true / false (the theme: its name) for each of No.features(n) (nil: none of it, "not now"). Only what
+  -- differs from how it is gets set; the notice is seen first -> how many were set. All of it on: the other games' too.
+  -- Not now leaves everything as it was, and whoever never answered the notice before this one keeps the game's own
+  -- menus (Modern Menus is on until told).
+  function No.answer(n, picks, game)
+    if not n then return 0 end
     game = game or No.game
-    if yes then
-      for _, f in ipairs(n.features or {}) do
-        if not f.touch or touch() then setOption(game, f.key, true) end
-      end
-    elseif not (n.was and No.seen(n.was)) then
-      setOption(game, "modernMenus", false)
-    end
+    No.try(nil)
+    local before = n.was and No.seen(n.was)
     markSeen(n.id)
+    if not picks then
+      if not before then setOption(game, "modernMenus", false) end
+      return 0
+    end
+    local all, count = true, 0
+    for _, f in ipairs(No.features(n)) do
+      local want = picks[f.key] == true
+      if f.themes then
+        local v = picks[f.key]
+        if v and v ~= No.theme() then
+          setOption(game, f.key, v)
+          if deps.setSetting then deps.setSetting(f.key, v) end
+          count = count + 1
+        end
+        want = nil
+      else all = all and want end
+      if want ~= nil and want ~= (deps.option ~= nil and deps.option(f.key)) then
+        if setOption(game, f.key, want) then count = count + 1 end
+      end
+    end
+    if all then
+      for _, f in ipairs(n.features or {}) do
+        if not f.touch and not f.themes and deps.has and not deps.has(f.key) then setOption(game, f.key, true) end
+      end
+    end
+    return count
   end
 
   -- each frame: free in the field for a moment with one unseen -> open it (once this run; nothing more to
