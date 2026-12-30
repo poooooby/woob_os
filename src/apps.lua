@@ -163,7 +163,7 @@ return function(deps)
                  if ctx.mode == "pad" then return deps.boxes ~= nil end
                  return ctx.mode == "select" and ctx.row("storage") ~= nil
                end, window = deps.boxes,
-               open = not deps.boxes and toRow("storage") or nil })
+               open = not deps.boxes and (deps.openBoxes or toRow("storage")) or nil })
   -- the player's PC, our own: item storage (PC | Bag) and the mailbox (an inbox)
   if deps.items then
     A.register({ id = "items", labelKey = "app.items", label = "Items",

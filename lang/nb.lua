@@ -55,6 +55,8 @@ return {
     ["app.items"] = "Gjenstander",
     ["app.mail"] = "Brev",
     ["app.oak"] = "Oaks PC",
+    ["app.gamepc"] = "Klassisk PC",
+    ["app.pokegear"] = "Pokégear",
     ["app.hall"] = "Æreshallen",
     ["app.decorate"] = "Pynt",
     ["app.settings"] = "Innstillinger",

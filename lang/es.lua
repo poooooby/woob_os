@@ -50,6 +50,8 @@ return {
     ["app.items"] = "Objetos",
     ["app.mail"] = "Cartas",
     ["app.oak"] = "PC de Oak",
+    ["app.gamepc"] = "PC clásico",
+    ["app.pokegear"] = "Pokégear",
     ["app.hall"] = "Hall de la Fama",
     ["app.decorate"] = "Decorar",
     ["app.settings"] = "Ajustes",

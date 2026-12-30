@@ -59,6 +59,8 @@ return {
     ["app.items"] = "Items",
     ["app.mail"] = "Mail",
     ["app.oak"] = "Oak's PC",
+    ["app.gamepc"] = "Classic PC",
+    ["app.pokegear"] = "Pokégear",
     ["app.hall"] = "Hall of Fame",
     ["app.decorate"] = "Decorate",
     ["app.settings"] = "Settings",

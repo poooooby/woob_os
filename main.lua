@@ -75,6 +75,11 @@ local function fontData(mod, path)
 end
 
 return function(mod)
+  -- (the engine's events and hooks as they are: src/plain_events.lua has the why)
+  do
+    local plain = loadSibling(mod, "src/plain_events.lua")
+    if plain then pcall(plain, mod, require) end
+  end
   -- (every game: a WOOBOS row in the OPTIONS menu, straight to this mod's options)
   local optionsRow = loadSibling(mod, "src/options_row.lua")
   if optionsRow then
@@ -88,6 +93,12 @@ return function(mod)
   if mod.generation == 1 or mod.generation == 2 then
     local gb = loadSibling(mod, "src/gb/main.lua")
     if gb then return gb(mod, loadSibling, optionsRow, fontData) end
+    return
+  end
+  -- (HeartGold, SoulSilver: src/gen4/main.lua, the same again over the DS games' host)
+  if mod.generation == 4 then
+    local ds = loadSibling(mod, "src/gen4/main.lua")
+    if ds then return ds(mod, loadSibling, fontData) end
     return
   end
   if mod.generation ~= nil and mod.generation ~= 3 then return end

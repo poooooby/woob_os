@@ -1,0 +1,380 @@
+-- WoobOS on HeartGold and SoulSilver (Gen 4): the same kit, desktop, WoobPad, notifications and settings as the other
+-- games (main.lua), over the DS games' host (src/gen4/host.lua). Their own models -- boxes, bag, party, Pokedex -- aren't
+-- here yet: an app on the PC opens the game's own screen for those, and FEATURES says what the Settings app may offer.
+--
+--   gen4(mod, loadSibling, fontData)   called from main.lua when mod.generation is 4
+
+return function(mod, loadSibling, fontData)
+  local gen = 4
+  local function part(path) return loadSibling(mod, path) end
+  local makeKit, makeApps = part("src/ui_kit.lua"), part("src/apps.lua")
+  local makeDesktop, makeShell, makeHost = part("src/desktop.lua"), part("src/shell.lua"), part("src/gen4/host.lua")
+  local makeI18n, makeSettings = part("src/i18n.lua"), part("src/settings.lua")
+  local makeWall, settingsWindow = part("src/wallpaper.lua"), part("src/apps/settings.lua")
+  local Arrange, Icons = part("src/arrange.lua"), part("src/icons.lua")
+  local makeNotify, makeNotes, makeFrost = part("src/notify.lua"), part("src/notes.lua"), part("src/frost.lua")
+  local makeTownMap = part("src/townmap.lua")
+  local SC = { controlsScreen = part("src/controls_screen.lua"), touchKeep = part("src/touchkeep.lua"),
+               hintKeys = part("src/hint_keys.lua"), haptics = part("src/haptics.lua"), sfx = part("src/sfx.lua"),
+               battleWords = part("src/battle_words.lua"), battleShaders = part("src/battle_shaders.lua"),
+               dialogueShaders = part("src/dialogue_shaders.lua"), look = part("src/look.lua"),
+               titleShaders = part("src/title_shaders.lua") }
+  if not (makeKit and makeApps and makeDesktop and makeShell and makeHost) then return end
+
+  -- what there is of WoobOS here: the options' rows (the engine's own list and the Settings app's) and that app's sections
+  local FEATURES = {}
+  for k in ("theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
+    .. "language wallpaper display notify watch game features"):gmatch("%S+") do FEATURES[k] = true end
+
+  local function warn(fmt, ...) mod.log:warn(fmt, ...) end
+  local T = makeI18n and makeI18n({
+    read = function(path) return mod:read(path) end,
+    list = function(dir) return mod:list(dir) end,
+    log = warn,
+  })
+  local Settings = T and makeSettings and makeSettings({ cache = mod.cache, loadData = T.loadData, log = warn })
+  if T and Settings then T.set(Settings.get("language", "en")) end
+
+  local function option(key, default)
+    local ok, v = pcall(function() return mod.options:get(key) end)
+    if ok and v ~= nil then return v end
+    return default
+  end
+  SC.tree = loadSibling(mod, "src/options_tree.lua")(option)
+  local version = "0.1.0"
+  pcall(function()
+    local m = mod.manifest
+    if type(m) == "table" and m.version then version = tostring(m.version) end
+  end)
+
+  local Sh
+  local env
+  -- (the menus' own sounds, as loud as the game's SFX VOL)
+  SC.ui = SC.sfx and SC.sfx({ now = function() return love and love.timer and love.timer.getTime() or 0 end,
+    on = function() return option("uiSounds", true) ~= false end,
+    read = function(path) return mod:read(path) end,
+    volume = function()
+      local g = env and env.host and env.host.game() or nil
+      local a = g and g.audio
+      return a and tonumber(a.sfxGain) or 1
+    end }) or nil
+  local Host = makeHost(mod, { ui = SC.ui, require = require, log = mod.log,
+                               enabled = function() return option("desktop", true) ~= false end })
+  local engine = Host.engine
+  if T then T.strings = function() return engine("src.core.Strings") end end
+  -- (the typeface: Inter, or the one Settings > Display chose while it has the language's letters; src/typefaces.lua)
+  local Tf = loadSibling(mod, "src/typefaces.lua")
+  Tf = type(Tf) == "function" and Tf({
+    path = function(rel) return mod.assets:path(rel) end,
+    fontData = fontData and function(path) return fontData(mod, path) end or nil,
+    setting = function(key, default) if Settings then return Settings.get(key, default) end return default end,
+    save = function(key, v) if Settings then Settings.set(key, v) end end,
+    code = function() return T and T.code() or "en" end,
+    raw = function(code) return T and T.raw(code) end,
+    log = warn,
+  }) or nil
+  local Kit = makeKit({
+    fontData = fontData and function(path) return fontData(mod, path) end or nil,
+    -- (the face: Inter's Regular and SemiBold, else the chosen one's (assets/fonts, SIL Open Font License, credited in
+    -- the README); its ascent and height, to sit and step as Inter's text does)
+    fontFile = function(bold)
+      if Tf then return Tf.fontFile(bold) end
+      return mod.assets:path(bold and "assets/fonts/inter/Inter-SemiBold.ttf" or "assets/fonts/inter/Inter-Regular.ttf")
+    end,
+    metrics = function() if Tf then return Tf.metrics() end end,
+    -- (the atlas, assets/ui_atlas.png with its map src/ui_atlas.lua, loaded the first time one of its pictures is
+    -- drawn: mipmapped and smoothed, as they're drawn large and small)
+    atlas = function()
+      local map = loadSibling(mod, "src/ui_atlas.lua")
+      if type(map) ~= "table" then return nil end
+      local img = love.graphics.newImage(mod.assets:path(map.file), { mipmaps = true })
+      img:setFilter("linear", "linear")
+      if img.setMipmapFilter then img:setMipmapFilter("linear") end
+      return img, map
+    end,
+    safeArea = function()
+      local SafeArea = engine("src.core.SafeArea")
+      if SafeArea and SafeArea.windowRect then return SafeArea.windowRect() end
+    end,
+    -- (what the face can't draw: Inter's, then the engine's Plain Pixel; main.lua has the why)
+    fallback = function(font, px, exact, bold) if Tf then Tf.fallback(font, px, exact, bold) end end,
+  })
+  -- (a screen moving over another is frosted glass over it: the kit's own frost, apart from the desktops')
+  if Kit.setMoveFrost and makeFrost then Kit.setMoveFrost(makeFrost({ log = function(...) mod.log:warn(...) end })) end
+  local gameId = Host.gameId
+  local session = Host.session
+  local Wall = makeWall and makeWall({
+    K = Kit, gameId = gameId,
+    list = function(dir) return mod:list(dir) end,
+    image = function(path) return mod.assets:image(path) end,
+    log = warn,
+  })
+  local function wallpaper() return Settings and Settings.get("wallpaper", "classic") or "classic" end
+  local function wallpaperFit() return Settings and Settings.get("wallpaperFit", "fill") or "fill" end
+  env = {
+    K = Kit, session = session, now = function() return love and love.timer and love.timer.getTime() or 0 end,
+    -- (a sound that means something is felt too: src/haptics.lua; haptic(kind) is the rest)
+    se = function(name, alt)
+      Host.se(name, alt)
+      if SC.hp then SC.hp.sound(name) end
+    end,
+    haptic = function(kind) if SC.hp then SC.hp.play(kind) end end,
+    gen = gen, host = Host,
+    prewarm = function() end,
+    T = T, wall = Wall, gameId = gameId, wallpaper = wallpaper,
+    language = function() return T and T.code() or "en" end,
+    setLanguage = function(code)
+      if T and T.set(code) and Settings then Settings.set("language", code) end
+      if env.dex and env.dex.reset then env.dex.reset() end
+      if Tf and Tf.refresh() then Kit.resetFaces() end
+    end,
+    typefaces = function() return Tf and Tf.choices() or nil end,
+    typefaceNames = Tf and Tf.names or nil,
+    -- (Settings > Display > Light Strip: the PC's strips' colours)
+    lightColors = loadSibling(mod, "src/light_colors.lua"),
+    setWallpaper = function(id) if Settings then Settings.set("wallpaper", id) end end,
+    wallpaperFit = wallpaperFit,
+    setWallpaperFit = function(fit) if Settings then Settings.set("wallpaperFit", fit) end end,
+    setting = function(key, default)
+      if not Settings then return default end
+      return Settings.get(key, default)
+    end,
+    setSetting = function(key, v)
+      if Settings then Settings.set(key, v) end
+      if key == "textSize" then Kit.setTextScale((tonumber(v) or 100) / 100) end
+      if key == "theme" then
+        Kit.setTheme(v)
+        -- (a Retro theme brings its pixel face, once; leaving it gives Inter back)
+        if Tf and Tf.themeChanged((Kit.THEMES[Kit.themeName()] or 0) >= 3) then Kit.resetFaces() end
+      end
+      if key == "typeface" and Tf and Tf.refresh() then Kit.resetFaces() end
+    end,
+    -- (the Settings app's rows that are the mod's own options: read as the game reads them, set as OPTIONS and
+    -- MODS set them -- the engine's ManagerState, kept in the engine's options.lua, mod.options_changed sent)
+    option = function(key, default) return option(key, default) end,
+    setOption = function(key, v)
+      local MS, game = engine("src.mods.ManagerState"), Sh and Sh.game and Sh.game()
+      if not (MS and MS.new and game) then return false end
+      -- (its game's save holds the options; a DS game's `save` is a function, the options game.options)
+      local as = setmetatable({ save = { options = game.options }, writeOptions = function() return game:writeOptions() end },
+                              { __index = game })
+      local ok, err = pcall(function() MS.new(as):setOption(mod.id or "woob_os", key, v) end)
+      if not ok then mod.log:warn("the option %s couldn't be set: %s", tostring(key), tostring(err)) end
+      if ok and key == "buttonHints" then SC.hintMode = v end
+      return ok
+    end,
+  }
+  -- (the DS games keep their options where Gen 3's are, game.options: gen = 3 to the shared readers)
+  if SC.haptics then
+    SC.hp = SC.haptics(engine, { gen = 3, now = env.now, on = function() return option("haptics", true) ~= false end,
+      device = function()
+        if env.hintKeys then return (env.hintKeys.now()) end
+        return "keys"
+      end,
+      game = function() return Host.game() end })
+    env.haptics = SC.hp
+    env.sfx = SC.ui
+  end
+  env.log = warn
+  env.has = function(key) return FEATURES[key] == true end
+  env.dexOption = function() return false end
+  env.padOption = function() return option("woobpad", true) ~= false end
+  env.money = function(s) return s and tonumber(s.money) or 0 end
+
+  local Desktop, Watch
+  local Nt
+  local Apps = makeApps({
+    icons = Icons,
+    removed = Settings and function() return Settings.get("removedApps", "") end or nil,
+    saveRemoved = Settings and function(text) Settings.set("removedApps", text) end or nil,
+    -- (the game's own Boxes, the desktop back after them)
+    openBoxes = function(ctx) ctx.over(Host.boxes) end,
+    settings = T and Settings and settingsWindow or nil,
+  })
+  -- the game's own PC menu, whole: its Boxes' modes, Mail, Seals, the Photo Album, the Professor's rating
+  Apps.register({ id = "gamepc", labelKey = "app.gamepc", label = "Classic PC", glyph = "cube", color = { 104, 116, 140 },
+                  order = 30, pad = false, available = function(ctx) return ctx.mode == "select" end,
+                  open = function(ctx) ctx.over(Host.gamePc) end })
+  -- the Pokegear (Map, Phone, Radio), once the player has it: WoobPad has its button in the START menu
+  Apps.register({ id = "pokegear", labelKey = "app.pokegear", label = "Pokégear", glyph = "phone", color = { 52, 199, 89 },
+                  order = 24, available = function(ctx)
+                    local s = ctx.session or session()
+                    return ctx.mode == "pad" and s ~= nil and s.gear == true
+                  end, open = function(ctx) ctx.over(Host.gear) end })
+  Nt = makeNotify and makeNotify({
+    K = Kit, T = T, now = env.now, epoch = os.time, apps = Apps,
+    -- (a banner's sound alone: nothing felt in the hand while walking about)
+    se = function(name, alt) Host.se(name, alt) end,
+    glyph = function(...) if Desktop then return Desktop.glyph(...) end end,
+    enabled = function() return not Settings or Settings.get("notifications", true) ~= false end,
+    setting = function(key, default)
+      if not Settings then return default end
+      return Settings.get(key, default)
+    end,
+  }) or nil
+  env.notifications = Nt and { apps = Nt.APPS, setting = Nt.SETTING } or nil
+  local deskDeps = ({
+    kit = Kit, apps = Apps, icons = Icons, version = version, se = env.se, now = env.now,
+    session = session, gameId = gameId, env = env,
+    T = T, wall = Wall, wallpaper = wallpaper, wallpaperFit = wallpaperFit,
+    arrange = Arrange,
+    layout = function()
+      if not Settings then return nil, nil end
+      return Settings.get("dockApps", nil), Settings.get("homeApps", nil)
+    end,
+    saveLayout = function(dockText, gridText)
+      if not Settings then return end
+      Settings.set("dockApps", dockText)
+      Settings.set("homeApps", gridText)
+    end,
+    options = function()
+      return { boot = option("boot", true) ~= false, clock24 = option("clock24", false) == true }
+    end,
+    -- the device's time, once a second
+    clock = function()
+      local t = os.date("*t")
+      return t.hour, t.min
+    end,
+    log = function(fmt, ...) mod.log:warn(fmt, ...) end,
+    currency = Host.sign, currencyWidth = function(px) return Host.sign(nil, 0, 0, px) end,
+    notify = Nt,
+    notes = makeNotes,
+    frost = makeFrost,
+  })
+  local bootLook = loadSibling(mod, "src/boot_look.lua")
+  env.titleLook = function()
+    local id = gameId()
+    return SC.titleShaders and SC.titleShaders.LOOKS[id] or nil
+  end
+  env.boot = bootLook and bootLook(Kit, { version = version, colour = function()
+    local l = env.titleLook()
+    return l and l[5] or nil
+  end }) or nil
+  deskDeps.bootLook = env.boot
+  Desktop = makeDesktop(deskDeps)
+  Watch = makeDesktop(setmetatable({ device = "pad" }, { __index = deskDeps }))
+  local hostDeps = { kit = Kit, T = T, env = env, se = env.se, log = function(fmt, ...) mod.log:warn(fmt, ...) end }
+  local TownMap = makeTownMap and makeTownMap(hostDeps) or nil
+  SC.host = makeTownMap and makeTownMap(hostDeps) or nil
+  env.pad = { transfer = function(id, dir, kind)
+    if Desktop.isOpen() then Desktop.padTransfer(id, dir, kind) end
+  end }
+  env.apps = Apps
+  env.appIcon = function(app, x, y, size, a) Desktop.appIcon(app, x, y, size, nil, a) end
+  env.glyph = Desktop.glyph
+  env.amount = function(n, x, y, size, c, measure) return Desktop.amount(n, x, y, size, c, measure) end
+  -- (an amount drawn at x, y -- x its right edge for align "right" / true, its middle for "center" -- or only
+  -- measured with `measureOnly`; -> its width. The one way every window draws money)
+  env.drawMoney = function(n, x, y, size, c, align, measureOnly)
+    if not env.amount then return 0 end
+    local ok, w = pcall(env.amount, n, 0, 0, size, c, true)
+    w = ok and tonumber(w) or 0
+    if not measureOnly then
+      local dx = (align == true or align == "right") and x - w or (align == "center" and x - w / 2 or x)
+      pcall(env.amount, n, dx, y, size, c)
+    end
+    return w
+  end
+  -- (one of the desktop's pictures, white, centred on cx, cy in units; tile: the colour its holes show)
+  env.version = version
+  env.icon = function(name, cx, cy, s, a, tile)
+    if Icons then pcall(Icons.draw, Kit.graphics(), name, Kit.X(cx), Kit.Y(cy), s * Kit.sc, a, tile) end
+  end
+
+  -- the text size (Settings > Display, the mod option), on the kit: at load, once a second, and at once
+  -- when the Settings app changes it
+  local function applyTextSize()
+    SC.hintMode = option("buttonHints", "auto")
+    Kit.setScale(option("uiScale", "normal"), option("phoneScale", "normal"))
+    local pct = Settings and Settings.textSize(option("textSize", 100)) or tonumber(option("textSize", 100)) or 100
+    Kit.setTextScale(pct / 100)
+    -- (the theme, the same way: Light, Dark or OLED)
+    do
+      Kit.setTheme(Settings and Settings.theme(option("theme", "light")) or option("theme", "light"))
+      if Tf and Tf.themeChanged((Kit.THEMES[Kit.themeName()] or 0) >= 3) then Kit.resetFaces() end
+    end
+    if Tf and Tf.refresh() then Kit.resetFaces() end
+  end
+  applyTextSize()
+  mod.events:on("mod.options_changed", function(ev)
+    if type(ev) == "table" and ev.mod == mod.id then applyTextSize() end
+  end)
+  local function tick() applyTextSize() end
+  local function frame()
+    if SC.hp then SC.hp.step() end
+    if SC.ui then SC.ui.step() end
+  end
+
+  -- the screens' look (src/look.lua): the kit's shared pieces in the dialogue boxes' frames, keys and lettering
+  if SC.look and SC.battleWords and SC.battleShaders and SC.dialogueShaders then
+    local okL, errL = pcall(function()
+      local function say(fmt, ...) mod.log:warn(fmt, ...) end
+      SC.lookWords = SC.battleWords(Kit, { shaders = SC.battleShaders, log = say,
+        font = function(rel) return fontData and fontData(mod, mod.assets:path(rel)) or nil end,
+        fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
+      Kit.setLook(SC.look(Kit, { words = SC.lookWords, shaders = SC.dialogueShaders, log = say }))
+    end)
+    if not okL then mod.log:warn("the plain look: %s", tostring(errL)) end
+  end
+  -- (the hints' buttons: the player's own keys or controller buttons, src/hint_keys.lua)
+  if SC.controlsScreen and SC.hintKeys and Kit.setHintKeys then
+    env.hintKeys = SC.hintKeys(engine, { Ct = SC.controlsScreen(engine, { T = T, gen = 3, log = warn }), gen = 3,
+      game = function() return Host.game() end,
+      log = function(fmt, ...) mod.log:warn(fmt, ...) end })
+    Kit.setHintKeys(env.hintKeys.now)
+    -- (shown at all: the option Button Hints, read with the text size; Auto: not while playing by touch alone)
+    -- (a phone played by touch alone, whichever way it's held: the kit's small text lifted, its taps forgiving)
+    local mobile = love and love.system and love.system.getOS and love.system.getOS()
+    mobile = mobile == "Android" or mobile == "iOS"
+    Kit.setPhone(function() return mobile and env.hintKeys.touchOnly() end)
+    Kit.setHintsShown(function()
+      if SC.hintMode == "off" then return false end
+      return SC.hintMode == "on" or not env.hintKeys.touchOnly()
+    end)
+  end
+
+  env.padSetting = function() return Sh.padSetting() end
+  if SC.touchKeep then
+    SC.keep = SC.touchKeep({ engine = engine, kit = Kit, T = T, setting = env.padSetting,
+      show = function() Sh.showPad() end, se = function(name) Sh.se(name) end,
+      touchOnly = function() return env.hintKeys ~= nil and env.hintKeys.touchOnly() end,
+      now = function() return love and love.timer and love.timer.getTime() or 0 end,
+      log = function(fmt, ...) mod.log:warn(fmt, ...) end })
+  end
+  Sh = makeShell(mod, { touchKeep = SC.keep, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+                        notify = Nt, tick = tick, session = session, townmap = TownMap, host = Host, frame = frame,
+                        scenes = SC.host, padOn = function() return env.padOption() end,
+                        watchRow = function() return not Settings or Settings.get("watchRow", true) ~= false end,
+                        watchLabel = function() return T and T("watch.start") or "WATCH" end })
+  Sh.enabled = function() return option("desktop", true) ~= false end
+  Host.install()
+  local okI, errI = pcall(Sh.install)
+  if not okI then mod.log:warn("the desktop's hooks failed: %s", tostring(errI)) end
+
+  -- (the options that do something here, and no others)
+  local leave = {}
+  for _, r in ipairs(part("options.lua") or {}) do if not FEATURES[r.key] then leave[r.key] = true end end
+  mod.events:on("game.ready", function(ev)
+    pcall(SC.tree.define, mod, part("options.lua"), leave)
+    if ev and ev.game then Host.bind(ev.game) end
+    local ok, err = pcall(Sh.ready)
+    if not ok then mod.log:warn("the PC keeps its own menu: %s", tostring(err)) end
+  end)
+  mod.events:on("map.entered", function() Sh.forget() end)
+  mod.events:on("save.loaded", function() Sh.forget() end)
+
+  mod.exports.apps = {
+    register = function(app)
+      if type(app) == "table" then app.removable, app.fromMod = true, true end
+      local ok, why = Apps.register(app)
+      if not ok then mod.log:warn("an app wasn't added: %s", tostring(why)) end
+      return ok, why
+    end,
+    list = function() return Apps.apps end,
+    icons = Apps.icons,
+  }
+  mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
+                        settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host,
+                        sceneHost = SC.host, tree = SC.tree,
+                        post = function(kind, data) if Nt then Nt.push(kind, data) end end }
+end

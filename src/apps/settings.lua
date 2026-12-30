@@ -147,7 +147,8 @@ return function(ctx, env)
   local SECTIONS = {}
   local padOff = env.padOption and not env.padOption()
   for _, sec in ipairs(ALL_SECTIONS) do
-    if not (sec.family and ctx and ctx.family and ctx.family ~= sec.family) and not (sec.pad and padOff) then
+    if not (sec.family and ctx and ctx.family and ctx.family ~= sec.family) and not (sec.pad and padOff)
+      and not (env.has and not env.has(sec.id)) then
       -- (a row only where it does something: the GPS's on Ruby / Sapphire / Emerald / FireRed / LeafGreen)
       local rows = sec.toggles
       if rows and not env.gps then
@@ -201,6 +202,8 @@ return function(ctx, env)
   -- (a feature this game or this setup hasn't got has no row)
   local has
   function has(key)
+    -- (a game with only some of WoobOS yet: src/gen4/main.lua's list)
+    if env.has and not env.has(key) then return false end
     if key == "pokegear" then return ctx and ctx.family == "gen2" end
     if key == "fieldCalls" then return env.phone and env.phone.family and env.phone.family() == "emerald" end
     if key == "gearMenus" then return env.gearBound and env.gearBound() end
@@ -230,7 +233,7 @@ return function(ctx, env)
   local function gameRows()
     for i = #GAME_TOGGLES, 1, -1 do GAME_TOGGLES[i] = nil end
     if not env.dexOption or env.dexOption() then GAME_TOGGLES[#GAME_TOGGLES + 1] = DEX_TOGGLE end
-    GAME_TOGGLES[#GAME_TOGGLES + 1] = SWARM_TOGGLE
+    if not env.has or env.has("swarms") then GAME_TOGGLES[#GAME_TOGGLES + 1] = SWARM_TOGGLE end
     GAME_TOGGLES[#GAME_TOGGLES + 1] = SOUND_TOGGLE
     GAME_TOGGLES[#GAME_TOGGLES + 1] = HAPTIC_TOGGLE
   end

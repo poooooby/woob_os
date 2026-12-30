@@ -6,6 +6,9 @@ All notable changes to this mod are documented here, in
 ## [Unreleased]
 
 ### Added
+- **HeartGold and SoulSilver**, the first part: the Pokémon Center's PC as the WoobOS desktop and WoobPad in the START
+  menu, with the themes, wallpapers, languages and Settings, on one screen or two. Boxes opens the game's own; Classic PC
+  is the game's PC menu with everything in it; the Pokégear is an app on WoobPad.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your
   Pokémon on it, the Bag, Pokémon and Run; your moves in their types' colours with their PP; whom to aim at in a double

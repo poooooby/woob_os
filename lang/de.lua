@@ -51,6 +51,8 @@ return {
     ["app.items"] = "Items",
     ["app.mail"] = "Briefe",
     ["app.oak"] = "Eichs PC",
+    ["app.gamepc"] = "Klassischer PC",
+    ["app.pokegear"] = "PokéCom",
     ["app.hall"] = "Ruhmeshalle",
     ["app.decorate"] = "Dekorieren",
     ["app.settings"] = "Einstellungen",

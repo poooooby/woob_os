@@ -59,6 +59,8 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/pokenav.lua` | The PokéNav takeover: stand-in screens for every feature, which open our apps |
 | `src/townmap.lua` | The third host: the 3D map full screen in place of the game's Town Map / Fly map |
 | `src/gb/main.lua` | The Game Boy games' wiring (Red / Blue / Yellow, Gold / Silver / Crystal): main.lua hands over to it on generation 1 or 2 |
+| `src/gen4/main.lua`, `src/gen4/host.lua` | HeartGold / SoulSilver's wiring and host (generation 4) |
+| `src/plain_events.lua` | The engine's events and hooks unconverted, on every game (API 3) |
 | `src/gb/host.lua` | Their host for the shell: the game's state stack, sounds, the free test, the PC takeover, the START rows, Gen 2's Pokégear and decorations |
 | `src/gb/data.lua`, `src/gb/art.lua` | Their facts (species, names, types, items, money, Badges) and pictures (icons and front pictures baked in colour once) |
 | `src/gb/boxes.lua`, `items.lua`, `mail.lua`, `hall.lua`, `mart.lua`, `dex.lua` | Their models, each with its Gen 3 counterpart's interface |
@@ -2059,6 +2061,32 @@ states on `game.stack`, the save is plain tables on `game.save`. `main.lua` retu
 - **In-engine:** Gen 2 runs rewrite the engine's `options.lua` (a seed): back it up and restore it. The
   engine itself makes 30-120 KB of garbage a frame in the field and its own menus; measure ours as the
   difference (the pad, the Map: none over the engine's).
+
+## HeartGold and SoulSilver (2026-12-30)
+
+Branch `gen4`. The DS games take only a mod of API 3 that names them (`"api": 3`, `"gen4"` in `games`). API 3 also hands
+`mod.events` / `mod.hooks` converted copies of every payload, on all the games: 4 to 5 KB a frame for the shell's hooks,
+and species ids the swarm doesn't know. `src/plain_events.lua` puts the plain buses (`src.mods.Runtime`'s) back first
+thing in main.lua, owned by this mod as before.
+
+- **What there is**: the PC's desktop, WoobPad, Settings, themes, languages, notifications' machinery (nothing sends one
+  yet). `FEATURES` in `src/gen4/main.lua` is the list: the engine's options page keeps only those rows, and the Settings
+  app asks `env.has(id)` for its sections and rows. A new feature adds its option there.
+- **The host** (`H`, the same interface as `src/gb/host.lua`): states on `game.stack` (`dsCanvas`); while one's there
+  `Game4:step` runs nothing else, and `render.hud` still draws over the whole window, both screens. `H.free` is
+  `game:roaming()` with that stack empty. `game.save` is a function here: the player is `game.player`, the options
+  `game.options` (so `gen = 3` to hint_keys, haptics and controls_screen, and a stand-in game for `ManagerState:setOption`).
+- **The PC**: every Center's is script 2010 of the common bank, begun by `field/Events.begin` (wrapped once per
+  process). The desktop takes its place; Boxes opens `field/PC.new` in mode 2 and Classic PC runs the script itself,
+  past the wrap: its Mail, Seals, Photo Album and the Professor's rating have no window of ours yet. `H.hold` with an
+  `over()` test brings ours back.
+- **START**: the DS menu has eight fixed places, other rows going under OPTIONS. WoobPad takes the Pokégear's, by its
+  id, and the Pokégear is an app on it (`FieldMenu.openGear` on the card used last; without a card it crashes). A
+  ringing phone still answers from the button.
+- **₽** is the cart font's own `$` (`H.sign`).
+
+Tests: `tests/gen4_host_test.lua` (stand-ins, no cart). In the engine: scratchpad `hg_driver.lua` (one screen or two,
+`DUAL`), `hgt_driver.lua` (by touch) through `carno.sh`, over the engine's own `tests/gen4/support/goldenrod_save.lua`.
 
 ## The real shops
 

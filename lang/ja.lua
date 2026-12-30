@@ -51,6 +51,8 @@ return {
     ["app.items"] = "どうぐ",
     ["app.mail"] = "メール",
     ["app.oak"] = "オーキドPC",
+    ["app.gamepc"] = "いつものパソコン",
+    ["app.pokegear"] = "ポケギア",
     ["app.hall"] = "でんどういり",
     ["app.decorate"] = "もようがえ",
     ["app.settings"] = "せってい",
