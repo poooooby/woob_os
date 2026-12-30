@@ -238,6 +238,36 @@ do
   frames(40)
   step(nil)
   T.check(#did == 0 and SM.open and V.at(V.TILE + m.nTiles) ~= nil, "dragged up: there it is, nothing pressed")
+  local top = Sp.state().scroll
+  T.check(V.at(V.LESS) and not V.at(V.MORE), "at the foot: an arrow up only")
+  tap(V.LESS)
+  frames(40)
+  T.check(#did == 0 and SM.open and Sp.state().scroll < top and Sp.state().scroll > 0, "the arrow: a row up")
+  T.check(V.at(V.LESS) and V.at(V.MORE), "in between: both")
+  for _ = 1, 6 do if V.at(V.MORE) then tap(V.MORE) frames(40) end end
+  T.eq(Sp.state().scroll, top, "down again to the last")
+end
+-- (on a wide screen the rows dragged back, the finger drifting right: the rows, not the menu put away)
+do
+  open()
+  frames(20, WIDE)
+  T.check(V.at(V.MORE) and not V.at(V.LESS), "wide: more below, and an arrow says so")
+  local x, y = V.at(V.TILE + 5)
+  local function drag(dx, dy)
+    ptr("pressed", x, y)
+    frames(2, WIDE)
+    for i = 1, 10 do ptr("moved", x + dx * i / 10, y + dy * i / 10) frames(1, WIDE) end
+    ptr("released", x + dx, y + dy)
+    step(nil)
+    frames(20, WIDE)
+  end
+  drag(0, -500)
+  T.check(SM.open and Sp.state().scroll > 0, "wide: dragged up")
+  drag(300, 500)
+  T.check(SM.open and Sp.state().scroll == 0, "wide: dragged back down, drifting right: still open")
+  drag(400, 60)
+  T.check(not SM.open, "wide: slid right: put away")
+  open()
 end
 extra = { extra[1] }
 

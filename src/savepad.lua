@@ -308,7 +308,8 @@ return function(engine, deps)
       p.inside = p.id ~= nil and P.hitAt(x, y) == p.id
     elseif ev.phase == "released" then
       local dx, dy = ux - p.ux, uy - p.uy
-      local away = p.moved and (lay and lay.side and dx > PULL or not (lay and lay.side) and dy > PULL)
+      -- (the way the menu goes, not a finger that drifted)
+      local away = p.moved and (lay and lay.side and dx > PULL and dx > math.abs(dy) or not (lay and lay.side) and dy > PULL and dy > math.abs(dx))
       if p.id and P.hitAt(x, y) == p.id then p.out, p.act = t, true
       else
         press = nil

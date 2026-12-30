@@ -2151,7 +2151,11 @@ the id and word the party menu uses; none for an egg or a fainted one.
 - **The drawing** (`src/apps/startpad_view.lua`): a second instance of the battle panel's view lends its buttons,
   lettering and ground (`V.begin / button / word / ground`); `kind = "glyph"` is an app's picture, its holes let
   through. A sheet over the foot of an upright window, a panel at the right of a wide one (`P.layout`); three rows of
-  three, then it scrolls.
+  three, then it scrolls: the next row peeks out (`PEEK`; the rows `P.grid()` says fit aren't a whole number then), an
+  arrow key over it (`LESS` / `MORE`, a row a tap), a bar in the margin. The rows follow the finger and settle on one.
+  Its edge over the field is a raised rim with a grip (`rim`), so it reads as a drawer.
+- **Put away by a swipe** (right on a wide screen, down on an upright one): the way a drag goes is settled as it sets
+  off (`p.axis`), so rows dragged back down with the finger drifting sideways stay rows.
 - **The shell** draws it as it does the battle panel (the touch pad off meanwhile) and gives it every touch.
 - **SAVE** (`src/savepad.lua` Sv, `X._test.savePad`; its page `src/apps/savepad_view.lua`, drawn by `P.draw` for scene
   "save"): the engine's `save_menu` wrapped the same way (`SaveMenu.__woobOsSave`), whoever opened it (START, a link

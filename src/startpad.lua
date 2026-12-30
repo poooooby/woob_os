@@ -74,7 +74,7 @@ return function(engine, deps)
   local openAt, shutAt, shownAt, factsAt = -10, -10, -10, -10
   local wasUp, failed = false, false
   local press, todo = nil, nil
-  local scroll, scrolling = 0, nil
+  local scroll = 0   -- (rows; between two while a finger drags them)
   local lay = nil
 
   -- the game's menu open, on top, and ours to draw
@@ -234,7 +234,7 @@ return function(engine, deps)
     if sel <= TILE then return end
     local rows, all = P.grid()
     local r = floor((sel - TILE - 1) / COLS)
-    if r < scroll then scroll = r elseif r > scroll + rows - 1 then scroll = r - rows + 1 end
+    if r < scroll then scroll = r elseif r + 1 > scroll + rows then scroll = r + 1 - rows end
     scroll = max(0, min(scroll, max(0, all - rows)))
   end
 
@@ -348,7 +348,7 @@ return function(engine, deps)
     local r = own(...)
     openAt, factsAt, wasUp = now(), -10, false
     madeOf = nil
-    M.held, M.hx, M.hy, press, todo, scrolling = nil, nil, nil, nil, nil, nil
+    M.held, M.hx, M.hy, press, todo = nil, nil, nil, nil, nil
     return r
   end
   function Sp.onMove(own, delta, ...)
@@ -444,7 +444,7 @@ return function(engine, deps)
       if a and b and c and d and c > ww * 0.5 and d > wh * 0.5 then sx, sy, sw, sh = a, b, c, d end
     end
     lay = P.layout(ww, wh, sx, sy, sw, sh)
-    M.top = K.approach and K.approach(M.top, scroll, 1 / 60, 16) or scroll
+    M.top = K.approach and K.approach(M.top, scroll, 1 / 60, press and press.scrolls and 60 or 16) or scroll
     M.step = floor(t * 3) % 2
     local since = (t - openAt) % SWEEP_EVERY
     M.sweep = since < SWEEP and since / SWEEP or nil
@@ -532,17 +532,22 @@ return function(engine, deps)
         if M.held then moveTo(M.held, P.slotAt(ux, uy, M.nTiles)) end
         -- (at the room's edge: on to the rows past it)
         local rows, all, th, gy = P.grid()
-        if uy < gy + 3 and scroll > 0 then scroll = scroll - 1
-        elseif uy > gy + rows * th - 3 and scroll < all - rows then scroll = scroll + 1 end
+        if uy < gy + 3 and scroll > 0 then scroll = max(0, scroll - 1)
+        elseif uy > gy + rows * th - 3 and scroll < all - rows then scroll = min(all - rows, scroll + 1) end
         return true
       end
       local dx, dy = ux - p.ux, uy - p.uy
-      if abs(dx) > SLOP or abs(dy) > SLOP then p.moved = true end
+      if abs(dx) > SLOP or abs(dy) > SLOP then
+        p.moved = true
+        -- (which way it goes is settled as it sets off: rows dragged back down drift sideways, and aren't a pull)
+        p.axis = p.axis or (abs(dx) > abs(dy) and "x" or "y")
+      end
       p.inside = p.id ~= nil and P.hitAt(x, y) == p.id
-      if p.moved and M.scene == "menu" then
+      if p.axis == "y" and M.scene == "menu" then
         local rows, all, th, gy = P.grid()
         if all > rows and p.uy >= gy and p.uy <= gy + rows * th then
-          scroll = max(0, min(all - rows, floor(p.from - dy / th + 0.5)))
+          p.scrolls = true
+          scroll = max(0, min(all - rows, p.from - dy / th))
         end
       end
     elseif ev.phase == "released" then
@@ -551,19 +556,30 @@ return function(engine, deps)
         put()
         return true
       end
-      local dy = uy - p.uy
+      local dx, dy = ux - p.ux, uy - p.uy
       local rows, all, th, gy = P.grid()
       local onList = all > rows and p.uy >= gy and p.uy <= gy + rows * th
-      if M.scene == "menu" and p.moved and dy > PULL and not onList and not (lay and lay.side) then
+      if p.scrolls then
+        -- (let go between two rows: on to the nearer, a little the way it was going ; the last whole at the foot)
+        local most = all - rows
+        local r = scroll + (scroll > p.from and 0.2 or -0.2)
+        scroll = r > most - 0.32 and most or max(0, floor(r + 0.5))
+      end
+      if M.scene == "menu" and p.axis == "y" and dy > PULL and not onList and not (lay and lay.side) then
         press = nil
         todo = CLOSE
-      elseif M.scene == "menu" and p.moved and lay and lay.side and ux - p.ux > PULL then
+      elseif M.scene == "menu" and p.axis == "x" and lay and lay.side and dx > PULL and dx > abs(dy) then
         press = nil
         todo = CLOSE
       elseif p.field and not p.moved and not P.inside(x, y) then
         -- (the field tapped: put away; the question's No)
         press = nil
         todo = M.scene == "quit" and NO or CLOSE
+      elseif (p.id == P.LESS or p.id == P.MORE) and not p.moved then
+        p.out = t
+        local to = scroll + (p.id == P.MORE and 1 or -1)
+        scroll = max(0, min(all - rows, p.id == P.MORE and to or floor(to + 0.5)))
+        se("ui.move")
       elseif p.id and not p.moved and P.hitAt(x, y) == p.id then
         p.out, p.act = t, true
         se(p.id == CLOSE and "ui.back" or "ui.confirm")

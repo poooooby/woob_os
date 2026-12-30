@@ -21,7 +21,8 @@ All notable changes to this mod are documented here, in
 - **Touch START Menu** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): START as big keys in
   Touch Battle's look, at the foot of an upright screen where your thumbs are, or down the side of a wide one. PARTY
   carries your Pokémon with their HP and any condition (poisoned, asleep and so on); everything else on the game's menu has a key, other mods' entries too. Hold a key to
-  move it somewhere else (SELECT with a controller): your order is kept. Swipe the menu down or tap the field to put it
+  move it somewhere else (SELECT with a controller): your order is kept. With more than three rows the next one peeks out,
+  with an arrow to tap, and the menu's edge has a grip to swipe it away by. Swipe the menu down or tap the field to put it
   away. SAVE is a page of the same menu: who's playing, your party, Badges, Pokédex and play time, with big answers,
   and it says how the save went. The on-screen buttons stand aside while it's open. Under Modern UI in WoobOS's options and in Settings >
   Features. With OmniUI drawing the menu, OmniUI's stays.

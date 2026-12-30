@@ -205,7 +205,8 @@ return function(K, env, deps)
   local function button(m, n, x, y, w, h, rad, c, kind, id, size, ax, ay, aa, lit, down)
     local G, sc, retro = love.graphics, K.sc, K.retro()
     nKey = nKey + 1
-    local e = max(0, min(1, enter * 1.6 - nKey * 0.09))
+    -- (the seventh and on come in together: all there by the end, however many keys)
+    local e = max(0, min(1, enter * 1.6 - min(6, nKey) * 0.09))
     e = 1 - (1 - e) ^ 3
     local dy = (1 - e) * 9
     local press = down and 1 or n and m.pressId == n and m.pressK or 0
