@@ -58,8 +58,8 @@ All notable changes to this mod are documented here, in
   Battle UI (R, and L for the next one) and on Touch Battle's panel, with the moves renamed as they'll be. The health box
   wears the change, with its new types, and the panel stays up under a cut-in: tap it to skip.
 - **The Pokédex on the DS games** calls WoobleDex's forms by their names (Alolan, Galarian, Hisuian), each with its own
-  height and weight, and with its Register
-  Owned on, counts what's in your party and Boxes as caught when it opens.
+  height and weight, and with its Register Owned on,
+  counts what's in your party and Boxes as caught when it opens.
 - **R-Bay** sells Unova's legendary and mythical Pokémon as legends and myths.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your
@@ -162,6 +162,8 @@ All notable changes to this mod are documented here, in
   about to give you, and comes to you in the field or at the PC right after.
 - Gold, Silver, Crystal: the Bug-Catching Contest keeps the game's own Pokégear in the START menu. WoobPad is there again
   once it's over.
+- **Males are blue again** on every page: on a red or pink one the Pokédex's gender bar was one colour from end to end,
+  and the ♂ sign in the Pokédex, Boxes, the summary and the Hall of Fame took the page's colour.
 - The trainer card: the small words on the Silver and Gold cards' Badges and Records pages are dark, and can be read.
 - **The game's messages on the Game Boy games**: two words no longer run together ("This isn't thetime to use that!") in
   the modern Bag and Pokémon menu, evolutions and a first catch's page.

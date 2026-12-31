@@ -26,7 +26,7 @@ local ZOOM, ROOMY, HERO_TALL = 1.2, 1.42, 62
 local HERO_H, HERO_MIN = 50, 40  -- the Pokémon's pane: its height, and the least it gives up to on a wide page
 local C = {
   ink = { 28, 28, 30 }, soft = { 112, 112, 120 }, faint = { 160, 160, 170 }, accent = { 10, 132, 255 },
-  white = { 255, 255, 255 }, black = { 0, 0, 0 }, male = { 10, 132, 255 }, female = { 255, 55, 95 },
+  white = { 255, 255, 255 }, black = { 0, 0, 0 }, male = { 24, 124, 250 }, female = { 255, 55, 95 },
   track = { 118, 118, 128, 0.16 }, grid = { 120, 124, 140, 0.32 }, slate = { 120, 132, 178 },
   slate2 = { 150, 120, 190 }, hpGood = { 52, 199, 89 }, hpMid = { 255, 204, 0 }, hpLow = { 255, 59, 48 },
   exp = { 64, 156, 255 }, heart = { 255, 92, 140 }, gold = { 232, 170, 28 }, up = { 230, 64, 64 },

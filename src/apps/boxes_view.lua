@@ -39,7 +39,7 @@ local C = {
   bad = { 255, 59, 48 }, good = { 52, 199, 89 }, accent = { 10, 132, 255 },
   red = { 255, 69, 58 }, blue = { 10, 132, 255 }, green = { 52, 199, 89 },
   hpGood = { 52, 199, 89 }, hpMid = { 255, 204, 0 }, hpLow = { 255, 59, 48 }, hpBack = { 118, 118, 128, 0.2 },
-  male = { 10, 132, 255 }, female = { 255, 55, 95 }, shiny = { 255, 190, 30 }, picBack = { 242, 242, 247 },
+  male = { 24, 124, 250 }, female = { 255, 55, 95 }, shiny = { 255, 190, 30 }, picBack = { 242, 242, 247 },
   -- Dynamax (WoobleDex's): the level's segments, the empty ones
   dmax = { 255, 140, 24 }, dmaxEmpty = { 118, 118, 128, 0.28 },
   white = { 255, 255, 255 }, black = { 0, 0, 0 }, track = { 118, 118, 128, 0.16 },

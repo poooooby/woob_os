@@ -18,7 +18,7 @@ local M, GAP, TOP_H = 3, 2, 9
 local OLDER, NEWER, HERO, CARD = 2001, 2002, 2003, 2100
 local C = {
   ink = { 28, 28, 30 }, soft = { 112, 112, 120 }, faint = { 160, 160, 170 }, accent = { 10, 132, 255 },
-  white = { 255, 255, 255 }, black = { 0, 0, 0 }, male = { 10, 132, 255 }, female = { 255, 55, 95 },
+  white = { 255, 255, 255 }, black = { 0, 0, 0 }, male = { 24, 124, 250 }, female = { 255, 55, 95 },
   gold = { 232, 170, 28 }, glint = { 255, 244, 200 },
   -- (the backdrop's lights while the chosen one's types aren't known: the champion's gold, amber)
   champ = { 226, 176, 64 }, champ2 = { 255, 178, 120 },

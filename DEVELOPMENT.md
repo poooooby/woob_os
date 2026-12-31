@@ -3886,6 +3886,8 @@ from the carts:
   title's `MV.stepLine`, `MV.shapeRing` round what's chosen, `K.slate()` a plain key's colour, `MV.BOARD` a tab board's.
 - **Behind a screen:** `src/ground_shaders.lua` (`K.setGrounds`), one quad over the whole box: waves, a Poké Ball and a
   Pokégear's dots; a grid, its lights and the leaning plates. The dot-and-band backdrop where no shader can be made.
+- **A male's blue** is `{ 24, 124, 250 }` in a window's colours, never the system blue: that one is the accent, drawn as
+  the screen's colour.
 - **Panes, keys, dialogue boxes:** `S.box(scene, pane, form)` (`src/dialogue_shaders.lua`) with `#define JOHTO` /
   `UNOVA`, its `form` uniform from `Lk.send`; the touch panel's `GLASS_JOHTO` / `GLASS_UNOVA`
   (`src/battle_shaders.lua`). Each paper's in `src/look.lua`, the battle UI's and the dialogue's own tables.

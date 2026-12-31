@@ -3138,6 +3138,13 @@ draw(30)
 -- ------- the words (lang/*.lua through src/i18n.lua)
 local I18n, Set, Wall = X._test.i18n, X._test.settings, X._test.wall
 local MOD = "mods/woob_os/"
+-- (a male's blue is not the accent's, or it's drawn in the screen's own colour: the kit's accOf)
+for _, n in ipairs({ "boxes_summary", "boxes_view", "hall", "pokedex_view" }) do
+  local h = io.open("mods/woob_os/src/apps/" .. n .. ".lua", "rb")
+  local s = h and h:read("*a") or ""
+  if h then h:close() end
+  T.check(s:find("male = { 24, 124, 250 }", 1, true) ~= nil and not s:find("%f[%a]male = { 10, 132, 255 }"), "a male's blue its own: " .. n)
+end
 local function readFile(path)
   local f = io.open(MOD .. path, "rb")
   if not f then return nil end
