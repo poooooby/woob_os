@@ -4,7 +4,8 @@
 --                the Pokedex, the moves after and what follows are the engine's, in the order its own scene has them; that
 --                scene itself stands in game.battle meanwhile, asleep, as the game waits on it. A move to forget: our summary
 --   "catch"      a first catch's Pokedex page (Dex.entry, asked for by Game4:capture alone) with the question about a
---                nickname, answered for the battle by the engine's catch.nickname hook ; the naming screen for a Pokemon
+--                nickname, answered for the battle by the engine's catch.nickname hook ; any other catch's question
+--                (the battle's nickname) on the same page, with that one's own facts ; the naming screen for a Pokemon
 --                (Game4:naming: a catch, an Egg, the Name Rater): the keyboard
 -- With the option off, both screens shown, the scene host busy or anything failing: the game's own.
 --
@@ -240,7 +241,7 @@ return function(H, Gd, deps)
   end
 
   -- ------- a catch: its page and its nickname
-  local caught, answer = nil, nil
+  local caught, answer, given = nil, nil, nil
   local function catchJob(kind, record, max)
     local sp = record.species
     local form = tonumber(record.form) or 0
@@ -259,7 +260,22 @@ return function(H, Gd, deps)
       local got = pages(text(BANK, 868, Gd.text(237, sp)))
       return got[1] ~= "" and got or { T.f("caught.ask", job.name) }
     end
-    function job.pcPages() return nil end
+    -- (sent to the PC: the battle's own words for it, on the page; the battle then goes straight on)
+    function job.pcPages(nick)
+      local c, B = caught, engine("src.core.game4.battle.Encounter")
+      local w = B and rawget(B, "__woobOsBox")
+      if not (c and c.box and c.record == record and c.battle and not c.battle.claimed and w) then return nil end
+      local got
+      local stand = { player = c.battle.player, cart = c.battle.cart,
+                      foe = { name = type(nick) == "string" and nick:find("%S") and nick or c.battle.foe and c.battle.foe.name } }
+      function stand._messages(_, list) got = list end
+      call(w.orig, stand, c.box, nothing)
+      if type(got) ~= "table" or not got[1] then return nil end
+      c.told = true
+      local list = {}
+      for _, one in ipairs(got) do for _, q in ipairs(pages(one)) do if q ~= "" then list[#list + 1] = q end end end
+      return list[1] and list or nil
+    end
     function job.alive() return true end
     return job
   end
@@ -307,13 +323,34 @@ return function(H, Gd, deps)
     return false
   end
 
-  local function naming(g, kind, record, after)
+  local naming
+  -- any other catch: the battle's question (its own nickname(after)) on the page, with this one's own facts. Yes goes
+  -- on through the naming screen, answered there and then
+  local function question(battle, after)
+    local g, c = H.game(), caught
+    if not (g and c and c.battle and battle == c.battle and g.battle == battle and type(after) == "function") then return nil end
+    return naming(g, "pokemon", c.record, after, true)
+  end
+
+  function naming(g, kind, record, after, again)
+    if given and kind == "pokemon" and caught and record == caught.record then
+      local nick = given
+      given = nil
+      after(nick)
+      return true
+    end
     if kind ~= "pokemon" or g ~= H.game() or type(record) ~= "table" or not Gd.def(record.species) or not on("catch") or not free() then
       return nil
     end
-    local job = catchJob("name", record, 10)
+    local job = catchJob(again and "dex" or "name", record, 10)
     function job.registered() return nil end
-    function job.ask() return nil end
+    if again then
+      job.first, job.seed = false, Gd.text(237, record.species)
+      job.info = deps.dexInfo and call(deps.dexInfo, record.species) or nil
+      job.facts = deps.facts and call(deps.facts, record) or nil
+    else
+      function job.ask() return nil end
+    end
     local stand = { update = nothing, action = nothing, pointer = nothing, woobOs = true }
     -- (Game4:draw shows nothing else under a naming screen: the field, or the battle a catch was in)
     local battle = caught and caught.record == record and caught.battle or nil
@@ -329,7 +366,11 @@ return function(H, Gd, deps)
       if done then return end
       done = true
       if g.namingScreen == stand then g.namingScreen = nil end
-      after(type(nick) == "string" and nick:find("%S") and nick or nil)
+      nick = type(nick) == "string" and nick:find("%S") and nick or nil
+      if not again then return after(nick) end
+      given = nick
+      after(nick ~= nil)
+      given = nil
     end
     function job.abandon()
       done = true
@@ -339,7 +380,10 @@ return function(H, Gd, deps)
     local In = engine("src.core.Input")
     if In and In.reset then call(In.reset, In) end
     g.namingScreen = stand
-    if Sh.openScene("caught", g.player, nil, { scene = job, grow = true }) then return true end
+    if Sh.openScene("caught", g.player, nil, { scene = job, grow = true }) then
+      if again then battle.nicknaming = true end
+      return true
+    end
     g.namingScreen = nil
     return nil
   end
@@ -365,16 +409,24 @@ return function(H, Gd, deps)
     w.impl, w.log = impl, log
   end
   function Sc.install()
-    caught, answer = nil, nil
+    caught, answer, given = nil, nil, nil
     wrap(engine("src.core.game4.Evolution"), "play", "__woobOsPlay", evolve)
     wrap(engine("src.core.game4.Dex"), "entry", "__woobOsEntry", entry)
     local Game4 = engine("src.core.Game4")
-    wrap(Game4, "naming", "__woobOsNaming", naming)
-    wrap(Game4, "capture", "__woobOsCapture", function(g, record)
-      caught, answer = { record = record, battle = g.battle }, nil
+    wrap(Game4, "naming", "__woobOsNaming", function(g, kind, record, after) return naming(g, kind, record, after) end)
+    wrap(engine("src.core.game4.battle.Encounter"), "nickname", "__woobOsNickAsk", question)
+    wrap(engine("src.core.game4.battle.Encounter"), "boxNotice", "__woobOsBox", function(battle, _, after)
+      local c = caught
+      if not (c and c.told and battle == c.battle and type(after) == "function") then return nil end
+      c.told = nil
+      after()
+      return true
+    end)
+    wrap(Game4, "capture", "__woobOsCapture", function(g, record, _, box)
+      caught, answer, given = { record = record, battle = g.battle, box = box }, nil, nil
       return nil
     end)
   end
-  function Sc.reset() caught, answer = nil, nil end
+  function Sc.reset() caught, answer, given = nil, nil, nil end
   return Sc
 end

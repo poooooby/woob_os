@@ -57,7 +57,7 @@ Let a nurse heal your team and the healing machine's monitor flickers on beside 
 appears as its ball lands, with a heartbeat of its own, and their health fills back up to the jingle. Talk to
 a shop clerk and the shop opens full screen, dressed for wherever you are. On FireRed, LeafGreen, Ruby, Sapphire and Emerald, the Bag, the Pokémon menu and each Pokémon's summary are redone in
 frosted glass too. An evolution plays full screen, the two Pokémon trading places as silhouettes in a swirl
-of sparkles until a flash of light shows the new one. A new catch shows its Pokédex page, and you type its
+of sparkles until a flash of light shows the new one. A catch shows a page of its own, and you type its
 nickname on a phone-style keyboard. Your trainer card is a foil card in glass, coloured by your progress, that
 turns over to your badges and your records.
 

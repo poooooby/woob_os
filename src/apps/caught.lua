@@ -3,6 +3,8 @@
 --   "dex"   after a first catch: the Pokémon popping out of its Ball's light among sparkles (its cry), a
 --           "Registered" stamp, its Pokédex page (number, name, category, types, height, weight, entry),
 --           the game's question -- a nickname? -- and on Yes the keyboard rising (src/keyboard.lua)
+--           (any other catch: the same page stamped "Caught", with this one's level, nature, ability and item in
+--           place of the entry). A catch that went to the PC says so there, before it closes
 --   "name"  a nickname for a catch, an Egg, a gift: the Pokémon and the keyboard at once; a catch that went to
 --           the PC says so after
 --   buttons  A the words / a key, B No / Delete, Up / Down the question's Yes / No, the D-pad over the keys,
@@ -66,11 +68,21 @@ return function(ctx, env)
   local function begin(clock)
     if job.kind ~= "dex" or st.begun then return end
     st.begun = true
-    Fx.say(st.words, { job.registered() }, function()
+    local function ask(at)
       Fx.say(st.words, job.ask(), function(yes)
-        if yes then openKeyboard() else out(false) end
-      end, now(), true)
-    end, clock, false)
+        if yes then openKeyboard() else st.named(false) end
+      end, at, true)
+    end
+    local first = job.registered()
+    if not first then return ask(clock) end
+    Fx.say(st.words, { first }, function() ask(now()) end, clock, false)
+  end
+  -- (answered: where it went, when that's the PC, then out)
+  function st.named(answer)
+    local pc = job.pcPages(answer or job.seed)
+    st.nick = answer or nil
+    if not pc then return out(answer) end
+    Fx.say(st.words, pc, function() out(answer) end, now(), false)
   end
 
   -- (OK: the name typed; a catch sent to the PC says where it went)
@@ -80,7 +92,7 @@ return function(ctx, env)
     se("ui.confirm")
     if job.kind == "dex" then
       st.kb = nil
-      return out(name ~= "" and name or false)
+      return st.named(name ~= "" and name or false)
     end
     local nick = name ~= "" and name or job.seed
     local pc = job.pcPages(nick)
@@ -138,7 +150,8 @@ return function(ctx, env)
     end
     local w = st.words
     if w.pages and w.ask and Fx.waiting(w, clock) then
-      if nav and (nav.up or nav.down) then
+      -- (one over the other, or side by side on a tall screen)
+      if nav and (nav.up or nav.down or nav.left or nav.right) then
         w.sel = w.sel == 1 and 2 or 1
         se("ui.move")
       end
@@ -254,9 +267,12 @@ return function(ctx, env)
     K.col(C.black, 0.14 * fa)
     G.ellipse("fill", K.X(cx), K.Y(cy + size * 0.42), size * 0.28 * K.sc, size * 0.06 * K.sc)
     local breathe = 1 + sin(clock * 2.2) * 0.012
-    Fx.pic(job.pic(), cx, cy, size, max(0.01, pop) * breathe, 1, 1, 1, fa, false)
+    -- (a picture that says where its feet are: on the floor)
+    local pic = job.pic()
+    local fy = cy + max(0, (pic and pic.foot or 0) - 0.05) * size
+    Fx.pic(pic, cx, fy, size, max(0.01, pop) * breathe, 1, 1, 1, fa, false)
     local wa = job.kind == "dex" and max(0, 1 - (t - 0.25) / 0.5) or 0
-    if wa > 0 then Fx.pic(job.pic(), cx, cy, size, max(0.01, pop), 1, 1, 1, min(1, wa), true) end
+    if wa > 0 then Fx.pic(pic, cx, fy, size, max(0.01, pop), 1, 1, 1, min(1, wa), true) end
     -- (sparkles: a burst as it comes out, then a few winking; gold for a shiny)
     for i = 1, NSP do
       local tt = t - 0.3 - SP.at[i]
@@ -282,6 +298,7 @@ return function(ctx, env)
   end
 
   -- (the page's height for its words at this width: the card no taller than they are)
+  local facts = job.facts
   local function pageNeed(w, noDesc)
     local info = job.info
     local g = (K.textScale() - 1) * 2
@@ -289,6 +306,7 @@ return function(ctx, env)
     local need = 4 + K.fit(job.name, 6.4, pw) * 1.25 + g + 6.4 + 3 + g + 4
     if info and info.numText then need = need + 4.6 + g end
     if info and info.category and info.category ~= "" then need = need + 5.4 + g end
+    if facts then return need + #facts.rows * (5.2 + g) end
     if info and (info.heightText or info.weightText) then need = need + 10.4 + g * 2 end
     if not noDesc and info and info.description and info.description ~= "" then
       local lines = math.ceil(K.width(info.description, 3.7) * 1.1 / pw)
@@ -312,8 +330,10 @@ return function(ctx, env)
       K.text(info.numText, px, py, 3.8, C.soft)
       py = py + 4.6 + g
     end
-    local ns = K.fit(job.name, 6.4, pw)
-    K.bold(job.name, px, py, ns, C.ink)
+    local typed = st.kb and st.kb.text
+    local shown = st.nick or typed and typed ~= "" and typed or job.name
+    local ns = K.fit(shown, 6.4, pw)
+    K.bold(shown, px, py, ns, C.ink)
     py = py + ns * 1.25 + g
     if info and info.category and info.category ~= "" then
       K.text(info.category, px, py, 4, C.soft)
@@ -322,8 +342,23 @@ return function(ctx, env)
     local tx = px
     local ch = 6.4
     tx = tx + typeChip(t1, tx, py, ch) + 2
-    if t2 then typeChip(t2, tx, py, ch) end
+    if t2 then tx = tx + typeChip(t2, tx, py, ch) + 2 end
+    -- (beside the types: the stamp has the card's top corner)
+    if facts and facts.levelText then
+      K.bold(facts.levelText, px, py + 0.8, K.fit(facts.levelText, 4.6, max(6, px + pw - tx)), C.ink, "right", pw)
+    end
     py = py + ch + 3 + g
+    if facts then
+      for _, r in ipairs(facts.rows) do
+        local kw = min(pw * 0.42, K.width(r.label, 3.6) + 3)
+        K.text(r.label, px, py + 0.4, K.fit(r.label, 3.6, kw - 1), C.soft)
+        K.bold(r.value, px + kw, py, K.fit(r.value, 4.2, pw - kw), C.ink)
+        py = py + 5.2 + g
+      end
+      K.scissor()
+      K.setFade(f0)
+      return
+    end
     if info and (info.heightText or info.weightText) then
       local half = pw / 2
       K.text(T("caught.height"), px, py, 3.4, C.soft)
@@ -348,7 +383,7 @@ return function(ctx, env)
     if not st.stampAt or clock < st.stampAt then return end
     local k = min(1, (clock - st.stampAt) / 0.28)
     local s = 1.6 - 0.6 * K.outBack(k)
-    local label = T("caught.stamp")
+    local label = T(job.first == false and "caught.title" or "caught.stamp")
     -- (laid out at one size and grown by the transform: a font made at every size it passes through was a stutter)
     local fs = 4.4
     local sw = K.width(label, fs) + 8
@@ -367,6 +402,47 @@ return function(ctx, env)
     G.pop()
   end
 
+  -- upright: the Pokémon, its card, the words and their Yes / No as one group in the middle of the screen, laid out
+  -- once for all of it -- the keyboard takes the words' place, and nothing over it moves
+  local G9 = { size = 0, top = 0, card = 0, noDesc = false, keep = false }
+  local function group(y, w, h, bh, kbTop)
+    local dex = job.kind == "dex"
+    local rest = (dex and 3 or 0) + 4 + bh + 3 + Fx.belowH()
+    G9.noDesc = false
+    G9.card = dex and pageNeed(w - 12) or 0
+    local size = min(w * 0.66, 84, h - 12 - G9.card - rest)
+    if dex and size < 56 then
+      G9.noDesc = true
+      G9.card = pageNeed(w - 12, true)
+      size = min(w * 0.66, 84, h - 12 - G9.card - rest)
+    end
+    -- (clear of the keyboard, its title over it)
+    size = min(size, kbTop - 3 - y - 12)
+    if size < 34 then return false end
+    local top = dex and y + 12 + (h - 16 - size - G9.card - rest) / 2 or y + 12 + (kbTop - 3 - y - 12 - size) / 2
+    -- (up a little when that keeps the card over the keyboard)
+    local over = kbTop - 3 - (dex and G9.card + 3 or 0) - size
+    G9.keep = dex and over >= y + 11
+    if G9.keep then top = min(top, over) end
+    G9.size, G9.top = size, max(y + 4, min(top, kbTop - 3 - size))
+    return true
+  end
+
+  -- (where the Pokémon stands: gliding there when the page gives way to the keyboard)
+  local mv = {}
+  st.place = mv
+  local function glide(cx, cy, size, w, h, clock)
+    if mv.w ~= w or mv.h ~= h then
+      mv.w, mv.h, mv.cx, mv.cy, mv.size = w, h, cx, cy, size
+    else
+      local dt = min(0.05, max(0, clock - mv.at))
+      mv.cx, mv.cy = K.approach(mv.cx, cx, dt, 14), K.approach(mv.cy, cy, dt, 14)
+      mv.size = K.approach(mv.size, size, dt, 14)
+    end
+    mv.at = clock
+    return mv.cx, mv.cy, mv.size
+  end
+
   function W.draw(body, clock, portrait)
     clock = now()
     step(clock)
@@ -382,10 +458,15 @@ return function(ctx, env)
     if st.kb then kbK = K.outCubic((clock - st.kbAt) / 0.3) end
     local foot = y + h - 4 - (st.kb and kbH * kbK + 2 or bh + 3)
     local narrow = portrait or w < 200
-    local showPage = job.kind == "dex" and not st.kb
+    local kbTop = y + h - 3 - kbH
+    local tall = narrow and group(y, w, h, bh, kbTop)
+    local showPage = job.kind == "dex" and (not st.kb or tall and (G9.keep or kbK < 1))
     -- (the Pokémon: beside its page when there's room, alone in the middle when the keyboard's up)
     local cx, cy, size
-    if showPage and not narrow then
+    if tall then
+      size = G9.size
+      cx, cy = x + w / 2, G9.top + size / 2
+    elseif showPage and not narrow then
       size = min(foot - y - 8, w * 0.38, 86)
       cx, cy = x + w * 0.27, y + (foot - y) / 2 + 2
     elseif showPage then
@@ -395,19 +476,27 @@ return function(ctx, env)
       size = min(foot - y - 16, w * 0.5, 80)
       cx, cy = x + w / 2, y + 12 + (foot - y - 12) / 2
     end
+    cx, cy, size = glide(cx, cy, size, w, h, clock)
     stage(b, cx, cy, size, clock)
     -- (a nickname: whose, over the Pokémon, white on a dark pill: it reads on any colour)
-    if not showPage then
+    if st.kb or not showPage then
       local title = job.title or job.name
       local ts = K.fit(title, 5, w - 24)
       local tw = K.width(title, ts) + 10
-      local tb = K.R(x + (w - tw) / 2, y + 3, tw, ts * 1.2 + 3.4)
+      local tb = K.R(x + (w - tw) / 2, tall and max(y + 3, G9.top - 8) or y + 3, tw, ts * 1.2 + 3.4)
       K.col(C.black, 0.32)
       K.box("fill", tb, tb[4] / 2)
       K.bold(title, tb[1], tb[2] + 1.7, ts, C.white, "center", tw)
     end
     hero(cx, cy, size, clock)
-    if showPage then
+    if showPage and tall then
+      local f0 = K.getFade()
+      if st.kb and not G9.keep then K.setFade(f0 * (1 - kbK)) end
+      local py = G9.top + G9.size + 3
+      page(x + 6, py, w - 12, G9.card, clock, G9.noDesc)
+      stamp(x + w - 22, py + 3, clock)
+      K.setFade(f0)
+    elseif showPage then
       -- (clear of the question's Yes / No over the words; the entry left out rather than cut off when it can't fit)
       local pfoot = st.words.ask and foot - Fx.choiceH() or foot
       if narrow then
@@ -431,8 +520,9 @@ return function(ctx, env)
       local ky = y + h - 3 - kbH * kbK
       Kb.draw(st.kb, x + (w - kbW) / 2, ky, kbW, clock, A.KEY, T("kb.ok"), job.seed ~= "" and job.seed or nil)
     else
-      if st.words.pages and not st.words.ask then K.addHit(K.R(x, y, w, foot - y), "win", A.WORDS) end
-      Fx.bubble(st.words, K.R(x + 6, y + h - bh - 3, w - 12, bh), clock, A.WORDS, A.YES, A.NO)
+      if st.words.pages and not st.words.ask then K.addHit(K.R(x, y, w, tall and h or foot - y), "win", A.WORDS) end
+      local by = tall and G9.top + G9.size + (job.kind == "dex" and G9.card + 3 or 0) + 4 or y + h - bh - 3
+      Fx.bubble(st.words, K.R(x + 6, by, w - 12, bh), clock, A.WORDS, A.YES, A.NO, tall)
     end
     -- (in from white -- the Ball's flash -- or black; out to black)
     local fade = 1 - min(1, (clock - t0) / 0.3)

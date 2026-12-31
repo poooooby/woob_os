@@ -8,7 +8,8 @@
 --   w = Fx.words()                                   (a bubble's state)
 --   Fx.say(w, pages, cb, clock, ask) ; Fx.typing(w, clock) ; Fx.press(w, clock) -> "skip" | "next" | "done" |
 --     "ask" ; Fx.clear(w) ; Fx.choice(w, yes) (an answer: its callback with yes)
---   Fx.bubble(w, b, clock, hit, hitYes, hitNo) (hit: a tap on the words) ; Fx.bubbleH()
+--   Fx.bubble(w, b, clock, hit, hitYes, hitNo, below) (hit: a tap on the words; below: Yes / No side by side
+--     under it, Fx.belowH() tall) ; Fx.bubbleH()
 --   Fx.pic(pic, cx, cy, size, scale, r, g, b, a, flat) (pic = { image, box }; centred; flat: a silhouette)
 --   Fx.star(cx, cy, r, c, a, turn) ; Fx.rays(cx, cy, len, n, turn, c, a, width)
 
@@ -102,7 +103,9 @@ return function(K, T)
   -- (the room a question's Yes / No take over the bubble)
   function Fx.choiceH() return 2 * (12 + (K.textScale() - 1) * 3) + 1 end
   local YES_W = 26
-  function Fx.bubble(w, b, clock, hit, hitYes, hitNo)
+  -- (under the words instead, side by side: a tall screen's, by the thumb)
+  function Fx.belowH() return K.tap(13) + (K.textScale() - 1) * 3 end
+  function Fx.bubble(w, b, clock, hit, hitYes, hitNo, below)
     if not w.pages then return end
     local G = K.graphics()
     local e = K.outCubic((clock - (w.shownAt or clock)) / 0.2)
@@ -151,9 +154,11 @@ return function(K, T)
       if not w.askAt or w.askOf ~= w.pages then w.askAt, w.askOf = clock, w.pages end
       local k = K.outBack((clock - w.askAt) / 0.24)
       local bw, bh = YES_W + (TS - 1) * 8, 10 + (TS - 1) * 3
-      local x0 = b[1] + b[3] - bw
+      if below then bw, bh = (b[3] - 4) / 2, Fx.belowH() end
+      local xr = b[1] + b[3] - bw
       for i = 1, 2 do
-        local y0 = by - (3 - i) * (bh + 2) - 1 + (1 - min(1, k)) * 6
+        local x0 = below and i == 1 and b[1] or xr
+        local y0 = below and by + b[4] + 3 + (1 - min(1, k)) * 4 or by - (3 - i) * (bh + 2) - 1 + (1 - min(1, k)) * 6
         local r = K.R(x0, y0, bw, bh)
         local on = w.sel == i
         local label = i == 1 and word("evo.yes") or word("evo.no")

@@ -77,11 +77,14 @@ local entry0 = Dex.entry
 Dex.entry = function() own.entry = own.entry + 1 return { own = true } end
 Game4.naming = function() own.naming = own.naming + 1 end
 Game4.capture = function() end
+local Enc = require("src.core.game4.battle.Encounter")
+Enc.nickname = function() own.asked = (own.asked or 0) + 1 end
 local opened, up, env, forget = nil, true, { evolution = true, catch = true }, nil
 local Sh = { sceneFree = function() return up end, sceneClear = function() end,
              openScene = function(app, s, _, o) if not up then return false end opened = { app = app, job = o.scene, s = s } return true end }
 local Sc = load("src/gen4/scenes.lua")(H, Gd, { Sh = Sh, T = T, art = nil, on = function(k) return env[k] end,
   dexInfo = function(sp) return { numText = "#" .. sp } end, log = function(...) print("log", string.format(...)) end,
+  facts = function(mon) return { levelText = "Lv. " .. mon.level, rows = {} } end,
   forget = function(record, move, done) forget = { record, move, done } return true end })
 Sc.install() Sc.install()
 
@@ -200,6 +203,50 @@ Dex.entry(cart, p, 16, function() end, pidgey)
 opened.job.finish("Old")
 game:capture(make(19, 3, { 33 }), false)
 check("an answer isn't the next one's", Sc.nickFor() == nil)
+
+-- ------- any other catch: the battle's question on the page
+do
+  local battle = setmetatable({ foe = {} }, { __index = Enc })
+  game.battle = battle
+  game:capture(pidgey, false)
+  local said, nick
+  local function after(yes)
+    said = yes
+    if yes then game:naming("pokemon", pidgey, function(got) nick = got end) end
+  end
+  opened = nil
+  battle:nickname(after)
+  check("a repeat catch: our page", opened and opened.app == "caught" and opened.job.kind == "dex" and opened.job.first == false)
+  check("its own facts, straight to the question", opened.job.facts.levelText == "Lv. 5" and opened.job.registered() == nil and #opened.job.ask()[1] > 5)
+  opened.job.finish("Zip") opened.job.finish("Zip")
+  check("the name, no second keyboard", said == true and nick == "Zip" and game.namingScreen == nil and own.naming == 0)
+  said, nick = nil, nil
+  battle:nickname(after)
+  opened.job.finish(false)
+  check("No", said == false and nick == nil and game.namingScreen == nil)
+  check("in the party: no box to tell of", opened.job.pcPages("Zip") == nil)
+  -- (sent to the PC: the battle's words on the page, and not again)
+  battle.player, battle.cart = p, cart
+  battle.foe.name = "PIDGEY"
+  p.activeBox, p.flags = p.activeBox or 1, p.flags or {}
+  game:capture(pidgey, false, 1)
+  battle:nickname(after)
+  local told = opened.job.pcPages("Zip")
+  check("the box, with its new name", told and told[1]:find("Zip", 1, true) ~= nil, told and table.concat(told, " / "))
+  opened.job.finish("Zip")
+  local went = 0
+  battle._messages = function() went = went + 100 end
+  battle:boxNotice(1, function() went = went + 1 end)
+  check("not said again in the battle", went == 1)
+  battle:boxNotice(1, function() end)
+  check("another time it is", went == 101)
+  game:capture(pidgey, false)
+  up = false battle:nickname(after) up = true
+  check("the host busy: the game's question", own.asked == 1)
+  battle:nickname(after) opened.job.abandon()
+  check("let go: nothing held", game.namingScreen == nil)
+  game.battle = nil
+end
 
 -- ------- the naming screen
 local named = "none"

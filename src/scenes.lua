@@ -3,7 +3,8 @@
 --   "evolution"  EvolutionScene.start -> src/apps/evolution.lua over src/evolve.lua
 --   "catch"      the Pokédex's page after a first catch (FireRed / LeafGreen's Pokedex.showRegistration,
 --                Ruby / Sapphire / Emerald's showCaughtMon) and the naming screen for a Pokémon (its CAUGHT_MON
---                and NICKNAME templates) -> src/apps/caught.lua over src/caught.lua
+--                and NICKNAME templates) -> src/apps/caught.lua over src/caught.lua ; the battle's question
+--                after any other catch (Ui.askYesNo) is the same page
 -- Each wrap is made once per process (`__woobOs*` on the module, the mod instance's code swapped in per load)
 -- and falls back on the game's own screen when ours can't open: the option off, the scene host busy, no window.
 --
@@ -45,10 +46,31 @@ return function(engine, deps)
     return Sh.openScene("caught", (opts and opts.session) or session(), nil, { scene = job, grow = true }) == true
   end
 
+  -- the battle's "give it a nickname?" after a catch that isn't its first: the page, asking it there
+  function Sc.question(prompt, cb)
+    local Battle, Ui = engine("src.core.game3.battle"), engine("src.core.game3.battle.ui")
+    if not Battle or Battle._phase ~= "catch_nickname_prompt" or type(cb) ~= "function" or (Ui and Ui._headless) then return false end
+    if not on("catch") or not (Cg and Sh.openScene) or not Sh.sceneFree() then return false end
+    Sh.sceneClear()
+    local st = Battle._st
+    local job = Cg.again(prompt, cb, function()
+      return Battle._active and Battle._st == st and Battle._phase == "catch_nickname_prompt" or false
+    end)
+    if not job then return false end
+    return Sh.openScene("caught", session(), nil, { scene = job, grow = true }) == true
+  end
+
   local NICK = { CAUGHT_MON = true, NICKNAME = true }
   -- -> the stand-in state (as Naming.open returns its own), or nil: the game's
   function Sc.naming(opts)
     opts = opts or {}
+    -- (typed on the page already: Cg.again's finish)
+    if Cg and Cg.given and opts.template == "CAUGHT_MON" then
+      local nick = Cg.given
+      Cg.given = nil
+      if opts.onDone then opts.onDone(nick) end
+      return { template = opts.template, woobOs = true }
+    end
     if not NICK[opts.template] or opts.hold or not on("catch") or not (Cg and Sh.openScene) or not Sh.sceneFree() then
       return nil
     end
@@ -108,6 +130,15 @@ return function(engine, deps)
       local Dex = engine("src.ui.game3.rse.pokedex")
       wrap(Dex, "showCaughtMon", "__woobOsCaught", function(sp, opts) return Sc.dexPage(sp, opts, "rse") end)
     end
+    local Ui = engine("src.core.game3.battle.ui")
+    wrap(Ui, "askYesNo", "__woobOsNickAsk", function(prompt, cb) return Sc.question(prompt, cb) end)
+    -- (which box it went to, said on our page: not again)
+    wrap(Ui, "push", "__woobOsBoxed", function()
+      local Battle = engine("src.core.game3.battle")
+      return Battle ~= nil and Battle._phase == "catch_pc_msg" and Cg ~= nil and Cg.takeTold() or false
+    end)
+    -- (answered on our page: the picture the dex slides back has nothing to wait for)
+    wrap(Ui, "beginCaughtDexScene", "__woobOsDexBack", function() return Cg ~= nil and Cg.answer ~= nil end)
     local Naming = engine("src.ui.game3.naming")
     wrap(Naming, "open", "__woobOsNick", function(opts) return Sc.naming(opts) end)
     -- (while the state is our stand-in, the game's own screen does nothing: whoever draws or ticks it while

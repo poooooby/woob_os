@@ -72,6 +72,12 @@ return function(H, Gd, K)
     if got ~= nil then return got or nil end
     local img = portrait(sp, mon, 1)
     got = img and { image = img, w = img:getWidth(), h = img:getHeight(), box = math.max(img:getDimensions()) } or false
+    -- (the rows under its feet, as the cart's own height table has them)
+    if got and not (type(mon) == "table" and Gd.isEgg(mon)) then
+      local P, F = engine("src.core.game4.battle.Portrait"), engine("src.core.game4.Forms")
+      local rows = P and F and Gd.call(P.lift, Gd.cart(), F.look(sp, formOf(sp, mon), type(mon) == "table" and mon.pid or 0), false, Gd.female(mon))
+      got.foot = (tonumber(rows) or 0) / 80
+    end
     if type(key) == "number" then pics[key] = got end
     if K.rescissor then K.rescissor() end
     return got or nil

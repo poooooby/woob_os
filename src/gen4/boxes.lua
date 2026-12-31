@@ -482,6 +482,18 @@ return function(H, Gd, Art, deps)
     infos[mon] = got
     return got
   end
+  -- (a repeat catch's page: this one's own facts, read afresh -- its name may change there)
+  function Bx.facts(mon, T)
+    infos[mon] = nil
+    local info = Bx.info(mon, T)
+    infos[mon] = nil
+    local rows = {}
+    local function row(key, value) if value and value ~= "" then rows[#rows + 1] = { label = T(key), value = value } end end
+    row("sum.nature", info.nature)
+    row("sum.ability", info.ability)
+    row("sum.item", info.itemName)
+    return { levelText = info.levelText .. (info.gender == "M" and " \226\153\130" or info.gender == "F" and " \226\153\128" or ""), rows = rows }
+  end
   function Bx.shiny(mon)
     if not mon then return false end
     local got = shinies[mon]

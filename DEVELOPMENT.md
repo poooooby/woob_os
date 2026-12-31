@@ -2793,7 +2793,22 @@ scenes block.
   (`woobOs`), the battle before put back at the end. A move to forget is our summary over the scene (`Mn.forget`, layer
   `woob_map` on top of `woob_scene`: `Sh.frame` goes on to draw it). A catch's page belongs to the capture under way
   (`Game4.capture` starts each with no answer); its nickname goes to the battle once, by the engine's `catch.nickname`
-  hook. Test `tests/gen4_scenes_test.lua`.
+  hook. Any other catch: `Encounter.nickname` stood in for (`question`), Yes answered through `Game4.naming` with `given`.
+  The box line is made by the battle's own `boxNotice` run on a stand-in, said on the page, and the battle's then skipped
+  once (`c.told`). `Art.pic`'s `foot`: the empty rows under a picture's feet, the cart's height table (a/0/0/5; it matches
+  all 493 pictures), so the page stands it on its floor. Test `tests/gen4_scenes_test.lua`.
+- **Any other catch** (`Cg.again`): the battle's `Ui.askYesNo` while `Battle._phase` is `catch_nickname_prompt` ->
+  the same page (`job.first = false`: the Caught stamp, `job.facts` from main.lua over `env.bx.info`, straight to the
+  question). No: the battle's callback gets false. A name: true, and the naming screen it opens at once is answered by
+  `Cg.given` without showing. The box is said on the page after either answer (`job.pcPages`), and the battle's own
+  message then left out once: `Cg.takeTold`, `Ui.push` while the phase is `catch_pc_msg`. `Ui.beginCaughtDexScene`
+  is skipped when the page has answered (nothing to slide back). The Game Boy games: `againPage` in
+  `src/gb/scenes.lua`, a carrier in place of the question; the box is still the battle's own message there.
+- **Upright** (`group` in `src/apps/caught.lua`): the Pokémon, the card, the words and Yes / No side by side under them
+  (`Fx.bubble`'s `below`) are one group in the middle, laid out once from what each needs at most, so nothing moves from
+  the question to the keyboard to the box's message. The card stays over the keyboard when it fits (the name on it as
+  it's typed), else fades; the entry is left out when the picture would be too small. Wide, the Pokémon glides
+  (`glide`) between its place by the card and the middle over the keyboard.
 - **Tests:** `tests/scenes_test.lua` (every Gen 3 game). Drivers in the scratchpad: `evo_driver.lua` (each
   screen called directly, shots), `battle_driver.lua` (a Rare Candy's evolution over our Pokémon menu; a Master
   Ball catch to the PC, the nickname on our page reaching the battle), `evobattle_driver.lua` (a level-up
