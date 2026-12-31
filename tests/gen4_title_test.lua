@@ -1,21 +1,22 @@
 -- The title's menu on HeartGold / SoulSilver (src/titlemenu.lua over src/gen4/title.lua) with the engine's own Title.action and
 -- a real save: the rows in the game's own order, the card, what a press does to the game, New Game asked once, another slot,
 -- Mystery Gift's notice, the screens left to the game.
---   luajit mods/woob_os/tests/gen4_title_test.lua        (from the gen1recomp root)
+--   luajit mods/woob_os/tests/gen4_title_test.lua [heartgold|soulsilver]  (from the gen1recomp root)
+local GAME = arg and arg[1] or "heartgold"
 package.path = "./?.lua;" .. package.path
 love = love or {}
 local ROOT = "mods/woob_os/"
 local okC, Cart = pcall(require, "src.import.gen4.Cart")
-local f0 = okC and io.open("heartgold/rom-cache.complete", "rb")
+local f0 = okC and io.open(GAME .. "/rom-cache.complete", "rb")
 if not f0 then print("gen4_title_test: skipped (HeartGold isn't imported)") return end
 f0:close()
 local cart = Cart.new(function(path)
-  local f = io.open("heartgold/" .. Cart.fileFor(path), "rb")
+  local f = io.open(GAME .. "/" .. Cart.fileFor(path), "rb")
   if not f then return nil end
   local d = f:read("*a")
   f:close()
   return d
-end, "heartgold")
+end, GAME)
 -- (pictures nobody looks at)
 local pic = setmetatable({}, { __index = function(_, k)
   if k == "getDimensions" then return function() return 8, 8 end end
@@ -44,7 +45,7 @@ local stack = { states = {} }
 function stack:push(s) self.states[#self.states + 1] = s end
 function stack:pop() return table.remove(self.states) end
 local sounds = {}
-local game = { cart = cart, version = "heartgold", player = p, dialogue = require("src.core.game4.Dialogue").new(cart), time = 0,
+local game = { cart = cart, version = GAME, player = p, dialogue = require("src.core.game4.Dialogue").new(cart), time = 0,
                stack = stack, input = {}, effect = function() end,
                audio = { effect = function(_, id) sounds[#sounds + 1] = id end, cry = function() end, play = function() end } }
 require('src.core.Input').state = {}
@@ -125,7 +126,7 @@ check("its time", c.hours == 23 and c.minutes == 7)
 check("its Pokedex", c.dex == 3, c.dex)
 check("its party", #c.mons == math.min(6, #p.party) and #c.bars == #c.mons)
 check("its Badges are eight yes / no", #c.badges == 8 and type(c.badges[1]) == "boolean")
-check("the game's name", s.m.title == T("title.game.heartgold"), s.m.title)
+check("the game's name", s.m.title == T("title.game." .. GAME), s.m.title)
 
 -- ------- the keys
 heard = 0

@@ -1,19 +1,20 @@
 -- The map's objectives on HeartGold / SoulSilver (src/gen4/objectives.lua) over the real cart; skipped without HeartGold:
 --   luajit mods/woob_os/tests/gen4_objectives_test.lua
+local GAME = arg and arg[1] or "heartgold"
 package.path = "./?.lua;" .. package.path
 love = love or {}
 local ROOT = "mods/woob_os/"
 local okC, Cart = pcall(require, "src.import.gen4.Cart")
-local f0 = okC and io.open("heartgold/rom-cache.complete", "rb")
+local f0 = okC and io.open(GAME .. "/rom-cache.complete", "rb")
 if not f0 then print("gen4_objectives_test: skipped (HeartGold isn't imported)") return end
 f0:close()
 local cart = Cart.new(function(path)
-  local f = io.open("heartgold/" .. Cart.fileFor(path), "rb")
+  local f = io.open(GAME .. "/" .. Cart.fileFor(path), "rb")
   if not f then return nil end
   local d = f:read("*a")
   f:close()
   return d
-end, "heartgold")
+end, GAME)
 -- (pictures nobody looks at)
 local pic = setmetatable({}, { __index = function(_, k)
   if k == "getDimensions" then return function() return 8, 8 end end
@@ -42,7 +43,7 @@ local stack = { states = {} }
 function stack:push(s) self.states[#self.states + 1] = s end
 function stack:pop() return table.remove(self.states) end
 local sounds = {}
-local game = { cart = cart, version = "heartgold", player = p, dialogue = require("src.core.game4.Dialogue").new(cart), time = 0,
+local game = { cart = cart, version = GAME, player = p, dialogue = require("src.core.game4.Dialogue").new(cart), time = 0,
                stack = stack, input = {}, effect = function() end,
                audio = { effect = function(_, id) sounds[#sounds + 1] = id end, cry = function() end, play = function() end } }
 require('src.core.Input').state = {}
@@ -62,7 +63,7 @@ local Gd = load("src/gen4/data.lua")(H)
 if type(Gd) ~= "table" then error("no data") end
 
 -- ------- the map's objectives, read from the cart's own scripts
-H.gameId = function() return "heartgold" end
+H.gameId = function() return GAME end
 local M = load("src/gen4/map3d.lua")(H, Gd, { place = tostring, log = print })
 local logged = {}
 local function make()
@@ -117,7 +118,8 @@ check("done: shown", rows("s211")["Clear the Slowpoke Well"].done == true)
 s.vars["16545"] = 1
 check("a beat by its variable", rows("s206")["Wake the legendary beasts"].done == true)
 -- (the version: Bell Tower's Leader's gift isn't Pewter's)
-check("HeartGold: the Silver Wing at Pewter", rows("s140")["Silver Wing"] and not rows("s140")["Rainbow Wing"])
+local ss = GAME == "soulsilver"
+check("the other wing at Pewter: Silver on HeartGold, Rainbow on SoulSilver", rows("s140")[ss and "Rainbow Wing" or "Silver Wing"] and not rows("s140")[ss and "Silver Wing" or "Rainbow Wing"])
 H.gameId = function() return "soulsilver" end
 Ob = make()
 Ob.finish()

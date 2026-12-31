@@ -1,21 +1,22 @@
 -- The GPS on HeartGold / SoulSilver (src/gps/read4.lua, src/gen4/gps.lua) with the cart's own land: every step of the walk
 -- against the engine's World:step, every warp against World:warp, routes across Johto and Kanto with the story's gates, the
 -- map window's side (a town's spot, the line) and the field's arrow.
---   luajit mods/woob_os/tests/gen4_gps_test.lua        (from the gen1recomp root)
+--   luajit mods/woob_os/tests/gen4_gps_test.lua [heartgold|soulsilver]  (from the gen1recomp root)
+local GAME = arg and arg[1] or "heartgold"
 package.path = "./?.lua;" .. package.path
 love = love or {}
 local ROOT = "mods/woob_os/"
 local okC, Cart = pcall(require, "src.import.gen4.Cart")
-local f0 = okC and io.open("heartgold/rom-cache.complete", "rb")
+local f0 = okC and io.open(GAME .. "/rom-cache.complete", "rb")
 if not f0 then print("gen4_gps_test: skipped (HeartGold isn't imported)") return end
 f0:close()
 local cart = Cart.new(function(path)
-  local f = io.open("heartgold/" .. Cart.fileFor(path), "rb")
+  local f = io.open(GAME .. "/" .. Cart.fileFor(path), "rb")
   if not f then return nil end
   local d = f:read("*a")
   f:close()
   return d
-end, "heartgold")
+end, GAME)
 -- (pictures nobody looks at)
 local pic = setmetatable({}, { __index = function(_, k)
   if k == "getDimensions" then return function() return 8, 8 end end
@@ -44,7 +45,7 @@ local stack = { states = {} }
 function stack:push(s) self.states[#self.states + 1] = s end
 function stack:pop() return table.remove(self.states) end
 local sounds = {}
-local game = { cart = cart, version = "heartgold", player = p, dialogue = require("src.core.game4.Dialogue").new(cart), time = 0,
+local game = { cart = cart, version = GAME, player = p, dialogue = require("src.core.game4.Dialogue").new(cart), time = 0,
                stack = stack, input = {}, effect = function() end,
                audio = { effect = function(_, id) sounds[#sounds + 1] = id end, cry = function() end, play = function() end } }
 require('src.core.Input').state = {}
@@ -72,7 +73,7 @@ local K = setmetatable({ X = function(x) return x end, Y = function(y) return y 
 local save = { get = function(_, k) return store[k] end, set = function(_, k, v) store[k] = v end }
 local Gps = load("src/gen4/gps.lua")(H, Gd, { graph = load("src/gps/graph.lua"), route = load("src/gps/route.lua"),
   arrow = load("src/gps/arrow.lua"), reader = reader, K = K, save = save, version = "t", engine = "t",
-  gameId = function() return "heartgold" end, on = function() return settings end,
+  gameId = function() return GAME end, on = function() return settings end,
   center = function(map) return (Names[map] or ""):find("POKECENTER_1F$") ~= nil end,
   notify = function(kind, d) told[#told + 1] = kind .. ":" .. tostring(d.name) end,
   log = function(...) logged[#logged + 1] = string.format(...) end })

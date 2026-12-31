@@ -1,20 +1,21 @@
 -- HeartGold / SoulSilver's models (src/gen4/*.lua, src/gen4/apps.lua) over the real cart: Boxes, the Bag, Mail, the
 -- Mart, the port and the play-tied apps. Needs HeartGold imported (skipped without it).
---   luajit mods/woob_os/tests/gen4_models_test.lua        (from the gen1recomp root)
+--   luajit mods/woob_os/tests/gen4_models_test.lua [heartgold|soulsilver]  (from the gen1recomp root)
+local GAME = arg and arg[1] or "heartgold"
 package.path = "./?.lua;" .. package.path
 love = love or {}
 local ROOT = "mods/woob_os/"
 local okC, Cart = pcall(require, "src.import.gen4.Cart")
-local f0 = okC and io.open("heartgold/rom-cache.complete", "rb")
+local f0 = okC and io.open(GAME .. "/rom-cache.complete", "rb")
 if not f0 then print("gen4_models_test: skipped (HeartGold isn't imported)") return end
 f0:close()
 local cart = Cart.new(function(path)
-  local f = io.open("heartgold/" .. Cart.fileFor(path), "rb")
+  local f = io.open(GAME .. "/" .. Cart.fileFor(path), "rb")
   if not f then return nil end
   local d = f:read("*a")
   f:close()
   return d
-end, "heartgold")
+end, GAME)
 
 local n, bad = 0, 0
 local function check(what, ok, more)
@@ -25,12 +26,13 @@ math.randomseed(7)
 
 local function player()
   local p = require("tests.gen4.support.goldenrod_save")(0, 155)
+  p.version = GAME
   -- (what every Continue does to a save)
   require("src.core.game4.SaveCheck").prepare(cart, p)
   return p
 end
 local Dialogue = require("src.core.game4.Dialogue")
-local game = { cart = cart, version = "heartgold", player = player(), dialogue = Dialogue.new(cart), time = 0,
+local game = { cart = cart, version = GAME, player = player(), dialogue = Dialogue.new(cart), time = 0,
                effect = function() end }
 local cried = 0
 game.audio = { cry = function() cried = cried + 1 end, effect = function() end }
@@ -346,7 +348,7 @@ do
     local EvM, HkM, data = require("src.mods.Events"), require("src.mods.Hooks"), {}
     game.data = data
     require("src.mods.DSRecords").bind(data, game)
-    local loader = { generation = 4, version = "heartgold", events = EvM.new(), hooks = HkM.new(), _game = function() return game end }
+    local loader = { generation = 4, version = GAME, events = EvM.new(), hooks = HkM.new(), _game = function() return game end }
     local api = require("src.mods.UnifiedCallbacks").new(loader, "woob_os")
     Play.attach({ events = api.events }, J)
     local caught, wins = J.count("caught"), J.count("trainer")

@@ -1,20 +1,21 @@
 -- HeartGold / SoulSilver's 3D map (src/gen4/map3d.lua, map3d_land.lua) over the real cart, and the host's hold on the
 -- game's own map. Needs HeartGold imported (skipped without it).
---   luajit mods/woob_os/tests/gen4_map_test.lua        (from the gen1recomp root)
+--   luajit mods/woob_os/tests/gen4_map_test.lua [heartgold|soulsilver]  (from the gen1recomp root)
+local GAME = arg and arg[1] or "heartgold"
 package.path = "./?.lua;" .. package.path
 love = love or {}
 local ROOT = "mods/woob_os/"
 local okC, Cart = pcall(require, "src.import.gen4.Cart")
-local f0 = okC and io.open("heartgold/rom-cache.complete", "rb")
+local f0 = okC and io.open(GAME .. "/rom-cache.complete", "rb")
 if not f0 then print("gen4_map_test: skipped (HeartGold isn't imported)") return end
 f0:close()
 local cart = Cart.new(function(path)
-  local f = io.open("heartgold/" .. Cart.fileFor(path), "rb")
+  local f = io.open(GAME .. "/" .. Cart.fileFor(path), "rb")
   if not f then return nil end
   local d = f:read("*a")
   f:close()
   return d
-end, "heartgold")
+end, GAME)
 
 local n, bad = 0, 0
 local function check(what, ok, more)
@@ -27,7 +28,7 @@ local p = require("tests.gen4.support.goldenrod_save")(0, 155)
 require("src.core.game4.SaveCheck").prepare(cart, p)
 p.badgeSet = {}
 for i = 0, 40 do p.flags[tostring(0x9B0 + i)] = nil end
-local game = { cart = cart, version = "heartgold", player = p, time = 0, effect = function() end }
+local game = { cart = cart, version = GAME, player = p, time = 0, effect = function() end }
 game.world = require("src.core.game4.World").new(cart)
 local refused = {}
 local H = { gen = 4, family = "hgss", game = function() return game end, session = function() return game.player end }
@@ -141,7 +142,7 @@ do
   orig.new = FlyMap.new
   local MODULES = { ["src.core.game4.FlyMap"] = FlyMap, ["src.core.game4.field.Events"] = { begin = function() end } }
   local on, asked = true, nil
-  local G = { version = "heartgold", player = p, stack = { states = {} }, events = {} }
+  local G = { version = GAME, player = p, stack = { states = {} }, events = {} }
   local make = load("src/gen4/host.lua")
   local host = make({ game = G }, { enabled = function() return on end,
     require = function(name) return MODULES[name] or {} end })
