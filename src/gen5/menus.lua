@@ -295,6 +295,18 @@ return function(H, Gd, deps)
       end)
       return true
     end)
+    -- the Town Map: Fly's, and the one in the Bag. Ours answers as it does, with the place to fly to (START: the game's own)
+    Mn.wrap("src.core.game5.menu.TownMap", "open", function(g, mode)
+      if cur or not (deps.map and deps.map() and Sh.openMapScreen) then return nil end
+      local place, classic
+      local m = Mn.ask(g, {}, function(done)
+        return Sh.openMapScreen({ session = g.player, mode = mode == "fly" and "fly" or "town",
+          onPick = function(_, p) place = p and p.spawn and p.entry or nil done() end, onClose = done,
+          classic = function() classic = true done() end })
+      end)
+      if not m or classic then return nil end
+      return true, place
+    end)
     -- (and from the Ready list, in an event already)
     Mn.wrap("src.core.game5.Apps", "open", function(g, choice)
       if choice == 3 and not cur and not inDex then

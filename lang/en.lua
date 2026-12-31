@@ -2141,6 +2141,7 @@ return {
     ["map.region.sevii45"] = "Sevii Islands 4-5",
     ["map.region.sevii67"] = "Sevii Islands 6-7",
     ["map.region.hoenn"] = "Hoenn",
+    ["map.region.unova"] = "Unova",
     ["map.hint.go"] = "Move",
     ["map.hint.turn"] = "Turn",
     ["map.hint.zoom"] = "Zoom",

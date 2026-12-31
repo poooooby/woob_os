@@ -2202,6 +2202,15 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
   save is written in the very answer to its question, so that answer waits until "Saving" has been drawn. A tap has our
   sound: the game's own is kept quiet for that press.
 - **START's Pokedex** (`menus.lua` `dex`): choice 3 of `Game5:menuAction`, and of `Apps.open` from the Ready list.
+- **The 3D map**: `src/gen5/map3d.lua` (the model: one region, "unova", 58 x 54 units of 16 squares; the 61 Town Map
+  places) and `src/gen5/map3d_land.lua` (the land: the engine's own `field.Scene` decodes each block, we lay its meshes
+  and pictures out again as one solid and one see-through mesh a block over array images, with the hour's four lamps).
+  It takes about a second, in slices, and is made again when the season changes. What lies on a matrix of its own
+  (Castelia, the bridges, Black City / White Forest, the League, Anville Town) is fitted in by `INSETS`; `trim` leaves
+  out their painted skies and their own sea. The gaps of the big matrix are forest where land is round them, sea where
+  the edge reaches them. Under it all lies one more sheet of sea (`DEEP`): some blocks have holes.
+  `Mn.wrap(TownMap, "open")` in `src/gen5/menus.lua` answers Fly and the Bag's Town Map with a place, as the game's own
+  does. Test `tests/gen5_map_test.lua [black|white]`.
 - Tests `tests/gen5_host_test.lua`, `tests/gen5_startpad_test.lua [black|white]`, `tests/gen5_title_test.lua [black|white]`, `tests/gen5_dialogue_test.lua [black|white]`, `tests/gen5_scenes_test.lua [black|white]`, `tests/gen5_battlepad_test.lua [black|white]`, `tests/gen5_battleui_test.lua [black|white]`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
   save check after each model's changes; `DEX=1` prints pages).
 

@@ -1123,6 +1123,7 @@ return {
     ["map.region.sevii45"] = "ナナシマ 4-5",
     ["map.region.sevii67"] = "ナナシマ 6-7",
     ["map.region.hoenn"] = "ホウエン",
+    ["map.region.unova"] = "イッシュ",
     ["map.hint.go"] = "いどう",
     ["map.hint.turn"] = "まわす",
     ["map.hint.zoom"] = "ズーム",

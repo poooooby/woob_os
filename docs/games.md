@@ -112,7 +112,9 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
   Battle Competition; then Professor Juniper's introduction, with WoobOS's keyboard for your name.
 - **Touch START** (off unless you turn it on): the field menu as big keys, with the Ready list, WoobPad and your party on
   them, and SAVE on a page of its own. On one screen; with both screens shown the menu is the game's own.
-- **Still the game's own:** the Town Map.
+- **The 3D map** of Unova, made of the game's own land, buildings and light, by the season and the time of day: Castelia's
+  towers, the bridges, the Village Bridge's houses, and Black City or White Forest as yours has grown. It's an app on the
+  PC and WoobPad, and opens for the Town Map and for Fly. **Classic** (START) shows the game's own.
 
 ## Item pictures on the Game Boy games
 

@@ -10,7 +10,8 @@ local OWN = { host = true, art = true, pixels = true, mail = true, hall = true,
               -- (Gen 4's with what differs put over them, or its very own)
               data = "over", port = "over", items = "over", boxes = "over", play = "over", dex = "over", mart = "gen4",
               party = "over", bag = true, menus = true, offscreen = true, battle = true, battleui = true, battlepad = true, realshop = true, trainercard = "over", options = "over",
-              pokecenter = true, scenes = true, dialogue = true, title = true, newgame = true, startpad = true }
+              pokecenter = true, scenes = true, dialogue = true, title = true, newgame = true, startpad = true,
+              map3d = true, map3d_land = true }
 
 return function(mod, loadSibling, fontData)
   local gen = mod.generation == 5 and 5 or 4
@@ -60,7 +61,7 @@ return function(mod, loadSibling, fontData)
   -- what there is of WoobOS here: the options' rows (the engine's own list and the Settings app's) and that app's sections
   local FEATURES = {}
   local HAS5 = "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
-    .. "language wallpaper display notify watch game features swarms modernUi modernMenus pokedex "
+    .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle touchBattle battleUi battleNumbers touchMatchup realShops menuTrainerCard menuOptions pokecenter menuEvolution menuCatch dialogueBoxes titleMenu touchStart"
   for k in (gen == 5 and HAS5 or "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
@@ -246,9 +247,15 @@ return function(mod, loadSibling, fontData)
     end,
   }) or nil
   if MAP.scene and MAP.render and MAP.model and MAP.land and Play then
+    -- (asked every frame: the table made once a second)
+    local at, hour, minute = nil, 12, 0
     local function now()
-      local t = os.date("*t")
-      return t.hour, t.min
+      local s = os.time()
+      if s ~= at then
+        local t = os.date("*t", s)
+        at, hour, minute = s, t.hour, t.min
+      end
+      return hour, minute
     end
     local Gd = env.gd
     env.map3d = {
@@ -742,7 +749,7 @@ return function(mod, loadSibling, fontData)
       Sh = Sh, base = env.mart, T = T, makeShop = makeShop, themes = Themes, clerk = env.clerk, place = env.bx.placeName,
       standIn = Off.standIn, log = warn, on = function() return Sh.enabled() and SC.tree.on("realShops", true) end }) or nil
     env.realShop = Shop
-    Mn = G4.menus(Host, env.gd, { Sh = Sh, os = Off, battle = Bt, party = env.party, T = T, shop = Shop, card = function() return SC.card end, options = function() return SC.gameOptions end, log = warn, now = env.now,
+    Mn = G4.menus(Host, env.gd, { map = function() return env.map3d ~= nil and Sh.enabled() end, Sh = Sh, os = Off, battle = Bt, party = env.party, T = T, shop = Shop, card = function() return SC.card end, options = function() return SC.gameOptions end, log = warn, now = env.now,
       on = function(kind, battle)
         if battle and SC.tree.menu("menuBattle") ~= true then return false end
         return Sh.enabled() and SC.tree.menu(KEY[kind]) == true

@@ -1122,6 +1122,7 @@ return {
     ["map.region.sevii45"] = "Islas Sete 4-5",
     ["map.region.sevii67"] = "Islas Sete 6-7",
     ["map.region.hoenn"] = "Hoenn",
+    ["map.region.unova"] = "Teselia",
     ["map.hint.go"] = "Ir",
     ["map.hint.turn"] = "Girar",
     ["map.hint.zoom"] = "Zoom",
