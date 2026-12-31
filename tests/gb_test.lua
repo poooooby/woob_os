@@ -2441,7 +2441,8 @@ do
                               { __index = require("src.battle.BattleState") })
   else
     fakeBattle = setmetatable({ screenId = "Gen2BattleState", isBattle = true, battle = { enemy = caught }, game = game,
-                                advanceQueue = function(self) self.advanced = true end },
+                                advanceQueue = function(self) self.advanced = true end,
+                                update = function() end },
                               { __index = require("src.ui.gen2.BattleState") })
   end
   table.insert(stack.states, fakeBattle)
@@ -2469,17 +2470,53 @@ do
     T.check(fakeBattle.advanced == true and fakeBattle.phase == "resolving", "the battle's question: not asked, on it goes")
   end
   T.eq(caught.nickname, "RATS", "the name from the page")
-  -- (no page answer: the battle asks as ever)
+  -- any other catch: the battle's question on the page, with that one's own facts
+  local again = newMon("PIDGEY", 7)
+  fakeBattle.advanced, fakeBattle.phase = nil, nil
+  local function askAgain(mon)
+    if GEN == 1 then stack:push(fakeBattle:askNicknameUI(mon, "PIDGEY")) else fakeBattle:askNickname(mon) end
+    frame(2)
+  end
+  askAgain(again)
+  local jobA = Ts.isOpen() and Ts.state().ctx.scene
+  T.check(Sh.sceneOpen("caught") and jobA and jobA.first == false and jobA.registered() == nil, "a repeat catch: the page")
+  T.check(jobA and jobA.facts and jobA.facts.levelText:find("7") and #jobA.facts.rows >= 1, "with its own level and HP")
+  T.check(typeName("ZIP"), "Yes: the keyboard")
+  T.check(drive(function() return not Ts.isOpen() and #stack.states == base1 end, 600), "closed, the battle on top again")
+  T.eq(again.nickname, "ZIP", "the name on the Pokémon")
+  if GEN == 2 then T.check(fakeBattle.advanced == true and fakeBattle.phase == "resolving", "and on it goes") end
+  local none = newMon("PIDGEY", 8)
+  local nick0 = none.nickname
+  fakeBattle.advanced = nil
+  askAgain(none)
+  T.check(drive(function() local s = sceneState() return s ~= nil and s.words.ask == true end, 1500), "another: asked")
+  if sceneState() then sceneState().words.full = true end
+  pressedNow = { down = true }
+  frame(1)
+  T.check(sceneState() and sceneState().words.sel == 2, "Down: No")
+  pressedNow = { a = true }
+  frame(1)
+  T.check(drive(function() return not Ts.isOpen() and #stack.states == base1 end, 900) and none.nickname == nick0, "No: no name, closed")
+  -- (our page off: the battle asks as ever)
   local other = newMon("SPEAROW", 4)
+  local scenes0 = Sh.openScene
+  Sh.openScene = function() return false end
+  if GEN == 1 then
+    local c = fakeBattle:askNicknameUI(other, "SPEAROW")
+    T.check(type(c) == "table" and c.fallback ~= nil, "ours can't open: the game's own to fall back on")
+  end
   if GEN == 1 then
     -- (headless the game's own question has no ROM text to say: its error is the game's, not ours)
     local okQ, q2 = pcall(fakeBattle.askNicknameUI, fakeBattle, other, "SPEAROW")
-    T.check(not okQ or (type(q2) == "table" and q2.choice ~= nil), "another catch: the game's own question")
+    T.check(okQ and type(q2) == "table", "another catch: ours, or the game's own question")
   else
     fakeBattle.advanced = nil
     fakeBattle:askNickname(other)
-    T.check(fakeBattle.phase == "ask-nickname", "another catch: the game's own question")
+    frame(2)
+    T.check(not Ts.isOpen() and stack:top() == fakeBattle and fakeBattle.phase == "ask-nickname" and fakeBattle.message ~= nil,
+            "ours can't open: the game's own question")
   end
+  Sh.openScene = scenes0
   while #stack.states >= base1 do stack:pop() end
 
   -- a nickname, the naming screen's (a gift, an Egg, the Name Rater)

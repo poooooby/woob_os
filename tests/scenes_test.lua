@@ -404,6 +404,116 @@ do
        "the battle keeps the species' name, no question")
 end
 
+-- ------- any other catch: the battle's question on the page, the box said there and not twice
+do
+  local Battle, Ui = require("src.core.game3.battle"), require("src.core.game3.battle.ui")
+  local CatchSeq = require("src.core.game3.battle.catch_seq")
+  local a0, st0, ph0, hl0, res0, log0 = Battle._active, Battle._st, Battle._phase, Ui._headless, CatchSeq.catchResult, Ui._log
+  local sp = P.speciesFromNational(16)
+  local kept = {} for i, m in ipairs(s.party) do kept[i] = m end
+  s.party = {}
+  Party.giveMon(s, sp, 12)
+  local mon = s.party[1]
+  s.party = kept
+  local res = { mon = mon, location = "party" }
+  CatchSeq.catchResult = function() return res end
+  Battle._active, Battle._st, Ui._headless, Ui._log = true, {}, false, {}
+  local function ask(cb)
+    Battle._phase = "catch_nickname_prompt"
+    Ui.askYesNo("Give a nickname to\nthe captured PIDGEY?", cb)
+  end
+  local yes, name
+  -- (as the engine's own: Yes opens the naming screen, whose name ends it)
+  local function engineCb(v)
+    yes = v
+    if v then
+      Battle._phase = "catch_naming"
+      Naming.open({ template = "CAUGHT_MON", maxLen = 10, species = sp, seed = "PIDGEY", sentToPc = res.location == "pc",
+                    onDone = function(n) name = n Battle._phase = "ending" end })
+    else
+      Battle._phase = res.location == "pc" and "catch_pc_msg" or "ending"
+      if res.location == "pc" then Ui.push("PIDGEY was sent to the PC.") end
+    end
+  end
+  ask(engineCb)
+  T.check(Sh.sceneOpen("caught") and yes == nil and wst().kb == nil, "a repeat catch: the page, the battle's question held")
+  local job = Ts.state().ctx and Ts.state().ctx.scene
+  T.check(job and job.first == false and job.facts and job.facts.levelText:find("12") and #job.facts.rows >= 2, "this one's level, nature, ability")
+  T.check(waitFor(asking, 200), "straight to the question")
+  local kb = garbageOf(60)
+  T.check(kb < 0.5, ("its page: next to no garbage (%.3f KB a frame)"):format(kb))
+  K.setTextScale(1.3)
+  T.check(pcall(frame, 10), "its page at 130%")
+  K.setTextScale(1)
+  frame(1, "a")
+  T.check(waitFor(function() return wst().kb ~= nil end, 60) and typeWord("Zip"), "Yes: the keyboard")
+  frame(1, "start")
+  frame(1, "a")
+  T.check(waitFor(function() return not Sh.sceneOpen() end, 60) and yes == true and name == "Zip" and not Naming.isOpen(),
+          "the name to the game at once, no second keyboard")
+  -- (upright: one group -- the Pokémon stays where it is from the question to the keyboard)
+  do
+    local w0, h0 = VP.width, VP.height
+    VP.width, VP.height = 480, 1040
+    yes, name = nil, nil
+    ask(engineCb)
+    T.check(waitFor(asking, 200), "upright: the question")
+    frame(20)
+    local at, size = wst().place.cy, wst().place.size
+    frame(1, "right")
+    T.check(wst().words.sel == 2, "Yes / No side by side: Right goes to No")
+    frame(1, "left")
+    frame(1, "a")
+    T.check(waitFor(function() return wst().kb ~= nil end, 60), "the keyboard")
+    frame(40)
+    T.check(math.abs(wst().place.cy - at) < 0.01 and math.abs(wst().place.size - size) < 0.01, "the Pokémon hasn't moved")
+    local kb1 = garbageOf(40)
+    T.check(kb1 < 0.5, ("next to no garbage upright (%.3f KB a frame)"):format(kb1))
+    K.setTextScale(1.3)
+    T.check(pcall(frame, 5), "at 130% too")
+    K.setTextScale(1)
+    for _, h in ipairs({ 420, 520, 640 }) do
+      VP.height = h
+      T.check(pcall(frame, 3), "480 x " .. h)
+    end
+    frame(1, "start")
+    frame(1, "a")
+    T.check(waitFor(function() return not Sh.sceneOpen() end, 60) and yes == false, "OK with nothing typed: no name")
+    VP.width, VP.height = w0, h0
+  end
+  -- (No, and it went to the PC: said on the page, the battle's line left out; the next line isn't)
+  local okSaid, said = pcall(require("src.core.game3.storage").pcTransferMessage, s, "PIDGEY", false)
+  res.location, yes, name = "pc", nil, nil
+  ask(engineCb)
+  T.check(waitFor(asking, 200), "another, to the PC")
+  frame(1, "down")
+  frame(1, "a")
+  local n0 = #Ui._log
+  if okSaid and type(said) == "string" and said ~= "" then
+    T.check(waitFor(function() return wst() and wst().words.pages ~= nil and not wst().words.ask end, 60) and yes == nil, "No: the box, on the page")
+    T.check(pressUntil(function() return not Sh.sceneOpen() end) and yes == false, "then closed, the answer given")
+    T.eq(#Ui._log, n0, "the battle's own line: not said twice")
+    Battle._phase = "catch_pc_msg"
+    Ui.push("A line of its own.")
+    T.eq(#Ui._log, n0 + 1, "the next one said")
+  else
+    T.check(pressUntil(function() return not Sh.sceneOpen() end) and yes == false, "closed, the answer given")
+  end
+  -- (the battle gone from under it: ours goes too; a question of the battle's that isn't this one is its own)
+  res.location, yes = "party", nil
+  ask(engineCb)
+  Battle._active = false
+  frame(3)
+  T.check(not Sh.sceneOpen() and yes == nil, "the battle ended from outside: closed quietly")
+  Battle._active, Battle._phase = true, "choosing"
+  pcall(Ui.askYesNo, "Will you switch?", function() end)
+  T.check(not Sh.sceneOpen(), "another question: the battle's")
+  Ui._pendingYesNo = nil
+  pcall(function() require("src.ui.game3.message").close() end)
+  Ui._queue = {}
+  Battle._active, Battle._st, Battle._phase, Ui._headless, CatchSeq.catchResult, Ui._log = a0, st0, ph0, hl0, res0, log0
+end
+
 -- ------- the naming screen for a Pokémon: ours
 do
   local sp = P.speciesFromNational(25)

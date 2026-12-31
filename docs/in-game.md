@@ -157,8 +157,12 @@ game's question, whether to give it a nickname. Yes brings up a keyboard like a 
 small ones after the first, and the game's marks (0-9 ! ? ♂ ♀ / - … “ ” ‘ ’ , .), up to ten letters. The
 battle doesn't ask again.
 
-Every Pokémon's nickname uses the same keyboard: a catch you've caught before, an Egg that hatched, a gift,
-the Name Rater. This is the same on every game.
+A Pokémon you've caught before gets the page too, with a Caught stamp and that one's own details in place of the
+entry: its level and gender, its nature, ability and held item (its HP and held item on the Game Boy games). With
+your party full, FireRed, LeafGreen, Ruby, Sapphire and Emerald say on the page which box it went to.
+
+Every Pokémon's nickname uses the same keyboard: a catch, an Egg that hatched, a gift, the Name Rater. This is
+the same on every game.
 On a controller, the D-pad moves over the keys, A types, B deletes a letter, START jumps to OK and SELECT
 changes the letters. OK with the name left blank gives no nickname.
 

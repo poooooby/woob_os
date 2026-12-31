@@ -3,18 +3,22 @@
 --           Ruby / Sapphire / Emerald's showCaughtMon): the Pokémon's page, then the game's question --
 --           give it a nickname? -- answered here; the answer waits for the battle's own question
 --           (the engine's catch.nickname hook, src/scenes.lua: Sc.nickFor), which then isn't asked
+--   "again" in place of the battle's question after any other catch (its Ui.askYesNo): the same page with this
+--           Pokémon's own facts; a name goes on through the naming screen's callback (Cg.given)
+--   Both say where a catch sent to the PC went, in the game's words, so the battle doesn't (Cg.takeTold).
 --   "name"  in place of the naming screen for a Pokémon (the templates CAUGHT_MON and NICKNAME: a catch, an
 --           Egg hatching, a gift, the Name Rater): the keyboard at once; a catch sent to the PC says so after
 -- The game hears back as from its own screens: the dex's onDone (Emerald's with the picture it slides back),
 -- the naming screen's onDone(name) with its open flag down first.
 --
 --   Cg = Caught(engine, deps)     deps: kit, T, log, dexInfo(sp) -> { numText, category, heightText,
---                                 weightText, description } | nil
---   job = Cg.dex(sp, opts, family) | Cg.name(opts, stand) (stand: the naming screen's stand-in state)
+--                                 weightText, description } | nil ; facts(mon) -> { levelText, rows of
+--                                 { label, value } } | nil
+--   job = Cg.dex(sp, opts, family) | Cg.again(prompt, cb, alive) | Cg.name(opts, stand) (stand: the naming screen's stand-in state)
 --     job.kind ; job.sp ; job.mon (nil when unknown) ; job.name (the species, titled) ; job.nick ;
 --     job.types() -> t1, t2 ; job.pic() -> { image, box } | nil ; job.info (the page, "dex") ; job.ball (an item)
 --     job.max ; job.seed ; job.title ; job.ask() -> the question's pages ("dex") ; job.pcPages(nick) -> pages | nil
---     job.registered() -> the words for the page ; job.cry() ; job.alive() -> false once the game let it go
+--     job.registered() -> the words for the page | nil ; job.first (its first catch) ; job.facts ; job.cry() ; job.alive() -> false once the game let it go
 --     job.finish(answer) ("dex": a name, false for no; "name": the name) ; job.abandon()
 --   Cg.answer -> { sp, personality, nick } | nil (a dex page's answer, until the battle asks)
 
@@ -79,10 +83,29 @@ return function(engine, deps)
     return job
   end
 
+  -- (where a catch sent to the PC went, with the name it has now: the game's words -> pages, or nil)
+  local function transfer(s, nick)
+    local Storage, Runtime = engine("src.core.game3.storage"), engine("src.core.game3.runtime")
+    s = s or (Runtime and call(Runtime.getSession))
+    if not (Storage and s) then return nil end
+    local text = call(Storage.pcTransferMessage, s, nick, call(Storage.isDestinationBoxFull, s))
+    if type(text) ~= "string" or text == "" then return nil end
+    return pages(text)
+  end
+
+  -- (said on our page: the battle's own message left out, once)
+  local told = false
+  function Cg.takeTold()
+    local was = told
+    told = false
+    return was
+  end
+
   -- ------- after a first catch: its page, then the nickname
 
   function Cg.dex(sp, opts, family)
     opts = opts or {}
+    told, Cg.given = false, nil
     sp = tonumber(sp) or 1
     local P = engine("src.core.game3.pokemon")
     local mon, res = caughtMon()
@@ -95,7 +118,7 @@ return function(engine, deps)
     local shiny = opts.shiny
     if shiny == nil and mon then shiny = call(P and P.isShiny, mon) == true end
     local job = base({ kind = "dex", family = family, max = 10 }, sp, mon, pid, shiny)
-    job.toPc = type(res) == "table" and res.location == "pc"
+    job.toPc, job.first = type(res) == "table" and res.location == "pc", true
     job.info = deps.dexInfo and call(deps.dexInfo, sp) or nil
     local name = tostring(mon and call(P and P.displayMonName, mon) or call(P and P.name, sp) or "?")
     job.seed = name
@@ -108,7 +131,11 @@ return function(engine, deps)
       if type(got) == "string" and got ~= "" then return pages(got) end
       return { T.f("caught.ask", job.name) }
     end
-    function job.pcPages() return nil end
+    function job.pcPages(nick)
+      local got = job.toPc and transfer(opts.session, nick) or nil
+      told = got ~= nil
+      return got
+    end
     function job.alive() return true end
     local done = false
     function job.finish(answer)
@@ -130,6 +157,48 @@ return function(engine, deps)
       if not ok then log("after the catch's page: %s", tostring(err)) end
     end
     function job.abandon() done = true end
+    return job
+  end
+
+  -- ------- after any other catch: the page in place of the battle's question
+
+  function Cg.again(prompt, cb, alive)
+    told, Cg.given = false, nil
+    local P = engine("src.core.game3.pokemon")
+    local mon, res = caughtMon()
+    local sp = mon and tonumber(call(P and P.speciesOf, mon))
+    if not sp then return nil end
+    local job = base({ kind = "dex", max = 10 }, sp, mon, mon.personality or 0, call(P and P.isShiny, mon) == true)
+    job.toPc, job.first = res.location == "pc", false
+    job.info = deps.dexInfo and call(deps.dexInfo, sp) or nil
+    job.facts = deps.facts and call(deps.facts, mon) or nil
+    job.seed = tostring(call(P and P.displayMonName, mon) or call(P and P.name, sp) or "?")
+    local Naming = engine("src.ui.game3.naming")
+    job.title = Naming and call(Naming.monTitle, call(P and P.name, sp) or job.seed) or job.seed
+    function job.registered() return nil end
+    function job.ask()
+      local got = type(prompt) == "string" and pages(prompt) or { "" }
+      return got[1] ~= "" and got or { T.f("caught.ask", job.name) }
+    end
+    function job.pcPages(nick)
+      local got = job.toPc and transfer(nil, nick) or nil
+      told = got ~= nil
+      return got
+    end
+    function job.alive() return alive == nil or alive() == true end
+    local done = false
+    function job.finish(answer)
+      if done then return end
+      done = true
+      local nick = type(answer) == "string" and answer:find("%S") and answer or nil
+      -- (Yes opens the naming screen, whose callback takes the name at once: src/scenes.lua. The battle says
+      -- nothing of the box after that one)
+      if nick then Cg.given, told = nick, false end
+      local ok, err = pcall(cb, nick ~= nil)
+      Cg.given = nil
+      if not ok then log("after the catch's page: %s", tostring(err)) end
+    end
+    function job.abandon() done, told = true, false end
     return job
   end
 
@@ -170,14 +239,7 @@ return function(engine, deps)
         local _, res = caughtMon()
         toPc = type(res) == "table" and res.location == "pc"
       end
-      if not toPc then return nil end
-      local Storage = engine("src.core.game3.storage")
-      local Runtime = engine("src.core.game3.runtime")
-      local s = opts.session or (Runtime and call(Runtime.getSession))
-      if not (Storage and s) then return nil end
-      local text = call(Storage.pcTransferMessage, s, nick, call(Storage.isDestinationBoxFull, s))
-      if type(text) ~= "string" or text == "" then return nil end
-      return pages(text)
+      return toPc and transfer(opts.session, nick) or nil
     end
     local Naming = engine("src.ui.game3.naming")
     function job.alive() return Naming ~= nil and Naming._state == stand end

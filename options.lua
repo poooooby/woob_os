@@ -293,8 +293,8 @@ return {
     type = "toggle",
     default = true,
     visible_if = { key = "modernMenus", equals = true },
-    description = "After a catch, its Pokédex page in glass and a nickname typed on a modern keyboard; the "
-      .. "same keyboard for an Egg's and a gift's nickname. Off: the game's own.",
+    description = "After every catch, a page for the Pokémon in glass, a nickname typed on a modern keyboard, "
+      .. "and the box it went to; the same keyboard for an Egg's and a gift's nickname. Off: the game's own.",
   },
   {
     key = "menuOptions",
