@@ -2100,6 +2100,28 @@ the engine's own checks.
 
 Test: `tests/api3_test.lua [game]` (the real loader, on Gen 1 / 2 / 3) and `tests/gen4_models_test.lua`'s "API 3" checks.
 
+## The land between, on the DS games' maps (2026-12-31)
+
+These games fill the squares between places with one block of trees over and over, so the map was mostly square carpets
+of the same tree. `src/map3d/wilds.lua` makes a landmass there instead, for both generations; it only does sums (no
+engine, no drawing), so `tests/wilds_test.lua` runs it over a made-up region. `make`'s arguments and answer are
+described at its top.
+
+- **What a square is** (`square(cx, cz)`): "real" is the game's and stays as it is; "part" is the game's with holes in it
+  (`has` says where there's ground); "isle" is an island (no land grows round it); "wood" wants land; "clear" is sea on
+  purpose (under Unova's bridges, Vermilion's bay); nil is anybody's.
+- **The shape**: distances from the places' land, closed (so gaps between two routes fill and the outside is rounded),
+  with noise on the edge. Small seas inside become lakes, a sea square with land on all four sides becomes land, and
+  land that touches no place is dropped.
+- **The heights** start at each place's own edge, read from its block's drawn triangles (`edges()`), and rise into hills
+  inland, into mountains where the game has rock.
+- **The trees** are single ones cut out of the game's own block of them, thick beside a route and thinning to clumps.
+  Grass, sand and rock are the game's pictures too. In Unova they turn with the season, and the kind of tree goes by
+  the nearest filler the game had there (`sort`), so the snowy ones stay in the north.
+- **The same each time**: the seed is fixed; it's made in slices (`breathe`), about half a second with the rest, and held
+  in chunks of 3 x 3 squares, drawn as meshes that cost the frame nothing.
+- An edge block with water in it counts as shore, not land (`blue`: a picture's average colour).
+
 ## HeartGold and SoulSilver (2026-12-30)
 
 Branch `gen4`. A preview, and called one wherever players read about it: the engine's DS support is unfinished and will
@@ -2140,8 +2162,8 @@ break under us; we follow it, or send it a PR. The DS games take only a mod of A
   - The outdoor matrix (0) is 47 x 17 blocks of 32 x 32 tiles; one map unit is 16 tiles, so a block is 2 units. Johto is
     columns 0-29, Kanto 27-46. A mesh per block model and area, drawn wherever the matrix uses it; textures in three
     array images (32 px twice, 64 px); the light is the game's own table by the hour, the windows' night pictures too.
-  - Squares the matrix leaves empty between lands are filled from the woods or rock beside them; those the sea reaches
-    are sea, drawn far past the edges. Rock walls stand where a block is higher than the one beside it.
+  - Squares the matrix leaves empty between lands, or fills with models 208 (woods), 209 (sea) and 210 (rock), are made
+    by us: "The land between" above. The sea is drawn far past the edges. Rock walls stand where a block is higher than the one beside it.
   - **The models have no backs** (the game only looks north): `region.turn` holds the yaw (`scene.lua` `stepCamera`).
   - What's shown follows the save: `mapUnlock` 0 / 1 / 2 hides Kanto (`limit`), towns' visited flags are `0x9B0 + n`, and
     Johto and Kanto can't be flown between, as on the game's map.

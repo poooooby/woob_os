@@ -2308,6 +2308,8 @@ return function(deps)
     if not c then return false end
     for i = 1, 16 do VPN[i] = VPF[i] end
     VPN[6], VPN[7] = 0, -0.02
+    -- (into a canvas: its rows run the other way, or the land comes out south up under its pins)
+    VPN[2], VPN[10], VPN[14] = -VPN[2], -VPN[10], -VPN[14]
     local outer = G.getCanvas and G.getCanvas() or nil
     G.push("all")
     G.origin()

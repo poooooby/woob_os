@@ -16,7 +16,7 @@ return function(mod, loadSibling, fontData)
   local makeTownMap = part("src/townmap.lua")
   -- (the 3D map: the shared window and drawing over this game's own land, src/gen4/map3d.lua / map3d_land.lua)
   local MAP = { scene = part("src/map3d/scene.lua"), render = part("src/map3d/render.lua"), marks = part("src/marks.lua"),
-                model = part("src/gen4/map3d.lua"), land = part("src/gen4/map3d_land.lua") }
+                model = part("src/gen4/map3d.lua"), land = part("src/gen4/map3d_land.lua"), wilds = part("src/map3d/wilds.lua") }
   local SC = { controlsScreen = part("src/controls_screen.lua"), touchKeep = part("src/touchkeep.lua"),
                hintKeys = part("src/hint_keys.lua"), haptics = part("src/haptics.lua"), sfx = part("src/sfx.lua"),
                battleWords = part("src/battle_words.lua"), battleShaders = part("src/battle_shaders.lua"),
@@ -234,7 +234,7 @@ return function(mod, loadSibling, fontData)
     local Gd = env.gd
     env.map3d = {
       model = MAP.model(Host, Gd, { place = Play.place, log = warn,
-        land = MAP.land(Host, Gd, { log = warn, clock = function() return env.map3d.clock() end }) }),
+        land = MAP.land(Host, Gd, { log = warn, wilds = MAP.wilds, clock = function() return env.map3d.clock() end }) }),
       render = MAP.render({ log = warn }), clock = now,
       flyCheck = function(ctx, s) return env.map3d.model.flyCheck(s or (ctx and ctx.session) or session()) end,
       fly = function(ctx, _, place)

@@ -123,6 +123,7 @@ docs/screenshots/live-fights.png
 tests/gen4_host_test.lua
 tests/gen4_models_test.lua
 tests/gen4_map_test.lua
+tests/wilds_test.lua
 tests/gen4_menus_test.lua
 tests/gen4_battleui_test.lua
 tests/gen4_dialogue_test.lua
