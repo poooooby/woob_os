@@ -4,7 +4,7 @@
 -- game's own way once ours is closed; items, letters and Softboiled go through the game's scripts off the screen
 -- (src/gen4/offscreen.lua). A flow talks to the window through `ui` (src/party.lua's header).
 --
---   Pt = party(host, Gd, deps)   deps: T, os (offscreen.lua's), bx (Boxes' model), log ; gmax(mon)
+--   Pt = party(host, Gd, deps)   deps: T, os (offscreen.lua's), bx (Boxes' model), battle (battle.lua's), log ; gmax(mon)
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -97,7 +97,9 @@ return function(H, Gd, deps)
   function Pt.noneText() return "" end
   function Pt.cancelText() return "" end
   function Pt.pump() end
-  function Pt.matchup() return nil end
+  function Pt.matchup(_, mon)
+    if deps.battle then return deps.battle.matchup(mon) end
+  end
 
   -- ------- each one's menu
   local function moves() return engine("src.core.game4.field.MenuMoves") end

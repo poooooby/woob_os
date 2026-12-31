@@ -95,10 +95,11 @@ local on = { party = true, bag = true, summary = true }
 local Mn
 local Os = load("src/gen4/offscreen.lua")(H, Gd, { log = warn, window = function() return Mn and Mn.window() end,
                                                    covered = function() return Mn.covered() end })
-env.party = load("src/gen4/party.lua")(H, Gd, { T = T, os = Os, bx = env.bx, log = warn })
-env.bagRules = load("src/gen4/bag.lua")(H, Gd, { T = T, os = Os, inv = env.inv, party = env.party, log = warn })
+local Bt = load("src/gen4/battle.lua")(H, Gd, { T = T, os = Os, log = warn })
+env.party = load("src/gen4/party.lua")(H, Gd, { T = T, os = Os, bx = env.bx, battle = Bt, log = warn })
+env.bagRules = load("src/gen4/bag.lua")(H, Gd, { T = T, os = Os, inv = env.inv, battle = Bt, party = env.party, log = warn })
 env.partyCtl, env.bagCtl = load("src/apps/party.lua"), load("src/apps/bag.lua")
-Mn = load("src/gen4/menus.lua")(H, Gd, { Sh = Sh, os = Os, log = warn, now = env.now, on = function(k) return on[k] end })
+Mn = load("src/gen4/menus.lua")(H, Gd, { Sh = Sh, os = Os, battle = Bt, log = warn, now = env.now, on = function(k) return on[k] end })
 Mn.install()
 
 local I = require("src.core.game4.Inventory")
@@ -338,6 +339,78 @@ Forget.new(game, a, nil, function(i) slot = i end) frame(2)
 check("the Move Deleter's page", win and win.state.sum.choose == "sum.pick.delete") press("down") press("a") check("the second", slot == 2 and win == nil, slot)
 Forget.new(game, a, 85, function(i) slot = i end) frame(2) check("a move to learn", win and win.state.sum.learn.id == 85) press("b") check("none forgotten", slot == nil and win == nil)
 on.summary = false check("off: the game's page", getmetatable(Forget.new(game, a, 85, function() end)) == Forget) on.summary = true
+
+-- ------- a battle's: over the game's own panel
+Os.cancel() game.menu = nil
+local Battle, Rules = require("src.core.game4.battle.Battle"), require("src.core.game4.battle.Rules")
+local function advance(bt) for _ = 1, 80 do if bt.phase == "choose" and not bt.asking then return bt end bt:keypressed("z") if bt.anim or bt.printer then bt:update(3) end end error("no choice came") end
+local function fresh(bt)
+  bt.random = function(k) return math.ceil(k / 2) end
+  bt.game, bt.audio = game, nil
+  for _, foe in ipairs(bt.double and bt.foes or { bt.foe }) do foe.moves = { Rules.move(cart, 150, foe.pp) } end
+  game.battle = bt
+  return advance(bt)
+end
+local function opens(bt, cursor)
+  if bt.menu == "field" then bt:keypressed("z") end
+  bt.menu, bt.cursor = "command", cursor
+  bt:keypressed("z")
+  frame(2)
+  return win ~= nil
+end
+local sp = require("src.core.game4.battle.Roster")
+a.moves, a.pp, a.item, b.moves, b.pp, b.item = { 33, 43, 52 }, {}, nil, { 84, 33 }, {}, nil
+a.level, a.experience, b.level, b.experience = 30, nil, 30, nil
+sp.prepare(cart, p)
+a.hp, b.hp, a.status, b.status = Gd.maxHp(a), Gd.maxHp(b), nil, nil
+p.inventory = {}
+has(17, 3) has(4, 5) has(18, 1) has(38, 1) has(57, 2) has(149, 1) has(63, 1) has(328, 1) has(450, 1)
+local bt = fresh(Battle.new(cart, p, 74, 30))
+on.party = false check("off: the game's own panel", not opens(bt, 4) and bt.panel ~= nil) bt.panel = nil on.party = true
+check("Pokemon in a battle is ours", opens(bt, 4) and win.state.party.c.mode == "battle_switch" and #stack.states == 1)
+check("how each fares against a Geodude", win.state.party.cards[2].atkK and win.state.party.cards[2].defK, win.state.party.cards[2].atkK)
+press("a") check("SHIFT, SUMMARY, CANCEL", #state().menu.rows == 3 and row("SHIFT")) press("a")
+check("the one that's out can't come in", (said("msg") or ""):find("battle") ~= nil and bt.panel ~= nil, said()) press("a")
+press("b") check("put away: the commands again", win == nil and bt.panel == nil and bt.phase == "choose")
+opens(bt, 4) press("right") press("a") press("a")
+check("the other sent in", win == nil and bt.panel == nil and bt.phase ~= "choose")
+advance(bt) check("and it's out", bt:indexAt(1, 1) == 2)
+check("the Bag in a battle", opens(bt, 2) and win.state.bag.c.battle)
+local names = table.concat(win.state.bag.pockets, " ")
+check("only what a battle takes", names:find("MEDICINE") and names:find("POKE_BALLS") and names:find("BATTLE_ITEMS") and names:find("BERRY_POUCH") and names:find("ITEMS") and not names:find("TM_CASE") and not names:find("KEY"), names)
+check("a Ball's chance", toItem(4) and (BC.rowsOf(win.state.bag)[win.state.bag.cur].chance or 0) > 0)
+toItem(17) press("a") check("USE and CANCEL", #state().menu.rows == 2) choose("USE")
+check("on whom", win.state.page == "party" and state().base == "battleUse") press("a")
+check("no effect: the turn kept", said("msg") ~= nil and I.count(p, 17) == 3 and bt.phase == "choose", said()) press("a") frame(5)
+check("the Bag again", win and win.state.page == "bag")
+a.hp = 5 press("b") opens(bt, 2) toItem(17) press("a") choose("USE") press("right")
+-- (as in the running game: said on the party's screen)
+bt.animated = true press("a") bt.animated = nil
+check("one that isn't out: its bar, the game's words", (said("msg") or "") ~= "" and a.hp == 25 and I.count(p, 17) == 2, a.hp) press("a")
+check("then the battle goes on", win == nil and bt.panel == nil and bt.phase ~= "choose") advance(bt)
+b.pp = { ["84"] = 1, ["33"] = 35 } for _, pl in ipairs(bt:places(1)) do pl.mon.pp["84"] = 1 end
+opens(bt, 2) toItem(38) press("a") choose("USE") press("a")
+check("an Ether asks which move", state().prompt and state().prompt.kind == "pick") press("a") through()
+check("its PP", (b.pp["84"] or 0) >= 10 and I.count(p, 38) == 0, b.pp["84"]) advance(bt)
+opens(bt, 2) toItem(57) press("a") choose("USE") check("an X item: straight to the field", win == nil and bt.phase ~= "choose" and I.count(p, 57) == 1) advance(bt)
+opens(bt, 2) toItem(4) press("a") choose("USE") check("a Ball thrown", win == nil and bt.phase ~= "choose" and I.count(p, 4) == 4)
+-- one fainted: somebody must come
+bt = fresh(Battle.new(cart, p, 74, 30))
+bt.player.settings = bt.player.settings or {}
+a.hp, b.hp = Gd.maxHp(a), Gd.maxHp(b)
+bt:_ask() bt.replaceSlot = 1 bt.ally.hp, p.party[bt:indexAt(1, 1)].hp = 0, 0
+bt.panel = require("src.core.game4.battle.Panels").new(cart, p, "forced", nil, bt)
+frame(2) check("one must be sent", win and state().base == "battle_faint") press("b") check("B: no", win ~= nil)
+press("a") press("a") check("not the fainted one", said("msg") ~= nil and win ~= nil, said()) press("a")
+press("right") press("a") press("a") check("the other comes", win == nil and bt.panel == nil)
+-- a move to forget there
+local slotB = "none"
+bt:_ask() bt.panel = require("src.core.game4.battle.Panels").new(cart, a, "learn", function(i) slotB = i bt.panel = nil end, bt)
+bt.panel.newMove, bt.panel.owner = Rules.move(cart, 53, {}), p
+frame(2) check("a move to forget in a battle", win and win.state.sum and win.state.sum.learn and win.state.sum.learn.id == 53) press("down") press("a")
+check("the second", slotB == 2 and win == nil, slotB)
+bt:_ask() bt.panel = require("src.core.game4.battle.Panels").new(cart, p, "party", function() bt.panel = nil end, bt)
+bt.tutorialMode = true frame(3) check("a lesson keeps the game's", win == nil) bt.tutorialMode = nil bt.panel, game.battle = nil, nil
 
 check("nothing failed on the way", #warned == 0, warned[1])
 print(bad == 0 and ("gen4_menus_test: %d checks passed"):format(n) or ("gen4_menus_test: FAILURES %d of %d (checks passed: %d)"):format(bad, n, n - bad))

@@ -2150,7 +2150,10 @@ break under us; we follow it, or send it a PR. The DS games take only a mod of A
     so that screen has the buttons, and puts it back after. `H.has` stays true meanwhile.
   - `Party.new` with prompt 29 (a script's "Choose a Pokemon.") and `ForgetMove.new` are wrapped, a stand-in returned.
   - More than five pockets: the tabs are pictures and the title the pocket's name (`bag_view.lua` `pictured`).
-  - Still the game's: the Bag and the party in a battle, selling, the Mart's own Bag.
+  - A battle's (`src/gen4/battle.lua`, `menuBattle`): the game's panel (`battle.panel`) stays, unseen, and is pressed as
+    its buttons would be; `Mn.tick` puts our window over one that has come up. Words are bank 5 on its Bag's pages and 6 on
+    its party's. Left to the game: link battles, the lesson, the Frontier beside a partner. `Bt.chance` is the engine's own.
+  - Still the game's: selling.
 
 Tests: `tests/gen4_host_test.lua` (stand-ins, no cart), `tests/gen4_models_test.lua`, `tests/gen4_menus_test.lua` and
 `tests/gen4_map_test.lua` (the models, the menus played by their buttons and the map, over the real cart; skipped without

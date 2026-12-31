@@ -3,18 +3,30 @@
 -- (src/gen4/offscreen.lua); TOSS asks how many, then the game's question and words; REGISTER for the two buttons; CHECK
 -- shows a letter's paper; an item is moved and a pocket sorted in the save's own order.
 --
---   Bg = bag(host, Gd, deps)   deps: T, inv (items.lua's), os (offscreen.lua's), party, log
+--   Bg = bag(host, Gd, deps)   deps: T, inv (items.lua's), os (offscreen.lua's), battle (battle.lua's), party, log
 
 return function(H, Gd, deps)
   local Bg = {}
-  local T, Inv, Os, Pt = deps.T, deps.inv, deps.os, deps.party
+  local T, Inv, Os, Pt, Bt = deps.T, deps.inv, deps.os, deps.party, deps.battle
   local engine, call = H.engine, Gd.call
   local function cart() return Gd.cart() end
   local function reg() return engine("src.core.game4.field.Registered") end
   Bg.se = function(name, alt) H.se(name, alt) end
 
+  -- (a battle's: what the game's own four lists hold, in the pockets they're carried in)
+  local function useful(c, pocket)
+    local out = {}
+    for _, r in ipairs(Inv.bagRows(c.session, pocket)) do if Bt.fits(Gd.num(r.id)) then out[#out + 1] = r end end
+    return out
+  end
   function Bg.pockets(c)
     local out = {}
+    if c.battle then
+      for _, p in ipairs(Inv.pockets(c.session)) do
+        if p.id == "MEDICINE" or p.id == "POKE_BALLS" or #useful(c, p.id) > 0 then out[#out + 1] = p.id end
+      end
+      return out
+    end
     for _, p in ipairs(Inv.pockets(c.session)) do
       -- (choosing what to give: a key item can't be held)
       if not (c.location == "party" and p.id == "KEY_ITEMS") then out[#out + 1] = p.id end
@@ -22,6 +34,7 @@ return function(H, Gd, deps)
     return out
   end
   function Bg.rows(c, pocket)
+    if c.battle then return useful(c, pocket) end
     local rows, R = Inv.bagRows(c.session, pocket), reg()
     for _, r in ipairs(rows) do
       r.registered = pocket == "KEY_ITEMS" and R ~= nil and call(R.slot, c.session, Gd.num(r.id)) ~= nil
@@ -45,12 +58,9 @@ return function(H, Gd, deps)
   function Bg.actions(c, pocket, row)
     local n, I, R = row and Gd.num(row.id), Gd.inventory(), reg()
     if not (n and I) then return {} end
+    if c.battle then return { act("USE"), act("CANCEL") } end
     local rows = {}
     rows[1] = first(c, pocket, n)
-    if c.battle then
-      rows[#rows + 1] = act("CANCEL")
-      return rows
-    end
     if I.holdable(cart(), n) and c.session.party and c.session.party[1] then rows[#rows + 1] = act("GIVE") end
     if R and call(R.can, cart(), n) then rows[#rows + 1] = act(row.registered and "UNSET" or "SET")
     elseif I.disposable(cart(), n) then rows[#rows + 1] = act("TOSS") end
@@ -60,6 +70,7 @@ return function(H, Gd, deps)
 
   function Bg.act(c, a, row, ui)
     local n = Gd.num(row.id)
+    if a == "USE" and c.battle then return Bt.use(row.id, ui) end
     if a == "USE" then return Os.use(row.id, ui) end
     if a == "GIVE" then
       if c.location ~= "party" then return Os.act(row.id, 3, ui) end
@@ -101,7 +112,7 @@ return function(H, Gd, deps)
   end
   function Bg.sort(c, pocket, how) return Inv.sortPocket(c.session, pocket, how) end
 
-  function Bg.catchChance() return nil end
+  function Bg.catchChance(c, id) return c.battle and Bt.chance(id) or nil end
   function Bg.chanceText(p)
     if not p then return nil end
     if p >= 99.95 then return "100%" end
@@ -109,8 +120,8 @@ return function(H, Gd, deps)
     return ("%d%%"):format(math.floor(p + 0.5))
   end
   function Bg.giveSource() return nil end
-  function Bg.battleParty(c) return c.session and c.session.party or {}, nil, false end
-  function Bg.battleUse(_, _, _, _, _, ui) ui.back("list") end
+  function Bg.battleParty() return Bt.party() end
+  function Bg.battleUse(_, _, _, i, item, ui) return Bt.target(i, ui, item) end
   function Bg.deposit() end
   function Bg.sell() end
   function Bg.sellPrice() return 0 end

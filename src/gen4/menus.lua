@@ -4,12 +4,12 @@
 -- While the game puts up a screen of its own over ours -- a letter, an evolution, the Berry Pots, another mod's -- our
 -- state leaves the engine's stack, so that screen has the buttons and the picture, and comes back after it.
 --
---   Mn = menus(host, Gd, deps)   deps: Sh, os, on(kind) ("party" | "bag" | "summary"), log, now
+--   Mn = menus(host, Gd, deps)   deps: Sh, os, battle (battle.lua's), on(kind, battle) ("party" | "bag" | "summary"), log, now
 --   Mn.open("party" | "bag") -> opened ; Mn.window() -> the window | nil ; Mn.covered() ; Mn.tick() each frame ; Mn.install()
 
 return function(H, Gd, deps)
   local Mn = {}
-  local Sh, Os = deps.Sh, deps.os
+  local Sh, Os, Bt = deps.Sh, deps.os, deps.battle
   local engine = H.engine
   local cur = nil
   local function log(fmt, ...) if deps.log then pcall(deps.log, fmt, ...) end end
@@ -24,7 +24,7 @@ return function(H, Gd, deps)
   local function show(m, root, done)
     local g = H.game()
     if cur then return false end
-    local c = { m = m, root = root }
+    local c = { m = m, root = root, battle = g.battle }
     cur = c
     local ok = Sh.openFull("menus", g.player, function()
       if cur == c then cur = nil end
@@ -50,6 +50,15 @@ return function(H, Gd, deps)
     return show({ kind = "bag" }, g.menu)
   end
 
+  local SWITCH = { bag = "bag", party = "party", faint = "party", learn = "summary" }
+  local function battle(p, kind)
+    if not deps.on(SWITCH[kind], true) then return end
+    local ok, shown = pcall(function() return show(Bt.menu(p, kind), nil, Bt.done) end)
+    if ok and shown then return end
+    if not ok then log("a battle's menu stays the game's: %s", tostring(shown)) end
+    Bt.left(p)
+  end
+
   local last
   function Mn.tick()
     local t = deps.now and deps.now() or 0
@@ -57,10 +66,15 @@ return function(H, Gd, deps)
     last = t
     local c, g = cur, H.game()
     if c and g then
-      local over = g.pc ~= nil or g.battle ~= nil or g.namingScreen ~= nil or c.root ~= nil and g.menu ~= nil and g.menu ~= c.root
+      local over = g.pc ~= nil or g.battle ~= c.battle or g.namingScreen ~= nil or c.root ~= nil and g.menu ~= nil and g.menu ~= c.root
       if over ~= H.covered(Sh.MAP_ID) and H.has(Sh.MAP_ID) then H.cover(Sh.MAP_ID, over) end
     end
     Os.tick(dt)
+    -- (a battle's Bag or Pokemon, a move to forget there: the game's panel just came up)
+    if not cur and Bt then
+      local p, kind = Bt.panel()
+      if p then battle(p, kind) end
+    end
   end
 
   -- (each once per process on the engine's module, calling this instance)
@@ -99,7 +113,8 @@ return function(H, Gd, deps)
       local stand = Os.forget(record, move, done)
       if stand then return stand end
       if cur or not deps.on("summary") then return nil end
-      local m = { kind = "summary", list = { record }, index = 1, learn = move or nil, choose = not move and "sum.pick.delete" or nil }
+      local m = { kind = "summary", list = { record }, index = 1, learn = move or nil, choose = not move and "sum.pick.delete" or nil,
+                  back = "party.title" }
       local ok = show(m, nil, function()
         local at = m.result and m.result.picked
         done(type(at) == "number" and at + 1 or nil)

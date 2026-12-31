@@ -47,8 +47,8 @@ backup of your save, and please report what you find.
   turns as far as the land has sides to show. Markers work; objectives and the GPS don't come with these two games.
 - **The modern Pokémon menu, summary and Bag** from the START menu: field moves, items, TMs, evolution stones, held items
   and letters. The Bag's eight pockets are pictures along the top.
-- **Still the game's own:** its battles (the Bag and the Pokémon menu there too), the Pokégear's map, the trainer card and
-  OPTIONS.
+  They open in battles too, with each Ball's chance to catch and how each Pokémon fares against the one it would face.
+- **Still the game's own:** its battle screen, the Pokégear's map, the trainer card and OPTIONS.
 
 ## Item pictures on the Game Boy games
 
