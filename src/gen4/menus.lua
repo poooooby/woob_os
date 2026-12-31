@@ -50,6 +50,28 @@ return function(H, Gd, deps)
     return show({ kind = "bag" }, g.menu)
   end
 
+  -- the page to forget a move, for an evolution of ours (src/gen4/scenes.lua): over it, or in the window it was started from.
+  -- done(slot 1..4 | nil) -> opened
+  function Mn.forget(record, move, done)
+    local c = cur
+    if c then
+      local w = Mn.window()
+      if not (w and w.forgetFor) then return false end
+      local function after(slot)
+        c.pick = nil
+        done(slot and slot + 1 or nil)
+      end
+      if not w.forgetFor({ record }, 1, move, after) then return false end
+      c.pick = true
+      H.cover(Sh.MAP_ID, false)
+      return true
+    end
+    return show({ kind = "summary", list = { record }, index = 1, learn = move, back = "party.title" }, nil, function(m)
+      local at = m.result and m.result.picked
+      done(type(at) == "number" and at + 1 or nil)
+    end)
+  end
+
   local SWITCH = { bag = "bag", party = "party", faint = "party", learn = "summary" }
   local function battle(p, kind)
     if not deps.on(SWITCH[kind], true) then return end
@@ -73,7 +95,7 @@ return function(H, Gd, deps)
     last = t
     local c, g = cur, H.game()
     if c and g then
-      local over = g.pc ~= nil or g.battle ~= c.battle or g.namingScreen ~= nil or c.root ~= nil and g.menu ~= nil and g.menu ~= c.root
+      local over = not c.pick and (g.pc ~= nil or g.battle ~= c.battle or g.namingScreen ~= nil or c.root ~= nil and g.menu ~= nil and g.menu ~= c.root)
       if over ~= H.covered(Sh.MAP_ID) and H.has(Sh.MAP_ID) then H.cover(Sh.MAP_ID, over) end
     end
     Os.tick(dt)

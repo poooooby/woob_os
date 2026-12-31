@@ -128,3 +128,4 @@ tests/gen4_battleui_test.lua
 tests/gen4_dialogue_test.lua
 tests/gen4_title_test.lua
 tests/gen4_newgame_test.lua
+tests/gen4_scenes_test.lua

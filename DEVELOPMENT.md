@@ -2609,6 +2609,12 @@ scenes block.
   `Naming._state` (callers compare it; `Naming.dismiss` from outside closes ours: `job.alive`), answers
   `onDone(name)` (the seed when nothing's typed) after the flag's down, and shows the game's
   `Storage.pcTransferMessage` for a catch to the PC. The page's data: main.lua `dexInfo` over `env.dex`.
+- **HeartGold / SoulSilver** (`src/gen4/scenes.lua`): `Evolution.play`, `Dex.entry`, `Game4.naming` and `Game4.capture`
+  stood in for once a process. The game waits on `game.battle`: the engine's own EvolutionScene stands there asleep
+  (`woobOs`), the battle before put back at the end. A move to forget is our summary over the scene (`Mn.forget`, layer
+  `woob_map` on top of `woob_scene`: `Sh.frame` goes on to draw it). A catch's page belongs to the capture under way
+  (`Game4.capture` starts each with no answer); its nickname goes to the battle once, by the engine's `catch.nickname`
+  hook. Test `tests/gen4_scenes_test.lua`.
 - **Tests:** `tests/scenes_test.lua` (every Gen 3 game). Drivers in the scratchpad: `evo_driver.lua` (each
   screen called directly, shots), `battle_driver.lua` (a Rare Candy's evolution over our Pokémon menu; a Master
   Ball catch to the PC, the nickname on our page reaching the battle), `evobattle_driver.lua` (a level-up

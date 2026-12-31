@@ -64,7 +64,9 @@ backup of your save, and please report what you find.
   Mystery Gift, Exit and changing the save slot. A new game's opening too: the topics, Professor Oak and Marill, boy or
   girl, and your name on WoobOS's keyboard. With both screens shown the opening is the game's own, and so is the menu for
   a save the game can't open.
-- **Still the game's own:** evolution and catch scenes, and the Pokégear's map.
+- **Evolutions, a first catch's Pokédex page and nicknames** full screen, with the summary to pick a move to forget. With
+  both screens shown they're the game's own.
+- **Still the game's own:** the Pokégear's map.
 
 ## Item pictures on the Game Boy games
 

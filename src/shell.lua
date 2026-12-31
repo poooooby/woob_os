@@ -1396,6 +1396,9 @@ return function(mod, deps)
           if not okS and log then log:warn("the scene's draw failed: %s", tostring(errS)) end
         end
         return
+      elseif H.isTop(Sh.MAP_ID) then
+        -- (a menu of ours over the scene -- a move to forget: drawn below, as any)
+        pad(true, true)
       else
         pad(true, true)
         return

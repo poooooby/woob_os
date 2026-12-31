@@ -24,6 +24,7 @@ All notable changes to this mod are documented here, in
   Four, the Champion, your rival and Team Rocket in looks of their own.
   And Title Menu (off unless you turn it on): Continue with your trainer, party and Badges over Ho-Oh or Lugia's sky,
   and a new game's opening: Professor Oak and Marill, boy or girl, and your name on WoobOS's keyboard.
+  And evolutions, a first catch's Pokédex page and nicknames, full screen.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your
   Pokémon on it, the Bag, Pokémon and Run; your moves in their types' colours with their PP; whom to aim at in a double

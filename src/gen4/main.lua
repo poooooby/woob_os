@@ -29,12 +29,12 @@ return function(mod, loadSibling, fontData)
   -- the apps' models of this game's (src/gen4), and the shared windows and models over them
   local G4, W4, M4 = {}, {}, {}
   for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio",
-                       "offscreen", "battle", "battleui", "dialogue", "title", "newgame", "party", "bag", "menus", "realshop", "trainercard", "options" }) do
+                       "offscreen", "battle", "battleui", "dialogue", "title", "newgame", "scenes", "party", "bag", "menus", "realshop", "trainercard", "options" }) do
     G4[k] = part("src/gen4/" .. k .. ".lua")
   end
   for _, k in ipairs({ "boxes", "boxes_view", "boxes_summary", "mail", "hall", "mart", "bank", "auction", "slots", "gts",
                        "challenges", "errands", "news", "appstore", "summary_ctl", "type_art", "pokedex", "pokedex_view", "phone", "radio",
-                       "menus", "party", "party_view", "bag", "bag_view", "trainercard", "scene_fx", "options" }) do
+                       "menus", "party", "party_view", "bag", "bag_view", "trainercard", "scene_fx", "options", "evolution", "caught" }) do
     W4[k] = part("src/apps/" .. k .. ".lua")
   end
   for _, k in ipairs({ "bank", "auction", "slots", "gts", "swarm", "journal", "challenges", "errands", "news" }) do
@@ -46,7 +46,7 @@ return function(mod, loadSibling, fontData)
   for k in ("theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops "
-    .. "battleUi battleNumbers touchMatchup dialogueBoxes titleMenu"):gmatch("%S+") do FEATURES[k] = true end
+    .. "menuEvolution menuCatch battleUi battleNumbers touchMatchup dialogueBoxes titleMenu"):gmatch("%S+") do FEATURES[k] = true end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
   local T = makeI18n and makeI18n({
@@ -616,6 +616,31 @@ return function(mod, loadSibling, fontData)
         return Sh.enabled() and SC.tree.menu(KEY[kind]) == true
       end })
     env.sceneFx = W4.scene_fx and W4.scene_fx(Kit, T) or nil
+    -- (an evolution, a first catch's page and a nickname: src/gen4/scenes.lua)
+    if G4.scenes and W4.evolution and W4.caught and env.sceneFx and SC.host then
+      Apps.register({ id = "evolution", labelKey = "evo.title", label = "Evolution", glyph = "pokeball", color = { 120, 90, 220 },
+                      order = 99, pad = false, available = function() return false end,
+                      window = function(ctx, e) return W4.evolution(ctx, e) end })
+      Apps.register({ id = "caught", labelKey = "caught.title", label = "Caught", glyph = "pokeball", color = { 236, 80, 110 },
+                      order = 99, pad = false, available = function() return false end,
+                      window = function(ctx, e) return W4.caught(ctx, e) end })
+      local SCENE = { evolution = "menuEvolution", catch = "menuCatch" }
+      SC.scenes = G4.scenes(Host, env.gd, { Sh = Sh, T = T, art = env.art, kit = Kit, log = warn,
+        on = function(kind) return Sh.enabled() and SC.tree.menu(SCENE[kind]) == true end,
+        forget = Mn.forget,
+        dexInfo = function(sp)
+          local en = env.dex and env.dex.entryOf and env.dex.entryOf(Host.session(), sp)
+          local pg = en and env.dex.page(en)
+          if type(pg) ~= "table" then return en and { numText = en.numText } or nil end
+          return { numText = en.numText, category = pg.category, heightText = pg.heightText, weightText = pg.weightText,
+                   description = pg.description }
+        end })
+      mod.hooks:wrap("catch.nickname", function(nxt, mon, c)
+        local ok, ans = pcall(SC.scenes.nickFor)
+        if ok and ans ~= nil then return ans end
+        return nxt(mon, c)
+      end)
+    end
     SC.card = { install = function() end }
     if G4.trainercard and W4.trainercard and env.sceneFx then
       Apps.register({ id = "trainercard", labelKey = "tc.title", label = "Trainer Card", glyph = "pokeball",
@@ -655,6 +680,10 @@ return function(mod, loadSibling, fontData)
       local okM, errM = pcall(SC.menus.install)
       if not okM then mod.log:warn("the game keeps its own menus: %s", tostring(errM)) end
     end
+    if SC.scenes then
+      local okS, errS = pcall(SC.scenes.install)
+      if not okS then mod.log:warn("the game keeps its own evolution and naming screens: %s", tostring(errS)) end
+    end
     if SC.tt and not SC.ttPort.wrap(SC.tt) then mod.log:warn("the title keeps its own menu") end
     if SC.ng and not SC.ngPort.wrap(SC.ng) then mod.log:warn("the introduction keeps its own screens") end
     if SC.dlg and not SC.dlg.wrap() then mod.log:warn("the dialogue boxes keep their own look") end
@@ -665,6 +694,7 @@ return function(mod, loadSibling, fontData)
   mod.events:on("map.entered", function() Sh.forget() end)
   mod.events:on("save.loaded", function()
     if SC.dlg then SC.dlg.forget() end
+    if SC.scenes then SC.scenes.reset() end
     Sh.forget()
     if env.bx then env.bx.reload() end
     if Play then Play.resetBadges() end
@@ -693,6 +723,6 @@ return function(mod, loadSibling, fontData)
   end
   mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
                         settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host,
-                        sceneHost = SC.host, tree = SC.tree, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, titleMenu = SC.tt, newGame = SC.ng, newGameView = SC.ngView, newGamePort = SC.ngPort, titleView = SC.ttView, titlePort = SC.ttPort, options = SC.gameOptions, play = Play,
+                        sceneHost = SC.host, scenes = SC.scenes, tree = SC.tree, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, titleMenu = SC.tt, newGame = SC.ng, newGameView = SC.ngView, newGamePort = SC.ngPort, titleView = SC.ttView, titlePort = SC.ttPort, options = SC.gameOptions, play = Play,
                         post = function(kind, data) if Nt then Nt.push(kind, data) end end }
 end
