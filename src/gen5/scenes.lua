@@ -2,16 +2,19 @@
 -- src/apps/caught.lua, each under Modern Menus with a switch of its own:
 --   "evolution"  Evolution.run (after a battle, a stone, a Rare Candy, a script's): it runs in the game's event from a black
 --                screen to a black screen, and so does ours. The change is Progression's, the words and the order the cart's
---   "catch"      a first catch's Pokedex page, with the question about a nickname. The engine asks nothing here, so it comes
---                as the battle fades (Scenes.cover of "battle"), the battle still behind it ; and the naming screen for a
+--   "catch"      a catch's page (its Pokedex page the first time, else that one's own facts), with the question about a
+--                nickname and, sent to the PC, the cart's line for its box. The engine asks and says nothing here, so it
+--                comes as the battle fades (Scenes.cover of "battle"), the battle still behind it ; and the naming screen for a
 --                Pokemon (Story.nickname: an Egg, the Name Rater): the keyboard
 -- The event waits on a fade that never ends (`hold`): the game draws what's under and takes no buttons. With the option
 -- off, both screens shown, the scene host busy or anything failing: the game's own.
 --
---   Sc = scenes(H, Gd, deps)   deps: Sh, T, art, wrap (menus.lua's), on(kind), dexInfo(sp), forget(mon, move, done) -> opened, log
+--   Sc = scenes(H, Gd, deps)   deps: Sh, T, art, wrap (menus.lua's), on(kind), dexInfo(sp), facts(mon), boxName(s, box), forget(mon, move, done) -> opened, log
 --   Sc.install() (game.ready) ; Sc.nickFor() -> nil ; Sc.reset() ; Sc.evolveJob, Sc.pages (the tests')
 
 local MUSIC, SHOW, CONGRATS, LEARNED = 0x3f2, 0x3f3, 0x519, 0x515
+local PC, BOXED = 234, 176              -- ("... was transferred to ... in someone's PC!", the next one Amanita's)
+local AMANITA = 0x96d                    -- (the PC is hers by name from here on: its own script's flag)
 local LIGHT, SHATTER, FLASH = 0x7dc, 0x7dd, 0x7df
 
 return function(H, Gd, deps)
@@ -231,7 +234,7 @@ return function(H, Gd, deps)
 
   -- ------- a catch: its page and its nickname
   local caught = nil
-  local function catchJob(kind, mon)
+  local function catchJob(kind, mon, c)
     local sp, form = mon.id, tonumber(mon.form) or 0
     local job = { kind = kind, sp = sp, mon = mon, max = 10, seed = Gd.text(70, sp), name = Gd.speciesName(sp), shiny = Gd.shiny(mon) == true }
     job.title = job.name
@@ -243,18 +246,34 @@ return function(H, Gd, deps)
     end
     function job.types() return typesOf(sp, form) end
     function job.cry() audio("cry", sp) end
-    function job.registered() return kind == "dex" and T.f("caught.registered", job.name) or nil end
+    -- (where its feet are: measured now, before anything draws)
+    if Art and Art.foot then call(Art.foot, sp, mon) end
+    job.first = not c or c.first
+    function job.registered() return kind == "dex" and job.first and T.f("caught.registered", job.name) or nil end
     function job.ask() return kind == "dex" and { T.f("caught.ask", job.name) } or nil end
-    function job.pcPages() return nil end
+    function job.pcPages(nick)
+      local g = H.game()
+      local s = g and g.player
+      if not (c and c.box and s and g.text) then return nil end
+      local met = type(s.flags) == "table" and s.flags[AMANITA] == true
+      local line = call(g.text.get, g.text, PC, met and BOXED + 1 or BOXED)
+      local box = deps.boxName and call(deps.boxName, s, c.box)
+      if type(line) ~= "string" or type(box) ~= "string" then return nil end
+      local who = type(nick) == "string" and nick:find("%S") and nick or job.seed
+      line = line:gsub("{0102:%d+}", function() return who end):gsub("{010b:%d+}", function() return box end)
+      line = line:gsub("{%x+:%d+}", ""):gsub("%s+", " ")
+      return { line }
+    end
     function job.alive() return true end
     return job
   end
   -- -> shown, the name given | nil
-  local function name(g, kind, mon, view)
+  local function name(g, kind, mon, view, c)
     local nick
     local shown = hold(g, view, function(done)
-      local job, over = catchJob(kind, mon), false
+      local job, over = catchJob(kind, mon, c), false
       if kind == "dex" then job.info = deps.dexInfo and call(deps.dexInfo, mon.id) or nil end
+      if c and not c.first then job.facts = deps.facts and call(deps.facts, mon) or nil end
       function job.finish(got)
         if over then return end
         over, nick = true, type(got) == "string" and got:find("%S") and got or nil
@@ -274,9 +293,9 @@ return function(H, Gd, deps)
     caught = nil
     deps.wrap("src.core.game5.Evolution", "run", evolve)
     -- (who was caught, and whether it's a first)
-    deps.wrap("src.mods.DSHooks", "caught", function(b, mon, _, isNew, _, _, claimed)
+    deps.wrap("src.mods.DSHooks", "caught", function(b, mon, _, isNew, box, _, claimed)
       local g = H.game()
-      caught = g and b == g.battle and isNew == true and not claimed and { mon = mon } or nil
+      caught = g and b == g.battle and not claimed and { mon = mon, first = isNew == true, box = tonumber(box) } or nil
       return nil
     end)
     deps.wrap("src.core.game5.Scenes", "cover", function(g, view)
@@ -284,7 +303,7 @@ return function(H, Gd, deps)
       if view ~= "battle" or not c then return nil end
       caught = nil
       if g.battle.result ~= "caught" or g.battle.foe ~= c.mon or not on(g, "catch") or not free() then return nil end
-      local _, nick = name(g, "dex", c.mon, "battle")
+      local _, nick = name(g, "dex", c.mon, "battle", c)
       if nick then c.mon.nickname = nick end
       return nil
     end)

@@ -73,7 +73,7 @@ backup of your save, and please report what you find.
   Mystery Gift, Exit and changing the save slot. A new game's opening too: the topics, Professor Oak and Marill, boy or
   girl, and your name on WoobOS's keyboard. With both screens shown the opening is the game's own, and so is the menu for
   a save the game can't open.
-- **Evolutions, a first catch's Pokédex page and nicknames** full screen, with the summary to pick a move to forget. With
+- **Evolutions, a page for every catch and nicknames** full screen, with the summary to pick a move to forget. With
   both screens shown they're the game's own.
 - **Still the game's own:** the Pokégear's map.
 
@@ -105,8 +105,8 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
   your signature and the Badges to polish.
 - **OPTIONS**, with CONTROLS and each mod's options. The Unova page (the C-Gear, the microphone) is the game's own.
 - **The Pokémon Center's monitor** beside the nurse as she heals: your team as it came in, and its health filling up.
-- **Evolutions** full screen, with the stats before and after and the moves learned. **A first catch's Pokédex page** as the
-  battle ends, with a nickname if you like, and WoobOS's keyboard for an Egg's name or the Name Rater. With both screens
+- **Evolutions** full screen, with the stats before and after and the moves learned. **A page for every catch** as the
+  battle ends, with its Pokédex entry the first time, the box it went to and a nickname if you like, and WoobOS's keyboard for an Egg's name or the Name Rater. With both screens
   shown they're the game's own.
 - **Dialogue Boxes** (off unless you turn it on): what people say, signs, questions and lists of answers in WoobOS's look,
   with a box of their own for the Gym Leaders, the Elite Four, the Champion, Cheren and Bianca, N and Team Plasma.

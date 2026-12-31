@@ -2797,6 +2797,10 @@ scenes block.
   The box line is made by the battle's own `boxNotice` run on a stand-in, said on the page, and the battle's then skipped
   once (`c.told`). `Art.pic`'s `foot`: the empty rows under a picture's feet, the cart's height table (a/0/0/5; it matches
   all 493 pictures), so the page stands it on its floor. Test `tests/gen4_scenes_test.lua`.
+- **Black / White** (`src/gen5/scenes.lua`): the same page for every catch (`caught = { mon, first, box }`). The box line is the
+  cart's own, text bank 234 line 176, or 177 (Amanita's PC) once flag 0x96d is set, as the PC's script chooses it (a/0/5/7
+  member 868); `deps.boxName` gives the box's name. There's no height table: `Art.foot(sp, mon)` reads a picture's empty
+  rows back once, as the job is made. Test `tests/gen5_scenes_test.lua`.
 - **Any other catch** (`Cg.again`): the battle's `Ui.askYesNo` while `Battle._phase` is `catch_nickname_prompt` ->
   the same page (`job.first = false`: the Caught stamp, `job.facts` from main.lua over `env.bx.info`, straight to the
   question). No: the battle's callback gets false. A name: true, and the naming screen it opens at once is answered by

@@ -124,7 +124,7 @@ require("src.mods.DSHooks").damageDealt = function(_, _, target, move, damage, c
   Bu.on("battle.damage_dealt", { target = target, move = move, damage = damage, crit = crit, typeMult = math.floor(factor * 10) })
 end
 b.game = game
-b.audio = { effect = function(_, id) sounds[#sounds + 1] = id end, cry = function() end, play = function() end, update = function() end }
+b.audio = { players = false, script = false, effect = function(_, id) sounds[#sounds + 1] = id end, cry = function() end, play = function() end, update = function() end }
 setmetatable(b.audio, { __index = function() return function() return nil end end })
 b.view = setmetatable({ battle = b, controls = setmetatable({}, Controls), art = { atlases = {} },
   font = { wrap = function(_, s) local out = {} for l in (s .. "\n"):gmatch("(.-)\n") do out[#out + 1] = l end return out end } }, View)

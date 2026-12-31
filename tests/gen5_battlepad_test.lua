@@ -113,7 +113,7 @@ Controls.tap = function() tapsIn = tapsIn + 1 end
 check("wrapped", Bu.wrap() == true)
 local b = game.battle
 b.game = game
-b.audio = setmetatable({ effect = function(_, id) sounds[#sounds + 1] = id end }, { __index = function() return none end })
+b.audio = setmetatable({ players = false, script = false, effect = function(_, id) sounds[#sounds + 1] = id end }, { __index = function() return none end })
 b.view = setmetatable({ battle = b, controls = setmetatable({}, Controls), art = { atlases = {} },
   font = { wrap = function(_, s) return { s } end } }, View)
 local VP = { width = 540, height = 1100, gameX = 0, gameY = 200, gameWidth = 540, gameHeight = 405, scale = 540 / 256 }

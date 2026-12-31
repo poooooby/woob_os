@@ -777,6 +777,7 @@ return function(mod, loadSibling, fontData)
       SC.scenes = G4.scenes(Host, env.gd, { Sh = Sh, T = T, art = env.art, kit = Kit, log = warn, wrap = Mn.wrap,
         on = function(kind) return Sh.enabled() and SC.tree.menu(SCENE[kind]) == true end,
         forget = Mn.forget, facts = function(mon) return env.bx and env.bx.facts and env.bx.facts(mon, T) end,
+        boxName = function(s, b) return env.bx and env.bx.boxName(s, b) end,
         dexInfo = function(sp)
           local en = env.dex and env.dex.entryOf and env.dex.entryOf(Host.session(), sp)
           local pg = en and env.dex.page(en)

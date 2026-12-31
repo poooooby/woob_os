@@ -159,8 +159,8 @@ battle doesn't ask again.
 
 A Pokémon you've caught before gets the page too, with a Caught stamp and that one's own details in place of the
 entry: its level and gender, its nature, ability and held item (its HP and held item on the Game Boy games). With
-your party full, FireRed, LeafGreen, Ruby, Sapphire, Emerald, HeartGold and SoulSilver say on the page which box it went
-to.
+your party full, FireRed, LeafGreen, Ruby, Sapphire, Emerald, HeartGold,
+SoulSilver, Black and White say on the page which box it went to.
 
 Every Pokémon's nickname uses the same keyboard: a catch, an Egg that hatched, a gift, the Name Rater. This is
 the same on every game.

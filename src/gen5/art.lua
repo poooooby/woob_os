@@ -108,6 +108,43 @@ return function(H, Gd, K, pixels)
     rescissor()
     return got or nil
   end
+  -- the empty rows under a picture's feet, of its height (read back once, kept on it): never from inside a draw
+  function Art.foot(sp, mon)
+    local pic = Art.pic(sp, mon)
+    if not pic then return 0 end
+    if pic.foot then return pic.foot end
+    pic.foot = 0
+    local G = love.graphics
+    local okC, c = pcall(G.newCanvas, pic.w, pic.h, { dpiscale = 1 })
+    if not (okC and c) then return 0 end
+    G.push("all")
+    local ok, data = pcall(function()
+      G.reset()
+      G.setCanvas(c)
+      G.clear(0, 0, 0, 0)
+      G.draw(pic.image)
+      G.setCanvas()
+      return c:newImageData()
+    end)
+    G.pop()
+    if ok and data and data.getPixel then
+      pcall(function()
+        for y = pic.h - 1, 0, -1 do
+          for x = 0, pic.w - 1 do
+            local _, _, _, a = data:getPixel(x, y)
+            if (tonumber(a) or 0) > 0.1 then
+              pic.foot = (pic.h - 1 - y) / pic.box
+              return
+            end
+          end
+        end
+      end)
+      if data.release then pcall(data.release, data) end
+    end
+    if c.release then pcall(c.release, c) end
+    rescissor()
+    return pic.foot
+  end
   function Art.drawPic(sp, x, y, size, a, mon)
     local pic = Art.pic(sp, mon)
     if not pic then return false end

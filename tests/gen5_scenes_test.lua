@@ -110,7 +110,8 @@ Story.nickname = function() theirs.nickname = theirs.nickname + 1 return "theirs
 Scenes.cover = function() theirs.cover = theirs.cover + 1 end
 local slot = 2
 local Sc = load("src/gen5/scenes.lua")(H, Gd, { T = T, art = { pic = function(sp) return { sp = sp } end }, wrap = wrap, log = warn,
-  on = function(k) return on[k] end, dexInfo = function() return { numText = "001" } end,
+  on = function(k) return on[k] end, facts = function(m) return { levelText = "Lv. " .. m.level, rows = {} } end, boxName = function(_, b) return "Box " .. b end,
+  dexInfo = function() return { numText = "001" } end,
   forget = function(_, _, done) done(slot) return true end,
   Sh = { sceneFree = function() return not busy end, openScene = function(id, _, _, o) app, scene = id, o.scene return true end } })
 Sc.install()
@@ -175,10 +176,10 @@ busy = true evolve({ id = 496, trigger = "level" }) check("the host busy: the ga
 local Hooks = require("src.mods.DSHooks")
 local foe = mon(504, 5)
 game.battle.foe, game.battle.result = foe, "caught"
-local function fade(isNew, claimed)
+local function fade(isNew, claimed, box)
   scene, got = nil, "none"
   theirs.cover = 0
-  Hooks.caught(game.battle, foe, 4, isNew, nil, 1, claimed)
+  Hooks.caught(game.battle, foe, 4, isNew, box, 1, claimed)
   game.mode = "battle"
   game:event(function(g) Scenes.cover(g, "battle", 16) got = g.mode end)
 end
@@ -186,7 +187,18 @@ fade(true) check("a first catch: its page, the battle behind it", app == "caught
 check("the page's facts", scene.info.numText == "001" and scene.registered():find("Patrat") and scene.ask()[1]:find("Patrat"))
 scene.finish("Scout") check("named, then the battle's own fade", foe.nickname == "Scout" and theirs.cover == 1 and got == "battle" and game.cover == nil, got)
 foe.nickname = nil fade(true) scene.finish(false) check("No: no name", foe.nickname == nil and got == "battle")
-fade(false) check("one owned before: nothing", scene == nil and got == "battle")
+check("in the party: no box to tell of", scene.pcPages("Scout") == nil)
+fade(false) check("one owned before: the page too, its own facts, straight to the question", app == "caught" and scene.kind == "dex" and scene.first == false
+  and scene.registered() == nil and scene.facts.levelText == "Lv. 5" and scene.ask()[1]:find("Patrat"))
+scene.finish("Again") check("named", foe.nickname == "Again" and got == "battle") foe.nickname = nil
+fade(false, nil, 3)
+local line = scene.pcPages("Zip")
+check("sent to the PC: the cart's line, its new name and its box", line and line[1]:find("^Zip was transferred to Box 3 in someone's PC") ~= nil, line and line[1])
+game.player.flags = game.player.flags or {}
+local met = game.player.flags[0x96d]
+game.player.flags[0x96d] = true line = scene.pcPages(false)
+check("once it has her name", line and line[1]:find("Amanita's PC", 1, true) ~= nil, line and line[1])
+game.player.flags[0x96d] = met scene.finish(false)
 fade(true, "mod") check("another mod took it: nothing", scene == nil and got == "battle")
 fade(true) scene.finish(false) scene = nil game:event(function(g) Scenes.cover(g, "battle", 16) end) check("the next battle's fade: nothing", scene == nil)
 on.catch = false fade(true) check("off: nothing", scene == nil and got == "battle") on.catch = true
