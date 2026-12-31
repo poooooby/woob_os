@@ -22,6 +22,7 @@ All notable changes to this mod are documented here, in
   And Battle UI (off unless you turn it on): the Pokémon stay in sight while you choose, on one screen.
   And Dialogue (off unless you turn it on): what people say, signs, questions and lists, with Gym Leaders, the Elite
   Four, the Champion, your rival and Team Rocket in looks of their own.
+  And Title Menu (off unless you turn it on): Continue with your trainer, party and Badges over Ho-Oh or Lugia's sky.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your
   Pokémon on it, the Bag, Pokémon and Run; your moves in their types' colours with their PP; whom to aim at in a double

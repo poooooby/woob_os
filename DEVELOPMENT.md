@@ -2264,7 +2264,12 @@ while they're up.
   `kb.only` greys the letters a Game Boy game doesn't have.
 - **Red / Blue / Yellow's people** are four greys, painted in colours of our own by hand (`sheet` / `cutOut`): the
   game's palette shader carries its fade while a picture is coming on.
-- Tests `tests/title_test.lua`, `tests/title_gb_test.lua`. In the engine, Gen 2 needs `POKEPORT_BOOT_CINEMA=1` to boot
+- **HeartGold / SoulSilver** (`src/gen4/title.lua`): `Title.update` / `Title.action` stood in for once a process
+  (`Title.__woobOsTitle`). Keys come one at a time there: each is kept for the page's step while it's up, and what the page
+  chose is tapped, let through to the game's own action with its beep off. The page has asked about the save, so the
+  game's own question (mode "replace") is answered in the same key. Row "slot" is only this family's; after it the port
+  says "wait" for a moment and the page reads the other save. Mode "refused" and no save: the game's own.
+- Tests `tests/title_test.lua`, `tests/title_gb_test.lua`, `tests/gen4_title_test.lua`. In the engine, Gen 2 needs `POKEPORT_BOOT_CINEMA=1` to boot
   through its title under a driver.
 
 ## The touch START menu

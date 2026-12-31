@@ -60,7 +60,9 @@ backup of your save, and please report what you find.
 - **Dialogue** (an option, off by default): what people say, signs, Yes / No, lists of answers and the money beside them in
   WoobOS's theme. Gym Leaders, the Elite Four, the Champion, your rival and Team Rocket have a look of their own. With both
   screens shown the game draws its own.
-- **Still the game's own:** its title menu, evolution and catch scenes, and the Pokégear's map.
+- **Title Menu** (an option, off by default): Continue with your trainer, party, Badges, money and place, New Game,
+  Mystery Gift, Exit and changing the save slot. Without a save, or with one the game can't open, its own screens.
+- **Still the game's own:** a new game's opening, evolution and catch scenes, and the Pokégear's map.
 
 ## Item pictures on the Game Boy games
 

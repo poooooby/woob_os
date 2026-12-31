@@ -178,7 +178,12 @@ return function(H, Gd, deps)
         card.party[#card.party + 1] = { sp = mon.species + Gd.FORM * num(mon.form), level = tonumber(mon.level), mon = mon }
       end
     end
-    card.art = {
+    card.art = Gt.pictures(p, stars)
+    return card
+  end
+  -- the pictures alone (the title menu's too: src/gen4/title.lua)
+  function Gt.pictures(p, stars)
+    return {
       portrait = function(cx, foot, w, h)
         local K, pic = deps.kit, portrait(p, stars)
         if not pic then return false end
@@ -188,7 +193,7 @@ return function(H, Gd, deps)
         return true
       end,
       badge = function(set, i, cx, cy, size, _, have)
-        local K, pic = deps.kit, badge((set - 1) * 8 + i - 1)
+        local K, pic = deps.kit, badge(((set or 1) - 1) * 8 + i - 1)
         if not pic then return end
         local s = size / math.max(pic.w, pic.h) * K.sc
         put(pic, K.X(cx) - pic.w * s / 2, K.Y(cy) - pic.h * s / 2, s, have)
@@ -200,7 +205,6 @@ return function(H, Gd, deps)
         put(pic, K.X(cx) - pic.w * s / 2, K.Y(cy) - pic.h * s / 2, s)
       end,
     }
-    return card
   end
 
   function Gt.install()

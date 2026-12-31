@@ -11,7 +11,8 @@
 -- The port:
 --   at() -> "menu" its list is up and listening ; "wait" fading in or out, looking the save over ; "say" words with a
 --     button to press ; "other" a screen of its own over the list ; nil no menu
---   rows(list) -> n   list[i] = { id = "continue" | "new" | "gift" | "events" | "option" | "exit" | "mod", label }
+--   rows(list) -> n   list[i] = { id = "continue" | "new" | "gift" | "events" | "option" | "exit" | "slot" |
+--                   "mod", label }
 --   index() ; set(i) ; say() -> words, done ; card() -> who's save it is (below) ; slow: the game leaves at once, so
 --     the page goes dark first ; behind() -> its options are what's over it ; lightOption() -> those are our own window
 --
@@ -56,7 +57,7 @@ return function(deps)
 
   -- ------- the page's words, made as it comes up
   local LABEL = { continue = "title.continue", new = "title.new", gift = "title.gift", events = "title.events",
-                  option = "start.option", exit = "start.exit" }
+                  option = "start.option", exit = "start.exit", slot = "title.slot" }
   local function build()
     M.n = call(port.rows, rows) or 0
     for i = 1, M.n do

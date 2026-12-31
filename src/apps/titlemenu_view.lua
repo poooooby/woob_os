@@ -19,7 +19,7 @@ local PAGE = { portraitAspect = 0.9, portraitWidth = 150, portraitHeight = 236, 
                phone = true, sideHeight = 138 }
 local YES, NO, OK = 21, 22, 23
 local LOOK = { new = { nil, "star" }, gift = { VIOLET, "network" }, events = { TEAL, "network" }, option = { BLUE, "gear" },
-               exit = { GREY, "power" }, mod = { TEAL, "cube" } }
+               exit = { GREY, "power" }, slot = { BLUE, "folder" }, mod = { TEAL, "cube" } }
 
 return function(K, env, deps)
   local V, Wd, S = deps.V, deps.words, deps.shaders
@@ -415,7 +415,7 @@ return function(K, env, deps)
     end
     backdrop(G, vp, look, K.X(cx), K.Y(cy), t)
     legend(look, cx, cy, size, m, t)
-    if m.tall then head(m, 0, 13, pw, min(17, pw * 0.105), "center") else head(m, M + 1, 14, pw - M * 2, 15) end
+    if m.tall then head(m, 5, 13, pw - 10, min(17, pw * 0.105), "center") else head(m, M + 1, 14, pw - M * 2, 15) end
     if has then
       if m.tall then card(m, look, kx, cardY, kw, cardH, t) else card(m, look, M, cardY, cardW, cardH, t) end
     end
