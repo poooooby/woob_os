@@ -573,7 +573,7 @@ return function(H, Gd, deps)
   end
   -- (its lower screen isn't there to be tapped: ours takes its own taps ; what's said goes on by one)
   function impl.tap(o, c, b, ...)
-    if (Bu.isUp() and b == battleOf or pad()) and b.script and ASKS[b.mode] and ours(b) then return end
+    if b.script and ASKS[b.mode] and (pad() or Bu.isUp() and b == battleOf and ours(b)) then return end
     return o(c, b, ...)
   end
   -- (its cursor goes about its own buttons: about ours instead)

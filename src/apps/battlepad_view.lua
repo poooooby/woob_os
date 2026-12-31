@@ -17,13 +17,15 @@
 --   c1, c2 the ground's colours ; mine, foes the party's balls: "ok" | "hurt" | "out", foes nil in the wild
 --   labels[1..4] FIGHT, BAG, POKéMON, RUN (a Safari's own) ; sp the Pokémon on FIGHT ; back (a word) ; canBack
 --   moves[i] { n, t (type), tn (its name), pp, empty, k, none (no button) } ; nMoves
---   targets[1..4] { n, sp, on, k, foe } (the foes above, as they stand; ours below)
+--   targets[1..4] { n, sp, on, k, foe } (the foes above, as they stand; ours below) ; cols 3: three a side, [1..6]
+--   extras[1..2], nExtras: keys beside a move's BACK (Black / White: a triple battle's Shift, a rotation battle's two behind)
+--   dead[1..4] a command that's there but can't be had
 --   choices, nChoices ; waiting (words to tap on) ; tap (the word) ; cut (a gimmick's scene plays), skip (its word) ; eff "detailed" | "limited" | "off"
 --   effWords { up, down, none }
 --   gim { kind, on, type, n } the gimmick to pick (src/battle_gimmicks.lua), gimWord its name ; hold (the hint by the
 --   balls: hold a move to put it elsewhere) ; from (the move picked up, or nil) ; aux (START's word on a command, or nil)
 -- Ids: command 1 FIGHT 2 BAG 3 POKéMON 4 RUN ; moves / target / choice 1..n ; 9 back ; 10 the whole panel (wait) ;
---      11 the gimmick ; 12 the next one ; 13 START
+--      5, 6 the extras ; 11 the gimmick ; 12 the next one ; 13 START
 
 local floor, max, min, sqrt, pi = math.floor, math.max, math.min, math.sqrt, math.pi
 local WHITE, NIGHT, BLACK = { 255, 255, 255 }, { 16, 16, 26 }, { 0, 0, 0 }
@@ -427,7 +429,7 @@ return function(K, env, deps)
       local id = i == 1 and 2 or i == 2 and 4 or 3
       local x = x0 + 8 + (i - 1) * (bw + 6)
       local yy, hh = i == 2 and y + bh * 0.2 or y, i == 2 and bh * 0.8 or bh
-      local c = i == 1 and GOLD or i == 2 and BLUE or GREEN
+      local c = m.dead and m.dead[id] and OFF or i == 1 and GOLD or i == 2 and BLUE or GREEN
       button(m, id, x, yy, bw, hh, 7, c, i == 1 and "pocket" or i == 2 and "run" or "ball", i == 1 and "ITEMS" or nil,
         hh * 1.12, 0.79, 0.66, aa)
       word(m.labels[id], x, yy + hh * 0.5, size, c, "center", bw, bw - 4)
@@ -491,6 +493,20 @@ return function(K, env, deps)
   end
   local function backRow(m, x0, y, w, ch, tall)
     local g = m.gim
+    if (m.nExtras or 0) > 0 then
+      local rad, gap, n = min(7, ch / 2), 5, m.nExtras
+      local bw = (w - 16 - gap * n) / (n + 1)
+      button(m, BACK, x0 + 8, y, bw, ch, rad, GREY)
+      word(m.back, x0 + 8, y + ch / 2, tall and 9 or 8, GREY, "center", bw, bw - 6)
+      for i = 1, n do
+        if m.extras[i] ~= "" then
+          local x = x0 + 8 + (bw + gap) * i
+          button(m, 4 + i, x, y, bw, ch, rad, BLUE, "turn", nil, ch * 0.92, 0.88, 0.5, 0.4)
+          word(m.extras[i], x, y + ch / 2, tall and 9 or 8, BLUE, "center", bw, bw - 6)
+        end
+      end
+      return
+    end
     if not (g and g.kind) or m.from then return back(m, x0, y, w, ch, tall) end
     local rad, gap = min(7, ch / 2), 5
     local bw = (w - 16) * 0.33
@@ -537,14 +553,19 @@ return function(K, env, deps)
   end
   local function target(m, x0, w, ph, tall)
     local top, mh, mw, gap, ch = grid(ph, tall, w)
-    for i = 1, 4 do
+    -- (three a side: narrower, the picture over the name)
+    local cols = m.cols or 2
+    local three = cols == 3
+    if three then mw = (w - 26) / 3 end
+    for i = 1, cols * 2 do
       local v = m.targets[i]
-      local x, y = x0 + 8 + ((i - 1) % 2) * (mw + 6), top + floor((i - 1) / 2) * (mh + gap)
+      local x, y = x0 + 8 + ((i - 1) % cols) * (mw + (three and 5 or 6)), top + floor((i - 1) / cols) * (mh + gap)
       if v.n then
         local c = v.on and (v.foe and RED or BLUE) or OFF
         button(m, v.on and i or nil, x, y, mw, mh, 7, c, "ball", nil, mh * 1.2, 0.84, 0.6, 0.13)
-        if env.monIcon and v.sp then env.monIcon(v.sp, x + 3, y + mh / 2 - 14 + keyDrop, 25, 0, 1, 1, 1, (v.on and 1 or 0.45) * keyE) end
-        word(v.n, x + 29, y + mh / 2, 9.6, c, nil, nil, mw - 35, false, v.on and 1 or 0.6)
+        if env.monIcon and v.sp then env.monIcon(v.sp, three and x + mw / 2 - 11 or x + 3, three and y + (mh - 8) / 2 - 12.5 + keyDrop or y + mh / 2 - 14 + keyDrop, three and 22 or 25, 0, 1, 1, 1, (v.on and 1 or 0.45) * keyE) end
+        if three then word(v.n, x, y + mh - 6, 7.4, c, "center", mw, mw - 6, false, v.on and 1 or 0.6)
+        else word(v.n, x + 29, y + mh / 2, 9.6, c, nil, nil, mw - 35, false, v.on and 1 or 0.6) end
         if v.on then tag(m, v.k, x + mw, y - 2.8) end
       elseif K.retro() then K.panel(K.R(x, y, mw, mh), "sunk")
       else K.glass(K.R(x, y, mw, mh), 7, 0.22) end

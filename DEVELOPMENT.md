@@ -2158,7 +2158,11 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
   (`ask.extras`, drawn by `V.menu`), a command that can't be had is `ask.dead`. `Formation.prompt` builds its words anew
   each time (0.7 KB a frame), so it's kept for half a second. The cart's small PkMn is two letters: ours is `K.PKMN`.
   Two screens shown, a link battle, a Battle Video and the lesson stay the game's.
-- Tests `tests/gen5_host_test.lua`, `tests/gen5_battleui_test.lua [black|white]`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
+- **The touch battle panel** (`battlepad.lua`, the shared page): reads through `Bu.peek`; the battle UI's wraps hand it the
+  keys, the taps and the picture, whether that option is on or not. The page gained `m.dead`, `m.extras` / `m.nExtras`
+  (ids 5 and 6, beside BACK) and `m.cols` 3 with six targets. A target's place is `Formation.panel`'s, its answer the
+  index in `b.picks` (1 for a move that reaches them all). BACK from a target is the commands: the game's own way.
+- Tests `tests/gen5_host_test.lua`, `tests/gen5_battlepad_test.lua [black|white]`, `tests/gen5_battleui_test.lua [black|white]`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
   save check after each model's changes; `DEX=1` prints pages).
 
 ## HeartGold and SoulSilver (2026-12-30)
