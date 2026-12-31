@@ -5,6 +5,7 @@
 --   H.run(fn, back)  one of the game's own screens over ours, back() after it. They run in the game's event (a coroutine):
 --                    at a PC that's the one waiting for our desktop, else (WoobPad) an event of its own
 --   H.boxes(back) / H.gamePc(back)   the game's own Boxes, its whole PC menu
+--   H.battleBox(back) / H.help(back)   its Battle Box and Help System
 --   H.startRows(list, row)   WoobPad from the field menu: SELECT, its button at the foot, and a row in OPTIONS
 
 return function(mod, deps)
@@ -79,6 +80,24 @@ return function(mod, deps)
     local Boxes = engine("src.core.game5.menu.Boxes")
     if not (Boxes and Boxes.open) then error("no Boxes", 0) end
     H.run(function(g) faded(g, function() return Boxes.open(g, "move") end) end, back)
+  end
+  function H.battleBox(back)
+    local Boxes = engine("src.core.game5.menu.Boxes")
+    if not (Boxes and Boxes.open) then error("no Battle Box", 0) end
+    H.run(function(g) faded(g, function() return Boxes.open(g, "battle") end) end, back)
+  end
+  function H.help(back)
+    local Help = engine("src.core.game5.menu.Help")
+    if not (Help and Help.open) then error("no Help System", 0) end
+    H.run(function(g)
+      local up
+      faded(g, function()
+        local result, screen = Help.open(g)
+        up = screen
+        return result, screen
+      end)
+      if up and Help.release then Help.release(up) end
+    end, back)
   end
   function H.gamePc(back)
     if not origPc then error("no PC", 0) end

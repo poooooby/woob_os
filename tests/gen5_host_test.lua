@@ -83,6 +83,19 @@ H.tick(game) check("waited for", back == 0)
 game:resume() H.tick(game) check("ours after them", back == 1 and game.script ~= nil)
 over(H.gamePc) check("the game's own PC menu, past our own", own == 1 and opened == 1)
 game:resume() H.tick(game) check("and back", back == 2)
+do    -- the PC's Battle Box and Help System
+  local mode, freed
+  local open = Boxes.open
+  Boxes.open = function(g, m) mode = m return open(g, m) end
+  over(H.battleBox) check("the Battle Box", mode == "battle" and back == 2)
+  game:resume() H.tick(game) check("ours after it", back == 3 and game.script ~= nil)
+  Boxes.open = open
+  MODULES["src.core.game5.menu.Help"] = { open = function() coroutine.yield() return "leave", { up = true } end,
+    release = function(s) freed = s.up end }
+  over(H.help) H.tick(game) check("the Help System", back == 3 and not freed)
+  game:resume() H.tick(game) check("ours after it, its pictures let go", back == 4 and freed == true)
+  back, boxesOpen = 2, boxesOpen - 1
+end
 desk.onClose() check("logged off: the event over, the PC dark", game.script == nil and offs == 1 and H.free(game)) isOpen = false
 on = false game:event(function(g) Apps.pc(g) end) check("Desktop off: the game's own", own == 2 and opened == 1) game:resume() on = true
 Sh.openDesktop = function() error("broken") end

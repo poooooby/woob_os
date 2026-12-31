@@ -41,7 +41,8 @@ backup of your save, and please report what you find.
 
 - **The PC and WoobPad**, on one screen or two, with the themes, wallpapers, languages and Settings.
 - **The apps:** Boxes, Mail, the Mart, the Bank, R-Bay, GTS, R//OCKET.EXE, Errands, Challenges, the News, the Hall of
-  Fame, the Pokédex, the Phone and the Radio. The Pokégear is an app on WoobPad, and Classic PC opens the game's own PC.
+  Fame, the Pokédex, the Phone and the Radio. The Pokégear is an app on WoobPad, and Ball Capsules and the Photo
+  Album open the game's own screens, once you have a Seal or a photo.
 - **The 3D map** of Johto and Kanto, made of the game's own land, buildings and light, day and night. It's an app on the PC
   and WoobPad, and it opens for Fly and for the map on a Pokémon Center's wall (**START** there for the game's own). It
   turns as far as the land has sides to show. Markers work, and the [GPS](map.md) knows both regions, their roadblocks and
@@ -96,8 +97,9 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
   Pokémon. A triple battle's Shift sits beside the moves, and so do the two waiting behind in a rotation battle.
 - **Touch Battle** (off unless you turn it on): on a phone held upright, a battle's commands as big buttons under the
   picture, with three targets a side in a triple battle, and Shift or the two waiting behind next to BACK.
-- **Items aren't stored in the PC** in these games, so there's no Items app. **Classic PC** opens the game's own PC, and
-  the desktop comes back after it.
+- **Items aren't stored in the PC** in these games, so there's no Items app. **Professor's PC** has Professor Juniper's
+  rating of your Pokédex, and the **Battle Box** and **Help** open the game's own screens, with the desktop back after them.
+  The Hall of Fame also keeps the team that first finished the story.
 - **Shops** at WoobOS's counter, with the stock on shelves by kind. A counter that takes Battle Points is the game's own.
 - **The Trainer Card**, with Unova's Badges, your records and your party. **Classic** shows the game's own, with its phrase,
   your signature and the Badges to polish.

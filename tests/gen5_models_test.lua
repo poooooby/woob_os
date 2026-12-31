@@ -65,7 +65,7 @@ local posted, shared, G5 = {}, {}, {}
 for _, k in ipairs({ "bank", "auction", "slots", "gts", "swarm", "journal", "challenges", "errands", "news" }) do
   shared[k] = load("src/" .. k .. ".lua")
 end
-for _, k in ipairs({ "art", "pixels", "mail", "hall" }) do G5[k] = load("src/gen5/" .. k .. ".lua") end
+for _, k in ipairs({ "art", "pixels", "mail", "hall", "prof" }) do G5[k] = load("src/gen5/" .. k .. ".lua") end
 for _, k in ipairs({ "data", "port", "boxes", "items", "play", "dex" }) do
   G5[k] = load("src/gen5/" .. k .. ".lua")(load("src/gen4/" .. k .. ".lua"))
 end
@@ -406,7 +406,38 @@ do
   local h = env.hall.teams(p)
   check("the Hall of Fame", env.hall.count(p) == 1 and #h == 1 and h[1].number == 4 and h[1].members[1].name == "Serperior" and h[1].members[1].gender == "M")
   env.hall.cry(h[1].members[1]) check("its cry", cried == 1)
+  p.services.postgame.firstClear = { entry = 1, party = { { id = 503, level = 50, gender = 1, pid = 1, otId = 1, moves = { 1 } } } }
+  h = env.hall.teams(p)
+  check("and under it the team that finished the story", env.hall.count(p) == 2 and #h == 2 and h[1].number == 4 and h[2].first == true
+    and not h[1].first and h[2].members[1].name == "Samurott")
   p.services = nil
+end
+
+-- ------- the Professor's PC: her rating, the engine's own count of it
+do
+  local Ok, E = env.oak, require("src.core.game5.DexEvaluation")
+  local flags = p.flags
+  p.nationalDex, p.flags = nil, {}
+  check("no line to her before the game has one", not Ok.available(p) and not Ok.available(nil))
+  p.flags = { [0x962] = true }
+  check("and one after", Ok.available(p))
+  for _, n in ipairs({ 0, 39, 40, 150, 156 }) do
+    p.seen, p.caught = {}, {}
+    for id = 494, 493 + n do p.seen[tostring(id)], p.caught[tostring(id)] = true, true end
+    p.seen["649"] = true
+    local r = Ok.rating(p)
+    local line, count, done = E.report(game, 1)
+    check("Unova's: " .. n, r.total == 156 and r.caught == count and r.complete == done and #r.words > 20 and not r.words:find("[{}\n]"), r.words)
+    check("how far to the next", done and not r.toNext or not r.toNext or E.report(game, 1) == line and r.toNext > 0 and r.toward >= 0 and r.toward < 1, r.toNext)
+    if n == 39 then check("one more", r.toNext == 1, r.toNext) end
+    if n == 40 then check("forty more", r.toNext == 40 and r.toward == 0, r.toNext) end
+  end
+  p.nationalDex, p.seen, p.caught = true, {}, {}
+  for id = 1, 640 do p.seen[tostring(id)], p.caught[tostring(id)] = true, id <= 300 or nil end
+  local r = Ok.rating(p)
+  check("everybody's, once the National one is given", r.total == 649 and r.caught == 300 and #r.map == 649 and r.map[300] == 2 and r.map[301] == 1
+    and r.map[641] == 0 and r.toNext == 50, r.caught)
+  p.nationalDex, p.flags = nil, flags
 end
 
 -- ------- the Pokedex

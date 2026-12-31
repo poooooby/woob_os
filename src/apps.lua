@@ -281,10 +281,11 @@ return function(deps)
                  available = function(ctx) return not deps.pokedexAvailable or deps.pokedexAvailable(ctx) end,
                  window = deps.pokedex })
   end
-  A.register({ id = "oak", labelKey = "app.oak", label = "Oak's PC",
+  -- (deps.oakKey: another professor's; deps.oakRow: the PC has no row to ask, deps.oakAvailable says)
+  A.register({ id = "oak", labelKey = deps.oakKey or "app.oak", label = "Oak's PC",
                glyph = "dex", color = { 232, 120, 64 }, order = 30,
                available = function(ctx)
-                 return hasRow("oak")(ctx) or (ctx.mode == "pad" and deps.oakAvailable ~= nil and deps.oakAvailable(ctx))
+                 return hasRow("oak")(ctx) or ((ctx.mode == "pad" or deps.oakRow == false) and deps.oakAvailable ~= nil and deps.oakAvailable(ctx))
                end,
                window = deps.oak, open = not deps.oak and toRow("oak") or nil })
   A.register({ id = "hall", labelKey = "app.hall", label = "Hall of Fame",

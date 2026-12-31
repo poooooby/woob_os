@@ -129,6 +129,8 @@ return function(d)
   local makeSize = load("src/size_art.lua")
   env.sizeArt = makeSize and makeSize(mod, Kit) or nil
   env.dex = G4.dex and G4.dex(Host, Gd, { T = T, port = Port, place = Play and Play.place or nil }) or nil
+  -- the Professor's PC (Black / White's; the Johto games' has no such line)
+  env.oak = G4.prof and env.dex and G4.prof(Host, Gd, function() return env.dex end) or nil
   -- the Pokegear's Phone and Radio
   env.phone = G4.phone and G4.phone(Host, Gd, { save = mod.save, now = os.time, place = Play and Play.place or nil,
     jingle = function(id)

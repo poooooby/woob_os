@@ -1,5 +1,6 @@
 -- The Hall of Fame app's model on Black / White: the League's winners the save keeps (fifteen at most, numbered by the
--- game). src/hall.lua's interface. Read only.
+-- game), and under them the team that first finished the story (`first`), as its PC's Records have it. src/hall.lua's
+-- interface. Read only.
 --
 --   Hl = hall(host, Gd)
 
@@ -9,12 +10,16 @@ return function(H, Gd)
     local post = s and s.services and s.services.postgame
     return type(post) == "table" and type(post.hallOfFame) == "table" and post.hallOfFame or {}
   end
-  function Hl.count(s) return #log(s) end
+  local function first(s)
+    local post = s and s.services and s.services.postgame
+    return type(post) == "table" and type(post.firstClear) == "table" and post.firstClear or nil
+  end
+  function Hl.count(s) return #log(s) + (first(s) and 1 or 0) end
   function Hl.teams(s)
-    local out, list = {}, log(s)
-    for i = #list, 1, -1 do
-      local members = {}
-      for _, rec in ipairs(list[i].party or {}) do
+    local out, list, one = {}, log(s), first(s)
+    for i = #list, one and 0 or 1, -1 do
+      local members, team = {}, i > 0 and list[i] or one
+      for _, rec in ipairs(team.party or {}) do
         if Gd.def(rec.id) then
           local name = Gd.speciesName(rec.id)
           local nick = type(rec.nickname) == "string" and rec.nickname ~= "" and rec.nickname or nil
@@ -23,7 +28,7 @@ return function(H, Gd)
             trainerId = (tonumber(rec.otId) or 0) % 65536, picMon = rec }
         end
       end
-      if #members > 0 then out[#out + 1] = { number = tonumber(list[i].entry) or i, members = members } end
+      if #members > 0 then out[#out + 1] = { number = tonumber(team.entry) or i, first = i == 0 or nil, members = members } end
     end
     return out
   end

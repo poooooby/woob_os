@@ -75,6 +75,25 @@ H.tick(game) check("nothing left waiting", back == 1)
 H.hold(reopen) H.gamePc() check("the game's PC menu, past our own", began[#began] == 2010 and opened == 1)
 H.tick(game) check("while it runs", back == 1)
 game.events.thread = nil H.tick(game) check("back after it", back == 2)
+do    -- the PC's Ball Capsules and Photo Album
+  local tunes, kinds, photos = 0, {}, 0
+  MODULES["src.core.game4.BallCapsules"] = { kinds = function() return kinds end }
+  MODULES["src.core.game4.BallCapsuleEditor"] = { new = function(_, done) return { close = done } end }
+  MODULES["src.core.game4.PhotoAlbum"] = { count = function() return photos end,
+    open = function(g, done) g.pc = { close = function() g.pc = nil done() end } end }
+  MODULES["src.core.game4.field.Travel"] = { music = function() tunes = tunes + 1 end }
+  check("no seals, no photos", H.seals(game.player) == 0 and H.photoCount(game.player) == 0)
+  kinds, photos = { 1, 7 }, 3
+  check("two kinds, three photos", H.seals(game.player) == 2 and H.photoCount(game.player) == 3)
+  local at = back
+  H.hold(reopen) H.capsules(function() reopen() isOpen = true end)
+  check("the capsules up", game.pc ~= nil) H.tick(game) check("waited for", back == at)
+  game.pc.close() H.tick(game) check("ours after them", back == at + 1 and game.pc == nil) isOpen = false
+  H.hold(reopen) H.photos(function() reopen() isOpen = true end)
+  check("the album up", game.pc ~= nil) H.tick(game) check("waited for too", back == at + 1)
+  game.pc.close() H.tick(game) check("ours after it, the place's tune again", back == at + 2 and tunes == 1) isOpen = false
+  back = at
+end
 local menu = { start = true }
 game.menu = menu H.hold(reopen) H.gear()
 check("the Pokegear on its last card", game.menu ~= menu and game.menu.card == "map")

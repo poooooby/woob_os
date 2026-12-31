@@ -6,7 +6,7 @@
 --   ds(mod, loadSibling, fontData)   called from main.lua when mod.generation is 4 or 5
 
 -- what Black / White have so far, by file name
-local OWN = { host = true, art = true, pixels = true, mail = true, hall = true,
+local OWN = { host = true, art = true, pixels = true, mail = true, hall = true, prof = true,
               -- (Gen 4's with what differs put over them, or its very own)
               data = "over", port = "over", items = "over", boxes = "over", play = "over", dex = "over", mart = "gen4",
               party = "over", bag = true, menus = true, offscreen = true, battle = true, battleui = true, battlepad = true, realshop = true, trainercard = "over", options = "over",
@@ -49,7 +49,8 @@ return function(mod, loadSibling, fontData)
                        "offscreen", "battle", "battleui", "dialogue", "title", "newgame", "startpad", "battlepad", "scenes", "party", "bag", "menus", "realshop", "trainercard", "options" }) do
     G4[k] = own(k)
   end
-  for _, k in ipairs({ "boxes", "boxes_view", "boxes_summary", "mail", "hall", "mart", "bank", "auction", "slots", "gts",
+  G4.prof = gen == 5 and own("prof") or nil      -- (the Johto games' PC has no professor on it)
+  for _, k in ipairs({ "boxes", "boxes_view", "boxes_summary", "mail", "hall", "oak", "mart", "bank", "auction", "slots", "gts",
                        "challenges", "errands", "news", "appstore", "summary_ctl", "type_art", "pokedex", "pokedex_view", "phone", "radio",
                        "menus", "party", "party_view", "bag", "bag_view", "trainercard", "scene_fx", "options", "evolution", "caught" }) do
     W4[k] = part("src/apps/" .. k .. ".lua")
@@ -319,6 +320,8 @@ return function(mod, loadSibling, fontData)
     mail = env.mb and W4.mail or nil,
     hall = env.hall and W4.hall or nil,
     hallTeams = env.hall and function(ctx) return env.hall.count(ctx.session or session()) end or nil,
+    oak = env.oak and W4.oak or nil, oakKey = "app.prof", oakRow = false,
+    oakAvailable = env.oak and function(ctx) return env.oak.available(ctx.session or session()) end or nil,
     mart = env.mart and W4.mart or nil,
     bank = env.bank and W4.bank or nil,
     auction = env.auction and W4.auction or nil,
@@ -340,10 +343,17 @@ return function(mod, loadSibling, fontData)
     end or nil,
     settings = T and Settings and settingsWindow or nil,
   })
-  -- the game's own PC menu, whole: its Boxes' modes, Mail, Seals, the Photo Album, the Professor's rating
-  Apps.register({ id = "gamepc", labelKey = "app.gamepc", label = "Classic PC", glyph = "cube", color = { 104, 116, 140 },
-                  order = 30, pad = false, available = function(ctx) return ctx.mode == "select" end,
-                  open = function(ctx) ctx.over(Host.gamePc) end })
+  -- what the game's own PC has that no window of ours does: its own screens, the desktop back after each
+  local function onPc(id, label, glyph, color, order, open, has)
+    if not open then return end
+    Apps.register({ id = id, labelKey = "app." .. id, label = label, glyph = glyph, color = color, order = order, pad = false,
+                    available = function(ctx) return ctx.mode == "select" and (not has or has(ctx.session or session())) end,
+                    open = function(ctx) ctx.over(open) end })
+  end
+  onPc("capsules", "Ball Capsules", "pokeball", { 255, 95, 109 }, 30.2, Host.capsules, function(s) return Host.seals(s) > 0 end)
+  onPc("photos", "Photo Album", "camera", { 88, 140, 236 }, 30.4, Host.photos, function(s) return Host.photoCount(s) > 0 end)
+  onPc("battlebox", "Battle Box", "glove", { 214, 72, 66 }, 30.2, Host.battleBox)
+  onPc("help", "Help", "question", { 104, 116, 140 }, 68, Host.help)
   -- the Radio, once the Pokegear has its card
   if env.radio and W4.radio then
     Apps.register({ id = "radio", labelKey = "app.radio", label = "Radio", glyph = "radio", color = { 255, 120, 60 }, order = 31.5,

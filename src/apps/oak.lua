@@ -1,4 +1,4 @@
--- The Oak's PC app (FireRed / LeafGreen): the Kanto Pokédex as a dashboard (src/oak.lua). A ring filling
+-- The Oak's PC app (FireRed / LeafGreen; Professor Juniper's on Black / White, src/gen5/prof.lua): the Kanto Pokédex as a dashboard (src/oak.lua). A ring filling
 -- to how much is caught and the counts running up to it, all 151 as a mosaic that lights up in
 -- turn, and Professor Oak's rating in his own words with how far it is to the next one.
 --   buttons  B close
@@ -21,18 +21,19 @@ local NO_T = setmetatable({ list = function(l) return l end, f = string.format }
 
 return function(ctx, env)
   local K, Ok, T = env.K, env.oak, env.T or NO_T
-  local W = { title = T("app.oak") }
+  local W = { title = T(Ok.title or "app.oak") }
   local s = ctx.session or (env.session and env.session())
   local r = Ok.rating(s)
+  local TOTAL, SAID = r.total or Ok.TOTAL, Ok.said or "oak.rating"
   local st = { rating = r, t0 = nil, cols = 0, rows = 0, tile = 0, forW = -1, forH = -1 }
   W.state = st
 
   local numText = K.textCache(function(n) return tostring(n) end)
   local pctText = K.textCache(function(n) return tostring(n) .. "%" end)
-  local ofText = "/ " .. tostring(Ok.TOTAL)
-  local part = min(1, r.caught / Ok.TOTAL)
+  local ofText = "/ " .. tostring(TOTAL)
+  local part = min(1, r.caught / TOTAL)
   local accent, accentDeep = r.complete and C.gold or C.lime, r.complete and C.goldDeep or C.limeDeep
-  local nextText = r.complete and T("oak.complete") or (r.toNext and T.f("oak.next", r.toNext)) or ""
+  local nextText = r.complete and T("oak.complete") or (r.toNext and T.f(Ok.more or "oak.next", r.toNext)) or ""
   local portrait0 = Ok.picture()
 
   function W.input(input)
@@ -120,8 +121,8 @@ return function(ctx, env)
     if st.forW == w and st.forH == h then return end
     st.forW, st.forH = w, h
     local best = 0
-    for cols = 8, 40 do
-      local rows = math.ceil(Ok.TOTAL / cols)
+    for cols = 8, TOTAL > 300 and 72 or 40 do
+      local rows = math.ceil(TOTAL / cols)
       local tile = min(w / cols, h / rows)
       if tile > best then best, st.cols, st.rows = tile, cols, rows end
     end
@@ -137,10 +138,10 @@ return function(ctx, env)
     local ox, oy = ix + (iw - t * st.cols) / 2, iy + (ih - t * st.rows) / 2
     local cell = t * 0.84
     local map = r.map
-    for i = 1, Ok.TOTAL do
+    for i = 1, TOTAL do
       local cx, cy = ox + (i - 1) % st.cols * t, oy + floor((i - 1) / st.cols) * t
       local v = map[i]
-      local a = min(1, max(0, (age * 150 - i) / 18))
+      local a = min(1, max(0, (age * max(150, TOTAL) - i) / 18))
       if v == 2 then
         K.col(accent, a * (0.78 + 0.22 * sin(clock * 2 - i * 0.22)))
       elseif v == 1 then
@@ -172,7 +173,7 @@ return function(ctx, env)
     end
     local tx = px + ps + 4
     local tw = x + w - tx - 4
-    K.bold(T("oak.rating"), tx, y + 3, K.fit(T("oak.rating"), 4.6, tw), accent)
+    K.bold(T(SAID), tx, y + 3, K.fit(T(SAID), 4.6, tw), accent)
     K.text(r.words, tx, y + 9.5, paraFit(wordsFit, r.words, 4.3, tw, h - 19), C.text, "left", tw)
     -- how far to his next rating
     local by = y + h - 9

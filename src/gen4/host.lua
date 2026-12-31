@@ -10,6 +10,7 @@
 --                            nothing up); H.tick(game) each frame
 --   H.ready(Sh)              the PC: field/Events.begin of its script (PC_SCRIPT, every PC's) is the desktop
 --   H.boxes(back) / H.gamePc(back) / H.gear(back)   the game's own Boxes, whole PC menu and Pokegear, back() after
+--   H.capsules(back) / H.photos(back)   its Ball Capsules and Photo Album ; H.seals(s) / H.photoCount(s)
 --   H.startRows(list, row)   WoobPad in the Pokegear's place (the Pokegear is an app on it), else among OPTIONS' rows
 
 return function(mod, deps)
@@ -64,6 +65,40 @@ return function(mod, deps)
     local ev = H.game() and H.game().events
     if not (origBegin and ev and origBegin(ev, H.PC_SCRIPT)) then error("the PC's script didn't start", 0) end
     holdUntil(function(g) return not (g.events and g.events.thread) and H.free(g) end)
+  end
+  -- what its PC has besides: the seals on Ball Capsules, and the photos taken with Cameron
+  function H.seals(s)
+    local C = engine("src.core.game4.BallCapsules")
+    local ok, kinds = pcall(C and C.kinds or error, s)
+    return ok and type(kinds) == "table" and #kinds or 0
+  end
+  function H.photoCount(s)
+    local A = engine("src.core.game4.PhotoAlbum")
+    local ok, n = pcall(A and A.count or error, s)
+    return ok and tonumber(n) or 0
+  end
+  function H.capsules(back)
+    local g, E = H.game(), engine("src.core.game4.BallCapsuleEditor")
+    if not (E and E.new) then error("no Ball Capsules", 0) end
+    local mine
+    mine = E.new(g, function()
+      if g.pc == mine then g.pc = nil end
+      back()
+    end)
+    g.pc = mine
+    holdUntil(function() return g.pc ~= mine end)
+  end
+  function H.photos(back)
+    local g, A = H.game(), engine("src.core.game4.PhotoAlbum")
+    if not (A and A.open) then error("no Photo Album", 0) end
+    A.open(g, function()
+      -- (the album has a tune of its own: the place's again, as the game's script does)
+      local Travel = engine("src.core.game4.field.Travel")
+      if Travel and Travel.music then pcall(Travel.music, g) end
+      back()
+    end)
+    local mine = g.pc
+    holdUntil(function() return g.pc ~= mine end)
   end
   local CARDS = { [0] = "settings", "radio", "map", "phone" }
   function H.gear()

@@ -379,6 +379,23 @@ function DRAW.appstore(G)
   G.circle("fill", 0, -0.27, 0.05)
 end
 
+-- (the DS games' PC: the Photo Album, the Help System)
+function DRAW.camera(G, a, r, g, b)
+  G.rectangle("fill", -0.33, -0.17, 0.66, 0.44, 0.08, 0.08)
+  G.polygon("fill", -0.15, -0.16, -0.1, -0.27, 0.1, -0.27, 0.15, -0.16)
+  G.setColor(r, g, b, a)
+  G.circle("fill", 0, 0.05, 0.145)
+  G.circle("fill", 0.24, -0.08, 0.03)
+  G.setColor(1, 1, 1, a)
+  G.circle("fill", 0, 0.05, 0.085)
+end
+function DRAW.question(G)
+  G.setLineWidth(0.095)
+  G.arc("line", "open", 0, -0.13, 0.155, -pi, pi * 0.32)
+  G.line(0.078, 0.004, 0, 0.09, 0, 0.14)
+  G.circle("fill", 0, 0.29, 0.062)
+end
+
 local Ic = {
   NAMES = { "controller", "screen", "headphones", "speaker", "cube", "letters", "check", "eye", "glove", "hook",
     "reel", "flame", "flower", "weight", "medal", "chart", "pokeball", "fish", "mic", "building", "bag", "shoes",

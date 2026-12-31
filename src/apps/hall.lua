@@ -41,7 +41,7 @@ return function(ctx, env)
   local st = { teams = Hl.teams(session()), team = 1, pick = 1 }
   W.state = st
   for _, t in ipairs(st.teams) do
-    t.title = T.f("hall.entry", t.number)
+    t.title = t.first and T("hall.first") or T.f("hall.entry", t.number)
     for _, m in ipairs(t.members) do
       m.levelText = T.f("boxes.level", m.level)
       m.idText = T.f("hall.id", string.format("%05d", m.trainerId))

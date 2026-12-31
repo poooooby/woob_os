@@ -2110,6 +2110,9 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
 - **The host** (`src/gen5/host.lua` over `src/ds/host.lua`): the same stack of mod screens. `H.playing` goes by
   `game.background`: there's a player table on the title too. `game.options` is the options MENU here; the options are
   `game.host` (`H.options()`, and `H.optionsGame()` for the shared readers).
+- **Everything on its PC** (`src/core/game5/menu/Mail.lua` `front`) has an app: Boxes, Mail, the Hall of Fame with the
+  first-clear team under it (`first`), the Professor's PC (`src/gen5/prof.lua` for `src/apps/oak.lua`: the engine's
+  `DexEvaluation.report(g, 1)`, its words bank 281), and the game's own Battle Box and Help System (`H.battleBox`, `H.help`).
 - **Events are coroutines** (`game:event`, `game:resume`), and the game's screens run in them. A PC anywhere is
   `Apps.pc(g)` inside one: ours opens the desktop there and yields (`waiting`), resumed with a function to run one of the
   game's screens in the same event (`H.run`), or with nothing once logged off. From WoobPad there's no event: `H.run`
@@ -2265,9 +2268,10 @@ break under us; we follow it, or send it a PR. The DS games take only a mod of A
   `game:roaming()` with that stack empty. `game.save` is a function here: the player is `game.player`, the options
   `game.options` (so `gen = 3` to hint_keys, haptics and controls_screen, and a stand-in game for `ManagerState:setOption`).
 - **The PC**: every Center's is script 2010 of the common bank, begun by `field/Events.begin` (wrapped once per
-  process). The desktop takes its place; Classic PC runs the script itself, past the wrap: its Seals, Photo Album and the
-  Professor's rating have no window of ours. `H.hold` with an
-  `over()` test brings ours back.
+  process). The desktop takes its place. Everything on that script's menus has an app: Boxes (its four modes), Mail and
+  the Hall of Fame are windows of ours, Ball Capsules and the Photo Album the game's own screens (`H.capsules`, `H.photos`;
+  shown once there's a Seal or a photo). `H.hold` with an `over()` test brings ours back. `H.gamePc` (the script itself,
+  past the wrap) is only the way out when ours can't open.
 - **START**: the DS menu has eight fixed places, other rows going under OPTIONS. WoobPad takes the Pokégear's, by its
   id, and the Pokégear is an app on it (`FieldMenu.openGear` on the card used last; without a card it crashes). A
   ringing phone still answers from the button.
