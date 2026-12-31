@@ -2174,7 +2174,14 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
   controller, past the rows' shelf: `menu.recomp` must be ours by then, and the game is on its "options" mode while a page
   of its own is up. From the Ready list the game makes its controller and yields: `Recomp.new` is wrapped, ours runs inside
   it, and `Mn.tick` answers the yield that follows.
-- Tests `tests/gen5_host_test.lua`, `tests/gen5_battlepad_test.lua [black|white]`, `tests/gen5_battleui_test.lua [black|white]`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
+- **The nurse** (`pokecenter.lua`): the engine plays no healing machine. `Services.heal` runs between two of her lines, so
+  the probe is a clock started there (`probe.install`), a ball each 0.45 s, over the line that follows.
+- **The scenes** (`scenes.lua`, a file of its own): `Evolution.run` and `Story.nickname` wait in the event on a fade that
+  never ends (`hold`: mode "fade", `duration` huge; `blackHold` for an evolution, `cover.view` for what else is under), and go
+  on waiting if something resumes it early. The engine asks no nickname after a catch: our page comes in as the battle
+  fades (`Scenes.cover(g, "battle")`), for a first catch alone (`DSHooks.caught`'s `isNew`), and never for one another mod
+  took. A move to forget is `Mn.forget`: the window under the scene, or one of its own.
+- Tests `tests/gen5_host_test.lua`, `tests/gen5_scenes_test.lua [black|white]`, `tests/gen5_battlepad_test.lua [black|white]`, `tests/gen5_battleui_test.lua [black|white]`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
   save check after each model's changes; `DEX=1` prints pages).
 
 ## HeartGold and SoulSilver (2026-12-30)

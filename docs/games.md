@@ -101,7 +101,11 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
 - **The Trainer Card**, with Unova's Badges, your records and your party. **Classic** shows the game's own, with its phrase,
   your signature and the Badges to polish.
 - **OPTIONS**, with CONTROLS and each mod's options. The Unova page (the C-Gear, the microphone) is the game's own.
-- **Still the game's own:** the Pokémon Center, evolutions, what people say, the title menu and the Town Map.
+- **The Pokémon Center's monitor** beside the nurse as she heals: your team as it came in, and its health filling up.
+- **Evolutions** full screen, with the stats before and after and the moves learned. **A first catch's Pokédex page** as the
+  battle ends, with a nickname if you like, and WoobOS's keyboard for an Egg's name or the Name Rater. With both screens
+  shown they're the game's own.
+- **Still the game's own:** what people say, the title menu and the Town Map.
 
 ## Item pictures on the Game Boy games
 

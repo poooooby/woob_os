@@ -9,7 +9,8 @@
 local OWN = { host = true, art = true, pixels = true, mail = true, hall = true,
               -- (Gen 4's with what differs put over them, or its very own)
               data = "over", port = "over", items = "over", boxes = "over", play = "over", dex = "over", mart = "gen4",
-              party = "over", bag = true, menus = true, offscreen = true, battle = true, battleui = true, battlepad = true, realshop = true, trainercard = "over", options = "over" }
+              party = "over", bag = true, menus = true, offscreen = true, battle = true, battleui = true, battlepad = true, realshop = true, trainercard = "over", options = "over",
+              pokecenter = true, scenes = true }
 
 return function(mod, loadSibling, fontData)
   local gen = mod.generation == 5 and 5 or 4
@@ -60,7 +61,7 @@ return function(mod, loadSibling, fontData)
   local FEATURES = {}
   local HAS5 = "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features swarms modernUi modernMenus pokedex "
-    .. "menuBag menuParty menuSummary menuBattle touchBattle battleUi battleNumbers touchMatchup realShops menuTrainerCard menuOptions"
+    .. "menuBag menuParty menuSummary menuBattle touchBattle battleUi battleNumbers touchMatchup realShops menuTrainerCard menuOptions pokecenter menuEvolution menuCatch"
   for k in (gen == 5 and HAS5 or "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops fieldGps "
@@ -82,7 +83,7 @@ return function(mod, loadSibling, fontData)
   if T and Settings then T.set(Settings.get("language", "en")) end
 
   local function option(key, default)
-    local ok, v = pcall(function() return mod.options:get(key) end)
+    local ok, v = pcall(mod.options.get, mod.options, key)
     if ok and v ~= nil then return v end
     return default
   end
@@ -716,8 +717,9 @@ return function(mod, loadSibling, fontData)
   Sh.enabled = function() return option("desktop", true) ~= false end
   -- the Pokémon Center: the healing machine's monitor over the field (the shell's fieldDraw; the option "pokecenter")
   if G4.center.probe and G4.center.monitor and env.gd then
+    SC.healing = G4.center.probe(Host, env.gd, { now = env.now })
     env.pokecenter = G4.center.monitor({ K = Kit, T = T, now = env.now, monIconOf = env.monIconOf,
-      on = function() return SC.tree.on("pokecenter", true) end, probe = G4.center.probe(Host, env.gd) })
+      on = function() return SC.tree.on("pokecenter", true) end, probe = SC.healing })
   end
   -- the modern menus (src/gen4/menus.lua): the party, the Bag and the pages they share
   if G4.menus and G4.offscreen and G4.party and G4.bag and W4.menus and W4.party and W4.party_view and W4.bag and W4.bag_view
@@ -755,7 +757,7 @@ return function(mod, loadSibling, fontData)
                       order = 99, pad = false, available = function() return false end,
                       window = function(ctx, e) return W4.caught(ctx, e) end })
       local SCENE = { evolution = "menuEvolution", catch = "menuCatch" }
-      SC.scenes = G4.scenes(Host, env.gd, { Sh = Sh, T = T, art = env.art, kit = Kit, log = warn,
+      SC.scenes = G4.scenes(Host, env.gd, { Sh = Sh, T = T, art = env.art, kit = Kit, log = warn, wrap = Mn.wrap,
         on = function(kind) return Sh.enabled() and SC.tree.menu(SCENE[kind]) == true end,
         forget = Mn.forget,
         dexInfo = function(sp)
@@ -811,6 +813,7 @@ return function(mod, loadSibling, fontData)
       local okM, errM = pcall(SC.menus.install)
       if not okM then mod.log:warn("the game keeps its own menus: %s", tostring(errM)) end
     end
+    if SC.healing and SC.healing.install then pcall(SC.healing.install) end
     if SC.scenes then
       local okS, errS = pcall(SC.scenes.install)
       if not okS then mod.log:warn("the game keeps its own evolution and naming screens: %s", tostring(errS)) end

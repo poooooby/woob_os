@@ -36,7 +36,7 @@ All notable changes to this mod are documented here, in
   Pokémon menu, summary and Bag, with letters, the Ready list, selling, and the choices the game's people ask for; in
   battles too, triple and rotation battles among them, with each Ball's chance. And the Battle UI (off unless you turn it
   on), up to six boxes of it, and Touch Battle for a phone held upright. And the shops at our counter, the Trainer Card with Unova's
-  Badges, and OPTIONS.
+  Badges, OPTIONS, the Pokémon Center's monitor, evolutions, and a first catch's Pokédex page with a nickname.
 - **R-Bay** sells Unova's legendary and mythical Pokémon as legends and myths.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your

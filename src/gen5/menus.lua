@@ -9,6 +9,7 @@
 --                                shop (realshop.lua's)
 --   Mn.window() -> the window | nil ; Mn.covered() ; Mn.tick() each frame ; Mn.install()
 --   Mn.outside(fn(game), done(got))   a screen of the game's over the window
+--   Mn.forget(mon, move, done(slot)) -> opened   the page to forget a move, for a scene of ours (scenes.lua)
 --   Mn.ask(game, m) -> m, once answered | nil when ours can't open: from inside the game's event only
 --   Mn.wrap(name, fn, impl)   a function of the engine's, ours first: impl(...) -> true, answers... | nil (the game's own)
 
@@ -90,6 +91,29 @@ return function(H, Gd, deps)
     while not over do wait(c) end
     H.cover(Sh.MAP_ID, true)
     return true, slot
+  end
+
+  -- (asked by a scene of ours, which waits by itself: nothing of the event's here) -> opened ; done(slot | nil)
+  function Mn.forget(mon, move, done)
+    if cur then
+      local w = Mn.window()
+      if not (w and w.forgetFor and w.forgetFor({ mon }, 1, move, function(at)
+        H.cover(Sh.MAP_ID, true)
+        done(at and at + 1 or nil)
+      end)) then return false end
+      H.cover(Sh.MAP_ID, false)
+      return true
+    end
+    local c = { m = { kind = "summary", list = { mon }, index = 1, learn = move, back = "party.title" } }
+    cur = c
+    local ok = Sh.openFull("menus", H.game().player, function()
+      if cur == c then cur = nil end
+      local at = c.m.result and c.m.result.picked
+      done(type(at) == "number" and at + 1 or nil)
+    end, nil, { menu = c.m, chrome = false, grow = true })
+    if ok == true then return true end
+    if cur == c then cur = nil end
+    return false
   end
 
   -- ------- a battle's: it stops at each choice, and our window answers it once closed

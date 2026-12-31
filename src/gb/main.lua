@@ -103,7 +103,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   if T and Settings then T.set(Settings.get("language", "en")) end
 
   local function option(key, default)
-    local ok, v = pcall(function() return mod.options:get(key) end)
+    local ok, v = pcall(mod.options.get, mod.options, key)
     if ok and v ~= nil then return v end
     return default
   end
