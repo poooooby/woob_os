@@ -6,6 +6,7 @@
 --
 --   Mn = menus(host, Gd, deps)   deps: Sh, os (offscreen.lua's), party (env.party), battle (battle.lua's), T, on(kind, battle) ("party" | "bag" |
 --                                "summary"), log, now
+--                                shop (realshop.lua's)
 --   Mn.window() -> the window | nil ; Mn.covered() ; Mn.tick() each frame ; Mn.install()
 --   Mn.outside(fn(game), done(got))   a screen of the game's over the window
 --   Mn.ask(game, m) -> m, once answered | nil when ours can't open: from inside the game's event only
@@ -16,7 +17,7 @@ return function(H, Gd, deps)
   local Sh, Os, Pt, T = deps.Sh, deps.os, deps.party, deps.T
   local engine = H.engine
   local Bt = deps.battle
-  local cur = nil
+  local cur, answer = nil, nil
   local function log(fmt, ...) if deps.log then pcall(deps.log, fmt, ...) end end
 
   function Mn.window()
@@ -43,16 +44,20 @@ return function(H, Gd, deps)
     return job
   end
 
-  function Mn.ask(g, m)
+  -- (`open(done)` -> true: another window of ours than the menus', a shop's counter)
+  function Mn.ask(g, m, open)
     if cur or g ~= H.game() or not g.script then return nil end
     local c = { m = m, mode = (g.mode == "menu" or g.evolution) and g.mode or g.background or "field" }
     cur = c
-    local ok = Sh.openFull("menus", g.player, function()
+    local function closed()
       c.over = true
       Os.cancel()
       if cur == c then cur = nil end
       wake(c)
-    end, nil, { menu = m, chrome = false, grow = true })
+    end
+    local ok
+    if open then ok = open(closed)
+    else ok = Sh.openFull("menus", g.player, closed, nil, { menu = m, chrome = false, grow = true }) end
     if ok ~= true then
       if cur == c then cur = nil end
       return nil
@@ -115,6 +120,13 @@ return function(H, Gd, deps)
 
   function Mn.tick()
     local c = cur
+    if answer and not c then
+      local a, g = answer, H.game()
+      answer = nil
+      if g.menu then g.menu.recomp = nil end
+      if a.how == "field" and a.after then a.after() end
+      if g.script then return g:resume(a.how == "menu" and "close" or a.how) end
+    end
     if not c and Bt then
       local s, kind = Bt.panel()
       if s then return battle(s, kind) end
@@ -173,13 +185,54 @@ return function(H, Gd, deps)
     return w
   end
 
+  -- the OPTIONS, in an event -> how it was left ("menu" | "field" | "launcher"), what a row wants done then | nil: not opened
+  local function options(g)
+    local Go, model = deps.options and deps.options(), nil
+    if not (Go and Go.ready()) then return nil end
+    local m = Mn.ask(g, {}, function(done)
+      return Go.open(function(left)
+        model = left
+        done()
+      end)
+    end)
+    if not m then return nil end
+    return model and model.how or "menu", model and model.after or nil
+  end
+
   local CHOICE = { [1] = "party", [2] = "bag" }
   function Mn.install()
     Os.install()
     local g0 = H.game()
     local Game = g0 and getmetatable(g0) and getmetatable(g0).__index
     -- (chosen on the field menu: ours grows over it)
+    local plain = false
     Mn.wrap(type(Game) == "table" and Game or nil, "menuAction", function(g, choice)
+      local Tc = deps.card and deps.card()
+      if choice == 7 and Tc and Tc.ready and Tc.ready() and not g.script and not cur then
+        g:event(function(game)
+          if engine("src.core.game5.menu.TrainerCard").open(game) == "close" then return game:closeMenu() end
+          game.afterEvent = function() H.reopenMenu(game) end
+        end)
+        return true
+      elseif choice == 5 and not plain and not g.script and not cur and deps.options and deps.options() and deps.options().ready() then
+        g:event(function(game)
+          local how, after = options(game)
+          if not how then
+            -- (ours didn't open: the game's own, chosen again)
+            game.afterEvent = function()
+              H.reopenMenu(game)
+              plain = true
+              pcall(game.menuAction, game, 5)
+              plain = false
+            end
+          elseif how == "launcher" then game:askLauncher()
+          elseif how == "field" then
+            game:closeMenu()
+            if after then after() end
+          else game.afterEvent = function() H.reopenMenu(game) end end
+        end)
+        return true
+      end
       local kind = CHOICE[choice]
       if not kind or g.script or cur or not deps.on(kind) or kind == "party" and not g.player.party[1] then return nil end
       g:event(function(game)
@@ -201,6 +254,15 @@ return function(H, Gd, deps)
       if how == false then return nil end
       g.bagPage = nil
       return true, how
+    end)
+    if deps.card and deps.card().install then deps.card().install() end
+    -- (OPTIONS from the Ready list: the game makes its screen and waits; ours is over by then, and it's answered for it)
+    Mn.wrap("src.core.game5.Recomp", "new", function(g)
+      if plain or g ~= H.game() or not g.script or g.mode ~= "options" or cur or answer then return nil end
+      local how, after = options(g)
+      if not how then g.mode = "options" return nil end
+      answer = { how = how, after = after }
+      return true, {}
     end)
     -- (a battle's own choices are above; once it's over, what follows it -- an evolution's new move -- is a script's again)
     local function script(g)
@@ -238,6 +300,14 @@ return function(H, Gd, deps)
       if not script(g) or cur or not deps.on("bag") then return nil end
       return Mn.ask(g, { kind = "bag", location = "shop" }) and true or nil
     end)
+    -- a clerk's counter (src/gen5/realshop.lua)
+    if deps.shop then
+      Mn.wrap("src.core.game5.menu.Shop", "run", function(g, offer)
+        if not script(g) or cur then return nil end
+        local open = deps.shop.open(g, offer)
+        return open and Mn.ask(g, {}, open) and true or nil
+      end)
+    end
     -- a summary ; the page to forget a move (0: the Move Deleter's)
     Mn.wrap("src.core.game5.menu.Summary", "open", function(g, mon, o)
       if not script(g) or cur or not mon or not deps.on("summary") then return nil end

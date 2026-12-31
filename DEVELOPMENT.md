@@ -2162,6 +2162,18 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
   keys, the taps and the picture, whether that option is on or not. The page gained `m.dead`, `m.extras` / `m.nExtras`
   (ids 5 and 6, beside BACK) and `m.cols` 3 with six targets. A target's place is `Formation.panel`'s, its answer the
   index in `b.picks` (1 for a move that reaches them all). BACK from a target is the commands: the game's own way.
+- **The shops** (`realshop.lua`): `menu.Shop.run(g, offer)` waits in the clerk's event, so it's a `Mn.ask` with an opener of
+  its own (`Rs.open`). Shelves by the item's pocket; a TM is one each and sold out once owned. Counters for Battle Points,
+  and any that can't be read, stay the game's.
+- **The trainer card** (`trainercard.lua` over Gen 4's, whose `cut` / `put` / `grouped` it uses): `TrainerCard.open` in the
+  event. The portrait is a screen of `a/0/4/0` in the rank's palette, a Badge one of its objects (`Px.cell`). Striaton's
+  leader goes by `p.starter`, Opelucid's by the version. Its pictures are kept per card: asking for them each frame made
+  1.2 KB.
+- **OPTIONS** (`options.lua`, a port for Gen 4's): the controller is `src.core.ds.Recomp` on both. `Go.open(done)` hands the
+  model back once closed and `menus.lua` does the rest by `model.how`. The Unova row puts its page straight onto the
+  controller, past the rows' shelf: `menu.recomp` must be ours by then, and the game is on its "options" mode while a page
+  of its own is up. From the Ready list the game makes its controller and yields: `Recomp.new` is wrapped, ours runs inside
+  it, and `Mn.tick` answers the yield that follows.
 - Tests `tests/gen5_host_test.lua`, `tests/gen5_battlepad_test.lua [black|white]`, `tests/gen5_battleui_test.lua [black|white]`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
   save check after each model's changes; `DEX=1` prints pages).
 

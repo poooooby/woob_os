@@ -38,13 +38,14 @@ return function(engine, deps)
   end
   -- (a game's shouted words in a sentence's case: TEXT SPEED -> Text speed; HP, PP, FX, UI, FPS... kept)
   local KEEP = { HP = true, PP = true, FX = true, UI = true, FPS = true, LR = true, ["L=A"] = true, GBA = true,
-                 CRT = true, VSYNC = true, GB = true, GBC = true, RTC = true, BGM = true, SFX = true, ["2X"] = true, ["3X"] = true, ["1X"] = true }
+                 CRT = true, VSYNC = true, GB = true, GBC = true, RTC = true, BGM = true, SFX = true, ["2X"] = true, ["3X"] = true, ["1X"] = true, IR = true }
+  local NAMED = { WOOBPAD = "WoobPad" }
   local function sentence(s)
     s = stripColors(s)
     if s == "" or s:find("%l") then return s end
     local first = true
     return (s:gsub("[%w%.=']+", function(w)
-      if KEEP[w] or w:find("%d") then first = false return w end
+      if KEEP[w] or NAMED[w] or w:find("%d") then first = false return NAMED[w] or w end
       local out = first and (w:sub(1, 1) .. w:sub(2):lower()) or w:lower()
       first = false
       return out

@@ -5,6 +5,7 @@
 --   Px = pixels(host)
 --   Px.tiles(cart, archive, tiles, palette, cols, rows, { bank, first }) -> an image, `cols` x `rows` tiles in order
 --   Px.screen(cart, archive, tiles, map, palette, w, h) -> the top left w x h pixels of a tile map
+--   Px.cell(cart, archive, tiles, cells, index, palette, x, y)   an object of a screen's, drawn there and then
 --   Px.sheet(cart, archive, member, which) -> { image, width, height } | nil    one texture of a sheet, from 0
 
 return function(H)
@@ -47,6 +48,19 @@ return function(H)
   function Px.tiles(cart, archive, tiles, palette, cols, rows, o)
     local first, bank = o and o.first or 0, o and o.bank or 0
     return lay(cart, archive, tiles, palette, cols, rows, function(col, row) return first + row * cols + col, bank end)
+  end
+
+  -- one of a screen's objects drawn with its middle at x, y: its parts, the last one at the back
+  function Px.cell(cart, archive, tiles, cells, index, palette, x, y)
+    local Cells = engine("src.import.gen5.Cells")
+    local cell = assert(Cells.parse(open(cart, archive, cells)).cells[index + 1], "no such object")
+    for i = #cell.oams, 1, -1 do
+      local o = cell.oams[i]
+      if not o.disabled then
+        local img = Px.tiles(cart, archive, tiles, palette, o.width / 8, o.height / 8, { first = o.tile_index, bank = o.palette })
+        love.graphics.draw(img, x + o.x + (o.flip_h and o.width or 0), y + o.y + (o.flip_v and o.height or 0), 0, o.flip_h and -1 or 1, o.flip_v and -1 or 1)
+      end
+    end
   end
 
   local function u16(d, at) return d:byte(at + 1) + d:byte(at + 2) * 256 end

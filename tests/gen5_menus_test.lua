@@ -558,6 +558,132 @@ do
   game.mode, game.background = "field", "field"
 end
 
+-- ------- the shops: a counter's goods, bought as the game sells them
+do
+  local I, Shops = require("src.core.game5.Inventory"), require("src.core.game5.script.Shops")
+  local Buy = require("src.core.game5.menu.Shop")
+  local model, closed, opens = nil, nil, true
+  local onShop = true
+  local ShopSh = { openFull = function(id, _, done, _, o) if not opens then return false end model, closed = o.shop, done return id == "mart" end }
+  local Rs = load("src/gen5/realshop.lua")(H, Gd, { Sh = ShopSh, base = env.mart, T = T, makeShop = load("src/shop.lua"),
+    themes = load("src/shop_themes.lua"), on = function() return onShop end, log = warn })
+  Mn = load("src/gen5/menus.lua")(H, Gd, { Sh = Sh, os = Os, party = env.party, T = T, log = warn, now = env.now, shop = Rs, on = function(k) return on[k] end })
+  local theirs = 0
+  rawset(Buy, "__woobOs_run", nil)
+  local real = Buy.run
+  Buy.run = function() theirs = theirs + 1 end
+  Mn.install()
+  p.money, p.items = 5000, p.items
+  local after = false
+  local function counter(offer) model, after = nil, false game:event(function(g) Buy.run(g, offer) after = true end) end
+  counter({ items = { 4, 17, 18, 22 } })
+  check("a Mart's counter is ours", model and model.shop and model.buyOnly and #model.tabs() == 1 and model.price("I4") == 200 and theirs == 0, theirs)
+  check("the clerk waits", not after and game.script ~= nil)
+  local balls, premier = I.count(p, 4), I.count(p, 12)
+  local okB, bonus = model.buy(p, "I4", 10)
+  check("ten Poke Balls and a Premier Ball", okB and bonus == true and I.count(p, 4) == balls + 10 and I.count(p, 12) == premier + 1 and p.money == 3000, p.money)
+  check("no money, no goods", select(2, model.buy(p, "I17", 99)) == "money" and p.money == 3000)
+  closed() check("closed: the clerk goes on", after and game.script == nil)
+  counter({ items = { 4, 3, 17, 26, 57, 58, 78, 79, 76, 77, 328 } })
+  local keys = {} for i, t in ipairs(model.tabs()) do keys[i] = t.key end
+  check("a long stock by its shelves", table.concat(keys, " ") == "pocket.POKE_BALLS pocket.MEDICINE pocket.BATTLE_ITEMS pocket.ITEMS pocket.TM_CASE", table.concat(keys, " ")) closed()
+  counter({ items = { 34, 35, 36, 37 } }) check("herbs", model.kind == "herb") closed()
+  counter({ items = { 328 + 50, 17 }, prices = { [17] = 100 } })
+  local tm = model.tabs()[1].rows[1]
+  check("a TM: one, by its move", tm.one and not tm.soldOut and tm.name:find("TM51") ~= nil and model.price("I17") == 100, tm.name)
+  p.money = 200000 check("bought once", model.buy(p, "I378", 1) == true and tm.soldOut and select(2, model.buy(p, "I378", 1)) == "gone") closed()
+  counter({ items = { 17 }, points = { points = 9 } }) check("Battle Points: the game's", theirs == 1 and model == nil and after)
+  onShop = false counter({ items = { 17 } }) check("off: the game's", theirs == 2) onShop = true
+  opens = false counter({ items = { 17 } }) check("not opened: the game's", theirs == 3 and after) opens = true
+  if Shops.available(cart) then
+    local all = true
+    for shop = 0, 19 do
+      local ok, offer = pcall(Shops.offer, game, shop)
+      if ok and not Rs.model(game, offer) then all = false end
+    end
+    check("every shop of the cart's", all)
+  else print("gen5_menus_test: the cart's shop lists aren't in this import") end
+  Buy.run = real
+end
+
+-- ------- the trainer card
+do
+  local Card = require("src.core.game5.menu.TrainerCard")
+  local real, theirs, shown, shut, lit = Card.open, 0, nil, nil, true
+  Card.open = function() theirs = theirs + 1 return nil end
+  local Tc = load("src/gen5/trainercard.lua")(load("src/gen4/trainercard.lua"))(H, Gd, { T = T, kit = env.K, wrap = Mn.wrap, ask = Mn.ask, on = function() return lit end,
+    pixels = load("src/gen5/pixels.lua"), log = warn, fade = function() end,
+    dex = { open = function() return { modes = { "nat" }, counts = { nat = { caught = 7, seen = 9 } }, lists = { nat = { 1, 2, 3 } } } end },
+    Sh = { openFull = function(_, _, done, _, o) shown, shut = o.menu, done return true end } })
+  Tc.install()
+  p.badges, p.stage, p.playtime, p.money, p.starter = { true, true, nil, true }, 5, 3600 * 27 + 65, 1234, 498
+  p.services = p.services or {}
+  p.services.postgame = { records = { [13] = 5, [14] = 3, [15] = 2, [5] = 1200, [6] = 34 } }
+  local after = 0
+  local function open() shown = nil game:event(function(g) Card.open(g) after = after + 1 end) end
+  open()
+  check("the card is ours: who, when, how much", shown and shown.name == p.name and shown.hours == 27 and shown.minutes == 1 and shown.money == 1234 and theirs == 0)
+  check("Unova's Badges, and who gave them", #shown.sets == 1 and shown.sets[1].badges[4].have and not shown.sets[1].badges[3].have and shown.sets[1].badges[1].leader == "Cress"
+    and shown.sets[1].badges[8].leader == (GAME == "white" and "Iris" or "Drayden"), shown.sets[1].badges[8].leader)
+  local rec = {} for _, r in ipairs(shown.records) do rec[r.label] = r.value end
+  check("the records", rec[T("tc.rec.link")] == "5" and rec[T("tc.rec.badges")] == "3 / 8" and rec[T("tc.rec.battles")] == "1,234", rec[T("tc.rec.battles")])
+  shut() check("closed: back in the event", after == 1 and theirs == 0)
+  open() shown.classic() shut() check("Classic: the game's own card", theirs == 1 and after == 2)
+  lit = false open() check("off: the game's", theirs == 2 and shown == nil) lit = true
+  Card.open = real
+end
+
+-- ------- OPTIONS: the game's rows, its pages as ours
+do
+  local Controls = load("src/controls_screen.lua")(H.engine, { Os = { sentence = tostring }, T = T, gen = 4 })
+  local OsM = load("src/options_screen.lua")(H.engine, { log = warn })
+  local R = require("src.core.game5.Recomp")
+  local shown, done, lit, extra = nil, nil, true, 0
+  -- (Unova's page asks which save slot it's on)
+  local SD = require("src.core.SaveData")
+  SD.live = setmetatable({ registry = function() return { "slot1" }, "slot1" end }, { __index = SD.live })
+  game.host, game.text = { modOptions = {} }, game.text or require("src.core.game5.Text").new(cart)
+  game.menu = { begin = function() end, extra = { { id = "zz", label = "ZZ", onSelect = function() extra = extra + 10 end } } }
+  game.writeOptions = function(s) s.wrote = (s.wrote or 0) + 1 return true end
+  game.applyDisplay, game.applyAudio, game.toggleScreens = function() end, function() end, function() end
+  local covers = {}
+  local Ho = setmetatable({ cover = function(_, yes) covers[#covers + 1] = yes end, has = function() return true end }, { __index = H })
+  local Go = load("src/gen5/options.lua")(load("src/gen4/options.lua"))(Ho, OsM, { T = T, controls = Controls, on = function() return lit end, log = warn,
+    Sh = { MAP_ID = "m", openFull = function(_, _, d, _, o) shown, done = o.menu, d return true end } })
+  Mn = load("src/gen5/menus.lua")(H, Gd, { Sh = Sh, os = Os, party = env.party, T = T, log = warn, now = env.now, options = function() return Go end, on = function(k) return on[k] end })
+  -- (this test's game has its methods on itself)
+  Mn.install()
+  local reopened, asks = 0, 0
+  H.reopenMenu = function(g) reopened = reopened + 1 g.mode = "menu" end
+  game.askLauncher = function() asks = asks + 1 end
+  local opened, pushed
+  local function build()
+    return shown.build(function(title, rows) opened = { title = title, rows = rows } end,
+      { push = function(pg) pushed = pg end, close = function() done() end, refresh = function() end })
+  end
+  local function row(rows, id) for _, r in ipairs(rows or {}) do if r.id == id then return r end end end
+  game.mode = "menu" game:menuAction(5)
+  check("OPTIONS is ours, the event waits", shown ~= nil and shown.kind == "options" and game.script ~= nil)
+  local top = build()
+  check("its groups, Unova's among them", row(top.rows, "group.speed") and row(top.rows, "group.speed").kind == "group" and row(top.rows, "launcher") and row(top.rows, "unova"))
+  row(top.rows, "group.speed").activate()
+  local ts, was = row(opened.rows, "textSpeed"), p.speed
+  check("text speed is the save's", ts and (ts.step(nil, 1) or true) and p.speed ~= was) ts.step(nil, -1)
+  row(top.rows, "controls").activate() check("CONTROLS: the DS's buttons, ours", pushed and row(pushed.rows, "bind.x") ~= nil)
+  row(top.rows, "unova").activate()
+  check("Unova's page: the game's, over ours", covers[1] == true and game.menu.recomp == shown.own and game.mode == "options" and #shown.own.pages == 2)
+  shown.own:action("x") Go.tick() check("and ours again", covers[2] == false and game.menu.recomp == nil and game.mode ~= "options" and game.script ~= nil, game.mode)
+  done() check("closed: the menu again", game.script == nil and reopened == 1 and game.mode == "menu")
+  shown = nil game:menuAction(5) top = build() row(top.rows, "launcher").activate() check("LAUNCHER: ours closed, then it asks", asks == 1 and reopened == 1 and not Go.isOpen())
+  shown = nil game:menuAction(5) top = build() local zz for _, r in ipairs(top.rows) do if r.label:lower() == "zz" or r.id == "zz" then zz = r end end
+  check("a mod's row", zz ~= nil) if zz then zz.activate() end check("ours closed, then it runs in the field", extra == 10 and game.mode == "field" and reopened == 1, extra)
+  -- (from the Ready list: the game makes its own and waits)
+  local got = "none"
+  shown = nil game:event(function(g) g.mode = "options" g.menu.recomp = R.new(g) got = coroutine.yield() end)
+  check("from the Ready list too", shown ~= nil and got == "none") done() check("the game waits, unseen", got == "none") Mn.tick() check("and is answered", got == "close" and game.menu.recomp == nil, got)
+  lit = false shown = nil game:event(function(g) g.mode = "options" got = R.new(g) end) check("off: the game's", shown == nil and type(got) == "table" and got.pages ~= nil)
+end
+
 check("nothing failed on the way", #warned == 0, warned[1])
 print(bad == 0 and ("gen5_menus_test: %d checks passed"):format(n) or ("gen5_menus_test: FAILURES %d of %d (checks passed: %d)"):format(bad, n, n - bad))
 if bad > 0 then os.exit(1) end

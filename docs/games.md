@@ -97,7 +97,11 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
   picture, with three targets a side in a triple battle, and Shift or the two waiting behind next to BACK.
 - **Items aren't stored in the PC** in these games, so there's no Items app. **Classic PC** opens the game's own PC, and
   the desktop comes back after it.
-- **Still the game's own:** a shop's own counter, OPTIONS, the Trainer Card, the Pokémon Center and the Town Map.
+- **Shops** at WoobOS's counter, with the stock on shelves by kind. A counter that takes Battle Points is the game's own.
+- **The Trainer Card**, with Unova's Badges, your records and your party. **Classic** shows the game's own, with its phrase,
+  your signature and the Badges to polish.
+- **OPTIONS**, with CONTROLS and each mod's options. The Unova page (the C-Gear, the microphone) is the game's own.
+- **Still the game's own:** the Pokémon Center, evolutions, what people say, the title menu and the Town Map.
 
 ## Item pictures on the Game Boy games
 

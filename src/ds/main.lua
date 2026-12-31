@@ -9,7 +9,7 @@
 local OWN = { host = true, art = true, pixels = true, mail = true, hall = true,
               -- (Gen 4's with what differs put over them, or its very own)
               data = "over", port = "over", items = "over", boxes = "over", play = "over", dex = "over", mart = "gen4",
-              party = "over", bag = true, menus = true, offscreen = true, battle = true, battleui = true, battlepad = true }
+              party = "over", bag = true, menus = true, offscreen = true, battle = true, battleui = true, battlepad = true, realshop = true, trainercard = "over", options = "over" }
 
 return function(mod, loadSibling, fontData)
   local gen = mod.generation == 5 and 5 or 4
@@ -60,7 +60,7 @@ return function(mod, loadSibling, fontData)
   local FEATURES = {}
   local HAS5 = "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features swarms modernUi modernMenus pokedex "
-    .. "menuBag menuParty menuSummary menuBattle touchBattle battleUi battleNumbers touchMatchup"
+    .. "menuBag menuParty menuSummary menuBattle touchBattle battleUi battleNumbers touchMatchup realShops menuTrainerCard menuOptions"
   for k in (gen == 5 and HAS5 or "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops fieldGps "
@@ -777,6 +777,7 @@ return function(mod, loadSibling, fontData)
                       color = { 255, 184, 40 }, order = 99, pad = false, available = function() return false end,
                       window = function(ctx, e) return W4.trainercard(ctx, e) end })
       SC.card = G4.trainercard(Host, env.gd, { Sh = Sh, T = T, kit = Kit, dex = env.dex, wrap = Mn.wrap, standIn = Off.standIn,
+        ask = Mn.ask, fade = Off.fade, pixels = G4.pixels,
         log = warn, on = function() return Sh.enabled() and SC.tree.menu("menuTrainerCard") == true end })
     end
     env.trainerCard = SC.card

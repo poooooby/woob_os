@@ -207,6 +207,8 @@ return function(H, Gd, deps)
     }
   end
 
+  Gt.cut, Gt.put, Gt.grouped = cut, put, grouped   -- (src/gen5/trainercard.lua's too)
+
   function Gt.install()
     local w
     w = deps.wrap(PATH, function(game, done)
