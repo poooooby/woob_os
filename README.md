@@ -159,7 +159,8 @@ The Retro and Retro Dark themes dress the same screens after the GBA games' own 
 ## 💾 Getting started
 
 Install WoobOS from Gen1Recomp's mod manager (or unzip a release into the game's `mods` folder) and turn
-it on for your games. Then walk up to any PC.
+it on for your games. Then walk up to any PC. WoobOS needs Gen1Recomp 0.4.22 or later; for HeartGold, SoulSilver,
+Black and White, 0.4.35 or later is best.
 
 It's safe to add to a save you're already playing, and to turn off again later. WoobOS keeps only its own
 things in your save (R-Bay bids, a GTS deposit, teams out on errands, the Bank, this week's challenges),

@@ -290,6 +290,23 @@ stack:push({}) draw(b) check("something over it: the game's", hud == true) stack
 on.on = false clock = clock + 1 draw(b) check("the option off: the game's", hud == true) on.on = true clock = clock + 1
 for _ = 1, 40 do Bu.hide("hud", yes, b) end check("none of our frames: the game's again", Bu.hide("hud", yes, b) == true) Bu.rest() draw(b) check("and ours once there are", hud == false)
 
+-- (another mod shows the commands itself -- Kanto Gear, on its own screen -- and ours aren't drawn a second time: the hooks
+-- are wrapped outermost, or its answer would never be heard)
+do
+  local no = function() return false end
+  draw(b) check("the commands ours", foot == false and drew.menu ~= nil)
+  Bu.rest() clock = clock + 1
+  for _ = 1, 3 do
+    clock = clock + 1 / 60 for k in pairs(drew) do drew[k] = nil end
+    hud, foot = Bu.hide("hud", yes, b), Bu.hide("text", no, b)
+    Bu.frame(love.graphics, VP)
+  end
+  check("another mod's commands: ours left out, the boxes stay", foot == false and hud == false and drew.box0 ~= nil and drew.menu == nil, tostring(drew.box0) .. " " .. tostring(drew.menu))
+  local f = io.open(ROOT .. "src/ds/main.lua", "rb") local src = f:read("*a") f:close()
+  check("asked last of all", src:find('hide("hud", nxt, b, ...) end, 1100)', 1, true) and src:find('hide("text", nxt, b, ...) end, 1100)', 1, true))
+  Bu.rest() draw(b)
+end
+
 -- ------- fainted: its box goes
 draw(b) b.foe.hp = 0 b.fell = { [b.foe] = b.time } draw(b) check("a fainted one's box leaves", drew.leave and drew.leave.id == 1 and not drew.box1) b.fell = nil
 

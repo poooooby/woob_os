@@ -168,6 +168,7 @@ All notable changes to this mod are documented here, in
 - **Bigger on a phone held sideways**: played by touch, the full-screen menus, the PC and WoobPad are larger there too,
   with taller tabs, rows and arrows. Settings' sections and languages scroll.
 - **Menus over a list** (the Pokémon menu's, the Bag's) no longer let the words under them show through.
+- **WoobOS needs Gen1Recomp 0.4.22 or later**, the first one that knows the DS games. 0.4.35 is recommended for those.
 
 ### Fixed
 - **A Pokémon won on R-Bay never arrives at a bad moment.** It waits while a scene, a battle, a Bug-Catching Contest or a

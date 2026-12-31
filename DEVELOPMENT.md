@@ -2252,7 +2252,8 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
   does. Test `tests/gen5_map_test.lua [black|white]`.
 - **The GPS** (`src/gps/read5.lua` for the graph, `src/gen5/gps.lua`): outdoors the graph's maps are the land matrix's 32 x 32
   blocks (`B<cx>_<cz>`), a zone with a matrix of its own is one (`Z<zone>`). A square's flags bit 1 is a wall, bit 2 water;
-  heights stop nobody. Zones in `ASKED` (curved streets, Pinwheel Forest's logs, Dragonspiral Tower) are built by asking
+  heights stop nobody but a cliff's: from engine 0.4.35 a step of 20 or more is a wall (`Elevation.steep`, asked where the
+  ground is that far apart: `rec.steep`; a way out is taken before). Zones in `ASKED` (curved streets, Pinwheel Forest's logs, Dragonspiral Tower) are built by asking
   `Field:step` square by square; a street's rails are laid out as rows under its grid (`def.rails`; `R.unit` / `R.square` /
   `R.world` go between them, the engine's and the map's). `R.hops`: a shore on a block's last row, crossed in one move.
   The story's gates are flags and variables read from the scripts (`G`, `STANDS`, `SQUARES`), Gear Station's train a ride.

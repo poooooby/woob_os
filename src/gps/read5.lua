@@ -2,7 +2,7 @@
 -- 32 x 32 squares each: a block is a map of the graph's here ("B<cx>_<cz>"), joined to the four round it; a zone with a
 -- matrix of its own is one ("Z<zone>"). The squares are read as src/core/game5/Field.lua and Game5:walk take a player:
 -- bit 1 of a square's flags blocks, 2 is water; a shore (65, 68) is crossed in one move, from the ground onto the water and
--- back; ledges hopped two on; heights stop nobody.
+-- back; ledges hopped two on; heights stop nobody but a cliff's (the engine's own rule, from 0.4.35: Elevation.steep).
 -- The curved ways (Castelia's streets, Skyarrow Bridge, Victory Road's cliffs, the towers) have squares of their own, by
 -- line, distance and lane: laid out in rows under the map's grid, one line under the other, and each step between them,
 -- and the logs and decks over others (floor 1), asked of the engine's own Field:step as the map is read.
@@ -43,7 +43,7 @@ return function(engine, deps, Gw)
   local WALL, LAND, WATER, LEDGE, WARP = Gw.WALL, Gw.LAND, Gw.WATER, Gw.LEDGE, Gw.WARP
   local DX, DY = Gw.DX, Gw.DY
   local SURF = 16
-  local HOP = { 1, 2, 4, 8 }
+  local HOP, BACK = { 1, 2, 4, 8 }, { 2, 1, 4, 3 }
   local breathe = Gw.breathe
   local G = {
     CUT = { bit = 1, key = "CUT", word = "map.hm.cut" },
@@ -358,6 +358,8 @@ return function(engine, deps, Gw)
       if surf or allowSurf then return j, SURF, 1 end
       return nil
     end
+    -- (a way out is taken before the ground is looked at)
+    if c ~= WARP and rec.steep and rec.steep[i * 4 + dir - 1] then return nil end
     return j, 0, 1
   end
 
@@ -525,6 +527,30 @@ return function(engine, deps, Gw)
         R.place(wp, def)
       end
     end
+    -- (too steep a step, either way: where the ground's far apart the engine is asked)
+    if El and El.steep then
+      local high, map = {}, nameOf(def.zone)
+      for y = 0, h - 1 do
+        for x = 0, w - 1 do
+          local i = y * w + x
+          if cls[i] ~= WALL then
+            local a = heightOf(def, x0 + x, z0 + y)
+            high[i] = a
+            for d = 1, 4 do
+              local nx, ny = x + DX[d], y + DY[d]
+              local j = ny * w + nx
+              if nx >= 0 and ny >= 0 and nx < w and high[j] and abs(high[j] - a) >= 20
+                and El.steep(F, stand(map, x0 + x, z0 + y), x0 + nx, z0 + ny) then
+                rec.steep = rec.steep or {}
+                rec.steep[i * 4 + d - 1] = true
+                rec.steep[j * 4 + BACK[d] - 1] = true
+              end
+            end
+          end
+        end
+        if y % 4 == 3 then breathe() end
+      end
+    end
     rec.plain = not (obstruct(rec, def) or wet)
     return rec
   end
@@ -584,6 +610,7 @@ return function(engine, deps, Gw)
     end
     local to = kindOf(attr, flags)
     if to ~= LAND and to ~= WATER or attr == FALL then return nil end
+    if to == LAND and El and El.steep and El.steep(F, stand(nameOf(a.zone), gx, gz), nx, nz) then return nil end
     -- (into another zone: on foot, or on the water already)
     if not same and to == WATER and from ~= WATER then return nil end
     local lx, ly = nx - b.x0, nz - b.z0

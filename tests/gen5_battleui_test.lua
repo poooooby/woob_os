@@ -196,6 +196,22 @@ check("both boxes", drew.box0 and drew.box1, b.mode)
 check("the foe's name, level, types", drew.box1.name == Gd.speciesName(74) and drew.box1.lv == 12 and drew.box1.nTypes == 2 and drew.box1.types[1] == 5, drew.box1.name)
 check("ours: HP, EXP", drew.box0.hp == A.maxHp and drew.box0.max == A.maxHp and drew.box0.exp ~= nil and drew.box1.exp == nil)
 check("the commands", drew.menu and drew.menu.kind == "command" and drew.menu.labels[1] == "FIGHT" and drew.menu.labels[4] == "RUN", b.mode)
+-- (another mod shows the commands itself -- Kanto Gear, on its own screen -- and ours aren't drawn a second time: the hooks
+-- are wrapped outermost, or its answer would never be heard)
+do
+  local no = function() return false end
+  draw() check("the commands ours", foot == false and drew.menu ~= nil)
+  Bu.rest() clock = clock + 1
+  for _ = 1, 3 do
+    clock = clock + 1 / 60 for k in pairs(drew) do drew[k] = nil end
+    hud, foot = Bu.hide("hud", yes, b), Bu.hide("text", no, b)
+    Bu.frame(love.graphics, VP)
+  end
+  check("another mod's commands: ours left out, the boxes stay", foot == false and hud == false and drew.box0 ~= nil and drew.menu == nil, tostring(drew.box0) .. " " .. tostring(drew.menu))
+  local f = io.open(ROOT .. "src/ds/main.lua", "rb") local src = f:read("*a") f:close()
+  check("asked last of all", src:find('hide("hud", nxt, b, ...) end, 1100)', 1, true) and src:find('hide("text", nxt, b, ...) end, 1100)', 1, true))
+  Bu.rest() draw()
+end
 check("what it asks", table.concat(drew.menu.ask, " "):find(b:label(A), 1, true) ~= nil, table.concat(drew.menu.ask, " "))
 check("the first button counts", b.showCursor == true) check("a menu's up", Bu.menuUp() == true)
 -- (the player's UI scale: bigger or smaller, in the corner it was)

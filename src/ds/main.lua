@@ -611,8 +611,9 @@ return function(mod, loadSibling, fontData)
           return option("touchMatchup", "limited")
         end })
       mod.events:on("battle.damage_dealt", function(ev) SC.bu.on("battle.damage_dealt", ev) end)
-      mod.hooks:wrap("battle.status_hud_visible", function(nxt, b, ...) return SC.bu.hide("hud", nxt, b, ...) end)
-      mod.hooks:wrap("battle.bottom_ui_visible", function(nxt, b, ...) return SC.bu.hide("text", nxt, b, ...) end)
+      -- (asked last of all: what another mod shows itself -- Kanto Gear, on its own screen -- isn't ours to draw)
+      mod.hooks:wrap("battle.status_hud_visible", function(nxt, b, ...) return SC.bu.hide("hud", nxt, b, ...) end, 1100)
+      mod.hooks:wrap("battle.bottom_ui_visible", function(nxt, b, ...) return SC.bu.hide("text", nxt, b, ...) end, 1100)
     end)
     if not okU then
       SC.bu = nil
