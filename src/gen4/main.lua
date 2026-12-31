@@ -45,10 +45,12 @@ return function(mod, loadSibling, fontData)
   local FEATURES = {}
   for k in ("theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
-    .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops "
+    .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops fieldGps "
     .. "menuEvolution menuCatch battleUi battleNumbers touchMatchup dialogueBoxes titleMenu"):gmatch("%S+") do FEATURES[k] = true end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
+  G4.gps = { make = part("src/gen4/gps.lua"), graph = part("src/gps/graph.lua"), route = part("src/gps/route.lua"),
+             arrow = part("src/gps/arrow.lua"), reader = part("src/gps/read4.lua") }
   local T = makeI18n and makeI18n({
     read = function(path) return mod:read(path) end,
     list = function(dir) return mod:list(dir) end,
@@ -242,6 +244,21 @@ return function(mod, loadSibling, fontData)
       invert = function() return option("mapInvertX", false) == true, option("mapInvertY", false) == true end,
     }
     if MAP.marks then env.marks = MAP.marks({ save = mod.save }) end
+    -- (the GPS: src/gen4/gps.lua; the map works without it)
+    local g4 = G4.gps
+    if g4.make and g4.graph and g4.route and g4.reader then
+      local Version, names = engine("src.core.Version"), nil
+      local okG, got = pcall(g4.make, Host, Gd, {
+        graph = g4.graph, route = g4.route, arrow = g4.arrow, reader = g4.reader, K = Kit, save = mod.save, cache = mod.cache,
+        gameId = gameId, version = version, engine = Version and Version.engine, log = warn,
+        on = function() return Settings ~= nil and Settings.get("fieldGps", false) == true end,
+        center = function(map)
+          names = names or engine("src.mods.gen4.MapNames") or {}
+          return (names[map] or ""):find("POKECENTER_1F$") ~= nil
+        end,
+        notify = function(kind, data) if Nt then Nt.push(kind, data) end end })
+      if okG then SC.gps, env.gps = got, got.env else warn("no GPS: %s", tostring(got)) end
+    end
   end
   local Apps = makeApps({
     map = env.map3d and function(ctx, e) return MAP.scene(ctx, e, { mode = "app" }) end or nil,
@@ -425,6 +442,11 @@ return function(mod, loadSibling, fontData)
     end
     if SC.hp then SC.hp.step() end
     if SC.ui then SC.ui.step() end
+    if SC.gps then
+      if Settings then Settings.fieldGps(option("fieldGps", false)) end
+      local g = Host.game()
+      SC.gps.step(g ~= nil and Sh ~= nil and Sh.free(g))
+    end
   end
 
   -- the screens' look (src/look.lua): the kit's shared pieces in the dialogue boxes' frames, keys and lettering
@@ -589,6 +611,7 @@ return function(mod, loadSibling, fontData)
                         end or nil,
                         padOn = function() return env.padOption() end,
                         watchRow = function() return not Settings or Settings.get("watchRow", true) ~= false end,
+                        fieldDraw = SC.gps and SC.gps.draw or nil,
                         watchLabel = function() return T and T("watch.start") or "WATCH" end })
   Sh.enabled = function() return option("desktop", true) ~= false end
   -- the modern menus (src/gen4/menus.lua): the party, the Bag and the pages they share
@@ -698,6 +721,7 @@ return function(mod, loadSibling, fontData)
     Sh.forget()
     if env.bx then env.bx.reload() end
     if Play then Play.resetBadges() end
+    if SC.gps then pcall(SC.gps.load) end
   end)
   -- (Pokemon on an errand or a deposit held in our data: what came due while the game was off)
   if Play then Play.attach(mod, env.journal) end
@@ -723,6 +747,6 @@ return function(mod, loadSibling, fontData)
   end
   mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
                         settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host,
-                        sceneHost = SC.host, scenes = SC.scenes, tree = SC.tree, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, titleMenu = SC.tt, newGame = SC.ng, newGameView = SC.ngView, newGamePort = SC.ngPort, titleView = SC.ttView, titlePort = SC.ttPort, options = SC.gameOptions, play = Play,
+                        sceneHost = SC.host, scenes = SC.scenes, gps = SC.gps, tree = SC.tree, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, titleMenu = SC.tt, newGame = SC.ng, newGameView = SC.ngView, newGamePort = SC.ngPort, titleView = SC.ttView, titlePort = SC.ttPort, options = SC.gameOptions, play = Play,
                         post = function(kind, data) if Nt then Nt.push(kind, data) end end }
 end

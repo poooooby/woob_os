@@ -1,6 +1,6 @@
--- The GPS's walk graph (FireRed / LeafGreen / Ruby / Sapphire / Emerald; Gold / Silver / Crystal): every map
+-- The GPS's walk graph (FireRed / LeafGreen / Ruby / Sapphire / Emerald; Gold / Silver / Crystal; HeartGold / SoulSilver): every map
 -- a player can walk through, read from the game's own maps by a reader of each generation's (src/gps/
--- read3.lua, read2.lua: the tiles' collision, the warps and connections), made into points ("nodes") joined
+-- read3.lua, read2.lua, read4.lua: the tiles' collision, the warps and connections), made into points ("nodes") joined
 -- by how many steps lie between them.
 --   arrival  where a player stands after coming in: on a warp's tile, or at a connection's landing
 --   exit     where a player leaves: a warp's tile that fires (a door, a ladder, a hole, stairs) or the
@@ -27,6 +27,8 @@
 --   Gw.arrivalAt(mapId, x, y) -> node | nil
 --
 -- The reader (R = reader(engine, deps, Gw)):
+--   (a rec may have move(rec, i, e, dir, allowSurf) of its own, and plain: no water, no obstacle on it; a warp's ax, ay:
+--   where it puts a player down; out[i]: a warp left by a step that way (1..4) off its tile; R.landing's fourth answer: only by Surf; its fifth: the obstacle on it)
 --   R.HMS ; R.ready() -> its engine modules are there ; R.maps() -> the map definitions by id ;
 --   R.included(id, def) ; R.build(id, def) -> rec | nil ; R.conns(def) -> { { dir (1 up 2 down 3 left 4 right),
 --   map, ... }, ... } ; R.landing(conn, x, y) -> lx, ly, cls | nil ; R.destOf(warp) -> mapId, x, y | nil ;
@@ -159,6 +161,8 @@ return function(engine, deps)
 
   -- (one step: the tile it lands on, the elevation after, its cost -- or nil)
   local function move(rec, i, e, dir, allowSurf)
+    -- (a reader with rules of its own: the DS games' floors)
+    if rec.move then return rec.move(rec, i, e, dir, allowSurf) end
     local w = rec.w
     local x = i % w
     local y = (i - x) / w
@@ -232,6 +236,8 @@ return function(engine, deps)
   -- (the state a player starts in on a tile)
   function Gw.startState(rec, i, surfing)
     if surfing or rec.cls[i] == WATER then return SURF end
+    local on = Gw.standing and rec.floors and rec.floors[i] and Gw.standing(rec, i)
+    if on then return on end
     local e = rec.elev[i] or 0
     return e == 15 and 0 or e
   end
@@ -511,13 +517,24 @@ return function(engine, deps)
         -- (the run's middle, or the nearest tile of it that lands somewhere it can stand)
         local mid = floor((t + t1) / 2)
         local found = false
+        -- (a landing only reached by starting to surf there, or by coming ashore: a way for Surf alone, beside the other)
+        -- (a landing on an obstacle's own tile, `gate` its bit: a way only through it)
+        local shore, gated = false, false
         for k = 0, t1 - t do
           for sgn = -1, 1, 2 do
             local tt = mid + sgn * k
             if not found and tt >= t and tt <= t1 then
               local mx, my = at(tt)
-              local okL, lx, ly, lc = pcall(R.landing, conn, mx, my)
-              if okL and lx and (lc == run or (run == LAND and lc == WARP)) then
+              local okL, lx, ly, lc, bySurf, gate = pcall(R.landing, conn, mx, my)
+              if okL and lx and gate then
+                if not gated then
+                  addEdge(newNode(mi, mx, my, 2), newNode(dmi, lx, ly, 3), -1, -1, bySurf and -1 or 2, 2, gate, gate)
+                end
+                gated = true
+              elseif okL and lx and bySurf then
+                if not shore then addEdge(newNode(mi, mx, my, 2), newNode(dmi, lx, ly, 3), -1, 1) end
+                shore = true
+              elseif okL and lx and (lc == run or (run == LAND and lc == WARP)) then
                 addEdge(newNode(mi, mx, my, 2), newNode(dmi, lx, ly, 3), 1, 1)
                 found = true
               end
@@ -611,7 +628,8 @@ return function(engine, deps)
         for wi, wp in ipairs(rec.def.warps or {}) do
           local x, y = tonumber(wp.x), tonumber(wp.y)
           if x and y and x >= 0 and y >= 0 and x < rec.w and y < rec.h then
-            newNode(mi, x, y, 3)
+            -- (where it puts a player down: its own tile, or the one its reader says)
+            newNode(mi, wp.ax or x, wp.ay or y, 3)
             if rec.warp[y * rec.w + x] == wi then
               local ex = newNode(mi, x, y, 1)
               pending[#pending + 1] = { ex, wp }
@@ -679,16 +697,19 @@ return function(engine, deps)
           -- (on foot, with Surf; each without the obstacles, then through them)
           for pass = 1, 4 do
             local into, used = len[pass], hm[pass]
-            Gw.walk(rec, NX[a], NY[a], false, pass % 2 == 0, function(i, d, mk)
+            -- (no water, nothing in the way: the first walk's answer is every one's)
+            if rec.plain and pass > 1 then
+              for x, d in pairs(len[1]) do into[x], used[x] = d, 0 end
+            else Gw.walk(rec, NX[a], NY[a], false, pass % 2 == 0, function(i, d, mk)
               local at = exitAt[i]
               if at then
                 for _, x in ipairs(at) do
                   -- (a warp out of the very tile come in on: off it and back on)
-                  local dd = (i == i0 and NK[x] == 1) and 2 or d
+                  local dd = (i == i0 and NK[x] == 1 and not (rec.out and rec.out[i])) and 2 or d
                   if into[x] == nil or dd < into[x] then into[x], used[x] = dd, mk end
                 end
               end
-            end, nil, nil, pass > 2 and all or 0)
+            end, nil, nil, pass > 2 and all or 0) end
           end
           for x, hs in pairs(len[4]) do
             addEdge(a, x, len[1][x] or -1, len[2][x] or -1, len[3][x] or -1, hs, hm[3][x] or 0, hm[4][x] or 0)

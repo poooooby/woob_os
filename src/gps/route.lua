@@ -1,4 +1,4 @@
--- The GPS's route (FireRed / LeafGreen / Ruby / Sapphire / Emerald; Gold / Silver / Crystal): a waypoint set on the 3D map, the
+-- The GPS's route (FireRed / LeafGreen / Ruby / Sapphire / Emerald; Gold / Silver / Crystal; HeartGold / SoulSilver): a waypoint set on the 3D map, the
 -- shortest walk to it over src/gps/graph.lua's points (from the waypoint back: each point's steps to
 -- it), the next warp or edge the field's arrow points at, and the line the map draws. The waypoint is
 -- the save's own (mod.save "gps"): it goes back with the save.
@@ -220,13 +220,13 @@ return function(engine, deps)
         for _, n in ipairs(list) do
           local c = dist[n]
           if c then
-            local tot = d + c + ((i == i0 and Gw.NK[n] == 1) and 2 or 0)
+            local tot = d + c + ((i == i0 and Gw.NK[n] == 1 and not (rec.out and rec.out[i])) and 2 or 0)
             if tot < best.total then best.total, best.i, best.node, best.mk = tot, i, n, m or 0 end
           end
         end
       end
       local a = loose and loose[i]
-      if a and dist[a] and i ~= i0 then
+      if a and dist[a] and (i ~= i0 or (rec.out and rec.out[i])) then
         local tot = d + 1 + dist[a]
         if tot < best.total then best.total, best.i, best.node, best.mk = tot, i, -a, m or 0 end
       end
@@ -316,6 +316,9 @@ return function(engine, deps)
       if t.y == 0 then t.dy = -1 elseif t.y == rec.h - 1 then t.dy = 1
       elseif t.x == 0 then t.dx = -1 else t.dx = 1 end
     end
+    -- (a mat or a side door, left by a step on: that way)
+    local way = not t.dest and rec.out and rec.out[best.i]
+    if way then t.dx, t.dy = Gw.DX[way], Gw.DY[way] end
   end
 
   local function ensure()

@@ -7,6 +7,8 @@
 --   Ar = arrow(deps)   deps: K ; route (Rt) ; on() -> the setting ; player(vp) -> px, py (the player's pixels
 --                      on its map), mapId, camX, camY (the field's camera), ox, oy, sx, sy (the world canvas
 --                      on the window: its origin and scale; nil: the game's own rectangle, the HUD's scale)
+--                      ; project(px, py, mapId) -> x, y on the window, its scale there | nil (a field drawn in
+--                      perspective, the DS games': in place of the camera and the canvas)
 --   Ar.draw(G, vp, free, clock)
 
 local max, min, abs, sqrt, atan2, cos, sin, pi = math.max, math.min, math.abs, math.sqrt, math.atan2 or math.atan,
@@ -40,7 +42,10 @@ return function(deps)
     local s = wsx or ui
     local cx, cy
     if want then
-      if ox and camX then
+      if deps.project then
+        cx, cy, s = deps.project(px + 8, py + 8, map)
+        if not cx then return end
+      elseif ox and camX then
         cx, cy = ox + (px + 8 - camX) * s, oy + (py + 8 - camY) * (wsy or s)
       else
         cx = (tonumber(vp.gameX) or 0) + (tonumber(vp.gameWidth) or 240 * ui) / 2
@@ -67,6 +72,10 @@ return function(deps)
         end
       end
       Ar.tx, Ar.ty = cx + dx * s, cy + (3 + dy) * s
+      if deps.project then
+        local tx, ty = deps.project(t.x * 16 + 8, t.y * 16 + 8, map)
+        Ar.tx, Ar.ty = tx or -100, ty or -100
+      end
       local W, H = tonumber(vp.width) or 0, tonumber(vp.height) or 0
       Ar.mark = not t.dest and t.dx == 0 and t.dy == 0 and sqrt(dx * dx + dy * dy) > 12
         and Ar.tx > 8 and Ar.tx < W - 8 and Ar.ty > 16 and Ar.ty < H - 4

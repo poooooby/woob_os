@@ -14,7 +14,7 @@
 --   touch    drag turns and tilts, two fingers (or the wheel) zoom, a tap on the land moves the cursor
 --            there and opens its menu, a tap picks a place (again: its menu) or a marker, the card's Fly
 --            button, the region's chip, the "you" chip back to the player, the compass north up
---   the GPS  (env.gps, FireRed / LeafGreen / Ruby / Sapphire / Emerald and Gold / Silver / Crystal:
+--   the GPS  (env.gps, FireRed / LeafGreen / Ruby / Sapphire / Emerald, Gold / Silver / Crystal, HeartGold / SoulSilver:
 --            src/gps/route.lua) a waypoint's line along the walk there, glowing, the obstacles on it signed
 --            (env.gps.hms(): each { bit, word }); markers (env.marks: src/marks.lua) on every game
 --

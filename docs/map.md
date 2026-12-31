@@ -54,13 +54,13 @@ Markers work on every game.
 
 ## 🧭 The GPS
 
-On FireRed, LeafGreen, Ruby, Sapphire, Emerald, Gold, Silver and Crystal, set a waypoint on any town,
+On FireRed, LeafGreen, Ruby, Sapphire, Emerald, Gold, Silver, Crystal, HeartGold and SoulSilver, set a waypoint on any town,
 landmark or spot and the map draws a glowing line along the shortest walk there. It goes through caves,
 forests and gatehouses, and rides Mt. Chimney's cable car, the Magnet Train and the S.S. Aqua. A cave or
 tunnel shows as a dotted line between its doors.
 
-**It keeps to the story's way.** Cut trees, Rock Smash rocks and Strength boulders (and, on Gold, Silver
-and Crystal, whirlpools and waterfalls) stand in the way until you can use that HM; then the shortcuts
+**It keeps to the story's way.** Cut trees, Rock Smash rocks and Strength boulders (and, in Johto,
+whirlpools and waterfalls; on HeartGold and SoulSilver, Rock Climb's walls too) stand in the way until you can use that HM; then the shortcuts
 they open are taken. On Ruby, Sapphire and Emerald, Route 111's desert waits for the Go-Goggles the same
 way, and the route goes around it by Fiery Path. If the only way goes through something you can't get past
 yet, the line is still drawn, with a sign on the spot naming what it needs, and it takes the way that needs
@@ -69,7 +69,8 @@ the fewest of them.
 **On Gold, Silver and Crystal, the story's roadblocks** are signed the same way until they're out of the
 way: Sudowoodo, the sleeping Snorlax by Diglett's Cave, Team Rocket holding Mahogany Town's east road,
 Victory Road Gate's guards and Badge check, the Cycling Road's Bicycle, the Magnet Train's Pass and the
-S.S. Ticket.
+S.S. Ticket. HeartGold and SoulSilver sign theirs too: the same ones, both sleeping Snorlax, and the Badges Mt. Silver
+asks for.
 
 **Water** counts once you can Surf. Until then the map says "No suitable route found. Requires Surf".
 A place only Fly can reach (or a boat, on FireRed, LeafGreen, Ruby, Sapphire and Emerald) says "No

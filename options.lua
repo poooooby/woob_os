@@ -101,7 +101,7 @@ return {
     label = "Overworld GPS",
     type = "toggle",
     default = false,
-    description = "With a waypoint set on the 3D map, a small arrow by your trainer on the field points to the next exit, ladder, hole or door on the way (FireRed, LeafGreen, Ruby, Sapphire, Emerald, Gold, Silver and Crystal). Also in Settings > Map.",
+    description = "With a waypoint set on the 3D map, a small arrow by your trainer on the field points to the next exit, ladder, hole or door on the way (FireRed, LeafGreen, Ruby, Sapphire, Emerald, Gold, Silver, Crystal, HeartGold and SoulSilver). Also in Settings > Map.",
   },
   {
     key = "mapInvertX",

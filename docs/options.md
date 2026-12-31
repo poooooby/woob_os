@@ -23,7 +23,7 @@ whichever place you changed last is the one that counts.
 | Boot Screen | On / Off | On | The W boot screen before the desktop. |
 | WoobPad | On / Off | On | Off: no WoobPad and no notification banners over the field (the PC still shows them), and the START menu's PokéNav (Ruby, Sapphire, Emerald) and Pokégear (Gold, Silver, Crystal) are the game's own. |
 | Map Objectives | Enabled / Spoilers / Off | Enabled | A small window on the 3D map with the place's story moments, Gyms, key items, people and shops, ticked once done. Enabled keeps story moments still ahead as ???; Spoilers names them. |
-| Overworld GPS | On / Off | Off | With a waypoint set, an arrow by your trainer on the field points the way (FireRed, LeafGreen, Ruby, Sapphire, Emerald, Gold, Silver, Crystal). |
+| Overworld GPS | On / Off | Off | With a waypoint set, an arrow by your trainer on the field points the way (FireRed, LeafGreen, Ruby, Sapphire, Emerald, Gold, Silver, Crystal, HeartGold, SoulSilver). |
 | Map: Invert X | On / Off | Off | The 3D map's camera turns the other way. |
 | Map: Invert Y | On / Off | Off | The 3D map's camera tilts the other way. |
 | **Modern UI** | On / Off | On | WoobOS's screens in place of the game's: battles, touch controls, dialogue, shops, the Pokémon Center and every menu. While it's on, each has its own switch under it (a "-" here). Off: the game's own, every one. |

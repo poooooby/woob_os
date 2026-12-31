@@ -97,7 +97,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/apps/radio.lua` | The Radio window (Gold / Silver / Crystal's Pokégear) |
 | `src/story.lua`, `src/spawn_area.lua`, `src/size_art.lua` | The story's beats for the News; WoobleSpawns' places for the Pokédex's Where tab; the Size tab's trainer |
 | `src/marks.lua`, `src/map3d/objectives.lua`, `src/map3d/objectives_view.lua`, `src/map3d/shop_kind.lua` | The map's markers; Map Objectives (read from the cart), their card, what a shop sells |
-| `src/gps/graph.lua`, `src/gps/read2.lua`, `src/gps/read3.lua`, `src/gps/route.lua`, `src/gps/arrow.lua` | The GPS: the walk graph over each generation's maps, the route, the field's arrow |
+| `src/gps/graph.lua`, `src/gps/read2.lua`, `src/gps/read3.lua`, `src/gps/read4.lua`, `src/gen4/gps.lua`, `src/gps/route.lua`, `src/gps/arrow.lua` | The GPS: the walk graph over each generation's maps, the route, the field's arrow |
 | `src/casino.lua`, `src/casino/*.lua`, `src/cage.lua` | R//OCKET.EXE's R-Chips and Pokédollars, the Ledger, dice, cards and records; each table's model (roulette, blackjack, Hold'em, the race, the fights and their fighters); the Cage's exchange and pawns |
 | `src/apps/casino.lua`, `src/apps/casino_lobby.lua`, `src/apps/casino_prizes.lua`, `src/apps/casino_cage.lua`, `src/apps/casino_kit.lua`, `src/apps/casino_<table>.lua` | The R//OCKET.EXE window: the lobby, the Prize Vault, the Cage, the shared pieces, each table's window |
 | `src/pmd_art.lua`, `src/pmd_data.lua` | PMD SpriteCollab's sprites for the Casino (`assets/pmd/`) and their frames |
@@ -1646,7 +1646,8 @@ over each pixel. Not kept on disk (made with each load).
 
 ## The GPS
 
-FireRed / LeafGreen / Ruby / Sapphire / Emerald (`env.gps`, main.lua) and Gold / Silver / Crystal (src/gb/main.lua;
+FireRed / LeafGreen / Ruby / Sapphire / Emerald (`env.gps`, main.lua) and Gold / Silver / Crystal (src/gb/main.lua),
+HeartGold / SoulSilver (`src/gen4/gps.lua`;
 Red / Blue / Yellow have none: no waypoint row).
 
 - **The walk graph** (`src/gps/graph.lua` Gw) over a reader per generation (`deps.reader`; its interface in
@@ -1703,6 +1704,19 @@ Red / Blue / Yellow have none: no waypoint row).
   points, 7,757 ways, 0.6 s to build; a step under 0.1 ms; the arrow no garbage past the field's own 0.2 KB.
   Tests: `tests/gb_test.lua` (Gold / Crystal: Route 29, Ilex Forest's Cut tree signed, Sudowoodo, Surf to
   Cianwood, the S.S. Aqua and its ticket). Driver: scratchpad `gps2_driver.lua` (crystal, `run_drv.sh`).
+- **HeartGold / SoulSilver's reader** (`src/gps/read4.lua`): matrix 0 is all the outdoors, so a graph map is a block of
+  it (`"B<cx>_<cz>"`, 32 x 32, joined at their borders) or a room (`"M<map>"`); `R.unit(map, x, z)` is the way in from
+  the game's own numbers. It has a step of its own (`rec.move`, dispatched by graph.lua): two floors (e = 0 low, 1 high,
+  for bridges), 16 on the water; checked against `World:step` over 2 million steps. A warp arrives beside its door or on
+  its mat (`wp.ax`, `wp.ay`); a mat or a side door goes off by a step on (`rec.out[i]`, the way), so a player standing on
+  one is sent on, not to the other mat. Obstacles: Cut 1, Rock Smash 2, Strength 4, Whirlpool 8, Waterfall 16, Rock Climb
+  32, and the story's (`G`: Sudowoodo, both Snorlax, Mahogany's man, Victory Road's Badges, Mt. Silver's, the Cycling
+  Road, the Magnet Train, the S.S. Aqua), by the flag or item each goes by. `src/gen4/gps.lua` is `env.gps`: who may pass
+  what, a town's spot (its Pokémon Center's door), arrival, the arrow through the field's camera
+  (`arrow.lua` `deps.project`). The whole world: 403 maps, about 4,400 points and 12,000 ways, 1.9 s in 3 ms slices, the
+  longest about 15 ms. One Safari map has three
+  floors where the reader keeps two (34 steps differ there), and magma is always a wall. Tests:
+  `tests/gen4_gps_test.lua`; driver scratchpad `hg_gps.lua` (`MAP PX PZ TO LEGS`).
 - **The route** (`src/gps/route.lua` Rt): `Rt.set(spec)` (the scene's `specOf`: a town or landmark's middle,
   or the spot; `Rt.spotAt` finds its map and tile from `region.world.maps`; `settle` the nearest tile to
   stand on within `NEAR`) runs a Dijkstra back from the waypoint (seeds: each arrival of its map's walk to
@@ -2133,7 +2147,7 @@ break under us; we follow it, or send it a PR. The DS games take only a mod of A
     Johto and Kanto can't be flown between, as on the game's map.
   - The host wraps `FlyMap.new` (`H.takeMap`): Fly from the party menu and the Centers' wall map open ours; the answer
     goes back as the game's does. The Pokégear's own map card is left alone.
-  - No objectives and no GPS there yet. A mod can't use `ffi`: the meshes are filled with `setVertex`, in slices.
+  - Its GPS is under "The GPS". No objectives there yet. A mod can't use `ffi`: the meshes are filled with `setVertex`, in slices.
   - The engine at 0.4.23 crashes as any Fly takes off, with no mod on: `Game4:field` takes `Show.camera` (a zoom's record)
     for a doorway's `camera()` (`self.scene.passage`). Its own to fix; scratchpad `hg_rawfly.lua` shows it, and
     `hg_fly.lua` stands in for it to test ours.
