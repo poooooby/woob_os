@@ -31,8 +31,10 @@ return function(engine, deps)
     { id = "newLook-1", was = "modernMenus-1", titleKey = "notice.look.title",
       onKey = "notice.look.on", offKey = "notice.look.off", afterKey = "notice.look.after",
       features = {
-        { key = "theme", color = { 88, 86, 214 }, themes = { "light", "dark", "oled", "retro", "retroDark" },
+        { key = "theme", color = { 88, 86, 214 }, themes = { "light", "dark", "oled", "heartGold", "soulSilver", "white", "black", "retro", "retroDark" },
           words = { light = "settings.themeLight", dark = "settings.themeDark", oled = "settings.themeOled",
+                    heartGold = "settings.themeHeartGold", soulSilver = "settings.themeSoulSilver",
+                    white = "settings.themeWhite", black = "settings.themeBlack",
                     retro = "settings.themeRetro", retroDark = "settings.themeRetroDark" } },
         { key = "modernMenus", icon = "bag", color = { 30, 116, 255 } },
         { key = "battleUi", icon = "flame", color = { 226, 62, 58 } },
@@ -101,10 +103,9 @@ return function(engine, deps)
     if not No.trial then real = K.themeName() end
     No.trial = name
     K.setTheme(name or real)
-    local function retro(t) return (K.THEMES[t] or 0) >= 3 end
-    -- (the face follows only between the Retro themes and the rest, as when the theme's really changed)
+    -- (the face follows only from one style of theme to another, as when the theme's really changed)
     local want = nil
-    if name and retro(name) ~= retro(real) then want = retro(name) end
+    if name and K.styleOf(name) ~= K.styleOf(real) then want = K.styleOf(name) or false end
     if Tf and Tf.try and Tf.try(want) then K.resetFaces() end
   end
   function No.tell(n) if n then markSeen(n.id) end end

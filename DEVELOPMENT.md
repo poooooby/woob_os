@@ -3833,6 +3833,30 @@ outlined lettering, a dark tab board; Retro's on a grid of pixels.
 - Paper that is paper (Mail's letter) and a gold that must stay one (Condition's sheen) are drawn under `K.themeHold`.
 - The Casino's lobby, Cage and Prize Vault keep their terminal look; only their buttons are the shared keys.
 
+### The DS games' themes (2026-12-31)
+
+HeartGold / SoulSilver and Unova White / Black (`theme` `heartGold` 5, `soulSilver` 6, `black` 7, `white` 8; offered in
+`K.THEME_LIST`'s order). Two styles over four palettes, looked at beside the games' own menus and redrawn, nothing taken
+from the carts:
+- **What to ask:** `K.shape()` = `"johto"` (curves) | `"unova"` (angles) | nil, nil too under `K.styleHold`; `K.style()`
+  the same whether held or not, `"retro"` for the Retro themes (what the typeface goes by); `K.pale()` light or dark
+  paper. Never compare `K.themeName()` with `"light"`: `K.pale()`.
+- **The kit** (`src/ui_kit.lua`): `box` / `gradient` cut corners in Unova (`MV.cut`; what would be a circle is an
+  octagon), `K.slant` is a capsule in Johto, `K.slash` a Poké Ball's rings there, `K.echo` the arcs after a plate, the
+  title's `MV.stepLine`, `MV.shapeRing` round what's chosen, `K.slate()` a plain key's colour, `MV.BOARD` a tab board's.
+- **Behind a screen:** `src/ground_shaders.lua` (`K.setGrounds`), one quad over the whole box: waves, a Poké Ball and a
+  Pokégear's dots; a grid, its lights and the leaning plates. The dot-and-band backdrop where no shader can be made.
+- **Panes, keys, dialogue boxes:** `S.box(scene, pane, form)` (`src/dialogue_shaders.lua`) with `#define JOHTO` /
+  `UNOVA`, its `form` uniform from `Lk.send`; the touch panel's `GLASS_JOHTO` / `GLASS_UNOVA`
+  (`src/battle_shaders.lua`). Each paper's in `src/look.lua`, the battle UI's and the dialogue's own tables.
+- **The display face:** Nunito's SemiBold with a heavier stroke in Johto (`src/battle_words.lua` `faceFor`), upright.
+- **The hardware** (`src/desktop.lua`): `C.shells` by theme, put on by `dress()`, drawn under `K.themeHold` (verbatim),
+  `drawTrim` across the chin. WoobPad cuts less off in Unova, or the screen's corner pokes out of the glass.
+- **The typeface:** `Tf.themeChanged(style)`: Nunito with Johto, Lexend with Unova, while the player has Rubik or Inter;
+  out of a style the face it replaced first, then the next one's.
+
+Tests: the theme loops in desktop_test, gb_test, menus_test, pokedex_test, pokecenter_test and call_test.
+
 ### The Retro themes
 
 Retro and Retro Dark (`theme` `retro` / `retroDark`, the kit's themes 3 and 4) are colours and a style, both in

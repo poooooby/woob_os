@@ -1572,7 +1572,7 @@ do
     local th0, face0 = Settings.get and Settings.get("theme"), Tf and Tf.id()
     local okT = D.openApp("settings")
     frame(30)
-    for _, th in ipairs({ "dark", "oled", "retro", "retroDark", "light" }) do
+    for _, th in ipairs({ "dark", "oled", "retro", "retroDark", "heartGold", "soulSilver", "white", "black", "light" }) do
       Settings.set("theme", th)
       local okD, errD = pcall(function() frame(70) end)
       T.check(okT and okD and Kt.themeName() == th and not D.state().winFailed,
@@ -1581,12 +1581,17 @@ do
         T.check(Tf.id() ~= face0 and Settings.get("typefaceAuto") == Tf.id(),
           "a Retro theme brings the pixel typeface (" .. tostring(Tf.id()) .. ")")
       end
+      if (th == "heartGold" or th == "black") and Tf and Settings.get then
+        T.eq(Tf.id(), th == "black" and "lexend" or "nunito", th .. ": its own typeface, straight from another style's")
+        T.eq(Settings.get("typefaceBack"), face0, "  the player's remembered")
+      end
       if th ~= "light" then
         local kbT = garbageOf(30, function() frame() end)
         T.check(kbT < 0.5, ("%s: next to no garbage (%.3f KB/frame)"):format(th, kbT))
       end
     end
     if Tf then T.eq(Tf.id(), face0, "back to Light: the typeface as it was") end
+    if Tf and Settings.get then T.eq(Settings.get("typefaceStyle"), "", "  and no style remembered for the next start") end
     Settings.set("theme", th0)
     if Tf then Tf.coverWith(function() return false end); Tf.forget() end
     frame(70)

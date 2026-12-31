@@ -193,8 +193,17 @@ switch for each of the game's screens WoobOS has one for: battles, touch control
 the Pokégear, phone calls and every menu. Every one of
 [WoobOS's options](options.md) is here, the same switch as in OPTIONS.
 
-The themes are Light, Dark and OLED, all in glass, and Retro and Retro Dark: every screen after the GBA games'
-own menus, with flat panels, hard frames and striped backgrounds. In them the PC is a retro-futuristic console
+The themes are Light, Dark and OLED, all in glass; four after the DS games' menus; and Retro and Retro Dark.
+
+HeartGold (light) and SoulSilver (dark) are all curves, after those games' menus: each screen in one colour with waves
+and a big Poké Ball behind it, broad round frames on ivory or deep sea blue, glossy capsule buttons and a red ring
+round what's chosen. Unova White and Unova Black are all angles, after Black and White's: corners cut off, keys with
+pointed ends, fine lit lines, and a grid with lights running along it. Each has a PC and a WoobPad to match: ivory and
+gold, navy and silver, white and carbon, black and steel. HeartGold and SoulSilver bring the round Nunito with them,
+the Unova pair Lexend, if you haven't picked a typeface of your own; leaving them switches back.
+
+Retro and Retro Dark dress every screen after the GBA games' own menus, with flat panels, hard frames and striped
+backgrounds. In them the PC is a retro-futuristic console
 with accent stripes, vents and status lights, WoobPad has a matching body, and items cross the pad by lift: up
 through a hatch in the deck, or down it. Choosing a Retro theme switches the typeface to Pixelify Sans (DotGothic16 in Japanese) if
 you haven't picked one of your own, and leaving it switches back; a typeface you picked yourself is kept.

@@ -85,7 +85,7 @@ return function(mod, loadSibling, optionsRow, fontData)
                battleUi = loadSibling(mod, "src/gb/battleui.lua"), battleUiView = loadSibling(mod, "src/apps/battleui_view.lua"),
                battleUiShaders = loadSibling(mod, "src/battleui_shaders.lua"), battleView = loadSibling(mod, "src/apps/battlepad_view.lua"),
                battleWords = loadSibling(mod, "src/battle_words.lua"), battleShaders = loadSibling(mod, "src/battle_shaders.lua"),
-               dialogueView = loadSibling(mod, "src/apps/dialogue_view.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua"), look = loadSibling(mod, "src/look.lua"),
+               dialogueView = loadSibling(mod, "src/apps/dialogue_view.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua"), grounds = loadSibling(mod, "src/ground_shaders.lua"), look = loadSibling(mod, "src/look.lua"),
                -- (the title's menu)
                titleMenu = loadSibling(mod, "src/titlemenu.lua"), titleView = loadSibling(mod, "src/apps/titlemenu_view.lua"),
                titleShaders = loadSibling(mod, "src/title_shaders.lua"), titlePort = loadSibling(mod, "src/gb/title.lua"),
@@ -232,7 +232,7 @@ return function(mod, loadSibling, optionsRow, fontData)
       if key == "theme" then
         Kit.setTheme(v)
         -- (a Retro theme brings its pixel face, once; leaving it gives Inter back)
-        if Tf and Tf.themeChanged((Kit.THEMES[Kit.themeName()] or 0) >= 3) then Kit.resetFaces() end
+        if Tf and Tf.themeChanged(Kit.style()) then Kit.resetFaces() end
       end
       if key == "typeface" and Tf and Tf.refresh() then Kit.resetFaces() end
     end,
@@ -1028,7 +1028,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     -- (not over one being tried on the new look's page)
     if not (env.notice and env.notice.trial) then
       Kit.setTheme(Settings and Settings.theme(option("theme", "light")) or option("theme", "light"))
-      if Tf and Tf.themeChanged((Kit.THEMES[Kit.themeName()] or 0) >= 3) then Kit.resetFaces() end
+      if Tf and Tf.themeChanged(Kit.style()) then Kit.resetFaces() end
     end
     -- (the Overworld GPS switch: the mod option or Settings > Map, whichever changed last)
     if Settings then Settings.fieldGps(option("fieldGps", false)) end
@@ -1151,6 +1151,7 @@ return function(mod, loadSibling, optionsRow, fontData)
       SC.lookWords = SC.battleWords(Kit, { shaders = SC.battleShaders, log = say,
         font = function(rel) return fontData and fontData(mod, mod.assets:path(rel)) or nil end,
         fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
+      Kit.setGrounds(SC.grounds, say)
       Kit.setLook(SC.look(Kit, { words = SC.lookWords, shaders = SC.dialogueShaders, log = say }))
     end)
     if not okL then mod.log:warn("the plain look: %s", tostring(errL)) end

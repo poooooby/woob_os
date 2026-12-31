@@ -372,7 +372,7 @@ return function(deps)
     local app = deps.apps and deps.apps.byId(rec.app)
     local tile = app and app.color or SLATE
     local P = lk.PAPER[K.themeName()] or lk.PAPER.light
-    local dark = K.themeName() ~= "light" and K.themeName() ~= "retro"
+    local dark = not K.pale()
     local x, y, w, h = b[1], b[2], b[3], b[4]
     local f0 = K.getFade()
     K.setFade(f0 * a)

@@ -1294,13 +1294,16 @@ do
       return pocket0(name, cx, cy, size, turn, c, a)
     end
     local set0 = Kt.setTheme
-    set0("retroDark")
+    for _, th in ipairs({ "soulSilver", "black", "retroDark" }) do
+    seen, dim = 0, 0
+    set0(th)
     Kt.setTheme = function() end
     gframe(2)
     Kt.setTheme = set0
     set0(theme0)
+    T.check(seen >= #B.pockets and dim == 0, (th .. ": every pocket's picture readable on its tab (%d drawn, %d dim)"):format(seen, dim))
+    end
     Art.pocket = pocket0
-    T.check(seen >= #B.pockets and dim == 0, ("Retro Dark: every pocket's picture readable on its tab (%d drawn, %d dim)"):format(seen, dim))
   end
   local gotG = false
   for _ = 1, 6 do

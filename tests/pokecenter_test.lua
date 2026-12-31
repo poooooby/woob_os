@@ -256,7 +256,7 @@ end
 -- ------- every WoobOS theme: the monitor in its colours
 do
   local was = K.themeName()
-  for _, th in ipairs({ "light", "dark", "oled", "retro", "retroDark" }) do
+  for _, th in ipairs({ "light", "dark", "oled", "retro", "retroDark", "heartGold", "soulSilver", "white", "black" }) do
     K.setTheme(th)
     hurt()
     frame(2)

@@ -214,7 +214,10 @@ return function(K, env, deps)
     local press = down and 1 or n and m.pressId == n and m.pressK or 0
     local X, Y, W, H = K.X(x), K.Y(y + dy), w * sc, h * sc
     if n then hit(n, K.X(x), K.Y(y), W, H + LIP * sc) end
-    local s = shader(retro and "PIXEL" or "GLASS")
+    local form = K.shape()
+    local s = shader(retro and "PIXEL" or form == "johto" and "GLASS_JOHTO" or form == "unova" and "GLASS_UNOVA" or "GLASS")
+    -- (rounder ; or how much is cut off each corner)
+    if form == "johto" then rad = min(h * 0.5, rad * 1.35) elseif form == "unova" then rad = min(h * 0.42, rad * 1.1) end
     local px = Wd.texel()
     keyE = e
     keyDrop = dy + press * (retro and 5 * px / sc or LIP)
@@ -601,7 +604,7 @@ return function(K, env, deps)
   local DUSK = { 60, 50, 60 }
   local function wait(m, x0, w, ph, tall)
     local cy = ph * 0.53
-    local ink = K.themeName() == "light" and DUSK or WHITE
+    local ink = K.pale() and not K.retro() and DUSK or WHITE
     K.themeHold(true)
     K.ballMark(x0 + w / 2, cy, tall and 21 or 16, clock * 0.6, ink, m.waiting and 0.4 or 0.22)
     K.themeHold(false)

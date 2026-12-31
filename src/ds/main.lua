@@ -36,7 +36,7 @@ return function(mod, loadSibling, fontData)
   local SC = { controlsScreen = part("src/controls_screen.lua"), touchKeep = part("src/touchkeep.lua"),
                hintKeys = part("src/hint_keys.lua"), haptics = part("src/haptics.lua"), sfx = part("src/sfx.lua"),
                battleWords = part("src/battle_words.lua"), battleShaders = part("src/battle_shaders.lua"),
-               dialogueShaders = part("src/dialogue_shaders.lua"), look = part("src/look.lua"),
+               dialogueShaders = part("src/dialogue_shaders.lua"), grounds = part("src/ground_shaders.lua"), look = part("src/look.lua"),
                titleShaders = part("src/title_shaders.lua"), titleMenu = part("src/titlemenu.lua"), titleView = part("src/apps/titlemenu_view.lua"),
                startPadView = part("src/apps/startpad_view.lua"), startPad = part("src/startpad.lua"),
                savePad = part("src/savepad.lua"), savePadView = part("src/apps/savepad_view.lua"), newGame = part("src/newgame.lua"), newGameView = part("src/apps/newgame_view.lua"),
@@ -195,7 +195,7 @@ return function(mod, loadSibling, fontData)
       if key == "theme" then
         Kit.setTheme(v)
         -- (a Retro theme brings its pixel face, once; leaving it gives Inter back)
-        if Tf and Tf.themeChanged((Kit.THEMES[Kit.themeName()] or 0) >= 3) then Kit.resetFaces() end
+        if Tf and Tf.themeChanged(Kit.style()) then Kit.resetFaces() end
       end
       if key == "typeface" and Tf and Tf.refresh() then Kit.resetFaces() end
     end,
@@ -481,7 +481,7 @@ return function(mod, loadSibling, fontData)
     -- (the theme, the same way: Light, Dark or OLED)
     do
       Kit.setTheme(Settings and Settings.theme(option("theme", "light")) or option("theme", "light"))
-      if Tf and Tf.themeChanged((Kit.THEMES[Kit.themeName()] or 0) >= 3) then Kit.resetFaces() end
+      if Tf and Tf.themeChanged(Kit.style()) then Kit.resetFaces() end
     end
     if Tf and Tf.refresh() then Kit.resetFaces() end
   end
@@ -540,6 +540,7 @@ return function(mod, loadSibling, fontData)
       SC.lookWords = SC.battleWords(Kit, { shaders = SC.battleShaders, log = say,
         font = function(rel) return fontData and fontData(mod, mod.assets:path(rel)) or nil end,
         fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
+      Kit.setGrounds(SC.grounds, say)
       Kit.setLook(SC.look(Kit, { words = SC.lookWords, shaders = SC.dialogueShaders, log = say }))
     end)
     if not okL then mod.log:warn("the plain look: %s", tostring(errL)) end

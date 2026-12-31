@@ -115,15 +115,28 @@ return function(deps)
   -- Retro Dark is the dark mapping pulled to navy. K.styleHold(true / false): the glass style while held (the
   -- Pokémon Center, the wallpaper, the market stalls' scene); K.themeHold alone keeps a scene's
   -- colours and still squares its shapes. Both counts start over each frame.
+  --
+  -- HeartGold, SoulSilver, Black and White (5 to 8) are styles too, after the DS games' menus: K.shape() -> "johto"
+  -- (curves: round frames with a white line inside, a gloss cut on a curve, sheets of one colour laid over each other
+  -- behind) or "unova" (angles: corners cut off, rows with pointed ends, fine lit frames, a grid behind), nil in every
+  -- other theme and while K.styleHold is on. Their panels and keys are src/look.lua's; `box` cuts its corners in
+  -- "unova"; the grounds are src/ground_shaders.lua's. HeartGold and White are light, SoulSilver and Black dark.
   local themeN, themeName, hold = 0, "light", 0
   -- (a dark tone: Dark, OLED, Retro Dark; a retro theme; the retro style in force; its palette)
   local darkN, retroTheme, retroOn, sHold = false, false, false, 0
   -- (per theme: the light end's elevated grey, the grounds' grey, the mid greys' end; Retro Dark's neutrals' hue
   -- and saturation)
   local TONE = { [1] = { e = 0.215, b = 0.145, m = 0.42 }, [2] = { e = 0.105, b = 0.0, m = 0.36 },
-                 [4] = { e = 0.24, b = 0.15, m = 0.44, h = 0.625, s = 0.32 } }
+                 [4] = { e = 0.24, b = 0.15, m = 0.44, h = 0.625, s = 0.32 },
+                 [6] = { e = 0.27, b = 0.17, m = 0.46, h = 0.615, s = 0.28 },
+                 [7] = { e = 0.155, b = 0.075, m = 0.40, h = 0.63, s = 0.13 } }
   -- (Retro's neutrals times this: cream)
   local CREAM = { 0.98, 0.965, 0.9 }
+  -- (HeartGold's: ivory)
+  local IVORY = { 1, 0.985, 0.945 }
+  -- the themes whose ink is as given: the light ones
+  local PALE = { [0] = true, [3] = true, [5] = true, [8] = true }
+  local SHAPES = { [5] = "johto", [6] = "johto", [7] = "unova", [8] = "unova" }
   -- the retro palette, per theme (final colours: drawn as they are). panel / panelHi (raised) / panelLo (sunk),
   -- line (a frame's outer line) / lineHi (its inner one) / lineLo (a soft rule round a card), stripes (the
   -- backdrop's, alpha), shade (a hard shadow's alpha); paneShadow: a shadow under every pane, not only what floats
@@ -137,8 +150,9 @@ return function(deps)
   }
   K.RP = RP
   local P = RP[3]
-  local toneFill, toneInk = { {}, {}, {}, {} }, { {}, {}, {}, {} }
-  for i = 1, 4 do
+  local toneFill, toneInk = {}, {}
+  for i = 1, 8 do
+    toneFill[i], toneInk[i] = {}, {}
     setmetatable(toneFill[i], { __mode = "k" })
     setmetatable(toneInk[i], { __mode = "k" })
   end
@@ -173,7 +187,8 @@ return function(deps)
     local out = c
     -- (a neutral by its chroma: a pale grey's HSL saturation runs high)
     local grey = (math.max(c[1], c[2], c[3]) - math.min(c[1], c[2], c[3])) < 16
-    if themeN == 3 then
+    if themeN == 3 or themeN == 5 then
+      local CREAM = themeN == 5 and IVORY or CREAM
       -- (Retro: the light neutrals -- white, the cards, the grounds -- warmed to cream; everything else as given)
       if grey and l >= 0.55 and not (a <= 0.35 and l > 0.85) then
         out = { c[1] * CREAM[1], c[2] * CREAM[2], c[3] * CREAM[3], c[4] }
@@ -429,33 +444,43 @@ return function(deps)
   -- (a colour as the theme has it: a fill's, or ink's)
   local function tf(c)
     if accCur then c = accOf(c) end
-    if themeN == 0 or hold > 0 then return c end
+    if themeN == 0 or themeN == 8 or hold > 0 then return c end
     return fillOf(c)
   end
   -- (Retro's ink is as given: its panels are light)
   local function ti(c)
     if accCur then c = accOf(c) end
-    if themeN == 0 or themeN == 3 or hold > 0 then return c end
+    if PALE[themeN] or hold > 0 then return c end
     return inkOf(c)
   end
   K.toneFill, K.toneInk = tf, ti
-  local THEME_N = { light = 0, dark = 1, oled = 2, retro = 3, retroDark = 4 }
+  local THEME_N = { light = 0, dark = 1, oled = 2, retro = 3, retroDark = 4, heartGold = 5, soulSilver = 6, black = 7, white = 8 }
+  -- (in the order they're offered)
+  K.THEME_LIST = { "light", "dark", "oled", "heartGold", "soulSilver", "white", "black", "retro", "retroDark" }
+  local shapeOn = nil
   K.THEMES = THEME_N
   function K.setTheme(name)
     name = THEME_N[name] and name or "light"
     themeName = name
     themeN = THEME_N[name]
-    darkN = themeN == 1 or themeN == 2 or themeN == 4
-    retroTheme = themeN >= 3
+    darkN = not PALE[themeN]
+    retroTheme = themeN == 3 or themeN == 4
     retroOn = retroTheme and sHold == 0
+    shapeOn = sHold == 0 and SHAPES[themeN] or nil
     P = RP[themeN] or RP[3]
   end
   -- (the tone the colours are drawn in now: "light", "dark" or "oled" -- Retro is light, Retro Dark dark;
   -- "light" while held) ; K.themeName(): the theme itself ; K.retro(): the retro style in force
   function K.theme()
-    if hold > 0 or themeN == 3 then return "light" end
-    return themeN == 4 and "dark" or themeName
+    if hold > 0 or PALE[themeN] then return "light" end
+    return themeN == 2 and "oled" or "dark"
   end
+  -- (the theme's own tone, held or not)
+  function K.pale() return not darkN end
+  function K.shape() return shapeOn end
+  -- (the theme's style, held or not: "retro" | "johto" | "unova" | nil -- what a typeface goes by)
+  function K.styleOf(name) local n = THEME_N[name] return (n == 3 or n == 4) and "retro" or SHAPES[n] end
+  function K.style() return retroTheme and "retro" or SHAPES[themeN] end
   function K.themeName() return themeName end
   function K.retro() return retroOn end
   -- (a scene keeping its own colours: the paper of the theme stays out of it)
@@ -466,6 +491,7 @@ return function(deps)
   function K.styleHold(on)
     if on then sHold = sHold + 1 elseif sHold > 0 then sHold = sHold - 1 end
     retroOn = retroTheme and sHold == 0
+    shapeOn = sHold == 0 and SHAPES[themeN] or nil
   end
 
   -- ------- the frame
@@ -775,6 +801,24 @@ return function(deps)
   end
   -- (no cutoff on `since`: a branch flipping mid-measure made LuaJIT compile a trace inside a garbage check)
   function K.stagger(since, i, each, dur) return K.outCubic((since - i * each) / dur) end
+  -- (Black / White's box: its corners cut off, `d` window pixels; a small square one -- a dot, a knob -- an octagon. Its
+  -- edges smoothed by a line of the same colour just inside them)
+  function MV.cut(mode, x, y, w, h, d)
+    if w <= 0 or h <= 0 then return end
+    local s = min(w, h)
+    d = min(d, s / 2)
+    if d > s * 0.4 and math.abs(w - h) < s * 0.2 then d = s * 0.29 end
+    if s < 3 then return G.rectangle(mode, x, y, w, h) end
+    if mode == "line" then
+      G.polygon("line", x + d, y, x + w - d, y, x + w, y + d, x + w, y + h - d, x + w - d, y + h, x + d, y + h, x, y + h - d, x, y + d)
+      return
+    end
+    x, y, w, h = x + 0.5, y + 0.5, w - 1, h - 1
+    d = min(d, (min(w, h) - 0.1) / 2)
+    G.polygon("fill", x + d, y, x + w - d, y, x + w, y + d, x + w, y + h - d, x + w - d, y + h, x + d, y + h, x, y + h - d, x, y + d)
+    G.setLineWidth(1)
+    G.polygon("line", x + d, y, x + w - d, y, x + w, y + d, x + w, y + h - d, x + w - d, y + h, x + d, y + h, x, y + h - d, x, y + d)
+  end
   local function box(mode, b, rad)
     if retroOn then
       -- (retro: square, its edges on whole pixels -- the edges, not the size, so neighbours still meet; a thin
@@ -787,6 +831,7 @@ return function(deps)
       else G.rectangle(mode, x0, y0, x1 - x0, y1 - y0) end
       return
     end
+    if shapeOn == "unova" and rad and rad > 0 then return MV.cut(mode, X(b[1]), Y(b[2]), b[3] * sc, b[4] * sc, rad * sc) end
     G.rectangle(mode, X(b[1]), Y(b[2]), b[3] * sc, b[4] * sc, (rad or 0) * sc, (rad or 0) * sc)
   end
   K.box = box
@@ -795,6 +840,8 @@ return function(deps)
   -- colour (LOVE fills a polygon without smoothing). Retro: the box
   local function slant(b, l, r)
     if retroOn then return box("fill", b) end
+    -- (HeartGold / SoulSilver: nothing leans, its ends round)
+    if shapeOn == "johto" then return box("fill", b, min(b[3], b[4]) / 2) end
     l = l or 0
     r = r or l
     local x0, y0, x1, y1 = X(b[1]), Y(b[2]), X(b[1] + b[3]), Y(b[2] + b[4])
@@ -826,6 +873,7 @@ return function(deps)
   -- one's foot `at` of the way across b (0..1), a thin one after it; `a` the wide one's alpha; e (0..1, nil:
   -- there) slides them in from the left. Clipped to b, kept clear of its corners. Nothing in the Retro themes
   function K.slash(b, a, at, e)
+    if shapeOn == "johto" then return MV.rings(b, a, at, e) end
     if retroOn or not (G.getScissor and G.intersectScissor) then return end
     local x, y, w, h = b[1], b[2], b[3], b[4]
     local lean = h * 0.45
@@ -844,6 +892,24 @@ return function(deps)
     local x1 = x0 + bw + thin * 1.2
     G.setColor(1, 1, 1, a * 0.7)
     G.polygon("fill", X(x1 + lean), y0, X(x1 + lean + thin), y0, X(x1 + thin), y1, X(x1), y1)
+    if sx then G.setScissor(sx, sy, sw, sh) else G.setScissor() end
+  end
+  -- (HeartGold / SoulSilver: a Poke Ball's rings instead, off the pane's lower corner)
+  function MV.rings(b, a, at, e)
+    if not (G.getScissor and G.intersectScissor) then return end
+    local w, h = b[3] * sc, b[4] * sc
+    local R1 = min(w * 0.42, h * 0.78) * (0.8 + 0.2 * (e or 1))
+    local cx, cy = X(b[1]) + w * (0.86 - (at or 0.1) * 0.3), Y(b[2]) + h * 0.80
+    local sx, sy, sw, sh = G.getScissor()
+    G.intersectScissor(X(b[1]) + sc, Y(b[2]) + sc, max(0, w - 2 * sc), max(0, h - 2 * sc))
+    G.setColor(1, 1, 1, (a or 0.16) * 0.85 * (e or 1) * fade)
+    G.setLineWidth(max(1, R1 * 0.16))
+    G.circle("line", cx, cy, R1, 48)
+    G.setLineWidth(max(1, R1 * 0.10))
+    G.circle("line", cx, cy, R1 * 0.34, 32)
+    G.setLineWidth(max(1, R1 * 0.12))
+    G.line(cx - R1 * 0.92, cy + R1 * 0.25, cx - R1 * 0.38, cy + R1 * 0.10)
+    G.line(cx + R1 * 0.38, cy - R1 * 0.10, cx + R1 * 0.92, cy - R1 * 0.25)
     if sx then G.setScissor(sx, sy, sw, sh) else G.setScissor() end
   end
   -- (a colour as it is, whatever the theme: the retro palette's)
@@ -874,7 +940,7 @@ return function(deps)
   local CORNERS = { {}, {}, {}, {} }
   local function roundPoints(w, h, rad)
     rad = max(0, min(rad, w / 2, h / 2))
-    local seg = rad > 0 and max(2, min(10, ceil(rad / 1.5))) or 0
+    local seg = rad > 0 and (shapeOn == "unova" and 1 or max(2, min(10, ceil(rad / 1.5)))) or 0
     local pts, hp = {}, math.pi / 2
     CORNERS[1][1], CORNERS[1][2] = w - rad, rad
     CORNERS[2][1], CORNERS[2][2] = w - rad, h - rad
@@ -925,7 +991,9 @@ return function(deps)
       bySize = {}
       byFoot[foot] = bySize
     end
-    local key = floor(w * 2) + floor(h * 2) * 16384 + floor(rad * 2) * 268435456
+    -- (Black / White: what would be a circle is an octagon, as MV.cut's)
+    if shapeOn == "unova" and rad > min(w, h) * 0.4 and math.abs(w - h) < min(w, h) * 0.2 then rad = min(w, h) * 0.29 end
+    local key = floor(w * 2) + floor(h * 2) * 16384 + floor(rad * 2) * 268435456 + (shapeOn == "unova" and 2 ^ 48 or 0)
     local m = bySize[key]
     if m == nil then
       local function vertex(px, py)
@@ -1584,7 +1652,7 @@ return function(deps)
     nRect, nHitRec, fade, riseDepth, hold, sHold = 0, 0, 1, 0, 0, 0
     MV.mute, MV.clipN, MV.slideN, MV.glassK, MV.caught = 0, 0, 0, nil, false
     MV.hkOn = false
-    retroOn, accCur = retroTheme, nil
+    retroOn, accCur, shapeOn = retroTheme, nil, SHAPES[themeN]
     for i = #hits, 1, -1 do hits[i] = nil end
     local ww = tonumber(vp.width) or (tonumber(vp.gameX) or 0) * 2 + (tonumber(vp.gameWidth) or 240)
     local wh = tonumber(vp.height) or (tonumber(vp.gameY) or 0) * 2 + (tonumber(vp.gameHeight) or 160)
@@ -1712,7 +1780,7 @@ return function(deps)
     nRect, nHitRec, fade, sHold = 0, 0, 1, 0
     MV.mute, MV.clipN, MV.slideN = 0, 0, 0
     MV.big, MV.tall, MV.side, MV.lift, overTS, MV.z = false, false, false, false, nil, 1
-    retroOn, accCur = retroTheme, nil
+    retroOn, accCur, shapeOn = retroTheme, nil, SHAPES[themeN]
     for i = #hits, 1, -1 do hits[i] = nil end
     sc, ox, oy = scale, x, y
     K.sc, K.ox, K.oy = sc, ox, oy
@@ -2389,12 +2457,16 @@ return function(deps)
       if pw + 8 > w then fs = fs * (w - 17 - lean) / (pw - 9 - lean) pw = w - 8 end
       px = align == "center" and x + (w - pw) / 2 or x
       hold = hold + 1
-      raw(c, 0.6)
-      slant(R(px + pw - lean * 0.5 + 1.6, y + 0.6, 2.6 + lean, h), lean)
-      raw(c, 0.3)
-      slant(R(px + pw - lean * 0.5 + 5.6, y + 0.6, 1.6 + lean, h), lean)
+      if shapeOn == "johto" then K.echo(px + pw - lean * 0.5, y + 0.4, h, c)
+      elseif not shapeOn then
+        raw(c, 0.6)
+        slant(R(px + pw - lean * 0.5 + 1.6, y + 0.6, 2.6 + lean, h), lean)
+        raw(c, 0.3)
+        slant(R(px + pw - lean * 0.5 + 5.6, y + 0.6, 1.6 + lean, h), lean)
+      end
       hold = hold - 1
-      lk.box(R(px + lean * 0.5, y, pw - lean, h), 1.6, c, c, c, 0, 1.3, 0.36, 1, 1.1, 0.88)
+      if shapeOn == "unova" then MV.stepLine(px + pw, y, h, align ~= "center" and x + w or px + pw + 26, c) end
+      lk.box(R(px + lean * 0.5, y, pw - lean, h), 1.6, c, c, c, 0, 1.3, shapeOn ~= "unova" and 0.36 or 0, 1, 1.1, 0.88)
       lk.word(title, px, y + h / 2, fs, c, "center", pw, pw - 6 - lean)
       return true, px + pw + 7
     end
@@ -2419,6 +2491,7 @@ return function(deps)
     if K.look() then
       -- (breathing out from the control)
       local o = 1.1 + 0.35 * math.sin((K.t or 0) * 5)
+      if shapeOn then return MV.shapeRing(b, rad or 0, o, a or 1) end
       ring(R(b[1] - o, b[2] - o, b[3] + o * 2, b[4] + o * 2), (rad or 0) + o, UI.accent, a or 1, 1)
       return
     end
@@ -2431,7 +2504,7 @@ return function(deps)
     local lk = K.look()
     if lk then
       local strong = style == "accent" or style == "danger"
-      local c = style == "danger" and UI.red or (strong or style == "tinted") and K.accented(UI.accent) or MV.SLATE
+      local c = style == "danger" and UI.red or (strong or style == "tinted") and K.accented(UI.accent) or MV.slate()
       if focused then K.focusRing(b, rad) end
       local h = lk.key(b, rad, c, 1)
       size = size or 4.6
@@ -2471,13 +2544,61 @@ return function(deps)
   MV.OFF, MV.OFF_DARK = { 176, 184, 202 }, { 98, 104, 126 }
   MV.SLATE = { 118, 128, 156 }
   K.SLATE = MV.SLATE
+  -- (a plain key's colour, a tab board's two: each theme's own)
+  MV.PLAIN = { [5] = { 222, 146, 30 }, [6] = { 112, 132, 170 }, [7] = { 72, 68, 106 }, [8] = { 74, 82, 104 } }
+  MV.BOARD = { [5] = { { 54, 60, 68 }, { 78, 87, 94 } }, [6] = { { 20, 28, 50 }, { 36, 48, 78 } },
+               [7] = { { 10, 11, 16 }, { 30, 33, 43 } }, [8] = { { 36, 40, 52 }, { 62, 68, 86 } } }
+  function MV.slate() return MV.PLAIN[themeN] or MV.SLATE end
+  K.slate = MV.slate
+  -- (Black / White: the line that runs on from a title's plate, low, then up a step on a slant and on)
+  function MV.stepLine(x, y, h, x1, c)
+    local c1 = darkN and light(c, 0.35) or c
+    local y0, y1, m = y + h - 0.2, y + h * 0.42, x + (x1 - x) * 0.34
+    if x1 - x < h then return end
+    m = min(m, x1 - h * 0.6)
+    raw(c1, 0.95)
+    G.setLineWidth(max(1, 0.6 * sc))
+    G.line(X(x - 1.5), Y(y0), X(m), Y(y0), X(m + (y0 - y1)), Y(y1), X(x1), Y(y1))
+  end
+  -- HeartGold / SoulSilver's plates: two arcs off a round right end (at x, y down h), a Pokegear's signal
+  function K.echo(x, y, h, c, a)
+    local r = h * sc / 2
+    local cx, cy = X(x) - r, Y(y) + r
+    for i = 1, 2 do
+      raw(c, (a or 1) * (i == 1 and 0.7 or 0.35))
+      G.setLineWidth(max(1, r * (i == 1 and 0.26 or 0.2)))
+      G.arc("line", "open", cx, cy, r + r * 0.42 * i + sc * 0.3, -0.78, 0.78, 16)
+    end
+  end
+  -- the ring round what's chosen: HeartGold / SoulSilver's red one with a white line in it ; Black / White's, a lit
+  -- line with a fainter one round it
+  MV.RED = { 240, 58, 52 }
+  function MV.shapeRing(b, rad, o, a)
+    if shapeOn == "johto" then
+      raw(MV.RED, a)
+      G.setLineWidth(max(1, 1.25 * sc))
+      box("line", R(b[1] - o, b[2] - o, b[3] + o * 2, b[4] + o * 2), rad + o)
+      raw(WHITE, a * 0.85)
+      G.setLineWidth(max(1, 0.4 * sc))
+      box("line", R(b[1] - o + 0.75, b[2] - o + 0.75, b[3] + o * 2 - 1.5, b[4] + o * 2 - 1.5), max(0, rad + o - 0.75))
+      return
+    end
+    local c = darkN and light(K.accented(UI.accent), 0.62) or K.accented(UI.accent)
+    rad = max(rad, min(6, b[4] * 0.34))
+    raw(c, a * 0.28)
+    G.setLineWidth(max(1, 2.2 * sc))
+    box("line", R(b[1] - o - 0.4, b[2] - o - 0.4, b[3] + o * 2 + 0.8, b[4] + o * 2 + 0.8), rad + o)
+    raw(c, a)
+    G.setLineWidth(max(1, 0.7 * sc))
+    box("line", R(b[1] - o, b[2] - o, b[3] + o * 2, b[4] + o * 2), rad + o)
+  end
   -- K.key(b, label, c, on, focused, size) -> true: a glossy key in c (nil: slate), its lip inside b, `label` in the
   -- display face (nil: the caller writes on it) ; off, a pale key asleep. false without the look: the caller's own
   function K.key(b, label, c, on, focused, size)
     local lk = K.look()
     if not lk then return false end
     local rad = min(b[4] / 2, 3.4)
-    c = on == false and (darkN and MV.OFF_DARK or MV.OFF) or c and K.accented(c) or MV.SLATE
+    c = on == false and (darkN and MV.OFF_DARK or MV.OFF) or c and K.accented(c) or MV.slate()
     if focused then K.focusRing(b, rad) end
     local h = lk.key(b, rad, c, 1)
     if label then lk.word(label, b[1], b[2] + h / 2, lk.fit(label, size or 4.6, b[3] - 5), c, "center", b[3], nil, on == false and 0.7 or 1) end
@@ -2827,6 +2948,42 @@ return function(deps)
     if retroOn then return end
     patternLayer(b, clock, r, g, bl, dark)
   end
+  -- (the DS themes' ground: src/ground_shaders.lua, set by K.setGrounds) -> false: none can be made here
+  MV.grounds, MV.gsent = {}, { { 0, 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } }
+  MV.RIM = { [5] = { 0.93, 0.76, 0.40 }, [6] = { 0.74, 0.83, 0.96 }, [7] = { 1, 1, 1 }, [8] = { 1, 1, 1 } }
+  function K.setGrounds(src, log) MV.gsrc, MV.glog = src, log end
+  function MV.ground(b, clock, r, g, bl, r2, g2, b2, dk)
+    local s = MV.grounds[shapeOn]
+    if s == nil then
+      local ok, got = false, nil
+      if MV.gsrc then ok, got = pcall(function() return love.graphics.newShader(MV.gsrc[shapeOn]) end) end
+      s = ok and type(got) == "userdata" and got or false
+      if MV.gsrc and not ok and MV.glog then MV.glog("the theme's ground: %s", tostring(got)) end
+      MV.grounds[shapeOn] = s
+    end
+    if not s then return false end
+    local S, rim = MV.gsent, MV.RIM[themeN]
+    S[1][1], S[1][2], S[1][3], S[1][4] = X(b[1]), Y(b[2]), b[3] * sc, b[4] * sc
+    S[2][1], S[2][2], S[2][3] = r, g, bl
+    S[3][1], S[3][2], S[3][3] = r2, g2, b2
+    s:send("rect", S[1])
+    s:send("unit", sc)
+    s:send("res", G.getDPIScale and G.getDPIScale() or 1)
+    s:send("t", (clock or 0) % 3600)
+    s:send("c1", S[2])
+    if shapeOn == "johto" then
+      S[4][1], S[4][2], S[4][3] = rim[1], rim[2], rim[3]
+      s:send("c2", S[3])
+      s:send("rim", S[4])
+    end
+    s:send("dark", dk and 1 or 0)
+    s:send("alpha", fade)
+    G.setShader(s)
+    G.setColor(1, 1, 1, 1)
+    G.rectangle("fill", S[1][1], S[1][2], S[1][3], S[1][4])
+    G.setShader()
+    return true
+  end
   function K.backdrop(b, clock, r, g, bl, r2, g2, b2)
     local x, y, w, h = b[1], b[2], b[3], b[4]
     K.scissor(b)
@@ -2849,6 +3006,10 @@ return function(deps)
       box("fill", b)
       if gk <= 0 then return end
       fade = fade * gk
+    end
+    if shapeOn and MV.ground(b, clock, r, g, bl, r2, g2, b2, dk) then
+      fade = f0
+      return
     end
     if themeN == 2 and dk then
       G.setColor(0, 0, 0, fade)
@@ -2895,8 +3056,8 @@ return function(deps)
     local lk = K.look()
     if lk then
       -- (a dark board, the chosen tab a key on it)
-      local c = own or K.accented(UI.accent)
-      lk.box(R(x + lean * 0.2, y, w - lean * 0.4, h), 1.6, MV.NIGHT[1], MV.NIGHT[2], MV.NIGHT[1], 0, 0, 0.32, 1)
+      local c, night = own or K.accented(UI.accent), MV.BOARD[themeN] or MV.NIGHT
+      lk.box(R(x + lean * 0.2, y, w - lean * 0.4, h), 1.6, night[1], night[2], night[1], 0, 0, 0.32, 1)
       lk.box(R(tx + lean * 0.2, y + 0.4, sw - lean * 0.4, h - 1.6), 1.4, c, c, c, 0, 0.9, 0.32, 1, 1.12, 0.88)
       return true
     end

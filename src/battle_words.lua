@@ -22,6 +22,10 @@ local WHITE = { 255, 255, 255 }
 -- lean: slanted so much ; k: its size against the one asked for ; cap: its capitals' height, of its size ;
 -- dot: a pixel face's grid, dots to its size ; gap: a dot more between letters (the outline's room)
 local FACES = {
+  -- (HeartGold / SoulSilver's: round, upright, a heavier stroke)
+  round = { file = "assets/fonts/nunito/Nunito-SemiBold.ttf", lean = 0, k = 1.12, cap = 0.705, heavy = 24 },
+  roundKana = { file = "assets/fonts/mplus/MPLUS1p-Black.ttf", lean = 0, k = 0.94, cap = 0.76, tall = 0.82 },
+  roundHangul = { file = "assets/fonts/blackhansans/BlackHanSans-Regular.ttf", lean = 0, k = 1.04, cap = 0.72, tall = 0.80 },
   latin = { file = "assets/fonts/goldman/Goldman-Bold.ttf", lean = 0.18, k = 0.97, cap = 0.70 },
   kana = { file = "assets/fonts/mplus/MPLUS1p-Black.ttf", lean = 0.18, k = 0.94, cap = 0.76, tall = 0.82 },
   pixel = { file = "assets/fonts/pressstart/PressStart2P-Regular.ttf", lean = 0, cap = 0.875, dot = 8 },
@@ -97,15 +101,16 @@ return function(K, deps)
   -- has Inter behind it)
   local probes, faceOf, nFace = {}, {}, 0
   local function faceFor(s)
-    local at = K.retro() and 2 or 1
+    local at = K.retro() and 2 or K.shape and K.shape() == "johto" and 3 or 1
     local of = faceOf[at]
     if not of then of = {} faceOf[at] = of end
     local face = of[s]
     if face == nil then
       local hangul = s:find("[\234-\237]") ~= nil
       if at == 2 then face = hangul and "pixelHangul" or isKana(s) and "pixelKana" or "pixel"
+      elseif at == 3 then face = hangul and "roundHangul" or isKana(s) and "roundKana" or "round"
       else face = hangul and "hangul" or isKana(s) and "kana" or "latin" end
-      if face ~= "latin" and s:find("[\128-\255]") then
+      if face ~= "latin" and face ~= "round" and s:find("[\128-\255]") then
         local size = FACES[face].dot or 12
         if fontOf(face, size) then
           local f = probes[face]
@@ -261,7 +266,7 @@ return function(K, deps)
       G.setColor(1, 1, 1, 1)
       put(0, 0)
       -- (the engine's face is thin: a second stroke by the first)
-      if F.heavy then put(dotted and 1 or p / 15, 0) end
+      if F.heavy then put(dotted and 1 or p / (F.heavy == true and 15 or F.heavy), 0) end
     end)
     G.setShader()
     -- (the target back before the pop: it would put the scissor back for the wrong one)

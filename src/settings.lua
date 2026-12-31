@@ -5,7 +5,7 @@
 --                        name) -> table | nil, err (src/i18n.lua's) ; log(fmt, ...)
 --   S.get(key, default) ; S.set(key, value) -> true when it changed (strings, numbers, booleans)
 --   S.cache: where set() writes (a test swaps in its own)
---   S.theme(option) -> "light" | "dark" | "oled" | "retro" | "retroDark": the mod option's or Settings > Display's, whichever changed last
+--   S.theme(option) -> one of S.THEMES: the mod option's or Settings > Display's, whichever changed last
 --   S.textSize(option) -> percent: the mod option's text size or Settings > Display's, whichever changed
 --                        last (the app can't set the mod's option: the option's value last seen is kept
 --                        beside its own, "textSizeOpt")
@@ -61,9 +61,10 @@ return function(deps)
     return true
   end
 
-  -- the theme ("light" | "dark" | "oled" | "retro" | "retroDark"), the same way as the text size: the option or
+  -- the theme (S.THEMES), the same way as the text size: the option or
   -- Settings > Display, whichever changed last
-  local THEMES = { light = true, dark = true, oled = true, retro = true, retroDark = true }
+  local THEMES = { light = true, dark = true, oled = true, heartGold = true, soulSilver = true, white = true, black = true,
+                   retro = true, retroDark = true }
   S.THEMES = THEMES
   function S.theme(option)
     local opt = THEMES[option] and option or "light"

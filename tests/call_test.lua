@@ -483,7 +483,7 @@ do
     end
   end
   K.setTextScale(1)
-  for _, theme in ipairs({ "dark", "oled", "retro", "retroDark", "light" }) do
+  for _, theme in ipairs({ "dark", "oled", "retro", "retroDark", "heartGold", "soulSilver", "white", "black", "light" }) do
     K.setTheme(theme)
     T.check(pcall(frame) and Fc.isOpen(), "drawn in " .. theme)
   end

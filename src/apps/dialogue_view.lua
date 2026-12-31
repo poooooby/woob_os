@@ -25,23 +25,28 @@ local HELD = 11.3
 local PAPER = {
   light = { { 255, 255, 255 }, { 226, 233, 245 } }, dark = { { 52, 55, 68 }, { 30, 32, 42 } }, oled = { { 22, 23, 30 }, { 4, 4, 7 } },
   retro = { { 255, 253, 244 }, { 236, 232, 214 } }, retroDark = { { 48, 56, 98 }, { 30, 36, 66 } },
+  heartGold = { { 255, 254, 249 }, { 250, 241, 219 } }, soulSilver = { { 56, 70, 106 }, { 33, 43, 72 } },
+  black = { { 38, 42, 54 }, { 17, 19, 27 } }, white = { { 255, 255, 255 }, { 228, 232, 241 } },
 }
 
 return function(K, env, deps)
   local V = { SIZE = SIZE, STEP = STEP }
   local Wd, keys, S = deps.words, deps.keys, deps.shaders
-  local made = {}
+  local made, forms = {}, { johto = {}, unova = {} }
   local RECT, A, B, C, D, E = { 0, 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }
   local boxHit = { 0, 0, 0, 0 }
   local clock = 0
 
   local function shader(name)
-    local s = made[name]
+    -- (kept by the theme's shapes too: HeartGold's curves, White's cut corners)
+    local form = K.shape()
+    local of = form and forms[form] or made
+    local s = of[name]
     if s == nil then
-      local ok, got = pcall(function() return love.graphics.newShader(S.box(name ~= "" and name or nil)) end)
+      local ok, got = pcall(function() return love.graphics.newShader(S.box(name ~= "" and name or nil, nil, form)) end)
       s = ok and got or false
       if not s and deps.log then deps.log("a dialogue box's %s shader: %s", name, tostring(got)) end
-      made[name] = s
+      of[name] = s
     end
     return s
   end
@@ -61,6 +66,13 @@ return function(K, env, deps)
       K.themeHold(false)
       return
     end
+    local form = K.shape()
+    if form == "johto" then
+      if (skew or 0) ~= 0 then rad, skew = h / 2, 0 else rad = rad * 1.2 end
+      bw = bw * 1.15
+    elseif form == "unova" then
+      if bw > 0 then rad, bw = rad * 1.1, max(0.9, bw * 0.62) else rad = min(h * 0.46, max(rad, 5)) end
+    end
     local px = Wd.texel()
     local X, Y, W, H = K.X(x), K.Y(y), w * sc, h * sc
     if retro then X, Y, W, H = floor(X / px) * px, floor(Y / px) * px, floor(W / px) * px, floor(H / px) * px end
@@ -77,6 +89,10 @@ return function(K, env, deps)
     s:send("foot", tone(B, foot))
     s:send("edge", tone(C, edge))
     s:send("alpha", a)
+    if form then
+      local Lk = K.look()
+      if Lk then Lk.send(s, bw <= 0 and 1 or h < 26 and 0.4 or 0, bw <= 0) end
+    end
     if look then
       send(s, "c1", tone(D, look.c1))
       send(s, "c2", tone(E, look.c2))
@@ -169,7 +185,8 @@ return function(K, env, deps)
     local lean = K.retro() and 0 or 0.34
     -- (room at both ends: the lean takes some of it, more at the right)
     local w = tw + 28
-    if not K.retro() then
+    if K.shape() == "johto" then K.echo(x + w, y, h, edge, a)
+    elseif not K.retro() then
       -- two slashes after it
       for i = 1, 2 do
         K.themeHold(true)
@@ -244,7 +261,7 @@ return function(K, env, deps)
       local w = max(Wd.width(v.value, size), v.label and K.width(v.label, 5) or 0) + 20
       local h = v.label and 22 or 15
       local P = PAPER[K.themeName()] or PAPER.light
-      local dark = K.themeName() ~= "light" and K.themeName() ~= "retro"
+      local dark = not K.pale()
       box(x, y, w, h, 5, P[1], P[2], BLUE, 1.7, 0, nil, a)
       K.themeHold(true)
       if v.label then K.text(v.label, x + 8, y + 3.6, 5, dark and WHITE or DARK, nil, nil, 0.72 * a) end
@@ -266,7 +283,7 @@ return function(K, env, deps)
     if a <= 0 then return end
     local look, retro = m.look, K.retro()
     local name = K.themeName()
-    local dark = name ~= "light" and name ~= "retro"
+    local dark = not K.pale()
     local bw = m.wide or widthOf(room)
     local x = (room - bw) / 2
     local bottom = foot - (m.foot or FOOT) - LIP + (1 - e) * 16

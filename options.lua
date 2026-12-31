@@ -9,9 +9,10 @@ return {
     label = "Theme",
     type = "choice",
     default = "light",
-    choices = { { "Light", "light" }, { "Dark", "dark" }, { "OLED", "oled" }, { "Retro", "retro" },
+    choices = { { "Light", "light" }, { "Dark", "dark" }, { "OLED", "oled" }, { "HeartGold", "heartGold" },
+                { "SoulSilver", "soulSilver" }, { "Unova White", "white" }, { "Unova Black", "black" }, { "Retro", "retro" },
                 { "Retro Dark", "retroDark" } },
-    description = "Light, Dark, or OLED (true black): the look of every WoobOS screen in glass. Retro and Retro Dark: the same screens after the GBA games' own menus, flat panels with hard frames, in a pixel typeface (yours to change in Settings). The market stalls keep their scene for the time of day. Also in Settings > Display.",
+    description = "Light, Dark, or OLED (true black). HeartGold (light) and SoulSilver (dark), after those games' menus: curves, broad round frames and one colour a screen. Unova White and Unova Black, after Black and White's: cut corners, fine lit lines and a grid. Retro and Retro Dark: the same screens after the GBA games' own menus, flat panels with hard frames, in a pixel typeface (yours to change in Settings). The market stalls keep their scene for the time of day. Also in Settings > Display.",
   },
   {
     key = "textSize",

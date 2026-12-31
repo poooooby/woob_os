@@ -440,7 +440,9 @@ return function(ctx, env)
     -- (the themes along its foot: a tap wears one)
     local sw = ok and st.feats[st.shown].themes and Pv.swatch
     if sw then
-      for k = 1, sw.n do K.addHit(K.R(sw.x + (k - 1) * (sw.w + sw.g), sw.y, sw.w, sw.h), "win", A_THEME + k) end
+      for k = 1, sw.n do 
+        K.addHit(K.R(sw.x + (k - 1) % sw.cols * (sw.w + sw.g), sw.y + floor((k - 1) / sw.cols) * (sw.h + sw.g), sw.w, sw.h), "win", A_THEME + k)
+      end
     end
     if not ok then
       if env.log then env.log("a preview: %s", tostring(err)) end

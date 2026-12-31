@@ -19,6 +19,8 @@ local WHITE, DARK, WELL = { 255, 255, 255 }, { 22, 26, 40 }, { 20, 24, 38 }
 local PAPER = {
   light = { { 255, 255, 255 }, { 226, 234, 246 } }, dark = { { 52, 56, 70 }, { 28, 30, 42 } }, oled = { { 22, 22, 26 }, { 0, 0, 0 } },
   retro = { { 250, 250, 252 }, { 220, 228, 240 } }, retroDark = { { 44, 52, 92 }, { 26, 30, 60 } },
+  heartGold = { { 255, 254, 249 }, { 250, 241, 219 } }, soulSilver = { { 56, 70, 106 }, { 33, 43, 72 } },
+  black = { { 38, 42, 54 }, { 17, 19, 27 } }, white = { { 255, 255, 255 }, { 228, 232, 241 } },
 }
 -- a condition: its word, its colour, its scene, that scene's colours
 local COND = {
@@ -68,7 +70,7 @@ return function(K, env, deps)
     c1, c2 = c1 or WHITE, c2 or WHITE
     for i = 1, 3 do A[i], B[i] = c1[i] / 255, c2[i] / 255 end
     AT[1], AT[2] = ax or 0, ay or 0
-    send(s, "rect", RECT) send(s, "unit", sc) send(s, "rad", retro and 1.5 or 6) send(s, "px", px)
+    send(s, "rect", RECT) send(s, "unit", sc) send(s, "rad", retro and 1.5 or K.shape() == "unova" and 3 or 6) send(s, "px", px)
     send(s, "t", t % 3600) send(s, "k", k or 1) send(s, "u", u or 0) send(s, "c1", A) send(s, "c2", B) send(s, "at", AT)
     big = big or 1
     send(s, "big", big)
@@ -361,7 +363,7 @@ return function(K, env, deps)
       local g = 2.4 + sin(t * 7) * 0.8
       K.col(GOLD, a)
       love.graphics.setLineWidth(1.4 * K.sc)
-      love.graphics.rectangle("line", K.X(x - g), K.Y(y - g), (w + g * 2) * K.sc, (h + g * 2) * K.sc, K.retro() and 0 or 7 * K.sc)
+      love.graphics.rectangle("line", K.X(x - g), K.Y(y - g), (w + g * 2) * K.sc, (h + g * 2) * K.sc, K.retro() and 0 or (K.shape() == "unova" and 2 or 7) * K.sc)
       love.graphics.setLineWidth(1)
     end
     local pad = slim and 6.4 or 8
@@ -529,8 +531,8 @@ return function(K, env, deps)
   -- another order ; m.pics: a key's own picture)
   function V.menu(m, t)
     local L = m.L or GBA
-    local P, name = PAPER[K.themeName()] or PAPER.light, K.themeName()
-    local ink = (name == "light" or name == "retro") and DARK or WHITE
+    local P = PAPER[K.themeName()] or PAPER.light
+    local ink = K.pale() and DARK or WHITE
     local a, dt = m.a or 1, max(0, min(0.1, t - litAt))
     litAt = t
     km.sel, km.enter, km.pressId, km.pressK = m.sel, m.enter or 1, m.pressId, m.pressK or 0

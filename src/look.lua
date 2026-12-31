@@ -13,6 +13,7 @@
 --   Lk.word(s, x, cy, size, shade, align, box, max, a, ink)   the display face -> false: the caller writes it
 --   Lk.tab(s, x, y, w, h, size, on, c)   a tab's words ; Lk.frame(G) once a frame
 --   Lk.PAPER[theme]               the paper: its top, its foot, a plain frame
+--   Lk.send(s, k, plate)          a DS theme's shapes' numbers to a shader of S.box's (k: how strong the gloss)
 --
 -- GARBAGE: a draw makes no tables; the colours sent are written into kept ones.
 
@@ -24,6 +25,11 @@ local PAPER = {
   retro = { { 255, 253, 244 }, { 240, 236, 219 }, { 104, 112, 140 } },
   retroDark = { { 60, 70, 120 }, { 45, 54, 96 }, { 112, 128, 184 } },
   oled = { { 24, 26, 33 }, { 8, 9, 13 }, { 74, 80, 100 } },
+  -- (after the DS games: ivory in gold, the deep sea in silver ; carbon, and white in carbon)
+  heartGold = { { 255, 254, 249 }, { 250, 241, 219 }, { 198, 150, 62 } },
+  soulSilver = { { 62, 76, 110 }, { 40, 51, 80 }, { 164, 182, 212 } },
+  black = { { 36, 40, 51 }, { 19, 21, 29 }, { 112, 124, 150 } },
+  white = { { 255, 255, 255 }, { 230, 234, 242 }, { 58, 64, 82 } },
 }
 -- (small panes -- a grid's cells, chips -- keep a thinner frame: the big ones lead)
 local BIG, SMALL = 1.15, 0.6
@@ -33,19 +39,35 @@ local LEAST = 14
 return function(K, deps)
   local Lk = { PAPER = PAPER }
   local Wd, S = deps.words, deps.shaders
-  local sh
+  local shs = {}
+  local FORM = { 0, 0, 0, 0 }
   local RECT, A, B, C = { 0, 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }
 
   local function shader()
+    local form = K.shape()
+    local sh = shs[form or 1]
     if sh == nil then
-      local ok, got = pcall(function() return love.graphics.newShader(S.box(nil, true)) end)
+      local ok, got = pcall(function() return love.graphics.newShader(S.box(nil, true, form)) end)
       -- (the tests' stand-in graphics make a shader of nothing)
       sh = ok and type(got) == "userdata" and got or false
       if not sh and not ok and deps.log then deps.log("the screens' shader: %s", tostring(got)) end
+      shs[form or 1] = sh
     end
     return sh
   end
   function Lk.on() return shader() ~= false end
+
+  function Lk.send(s, k, plate)
+    local form = K.shape()
+    if not form then return end
+    local dk = K.theme() ~= "light"
+    if form == "johto" then
+      FORM[1], FORM[2], FORM[3], FORM[4] = 0.13 * k, dk and 0.34 or 0.92, 0.5, 0
+    else
+      FORM[1], FORM[2], FORM[3], FORM[4] = plate and 1 or 0.42, (dk and 0.20 or 0.07) * k, dk and 0.22 or 0.05, plate and (dk and 0.62 or 0.4) or 0
+    end
+    s:send("form", FORM)
+  end
 
   local function tone(to, c, k)
     k = (k or 1) / 255
@@ -68,6 +90,16 @@ return function(K, deps)
       rad, bw = min(3, rad) * px, bw > 0 and px * (bw < 1 and 1 or 2) or 0
       lip = lip > 0 and px * (lip < 1.2 and 1 or 2) or 0
     else
+      local form = K.shape()
+      if form == "johto" then
+        -- (nothing leans: what did is a capsule. The frames broader, the corners rounder)
+        if (skew or 0) ~= 0 then rad, skew = b[4] / 2, 0 elseif bw > 0 then rad = rad * 1.25 end
+        bw = bw > 1 and bw * 1.25 or bw
+      elseif form == "unova" then
+        -- (rad is what's cut off a corner: a key's all but to a point, a pane's two)
+        if bw > 0 then rad, bw, lip = rad * 1.25, bw > 1 and 0.75 or 0.55, lip * 0.6
+        else rad, lip = min(b[4] * (abs(b[3] - b[4]) < b[4] * 0.25 and 0.3 or 0.46), max(rad, min(6, b[4] * 0.34))), lip * 0.8 end
+      end
       rad, bw, lip = rad * sc, bw * sc, lip * sc
     end
     skew = skew or 0
@@ -84,6 +116,8 @@ return function(K, deps)
     s:send("foot", tone(B, foot, kf))
     s:send("edge", tone(C, edge))
     s:send("alpha", (a or 1) * K.getFade())
+    -- (the gloss: a key's in full, a small cell's a little, none across a pane of words)
+    Lk.send(s, bw <= 0 and 1 or b[4] < 26 and 0.4 or 0, bw <= 0)
     G.setShader(s)
     G.setColor(1, 1, 1, 1)
     local o = abs(skew) * H / 2 + 2
@@ -97,11 +131,16 @@ return function(K, deps)
   -- (the frame's colour: the screen's, calmed -- a violet or a magenta at full strength shouts)
   function Lk.frame3(P)
     local c = K.accentNow()
+    -- (Black's a light in the screen's colour, White's carbon with some of it)
+    if K.shape() == "unova" then
+      if K.theme() == "light" then return c and K.mix(P[3], c, 0.5) or P[3] end
+      return K.mix(c or K.UI.accent, WHITE, 0.3)
+    end
     return c and K.mix(c, SLATE, 0.3) or P[3]
   end
   -- (the dark themes' paper takes a little of the screen's colour, or every screen is the same grey ; K.mix keeps
   -- each one made)
-  local TINGE = { dark = 0.18, oled = 0.07 }
+  local TINGE = { dark = 0.18, oled = 0.07, soulSilver = 0.16, black = 0.09 }
   local function ground()
     local P = paper()
     local k, c = TINGE[K.themeName()], K.accentNow()

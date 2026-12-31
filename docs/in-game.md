@@ -29,7 +29,7 @@ Once the last ball is down, every health bar fills under the jingle and each Pok
 up. Then the monitor folds away by itself. It never holds the game up: the nurse carries on talking under it.
 
 On a wide screen it stands at the right, beside you and the nurse; on a tall one it sits above the room. It
-wears your WoobOS theme, glass in Light, Dark and OLED, framed panels in Retro and Retro Dark.
+wears your WoobOS theme, whichever it is.
 
 ## 💬 What people say
 

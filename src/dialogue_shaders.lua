@@ -2,7 +2,11 @@
 -- scene painted into its right side: water, fire, grass, rocks, ... Each scene is a function of its own put into the
 -- same shader, made the first time it's needed. One quad a box: nothing is built while drawing, and what moves is `t`.
 --
---   S.box(scene, pane) -> the source ; pane: a screen's (src/look.lua)
+--   S.box(scene, pane, form) -> the source ; pane: a screen's (src/look.lua) ; form: nil, or a DS theme's shapes --
+--                       "johto" (a white line inside the frame, a gloss cut on a curve) | "unova" (corners cut off, a
+--                       fine bright frame, a slanted gloss) -- which take one more uniform, `form` (vec4):
+--                       johto: the gloss's strength, the inner line's, how round its cut ; unova: how much of the cut the
+--                       other pair of corners has, the gloss's strength, the light inside the frame, the outline's on a plate
 --                       scene: a name in S.SCENES | nil (a plain box, a name's plate)
 --
 -- A scene: vec4 scene(vec2 q, float h, float t) -- q in the game's own pixels, x from the box's right edge going left, y
@@ -57,12 +61,21 @@ float ink(WHP float d) { return clamp(0.5 - d * 1.6, 0.0, 1.0); }
 ]]
 
 local BOX = [[
+#if defined(JOHTO) || defined(UNOVA)
+uniform WHP vec4 form;
+#endif
 WHP float box(WHP vec2 p, WHP float o) {
   WHP vec2 h = rect.zw * 0.5;
   WHP vec2 r = p - rect.xy - vec2(0.0, o) - h;
   r.x += r.y * skew;
+#ifdef UNOVA
+  WHP vec2 q = abs(r) - h;
+  WHP float cut = r.x * r.y > 0.0 ? rad : rad * form.x;
+  return max(max(q.x / sqrt(1.0 + skew * skew), q.y), (q.x + q.y + cut) * 0.7071);
+#else
   WHP vec2 q = abs(r) - h + rad;
   return (length(max(q, 0.0)) + min(max(q.x, q.y), 0.0)) / sqrt(1.0 + skew * skew) - rad;
+#endif
 }
 float bayer2(vec2 a) { return mod(a.x * 2.0 + a.y * 3.0 - 2.0 * a.x * a.y, 4.0); }
 float cover(WHP float d) { return px > 0.0 ? step(d, 0.0) : clamp(0.5 - d * res, 0.0, 1.0); }
@@ -84,6 +97,16 @@ vec4 effect(vec4 c, Image tx, vec2 tc, vec2 sc) {
     float v = clamp((p.y - rect.y) / rect.w, 0.0, 1.0);
     if (px > 0.0) v = floor(v * 5.0 + b) / 5.0;
     vec3 f = mix(top, foot, v);
+#ifdef JOHTO
+    // the gloss: the upper half lighter, its foot a shallow curve
+    WHP float ux = (p.x - rect.x) / rect.z - 0.5;
+    f *= 1.0 + form.x * (clamp(0.5 - (p.y - rect.y - rect.w * (0.53 - form.z * (0.25 - ux * ux))) * res, 0.0, 1.0) - 0.5);
+#endif
+#ifdef UNOVA
+    // the gloss: a slanted light over its upper left
+    WHP float us = (p.x - rect.x) + (p.y - rect.y) * 0.9 - min(rect.z * 0.46, rect.w * 2.6);
+    f *= 1.0 + form.y * (clamp(0.5 - us * 0.6 * res, 0.0, 1.0) + 0.5 * clamp(0.5 - (abs(us - unit * 5.0) - unit * 1.3) * 0.6 * res, 0.0, 1.0) - 0.4);
+#endif
 #ifdef SCENE
     WHP vec2 q = vec2(rect.x + rect.z - p.x, rect.y + rect.w - p.y) / unit;
     if (q.x < reach) {
@@ -105,12 +128,29 @@ vec4 effect(vec4 c, Image tx, vec2 tc, vec2 sc) {
       if (px > 0.0) l = p.y - rect.y < px * 1.01 ? 0.5 : 0.0;
 #endif
       vec3 e = edge * (1.0 + 0.10 * l) + vec3(0.42) * max(l, 0.0) * (px > 0.0 ? step(in1, px) : clamp(1.0 - in1 / bw, 0.0, 1.0));
+#if defined(JOHTO)
+      // (a white line inside the frame, its outer edge dark)
+      f = mix(f, mix(f, vec3(1.0), form.y), cover(in1 - bw - unit * 0.6));
+      f = mix(f, e, cover(in1 - bw));
+      f = mix(f, edge * 0.62, cover(in1 - unit * 0.34) * 0.75);
+#elif defined(UNOVA)
+      // (a fine bright line, its light falling inward)
+      f += edge * form.z * exp(-in1 / (unit * 2.6));
+      f = mix(f, f * 0.55, cover(in1 - bw - unit * 0.35) * 0.5);
+      f = mix(f, edge * (1.0 + 0.16 * l) + vec3(0.16) * max(l, 0.0), cover(in1 - bw));
+#else
       f = mix(f, f * 0.80 + edge * 0.10, cover(in1 - bw - unit * 0.9) * (px > 0.0 ? 0.0 : 0.55));
       f = mix(f, e, cover(in1 - bw));
+#endif
     } else {
       // (a plate: bevelled all through, as the menus' keys are)
       float k = px > 0.0 ? step(in1, px * 1.01) : 1.0 - smoothstep(0.0, unit * 1.5, in1);
+#ifdef UNOVA
+      f += (l > 0.0 ? vec3(0.22) * l : edge * 0.30 * l) * k;
+      f = mix(f, mix(edge, vec3(1.0), 0.72), cover(in1 - unit * 0.42) * form.w);
+#else
       f += (l > 0.0 ? vec3(0.50) * l : edge * 0.55 * l) * k;
+#endif
     }
     r = vec4(mix(r.rgb, f, cf), max(r.a, cf));
   }
@@ -646,8 +686,9 @@ vec4 scene(WHP vec2 q, WHP float h, WHP float t) {
 
 return {
   SCENES = SCENES,
-  box = function(scene, pane)
+  box = function(scene, pane, form)
     local s = scene and SCENES[scene]
-    return s and HEAD .. "#define SCENE 1\n" .. s .. BOX or HEAD .. (pane and "#define PANE 1\n" or "") .. BOX
+    local of = form and "#define " .. form:upper() .. " 1\n" or ""
+    return s and HEAD .. of .. "#define SCENE 1\n" .. s .. BOX or HEAD .. of .. (pane and "#define PANE 1\n" or "") .. BOX
   end,
 }

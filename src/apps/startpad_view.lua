@@ -219,7 +219,7 @@ return function(K, env, deps)
       K.scissor()
       -- (how far down it is, in the margin)
       local bh = room * rows / all
-      local pale = K.themeName() == "light" or K.themeName() == "retro"
+      local pale = K.pale()
       K.col(pale and DUSK or WHITE, 0.2)
       K.box("fill", K.R(x0 + w - 4.6, y, 1.8, room), 0.9)
       K.col(pale and DUSK or WHITE, 0.75)
@@ -265,9 +265,9 @@ return function(K, env, deps)
     local w = min(pw, CONTENT)
     local x0 = (pw - w) / 2
     local retro = K.retro()
-    local ink = K.themeName() == "light" and DUSK or WHITE
+    local ink = K.pale() and not retro and DUSK or WHITE
     -- (Retro's head is a dark strip, its page a pale one)
-    local pageInk = K.themeName() == "retro" and DUSK or ink
+    local pageInk = K.pale() and DUSK or ink
     -- the head: where you are, your money (or what the Safari Zone says)
     local hy = retro and 7 or 8.5
     V.plain()

@@ -150,50 +150,64 @@ return function(deps)
     return true
   end
   function Tf.id() return current end
-  -- the theme's say: the Retro themes come in a pixel face. Tf.themeChanged(retro), whenever the theme is applied,
+  -- the theme's say: a style comes in a face of its own -- the Retro themes a pixel one, HeartGold / SoulSilver's the
+  -- round Nunito, Black / White's Lexend. Tf.themeChanged(style) (K.style()), whenever the theme is applied,
   -- -> true when the face in use changed. Nothing on the first call (the game loading) or while a face is forced.
-  -- Into a retro theme with Rubik (none chosen) or Inter: Pixelify Sans (DotGothic16 where the language lacks it)
+  -- Into a styled theme with Rubik (none chosen) or Inter: its face (Retro: DotGothic16 where the language lacks Pixelify)
   -- is saved, kept as `typefaceAuto`, the face it replaced as `typefaceBack`; out of one: that face again only if
   -- the face is still the one this set (a pixel face the player chose stays).
-  local lastRetro = nil
-  function Tf.themeChanged(retro)
-    retro = retro and true or false
-    if lastRetro == nil or forced or not (deps.save and deps.setting) then
-      lastRetro = retro
+  local STYLE_FACE = { retro = { "pixelify", "dotgothic" }, johto = { "nunito" }, unova = { "lexend" } }
+  local function faceOf(style)
+    for _, id in ipairs(STYLE_FACE[style] or {}) do if Tf.covers(id) then return id end end
+    return nil
+  end
+  local last = nil
+  function Tf.themeChanged(style)
+    style = style == true and "retro" or style or false
+    if forced or not (deps.save and deps.setting) then
+      last = style
       return false
     end
-    if retro == lastRetro then return false end
-    lastRetro = retro
+    -- (the first time since the game started: against the style of last time, kept in "typefaceStyle" -- a theme picked
+    -- in MODS before any screen of ours had drawn brings its face too. Never kept: Retro is as it was left)
+    if last == nil then
+      last = deps.setting("typefaceStyle", style == "retro" and "retro" or "")
+      if last == "" then last = false end
+    end
+    if style == last then return false end
+    last = style
+    deps.save("typefaceStyle", style or "")
     local cur = deps.setting("typeface", DEFAULT)
-    if retro then
-      if cur ~= DEFAULT and cur ~= BASE then return false end
-      local id = Tf.covers("pixelify") and "pixelify" or (Tf.covers("dotgothic") and "dotgothic") or nil
-      if not id then return false end
+    -- (out of the last style: the face it replaced, if its own is still the one in use)
+    local auto = deps.setting("typefaceAuto", "")
+    if auto ~= "" then
+      if cur == auto then
+        local back = deps.setting("typefaceBack", DEFAULT)
+        cur = byId[back] and back or DEFAULT
+        deps.save("typeface", cur)
+      end
+      deps.save("typefaceAuto", "")
+    end
+    local id = (cur == DEFAULT or cur == BASE) and faceOf(style) or nil
+    if id then
       deps.save("typeface", id)
       deps.save("typefaceAuto", id)
       deps.save("typefaceBack", cur)
-    else
-      local auto = deps.setting("typefaceAuto", "")
-      if auto == "" then return false end
-      if cur == auto then
-        local back = deps.setting("typefaceBack", DEFAULT)
-        deps.save("typeface", byId[back] and back or DEFAULT)
-      end
-      deps.save("typefaceAuto", "")
     end
     return Tf.refresh()
   end
   -- (a theme only being tried: the face it would come in, nothing saved ; nil: the real one again -> did it change)
-  function Tf.try(retro)
+  function Tf.try(style)
     local id = nil
-    if retro ~= nil and deps.setting then
+    if style ~= nil and deps.setting then
+      style = style == true and "retro" or style
       local cur = deps.setting("typeface", DEFAULT)
-      if retro and (cur == DEFAULT or cur == BASE) then
-        id = Tf.covers("pixelify") and "pixelify" or Tf.covers("dotgothic") and "dotgothic" or nil
-      elseif not retro and cur ~= "" and cur == deps.setting("typefaceAuto", "") then
+      if cur ~= "" and cur == deps.setting("typefaceAuto", "") then
         local back = deps.setting("typefaceBack", DEFAULT)
-        id = byId[back] and back or DEFAULT
+        cur = byId[back] and back or DEFAULT
+        id = cur
       end
+      if cur == DEFAULT or cur == BASE then id = faceOf(style) or id end
     end
     forced = id
     return Tf.refresh()

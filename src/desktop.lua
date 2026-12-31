@@ -133,6 +133,21 @@ return function(deps)
     -- the pad: its aluminium edge, the black glass, the camera
     padTop = { 196, 200, 210 }, padFoot = { 132, 136, 148 }, padEdge = { 84, 88, 100 }, camera = { 30, 34, 52 },
     cameraLens = { 60, 80, 140 },
+    -- (the DS games' themes' own: `trim` a line of it across the chin and round WoobPad)
+    shells = {
+      heartGold = { shellTop = { 253, 249, 236 }, shellFoot = { 232, 216, 178 }, shellEdge = { 158, 114, 40 },
+        shelfBack = { 190, 160, 98 }, shelfTop = { 244, 230, 194 }, lipTop = { 238, 198, 102 }, lipFoot = { 176, 124, 36 },
+        padTop = { 250, 220, 140 }, padFoot = { 196, 144, 46 }, padEdge = { 126, 86, 22 }, trim = { 226, 172, 56 }, padTrim = { 226, 172, 56 }, room = { 74, 52, 44 }, roomFoot = { 30, 20, 20 } },
+      soulSilver = { shellTop = { 84, 102, 146 }, shellFoot = { 42, 54, 90 }, shellEdge = { 176, 192, 220 },
+        shelfBack = { 40, 50, 82 }, shelfTop = { 84, 98, 136 }, lipTop = { 206, 216, 234 }, lipFoot = { 122, 136, 168 },
+        padTop = { 222, 230, 244 }, padFoot = { 140, 154, 186 }, padEdge = { 62, 76, 112 }, trim = { 190, 206, 232 }, padTrim = { 190, 206, 232 }, room = { 24, 34, 64 }, roomFoot = { 8, 12, 26 } },
+      white = { shellTop = { 252, 252, 254 }, shellFoot = { 206, 210, 220 }, shellEdge = { 62, 68, 86 },
+        shelfBack = { 148, 154, 170 }, shelfTop = { 226, 229, 236 }, lipTop = { 82, 88, 106 }, lipFoot = { 40, 44, 56 },
+        padTop = { 250, 250, 252 }, padFoot = { 194, 199, 211 }, padEdge = { 58, 64, 82 }, trim = { 58, 64, 82 }, padTrim = { 240, 242, 248 }, room = { 62, 68, 86 }, roomFoot = { 26, 28, 38 } },
+      black = { shellTop = { 66, 70, 84 }, shellFoot = { 28, 30, 39 }, shellEdge = { 142, 152, 178 },
+        shelfBack = { 24, 26, 34 }, shelfTop = { 58, 62, 76 }, lipTop = { 46, 50, 62 }, lipFoot = { 18, 20, 27 },
+        padTop = { 74, 78, 94 }, padFoot = { 30, 33, 43 }, padEdge = { 150, 160, 186 }, trim = { 168, 184, 216 }, padTrim = { 168, 184, 216 }, room = { 22, 24, 34 }, roomFoot = { 6, 7, 11 } },
+    },
     -- the hardware in the Retro themes (3: Retro, 4: Retro Dark), a retro-futuristic console: its casing (lit edge,
     -- shaded parts), its dark outline, the screen's bezel, two accent stripes and an amber, the room and its grid,
     -- the deck and its lip, the lift's shaft / plate / hazard blocks
@@ -2082,9 +2097,57 @@ return function(deps)
     K.themeHold(false)
   end
 
+  -- (the casing's colours, by theme: C's own put back in the others)
+  local dressed, plain = nil, {}
+  for k in pairs(C.shells.white) do plain[k] = C[k] or false end
+  local function dress()
+    local name = K.themeName and K.themeName()
+    if name == dressed then return end
+    dressed = name
+    for k, v in pairs(C.shells[name] or plain) do C[k] = v end
+  end
+  -- the DS games' trim across the chin, either side of the W: a ribbon on a curve ; a line that steps up, slanted marks
+  -- at its outer end
+  local function drawTrim(L)
+    local shape = K.shape()
+    if not (shape and C.trim) then return end
+    local G, sc = K.graphics(), K.sc
+    local gb, body = L.glassB, L.body
+    local y0, y1 = gb[2] + gb[4], body[2] + body[4]
+    local h = y1 - y0
+    if h < 8 then return end
+    local mid, half = L.chinLogo[1], L.chinLogo[3] * 0.5 + 7
+    for s = -1, 1, 2 do
+      local far = s < 0 and body[1] + 16 or L.power[1] - 8
+      local near = mid + s * half
+      K.col(C.trim, 0.95)
+      if shape == "johto" then
+        local px, pt, pb
+        for i = 0, 18 do
+          local u = i / 18
+          local x = near + (far - near) * u
+          local c = y0 + h * (0.36 + 0.13 * math.sin(u * 5.2 + 0.4))
+          local t = h * 0.075 * math.sin(math.pi * min(1, 0.06 + u * 0.94)) + 0.12
+          local x1, t1, b1 = K.X(x), K.Y(c - t), K.Y(c + t)
+          if px then G.polygon("fill", px, pt, x1, t1, x1, b1, px, pb) end
+          px, pt, pb = x1, t1, b1
+        end
+      else
+        local ya, yb = y0 + h * 0.52, y0 + h * 0.26
+        local m = near + (far - near) * 0.42
+        G.setLineWidth(max(1, 0.5 * sc))
+        G.line(K.X(near), K.Y(ya), K.X(m), K.Y(ya), K.X(m + s * (ya - yb)), K.Y(yb), K.X(far), K.Y(yb))
+        for i = 0, 2 do K.slant(K.R(far - (s < 0 and 0 or 9) + i * 3, yb + 1.8, 2.6, 2.4), 1.2) end
+      end
+    end
+  end
+
   -- the monitor around the screen, the room behind it -> the screen's rectangle (units)
   local function drawMonitor(L, clock)
     if K.retro() then return RF.monitor(L, clock) end
+    dress()
+    local own = K.shape() ~= nil
+    if own then K.themeHold(true) end
     local G = K.graphics()
     K.col(C.roomFoot)
     G.rectangle("fill", 0, 0, K.ww, K.wh)
@@ -2103,6 +2166,7 @@ return function(deps)
     local gb = L.glassB
     K.col(WHITE, 0.35)
     K.box("fill", K.R(gb[1] + 6, gb[2] + gb[4] + 0.4, gb[3] - 12, 0.6), 0.3)
+    drawTrim(L)
     K.drawLogo(K.X(L.chinLogo[1]), K.Y(L.chinLogo[2]), L.chinLogo[3] * K.sc, C.shellEdge, 0.9, C.logoSoft)
     -- two strips of light along the body's foot, either side of the middle
     local work, unread = lightState()
@@ -2134,6 +2198,7 @@ return function(deps)
     K.addHit(pb, "power")
     -- on the shelf, in front of it
     drawPad(L, clock)
+    if own then K.themeHold(false) end
     drawPadBall(L, clock)
     drawPadFx(L, clock)
   end
@@ -2141,16 +2206,23 @@ return function(deps)
   -- the pad: the game dimmed round it, an aluminium edge, the black glass, the camera, its top button
   local function drawPadDevice(L)
     if K.retro() then return RF.device(L) end
+    dress()
+    local own = K.shape() ~= nil
+    if own then K.themeHold(true) end
     local G = K.graphics()
     K.col(BLACK, 0.55 * (r.dimK or 1))
     G.rectangle("fill", 0, 0, K.ww, K.wh)
     local body = L.body
-    K.shadow(body, 12, 2.5, 0.55)
-    K.grad(body, 12, C.padTop, C.padFoot)
-    K.ring(body, 12, C.padEdge, 0.9, 0.6)
+    -- (Black / White cut less off: the screen's own corner stays inside the glass)
+    local cut = K.shape() == "unova" and 8.4 or 12
+    K.shadow(body, cut, 2.5, 0.55)
+    K.grad(body, cut, C.padTop, C.padFoot)
+    K.ring(body, cut, C.padEdge, 0.9, 0.6)
     K.col(WHITE, 0.45)
     K.box("fill", K.R(body[1] + 12, body[2] + 0.5, body[3] - 24, 0.5), 0.25)
-    K.grad(L.glassB, 11, C.glass, C.glassFoot)
+    K.grad(L.glassB, cut - 1, C.glass, C.glassFoot)
+    -- (the trim: a line round the glass)
+    if own then K.ring(K.R(L.glassB[1] - 0.5, L.glassB[2] - 0.5, L.glassB[3] + 1, L.glassB[4] + 1), cut - 0.6, C.padTrim, 0.95, 0.8) end
     -- (the camera in the bezel's middle)
     local cx, cy = L.camera[1], L.camera[2]
     K.col(C.camera)
@@ -2169,6 +2241,7 @@ return function(deps)
     -- (the top button: puts it away)
     local pb = L.power
     K.grad(pb, 0.8, C.padTop, C.padFoot)
+    if own then K.themeHold(false) end
     K.addHit(K.R(pb[1] - 2, pb[2] - 3, pb[3] + 4, pb[4] + 5), "power")
   end
 
@@ -2270,6 +2343,17 @@ return function(deps)
     local G = K.graphics()
     local sb, rad = L.screen, D.SCREEN_RADIUS
     local R = rad * K.sc
+    if K.shape() == "unova" then
+      -- (cut off, as everything in Black / White is)
+      for i = 1, 4 do
+        local a = CORNER_ARCS[i]
+        local x, y = K.X(a[1] < 0 and sb[1] or sb[1] + sb[3]), K.Y(a[2] < 0 and sb[2] or sb[2] + sb[4])
+        local o = 1.5
+        K.col(a[2] < 0 and L.glassAtTop or L.glassAtFoot)
+        G.polygon("fill", x + a[1] * o, y + a[2] * o, x - a[1] * R, y + a[2] * o, x - a[1] * R, y, x, y - a[2] * R, x + a[1] * o, y - a[2] * R)
+      end
+      return
+    end
     G.setLineWidth(R * 0.7)
     for i = 1, 4 do
       local a = CORNER_ARCS[i]
@@ -2312,11 +2396,14 @@ return function(deps)
     end
     K.scissor(tb)
     -- (the stripes: the tab's colour, paler)
-    K.col(tabC, 0.45)
-    K.slant(K.R(x + w - lean + 1.6, tb[2], 2.6 + lean, tb[4]), lean)
-    K.col(tabC, 0.2)
-    K.slant(K.R(x + w - lean + 5.8, tb[2], 1.6 + lean, tb[4]), lean)
+    if K.shape() ~= "johto" then
+      K.col(tabC, 0.45)
+      K.slant(K.R(x + w - lean + 1.6, tb[2], 2.6 + lean, tb[4]), lean)
+      K.col(tabC, 0.2)
+      K.slant(K.R(x + w - lean + 5.8, tb[2], 1.6 + lean, tb[4]), lean)
+    end
     K.themeHold(true)
+    if K.shape() == "johto" then K.echo(x + w - lean * 0.5, tb[2] - 3, tb[4] + 2.6, tabC) end
     if lk then lk.box(K.R(x - 12, tb[2] - 3, w + 12 - lean * 0.5, tb[4] + 1.6), 1.6, tabC, tabC, tabC, 0, 1.4, lean / tb[4], 1, 1.12, 0.86)
     else
     K.col(tabC)
@@ -2540,7 +2627,10 @@ return function(deps)
       local dy = L.dots
       local x0 = dy[1] + (dy[3] - (n * 6 - 2)) / 2
       for p = 1, n do
+        -- (on the wallpaper: white in every theme)
+        K.themeHold(true)
         K.col(WHITE, p == r.page and 0.95 or 0.4)
+        K.themeHold(false)
         K.graphics().circle("fill", K.X(x0 + (p - 1) * 6 + 2), K.Y(dy[2] + 2), 1.4 * K.sc)
         K.addHit(K.R(x0 + (p - 1) * 6 - 1, dy[2] - 1, 6, 6), "dot", p)
       end

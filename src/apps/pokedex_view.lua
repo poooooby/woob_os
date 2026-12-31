@@ -770,7 +770,7 @@ return function(K, env, T, st, A, KINDS)
       local on = abs(mv.kindX - i) < 0.5
       local cb = K.R(CHX[i], ky, CHW[i], chipH)
       if lk then
-        lk.word(word(KIND_KEY[i]), CHX[i], ky + chipH / 2 - 0.4, cs, on and K.accented(C.accent) or K.SLATE, "center", CHW[i],
+        lk.word(word(KIND_KEY[i]), CHX[i], ky + chipH / 2 - 0.4, cs, on and K.accented(C.accent) or K.slate(), "center", CHW[i],
           nil, on and 1 or 0.85)
       else
         K.text(word(KIND_KEY[i]), CHX[i], ky + (chipH - 4.2) / 2 + (3.5 - cs) * 0.6, cs, on and C.white or C.ink,

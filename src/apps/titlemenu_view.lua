@@ -155,7 +155,7 @@ return function(K, env, deps)
   local function card(m, look, x, y, w, h, t)
     local c = m.card
     local key = look[5]
-    local ink = (K.themeName() == "light" or K.themeName() == "retro") and INK or WHITE
+    local ink = K.pale() and INK or WHITE
     local lit = m.focus and m.sel == 1 and m.scene == "menu"
     -- (coming in from its side, with the keys)
     local e = K.outCubic(min(1, m.enter * 1.5))
@@ -331,7 +331,7 @@ return function(K, env, deps)
     local w = min(pw - 16, 190)
     local h = ask and 84 or 92
     local x, y = (pw - w) / 2, (ph - h) / 2 + (1 - e) * 14
-    local ink = (K.themeName() == "light" or K.themeName() == "retro") and INK or WHITE
+    local ink = K.pale() and INK or WHITE
     K.setFade(e)
     K.accent(look[5])
     K.themeHold(true)

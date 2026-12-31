@@ -43,6 +43,14 @@ All notable changes to this mod are documented here, in
   menu and Professor Juniper's introduction (off unless you turn it on). And Touch START, with SAVE on a page of its own
   (off unless you turn it on). And Unova's 3D map, by the season and the hour, for the Town Map and Fly too, with the GPS
   and its arrow in the field, the story's roadblocks signed, and Map Objectives for every place.
+- **Four themes after the DS games:** HeartGold, SoulSilver, Unova White and Unova Black, on every game, under Theme (the
+  option, Settings > Display > Appearance, or the setup page).
+  - **HeartGold** (light) and **SoulSilver** (dark) are all curves: one colour a screen with waves and a big Poké Ball
+    behind it, broad round frames on ivory or deep sea blue, glossy capsule buttons, a red ring round what's chosen.
+  - **Unova White** and **Unova Black** are all angles: corners cut off, keys with pointed ends, fine lit lines, and a
+    grid with lights running along it.
+  - Each has a PC and a WoobPad of its own, and dresses the menus, battles, dialogue, touch keys and title too. The
+    first two bring the Nunito typeface, the other two Lexend, unless you've picked one yourself.
 - **R-Bay** sells Unova's legendary and mythical Pokémon as legends and myths.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your

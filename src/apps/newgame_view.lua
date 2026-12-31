@@ -41,7 +41,7 @@ return function(K, env, deps)
     if deps.title.rest then deps.title.rest() end
   end
 
-  local function light() return K.themeName() == "light" or K.themeName() == "retro" end
+  local function light() return K.pale() end
 
   -- ------- the stage
   local glow

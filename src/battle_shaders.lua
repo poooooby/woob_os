@@ -28,13 +28,18 @@ vec4 position(mat4 transform_projection, vec4 vertex_position) {
 local S = {}
 
 -- `res`: device pixels a unit (the edges' softness)
-S.GLASS = HEAD .. [[
+-- (GLASS_JOHTO / GLASS_UNOVA, the DS games' themes': a gloss split on a curve ; its corners cut off, a slanted light)
+local GLASS = [[
 uniform WHP vec4 rect; uniform vec3 tone; uniform WHP float rad; uniform WHP float lip; uniform float press;
 uniform WHP float sweep; uniform WHP float wide; uniform WHP float unit; uniform float focus; uniform float alpha;
 uniform float res;
 uniform Image art; uniform WHP vec4 artBox; uniform float artA;
 WHP float box(WHP vec2 p, WHP vec2 o) {
   WHP vec2 h = rect.zw * 0.5; WHP vec2 q = abs(p - rect.xy - o - h) - h + rad;
+#ifdef UNOVA
+  q -= rad;
+  return max(max(q.x, q.y), (q.x + q.y + rad) * 0.7071);
+#endif
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
 }
 float band(WHP float u) {
@@ -59,6 +64,14 @@ vec4 effect(vec4 c, Image t, vec2 tc, vec2 sc) {
     float edge = k * k * (3.0 - 2.0 * k);
     float v = (p.y - rect.y - o.y) / rect.w;
     vec3 f = tone * mix(1.10, 0.86, v) + vec3(0.05) * (1.0 - v);
+#ifdef JOHTO
+    WHP float ux = (p.x - rect.x) / rect.z - 0.5;
+    f *= 1.0 + 0.15 * (clamp(0.5 - (p.y - rect.y - o.y - rect.w * (0.42 + 0.5 * ux * ux)) * res, 0.0, 1.0) - 0.4);
+#endif
+#ifdef UNOVA
+    WHP float us = (p.x - rect.x) + (p.y - rect.y - o.y) * 0.9 - rect.z * 0.36;
+    f *= 1.0 + 0.11 * (clamp(0.5 - us * 0.6 * res, 0.0, 1.0) + 0.6 * clamp(0.5 - (abs(us - unit * 6.0) - unit * 1.6) * 0.6 * res, 0.0, 1.0) - 0.4);
+#endif
     // the picture set into it, in the corner
     WHP vec2 q = (p - artBox.xy - o) / artBox.zw;
     if (artA > 0.0 && q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) f += (vec3(1.0) - f) * Texel(art, q).a * artA;
@@ -80,6 +93,10 @@ vec4 effect(vec4 c, Image t, vec2 tc, vec2 sc) {
 }
 #endif
 ]]
+
+S.GLASS = HEAD .. GLASS
+S.GLASS_JOHTO = HEAD .. "#define JOHTO\n" .. GLASS
+S.GLASS_UNOVA = HEAD .. "#define UNOVA\n" .. GLASS
 
 local BAYER = [[
 float bayer2(vec2 a) { return mod(a.x * 2.0 + a.y * 3.0 - 2.0 * a.x * a.y, 4.0); }

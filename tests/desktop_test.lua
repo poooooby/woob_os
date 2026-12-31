@@ -667,6 +667,15 @@ for _, th in ipairs({ "retro", "retroDark" }) do
   draw(160)
   T.eq(D.padState(), 0, th .. ": the lift's effects play out")
 end
+-- (HeartGold, SoulSilver, White and Black: their own casing round the same screen)
+for _, th in ipairs({ "heartGold", "soulSilver", "white", "black" }) do
+  X._test.kit.setTheme(th)
+  local okS, errS = pcall(draw, 40)
+  T.check(okS and not D.state().winFailed and not X._test.kit.retro() and X._test.kit.shape() ~= nil, th .. ": the monitor and the window draw "
+    .. tostring(errS))
+  local perS = garbageOf(60, function() draw(60) end)
+  T.check(perS < 0.3, ("%s: next to no garbage (%.3f KB a frame)"):format(th, perS))
+end
 X._test.kit.setTheme("light")
 for _, shape in ipairs({ { 480, 320 }, { 320, 480 }, { 900, 320 } }) do
   VP.width, VP.height = shape[1], shape[2]
@@ -3837,7 +3846,7 @@ do
     -- (the accent as words in the dark themes: lifted until it reads on black -- Settings > Display's indigo, a
     -- Water blue, the blue itself -- still its hue)
     ;(function() -- (its own function: the file's main one is at Lua's 200 locals)
-    for _, th in ipairs({ "dark", "oled", "retroDark" }) do
+    for _, th in ipairs({ "dark", "oled", "retroDark", "soulSilver", "black" }) do
       Kt.setTheme(th)
       local least, hueOk = 99, true
       for _, c in ipairs({ { 88, 86, 214 }, { 10, 132, 255 }, { 104, 144, 240 }, { 175, 82, 222 }, { 112, 56, 248 } }) do
@@ -3922,6 +3931,17 @@ do
   end
   -- (Retro: the light tone, the retro style; a white card cream, the words and the accent as they are; held by
   -- K.styleHold -- the Pokémon Center, the PC's body -- the glass style again, the colours still Retro's)
+  for _, w in ipairs({ { "heartGold", "light", "johto" }, { "soulSilver", "dark", "johto" }, { "white", "light", "unova" },
+                       { "black", "dark", "unova" } }) do
+    press("right")
+    T.check(Set.get("theme") == w[1] and Kt.themeName() == w[1] and Kt.theme() == w[2] and Kt.shape() == w[3] and not Kt.retro()
+      and Kt.pale() == (w[2] == "light"), "Right: " .. w[1] .. ", its tone and its shapes")
+    local okS = pcall(draw, 2)
+    T.check(okS and not D.state().winFailed, "Settings draws in " .. w[1])
+    Kt.styleHold(true)
+    T.check(Kt.shape() == nil and Kt.style() == w[3], "style held: glass shapes, the theme's own style remembered")
+    Kt.styleHold(false)
+  end
   press("right")
   T.check(Set.get("theme") == "retro" and Kt.themeName() == "retro" and Kt.theme() == "light" and Kt.retro() == true,
           "Right: Retro, a light tone, the retro style")
@@ -4707,7 +4727,7 @@ do
     return w and pill and words and math.abs(pill[1] * 255 - c[1]) < 1 and math.abs(pill[2] * 255 - c[2]) < 1
       and math.abs(pill[3] * 255 - c[3]) < 1 and words[1] == 1 and words[2] == 1 and words[3] == 1
   end
-  for _, theme in ipairs({ "light", "dark", "oled", "retroDark" }) do
+  for _, theme in ipairs({ "light", "dark", "oled", "retroDark", "heartGold", "soulSilver", "white", "black" }) do
     T.check(badge(theme, STEEL) and badge(theme, ICE) and badge(theme, NORMAL) and badge(theme, FIRE),
       theme .. ": Steel's, Ice's, Normal's and Fire's badges in their own colours, their names white")
   end

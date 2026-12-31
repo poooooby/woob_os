@@ -104,9 +104,9 @@ return function(K, env)
 
   local S = {}
 
-  -- the theme: a screen in the one worn now, and the five along its foot, each drawn in its own
-  local THEMES = { "light", "dark", "oled", "retro", "retroDark" }
-  Pv.swatch = { n = #THEMES, x = 0, y = 0, w = 0, h = 0, g = 2.5 }
+  -- the theme: a screen in the one worn now, and all of them along its foot in two rows, each drawn in its own
+  local THEMES = { "light", "dark", "oled", "heartGold", "soulSilver", "white", "black", "retro", "retroDark" }
+  Pv.swatch = { n = #THEMES, cols = math.ceil(#THEMES / 2), x = 0, y = 0, w = 0, h = 0, g = 2.5 }
   local function screen(x, y, w, h, clock)
     K.backdrop(K.R(x, y, w, h), clock, BLUE[1] / 255, BLUE[2] / 255, BLUE[3] / 255, VIOLET[1] / 255, VIOLET[2] / 255, VIOLET[3] / 255)
   end
@@ -114,9 +114,9 @@ return function(K, env)
     local x, y, w, h = b[1], b[2], b[3], b[4]
     local cur = K.themeName()
     local sw = Pv.swatch
-    sw.h = max(11, h * 0.24)
-    sw.w = (w - 6 - (sw.n - 1) * sw.g) / sw.n
-    sw.x, sw.y = x + 3, y + h - sw.h - 3
+    sw.h = max(9, h * 0.17)
+    sw.w = (w - 6 - (sw.cols - 1) * sw.g) / sw.cols
+    sw.x, sw.y = x + 3, y + h - sw.h * 2 - sw.g - 3
     screen(x, y, w, h, clock)
     K.scissor(b)
     word(T("settings.theme"), x + 5, y + 7.5, 7, INK, nil, w - 10)
@@ -138,19 +138,18 @@ return function(K, env)
       else line(lx, ly, lw, lh, 0.7) end
     end
     for i, name in ipairs(THEMES) do
-      local sx = sw.x + (i - 1) * (sw.w + sw.g)
-      local r = K.R(sx, sw.y, sw.w, sw.h)
+      local sx, sy = sw.x + (i - 1) % sw.cols * (sw.w + sw.g), sw.y + floor((i - 1) / sw.cols) * (sw.h + sw.g)
       K.themeHold(true)
       K.col(name == cur and WHITE or DARK, name == cur and 1 or 0.55)
-      K.box("fill", K.R(sx - 1, sw.y - 1, sw.w + 2, sw.h + 2), 1.6)
+      K.box("fill", K.R(sx - 1, sy - 1, sw.w + 2, sw.h + 2), 1.6)
       K.themeHold(false)
       K.setTheme(name)
-      screen(sx, sw.y, sw.w, sw.h, 0)
+      screen(sx, sy, sw.w, sw.h, 0)
       K.scissor(b)
-      K.glass(K.R(sx + 2, sw.y + 2.2, sw.w - 4, sw.h - 4.4), 1.8, 0.96)
-      line(sx + 4, sw.y + sw.h * 0.34, sw.w * 0.42, sw.h * 0.1, 0.8)
+      K.glass(K.R(sx + 2, sy + 2, sw.w - 4, sw.h - 4), 1.8, 0.96)
+      line(sx + 4, sy + sw.h * 0.34, sw.w * 0.42, sw.h * 0.1, 0.8)
       K.col(K.UI.accent)
-      K.box("fill", K.R(sx + 4, sw.y + sw.h * 0.56, sw.w - 8, sw.h * 0.14), 0.7)
+      K.box("fill", K.R(sx + 4, sy + sw.h * 0.56, sw.w - 8, sw.h * 0.14), 0.7)
       K.setTheme(cur)
     end
   end

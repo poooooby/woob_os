@@ -11,7 +11,7 @@
 -- SHOWCASE_AUTO=<dir> walks every scene by itself through the same keys, a screenshot of each in <dir>
 -- and a log (driver.log), then quits (a banner that dropped in by itself is waited out before a picture, but in the
 -- banner's own scene). SHOWCASE_BARE=1: no caption over the screenshots.
--- SHOWCASE_THEME=dark | oled | retro | retroDark: every scene in that theme (the kit's alone; Settings untouched).
+-- SHOWCASE_THEME=dark | oled | heartGold | soulSilver | white | black | retro | retroDark: every scene in that theme (the kit's alone; Settings untouched).
 -- SHOWCASE_ONLY=<words, comma-separated>: only the scenes whose title has one of them (Summary,Settings).
 -- SHOWCASE_FACE=<typeface id> (pixelify, dotgothic, ...): every scene in that typeface (nothing saved either).
 -- SHOWCASE_TEXT=<percent> (with SHOWCASE_AUTO): each scene's text audited at 100% and at that size (the kit's
