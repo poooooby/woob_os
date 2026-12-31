@@ -126,6 +126,10 @@ return function(mod, deps)
     return l and l[#l] or nil
   end
   function H.isTop(id) return states[id] ~= nil and H.top() == states[id] end
+  function H.mine(s)
+    for _, st in pairs(states) do if st == s then return true end end
+    return false
+  end
   function H.noId(t) return t end
 
   -- the player free to move in the field: the engine's own test, and no mod's screen up

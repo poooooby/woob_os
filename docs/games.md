@@ -54,7 +54,10 @@ backup of your save, and please report what you find.
   where you can sign it.
 - **OPTIONS**, with Controls (X and Y too) and every mod's options in it. The palettes and shaders open the game's own
   pages. Mods are turned on and off in the launcher.
-- **Still the game's own:** its battle screen and the Pokégear's map.
+- **Battle UI** (an option, off by default): the HP boxes, words, commands, moves, targets and questions in WoobOS's theme,
+  with the Pokémon in sight while you choose; double battles, the Safari Zone and the Bug-Catching Contest too. With both
+  screens shown, and in link battles, recordings and the catching lesson, the game draws its own.
+- **Still the game's own:** its text boxes, title menu, evolution and catch scenes, and the Pokégear's map.
 
 ## Item pictures on the Game Boy games
 

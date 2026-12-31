@@ -19,6 +19,7 @@ All notable changes to this mod are documented here, in
   and letters, all eight pockets, and Pokémon, moves and items from other mods.
   And the real shops, every counter with its own goods, and selling from the Bag. And the trainer card,
   with the game's own a button away for signing it. And OPTIONS, with Controls and every mod's options.
+  And Battle UI (off unless you turn it on): the Pokémon stay in sight while you choose, on one screen.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your
   Pokémon on it, the Bag, Pokémon and Run; your moves in their types' colours with their PP; whom to aim at in a double

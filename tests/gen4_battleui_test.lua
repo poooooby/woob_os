@@ -1,0 +1,234 @@
+-- The battle UI on HeartGold / SoulSilver (src/gen4/battleui.lua) over the real cart's own battles: what it reads of them, what
+-- it hides, where its cursor goes; the page it draws on noted, not drawn.
+--   luajit mods/woob_os/tests/gen4_battleui_test.lua        (from the gen1recomp root)
+package.path = "./?.lua;" .. package.path
+love = love or {}
+local ROOT = "mods/woob_os/"
+local okC, Cart = pcall(require, "src.import.gen4.Cart")
+local f0 = okC and io.open("heartgold/rom-cache.complete", "rb")
+if not f0 then print("gen4_battleui_test: skipped (HeartGold isn't imported)") return end
+f0:close()
+local cart = Cart.new(function(path)
+  local f = io.open("heartgold/" .. Cart.fileFor(path), "rb")
+  if not f then return nil end
+  local d = f:read("*a")
+  f:close()
+  return d
+end, "heartgold")
+-- (pictures nobody looks at)
+local pic = setmetatable({}, { __index = function(_, k)
+  if k == "getDimensions" then return function() return 8, 8 end end
+  if k == "getWidth" or k == "getHeight" then return function() return 8 end end
+  return function() end
+end })
+local quiet = function() return pic end
+love.graphics = love.graphics or setmetatable({}, { __index = function() return quiet end })
+love.image = love.image or { newImageData = quiet }
+love.math = love.math or { newTransform = quiet, random = math.random }
+love.keyboard = love.keyboard or { isDown = function() return false end }
+love.mouse = love.mouse or { isDown = function() return false end, getPosition = function() return 0, 0 end }
+
+local n, bad = 0, 0
+local function check(what, ok, more)
+  n = n + 1
+  if not ok then bad = bad + 1 print("FAIL " .. what .. (more ~= nil and "  (" .. tostring(more) .. ")" or "")) end
+end
+math.randomseed(7)
+local function load(path) return assert(loadfile(ROOT .. path))() end
+
+local p = require("tests.gen4.support.goldenrod_save")(0, 155)
+require("src.core.game4.SaveCheck").prepare(cart, p)
+local clock = 100
+local stack = { states = {} }
+function stack:push(s) self.states[#self.states + 1] = s end
+function stack:pop() return table.remove(self.states) end
+local sounds = {}
+local game = { cart = cart, version = "heartgold", player = p, dialogue = require("src.core.game4.Dialogue").new(cart), time = 0,
+               stack = stack, input = {}, effect = function() end,
+               audio = { effect = function(_, id) sounds[#sounds + 1] = id end, cry = function() end, play = function() end } }
+require('src.core.Input').state = {}
+local tree = { x = 0, z = 0, sprite = 0, id = 1 }
+game.world = { tile = function() return 0 end, level = function() return true end, objects = function()
+  local d = ({ up = { 0, -1 }, down = { 0, 1 }, left = { -1, 0 }, right = { 1, 0 } })[p.dir]
+  tree.x, tree.z = p.x + d[1], p.z + d[2]
+  return { tree }
+end }
+local began
+game.events = { begin = function(_, id, _, vars) began = { id, vars } end }
+local H = load("src/gen4/host.lua")({ game = game }, { require = require, log = { warn = function(_, ...) print("warn", string.format(...)) end } })
+local T = load("src/i18n.lua")({ read = function(path) local f = io.open(ROOT .. path, "rb") if not f then return nil end
+  local d = f:read("*a") f:close() return d end, list = function() return { "en.lua" } end, log = function() end })
+T.set("en")
+local Gd = load("src/gen4/data.lua")(H)
+if type(Gd) ~= "table" then error("no data") end
+
+-- the page, noted instead of drawn
+local drew = {}
+local function note(name) return function(m) drew[name] = m return true end end
+local none = function() end
+local K = setmetatable({ textScale = function() return 1 end, width = function(s, z) return #tostring(s) * z * 0.5 end, R = function() return {} end,
+                         upper = string.upper }, { __index = function() return none end })
+local V = { SIZE = { foe = { 106, 28 }, mine = { 106, 36 }, slim = { 98, 21 } }, TYPE = setmetatable({}, { __index = function() return { 1, 2, 3 } end }),
+            weigh = function(h) h.life, h.fall = 0.5, 0.2 end, mend = none, watch = none, fallen = function(_, k) return math.max(0, math.min(1, k)) end,
+            forget = function(m) m.leftAt = nil end, leave = function(m) drew.leave = m return false end, ground = none, flush = none, clear = none,
+            box = function(m) drew["box" .. m.id] = m end, bar = function(r) drew[r.foe and "bar2" or "bar1"] = r end,
+            menu = note("menu"), stats = note("stats") }
+local under
+V.hitAt = function() return under end
+V.dialogue = { draw = function(_, _, _, m) drew.said = m end, hitAt = function() return under end }
+local on, cover, tapped = { on = true, eff = "detailed" }, false, {}
+local Bu = load("src/gen4/battleui.lua")(H, Gd, { K = K, T = T, view = V, now = function() return clock end, text = Gd.text,
+  on = function() return on.on end, eff = function() return on.eff end, numbers = function() return true end,
+  se = function(s) tapped[#tapped + 1] = s end, covered = function() return cover end, log = function(...) print(string.format(...)) end })
+check("wrapped", Bu.wrap() == true)
+local Battle = require("src.core.game4.battle.Battle")
+local View, Animation = require("src.core.game4.battle.View"), require("src.core.game4.battle.Animation")
+local VP = { width = 1280, height = 800, gameX = 128, gameY = 16, gameWidth = 1024, gameHeight = 768, scale = 4 }
+local yes = function() return true end
+local hud, foot
+local function draw(b, dt)
+  clock = clock + (dt or 1 / 60)
+  for k in pairs(drew) do drew[k] = nil end
+  hud, foot = Bu.hide("hud", yes, b), Bu.hide("text", yes, b)
+  return Bu.frame(love.graphics, VP)
+end
+local function run(b, s) for _ = 1, math.floor(s * 60) do b:update(1 / 60) draw(b) end end
+local function ready(b) for _ = 1, 4000 do if b.phase == "choose" and not b.anim then break end b:update(1 / 60) if not b.anim and b.phase ~= "choose" then b:keypressed("z") end end run(b, 0.4) end
+local function words(p) local out = {} for _, l in ipairs(p.lines) do out[#out + 1] = l.runs[1] and l.runs[1].cum[l.n] or "" end return table.concat(out, " ") end
+local function tap(id, b)
+  under = id
+  local took = Bu.pointer({ phase = "pressed", id = 1, x = 1, y = 1 })
+  Bu.pointer({ phase = "released", id = 1, x = 1, y = 1 })
+  clock = clock + 0.1 draw(b) clock = clock + 0.3 draw(b)
+  return took
+end
+for _, m in ipairs(p.party) do m.hp = nil end
+p.party[1].moves, p.party[1].pp = { 33, 52, 15, 91 }, {}
+local gfx = setmetatable({ font = nil }, { __index = quiet })
+game.hud = { font = nil, message = none, window = none, corner = quiet }
+game.world.weather = nil
+
+-- ------- a wild one
+local b = Battle.new(cart, p, 74, 12, none)
+b.game, b.audio, b.hud, b.animated = game, game.audio, game.hud, true
+game.battle = b
+b:_choose()
+draw(b) check("not before a frame of ours is drawn", hud == true) draw(b)
+check("the game's boxes and foot are hidden", hud == false and foot == false)
+check("ours are up", Bu.isUp() and not Bu.state().failed)
+check("both boxes", drew.box0 and drew.box1, tostring(drew.box0) .. tostring(drew.box1))
+check("the foe's name, level, types", drew.box1.name == Gd.speciesName(74) and drew.box1.lv == 12 and drew.box1.nTypes == 2, drew.box1.name)
+check("the commands at once", drew.menu and drew.menu.kind == "command" and b.menu == "command")
+check("in the cart's words", drew.menu.labels[1] == "FIGHT" and drew.menu.labels[2] == "BAG" and drew.menu.labels[3]:find("MON") and drew.menu.labels[4] == "RUN", table.concat(drew.menu.labels, "|"))
+check("a menu's up", Bu.menuUp() == true)
+b:keypressed("down") draw(b) check("down: POKeMON", b.cursor == 4 and drew.menu.sel == 3)
+b:keypressed("right") draw(b) check("right: RUN", b.cursor == 3 and drew.menu.sel == 4)
+b:keypressed("right") check("no farther", b.cursor == 3)
+b:keypressed("up") draw(b) check("up: the Bag", b.cursor == 2 and drew.menu.sel == 2)
+b:keypressed("left") check("left: FIGHT", b.cursor == 1)
+check("steps in our sound, none of the game's", #tapped == 4 and tapped[1] == "ui.move" and #sounds == 0, #tapped .. " " .. #sounds)
+b:keypressed("z") draw(b)
+check("the moves", drew.menu and drew.menu.kind == "moves" and drew.menu.n == 4 and tapped[#tapped] == "ui.confirm")
+local v = drew.menu.moves
+check("their names, PP and match-ups", v[1].name == Gd.moveName(33) and v[1].pp:find("^PP %d+/%d+$") and v[1].eff == 0.5 and v[2].eff == 0.5 and v[4].eff == 2 and v[4].effWord == "2×", v[1].name .. " " .. tostring(v[1].eff) .. " " .. tostring(v[4].eff))
+for _ = 1, 4 do b:keypressed("down") end check("never on the game's CANCEL", b.cursor == 3)
+b:keypressed("x") draw(b) check("B: the commands", b.menu == "command" and tapped[#tapped] == "ui.back")
+on.eff = "limited" clock = clock + 1 b.menu, b.cursor = "moves", 1 p.caught["74"], p.seen["74"] = nil, nil draw(b)
+check("Limited: not one that's never been met", drew.menu.moves[4].eff == nil)
+on.eff = "off" clock = clock + 1 draw(b) check("Off: none", drew.menu.moves[4].eff == nil) on.eff = "detailed" clock = clock + 1
+b.ally.volatile.disabled = b.moves[2].key b.ally.pp[b.moves[1].key] = 3 draw(b)
+check("a move that can't be used", drew.menu.moves[2].off == true and not drew.menu.moves[1].off) b.ally.volatile.disabled = nil
+b.menu, b.cursor = "command", 1 draw(b)
+check("a tap: FIGHT", tap(1, b) == true and b.menu == "moves", b.menu)
+
+-- ------- a hit
+b.ally.pp[b.moves[1].key] = 30
+b.random = function(n) return math.ceil(n / 2) end
+Bu.on("battle.damage_dealt", { target = b.foe, damage = 5, move = { type = 10 }, typeMult = 20, crit = true })
+local was = b.foe.hp
+b.phase = "action" b.message = "GEODUDE\nwas hit!" b.timer = nil
+b.foe.hp = was - 5
+b.anim = { kind = "move", mon = b.ally, frame = 0, length = 90, clouds = {}, sounds = {}, flickers = { 10 }, bars = { [b.foe] = { before = was, after = was - 5, at = 26, frames = 5, step = 1 } } }
+draw(b) check("before the flash: whole", drew.box1.hp == was and not drew.box1.hit)
+b.anim.frame = 11 draw(b) draw(b)
+local h = drew.box1.hit
+check("at the flash, not the bar", h and h.n == 5 and h.crit and h.eff == 20 and h.fx == "fire" and h.early, h and h.fx)
+check("super effective, said", h and h.word == T("touch.super"))
+clock = clock + 0.3 b.anim.frame = 40 draw(b) draw(b) check("down by five, once", math.abs(drew.box1.hp - (was - 5)) < 0.01 and not (drew.box1.hitNow and drew.box1.hitNow.n ~= 5), drew.box1.hp)
+check("what's said", drew.said and words(drew.said.text) == "GEODUDE was hit!" and not drew.menu, drew.said and words(drew.said.text))
+b.anim = nil
+b.message, b.printer = "It cost $50.", { ends = {}, elapsed = 3, visible = 4, previous = nil } draw(b)
+check("typed as the game types", drew.said.shown == 4 and not drew.said.arrow and words(drew.said.text) == "It cost ₽50.")
+b.printer = nil draw(b) check("then it waits", drew.said.arrow == true)
+
+-- ------- a question
+b:_choose() local said b:_options(940, function(a) said = a end) draw(b)
+check("a question's answers", drew.said and drew.said.nChoices == 2 and drew.said.choices[1] == "Yes" and drew.said.choices[2] == "No" and drew.said.sel == 1, drew.said and tostring(drew.said.choices[1]))
+b:keypressed("down") draw(b) check("down: No", drew.said.sel == 2) b:keypressed("z") check("answered", said == false)
+
+-- ------- a level's numbers, the parties' Balls
+local L, G = require("src.core.game4.battle.LevelWindow"), require("src.core.game4.battle.Gauge")
+local old, new = { maxHp = 20, attack = 5, defense = 5, specialAttack = 5, specialDefense = 5, speed = 5, level = 9 },
+  { maxHp = 23, attack = 6, defense = 7, specialAttack = 6, specialDefense = 6, speed = 8, level = 10 }
+b.phase, b.message, b.levelWindow = "action", "Up!", setmetatable({ old = old, new = new }, L)
+draw(b) check("how much each went up", drew.stats and drew.stats[1].n == 3 and drew.stats[1].plus and drew.stats.lv == 10)
+b.levelWindow.totals = true draw(b) check("then what they are", drew.stats[1].n == 23 and not drew.stats[1].plus) b.levelWindow = nil
+G.show(b, 2, 0) draw(b) check("a side's Balls", drew.bar2 and #drew.bar2.balls == 6) b.gauges = nil
+
+-- ------- a panel of the game's: nothing of ours, but under a window of ours
+b:_choose() b.menu, b.cursor = "command", 2 b.panel = { page = "bag" } draw(b)
+check("the game's Bag: its own", not drew.box0 and not drew.menu)
+cover = true draw(b) check("under ours: the battle", drew.box0 and drew.menu) cover, b.panel = false, nil
+
+-- ------- the game's own after all
+game.dualScreen = true draw(b) check("both screens shown: the game's", hud == true and foot == true and not drew.box0) game.dualScreen = nil
+stack:push({}) draw(b) check("something over it: the game's", hud == true) stack:pop()
+on.on = false clock = clock + 1 draw(b) check("the option off: the game's", hud == true) on.on = true clock = clock + 1
+for _ = 1, 40 do Bu.hide("hud", yes, b) end check("none of our frames: the game's again", Bu.hide("hud", yes, b) == true) Bu.rest() draw(b) check("and ours once there are", hud == false)
+
+-- ------- fainted: its box goes
+draw(b) b.foe.hp = 0 b.fell = { [b.foe] = b.time } draw(b) check("a fainted one's box leaves", drew.leave and drew.leave.id == 1 and not drew.box1) b.fell = nil
+
+-- ------- two against two
+local Tr, id = require("src.core.game4.battle.Trainer"), nil
+for k = 31, 700 do
+  local ok, d = pcall(Tr.isDouble, cart, k)
+  if ok and d then local ok2, t = pcall(Tr.load, cart, p, k) if ok2 and t and #t.party >= 2 then id = k break end end
+end
+local one, two = p.party[1], {}
+for k, v2 in pairs(one) do two[k] = v2 end
+two.pid, two.moves, two.pp, two.hp, one.hp = (tonumber(one.pid) or 1) + 7, { 33, 52 }, {}, nil, nil
+p.party[2] = two
+require("src.core.game4.battle.Roster").prepare(cart, p)
+if id then
+  local d = Battle.trainer(cart, p, id, none)
+  d.game, d.audio, d.hud, d.animated = game, game.audio, game.hud, true
+  game.battle, d.trainerPose, d.playerPose, d.anim, d.gauges = d, nil, nil, nil, nil
+  d:_choose() draw(d)
+  check("four boxes", drew.box0 and drew.box1 and drew.box2 and drew.box3 and drew.box1.slim, id)
+  check("a run of the battle before is forgotten", drew.box1.mon == d.foes[1])
+  d.moves = d.ally.moves d.menu, d.cursor = "moves", 1 d:keypressed("z") draw(d)
+  check("whom a move is for", d.menu == "target" and (drew.box1.aim or drew.box3.aim) and not drew.box0.aim, d.menu)
+  local at = d.cursor d:keypressed(at == 4 and "right" or "left") draw(d) check("the other one", d.cursor ~= at and (drew.box1.aim ~= drew.box3.aim))
+  d:keypressed("down") d:keypressed("down") check("never on CANCEL there", d.cursor ~= 5)
+  under = nil local r = Bu.state().boxes[3].rect
+  check("a tap on its box", Bu.pointer({ phase = "pressed", id = 2, x = r[1] + 5, y = r[2] + 5 }) == true)
+  Bu.pointer({ phase = "released", id = 2, x = r[1] + 5, y = r[2] + 5 }) clock = clock + 0.1 draw(d)
+  check("is chosen", d.menu ~= "target" or d.commandSlot == 2, d.menu)
+else check("a double battle to try", false) end
+
+-- ------- the Safari Zone
+local Safari = require("src.core.game4.battle.Safari")
+local s = Safari.new(cart, p, 74, 12, none)
+s.game, s.audio, s.hud, s.animated = game, game.audio, game.hud, true
+game.battle = s s.safari.boxAt = -5 s:_choose() draw(s)
+check("the Safari Zone's box and keys", drew.box0 and drew.box0.balls and drew.menu and drew.menu.safari and drew.menu.labels[1] == "BALL" and drew.menu.labels[3] == "MUD", drew.menu and table.concat(drew.menu.labels, "|"))
+s:keypressed("down") check("down: MUD", s.cursor == 4)
+
+-- ------- one mistake of ours: the game's own for good
+V.box = function() error("oops") end
+local real = print print = none draw(s) print = real
+check("a failure: the game's own", Bu.state().failed and Bu.hide("hud", yes, s) == true)
+game.battle = nil
+print(bad == 0 and ("gen4_battleui_test: %d checks passed"):format(n) or ("gen4_battleui_test: FAILURES %d of %d (checks passed: %d)"):format(bad, n, n - bad))
+if bad > 0 then os.exit(1) end

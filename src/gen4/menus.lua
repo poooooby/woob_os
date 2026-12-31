@@ -59,6 +59,13 @@ return function(H, Gd, deps)
     Bt.left(p)
   end
 
+  -- the battle's panel is one a window of ours is over, or is about to be (src/gen4/battleui.lua: its field, then, under it)
+  function Mn.covers(b)
+    if not Bt then return false end
+    if Bt.current() == b then return true end
+    local p, kind = Bt.panel()
+    return not cur and p ~= nil and b.panel == p and deps.on(SWITCH[kind], true) == true
+  end
   local last
   function Mn.tick()
     local t = deps.now and deps.now() or 0

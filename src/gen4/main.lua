@@ -21,12 +21,14 @@ return function(mod, loadSibling, fontData)
                hintKeys = part("src/hint_keys.lua"), haptics = part("src/haptics.lua"), sfx = part("src/sfx.lua"),
                battleWords = part("src/battle_words.lua"), battleShaders = part("src/battle_shaders.lua"),
                dialogueShaders = part("src/dialogue_shaders.lua"), look = part("src/look.lua"),
-               titleShaders = part("src/title_shaders.lua") }
+               titleShaders = part("src/title_shaders.lua"),
+               battleView = part("src/apps/battlepad_view.lua"), dialogueView = part("src/apps/dialogue_view.lua"),
+               battleUiView = part("src/apps/battleui_view.lua"), battleUiShaders = part("src/battleui_shaders.lua") }
   if not (makeKit and makeApps and makeDesktop and makeShell and makeHost) then return end
   -- the apps' models of this game's (src/gen4), and the shared windows and models over them
   local G4, W4, M4 = {}, {}, {}
   for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio",
-                       "offscreen", "battle", "party", "bag", "menus", "realshop", "trainercard", "options" }) do
+                       "offscreen", "battle", "battleui", "party", "bag", "menus", "realshop", "trainercard", "options" }) do
     G4[k] = part("src/gen4/" .. k .. ".lua")
   end
   for _, k in ipairs({ "boxes", "boxes_view", "boxes_summary", "mail", "hall", "mart", "bank", "auction", "slots", "gts",
@@ -42,7 +44,8 @@ return function(mod, loadSibling, fontData)
   local FEATURES = {}
   for k in ("theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
-    .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops"):gmatch("%S+") do FEATURES[k] = true end
+    .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops "
+    .. "battleUi battleNumbers touchMatchup"):gmatch("%S+") do FEATURES[k] = true end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
   local T = makeI18n and makeI18n({
@@ -464,7 +467,40 @@ return function(mod, loadSibling, fontData)
       now = function() return love and love.timer and love.timer.getTime() or 0 end,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end })
   end
-  Sh = makeShell(mod, { touchKeep = SC.keep, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+  -- a battle's boxes, words and menus in WoobOS's look (src/gen4/battleui.lua; the option "battleUi", under Modern UI)
+  if G4.battleui and SC.battleUiView and SC.battleUiShaders and SC.battleView and SC.battleWords and SC.battleShaders
+      and SC.dialogueView and SC.dialogueShaders and env.gd and T then
+    local okU, errU = pcall(function()
+      local words = SC.battleWords(Kit, { shaders = SC.battleShaders, log = warn,
+        font = function(rel) return fontData and fontData(mod, mod.assets:path(rel)) or nil end,
+        fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
+      local function keys() return SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = warn }) end
+      local talk = SC.dialogueView(Kit, env, { words = words, keys = keys(), shaders = SC.dialogueShaders, log = warn })
+      SC.buView = SC.battleUiView(Kit, env, { words = words, keys = keys(), dialogue = talk, shaders = SC.battleUiShaders, log = warn })
+      SC.bu = G4.battleui(Host, env.gd, { K = Kit, T = T, view = SC.buView, now = env.now, se = env.se, haptic = env.haptic, log = warn,
+        save = mod.save, text = env.gd.text,
+        covered = function(b) return SC.menus ~= nil and SC.menus.covers(b) end,
+        on = function() return SC.tree.on("battleUi", false) end,
+        numbers = function() return option("battleNumbers", true) ~= false end,
+        -- (WoobleDex's Type Hints off says no to ours as well)
+        eff = function()
+          local g = Host.game()
+          local dex = g and g.mods and g.mods.modOptions and g.mods.modOptions.national_dex_gen3
+          local okD, there = pcall(function() return mod.find and mod.find("national_dex_gen3") end)
+          if type(dex) == "table" and dex.type_hints == false and okD and there then return "off" end
+          return option("touchMatchup", "limited")
+        end })
+      mod.events:on("battle.damage_dealt", function(ev) SC.bu.on("battle.damage_dealt", ev) end)
+      mod.hooks:wrap("battle.status_hud_visible", function(nxt, b, ...) return SC.bu.hide("hud", nxt, b, ...) end)
+      mod.hooks:wrap("battle.bottom_ui_visible", function(nxt, b, ...) return SC.bu.hide("text", nxt, b, ...) end)
+    end)
+    if not okU then
+      SC.bu = nil
+      warn("no battle boxes: %s", tostring(errU))
+    end
+  end
+  env.battleUi = function() return SC.bu ~= nil end
+  Sh = makeShell(mod, { touchKeep = SC.keep, battleUi = SC.bu, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         notify = Nt, tick = tick, session = session, townmap = TownMap, host = Host, frame = frame,
                         scenes = SC.host, map3d = env.map3d,
                         map3dOn = function() return env.map3d ~= nil and (not Settings or Settings.get("map3d", true) ~= false) end,
@@ -539,6 +575,7 @@ return function(mod, loadSibling, fontData)
       local okM, errM = pcall(SC.menus.install)
       if not okM then mod.log:warn("the game keeps its own menus: %s", tostring(errM)) end
     end
+    if SC.bu and not SC.bu.wrap() then mod.log:warn("some of a battle keeps its own look") end
     local ok, err = pcall(Sh.ready)
     if not ok then mod.log:warn("the PC keeps its own menu: %s", tostring(err)) end
   end)
@@ -572,6 +609,6 @@ return function(mod, loadSibling, fontData)
   end
   mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
                         settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host,
-                        sceneHost = SC.host, tree = SC.tree, menus = SC.menus, off = SC.off, options = SC.gameOptions, play = Play,
+                        sceneHost = SC.host, tree = SC.tree, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, options = SC.gameOptions, play = Play,
                         post = function(kind, data) if Nt then Nt.push(kind, data) end end }
 end

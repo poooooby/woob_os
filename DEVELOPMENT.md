@@ -3264,6 +3264,23 @@ scene out: on Crystal with it there our no goes only to `drawEnemyHud` / `drawPl
 - "met" in mod.save: the species battled, for the Limited match-ups.
 - Tests: `tests/battleui_gb_test.lua [red|...|crystal]`, over the engines' own battles.
 
+**HeartGold / SoulSilver** (`src/gen4/battleui.lua`, the same page, effects and dialogue view):
+
+- The hooks `battle.status_hud_visible` / `battle.bottom_ui_visible` are the way in (`Bu.hide`): answered false while it's
+  ours. On one screen the game swaps its field for the lower screen when you choose; told its foot is hidden it draws the
+  field alone, so nothing has to be drawn twice. They never ask in a link battle, a recording or the lesson: the game's own.
+- Wrapped on the engine's classes, once per process: `Battle.keypressed` (the cursor goes about our 2 x 2 keys, `MAP`; never
+  to CANCEL; the game's two menu sounds swapped for ours), `LevelWindow.draw`, `Gauge.draw` (neither asks a hook) and
+  `View.draw` (the field, not the game's panel, under a window of ours growing in: `deps.covered` = `Mn.covers`).
+- The game's "field" menu, a button before its commands, is passed over in `readPanel`.
+- A hit: `battle.anim.bars[mon]` holds each bar with its tick (`at`), `.earlier` the one before; `at - FLICKER` in
+  `anim.flickers` is its flash, and there the hit lands. No flash (a poison): as the bar starts.
+- A level up makes the Pokémon anew: the same `pid` is the same one, so its box doesn't start over.
+- Both screens shown (`game.dualScreen`): the game's own.
+- `maybe` asks once for a module this generation refuses (each refusal costs an error); `setting` reads the options four
+  times a second. 0.23-0.29 KB a frame with both (1.2 before).
+- Tests: `tests/gen4_battleui_test.lua`.
+
 ## The Pokémon Center
 
 Since 2026-12-26 the Pokémon Center is one thing: the healing machine's monitor, drawn over the field while the
