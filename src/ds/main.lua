@@ -6,7 +6,7 @@
 --   ds(mod, loadSibling, fontData)   called from main.lua when mod.generation is 4 or 5
 
 -- what Black / White have so far, by file name
-local OWN = { host = true, art = true, pixels = true, mail = true, hall = true, prof = true,
+local OWN = { host = true, art = true, pixels = true, mail = true, hall = true, prof = true, help = true,
               -- (Gen 4's with what differs put over them, or its very own)
               data = "over", port = "over", items = "over", boxes = "over", play = "over", dex = "over", mart = "gen4",
               party = "over", bag = true, menus = true, offscreen = true, battle = true, battleui = true, battlepad = true, realshop = true, trainercard = "over", options = "over",
@@ -49,10 +49,11 @@ return function(mod, loadSibling, fontData)
                        "offscreen", "battle", "battleui", "dialogue", "title", "newgame", "startpad", "battlepad", "scenes", "party", "bag", "menus", "realshop", "trainercard", "options", "photos", "capsules" }) do
     G4[k] = own(k)
   end
-  G4.prof = gen == 5 and own("prof") or nil      -- (the Johto games' PC has no professor on it)
+  -- (the Johto games' PC has neither a professor on it nor a Help System)
+  G4.prof, G4.help = gen == 5 and own("prof") or nil, gen == 5 and own("help") or nil
   for _, k in ipairs({ "boxes", "boxes_view", "boxes_summary", "mail", "hall", "oak", "mart", "bank", "auction", "slots", "gts",
                        "challenges", "errands", "news", "appstore", "summary_ctl", "type_art", "pokedex", "pokedex_view", "phone", "radio",
-                       "menus", "party", "party_view", "bag", "bag_view", "trainercard", "scene_fx", "options", "evolution", "caught", "photos", "capsules" }) do
+                       "menus", "party", "party_view", "bag", "bag_view", "trainercard", "scene_fx", "options", "evolution", "caught", "photos", "capsules", "help" }) do
     W4[k] = part("src/apps/" .. k .. ".lua")
   end
   for _, k in ipairs({ "bank", "auction", "slots", "gts", "swarm", "journal", "challenges", "errands", "news" }) do
@@ -370,7 +371,11 @@ return function(mod, loadSibling, fontData)
   else
     onPc("battlebox", "Battle Box", "glove", { 214, 72, 66 }, 30.2, Host.battleBox)
   end
-  onPc("help", "Help", "question", { 104, 116, 140 }, 68, Host.help)
+  if env.help and W4.help then
+    Apps.register({ id = "help", labelKey = "app.help", label = "Help", glyph = "question", color = { 104, 116, 140 }, order = 68, window = W4.help })
+  else
+    onPc("help", "Help", "question", { 104, 116, 140 }, 68, Host.help)
+  end
   -- the Radio, once the Pokegear has its card
   if env.radio and W4.radio then
     Apps.register({ id = "radio", labelKey = "app.radio", label = "Radio", glyph = "radio", color = { 255, 120, 60 }, order = 31.5,

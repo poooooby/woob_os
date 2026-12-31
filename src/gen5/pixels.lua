@@ -5,6 +5,7 @@
 --   Px = pixels(host)
 --   Px.tiles(cart, archive, tiles, palette, cols, rows, { bank, first }) -> an image, `cols` x `rows` tiles in order
 --   Px.screen(cart, archive, tiles, map, palette, w, h) -> the top left w x h pixels of a tile map
+--   Px.picture(cart, archive, member, w, h)    a screen of plain colours
 --   Px.cell(cart, archive, tiles, cells, index, palette, x, y)   an object of a screen's, drawn there and then
 --   Px.sheet(cart, archive, member, which) -> { image, width, height } | nil    one texture of a sheet, from 0
 
@@ -43,6 +44,26 @@ return function(H)
       end
     end
     return image(cols * 8, rows * 8, out)
+  end
+
+  -- a whole screen of 15-bit colours, a pixel after another
+  function Px.picture(cart, archive, id, w, h)
+    local d = open(cart, archive, id)
+    assert(#d == w * h * 2, "not a picture of that size")
+    local out, known, n = {}, {}, 0
+    for at = 1, #d, 2 do
+      local lo, hi = d:byte(at, at + 1)
+      local v = lo + hi * 256
+      local c = known[v]
+      if not c then
+        local r, g, b = v % 32, floor(v / 32) % 32, floor(v / 1024) % 32
+        c = string.char(r * 8 + floor(r / 4), g * 8 + floor(g / 4), b * 8 + floor(b / 4), 255)
+        known[v] = c
+      end
+      n = n + 1
+      out[n] = c
+    end
+    return image(w, h, out)
   end
 
   function Px.tiles(cart, archive, tiles, palette, cols, rows, o)

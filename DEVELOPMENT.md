@@ -2112,7 +2112,9 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
   `game.host` (`H.options()`, and `H.optionsGame()` for the shared readers).
 - **Everything on its PC** (`src/core/game5/menu/Mail.lua` `front`) has an app: Boxes, Mail, the Hall of Fame with the
   first-clear team under it (`first`), the Professor's PC (`src/gen5/prof.lua` for `src/apps/oak.lua`: the engine's
-  `DexEvaluation.report(g, 1)`, its words bank 281), and the game's own Help System (`H.help`). The Battle Box is a side
+  `DexEvaluation.report(g, 1)`, its words bank 281), and the Help System (`src/gen5/help.lua` for `src/apps/help.lua`: the cart's topics `a/2/2/3`, its
+  words bank 62 with the small screen's line breaks undone by `Hp.blocks`, its pictures `a/2/3/1` through `Px.picture`, what was
+  read in the save's own `help`; the game's own screen, `H.help`, only where ours didn't load). The Battle Box is a side
   of our Boxes: places of `loc` "battle" in `src/gen4/boxes.lua` over `store.battle` / `store.battleLocked`
   (`src/gen5/boxes.lua`, the save's `battleBox`: up to six, packed, no mail; `locked` while it's entered in a competition: nothing
   in or out, no item changes hands), the window's `st.tray` ("party" | "battle", hits `A.TRAY`), its own icon opening the

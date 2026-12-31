@@ -99,7 +99,7 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
   picture, with three targets a side in a triple battle, and Shift or the two waiting behind next to BACK.
 - **Items aren't stored in the PC** in these games, so there's no Items app. **Professor's PC** has Professor Juniper's
   rating of your Pokédex, the **Battle Box** is a side of Boxes (turn the party's column over to it, or open it by its
-  own icon), and **Help** opens the game's own screen, with the desktop back after it.
+  own icon), and **[Help](apps.md)** has the PC's own guide.
   The Hall of Fame also keeps the team that first finished the story.
 - **Shops** at WoobOS's counter, with the stock on shelves by kind. A counter that takes Battle Points is the game's own.
 - **The Trainer Card**, with Unova's Badges, your records and your party. **Classic** shows the game's own, with its phrase,

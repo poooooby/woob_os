@@ -132,6 +132,7 @@ return function(d)
   env.sizeArt = makeSize and makeSize(mod, Kit) or nil
   env.dex = G4.dex and G4.dex(Host, Gd, { T = T, port = Port, place = Play and Play.place or nil }) or nil
   -- the Professor's PC (Black / White's; the Johto games' has no such line)
+  env.help = G4.help and G4.help(Host, Gd, { pixels = G4.pixels and G4.pixels(Host), titled = T and T.titled, log = warn }) or nil
   env.oak = G4.prof and env.dex and G4.prof(Host, Gd, function() return env.dex end) or nil
   -- the Pokegear's Phone and Radio
   env.phone = G4.phone and G4.phone(Host, Gd, { save = mod.save, now = os.time, place = Play and Play.place or nil,

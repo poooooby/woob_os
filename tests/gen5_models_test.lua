@@ -65,7 +65,7 @@ local posted, shared, G5 = {}, {}, {}
 for _, k in ipairs({ "bank", "auction", "slots", "gts", "swarm", "journal", "challenges", "errands", "news" }) do
   shared[k] = load("src/" .. k .. ".lua")
 end
-for _, k in ipairs({ "art", "pixels", "mail", "hall", "prof" }) do G5[k] = load("src/gen5/" .. k .. ".lua") end
+for _, k in ipairs({ "art", "pixels", "mail", "hall", "prof", "help" }) do G5[k] = load("src/gen5/" .. k .. ".lua") end
 for _, k in ipairs({ "data", "port", "boxes", "items", "play", "dex" }) do
   G5[k] = load("src/gen5/" .. k .. ".lua")(load("src/gen4/" .. k .. ".lua"))
 end
@@ -581,6 +581,58 @@ do
       for _, x in ipairs(pg.info) do print("   ", x.label, x.value) end
     end
   end
+end
+-- ------- the Help app
+do
+  local Hp, s = env.help, game.player
+  local was, dex, flags = s.help, s.nationalDex, s.flags
+  s.help, s.nationalDex, s.flags = nil, nil, {}
+  local few, most = Hp.groups(s), nil
+  local function count(groups) local k = 0 for _, g in ipairs(groups) do k = k + #g.topics end return k end
+  s.nationalDex, s.flags = true, { [0x960] = true }
+  most = Hp.groups(s)
+  check("the subjects and their topics", #most == 7 and count(most) == 58, count(most))
+  check("some wait for the National Pokedex", count(few) < 58 and count(few) > 20, count(few))
+  check("the same list again", Hp.groups(s) == most)
+  check("a name's case", most[1].title == "Main Menu" and most[4].title == "About “Menu”", most[4].title)
+  check("small letters left as they are", most[1].topics[7].title == "Nintendo Wi-Fi Connection Settings", most[1].topics[7].title)
+  check("what's said by its letters", most[2].topics[2].title == "Move Pokémon In The PC", most[2].topics[2].title)
+  local blank, long, loose = 0, 0, 0
+  for _, g in ipairs(most) do
+    for _, t in ipairs(g.topics) do
+      for _, page in ipairs(t.pages) do
+        if #page.blocks == 0 then blank = blank + 1 end
+        for _, b in ipairs(page.blocks) do
+          if b.text == "" or b.text:find("[\n{]") or b.text:find("■", 1, true) then loose = loose + 1 end
+          long = math.max(long, #b.text)
+        end
+      end
+    end
+  end
+  check("every page has words, whole", blank == 0 and loose == 0 and long > 80, blank .. " " .. loose .. " " .. long)
+  local kinds = {}
+  for i, b in ipairs(Hp.blocks("■ To heal it:\n-Let it rest at a Pokémon Center\n-Use an HM or other moves that can be\n used outside\n\nA line that runs to the side of it\nand on.\n-ITEMS\nSome can be held.")) do kinds[i] = b.kind .. ":" .. b.text end
+  check("headings, points, paragraphs", table.concat(kinds, "|") == "head:To heal it:|point:Let it rest at a Pokémon Center|point:Use an HM or other moves that can be used outside|p:A line that runs to the side of it and on.|point:ITEMS|p:Some can be held.", table.concat(kinds, "|"))
+  local W = load("src/apps/help.lua")({ session = s }, { help = Hp, T = T, now = os.clock, K = { textCache = function(f) return f end,
+    swipeTo = function(_, phase, dx, _, turn) if phase == "released" then turn(dx < 0 and 1 or -1) end end } })
+  local st, AR = W.state, W.A
+  local function press(k) return W.input({ wasPressed = function(_, b) return b == k end }, {}) end
+  local function nav(d) return W.input({ wasPressed = function() return false end }, { [d] = true }) end
+  press("a") nav("down") nav("down") press("a")
+  check("a topic read", st.pane == "read" and st.topic == 3 and #s.help == 1 and Hp.isRead(s, most[1].topics[3]))
+  check("one less unread", Hp.unread(s, most[1]) == 7)
+  nav("right") nav("right") check("its last page", st.page == 3 and st.topic == 3)
+  nav("right") check("on into the next topic", st.topic == 4 and st.page == 1 and #s.help == 2)
+  nav("left") check("and back to the end of it", st.topic == 3 and st.page == 3)
+  check("a swipe on", W.swipe("begin", 0) == true and (W.swipe("released", -40) or st.topic == 4))
+  press("l") check("L: the topic before", st.topic == 3 and st.page == 1)
+  st.topic, st.page = 1, 1 nav("left") check("nothing before the first", st.topic == 1 and st.page == 1)
+  st.topic, st.page = 8, 1 press("a") check("A at the very end: back to the list", st.pane == "topics")
+  W.tap(AR.GROUP + 2) W.tap(AR.TOPIC + 1) check("by touch", st.group == 2 and st.pane == "read" and st.topic == 1)
+  W.tap(AR.BACK) check("the list, then the subjects, then closed", st.pane == "topics" and press("b") == true and st.pane == "groups" and press("b") == false)
+  check("the game's own check takes it", require("src.core.game5.menu.Help").valid(s.help))
+  W.close()
+  s.help, s.nationalDex, s.flags = was, dex, flags
 end
 for name, why in pairs(errors) do if name ~= "src.mods.DSArt" then check("the engine's " .. name, false, why) end end
 print(("%d/%d checks passed  (woob_os gen5 models, %s)"):format(n - bad, n, GAME))

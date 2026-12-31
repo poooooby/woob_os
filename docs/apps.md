@@ -178,6 +178,8 @@ R//OCKET.EXE's Pokémon are drawn by the artists of PMD SpriteCollab: [who drew 
 - 🔮 **Ball Capsules** (HeartGold and SoulSilver): your twelve capsules on a shelf. Drag Seals out of the case onto one, move
   them about or drag them off; with buttons, **A** lifts and places and the D-pad moves. **Try It** opens the Ball there and
   then, Seals bursting. Then pick who wears it.
+- ❓ **Help** (Black and White): the PC's Help System, by subject: menus, battles, conditions, the C-Gear. Pages have their
+  picture beside the words, and what you haven't read yet is marked.
 - 🛋️ **Decorate** at your bedroom PC.
 - 🕹️ **PC Games:** with the PC Games mod installed, its games get an icon too. On a phone with no controller,
   the game's on-screen buttons stay up to play them.
