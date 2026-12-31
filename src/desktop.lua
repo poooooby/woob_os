@@ -641,6 +641,8 @@ return function(deps)
   end
   function D.sheet(kind)
     if not r then return end
+    -- (WoobPad asked for one while it says hello: at once, not through it)
+    if PAD and r and not r.booted then r.booted = true end
     r.menuOpen = false
     r.sheet, r.sheetYes = kind, true
     -- (the notifications: the drawer slides down; read now)

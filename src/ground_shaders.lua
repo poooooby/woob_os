@@ -1,7 +1,8 @@
 -- The grounds of the themes after the DS games (src/ui_kit.lua, K.backdrop): one quad, painted by a shader.
 --
---   Gs.johto   HeartGold / SoulSilver's: one colour, sheets of it cut on long S-curves and laid over each other, a Poke
---              Ball turning slowly in the corner ; dark: the Pokegear's arcs, their rims lit, a field of dots
+--   Gs.johto   HeartGold / SoulSilver's: a Poke Ball's outline in the middle, sheets on long curves along the foot, the same
+--              to the left as to the right ; day: porcelain with a little of the screen's colour, its lines gold ; dark:
+--              deep in the screen's colour, its lines silver, the Pokegear's field of dots
 --   Gs.unova   Black / White's: a grid, its crossings marked, light running along its lines, angled plates in the corner
 --              with a halftone at their edge
 --
@@ -39,44 +40,45 @@ WHP float h1(WHP float n) { return fract(sin(n * 12.9898 + 4.1) * 437.585); }
 local Gs = {}
 
 Gs.johto = HEAD .. [[
-// a sheet's upper edge at x: a long S
-WHP float edge(WHP float x, WHP float w, WHP float h, WHP float at, WHP float amp, WHP float ph) {
-  WHP float u = x / w;
-  return h * (at + amp * sin(u * 4.4 + ph + sin(t * 0.10 + ph) * 0.35) + amp * 0.35 * sin(u * 8.0 - ph * 2.0 + t * 0.06));
-}
 vec4 effect(vec4 c, Image tx, vec2 tc, vec2 sc) {
   WHP vec2 p = (vPos - rect.xy) / unit;
   WHP float w = rect.z / unit; WHP float h = rect.w / unit;
-  vec3 day = mix(vec3(1.0), c1, 0.40);
-  vec3 night = c1 * 0.26 + vec3(0.050, 0.070, 0.125);
-  vec3 f = mix(day * (1.04 - 0.05 * p.y / h), night * (1.18 - 0.34 * p.y / h), dark);
-  vec3 lit = mix(mix(vec3(1.0), rim, 0.12), rim, dark);
-  // the ball, on the sheet behind
-  WHP vec2 bc = vec2(w * 0.88, h * 0.86);
-  WHP float R = min(w, h) * 0.56;
-  WHP float an = t * 0.035 - 0.62;
-  WHP vec2 q = p - bc;
-  q = vec2(q.x * cos(an) + q.y * sin(an), q.y * cos(an) - q.x * sin(an));
+  WHP vec2 q = p - vec2(w * 0.5, h * 0.47);
+  q.x = abs(q.x);
+  WHP float R = min(min(w, h) * 0.40, 78.0);
   WHP float d = length(q);
-  float ball = ink(d - R) * (1.0 - ink(abs(q.y) - R * 0.085) * ink(R * 0.24 - d)) * (1.0 - ink(abs(d - R * 0.28) - R * 0.045));
-  // the sheets, each over the one before: its edge lit, a soft shade thrown up over the last
+  // (day: porcelain with a little of the screen's colour, less of an orange or a yellow -- those are a tan)
+  float warm = clamp((min(c1.r, c1.g * 1.6) - c1.b) * 2.0, 0.0, 1.0);
+  // (night: deep in the screen's colour, an orange or a yellow -- a brown there -- mostly slate)
+  vec3 n1 = mix(c1, vec3(0.20, 0.30, 0.50), 0.80 * warm);
+  vec3 n2 = mix(c2, vec3(0.20, 0.30, 0.50), 0.80 * warm);
+  vec3 paper = mix(mix(vec3(0.984, 0.980, 0.972), c1, 0.17 - 0.10 * warm), n1 * 0.26 + vec3(0.050, 0.070, 0.125), dark);
+  vec3 deep = mix(paper * vec3(0.958, 0.956, 0.953), mix(n1, n2, 0.1) * 0.36 + vec3(0.040, 0.060, 0.115), dark);
+  vec3 line = mix(mix(rim * vec3(0.92, 0.90, 0.88), c1, 0.12 - 0.08 * warm), mix(paper * 1.8, rim, 0.34), dark);
+  WHP float far = length(q / vec2(w, h) * vec2(1.6, 1.5));
+  vec3 f = paper * (1.01 - mix(0.025, 0.30, dark) * smoothstep(0.2, 1.15, far));
+  // the ball in the middle, a ring round it, a line out to either side
+  float ball = ink(d - R) * (1.0 - ink(abs(q.y) - R * 0.075)) * (1.0 - ink(d - R * 0.30));
+  f = mix(f, deep, ball * mix(0.72, 0.62, dark));
+  f = mix(f, line, ink(abs(d - R) - 0.5) * mix(0.48, 0.55, dark));
+  f = mix(f, line, ink(abs(d - R * 0.22) - 0.45) * mix(0.48, 0.55, dark));
+  f = mix(f, line, ink(abs(d - R - 6.0) - 0.22) * 0.4);
+  f = mix(f, line, ink(abs(q.y) - 0.26) * step(R + 6.0, d) * 0.45);
+  // sheets along the foot on long curves, each over the one before, the same to the left as to the right
   for (int k = 0; k < 3; k++) {
     WHP float i = float(k);
-    WHP float y = edge(p.x, w, h, 0.36 + 0.25 * i, 0.105 - 0.018 * i, 0.5 + i * 1.7);
+    WHP float y = h * (0.74 + 0.095 * i) - min(h, w * 0.62) * (0.060 - 0.013 * i) * (1.0 + 0.22 * sin(t * 0.13 + i * 1.7)) * cos(q.x / w * (6.2 + 2.4 * i));
     WHP float s = p.y - y;
-    float in_ = clamp(0.5 + s * 0.75 * res * unit, 0.0, 1.0);
-    f *= 1.0 - (1.0 - in_) * exp(min(s, 0.0) / 5.0) * mix(0.085, 0.26, dark);
-    vec3 g = mix(mix(vec3(1.0), mix(c1, c2, 0.16 * i), 0.46 + 0.085 * i), (mix(c1, c2, 0.24 * i)) * (0.32 + 0.05 * i) + vec3(0.040, 0.060, 0.115), dark);
-    g *= 1.0 + 0.055 * exp(-max(s, 0.0) / 16.0);
-    f = mix(f, g, in_);
-    if (k == 1) f = mix(f, mix(f * 0.90, f * 1.0 + vec3(0.040, 0.052, 0.075), dark), ball * 0.85);
-    float line = ink(abs(s - 0.55) - mix(0.38, 0.26, dark));
-    f = mix(f, lit, line * mix(0.72, 0.42 - 0.09 * i, dark));
+    float in_ = clamp(0.5 + s * res * unit, 0.0, 1.0);
+    f *= 1.0 - (1.0 - in_) * exp(min(s, 0.0) / 5.0) * mix(0.035, 0.22, dark);
+    vec3 g = mix(paper * (0.990 - 0.014 * i), mix(n1, n2, 0.12 * i) * (0.32 + 0.05 * i) + vec3(0.040, 0.060, 0.115), dark);
+    f = mix(f, g, in_ * mix(0.86, 0.92, dark));
+    f = mix(f, line, ink(abs(s) - 0.28) * mix(0.50, 0.42 - 0.07 * i, dark));
   }
-  // (night: the Pokegear's dots, thinning out from the top)
+  // (night: the Pokegear's dots, thinning out from the top, at both sides)
   if (dark > 0.5) {
-    WHP vec2 g = fract(p / 3.2) - 0.5;
-    f += (c1 * 0.3 + vec3(0.10)) * ink(length(g) * 3.2 - 0.42) * smoothstep(h * 0.42, 0.0, p.y) * smoothstep(w * 0.25, w, p.x) * 0.55;
+    WHP vec2 g = fract(vec2(q.x, p.y) / 3.2) - 0.5;
+    f += (n1 * 0.3 + vec3(0.10)) * ink(length(g) * 3.2 - 0.42) * smoothstep(h * 0.42, 0.0, p.y) * smoothstep(w * 0.14, w * 0.5, q.x) * 0.55;
   }
   return vec4(f, alpha);
 }

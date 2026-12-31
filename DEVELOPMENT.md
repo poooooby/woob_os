@@ -3899,8 +3899,11 @@ from the carts:
   octagon), `K.slant` is a box with a small corner in Johto (`K.corner(h)`, a quarter of the height, 4 at most: keys, tabs and
   titles as glossy capsules looked like a toy's: the owner), `K.slash` a Poké Ball's rings there, `K.echo` the two bars after a plate, the
   title's `MV.stepLine`, `MV.shapeRing` round what's chosen, `K.slate()` a plain key's colour, `MV.BOARD` a tab board's.
-- **Behind a screen:** `src/ground_shaders.lua` (`K.setGrounds`), one quad over the whole box: waves, a Poké Ball and a
-  Pokégear's dots; a grid, its lights and the leaning plates. The dot-and-band backdrop where no shader can be made.
+- **Behind a screen:** `src/ground_shaders.lua` (`K.setGrounds`), one quad over the whole box: in Johto a Poké Ball in
+  the middle and waves along the foot, mirrored (in its corner, on a ground in the screen's full colour, it looked
+  lopsided, and an orange's was a tan: the owner), day porcelain with a sixth of the screen's colour and less of a warm
+  one, night deep in the colour (a warm one mostly slate: a brown otherwise) with the Pokégear's dots -- a window with a
+  big ball of its own leaves it out there (the party); in Unova a grid, its lights and the leaning plates. The dot-and-band backdrop where no shader can be made.
 - **A male's blue** is `{ 24, 124, 250 }` in a window's colours, never the system blue: that one is the accent, drawn as
   the screen's colour.
 - **Panes, keys, dialogue boxes:** `S.box(scene, pane, form)` (`src/dialogue_shaders.lua`) with `#define JOHTO` /

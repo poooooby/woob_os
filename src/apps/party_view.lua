@@ -960,8 +960,8 @@ return function(K, env, T, A, sumView)
     K.backdrop(body, clock, mv.r, mv.g, mv.b, mv.r2, mv.g2, mv.b2)
     K.scissor(body)
     -- (the party's own: a large Poké Ball turning slowly behind the cards, a smaller one by it, in the
-    -- chosen one's colour)
-    if Art then
+    -- chosen one's colour; HeartGold / SoulSilver's ground has a ball in its middle already)
+    if Art and K.shape() ~= "johto" then
       BALL_BG[1], BALL_BG[2], BALL_BG[3] = mv.r * 255 * 0.85, mv.g * 255 * 0.85, mv.b * 255 * 0.85
       local big = min(h * 1.15, w * 0.9)
       Art.pocket("POKE_BALLS", x + w * 0.68, y + h * 0.6, big, clock * 0.035, BALL_BG, 0.2)

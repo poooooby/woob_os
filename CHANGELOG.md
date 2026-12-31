@@ -45,8 +45,9 @@ All notable changes to this mod are documented here, in
   and its arrow in the field, the story's roadblocks signed, and Map Objectives for every place.
 - **Four themes after the DS games:** HeartGold, SoulSilver, Unova White and Unova Black, on every game, under Theme (the
   option, Settings > Display > Appearance, or the setup page).
-  - **HeartGold** (light) and **SoulSilver** (dark) are all curves: one colour a screen with waves and a big Poké Ball
-    behind it, broad round frames on ivory or deep sea blue, a red ring round what's chosen, buttons, tabs and titles
+  - **HeartGold** (light) and **SoulSilver** (dark) are all curves: a big Poké Ball and waves behind every screen, the
+    same on both sides, on porcelain with gold lines or deep colours with silver ones, a touch of the screen's own colour
+    in it, broad round frames on ivory or deep sea blue, a red ring round what's chosen, buttons, tabs and titles
     with small, neat corners. The touch controls lie on a battle court, porcelain with gold lines or slate with silver:
     FIGHT's foot arches over BAG, RUN and POKéMON along the court's own wave, the moves are drawn in a little at the
     waist, and the touch START menu's keys are in quiet, warm (HeartGold) or cool (SoulSilver) colours.

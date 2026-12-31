@@ -1185,6 +1185,11 @@ do
   -- (back from one of the game's screens: there at once)
   Sh.openWatch(s)
   T.check(Wt.state().hello == nil and Wt.state().booted, "the next time: no welcome")
+  Wt.state().booted = false
+  Wt.sheet("notes")
+  T.check(Wt.state().booted, "a sheet asked for during a welcome: at once, not through it")
+  Wt.state().sheet = nil
+  if Wt.drawer and Wt.drawer.reset then Wt.drawer.reset() end
   draw(30)
   Wt.state().ctx.over(function(reopen) reopen() end)
   T.check(Wt.isOpen() and Wt.state().riseAt == nil, "back from one of the game's screens: at once")
