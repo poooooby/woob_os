@@ -335,9 +335,9 @@ return function(mod, deps)
         end
       end
     end
-    -- (the party and the Bag: ours over the START menu, else the game's own)
+    -- (the party, the Bag and OPTIONS: ours over the START menu, else the game's own)
     for _, e in ipairs(rows) do
-      if (e.id == "party" or e.id == "bag") and e.onSelect then
+      if (e.id == "party" or e.id == "bag" or e.id == "options") and e.onSelect then
         local orig, kind = e.onSelect, e.id
         e.onSelect = function(...)
           if H.menuRow and H.menuRow(kind) then return end

@@ -18,7 +18,7 @@ All notable changes to this mod are documented here, in
   And the modern Pokémon menu, summary and Bag, in battles too (each Ball's chance, how each Pokémon fares): field moves, items, TMs, evolution stones, held items
   and letters, all eight pockets, and Pokémon, moves and items from other mods.
   And the real shops, every counter with its own goods, and selling from the Bag. And the trainer card,
-  with the game's own a button away for signing it.
+  with the game's own a button away for signing it. And OPTIONS, with Controls and every mod's options.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your
   Pokémon on it, the Bag, Pokémon and Run; your moves in their types' colours with their PP; whom to aim at in a double

@@ -150,7 +150,7 @@ return function(ctx, env)
     return true
   end
   if model.kind == "options" then
-    local top = model.build(openPage)
+    local top = model.build(openPage, ui)
     top.title = T("opt.title")
     push(top)
     Os.inWindow = W.openMod

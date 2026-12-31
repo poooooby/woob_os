@@ -52,7 +52,9 @@ backup of your save, and please report what you find.
 - **The real shops:** a clerk's BUY opens that counter's own goods full screen, department stores and the herb shop too.
 - **The trainer card:** your stars, Johto's Badges and Kanto's, and your records. **Classic** (START) is the game's own card,
   where you can sign it.
-- **Still the game's own:** its battle screen, the Pokégear's map and OPTIONS.
+- **OPTIONS**, with Controls (X and Y too) and every mod's options in it. The palettes and shaders open the game's own
+  pages. Mods are turned on and off in the launcher.
+- **Still the game's own:** its battle screen and the Pokégear's map.
 
 ## Item pictures on the Game Boy games
 

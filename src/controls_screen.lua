@@ -7,7 +7,7 @@
 -- an action left off) as the engine's screen reads it.
 --
 --   Ct = ControlsScreen(engine, deps)   deps: Os (src/options_screen.lua's, for its sentence case), T, gen
---                                       (1 | 2 | 3), noId (src/gb/host.lua's H.noId, Game Boy), log
+--                                       (1 | 2 | 3 | 4), noId (src/gb/host.lua's H.noId, Game Boy), log
 --   Ct.raw(options, def) -> key, pad, changed, the pad the player's own (SDL's names; def one of the engine's
 --        BindingsMenu buttons) ; Ct.keyWords(key, short) / Ct.padWords(pad, own) -> their words, the one set of names (src/hint_keys.lua uses them)
 --   Ct.page(game, options) -> the window's page | nil
@@ -104,7 +104,7 @@ return function(engine, deps)
 
   -- the options the bindings live in: Gen 3's engine options, the Game Boy games' save's
   local function optionsOf(game, given)
-    if gen == 3 then
+    if gen >= 3 then
       if type(game) == "table" and type(game.options) == "table" then return game.options end
       return type(given) == "table" and given or nil
     end
@@ -123,12 +123,12 @@ return function(engine, deps)
     -- (the engine's screen's game: its options under save.options, as its own Gen 3 screen hands them; nothing of
     -- it is ever pushed)
     local proxy = game
-    if gen == 3 then
+    if gen >= 3 then
       proxy = setmetatable({ save = { options = options }, input = game.input, data = false, writeOptions = write,
                              stack = { pop = function() end, top = function() return nil end, push = function() end } },
                            { __index = game })
     end
-    local ok, bm = pcall(BM.new, proxy, gen == 3 and { buttons = BM.GEN3_BUTTONS } or nil)
+    local ok, bm = pcall(BM.new, proxy, gen >= 3 and { buttons = gen == 4 and BM.DS_BUTTONS or BM.GEN3_BUTTONS } or nil)
     if not (ok and type(bm) == "table" and type(bm.items) == "table") then
       log("the modern CONTROLS: %s", tostring(bm))
       return nil

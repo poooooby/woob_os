@@ -460,6 +460,35 @@ Tc.open(game) check("after the Hall of Fame", #shown.sets == 2 and shown.sets[2]
 shown.classic() closeCard() check("Classic: the game's own card", own == 1)
 Tc.open = tcOpen
 
+-- ------- OPTIONS: the game's rows, its pages as ours
+local Controls = load("src/controls_screen.lua")(H.engine, { Os = { sentence = tostring }, T = T, gen = 4 })
+local OsM = load("src/options_screen.lua")(H.engine, { log = warn })
+local covers, optDone = {}, nil
+local okG, optGame = pcall(function()
+  local g = setmetatable({ options = { modOptions = {} }, menu = { extra = { { id = "zz", label = "ZZ", onSelect = function() own = own + 10 end } } },
+    writeOptions = function(s) s.wrote = (s.wrote or 0) + 1 return true end, applyOptions = function() end }, { __index = game })
+  g.dialogue = g.dialogue or require("src.core.game4.Dialogue").new(cart)
+  return g
+end)
+check("a game with OPTIONS", okG, optGame)
+local Ho = setmetatable({ game = function() return optGame end, cover = function(_, yes) covers[#covers + 1] = yes end, has = function() return true end }, { __index = H })
+local Go = load("src/gen4/options.lua")(Ho, OsM, { T = T, controls = Controls, on = function() return true end, log = warn,
+  Sh = { MAP_ID = "m", openFull = function(_, _, done, _, o) shown, optDone = o.menu, done return true end } })
+check("OPTIONS opens", Go.open() and shown ~= nil and shown.kind == "options")
+local opened, pushed, shut = nil, nil, 0
+local top = shown and shown.build(function(title, rows) opened = { title = title, rows = rows } end,
+  { push = function(pg) pushed = pg end, close = function() shut = shut + 1 optDone() end, refresh = function() end })
+local function row(rows, id) for _, r in ipairs(rows or {}) do if r.id == id then return r end end end
+check("its groups", top and row(top.rows, "group.speed") and row(top.rows, "group.speed").kind == "group" and row(top.rows, "launcher") ~= nil)
+row(top.rows, "group.speed").activate()
+local ts = row(opened and opened.rows, "textSpeed")
+local was = p.settings[1] ts.step(nil, 1) check("text speed is the save's", p.settings[1] ~= was and ts.value() ~= nil) ts.step(nil, -1)
+row(top.rows, "controls").activate() check("CONTROLS: the DS's buttons, ours", pushed and row(pushed.rows, "bind.x") ~= nil and row(pushed.rows, "bind.y") ~= nil)
+row(top.rows, "group.graphics").activate() row(opened.rows, "colors").activate()
+check("a page of the game's: its own screen up", covers[1] == true and optGame.menu.recomp == shown.own and #shown.own.pages == 2)
+shown.own:pop() Go.tick() check("and ours again", covers[2] == false and optGame.menu.recomp == nil)
+own = 0 top.rows[1].activate() check("a mod's row: ours closed first", shut == 1 and own == 10 and not Go.isOpen() and optGame.menu == nil, own)
+
 check("nothing failed on the way", #warned == 0, warned[1])
 print(bad == 0 and ("gen4_menus_test: %d checks passed"):format(n) or ("gen4_menus_test: FAILURES %d of %d (checks passed: %d)"):format(bad, n, n - bad))
 if bad > 0 then os.exit(1) end

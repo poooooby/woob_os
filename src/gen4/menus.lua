@@ -4,7 +4,7 @@
 -- While the game puts up a screen of its own over ours -- a letter, an evolution, the Berry Pots, another mod's -- our
 -- state leaves the engine's stack, so that screen has the buttons and the picture, and comes back after it.
 --
---   Mn = menus(host, Gd, deps)   deps: Sh, os, battle (battle.lua's), shop (realshop.lua's), card() (trainercard.lua's), on(kind, battle) ("party" | "bag" | "summary"), log, now
+--   Mn = menus(host, Gd, deps)   deps: Sh, os, battle (battle.lua's), shop (realshop.lua's), card() (trainercard.lua's), options() (options.lua's), on(kind, battle) ("party" | "bag" | "summary"), log, now
 --   Mn.open("party" | "bag") -> opened ; Mn.window() -> the window | nil ; Mn.covered() ; Mn.tick() each frame ; Mn.install()
 
 return function(H, Gd, deps)
@@ -110,7 +110,13 @@ return function(H, Gd, deps)
 
   function Mn.install()
     if deps.card then deps.card().install() end
-    H.menuRow = Mn.open
+    H.menuRow = function(kind)
+      if kind == "options" then
+        local Go = deps.options and deps.options()
+        return Go ~= nil and Go.open()
+      end
+      return Mn.open(kind)
+    end
     -- (300:29, "Choose a Pokemon.": a script's, answered with one or with nobody)
     wrap("src.core.game4.Party", function(_, player, onClose, onTarget, prompt)
       local g = H.game()

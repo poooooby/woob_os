@@ -2154,6 +2154,12 @@ break under us; we follow it, or send it a PR. The DS games take only a mod of A
     its buttons would be; `Mn.tick` puts our window over one that has come up. Words are bank 5 on its Bag's pages and 6 on
     its party's. Left to the game: link battles, the lesson, the Frontier beside a partner. `Bt.chance` is the engine's own.
   - Selling (`Mart.sell`): the Bag with `location = "shop"`, bank 10's words, paid through `env.mart`.
+- **OPTIONS** (`src/gen4/options.lua`; option `menuOptions`): the engine's controller (`src.core.game4.Recomp.new`) is made
+  and kept unseen; its rows are the window's, and `host.stack` is a stand-in, so a page a row pushes becomes ours (a group,
+  CONTROLS over `BM.DS_BUTTONS`, a mod's options). Any other page (palettes, shaders) is lent the real controller as the
+  START menu's `recomp`, with our state covered (`H.cover`) until it's put away (`Go.tick`). A row that needs the menu gone
+  runs after ours has closed (`model.after`). `src.ui.OptionsMenu` isn't a mod's to load here: its type is the first
+  page's. No MODS screen: the engine turns mods on and off in its launcher. Driver scratchpad `hg_opts.lua`.
 - **The trainer card** (`src/gen4/trainercard.lua`; option `menuTrainerCard`): `TrainerCard.open` is wrapped (`Mn.wrap`) and
   answers nothing: the START menu stays under ours. Stars, records and dates are the engine's; the portrait and the Badges
   are drawn once from `a/0/4/9` and cut to their edges. `card.classic` (the window's button, START) opens the game's own

@@ -26,12 +26,12 @@ return function(mod, loadSibling, fontData)
   -- the apps' models of this game's (src/gen4), and the shared windows and models over them
   local G4, W4, M4 = {}, {}, {}
   for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio",
-                       "offscreen", "battle", "party", "bag", "menus", "realshop", "trainercard" }) do
+                       "offscreen", "battle", "party", "bag", "menus", "realshop", "trainercard", "options" }) do
     G4[k] = part("src/gen4/" .. k .. ".lua")
   end
   for _, k in ipairs({ "boxes", "boxes_view", "boxes_summary", "mail", "hall", "mart", "bank", "auction", "slots", "gts",
                        "challenges", "errands", "news", "appstore", "summary_ctl", "type_art", "pokedex", "pokedex_view", "phone", "radio",
-                       "menus", "party", "party_view", "bag", "bag_view", "trainercard", "scene_fx" }) do
+                       "menus", "party", "party_view", "bag", "bag_view", "trainercard", "scene_fx", "options" }) do
     W4[k] = part("src/apps/" .. k .. ".lua")
   end
   for _, k in ipairs({ "bank", "auction", "slots", "gts", "swarm", "journal", "challenges", "errands", "news" }) do
@@ -42,7 +42,7 @@ return function(mod, loadSibling, fontData)
   local FEATURES = {}
   for k in ("theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
-    .. "menuBag menuParty menuSummary menuBattle menuTrainerCard realShops"):gmatch("%S+") do FEATURES[k] = true end
+    .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops"):gmatch("%S+") do FEATURES[k] = true end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
   local T = makeI18n and makeI18n({
@@ -436,7 +436,12 @@ return function(mod, loadSibling, fontData)
   end
   -- (the hints' buttons: the player's own keys or controller buttons, src/hint_keys.lua)
   if SC.controlsScreen and SC.hintKeys and Kit.setHintKeys then
-    env.hintKeys = SC.hintKeys(engine, { Ct = SC.controlsScreen(engine, { T = T, gen = 3, log = warn }), gen = 3,
+    local makeOs, makeKeyboard = part("src/options_screen.lua"), part("src/keyboard.lua")
+    SC.options = makeOs and makeOs(engine, { log = warn }) or nil
+    env.keyboard = makeKeyboard and T and makeKeyboard(Kit, T) or nil
+    env.optionsScreen = SC.options
+    env.controlsScreen = SC.controlsScreen(engine, { Os = SC.options, T = T, gen = 4, log = warn })
+    env.hintKeys = SC.hintKeys(engine, { Ct = env.controlsScreen, gen = 3,
       game = function() return Host.game() end,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end })
     Kit.setHintKeys(env.hintKeys.now)
@@ -489,7 +494,7 @@ return function(mod, loadSibling, fontData)
       Sh = Sh, base = env.mart, T = T, makeShop = makeShop, themes = Themes, clerk = env.clerk, place = env.bx.placeName,
       standIn = Off.standIn, log = warn, on = function() return Sh.enabled() and SC.tree.on("realShops", true) end }) or nil
     env.realShop = Shop
-    Mn = G4.menus(Host, env.gd, { Sh = Sh, os = Off, battle = Bt, shop = Shop, card = function() return SC.card end, log = warn, now = env.now,
+    Mn = G4.menus(Host, env.gd, { Sh = Sh, os = Off, battle = Bt, shop = Shop, card = function() return SC.card end, options = function() return SC.gameOptions end, log = warn, now = env.now,
       on = function(kind, battle)
         if battle and SC.tree.menu("menuBattle") ~= true then return false end
         return Sh.enabled() and SC.tree.menu(KEY[kind]) == true
@@ -505,6 +510,19 @@ return function(mod, loadSibling, fontData)
     end
     env.trainerCard = SC.card
     Host.onTick = Mn.tick
+    -- (OPTIONS: src/gen4/options.lua)
+    if G4.options and W4.options and SC.options then
+      Apps.register({ id = "options", labelKey = "opt.title", label = "Options", glyph = "pokeball",
+                      color = { 142, 142, 147 }, order = 99, pad = false, available = function() return false end,
+                      window = function(ctx, e) return W4.options(ctx, e) end })
+      local Go = G4.options(Host, SC.options, { Sh = Sh, T = T, controls = env.controlsScreen, log = warn,
+        on = function() return Sh.enabled() and SC.tree.menu("menuOptions") == true end })
+      SC.gameOptions = Go
+      Host.onTick = function()
+        Mn.tick()
+        Go.tick()
+      end
+    end
     SC.menus, SC.off = Mn, Off
   end
   Host.install()
@@ -554,6 +572,6 @@ return function(mod, loadSibling, fontData)
   end
   mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
                         settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host,
-                        sceneHost = SC.host, tree = SC.tree, menus = SC.menus, off = SC.off, play = Play,
+                        sceneHost = SC.host, tree = SC.tree, menus = SC.menus, off = SC.off, options = SC.gameOptions, play = Play,
                         post = function(kind, data) if Nt then Nt.push(kind, data) end end }
 end
