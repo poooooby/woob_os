@@ -2426,6 +2426,9 @@ views' numbers, 18 Fairy.
   is below it. On the panel beside a triple battle's own keys the word is its first half (MEGA) when the whole would be too
   small to read.
 
+**The Pokedex** there asks WoobleDex for two things more (`env.wooble()`, its exports or nil): `formLabel(slot)` for the forms
+that share a species' page (`Dx.forms`; by their ids without it), and `registerOwned(session)` as the window is made.
+
 ## The real shops
 
 Every shop counter opens the Mart window full screen with that counter's model (`src/shop.lua`: the

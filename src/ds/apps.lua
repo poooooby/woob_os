@@ -130,7 +130,13 @@ return function(d)
   -- the Pokedex (src/gen4/dex.lua), and its Size tab's trainer
   local makeSize = load("src/size_art.lua")
   env.sizeArt = makeSize and makeSize(mod, Kit) or nil
-  env.dex = G4.dex and G4.dex(Host, Gd, { T = T, port = Port, place = Play and Play.place or nil }) or nil
+  env.dex = G4.dex and G4.dex(Host, Gd, { T = T, port = Port, place = Play and Play.place or nil,
+    -- (what WoobleDex calls a form of its own: "GALARIAN")
+    formLabel = function(sp)
+      local wd = env.wooble and env.wooble()
+      local ok, label = pcall(wd and wd.formLabel or function() end, sp)
+      return ok and type(label) == "string" and label ~= "" and label or nil
+    end }) or nil
   -- the Professor's PC (Black / White's; the Johto games' has no such line)
   env.help = G4.help and G4.help(Host, Gd, { pixels = G4.pixels and G4.pixels(Host), titled = T and T.titled, log = warn }) or nil
   env.oak = G4.prof and env.dex and G4.prof(Host, Gd, function() return env.dex end) or nil

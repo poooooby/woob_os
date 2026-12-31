@@ -163,6 +163,11 @@ return function(mod, loadSibling, fontData)
   local function wallpaperFit() return Settings and Settings.get("wallpaperFit", "fill") or "fill" end
   env = {
     K = Kit, session = session, now = function() return love and love.timer and love.timer.getTime() or 0 end,
+    -- (what WoobleDex offers, when it's here)
+    wooble = function()
+      local ok, m = pcall(function() return mod.find and mod.find("national_dex_gen3") end)
+      return ok and type(m) == "table" and type(m.exports) == "table" and m.exports or nil
+    end,
     -- (a sound that means something is felt too: src/haptics.lua; haptic(kind) is the rest)
     se = function(name, alt)
       Host.se(name, alt)
@@ -338,7 +343,12 @@ return function(mod, loadSibling, fontData)
     news = env.news and W4.news or nil,
     phone = env.phone and W4.phone or nil,
     phoneAvailable = env.phone and function(ctx) return env.phone.available(ctx.session or session()) end or nil,
-    pokedex = env.dex and W4.pokedex and W4.pokedex_view and function(ctx, e) return W4.pokedex(ctx, e, W4.pokedex_view) end or nil,
+    pokedex = env.dex and W4.pokedex and W4.pokedex_view and function(ctx, e)
+      -- (WoobleDex's Register Owned, when it's on: what's in the party and the Boxes counted as caught)
+      local wd = env.wooble()
+      if wd and wd.registerOwned then pcall(wd.registerOwned, ctx.session or session()) end
+      return W4.pokedex(ctx, e, W4.pokedex_view)
+    end or nil,
     pokedexAvailable = env.dex and function(ctx)
       return env.dexOption() and env.dex.available(ctx.session or session())
     end or nil,
@@ -597,8 +607,7 @@ return function(mod, loadSibling, fontData)
         eff = function()
           local g = Host.game()
           local dex = g and g.mods and g.mods.modOptions and g.mods.modOptions.national_dex_gen3
-          local okD, there = pcall(function() return mod.find and mod.find("national_dex_gen3") end)
-          if type(dex) == "table" and dex.type_hints == false and okD and there then return "off" end
+          if type(dex) == "table" and dex.type_hints == false and env.wooble() then return "off" end
           return option("touchMatchup", "limited")
         end })
       mod.events:on("battle.damage_dealt", function(ev) SC.bu.on("battle.damage_dealt", ev) end)
@@ -869,8 +878,8 @@ return function(mod, loadSibling, fontData)
   if env.bx then
     SC.more = part("src/ds/more_boxes.lua")({ log = warn, changed = function() env.bx.reload() end,
       boxes = function()
-        local m = mod.find and mod.find("national_dex_gen3")
-        return m and m.exports and m.exports.boxes or nil
+        local wd = env.wooble()
+        return wd and wd.boxes or nil
       end,
       up = function()
         if Desktop.isOpen() or Watch.isOpen() or Host.waiting() then return true end

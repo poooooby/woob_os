@@ -525,6 +525,20 @@ do
   check("Unown's letters", #un == 28 and un[27].name == "!" and un[27].seen and not un[2].seen)
   local rotom = Dx.forms(b.lists.national[479], p)
   check("Rotom's forms", #rotom == 6 and rotom[3].seen and not rotom[2].seen, rotom[3].name)
+  -- (WoobleDex: a regional form shares its species' page, named as it names it, else by its id)
+  do
+    local list, page, id, wd = Gd.addedList, Gd.page, Gd.speciesId, env.wooble
+    local names = { [2001] = "SLOWPOKE_GALAR", [2002] = "SLOWPOKE_PHD", [2003] = "SLOWPOKE_RUBY_CREAM" }
+    Gd.addedList = function() return { 2001, 2002, 2003 } end
+    Gd.page = function(sp) return names[sp] and 79 or page(sp) end
+    Gd.speciesId = function(sp) return names[sp] or id(sp) end
+    env.wooble = function() return { formLabel = function(sp) return sp == 2001 and "GALARIAN" or sp == 2002 and "PHD" or nil end } end
+    local f = Dx.forms(b.lists.national[79], p)
+    check("WoobleDex's names for its forms", #f == 4 and f[2].name == "Galarian" and f[3].name == "Ph. D." and f[4].name == "Ruby Cream", f[2] and f[2].name)
+    env.wooble = function() return { formLabel = function() error("no") end } end
+    check("by its id without one", Dx.forms(b.lists.national[79], p)[2].name == "Galar")
+    Gd.addedList, Gd.page, Gd.speciesId, env.wooble = list, page, id, wd
+  end
   if os.getenv("DEX") then
     for _, sp in ipairs({ 25, 19, 16, 129, 190, 214, 74, 193, 152, 386 }) do
       local e = b.lists.national[sp]

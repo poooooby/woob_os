@@ -392,12 +392,14 @@ return function(H, Gd, deps)
       out[#out + 1] = { sp = sp + Gd.FORM * f, name = Gd.title(name or "?"), base = f == 0 or nil, seen = known,
                         caught = known and e.caught }
     end
-    -- (a page's seen and caught marks are the page's: a mod's form goes by them; named by its id, less the species')
+    -- (a page's seen and caught marks are the page's: a mod's form goes by them; named as WoobleDex names it, else by its
+    -- id, less the species')
     local own = shared and (Gd.speciesId(sp) or "") .. "_" or ""
     for _, k in ipairs(shared or {}) do
       local word = Gd.speciesId(k) or ""
       if word:sub(1, #own) == own then word = word:sub(#own + 1) end
-      word = word:gsub("_", " "):lower():gsub("%f[%w]%l", string.upper)
+      word = deps.formLabel and deps.formLabel(k) or word:gsub("_", " ")
+      word = word == "PHD" and "Ph. D." or word:lower():gsub("%f[%w]%l", string.upper)
       out[#out + 1] = { sp = k, name = word ~= "" and word or Gd.speciesName(k), seen = e.seen, caught = e.caught }
     end
     return out

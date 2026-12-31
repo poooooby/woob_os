@@ -56,6 +56,8 @@ All notable changes to this mod are documented here, in
 - **WoobleDex's Mega Evolution, Z-Moves, Ultra Burst and Terastallization on the DS games:** a button beside the moves in
   Battle UI (R, and L for the next one) and on Touch Battle's panel, with the moves renamed as they'll be. The health box
   wears the change, with its new types, and the panel stays up under a cut-in: tap it to skip.
+- **The Pokédex on the DS games** calls WoobleDex's forms by their names (Alolan, Galarian, Hisuian), and with its Register
+  Owned on, counts what's in your party and Boxes as caught when it opens.
 - **R-Bay** sells Unova's legendary and mythical Pokémon as legends and myths.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your
