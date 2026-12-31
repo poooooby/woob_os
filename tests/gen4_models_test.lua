@@ -69,7 +69,7 @@ local shared, G4 = {}, {}
 for _, k in ipairs({ "bank", "auction", "slots", "gts", "swarm", "journal", "challenges", "errands", "news" }) do
   shared[k] = load("src/" .. k .. ".lua")
 end
-for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio" }) do
+for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio", "photos" }) do
   G4[k] = load("src/gen4/" .. k .. ".lua")
 end
 local Play = load("src/ds/apps.lua")({ mod = mod, env = env, host = H, kit = env.K, T = T, settings = nil,
@@ -553,6 +553,53 @@ do
   check("closed on a station: it plays on", game.audio.radio ~= nil and not Rd.isOpen())
   check("the needle's place kept", Rd.open() and Rd.knob() == 28, Rd.knob())
   Rd.close()
+end
+-- ------- the Photo Album
+do
+  local Ph, A = env.photos, require("src.core.game4.PhotoAlbum")
+  local s = game.player
+  check("no photos", Ph.count(s) == 0)
+  s.party = s.party or {}
+  for i, id in ipairs({ 14, 20, 48 }) do
+    local photo = A.record(game, id)
+    photo.year, photo.month, photo.day = 2026, i + 1, 9
+    table.insert(A.photos(s), photo)
+  end
+  local list = Ph.list(s)
+  check("three, the save's own list", Ph.count(s) == 3 and list == A.photos(s))
+  local w = Ph.about(list[1])
+  check("where and when", w.place ~= "" and w.month == 2 and w.day == 9 and w.year == 2026 and Ph.about(list[1]) == w, w.place)
+  check("who stood there", #w.mons == #(list[1].mons or {}) or #w.mons < #list[1].mons, #w.mons)
+  check("nothing to paint with here: said once, no error", Ph.paint(list[1], 0) == false)
+  local played = {}
+  local was = game.audio
+  game.audio = { play = function(_, map) played[#played + 1] = map end }
+  local W = load("src/apps/photos.lua")({ session = s }, { photos = Ph, T = T, K = { textCache = function(f) return f end,
+    swipeTo = function(_, phase, dx, _, turn) if phase == "released" then turn(dx < 0 and 1 or -1) end end } })
+  local st, AR = W.state, W.A
+  local function press(k) return W.input({ wasPressed = function(_, b) return b == k end }, {}) end
+  local function nav(d) return W.input({ wasPressed = function() return false end }, { [d] = true }) end
+  local a, b, c = list[1], list[2], list[3]
+  nav("right") check("the next one", st.pick == 2)
+  press("a") check("looked at, its place's tune", st.look and played[1] == b.map)
+  nav("right") nav("right") check("the last", st.pick == 3 and played[2] == c.map and #played == 2)
+  check("a swipe back", W.swipe("begin", 0) == true and (W.swipe("released", 40) or st.pick == 2))
+  press("select") check("picked up, off the wall", st.move == 2 and not st.look)
+  nav("left") press("a") check("traded places", list[1] == b and list[2] == a and st.move == nil and st.pick == 1)
+  press("select") nav("right") press("b") check("B: where it was", st.pick == 1 and st.move == nil and list[1] == b)
+  W.tap(AR.PHOTO + 3) check("a tap looks", st.look and st.pick == 3)
+  press("start") check("asked first", st.sure and #list == 3)
+  press("b") check("kept", not st.sure and st.look and #list == 3)
+  W.tap(AR.DEL) W.tap(AR.YES) check("deleted, the one before shown", #list == 2 and st.look and st.pick == 2)
+  W.tap(AR.PIC) check("the picture: back", not st.look)
+  check("only B closes", press("b") == false)
+  st.look = true press("start") press("a") press("start") press("a")
+  check("none left", #list == 0 and not st.look and press("b") == false and press("a") == true)
+  W.close()
+  local months = 0
+  for _ in T("photos.months"):gmatch("[^,]+") do months = months + 1 end
+  check("twelve months", months == 12)
+  game.audio = was
 end
 for name, err in pairs(errors) do check("the engine's " .. name, false, err) end
 print(("%d/%d checks passed  (woob_os gen4 models)%s"):format(n - bad, n, bad > 0 and "  FAILURES" or ""))

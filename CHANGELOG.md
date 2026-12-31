@@ -12,7 +12,8 @@ All notable changes to this mod are documented here, in
   (with the game's wallpapers), Mail, the Mart, the Bank, R-Bay, GTS, the Casino, Errands, Challenges, the News, the Hall
   of Fame, the Pokédex (Johto and National, moves, evolutions, forms, and where to find each one by the time of day, the
   rods, Rock Smash and Headbutt), the Phone and the Radio. START's Pokédex is WoobOS's, the game's own a button away.
-  Ball Capsules and the Photo Album open the game's own from the desktop; the Pokégear is an app on WoobPad.
+  The Photo Album shows Cameron's photos as prints on a board, each one's scene alive when you open it. Ball Capsules open
+  the game's own from the desktop; the Pokégear is an app on WoobPad.
   And the 3D map: Johto and Kanto from the game's own land, buildings and light, by day and by night, in the Map app, for
   Fly and for the Pokémon Center's wall map.
   Between the towns and routes lies open country: coasts, lakes, hills, woods and mountains in the game's own colours.

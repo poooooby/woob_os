@@ -172,6 +172,9 @@ R//OCKET.EXE's Pokémon are drawn by the artists of PMD SpriteCollab: [who drew 
 ## The classics
 
 - 📟 **Oak's PC** (Professor Juniper's on Black and White) and 🏆 **Hall of Fame**, as the game has them.
+- 📷 **Photo Album** (HeartGold and SoulSilver): the photos taken with Cameron, as prints on a board. Open one to see that
+  day's scene again, the water moving and the place's tune playing, with who stood beside you. Trade two around to sort
+  them, or delete one.
 - 🛋️ **Decorate** at your bedroom PC.
 - 🕹️ **PC Games:** with the PC Games mod installed, its games get an icon too. On a phone with no controller,
   the game's on-screen buttons stay up to play them.

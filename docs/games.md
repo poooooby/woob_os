@@ -41,8 +41,8 @@ backup of your save, and please report what you find.
 
 - **The PC and WoobPad**, on one screen or two, with the themes, wallpapers, languages and Settings.
 - **The apps:** Boxes, Mail, the Mart, the Bank, R-Bay, GTS, R//OCKET.EXE, Errands, Challenges, the News, the Hall of
-  Fame, the Pokédex, the Phone and the Radio. The Pokégear is an app on WoobPad, and Ball Capsules and the Photo
-  Album open the game's own screens, once you have a Seal or a photo.
+  Fame, the Pokédex, the Phone and the Radio. The Pokégear is an app on WoobPad, and the
+  **[Photo Album](apps.md)** is there once you have a photo. Ball Capsules open the game's own screen, once you have a Seal.
 - **The 3D map** of Johto and Kanto, made of the game's own land, buildings and light, day and night. It's an app on the PC
   and WoobPad, and it opens for Fly and for the map on a Pokémon Center's wall (**START** there for the game's own). It
   turns as far as the land has sides to show. Markers work, and the [GPS](map.md) knows both regions, their roadblocks and
