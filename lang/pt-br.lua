@@ -2988,6 +2988,7 @@ return {
     ["start.saved"] = "Jogo salvo",
     ["start.save_failed"] = "Não foi possível salvar o jogo",
     ["start.run_on"] = "Correr: sim",
+    ["start.ready"] = "Acesso rápido",
     ["start.run_off"] = "Correr: não",
     ["title.continue"] = "Continuar",
     ["title.new"] = "Novo jogo",

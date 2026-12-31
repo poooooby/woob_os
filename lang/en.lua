@@ -3003,6 +3003,7 @@ return {
     ["start.saved"] = "Game saved",
     ["start.save_failed"] = "The game couldn't be saved",
     ["start.run_on"] = "Run: On",
+    ["start.ready"] = "Ready",
     ["start.run_off"] = "Run: Off",
     ["title.continue"] = "Continue",
     ["title.new"] = "New Game",

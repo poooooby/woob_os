@@ -139,6 +139,18 @@ return function(under)
       return it.desc
     end
 
+    -- (where a save stands, as the game's own cards have it: the first chapters' places go by a word)
+    local EARLY = { home = 32, bedroom = 32, lab = 35, bianca = 34 }
+    function Gd.placeOf(s)
+      local g = H.game()
+      if s.map == "route" or s.map == "town" then return Gd.placeName(s.map == "town" and 4 or 14) end
+      if EARLY[s.map] then
+        return Gd.clean((call(g.text.get, g.text, 428, EARLY[s.map], true) or ""):gsub("{0100:0}", function() return tostring(s.name or "") end))
+      end
+      local z = call(g.field.zone, g.field, s.map)
+      return z and z.place and Gd.placeName(z.place) or nil
+    end
+
     -- (where one was met, by the numbers it's kept with; the player's own house has their name in it)
     function Gd.placeName(id)
       local V = engine("src.core.game5.menu.SummaryView")

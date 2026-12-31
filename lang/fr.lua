@@ -2988,6 +2988,7 @@ return {
     ["start.saved"] = "Partie sauvegardée",
     ["start.save_failed"] = "La sauvegarde a échoué",
     ["start.run_on"] = "Course : oui",
+    ["start.ready"] = "Accès rapide",
     ["start.run_off"] = "Course : non",
     ["title.continue"] = "Continuer",
     ["title.new"] = "Nouvelle partie",

@@ -2989,6 +2989,7 @@ return {
     ["start.saved"] = "Spiel gespeichert",
     ["start.save_failed"] = "Speichern fehlgeschlagen",
     ["start.run_on"] = "Rennen: An",
+    ["start.ready"] = "Schnellzugriff",
     ["start.run_off"] = "Rennen: Aus",
     ["title.continue"] = "Fortsetzen",
     ["title.new"] = "Neues Spiel",

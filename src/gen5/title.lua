@@ -44,17 +44,6 @@ return function(H, Gd, deps)
   function port.index() local g = menu() return g and g.cursor or 1 end
   function port.set(i) local g = menu() if g and g.mode == "titlesave" then g.cursor = i end end
 
-  -- (where the save was made, as the game's own card has it: the first chapters' places go by a word)
-  local EARLY = { home = 32, bedroom = 32, lab = 35, bianca = 34 }
-  local function place(g, s)
-    if s.map == "route" or s.map == "town" then return Gd.placeName(s.map == "town" and 4 or 14) end
-    if EARLY[s.map] then
-      return Gd.clean((call(g.text.get, g.text, 428, EARLY[s.map], true) or ""):gsub("{0100:0}", function() return tostring(s.name or "") end))
-    end
-    local z = call(g.field.zone, g.field, s.map)
-    return z and z.place and Gd.placeName(z.place) or nil
-  end
-
   function port.card()
     local g = menu()
     local s = g and g.continue
@@ -62,7 +51,7 @@ return function(H, Gd, deps)
     local time = floor(tonumber(s.playtime) or 0)
     local c = { name = tostring(s.name or ""), money = floor(tonumber(s.money) or 0), hours = floor(time / 3600),
                 minutes = floor(time / 60) % 60, badges = {}, mons = {}, bars = {} }
-    c.place = call(place, g, s)
+    c.place = call(Gd.placeOf, s)
     -- (the Pokedex is Juniper's gift, the story's fourth step: the game's own rule for this card)
     if (tonumber(s.stage) or 0) >= 4 then
       local n = 0

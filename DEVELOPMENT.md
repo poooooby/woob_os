@@ -2196,7 +2196,13 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
 - **The New Game screens** (`newgame.lua`): the backgrounds "intro", "selector", "gender", "name". Juniper is the picture
   the game's own drawing has just made (`intro.image`, it's running underneath); the boy and the girl are the pictures of
   its turning model (`int_main_m.2` / `_f.2`, both loaded by a pose at its halfway frame); Cheren and Bianca its cells.
-- Tests `tests/gen5_host_test.lua`, `tests/gen5_title_test.lua [black|white]`, `tests/gen5_dialogue_test.lua [black|white]`, `tests/gen5_scenes_test.lua [black|white]`, `tests/gen5_battlepad_test.lua [black|white]`, `tests/gen5_battleui_test.lua [black|white]`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
+- **Touch START and SAVE** (`startpad.lua`, the engine's field menu and `SaveWindow` in start_menu's and save_menu's shape,
+  as Gen 4's): hidden as the dialogue is, a mode it has no words for between `DSRender.begin` and `DSHost.hud`; the menu's
+  last ticks and the fade that follows it are hidden too when the menu was ours, and so is the menu under WoobPad. The
+  save is written in the very answer to its question, so that answer waits until "Saving" has been drawn. A tap has our
+  sound: the game's own is kept quiet for that press.
+- **START's Pokedex** (`menus.lua` `dex`): choice 3 of `Game5:menuAction`, and of `Apps.open` from the Ready list.
+- Tests `tests/gen5_host_test.lua`, `tests/gen5_startpad_test.lua [black|white]`, `tests/gen5_title_test.lua [black|white]`, `tests/gen5_dialogue_test.lua [black|white]`, `tests/gen5_scenes_test.lua [black|white]`, `tests/gen5_battlepad_test.lua [black|white]`, `tests/gen5_battleui_test.lua [black|white]`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
   save check after each model's changes; `DEX=1` prints pages).
 
 ## HeartGold and SoulSilver (2026-12-30)

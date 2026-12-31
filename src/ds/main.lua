@@ -10,7 +10,7 @@ local OWN = { host = true, art = true, pixels = true, mail = true, hall = true,
               -- (Gen 4's with what differs put over them, or its very own)
               data = "over", port = "over", items = "over", boxes = "over", play = "over", dex = "over", mart = "gen4",
               party = "over", bag = true, menus = true, offscreen = true, battle = true, battleui = true, battlepad = true, realshop = true, trainercard = "over", options = "over",
-              pokecenter = true, scenes = true, dialogue = true, title = true, newgame = true }
+              pokecenter = true, scenes = true, dialogue = true, title = true, newgame = true, startpad = true }
 
 return function(mod, loadSibling, fontData)
   local gen = mod.generation == 5 and 5 or 4
@@ -61,7 +61,7 @@ return function(mod, loadSibling, fontData)
   local FEATURES = {}
   local HAS5 = "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features swarms modernUi modernMenus pokedex "
-    .. "menuBag menuParty menuSummary menuBattle touchBattle battleUi battleNumbers touchMatchup realShops menuTrainerCard menuOptions pokecenter menuEvolution menuCatch dialogueBoxes titleMenu"
+    .. "menuBag menuParty menuSummary menuBattle touchBattle battleUi battleNumbers touchMatchup realShops menuTrainerCard menuOptions pokecenter menuEvolution menuCatch dialogueBoxes titleMenu touchStart"
   for k in (gen == 5 and HAS5 or "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops fieldGps "
@@ -658,14 +658,14 @@ return function(mod, loadSibling, fontData)
       local view = SC.startPadView(Kit, env, { V = keys, words = words })
       view.page = SC.savePadView(Kit, env, { V = keys, words = words, P = view })
       local function wanted() return SC.tree.on("touchStart", false) end
-      local Fm = G4.startpad(Host, env.gd, { T = T, wanted = wanted, upper = Kit.upper, log = warn })
+      local Fm = G4.startpad(Host, env.gd, { T = T, now = env.now, wanted = wanted, upper = Kit.upper, log = warn })
       local function player() local g = Host.game() return g and g.player or nil end
       local d = { K = Kit, T = T, view = view, now = env.now, haptic = env.haptic, on = wanted, se = env.se, log = warn, safe = SC.safe,
         note = Fm.note, status = SC.condition, hp = function(mon) return env.gd.hp(mon), env.gd.maxHp(mon) end, egg = env.gd.isEgg,
         glyphs = function(name) return Icons ~= nil and Icons.has(name) end,
         order = function() return Settings and Settings.get("startOrder", nil) or nil end,
         saveOrder = function(text) if Settings then Settings.set("startOrder", text) end end,
-        place = function() return env.bx and env.bx.placeName and env.bx.placeName(player().map) or nil end,
+        place = Fm.place or function() return env.bx and env.bx.placeName and env.bx.placeName(player().map) or nil end,
         money = function()
           local n = math.floor(tonumber(player().money) or 0)
           return "₽" .. (T.commas and T.commas(n) or tostring(n))

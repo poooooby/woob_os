@@ -2996,6 +2996,7 @@ return {
     ["start.saved"] = "Spillet er lagret",
     ["start.save_failed"] = "Kunne ikke lagre spillet",
     ["start.run_on"] = "Løping: på",
+    ["start.ready"] = "Hurtigvalg",
     ["start.run_off"] = "Løping: av",
     ["title.continue"] = "Fortsett",
     ["title.new"] = "Nytt spill",

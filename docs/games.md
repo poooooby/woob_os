@@ -85,7 +85,8 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
 - **Most of the PC's apps:** Boxes with its summary, Mail, the Mart, the Bank, the GTS, R-Bay, Errands, Challenges, the
   News, the Casino, the Hall of Fame and the App Store, with the game's own Pokémon in motion.
 - **The Pokédex app:** Unova's numbers or the National ones, forms, hidden abilities, and where to find each Pokémon:
-  dark grass, rustling grass, rippling water, and the season it's there in.
+  dark grass, rustling grass, rippling water, and the season it's there in. It's the field menu's Pokédex too, with the
+  game's own on **Classic**.
 - **The Pokémon menu, the summary and the Bag** out in the field: items used on your team, a letter read or written, moves
   taught and forgotten, the Ready list, sorting, selling to a clerk, and the choices people in the game ask of you.
 - **In battles too:** each Ball's chance to catch, how each Pokémon fares against those across, and everyone who's out
@@ -109,6 +110,8 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
   with a box of their own for the Gym Leaders, the Elite Four, the Champion, Cheren and Bianca, N and Team Plasma.
 - **Title Menu** (off unless you turn it on): Continue with your trainer, party and Badges on it, New Game, Mystery Gift and
   Battle Competition; then Professor Juniper's introduction, with WoobOS's keyboard for your name.
+- **Touch START** (off unless you turn it on): the field menu as big keys, with the Ready list, WoobPad and your party on
+  them, and SAVE on a page of its own. On one screen; with both screens shown the menu is the game's own.
 - **Still the game's own:** the Town Map.
 
 ## Item pictures on the Game Boy games

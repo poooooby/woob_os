@@ -2988,6 +2988,7 @@ return {
     ["start.saved"] = "Partita salvata",
     ["start.save_failed"] = "Salvataggio non riuscito",
     ["start.run_on"] = "Corsa: sì",
+    ["start.ready"] = "Accesso rapido",
     ["start.run_off"] = "Corsa: no",
     ["title.continue"] = "Continua",
     ["title.new"] = "Nuova partita",

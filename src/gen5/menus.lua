@@ -223,13 +223,23 @@ return function(H, Gd, deps)
     return model and model.how or "menu", model and model.after or nil
   end
 
+  -- the Pokedex, in an event -> "menu" once it's put away | nil: the game's own (ours not opened, or Classic chosen)
+  local function dex(g)
+    if (tonumber(g.player.stage) or 0) < 4 or not Sh.openDex then return nil end
+    local classic = false
+    local m = Mn.ask(g, {}, function(done)
+      return Sh.openDex(nil, { session = g.player, onClose = done }, function() classic = true done() end)
+    end)
+    return m and not classic and "menu" or nil
+  end
+
   local CHOICE = { [1] = "party", [2] = "bag" }
   function Mn.install()
     Os.install()
     local g0 = H.game()
     local Game = g0 and getmetatable(g0) and getmetatable(g0).__index
     -- (chosen on the field menu: ours grows over it)
-    local plain = false
+    local plain, inDex = false, false     -- (inDex: the game's own Pokedex, asked for by us)
     Mn.wrap(type(Game) == "table" and Game or nil, "menuAction", function(g, choice)
       local Tc = deps.card and deps.card()
       if choice == 7 and Tc and Tc.ready and Tc.ready() and not g.script and not cur then
@@ -257,6 +267,21 @@ return function(H, Gd, deps)
         end)
         return true
       end
+      if choice == 3 and not g.script and not cur and (tonumber(g.player.stage) or 0) >= 4 then
+        g:event(function(game)
+          local how = dex(game)
+          if not how then
+            Os.fade(game)
+            inDex = true
+            local ok, got = pcall(engine("src.core.game5.Apps").open, game, 3, Os.fade)
+            inDex = false
+            if not ok then error(got, 0) end
+            how = got
+          end
+          if how == "menu" then game.afterEvent = function() H.reopenMenu(game) end end
+        end)
+        return true
+      end
       local kind = CHOICE[choice]
       if not kind or g.script or cur or not deps.on(kind) or kind == "party" and not g.player.party[1] then return nil end
       g:event(function(game)
@@ -272,6 +297,11 @@ return function(H, Gd, deps)
     end)
     -- (and from the Ready list, in an event already)
     Mn.wrap("src.core.game5.Apps", "open", function(g, choice)
+      if choice == 3 and not cur and not inDex then
+        local how = dex(g)
+        if not how then return nil end
+        return true, how
+      end
       if not CHOICE[choice] or cur then return nil end
       local page = g.bagPage
       local how = field(g, CHOICE[choice], page)

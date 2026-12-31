@@ -684,6 +684,31 @@ do
   lit = false shown = nil game:event(function(g) g.mode = "options" got = R.new(g) end) check("off: the game's", shown == nil and type(got) == "table" and got.pages ~= nil)
 end
 
+-- ------- START's Pokedex
+do
+  local Ap = require("src.core.game5.Apps")
+  rawset(Ap, "__woobOs_open", nil)
+  local was, theirs, shown, done, classic, lets, back = Ap.open, 0, 0, nil, nil, true, 0
+  Ap.open = function(_, c) if c == 3 then theirs = theirs + 1 end return "menu" end
+  H.reopenMenu = function(g) back = back + 1 g.mode = "menu" end
+  Mn = load("src/gen5/menus.lua")(H, Gd, { os = Os, party = env.party, T = T, log = warn, now = env.now, on = function(k) return on[k] end,
+    Sh = { MAP_ID = "m", openDex = function(_, o, orig) if not lets then return false end shown, done, classic = shown + 1, o.onClose, orig return true end } })
+  Mn.install()
+  local function settle() for _ = 1, 5 do Mn.tick() end if game.afterEvent and not game.script then local f = game.afterEvent game.afterEvent = nil f() end end
+  p.stage, game.mode, game.background, game.script, game.afterEvent = 6, "menu", "field", nil, nil
+  Game.menuAction(game, 3) check("START's Pokedex is ours", shown == 1 and theirs == 0 and game.script ~= nil)
+  done() settle() check("put away: the menu again", game.script == nil and back == 1 and theirs == 0, back)
+  Game.menuAction(game, 3) classic() for _ = 1, 40 do Mn.tick() if game.script and game.mode == "fade" then game:resume() end end
+  check("Classic: the game's own, once", theirs == 1 and shown == 2, theirs)
+  game.script, game.afterEvent = nil, nil lets = false
+  Game.menuAction(game, 3) for _ = 1, 40 do if game.script and game.mode == "fade" then game:resume() end end
+  check("off: the game's own", theirs == 2 and shown == 2, theirs)
+  game.script, game.afterEvent, lets = nil, nil, true
+  local how game:event(function(g) how = Ap.open(g, 3) end) done() settle()
+  check("and from the Ready list", shown == 3 and how == "menu" and theirs == 2, how)
+  Ap.open = was
+end
+
 check("nothing failed on the way", #warned == 0, warned[1])
 print(bad == 0 and ("gen5_menus_test: %d checks passed"):format(n) or ("gen5_menus_test: FAILURES %d of %d (checks passed: %d)"):format(bad, n, n - bad))
 if bad > 0 then os.exit(1) end
