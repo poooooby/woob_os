@@ -65,7 +65,7 @@ if type(Gd) ~= "table" then error("no data") end
 
 -- the pages, noted instead of drawn
 local none = function() end
-local K = setmetatable({ textScale = function() return 1 end, width = function(s, z) return #tostring(s) * z * 0.5 end, R = function() return {} end,
+local K = setmetatable({ panelScale = function() return 1 end, textScale = function() return 1 end, width = function(s, z) return #tostring(s) * z * 0.5 end, R = function() return {} end,
                          upper = string.upper, TYPE = setmetatable({}, { __index = function() return { 1, 2, 3 } end }) }, { __index = function() return none end })
 local BV = setmetatable({ SIZE = { foe = { 106, 28 }, mine = { 106, 36 }, slim = { 98, 21 } }, dialogue = { draw = none, hitAt = none }, TYPE = K.TYPE }, { __index = function() return none end })
 local finger, m = nil, nil

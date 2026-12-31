@@ -944,7 +944,9 @@ return function(H, Gd, deps)
       V.ground(ty and V.TYPE[ty] or V.TYPE[11], clear, L)
     end
     -- the boxes: a little smaller than the GBA games', on a page of their own
-    local kb = place.wide and 0.95 or 0.8
+    -- (and by the player's UI scale ; on the 160 wide picture never so big that ours is over our Pokemon, 64 from its left)
+    local kb = (place.wide and 0.95 or 0.8) * K.panelScale(vp)
+    if not place.wide then kb = min(kb, (place.w - 64) / (V.SIZE.mine[1] + 5)) end
     local pw, foot = place.w / kb, place.foot / kb
     for i = 1, 2 do
       local r = bars[i]

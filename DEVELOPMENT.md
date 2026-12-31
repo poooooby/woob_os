@@ -3717,7 +3717,10 @@ Options `uiScale` and `phoneScale` (small / normal / large; `K.setScale`, both m
 `mod.options_changed`). `K.frame` makes a page shorter or narrower by the factor, so everything on it is bigger:
 `MV.SCALES` (0.87 / 1.16) for any screen, `MV.PHONE_SCALES` (0.9 / 1.08) for a tall one or a phone on its side by touch.
 Only pages with `phone = true`: the PC, WoobPad, the full-screen host -- not the Kanto Gear's, nor the panels over the
-game (battle, START, dialogue), sized by its picture. Never past `minWidth` nor `page.least` (the PC's monitor and shelf
+game (battle, START, dialogue), sized by its picture. A battle's health boxes have room to go either way: `K.panelScale(vp)`
+(the factor by the window's shape) times their own, each still in its corner -- on the DS and Game Boy games through
+their page (`kb`), on the GBA ones in `ontoBox`, a double's pair kept as far apart as its boxes are big (`PAIR`). On the
+Game Boy games' 160 wide picture it stops where ours would cover our own Pokémon. Never past `minWidth` nor `page.least` (the PC's monitor and shelf
 take theirs first), so a 4:3 screen grows less. Large on a wide screen is about the height of a phone's sideways page and
 is laid out as one (`K.side()`, `K.big()`); what's for fingers alone -- small text lifted, the wider reach of a tap -- goes
 by `MV.lift`. Check a screen at Large with scratchpad `sc1.sh <tag> <w> <h> <uiScale> <phoneScale> <touch|->`, `sc_rep.sh`.
@@ -3922,7 +3925,7 @@ from the carts:
   room round the box (`AROUND`), the stat chips start clear of the point. Without a shader: the plain box.
 - **The board under a battle:** `board()` / `curve()` / `grow()` there: the keys take the frame's own curve through the
   touch keys' `V.bow` (top < 0: an arc), and the lit one grows little enough for its ring to stay inside the frame.
-- **Letters on pale paper:** `Wd.onPaper(c, k)` (`src/battle_words.lua`): in heartGold and white a dark shade with `halo`,
+- **Letters on pale paper:** `Wd.onPaper(c, k)` (`src/battle_words.lua`): in the pale themes (`HALO`: light, retro, heartGold, white) a dark shade with `halo`,
   the paper's own colour round it, so it reads over a burn or a see-through box too; any other theme's gets c back.
 - **Behind the touch keys in Johto** is `Gs.court`, through `K.court(b, clock, r, g, bl, cx, cy, rad, glow)` (false in
   every other theme): a battle court mirrored about cx, near enough without a colour of its own. A window's ground in the

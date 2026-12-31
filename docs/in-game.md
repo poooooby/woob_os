@@ -70,6 +70,9 @@ on:
   their own, over whatever condition it has. On HeartGold, SoulSilver, Black and White, what your Pokémon can do has a
   button right of its moves: tap it or press R, and L for the next one when there's more than one.
 
+The boxes grow and shrink with the window, and [UI Scale](options.md) makes them smaller or bigger, on a phone Phone UI
+Scale.
+
 The Pokémon button shows how your party is doing, and Type Matchup's tags are on the moves. Tap or use buttons. It's off
 until you turn it on, and OmniUI's battle screens stay when that's on.
 

@@ -848,12 +848,12 @@ return function(H, Gd, deps)
       end
     end
     -- the boxes, on a page of their own ; theirs down from the top left, ours up from the foot's right
-    local rows = b.format == 1 and 2 or 3
+    local rows, big = b.format == 1 and 2 or 3, K.panelScale(vp)
     for o = LAST, 0, -1 do
       local id = o
       local m = boxes[id]
       local size = V.sizeOf(m)
-      local kb = m.slim and 1 or 0.94
+      local kb = (m.slim and 1 or 0.94) * big
       -- (one over the other, theirs and ours alike)
       local row, step2 = floor(id / 2), rows == 2 and 28 or 22
       m.dx = m.inAt and max(0, 160 - 24 * floor((t - m.inAt) * 60)) * (m.foe and -1 or 1) or 0

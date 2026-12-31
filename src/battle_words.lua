@@ -9,7 +9,7 @@
 --                         its capitals centred on cy, from x, or "center" / "right" in `box` units from x; no wider
 --                         than `max` (smaller then); shade: the button's colour {r,g,b} (nil: plain, in `ink`) ; with
 --                         shade.halo {r,g,b} (pale paper's): dark letters of that colour, their outline the paper's own
---   Wd.onPaper(c, k)      the shade to write in on a theme's paper: c itself, or on HeartGold's and White's pale one dark
+--   Wd.onPaper(c, k)      the shade to write in on a theme's paper: c itself, or on a pale one (HALO) dark
 --                         letters of k of it (0.30) in the paper's own outline -- white ones were an outline and nothing in it
 --   Wd.width(s, size) ; Wd.fit(size, max, get, n) -> the one size every get(1..n) fits at
 --   Wd.dpi() -> device pixels a unit ; Wd.texel() -> the retro grid's texel, in units of the window ; Wd.snap(v)
@@ -65,7 +65,7 @@ return function(K, deps)
   local fill
   local NONE = {}
 
-  local HALO, inksOn = { heartGold = { 255, 254, 249 }, white = { 255, 255, 255 } }, {}
+  local HALO, inksOn = { light = { 255, 255, 255 }, retro = { 250, 250, 252 }, heartGold = { 255, 254, 249 }, white = { 255, 255, 255 } }, {}
   function Wd.onPaper(c, k)
     local name = K.themeName and K.themeName()
     local halo = HALO[name]

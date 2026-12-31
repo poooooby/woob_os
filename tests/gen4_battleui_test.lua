@@ -67,8 +67,9 @@ if type(Gd) ~= "table" then error("no data") end
 local drew = {}
 local function note(name) return function(m) drew[name] = m return true end end
 local none = function() end
+local uiScale = 1
 local K = setmetatable({ textScale = function() return 1 end, width = function(s, z) return #tostring(s) * z * 0.5 end, R = function() return {} end,
-                         upper = string.upper }, { __index = function() return none end })
+                         upper = string.upper, panelScale = function() return uiScale end }, { __index = function() return none end })
 local V = { SIZE = { foe = { 106, 28 }, mine = { 106, 36 }, slim = { 98, 21 } }, TYPE = setmetatable({}, { __index = function() return { 1, 2, 3 } end }),
             weigh = function(h) h.life, h.fall = 0.5, 0.2 end, mend = none, watch = none, fallen = function(_, k) return math.max(0, math.min(1, k)) end,
             forget = function(m) m.leftAt = nil end, leave = function(m) drew.leave = m return false end, ground = none, flush = none, clear = none,
@@ -131,6 +132,22 @@ check("the foe's name, level, types", drew.box1.name == Gd.speciesName(74) and d
 check("the commands at once", drew.menu and drew.menu.kind == "command" and b.menu == "command")
 check("in the cart's words", drew.menu.labels[1] == "FIGHT" and drew.menu.labels[2] == "BAG" and drew.menu.labels[3]:find("MON") and drew.menu.labels[4] == "RUN", table.concat(drew.menu.labels, "|"))
 check("a menu's up", Bu.menuUp() == true)
+-- (the player's UI scale: bigger or smaller, in the corner it was)
+do
+  local function at(k)
+    uiScale = k draw(b)
+    local f, m = Bu.state().boxes[1].rect, Bu.state().boxes[0].rect
+    return { f[1], f[2], f[3], m[1] + m[3], m[2] + m[4], m[3] }
+  end
+  local n, l, s = at(1), at(1.16), at(0.87)
+  at(1)
+  check("UI Scale: Large, Small", math.abs(l[3] / n[3] - 1.16) < 0.001 and math.abs(l[6] / n[6] - 1.16) < 0.001 and math.abs(s[6] / n[6] - 0.87) < 0.001)
+  -- (its margins go with it: a unit or so)
+  local u = n[3] / 106
+  local far = 0
+  for _, i in ipairs({ 1, 2, 4, 5 }) do far = math.max(far, math.abs(l[i] - n[i]) / u, math.abs(s[i] - n[i]) / u) end
+  check("each in its own corner", far < 1.6, far)
+end
 
 -- ------- WoobleDex's power-ups
 check("nothing become: no mark, its own types", drew.box0.mark == nil and drew.box0.wear == nil)

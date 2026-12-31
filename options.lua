@@ -28,7 +28,7 @@ return {
     type = "choice",
     default = "normal",
     choices = { { "Small", "small" }, { "Normal", "normal" }, { "Large", "large" } },
-    description = "The size of everything on the PC, WoobPad and WoobOS's full-screen menus: buttons and pictures too, where Text Size is the words alone. Large shows less at once, Small more. A phone has its own, below. Also in Settings > Display.",
+    description = "The size of everything on the PC, WoobPad and WoobOS's full-screen menus, and of Battle UI's HP boxes: buttons and pictures too, where Text Size is the words alone. Large shows less at once, Small more. A phone has its own, below. Also in Settings > Display.",
   },
   {
     key = "phoneScale",

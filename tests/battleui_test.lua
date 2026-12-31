@@ -308,6 +308,31 @@ frames(1)
 K.place, V.box = place0, box1
 T.check(tops[1] and tops[1] + (foe.y - 6.5) * tops[2] >= 0, "the foe's marks inside the window")
 T.check(tops[2] < S, "the box a little smaller than the game's")
+-- the player's UI scale: bigger or smaller, still in its own corner ; a phone held upright by its own
+do
+  local at = {}
+  local size = { [0] = V.SIZE.mine, V.SIZE.foe }
+  K.place = function(g, x, y, sc, t) at.x, at.y, at.s = x, y, sc return place0(g, x, y, sc, t) end
+  V.box = function(m, t)
+    local z = size[m.id]
+    if z then at[m.id] = { at.x + m.x * at.s, at.y + m.y * at.s, z[1] * at.s, z[2] * at.s } end
+    return box1(m, t)
+  end
+  local set0 = K.setScale
+  local function shot(any, phone) K.setScale(any, phone) K.setScale = function() end frames(1) K.setScale = set0 return at[1], at[0] end
+  Bu.state().deps.uiMap = nil
+  local f0, m0 = shot("normal", "normal")
+  local f1, m1 = shot("large", "small")
+  local f2, m2 = shot("small", "large")
+  K.place, V.box = place0, box1
+  K.setScale("normal", "normal")
+  T.check(math.abs(f1[3] / f0[3] - 1.16) < 0.001 and math.abs(m2[3] / m0[3] - 0.87) < 0.001, "UI Scale: Large and Small")
+  T.check(math.abs(f1[1] - f0[1]) < 0.01 and math.abs(m1[1] + m1[3] - m0[1] - m0[3]) < 0.01 and math.abs(m2[2] + m2[4] - m0[2] - m0[4]) < 0.01,
+    "in the corner it was")
+  K.setScale("large", "small")
+  T.check(K.panelScale({ width = 480, height = 1040 }) == 0.9 and K.panelScale({ width = 960, height = 640 }) == 1.16, "a phone's own when it's held upright")
+  K.setScale("normal", "normal")
+end
 Bu.state().deps.uiMap = nil
 
 -- ------- a battle another mod shows its own way (Papermon's Battle Scenes): left to it, then ours again
@@ -440,7 +465,12 @@ do
     T.check(sent.tail[1] > 10 and made[#made]:find("#define UNOVA", 1, true) == 1 and drawn[1][2].halo == nil, "Black: the bolt's edge, light letters")
     K.setTheme("light")
     show(box(true))
-    T.check(#boxes == 1 and sent.tail == nil, "Light: the box it was")
+    T.check(#boxes == 1 and sent.tail == nil and drawn[1][2].halo ~= nil, "Light: the box it was, its name in dark letters")
+    for th, dark in pairs({ retro = true, dark = false, oled = false, retroDark = false }) do
+      K.setTheme(th)
+      show(box(true))
+      T.check((drawn[1][2].halo ~= nil) == dark, th .. (dark and ": dark letters" or ": light ones"))
+    end
     -- (every theme's boards, with a power-up to pick and two keys beside the moves)
     local moves = {}
     for i = 1, 4 do moves[i] = { name = "CUT", pp = "30/30", type = 0, eff = 2, effWord = "2x" } end

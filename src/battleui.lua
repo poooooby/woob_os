@@ -675,12 +675,15 @@ return function(engine, deps)
   end
   -- a Pokémon's box, a little smaller than the game's so more of the scene shows: drawn in from its own corner (a foe's
   -- top left, ours bottom right) ; never so high that the marks on its top edge leave the window
-  local MARKS, SMALL, SLIM = 8.5, 0.84, 0.90
+  -- (boxK: the player's UI scale ; two a side are PAIR apart, and that with it: the foes' lower one (past the upper's marks), our upper one)
+  local MARKS, SMALL, SLIM, PAIR = 8.5, 0.84, 0.90, 25
+  local boxK = 1
   local function ontoBox(G, m, t)
-    local k, s = m.slim and SLIM or SMALL, place.s
+    local k, s = (m.slim and SLIM or SMALL) * boxK, place.s
     local z = m.slim and V.SIZE.slim or m.foe and V.SIZE.foe or V.SIZE.mine
     local ax, ay = m.foe and m.x or m.x + z[1], m.foe and m.y or m.y + z[2]
     local oy = max(m.y + 10 < place.split and place.topY or place.y, m.foe and (MARKS * k - m.y) * s or -1e6)
+    if m.slim and m.foe == (m.id >= 2) then oy = oy + (m.foe and PAIR + MARKS * SLIM or -PAIR) * (boxK - 1) * s end
     K.place(G, place.x + ax * (1 - k) * s, oy + ay * (1 - k) * s, s * k, t)
   end
 
@@ -844,6 +847,7 @@ return function(engine, deps)
     if sizeW and (sizeW ~= vp.width or sizeH ~= vp.height) then V.flush() end
     sizeW, sizeH = vp.width, vp.height
     placeOf(vp)
+    boxK = K.panelScale(vp)
     local F = engine("src.ui.game3.fade")
     local clear = 1 - max(0, min(1, (F and tonumber(F.t) or 0) / 16))
     local any = false

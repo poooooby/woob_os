@@ -56,7 +56,7 @@ All notable changes to this mod are documented here, in
   - **Battles have an edge to them** with Battle UI on. In HeartGold and SoulSilver each health box sweeps out toward its
     Pokémon in a curved blade with two feathers behind it; in the Unova pair its end is a lightning bolt with shards broken
     off it. Both take a little of the Pokémon's type, and burns, frost, low HP and Dynamax follow the same outline. Names,
-    levels and HP are in dark letters on HeartGold's and Unova White's pale boxes.
+    levels and HP are in dark letters on the pale themes' boxes, Light's and Retro's too.
   - **Message boxes, questions, menus over a page and notifications** follow the keys' shape: small corners, drawn in a
     little at the waist, in HeartGold and SoulSilver. The frame round FIGHT, BAG, POKéMON and RUN and the keys in it are
     cut from one curve.
@@ -139,7 +139,7 @@ All notable changes to this mod are documented here, in
   button brings it back, at the title and in the game. Turning it off by touch in OPTIONS asks first. On every game.
 - **UI Scale** and **Phone UI Scale** (Small, Normal, Large): how big everything is on the PC, WoobPad and the
   full-screen menus, buttons and pictures too. A phone held upright, or sideways and played by touch alone, has its own.
-  In WoobOS's options and in Settings > Display.
+  Battle UI's HP boxes follow them too. In WoobOS's options and in Settings > Display.
 
 ### Changed
 - **Every catch gets its page**, not only a species' first: a Pokémon you've caught before comes up with a Caught stamp,

@@ -1735,11 +1735,18 @@ return function(deps)
   function K.setPhone(fn) MV.phone = fn end
   -- the UI's scale ("small" / "normal" / "large"): any screen's, and a phone's -- upright, or on its side by touch
   -- alone -- which has less room to give (options uiScale, phoneScale). Pages with `phone` alone: the PC, WoobPad, the
-  -- full-screen menus; not the Kanto Gear's nor the panels over the game, sized by its picture
+  -- full-screen menus; not the Kanto Gear's nor the panels over the game, sized by its picture (K.panelScale: a battle's
+  -- health boxes, which have room to be smaller or bigger)
   MV.SCALES, MV.PHONE_SCALES = { small = 0.87, large = 1.16 }, { small = 0.9, large = 1.08 }
   MV.scale, MV.phoneScale = 1, 1
   function K.setScale(any, phone)
     MV.scale, MV.phoneScale = MV.SCALES[any] or 1, MV.PHONE_SCALES[phone] or 1
+  end
+  -- (which of the two by the window's shape, as K.frame does)
+  function K.panelScale(vp)
+    local w, h = tonumber(vp.width) or 0, tonumber(vp.height) or 0
+    if h > w * 1.6 or w > h * 1.7 and MV.phone ~= nil and MV.phone() == true then return MV.phoneScale end
+    return MV.scale
   end
   -- a stepper's - / + held down repeats (touch has no Up / Down for tens): `h = K.newHold()` once; while
   -- drawing, `K.holdBegin(h)` then `K.holdZone(h, rect, d)` per button; the window's pointer hands its
