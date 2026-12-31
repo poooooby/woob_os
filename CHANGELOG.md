@@ -3,7 +3,10 @@
 All notable changes to this mod are documented here, in
 [keep a changelog](https://keepachangelog.com/en/1.1.0/) format.
 
-## [Unreleased]
+## [2.0.0] - Unreleased
+
+A new look for every screen, battles, dialogue and the title included; the DS games, as a preview; four themes after
+them; and buttons made for a thumb.
 
 ### Added
 - **HeartGold and SoulSilver, as a preview.** The engine's support for them is still being built and so is ours: things
@@ -155,7 +158,7 @@ All notable changes to this mod are documented here, in
   Pokégear, Phone Calls and Modern Menus with its own switches); off, the game's own, all at once. Your choices are kept.
   An option your game has no use for isn't listed. The same in Settings > Features.
 - **A new look for every screen**, after the battle and dialogue boxes: framed panels, glossy buttons and tabs, bold
-  lettering, in all five themes and on every game, the phone calls in the field too. Notifications wear their app's
+  lettering, in every theme and on every game, the phone calls in the field too. Notifications wear their app's
   colour.
 - **Dark** and **Retro Dark** are lighter: brighter panels and buttons, more of each screen's colour behind them. OLED
   stays black, with more colour too. Small words are brighter in all three.
