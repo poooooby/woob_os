@@ -206,6 +206,7 @@ return function(K, env, deps)
   -- (`lit`: its ring on, whatever the controller's on ; `down`: held down)
   local function button(m, n, x, y, w, h, rad, c, kind, id, size, ax, ay, aa, lit, down)
     local G, sc, retro = love.graphics, K.sc, K.retro()
+    if V.tone then c = V.tone(c) end
     nKey = nKey + 1
     -- (the seventh and on come in together: all there by the end, however many keys)
     local e = max(0, min(1, enter * 1.6 - min(6, nKey) * 0.09))
@@ -216,8 +217,8 @@ return function(K, env, deps)
     if n then hit(n, K.X(x), K.Y(y), W, H + LIP * sc) end
     local form = K.shape()
     local s = shader(retro and "PIXEL" or form == "johto" and "GLASS_JOHTO" or form == "unova" and "GLASS_UNOVA" or "GLASS")
-    -- (rounder ; or how much is cut off each corner)
-    if form == "johto" then rad = min(h * 0.5, rad * 1.35) elseif form == "unova" then rad = min(h * 0.42, rad * 1.1) end
+    -- (squarer: a small corner ; or how much is cut off each one)
+    if form == "johto" then rad = min(h * 0.2, rad * 0.42) elseif form == "unova" then rad = min(h * 0.42, rad * 1.1) end
     local px = Wd.texel()
     keyE = e
     keyDrop = dy + press * (retro and 5 * px / sc or LIP)
@@ -273,7 +274,7 @@ return function(K, env, deps)
     G.setShader()
   end
   local function word(s, x, cy, size, shade, align, box, w, big, a, ink)
-    Wd.draw(s, x, cy + keyDrop, size, shade, align, box, w, big, (a or 1) * keyE, ink)
+    Wd.draw(s, x, cy + keyDrop, size, V.tone and shade and V.tone(shade) or shade, align, box, w, big, (a or 1) * keyE, ink)
   end
 
   -- ------- the party's balls
@@ -546,9 +547,10 @@ return function(K, env, deps)
   local function moveName(i) return cur.moves[i].n end
   local function moves(m, x0, w, ph, tall)
     local top, mh, mw, gap, ch = grid(ph, tall, w, gimApart(m, tall))
-    -- (`low`: a double battle on a shorter screen)
-    local low = mh < 23
-    local size = Wd.fit(tall and 11.4 or low and 8.8 or 10, mw - 10, moveName, m.nMoves)
+    -- (`low`: a double battle on a shorter screen, or a power-up's row of its own under a triple battle's keys;
+    -- `big`: room for the tall screen's sizes, else the name comes down onto its type and PP)
+    local low, big = mh < 23, tall and mh >= 29
+    local size = Wd.fit(big and 11.4 or low and 8.8 or 10, mw - 10, moveName, m.nMoves)
     local tagY = tall and 2.8 or 3.4
     for i = 1, 4 do
       local x, y = x0 + 8 + ((i - 1) % 2) * (mw + 6), top + floor((i - 1) / 2) * (mh + gap)
@@ -558,8 +560,8 @@ return function(K, env, deps)
         -- (one picked up to go elsewhere stays down)
         button(m, i, x, y, mw, mh, 7, c, "type", v.t, mh * 1.06, 0.80, 0.56, 0.3, nil, m.from == i)
         local a = v.empty and 0.72 or 1
-        word(v.n, x + 5.5, y + mh * (tall and 0.40 or low and 0.39 or 0.44), size, c, nil, nil, mw - 9, false, a)
-        local by = y + mh - (tall and 8 or low and 4.6 or 5.4)
+        word(v.n, x + 5.5, y + mh * (big and 0.40 or low and 0.39 or 0.44), size, c, nil, nil, mw - 9, false, a)
+        local by = y + mh - (big and 8 or low and 4.6 or 5.4)
         local pw = Wd.width(v.pp, 6.8)
         word(v.tn, x + 5.5, by, 6, c, nil, nil, max(20, mw - 15 - pw), false, a)
         word(v.pp, x, by, 6.8, c, "right", mw - 6, nil, false, a)

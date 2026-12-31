@@ -16,6 +16,8 @@
 
 local floor, max, min, sin = math.floor, math.max, math.min, math.sin
 local WHITE, DARK, WELL = { 255, 255, 255 }, { 22, 26, 40 }, { 20, 24, 38 }
+-- (three a side: how much of a box's paper is there, how much of what it wears)
+local SEEN, WORN = 0.42, 0.62
 local PAPER = {
   light = { { 255, 255, 255 }, { 226, 234, 246 } }, dark = { { 52, 56, 70 }, { 28, 30, 42 } }, oled = { { 22, 22, 26 }, { 0, 0, 0 } },
   retro = { { 250, 250, 252 }, { 220, 228, 240 } }, retroDark = { { 44, 52, 92 }, { 26, 30, 60 } },
@@ -48,7 +50,10 @@ local UP, DOWN = { 30, 150, 84 }, { 214, 50, 60 }
 local EXP = { 60, 168, 255 }
 
 return function(K, env, deps)
-  local V = { TYPE = TYPE, COND = COND, SIZE = { foe = { 106, 28 }, mine = { 106, 36 }, slim = { 98, 21 } } }
+  local V = { TYPE = TYPE, COND = COND, SIZE = { foe = { 106, 28 }, mine = { 106, 36 }, slim = { 98, 21 }, trio = { 78, 18 } } }
+  -- (m.trio: three a side, a narrow one the Pokemon behind it show through)
+  local function sizeOf(m) return m.trio and V.SIZE.trio or m.slim and V.SIZE.slim or m.foe and V.SIZE.foe or V.SIZE.mine end
+  V.sizeOf = sizeOf
   local Wd, keys, D, S = deps.words, deps.keys, deps.dialogue, deps.shaders
   local made = {}
   local RECT, A, B, AT = { 0, 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0 }
@@ -276,7 +281,7 @@ return function(K, env, deps)
     G.draw(shards, K.X(m.x + w / 2), K.Y(m.y + h / 2))
   end
   function V.leave(m, t)
-    local size = m.slim and V.SIZE.slim or m.foe and V.SIZE.foe or V.SIZE.mine
+    local size = sizeOf(m)
     local w, h = size[1], size[2]
     local G = love.graphics
     if not m.leftAt then
@@ -324,7 +329,7 @@ return function(K, env, deps)
   end
 
   function V.box(m, t)
-    local size = m.slim and V.SIZE.slim or m.foe and V.SIZE.foe or V.SIZE.mine
+    local size = sizeOf(m)
     local w, h, x, y, a = size[1], size[2], m.x, m.y, m.a or 1
     if a <= 0 then return end
     local slim, hit = m.slim, m.hit
@@ -348,11 +353,13 @@ return function(K, env, deps)
     local edge = edgeOf(m, cond)
     local P = PAPER[K.themeName()] or PAPER.light
     -- behind it, then the paper, then in it and over its frame: low HP, the gimmick, the condition
-    if m.wear then wear(m.wear, x, y, w, h, t, a, m.c1, m.c2) end
-    D.box(x, y, w, h, slim and 5 or 6, P[1], P[2], edge, slim and 1.5 or 1.8, 0, nil, a)
+    if m.wear then wear(m.wear, x, y, w, h, t, m.trio and a * WORN or a, m.c1, m.c2) end
+    -- (three a side: clear enough to see who's behind it ; whole while it's the one aimed at)
+    local trio = m.trio
+    D.box(x, y, w, h, slim and 5 or 6, P[1], P[2], edge, trio and 1 or slim and 1.5 or 1.8, 0, nil, trio and not m.aim and a * SEEN or a)
     if m.low then wear("low", x, y, w, h, t, a) end
-    if m.wear then wear(m.wear, x, y, w, h, t, 0.9 * a, m.c1, m.c2) end
-    if cond then wear(cond[3], x, y, w, h, t, a, cond[4], cond[5]) end
+    if m.wear then wear(m.wear, x, y, w, h, t, (trio and WORN or 0.9) * a, m.c1, m.c2) end
+    if cond then wear(cond[3], x, y, w, h, t, trio and a * WORN or a, cond[4], cond[5]) end
     local cure = m.cure and not cond and COND[m.cureOf]
     if cure then
       -- (what it wore goes: the ice all at once, as it breaks)
@@ -370,9 +377,9 @@ return function(K, env, deps)
       love.graphics.rectangle("line", K.X(x - g), K.Y(y - g), (w + g * 2) * K.sc, (h + g * 2) * K.sc, K.retro() and 0 or (K.shape() == "unova" and 2 or 7) * K.sc)
       love.graphics.setLineWidth(1)
     end
-    local pad = slim and 6.4 or 8
-    local ns, ls = slim and 6.3 or 7.6, slim and 5.2 or 6.4
-    local ny = y + (slim and 6.4 or 8.6)
+    local pad = trio and 4.4 or slim and 6.4 or 8
+    local ns, ls = trio and 5.9 or slim and 6.3 or 7.6, trio and 4.9 or slim and 5.2 or 6.4
+    local ny = y + (trio and 5.4 or slim and 6.4 or 8.6)
     local lw = m.lv and Wd.width("Lv", ls) + spread(m.lv, ls) + 0.4 or 0
     local room = w - pad * 2 - lw - (m.sex and ns + 1 or 0) - 3
     local nw = min(Wd.width(m.name, ns), room)
@@ -382,7 +389,7 @@ return function(K, env, deps)
       local at = number(m.lv, x + w - pad + 1, ny + 0.2, ls, edge, false, a)
       Wd.draw("Lv", at - Wd.width("Lv", ls), ny + 0.2, ls, edge, nil, nil, nil, false, a)
     end
-    local by, bh, bx = y + (slim and 11.6 or 16.2), slim and 5.4 or 6.6, x + pad
+    local by, bh, bx = y + (trio and 10 or slim and 11.6 or 16.2), trio and 4.8 or slim and 5.4 or 6.6, x + pad
     local bw = w - pad * 2 + 1
     if m.balls then
       -- (the Safari Zone: no HP, the balls left)
@@ -431,7 +438,7 @@ return function(K, env, deps)
       end
     end
     -- the marks, on its top edge: the types at its right, what it has become at its left
-    local ds = slim and 8.6 or 10.6
+    local ds = trio and 7.4 or slim and 8.6 or 10.6
     for i = 1, m.nTypes or 0 do disc(m.types[i], x + w - (slim and 7 or 9) - (m.nTypes - i) * (ds + 1), y - (slim and 0.6 or 1.4), ds, a) end
     if m.mark then plate(m.mark, x + (slim and 6 or 7), y - (slim and 4.6 or 5.6), slim and 3.9 or 4.7, edge, a) end
     -- its stats raised and lowered: a column beside it, to the picture's middle
@@ -647,15 +654,18 @@ return function(K, env, deps)
             if v.eff and EFF[v.eff] then
               local drop, clear = keys.key()
               K.themeHold(true)
-              local ex, ey, ea = x + w - 23, y + h - 7.4 + drop, a * clear
-              pill(WHITE, ex - 0.6, ey - 0.6, 18.2, 6.6, 2.2, ea)
-              pill(EFF[v.eff], ex, ey, 17, 5.4, 1.8, ea)
-              if v.effWord or v.eff == 0 then Wd.draw(v.effWord or "0×", ex, ey + 2.7, 4.1, EFF[v.eff], "center", 17, 16, false, ea)
+              -- (on a narrower key, others beside the moves: smaller and lower, clear of the name)
+              local slight = kw < 84
+              local ew, eh = slight and 14 or 17, slight and 4.6 or 5.4
+              local ex, ey, ea = x + w - ew - (slight and 4 or 6), y + h - eh - (slight and 1.2 or 2) + drop, a * clear
+              pill(WHITE, ex - 0.6, ey - 0.6, ew + 1.2, eh + 1.2, 2.2, ea)
+              pill(EFF[v.eff], ex, ey, ew, eh, 1.8, ea)
+              if v.effWord or v.eff == 0 then Wd.draw(v.effWord or "0×", ex, ey + eh / 2, slight and 3.6 or 4.1, EFF[v.eff], "center", ew, ew - 1, false, ea)
               else
                 -- (Limited: better or worse, not by how much)
                 local s = v.eff > 1 and -1 or 1
                 K.col(WHITE, ea)
-                love.graphics.polygon("fill", K.X(ex + 5.6), K.Y(ey + 2.7 - 1.3 * s), K.X(ex + 11.4), K.Y(ey + 2.7 - 1.3 * s), K.X(ex + 8.5), K.Y(ey + 2.7 + 1.7 * s))
+                love.graphics.polygon("fill", K.X(ex + ew / 2 - 2.9), K.Y(ey + eh / 2 - 1.3 * s), K.X(ex + ew / 2 + 2.9), K.Y(ey + eh / 2 - 1.3 * s), K.X(ex + ew / 2), K.Y(ey + eh / 2 + 1.7 * s))
               end
               K.themeHold(false)
             end

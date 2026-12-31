@@ -2191,7 +2191,9 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
 - **The battle UI** (`battleui.lua`, Gen 4's window and view): `View.draw`, `Controls.trainerBalls`, `Controls.tap` and
   `Battle.press` are wrapped once. While the battle asks, the game squeezes its picture over the lower screen's buttons:
   ours draws `View.draw(..., 1)`, the whole field. Boxes 0 / 2 / 4 are ours and 1 / 3 / 5 theirs, in the rows
-  `Gauge.row` gives; a rotation battle's back ones are dimmed. The Shift / turn keys are the cursor's 5 and 6
+  `Gauge.row` gives; a rotation battle's back ones are dimmed. With three a side they're `m.trio`: 78 x 18, the paper at
+  42% and what it wears at 62% (`SEEN` / `WORN` in the view), as the games' own boxes barely cover the Pokémon under them;
+  the one aimed at (`m.aim`) has its paper whole. A box's size is `V.sizeOf(m)`, never `V.SIZE` by hand. The Shift / turn keys are the cursor's 5 and 6
   (`ask.extras`, drawn by `V.menu`), a command that can't be had is `ask.dead`. `Formation.prompt` builds its words anew
   each time (0.7 KB a frame), so it's kept for half a second. The cart's small PkMn is two letters: ours is `K.PKMN`.
   Two screens shown, a link battle, a Battle Video and the lesson stay the game's.
@@ -3887,6 +3889,11 @@ from the carts:
 - **Panes, keys, dialogue boxes:** `S.box(scene, pane, form)` (`src/dialogue_shaders.lua`) with `#define JOHTO` /
   `UNOVA`, its `form` uniform from `Lk.send`; the touch panel's `GLASS_JOHTO` / `GLASS_UNOVA`
   (`src/battle_shaders.lua`). Each paper's in `src/look.lua`, the battle UI's and the dialogue's own tables.
+- **The touch keys in Johto** are squared (`button()` in `src/apps/battlepad_view.lua`: a fifth of the height at most) with a
+  thin bevel and little gloss: round and glossy they looked like a toy's (the owner). The START menu and SAVE page quiet
+  their colours too: `CALM` in `src/apps/startpad_view.lua` mixes each with the theme's tint, takes some colour out and
+  evens its lightness, handed to its own instance of the view as `V.tone(c)`, remembered per colour. Turning the hue
+  instead made an olive and a violet. A battle's keys keep the types' own colours.
 - **The display face:** Nunito's SemiBold with a heavier stroke in Johto (`src/battle_words.lua` `faceFor`), upright.
 - **The hardware** (`src/desktop.lua`): `C.shells` by theme, put on by `dress()`, drawn under `K.themeHold` (verbatim),
   `drawTrim` across the chin. WoobPad cuts less off in Unova, or the screen's corner pokes out of the glass.

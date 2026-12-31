@@ -57,7 +57,11 @@ vec4 effect(vec4 c, Image t, vec2 tc, vec2 sc) {
   vec4 r = vec4(tone * 0.46 + vec3(0.18) * band(u - lip * 2.2), clamp(0.5 - dl * res, 0.0, 1.0));
   float cf = clamp(0.5 - d * res, 0.0, 1.0);
   if (cf > 0.0) {
+#ifdef JOHTO
+    WHP float bw = unit * 1.15;
+#else
     WHP float bw = unit * 1.9;
+#endif
     WHP vec2 e = vec2(1.0, 0.0);
     vec2 n = vec2(box(p + e.xy, o) - box(p - e.xy, o), box(p + e.yx, o) - box(p - e.yx, o)) * 0.5;
     float k = 1.0 - clamp(-d / bw, 0.0, 1.0);
@@ -66,7 +70,7 @@ vec4 effect(vec4 c, Image t, vec2 tc, vec2 sc) {
     vec3 f = tone * mix(1.10, 0.86, v) + vec3(0.05) * (1.0 - v);
 #ifdef JOHTO
     WHP float ux = (p.x - rect.x) / rect.z - 0.5;
-    f *= 1.0 + 0.15 * (clamp(0.5 - (p.y - rect.y - o.y - rect.w * (0.42 + 0.5 * ux * ux)) * res, 0.0, 1.0) - 0.4);
+    f *= 1.0 + 0.06 * (clamp(0.5 - (p.y - rect.y - o.y - rect.w * (0.42 + 0.5 * ux * ux)) * res, 0.0, 1.0) - 0.4);
 #endif
 #ifdef UNOVA
     WHP float us = (p.x - rect.x) + (p.y - rect.y - o.y) * 0.9 - rect.z * 0.36;

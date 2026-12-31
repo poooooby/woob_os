@@ -31,8 +31,34 @@ local DARK, DUSK = { 4, 44, 26 }, { 34, 32, 52 }
 local COND = { { 160, 64, 170 }, { 196, 144, 0 }, { 100, 108, 150 }, { 40, 144, 204 }, { 226, 86, 30 } }
 local HP = { { 176, 255, 96 }, { 255, 214, 40 }, { 255, 96, 84 } }
 
+-- HeartGold's and SoulSilver's: every key's colour calmed, with some of the theme's own in it (warm gold, cool silver), and
+-- the page behind them, two colours (rim: the drawer's edge too ; gold is gold already)
+local CALM = {
+  heartGold = { tint = { 176, 122, 70 }, sat = 0.74, page = { { 206, 168, 104 }, { 168, 118, 84 } } },
+  soulSilver = { tint = { 84, 108, 156 }, sat = 0.66, rim = true, page = { { 92, 116, 158 }, { 66, 104, 132 } } },
+}
+local function calm(c, by)
+  local out = {}
+  for i = 1, 3 do out[i] = c[i] * 0.7 + by.tint[i] * 0.3 end
+  local grey = out[1] * 0.3 + out[2] * 0.59 + out[3] * 0.11
+  local k = 1 + (106 / max(1, grey) - 1) * 0.5
+  for i = 1, 3 do out[i] = floor(max(0, min(255, (grey + (out[i] - grey) * by.sat) * k)) + 0.5) end
+  return out
+end
+
 return function(K, env, deps)
   local V, Wd = deps.V, deps.words
+  -- (each colour once for each theme)
+  local calmed = { heartGold = setmetatable({}, { __mode = "k" }), soulSilver = setmetatable({}, { __mode = "k" }) }
+  function V.tone(c)
+    local name = K.themeName()
+    local of = calmed[name]
+    if not of or c == nil then return c end
+    local got = of[c]
+    if not got then got = calm(c, CALM[name]) of[c] = got end
+    return got
+  end
+  local page = {}
   local P = { PARTY = PARTY, SAVE = SAVE, CLOSE = CLOSE, YES = YES, NO = NO, LESS = LESS, MORE = MORE, TILE = TILE, COLS = COLS }
   local g = { x = 0, y = 0, w = 1, h = 1, tw = 1, th = 1, rows = 1 }   -- (the tiles' room, for slotAt)
 
@@ -149,7 +175,8 @@ return function(K, env, deps)
   local function rim(l, gx, gy, gw, gh)
     local Lk = K.look and K.look()
     local P = Lk and Lk.PAPER[K.themeName()]
-    local c = Lk and Lk.frame3(P) or K.UI.accent
+    local c, own = Lk and Lk.frame3(P) or K.UI.accent, CALM[K.themeName()]
+    if own and own.rim then c = V.tone(c) end
     local x, y, w, h, bx, by, bw, bh
     if l.side then
       x, y, w, h = gx - RIM, gy - 6, RIM, gh + 12
@@ -260,7 +287,9 @@ return function(K, env, deps)
     local lip = RIM * sc
     V.setBounds(l.gx + dx - (l.side and lip or 0), l.gy + dy - (l.side and 0 or lip), l.gw + lip, l.gh + lip)
     -- (the ground: from the window's edge to its other, past the last safe row)
-    V.ground(m, (l.gx + dx - K.ox) / sc, l.gw / sc, (l.gh + 2) / sc, ph, true, (l.gy + dy - K.oy) / sc)
+    local own = CALM[K.themeName()]
+    page.c1, page.c2 = own and own.page[1] or m.c1, own and own.page[2] or m.c2
+    V.ground(page, (l.gx + dx - K.ox) / sc, l.gw / sc, (l.gh + 2) / sc, ph, true, (l.gy + dy - K.oy) / sc)
     rim(l, (l.gx + dx - K.ox) / sc, (l.gy + dy - K.oy) / sc, l.gw / sc, l.gh / sc)
     local w = min(pw, CONTENT)
     local x0 = (pw - w) / 2

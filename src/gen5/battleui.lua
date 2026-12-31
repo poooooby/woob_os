@@ -372,7 +372,7 @@ return function(H, Gd, deps)
     end
     if mine and (b.caught or e and e.kind == "throw" and t >= 0) then return end
     local m = boxes[id]
-    m.slim = (b.format or 0) ~= 0
+    m.slim, m.trio = (b.format or 0) ~= 0, (b.format or 0) > 1
     m.shy = e ~= nil and e.move ~= nil and t >= 0 and t < part("Timing").impact(e, b.p.noScene)
     fill(m, b, mon)
     m.dim = b.format == 3 and part("Gauge").row(b, mon) ~= 1
@@ -843,14 +843,14 @@ return function(H, Gd, deps)
     for o = LAST, 0, -1 do
       local id = o
       local m = boxes[id]
-      local size = m.slim and V.SIZE.slim or m.foe and V.SIZE.foe or V.SIZE.mine
+      local size = V.sizeOf(m)
       local kb = m.slim and 1 or 0.94
       -- (one over the other, theirs and ours alike)
-      local row, step2 = floor(id / 2), rows == 2 and 28 or 24.5
+      local row, step2 = floor(id / 2), rows == 2 and 28 or 22
       m.dx = m.inAt and max(0, 160 - 24 * floor((t - m.inAt) * 60)) * (m.foe and -1 or 1) or 0
       if m.dx == 0 then m.inAt = nil end
-      if m.foe then m.x, m.y = 5 + (m.dx or 0) / kb, 9 + row * step2
-      else m.x, m.y = WIDE / kb - size[1] - 5 + (m.dx or 0) / kb, FOOT / kb - size[2] - 5 - (m.slim and (rows - 1 - row) * step2 or 0) end
+      if m.foe then m.x, m.y = 5 + (m.dx or 0) / kb, (rows == 3 and 7 or 9) + row * step2
+      else m.x, m.y = WIDE / kb - size[1] - 5 + (m.dx or 0) / kb, FOOT / kb - size[2] - (m.trio and 3 or 5) - (m.slim and (rows - 1 - row) * step2 or 0) end
       m.rect[1], m.rect[2] = place.x + m.x * s * kb, place.y + m.y * s * kb
       m.rect[3], m.rect[4] = size[1] * s * kb, size[2] * s * kb
       if on[id] then

@@ -97,7 +97,7 @@ local function note(name) return function(m) drew[name] = m return true end end
 local none = function() end
 local K = setmetatable({ textScale = function() return 1 end, width = function(s, z) return #tostring(s) * z * 0.5 end, R = function() return {} end,
                          upper = string.upper }, { __index = function() return none end })
-local V = { SIZE = { foe = { 106, 28 }, mine = { 106, 36 }, slim = { 98, 21 } }, TYPE = setmetatable({}, { __index = function() return { 1, 2, 3 } end }),
+local V = { SIZE = { foe = { 106, 28 }, mine = { 106, 36 }, slim = { 98, 21 }, trio = { 78, 18 } }, sizeOf = function(m) return m.trio and { 78, 18 } or m.slim and { 98, 21 } or m.foe and { 106, 28 } or { 106, 36 } end, TYPE = setmetatable({}, { __index = function() return { 1, 2, 3 } end }),
             weigh = function(h) h.life, h.fall = 0.5, 0.2 end, mend = none, watch = none, fallen = function(_, k) return math.max(0, math.min(1, k)) end,
             forget = function(m) m.leftAt = nil end, leave = function(m) drew.leave = m return false end, ground = none, flush = none, clear = none,
             box = function(m) drew["box" .. m.id] = m end, bar = function(r) drew[r.foe and "bar2" or "bar1"] = r end,
@@ -320,6 +320,7 @@ begin("trainer", { facilityTrainer = some(3), format = 2 }) to() draw()
 check("three against three: six boxes", drew.box0 and drew.box1 and drew.box2 and drew.box3 and drew.box4 and drew.box5, b.mode)
 local ys = {} for i = 0, 5 do ys[i] = Bu.state().boxes[i].rect end
 check("none over another", ys[1][2] + ys[1][4] <= ys[3][2] and ys[3][2] + ys[3][4] <= ys[5][2] and ys[0][2] + ys[0][4] <= ys[2][2] and ys[2][2] + ys[2][4] <= ys[4][2])
+check("narrow, and seen through", drew.box1.trio and drew.box0.trio and not drew.box0.foe and math.abs(ys[1][3] / ys[1][4] - 78 / 18) < 0.1, ys[1][3] / ys[1][4])
 b:advance(1) draw() check("Shift beside the moves", drew.menu.nExtras == 1 and drew.menu.extras[1] == "SHIFT", drew.menu.nExtras)
 b:press("right") b:press("right") check("right, right: on it", b.cursor == 5, b.cursor) b:press("left") check("and back", b.cursor == 2, b.cursor)
 b.cursor = 5 b:press("a") draw() check("a step: the next one's turn", b.mode == "commands" and b.hero == b.allies[2], b.mode)

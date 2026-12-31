@@ -100,6 +100,8 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
   lesson, the game's own.
 - **Battle UI** (off unless you turn it on): battles in WoobOS's look, on one screen, with a box for each of up to six
   Pokémon. A triple battle's Shift sits beside the moves, and so do the two waiting behind in a rotation battle.
+  With three a side the health boxes are small and see-through, so the Pokémon behind them show; the one you're aiming
+  at turns solid.
 - **Touch Battle** (off unless you turn it on): on a phone held upright, a battle's commands as big buttons under the
   picture, with three targets a side in a triple battle, and Shift or the two waiting behind next to BACK.
 - **Items aren't stored in the PC** in these games, so there's no Items app. **Professor's PC** has Professor Juniper's

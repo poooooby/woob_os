@@ -95,7 +95,7 @@ local Gd = over("data")(H)
 local none = function() end
 local K = setmetatable({ PKMN = "\238\128\128", textScale = function() return 1 end, width = function(s, z) return #tostring(s) * z * 0.5 end, R = function() return {} end,
                          upper = string.upper, TYPE = setmetatable({}, { __index = function() return { 1, 2, 3 } end }) }, { __index = function() return none end })
-local BV = setmetatable({ SIZE = { foe = { 106, 28 }, mine = { 106, 36 }, slim = { 98, 21 } }, dialogue = { draw = none, hitAt = none }, TYPE = K.TYPE }, { __index = function() return none end })
+local BV = setmetatable({ SIZE = { foe = { 106, 28 }, mine = { 106, 36 }, slim = { 98, 21 }, trio = { 78, 18 } }, sizeOf = function(m) return m.trio and { 78, 18 } or m.slim and { 98, 21 } or m.foe and { 106, 28 } or { 106, 36 } end, dialogue = { draw = none, hitAt = none }, TYPE = K.TYPE }, { __index = function() return none end })
 local finger, m = nil, nil
 local V = { draw = function(_, _, _, x) m = x end, hitAt = function() return finger end, inside = function() return finger ~= nil end, flush = none }
 -- (WoobleDex's button and marks, stood in for behind the bridge itself: src/ds/power.lua)

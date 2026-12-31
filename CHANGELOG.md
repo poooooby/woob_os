@@ -37,7 +37,7 @@ All notable changes to this mod are documented here, in
   Fame (the team that first finished the story too), Professor Juniper's rating, Help and the Pokédex, with Unova's numbers, hidden abilities, and where each Pokémon is by the season. And the modern
   Pokémon menu, summary and Bag, with letters, the Ready list, selling, and the choices the game's people ask for; in
   battles too, triple and rotation battles among them, with each Ball's chance. And the Battle UI (off unless you turn it
-  on), up to six boxes of it, and Touch Battle for a phone held upright. And the shops at our counter, the Trainer Card with Unova's
+  on), up to six boxes of it (small and see-through in triple and rotation battles, so nobody's hidden), and Touch Battle for a phone held upright. And the shops at our counter, the Trainer Card with Unova's
   Badges, OPTIONS, the Pokémon Center's monitor, evolutions, and a page for every catch, with a nickname. And the
   Dialogue Boxes (off unless you turn it on), with looks for Unova's leaders, Elite Four, N and Team Plasma. And the title
   menu and Professor Juniper's introduction (off unless you turn it on). And Touch START, with SAVE on a page of its own
@@ -46,7 +46,8 @@ All notable changes to this mod are documented here, in
 - **Four themes after the DS games:** HeartGold, SoulSilver, Unova White and Unova Black, on every game, under Theme (the
   option, Settings > Display > Appearance, or the setup page).
   - **HeartGold** (light) and **SoulSilver** (dark) are all curves: one colour a screen with waves and a big Poké Ball
-    behind it, broad round frames on ivory or deep sea blue, glossy capsule buttons, a red ring round what's chosen.
+    behind it, broad round frames on ivory or deep sea blue, a red ring round what's chosen. Touch keys
+    are squared off, and the touch START menu's are in quiet, warm (HeartGold) or cool (SoulSilver) colours.
   - **Unova White** and **Unova Black** are all angles: corners cut off, keys with pointed ends, fine lit lines, and a
     grid with lights running along it.
   - Each has a PC and a WoobPad of its own, and dresses the menus, battles, dialogue, touch keys and title too. The
