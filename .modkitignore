@@ -133,3 +133,4 @@ tests/gen4_gps_test.lua
 tests/gen4_objectives_test.lua
 tests/gen4_pokecenter_test.lua
 tests/gen4_startpad_test.lua
+tests/gen4_battlepad_test.lua

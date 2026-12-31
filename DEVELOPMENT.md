@@ -85,7 +85,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/savepad.lua`, `src/apps/savepad_view.lua` | The touch save screen: the game's SAVE as a page of that sheet |
 | `src/startpad.lua`, `src/apps/startpad_view.lua` | The touch START menu: the game's rows as keys, their order, its presses; its drawing over an instance of the battle panel's buttons |
 | `src/battle_sounds.lua` | A battle's menus with our own sounds, while they're drawn by us |
-| `src/battlepad.lua`, `src/battle_gimmicks.lua`, `src/apps/battlepad_view.lua`, `src/battle_words.lua`, `src/battle_shaders.lua` | The touch battle panel: when it's up and its presses in the game's menu, its drawing, its lettering, its shaders |
+| `src/battlepad.lua`, `src/gen4/battlepad.lua`, `src/battle_gimmicks.lua`, `src/apps/battlepad_view.lua`, `src/battle_words.lua`, `src/battle_shaders.lua` | The touch battle panel: when it's up and its presses in the game's menu, its drawing, its lettering, its shaders |
 | `src/scenes.lua`, `src/evolve.lua`, `src/caught.lua`, `src/keyboard.lua`, `src/apps/evolution.lua`, `src/apps/caught.lua`, `src/apps/scene_fx.lua` | The staged scenes: an evolution, a first catch's page, the nickname keyboard; their windows and shared effects |
 | `src/trainercard.lua`, `src/apps/trainercard.lua` | The trainer card's takeover and its window (tiers, pages, the turn; the trainer's picture trimmed to its drawn pixels once, `Tc._trimmed`, through a canvas at `dpiscale = 1`: Android is always high-density, and a canvas whose pixels are read back, or that keeps pixel art, must say so (desktop_test lists the few that don't), its scale floored only when that loses under 15%, `Tc.fill`) |
 | `src/options_row.lua`, `src/options_screen.lua`, `src/mods_screen.lua`, `src/controls_screen.lua`, `src/apps/options.lua` | OPTIONS > WOOBOS, the OPTIONS / MODS / CONTROLS screens over the engine's own, drawn by one window |
@@ -2644,6 +2644,16 @@ scenes block.
   evolution at a battle's end).
 
 ### The touch battle panel (the option `touchBattle`, off by default)
+
+**HeartGold / SoulSilver** (`src/gen4/battlepad.lua`, `X._test.battlePad`): its own rules over the same page
+(`src/apps/battlepad_view.lua`), one screen and upright only. The battle is read by the battle UI's own reader, that
+option on or not (`Bu.peek(b)`, which leaves what the battle UI drew as it was; `Bu.follow(b)` the species met). While the
+game asks it swaps its field for the lower screen; `Bp.shows` (inside the battle UI's wrap of `battle/View.draw`) lends the
+battle `menu = "field"` and `asking = true` for the length of the draw, so the field, boxes and question stay, and what
+the game says about a refused move takes the question's place. Buttons keep the numbers FIGHT, BAG, POKéMON, RUN and are
+turned into the game's cursor (`CURSOR`), targets as they stand (`PLACE`); `send` presses the game's own `z` / `x` with its
+menu sound left out. With Battle UI on too, its boxes and words stay and its buttons go. Tests
+`tests/gen4_battlepad_test.lua`; checked in-game by touch: wild, double, Safari.
 
 **The pad's ghost.** WoobleView lays the battle out above the engine's touch pad while that's there, else down to the
 window's foot. Before its 0.21.0 it has no `reserveBottom`, so putting the pad away for the panel took the panel's room,

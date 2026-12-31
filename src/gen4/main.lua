@@ -30,7 +30,7 @@ return function(mod, loadSibling, fontData)
   -- the apps' models of this game's (src/gen4), and the shared windows and models over them
   local G4, W4, M4 = {}, {}, {}
   for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio",
-                       "offscreen", "battle", "battleui", "dialogue", "title", "newgame", "startpad", "scenes", "party", "bag", "menus", "realshop", "trainercard", "options" }) do
+                       "offscreen", "battle", "battleui", "dialogue", "title", "newgame", "startpad", "battlepad", "scenes", "party", "bag", "menus", "realshop", "trainercard", "options" }) do
     G4[k] = part("src/gen4/" .. k .. ".lua")
   end
   for _, k in ipairs({ "boxes", "boxes_view", "boxes_summary", "mail", "hall", "mart", "bank", "auction", "slots", "gts",
@@ -47,7 +47,7 @@ return function(mod, loadSibling, fontData)
   for k in ("theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops fieldGps "
-    .. "mapObjectives pokecenter menuEvolution menuCatch battleUi battleNumbers touchMatchup dialogueBoxes titleMenu touchStart"):gmatch("%S+") do FEATURES[k] = true end
+    .. "mapObjectives pokecenter menuEvolution menuCatch touchBattle battleUi battleNumbers touchMatchup dialogueBoxes titleMenu touchStart"):gmatch("%S+") do FEATURES[k] = true end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
   G4.gps = { make = part("src/gen4/gps.lua"), graph = part("src/gps/graph.lua"), route = part("src/gps/route.lua"),
@@ -523,7 +523,7 @@ return function(mod, loadSibling, fontData)
       local talk = SC.dialogueView(Kit, env, { words = words, keys = keys(), shaders = SC.dialogueShaders, log = warn })
       SC.buView = SC.battleUiView(Kit, env, { words = words, keys = keys(), dialogue = talk, shaders = SC.battleUiShaders, log = warn })
       SC.bu = G4.battleui(Host, env.gd, { K = Kit, T = T, view = SC.buView, now = env.now, se = env.se, haptic = env.haptic, log = warn,
-        save = mod.save, text = env.gd.text,
+        save = mod.save, text = env.gd.text, pad = function() return SC.pad end,
         covered = function(b) return SC.menus ~= nil and SC.menus.covers(b) end,
         on = function() return SC.tree.on("battleUi", false) end,
         numbers = function() return option("battleNumbers", true) ~= false end,
@@ -545,6 +545,24 @@ return function(mod, loadSibling, fontData)
     end
   end
   env.battleUi = function() return SC.bu ~= nil end
+  -- the touch battle panel (src/gen4/battlepad.lua; the option "touchBattle"): it reads the battle through the battle UI's
+  -- eyes, that option on or not
+  if SC.bu and G4.battlepad then
+    local okP, errP = pcall(function()
+      local words = SC.battleWords(Kit, { shaders = SC.battleShaders, log = warn,
+        font = function(rel) return fontData and fontData(mod, mod.assets:path(rel)) or nil end,
+        fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
+      SC.padView = SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = warn })
+      SC.pad = G4.battlepad(Host, env.gd, { K = Kit, T = T, view = SC.padView, now = env.now, se = env.se, haptic = env.haptic, log = warn,
+        on = function() return SC.tree.on("touchBattle", false) end, eff = SC.bu.state().deps.eff,
+        read = SC.bu.peek, follow = SC.bu.follow })
+    end)
+    if not okP then
+      SC.pad = nil
+      warn("no touch battle panel: %s", tostring(errP))
+    end
+  end
+  env.touchBattle = function() return SC.pad ~= nil end
   -- what people say, signs and questions in WoobOS's look (src/gen4/dialogue.lua; the option "dialogueBoxes")
   if G4.dialogue and SC.dialogueView and SC.dialogueLooks and SC.dialogueShaders and SC.battleView and SC.battleWords and SC.battleShaders
       and env.gd and T then
@@ -662,7 +680,7 @@ return function(mod, loadSibling, fontData)
       warn("no New Game screens: %s", tostring(errN))
     end
   end
-  Sh = makeShell(mod, { touchKeep = SC.keep, startPad = SC.start, savePad = SC.save, battleUi = SC.bu, dialogue = SC.dlg, titleMenu = SC.tt, newGame = SC.ng, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+  Sh = makeShell(mod, { touchKeep = SC.keep, battlePad = SC.pad, startPad = SC.start, savePad = SC.save, battleUi = SC.bu, dialogue = SC.dlg, titleMenu = SC.tt, newGame = SC.ng, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         notify = Nt, tick = tick, session = session, townmap = TownMap, host = Host, frame = frame,
                         scenes = SC.host, map3d = env.map3d,
                         map3dOn = function() return env.map3d ~= nil and (not Settings or Settings.get("map3d", true) ~= false) end,
@@ -816,6 +834,6 @@ return function(mod, loadSibling, fontData)
   end
   mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
                         settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host,
-                        sceneHost = SC.host, scenes = SC.scenes, pokecenter = env.pokecenter, gps = SC.gps, objectives = SC.objectives, tree = SC.tree, startPad = SC.start, savePad = SC.save, startView = SC.startView, fieldMenu = SC.fieldMenu, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, titleMenu = SC.tt, newGame = SC.ng, newGameView = SC.ngView, newGamePort = SC.ngPort, titleView = SC.ttView, titlePort = SC.ttPort, options = SC.gameOptions, play = Play,
+                        sceneHost = SC.host, scenes = SC.scenes, pokecenter = env.pokecenter, gps = SC.gps, objectives = SC.objectives, tree = SC.tree, battlePad = SC.pad, battleView = SC.padView, startPad = SC.start, savePad = SC.save, startView = SC.startView, fieldMenu = SC.fieldMenu, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, titleMenu = SC.tt, newGame = SC.ng, newGameView = SC.ngView, newGamePort = SC.ngPort, titleView = SC.ttView, titlePort = SC.ttPort, options = SC.gameOptions, play = Play,
                         post = function(kind, data) if Nt then Nt.push(kind, data) end end }
 end

@@ -87,7 +87,7 @@ buttons: Fight with your Pokémon on it, the Bag, Pokémon and Run, then your mo
 PP. In a double battle, tap the Pokémon to aim at. Questions get Yes and No, a Safari battle its own commands, and a
 tap anywhere goes on through the words. The Poké Balls along the top are your team and the other trainer's: gold for a
 status problem, grey for fainted. A controller works on it too. It's off until you turn it on, on FireRed, LeafGreen,
-Ruby, Sapphire and Emerald.
+Ruby, Sapphire, Emerald, HeartGold and SoulSilver.
 
 What takes a button press on a controller has its place too. With WoobleDex or Galar Rising, a Pokémon that can Mega
 Evolve, use Z-Power, Ultra Burst, Terastallize or Dynamax has that button beside Back: tap it to light it, then choose a

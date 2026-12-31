@@ -62,6 +62,9 @@ backup of your save, and please report what you find.
 - **Dialogue** (an option, off by default): what people say, signs, Yes / No, lists of answers and the money beside them in
   WoobOS's theme. Gym Leaders, the Elite Four, the Champion, your rival and Team Rocket have a look of their own. With both
   screens shown the game draws its own.
+- **Touch Battle** (an option, off by default): on a phone held upright, a battle's commands as big buttons under the
+  picture, with the Pokémon in sight while you choose; whom to aim at in a double battle, and the Safari Zone's own. With
+  both screens shown, and in link battles, recordings and the catching lesson, the game's own.
 - **Touch START** (an option, off by default): the START menu as big keys, with the Running Shoes' switch, your registered
   items and other mods' entries among them, and SAVE on the same sheet. With both screens shown the lower one keeps the
   game's own menu.

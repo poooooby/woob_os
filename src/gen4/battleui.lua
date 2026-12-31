@@ -4,6 +4,8 @@
 --   Bu = BattleUi(H, Gd, deps)   H the host (src/gen4/host.lua) ; deps: K, T, view (V) ; on() ; now() ; se(part) ;
 --     haptic(kind) ; log(fmt, ...) ; eff() -> "detailed" | "limited" | "off" ; numbers() ; save (mod.save: the species met) ;
 --     text(bank, id) -> the cart's words ; covered(battle) -> a window of ours stands for the panel that's up
+--     pad() -> the touch panel (src/gen4/battlepad.lua) | nil: what it asks isn't asked here too
+--   Bu.peek(battle) what the game asks, for that panel, the option on or not ; Bu.follow(battle | nil) the species met
 --   Bu.wrap() ; Bu.hide(what, next, battle) the hooks battle.status_hud_visible ("hud") / battle.bottom_ui_visible ("text")
 --   Bu.frame(G, vp) -> true while it draws ; Bu.on(name, ev) ; Bu.pointer(ev) ; Bu.isUp() ; Bu.state()
 --
@@ -356,8 +358,10 @@ return function(H, Gd, deps)
   end
 
   -- ------- the species met before, for the Limited match-ups (src/gb/battleui.lua's, by their numbers)
-  local met, metNow = nil, {}
+  local met, metNow, metOf = nil, {}, nil
   local function meet(b)
+    if metOf == b then return end
+    metOf = b
     if next(metNow) and deps.save then
       local store = call(deps.save.get, deps.save, "met")
       if type(store) == "table" then
@@ -561,7 +565,13 @@ return function(H, Gd, deps)
   function impl.stats(o, w, b, ...) if seen == b and ours(b) then return end return o(w, b, ...) end
   function impl.balls(o, g, b, ...) if seen == b and ours(b) then return end return o(g, b, ...) end
   -- (its cursor goes about the lower screen's buttons: about ours instead, and never to its CANCEL, which B is)
+  local function pad()
+    local p = deps.pad and deps.pad()
+    return p and p.isUp() and p or nil
+  end
   function impl.key(o, b, key, ...)
+    local touch = pad()
+    if touch and touch.key(b, key) then return end
     if not (Bu.isUp() and b == battleOf and panel ~= nil and b.phase == "choose" and not b.panel) or b.anim then return o(b, key, ...) end
     local dir, moved = DIR[key], false
     if dir and not b.emptyPP and not b.blockedNotice and (b.menu == "command" or b.menu == "moves") then
@@ -591,10 +601,12 @@ return function(H, Gd, deps)
     if eff then audio.effect = real end
     if not ok then error(r, 0) end
     if menu == "target" and b.menu == "target" and b.cursor == 5 then b.cursor, b.column, moved = cursor, column, true end
-    if asked and not moved and deps.se then deps.se(BACK[key] and "ui.back" or dir and "ui.move" or "ui.confirm") end
+    if asked and not moved and deps.se and not (touch and touch.pressing()) then deps.se(BACK[key] and "ui.back" or dir and "ui.move" or "ui.confirm") end
     return r
   end
   function impl.view(o, b, ...)
+    local touch = pad()
+    if touch and not b.panel then return touch.shows(o, b, ...) end
     if not (b.panel and deps.covered and deps.covered(b) and ours(b)) then return o(b, ...) end
     local p = b.panel
     b.panel = nil
@@ -722,6 +734,8 @@ return function(H, Gd, deps)
     if menuAt then hits.n = 0 end
     readBoxes(b)
     if sawText then readPanel(b) else panel = nil end
+    -- (its answers are on the touch panel: here only what's asked)
+    if panel and pad() then panel, asking, M.nChoices, M.nShow, M.yesno = "text", false, 0, 0, false end
     local all = whiter(b, b.whiteAll)
     local clear, any, s = min(all, whiter(b, b.white)), false, place.s
     -- the foot: the page's 240 across the picture
@@ -843,6 +857,21 @@ return function(H, Gd, deps)
     end
     for i = 1, 3, 2 do if boxes[i].mon then metNow[tostring(boxes[i].mon.species)] = true end end
     return got
+  end
+  local PEEK = { ask = ask, against = against }
+  function Bu.peek(b)
+    -- (what this frame drew stays as it was: a key is answered by it)
+    local p, a, n, s, y = panel, asking, M.nChoices, M.nShow, M.yesno
+    readPanel(b)
+    PEEK.panel, PEEK.asking, PEEK.choices, PEEK.nChoices = panel, asking, M.choices, M.nChoices
+    PEEK.waits = panel == "text" and select(3, text(b)) or false
+    panel, asking, M.nChoices, M.nShow, M.yesno = p, a, n, s, y
+    return PEEK
+  end
+  function Bu.follow(b)
+    if b and b.transition then return end
+    meet(b)
+    for _, f in ipairs(b and (b.foes or { b.foe }) or {}) do if f.species then metNow[tostring(f.species)] = true end end
   end
   function Bu.rest() passes, seen, sawHud, sawText = 0, nil, false, false end
   function Bu.menuUp() return Bu.isUp() and panel ~= nil and (panel ~= "text" or M.nChoices > 0) end

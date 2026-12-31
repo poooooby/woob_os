@@ -154,7 +154,7 @@ return {
     type = "toggle",
     default = false,
     visible_if = { key = "modernUi", equals = true },
-    description = "FireRed, LeafGreen, Ruby, Sapphire and Emerald, on a phone held upright: a battle's commands as big buttons in the space under the picture, for playing by touch (a controller works too). The game's own box keeps its words. Not with Kanto Gear, whose screen has a battle's commands.",
+    description = "FireRed, LeafGreen, Ruby, Sapphire, Emerald, HeartGold and SoulSilver, on a phone held upright: a battle's commands as big buttons in the space under the picture, for playing by touch (a controller works too). The game's own box keeps its words. Not with Kanto Gear, whose screen has a battle's commands.",
   },
   {
     key = "touchMatchup",
