@@ -2659,7 +2659,10 @@ scenes block.
   (`woobOs`), the battle before put back at the end. A move to forget is our summary over the scene (`Mn.forget`, layer
   `woob_map` on top of `woob_scene`: `Sh.frame` goes on to draw it). A catch's page belongs to the capture under way
   (`Game4.capture` starts each with no answer); its nickname goes to the battle once, by the engine's `catch.nickname`
-  hook. Test `tests/gen4_scenes_test.lua`.
+  hook. Any other catch: `Encounter.nickname` stood in for (`question`), Yes answered through `Game4.naming` with `given`.
+  The box line is made by the battle's own `boxNotice` run on a stand-in, said on the page, and the battle's then skipped
+  once (`c.told`). `Art.pic`'s `foot`: the empty rows under a picture's feet, the cart's height table (a/0/0/5; it matches
+  all 493 pictures), so the page stands it on its floor. Test `tests/gen4_scenes_test.lua`.
 - **Any other catch** (`Cg.again`): the battle's `Ui.askYesNo` while `Battle._phase` is `catch_nickname_prompt` ->
   the same page (`job.first = false`: the Caught stamp, `job.facts` from main.lua over `env.bx.info`, straight to the
   question). No: the battle's callback gets false. A name: true, and the naming screen it opens at once is answered by

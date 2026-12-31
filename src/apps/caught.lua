@@ -267,9 +267,12 @@ return function(ctx, env)
     K.col(C.black, 0.14 * fa)
     G.ellipse("fill", K.X(cx), K.Y(cy + size * 0.42), size * 0.28 * K.sc, size * 0.06 * K.sc)
     local breathe = 1 + sin(clock * 2.2) * 0.012
-    Fx.pic(job.pic(), cx, cy, size, max(0.01, pop) * breathe, 1, 1, 1, fa, false)
+    -- (a picture that says where its feet are: on the floor)
+    local pic = job.pic()
+    local fy = cy + max(0, (pic and pic.foot or 0) - 0.05) * size
+    Fx.pic(pic, cx, fy, size, max(0.01, pop) * breathe, 1, 1, 1, fa, false)
     local wa = job.kind == "dex" and max(0, 1 - (t - 0.25) / 0.5) or 0
-    if wa > 0 then Fx.pic(job.pic(), cx, cy, size, max(0.01, pop), 1, 1, 1, min(1, wa), true) end
+    if wa > 0 then Fx.pic(pic, cx, fy, size, max(0.01, pop), 1, 1, 1, min(1, wa), true) end
     -- (sparkles: a burst as it comes out, then a few winking; gold for a shiny)
     for i = 1, NSP do
       local tt = t - 0.3 - SP.at[i]
