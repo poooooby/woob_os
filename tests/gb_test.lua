@@ -3365,4 +3365,12 @@ if GEN == 1 then
   T.check(at ~= nil and sv == at + 1, "a translated START menu: WoobPad's row still above SAVE (" .. tostring(at) .. ", " .. tostring(sv) .. ")")
 end
 
+-- (a line the game scrolls up at is a space in our own box: "This isn't the\vtime to use that!")
+do
+  local said = "OAK: RED!\nThis isn't the\vtime to use that!"
+  local want = "OAK: RED! This isn't the time to use that!"
+  T.eq(X._test.party.pages(said)[1], want, "the menus' words: a scrolled line keeps its space")
+  T.eq(X._test.scenes.pages(said)[1], want, "the scenes' words: a scrolled line keeps its space")
+end
+
 T.finish("woob_os gb (" .. GAME .. ")")
