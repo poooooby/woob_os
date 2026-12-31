@@ -8,6 +8,8 @@
 --
 --   Bx = boxes(host, Gd, Art, deps)   deps: placeWord(name) ; own(Bx, common) (Black / White: src/gen5/boxes.lua, which
 --   gives its own way of keeping them -- the functions of `store` below -- and what its summary says)
+--   Bx.battle(s) -> the Battle Box's list, up to six (Black / White alone: nil elsewhere), its places loc "battle" ;
+--   Bx.battleLocked(s)   entered in a competition: nothing goes in or out, no item changes hands
 --   Bx.putAway(s, mon) -> box, slot | nil   one that's nowhere yet, into the open box (or the next with room)
 
 return function(H, Gd, Art, deps)
@@ -20,14 +22,17 @@ return function(H, Gd, Art, deps)
   local function mods() return engine("src.core.game4.boxes.Storage"), engine("src.core.game4.battle.Roster") end
 
   -- ------- places
-  local PARTY_ADDR, BOX_ADDR = {}, {}
-  for i = 1, Bx.PARTY do PARTY_ADDR[i] = { loc = "party", slot = i } end
+  local PARTY_ADDR, BATTLE_ADDR, BOX_ADDR = {}, {}, {}
+  for i = 1, Bx.PARTY do
+    PARTY_ADDR[i], BATTLE_ADDR[i] = { loc = "party", slot = i }, { loc = "battle", slot = i }
+  end
   for b = 1, Bx.BOXES do
     BOX_ADDR[b] = {}
     for i = 1, Bx.SLOTS do BOX_ADDR[b][i] = { loc = "box", slot = i, boxId = b } end
   end
   function Bx.addr(loc, slot, box)
     if loc == "party" then return PARTY_ADDR[slot] end
+    if loc == "battle" then return Bx.battle and BATTLE_ADDR[slot] or nil end
     local row = BOX_ADDR[tonumber(box)]
     return row and row[slot]
   end
@@ -120,6 +125,15 @@ return function(H, Gd, Art, deps)
   if own then
     local st = own.store
     read, lift, drop, sync, toBox, needed, stays = st.read, st.lift, st.drop, st.sync, st.toBox, st.needed, st.stays
+    Bx.battle, Bx.battleLocked = st.battle, st.battleLocked
+  end
+  -- (the two kept packed: the party, and the Battle Box)
+  local function pack(s, loc, make) return loc == "battle" and Bx.battle(s, make) or Bx.party(s) end
+  local function locked(s) return Bx.battleLocked ~= nil and Bx.battleLocked(s) end
+  local function kept(s, mon)
+    if not locked(s) then return false end
+    for _, m in ipairs(Bx.battle(s)) do if m == mon then return true end end
+    return false
   end
 
   local VIEW, viewOf = {}, nil
@@ -143,7 +157,7 @@ return function(H, Gd, Art, deps)
   end
   function Bx.get(s, addr)
     if not (s and addr) then return nil end
-    if addr.loc == "party" then return Bx.party(s)[addr.slot] end
+    if addr.loc ~= "box" then return pack(s, addr.loc)[addr.slot] end
     return read(s)[(addr.boxId - 1) * Bx.SLOTS + addr.slot]
   end
   function Bx.current(s)
@@ -229,10 +243,15 @@ return function(H, Gd, Art, deps)
   function Bx.take(s, addrs)
     if not s then return nil, "gone" end
     local party = Bx.party(s)
-    local leaving, n = {}, 0
+    local leaving, outOf, n = {}, nil, 0
     for _, a in ipairs(addrs) do
       if not Bx.get(s, a) then return nil, "gone" end
       if a.loc == "party" then leaving[a.slot] = true end
+      if a.loc == "battle" then
+        if locked(s) then return nil, "locked" end
+        outOf = outOf or {}
+        outOf[a.slot] = true
+      end
       n = n + 1
     end
     if n == 0 then return nil, "gone" end
@@ -258,8 +277,12 @@ return function(H, Gd, Art, deps)
         held.mons[i] = lift(s, placeOf(a))
       else
         held.dx[i], held.dy[i] = 0, i - 1
-        held.mons[i] = party[a.slot]
+        held.mons[i] = pack(s, a.loc)[a.slot]
       end
+    end
+    if outOf then
+      local team = Bx.battle(s)
+      for i = #team, 1, -1 do if outOf[i] then table.remove(team, i) end end
     end
     for i = #party, 1, -1 do if leaving[i] then table.remove(party, i) end end
     sync(s)
@@ -294,6 +317,14 @@ return function(H, Gd, Art, deps)
       end
       return true
     end
+    if target.loc == "battle" then
+      if locked(s) then return false, "locked" end
+      for i = 1, held.n do if hasMail(held.mons[i]) then return false, "mail" end end
+      local team = Bx.battle(s)
+      if held.n == 1 and team[target.slot] then return true end
+      if #team + held.n > Bx.PARTY then return false, "no_room" end
+      return true
+    end
     local party = Bx.party(s)
     if held.n == 1 and party[target.slot] then
       if not usable(held.mons[1]) and usable(party[target.slot]) then
@@ -311,18 +342,18 @@ return function(H, Gd, Art, deps)
 
   function Bx.way(held, target)
     local from = held and held.origins[1] and held.origins[1].loc
-    if from == "party" and target.loc == "box" then return "out" end
-    if from == "box" and target.loc == "party" then return "in" end
+    if from == "party" and target.loc ~= "party" then return "out" end
+    if from ~= nil and from ~= "party" and target.loc == "party" then return "in" end
     return nil
   end
 
   function Bx.place(s, held, target)
     local ok, why = Bx.fits(s, held, target)
     if not ok then return false, why end
-    local party = Bx.party(s)
+    local party = pack(s, target.loc, true)
     if held.n == 1 then
       local mon, out = held.mons[1], nil
-      if target.loc == "party" then
+      if target.loc ~= "box" then
         out = party[target.slot]
         party[out and target.slot or #party + 1] = mon
         Bx.forget(mon)
@@ -360,6 +391,10 @@ return function(H, Gd, Art, deps)
         local boxable = not hasMail(mon) and toBox(s, mon) == true
         if o.loc == "party" and #party < Bx.PARTY then
           table.insert(party, min(o.slot, #party + 1), mon)
+          held.mons[i] = nil
+        elseif o.loc == "battle" and boxable and not locked(s) and #Bx.battle(s) < Bx.PARTY then
+          local team = Bx.battle(s, true)
+          table.insert(team, min(o.slot, #team + 1), mon)
           held.mons[i] = nil
         elseif o.loc == "box" and boxable and not read(s)[placeOf(o)] then
           drop(s, placeOf(o), mon)
@@ -399,6 +434,7 @@ return function(H, Gd, Art, deps)
     if isEgg(mon) then return false, "egg" end
     if hasMail(mon) then return false, "mail" end
     if toBox(s, mon) ~= true then return false, "capsule" end
+    if addr.loc == "battle" and locked(s) then return false, "locked" end
     local party = Bx.party(s)
     if addr.loc == "party" then
       local any = false
@@ -408,7 +444,7 @@ return function(H, Gd, Art, deps)
       if why then return false, why end
     end
     if needed(s, addr) then return false, "needed" end
-    if addr.loc == "party" then table.remove(party, addr.slot) else lift(s, placeOf(addr)) end
+    if addr.loc ~= "box" then table.remove(pack(s, addr.loc), addr.slot) else lift(s, placeOf(addr)) end
     sync(s)
     return true, mon
   end
@@ -426,6 +462,7 @@ return function(H, Gd, Art, deps)
   end
   function Bx.takeItem(s, mon)
     if not mon then return false, "gone" end
+    if kept(s, mon) then return false, "locked" end
     local n = tonumber(mon.item)
     if not n or n == 0 then return false, "no_item" end
     if hasMail(mon) then return false, "mail" end
@@ -437,6 +474,7 @@ return function(H, Gd, Art, deps)
   function Bx.giveItem(s, mon, id)
     if not mon then return false, "gone" end
     if isEgg(mon) then return false, "egg" end
+    if kept(s, mon) then return false, "locked" end
     if (tonumber(mon.item) or 0) ~= 0 then return false, "holding" end
     if not Bx.holdable(s, id) then return false, "cant_hold" end
     if call(Gd.inventory().remove, s, Gd.num(id), 1) ~= true then return false, "gone" end

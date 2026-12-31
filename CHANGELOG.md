@@ -32,12 +32,12 @@ All notable changes to this mod are documented here, in
   And Touch Battle (off unless you turn it on): a battle's commands as big buttons on a phone held upright.
 - **Black and White, as an early preview.** The Pokémon Center's PC as the WoobOS desktop, and WoobPad on SELECT (or the
   Pad button) in the field menu, with the themes, wallpapers, languages and Settings, on one screen or two. And the apps:
-  Boxes and its summary, Mail, the Mart, the Bank, the GTS, R-Bay, Errands, Challenges, the News, the Casino, the Hall of
-  Fame (the team that first finished the story too), Professor Juniper's rating, the Battle Box, Help and the Pokédex, with Unova's numbers, hidden abilities, and where each Pokémon is by the season. And the modern
+  Boxes with the Battle Box and its summary, Mail, the Mart, the Bank, the GTS, R-Bay, Errands, Challenges, the News, the Casino, the Hall of
+  Fame (the team that first finished the story too), Professor Juniper's rating, Help and the Pokédex, with Unova's numbers, hidden abilities, and where each Pokémon is by the season. And the modern
   Pokémon menu, summary and Bag, with letters, the Ready list, selling, and the choices the game's people ask for; in
   battles too, triple and rotation battles among them, with each Ball's chance. And the Battle UI (off unless you turn it
   on), up to six boxes of it, and Touch Battle for a phone held upright. And the shops at our counter, the Trainer Card with Unova's
-  Badges, OPTIONS, the Pokémon Center's monitor, evolutions, and a first catch's Pokédex page with a nickname. And the
+  Badges, OPTIONS, the Pokémon Center's monitor, evolutions, and a page for every catch, with a nickname. And the
   Dialogue Boxes (off unless you turn it on), with looks for Unova's leaders, Elite Four, N and Team Plasma. And the title
   menu and Professor Juniper's introduction (off unless you turn it on). And Touch START, with SAVE on a page of its own
   (off unless you turn it on). And Unova's 3D map, by the season and the hour, for the Town Map and Fly too, with the GPS

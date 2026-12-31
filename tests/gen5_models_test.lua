@@ -209,6 +209,65 @@ do
   check("the game's naming screen answers", named == "WOOB")
   check("released", Bx.release(p, box(24, 9)) == true and Bx.get(p, box(24, 9)) == nil)
   valid("Boxes")
+
+  -- the Battle Box
+  local function battle(i) return Bx.addr("battle", i) end
+  check("nobody in the Battle Box, and nothing made of it", #Bx.battle(p) == 0 and p.battleBox == nil and Bx.battleLocked(p) == false)
+  local n, who = #p.party, p.party[3]
+  local b = assert(Bx.take(p, { party(3) }))
+  check("over the pad", Bx.way(b, battle(5)) == "out" and Bx.way({ origins = { battle(1) } }, party(1)) == "in"
+    and Bx.way({ origins = { battle(1) } }, box(1, 1)) == nil)
+  check("into the Battle Box, packed", Bx.place(p, b, battle(5)) and p.battleBox.mons[1] == who and #p.party == n - 1)
+  b = Bx.take(p, { box(24, 10), box(24, 15) })
+  check("two from a box", Bx.place(p, b, battle(4)) and #Bx.battle(p) == 3 and Bx.get(p, battle(2)).id == 11 and Bx.get(p, box(24, 10)) == nil)
+  valid("the Battle Box")
+  b = Bx.take(p, { battle(1) })
+  check("taken, the rest closed up", b.mons[1] == who and #Bx.battle(p) == 2)
+  Bx.putBack(p, b)
+  check("back in its place", Bx.get(p, battle(1)) == who and #Bx.battle(p) == 3)
+  b = Bx.take(p, { box(4, 17) })
+  local okB, out = Bx.place(p, b, battle(1))
+  check("a swap", okB and out and out.mons[1] == who and Bx.place(p, out, party(n)) and #p.party == n and p.party[n] == who)
+  for i = 1, 3 do Bx.battle(p)[3 + i] = Pt.make(10, 5, {}) end
+  b = { n = 1, mons = { Pt.make(11, 5, {}) }, origins = { box(1, 2) }, dx = { 0 }, dy = { 0 } }
+  check("no more than six", select(2, Bx.fits(p, { n = 2, mons = { b.mons[1], b.mons[1] }, origins = b.origins, dx = { 0, 1 }, dy = { 0, 0 } }, battle(6))) == "no_room"
+    and Bx.fits(p, b, battle(6)) == true)
+  b.mons[1].item = 137
+  check("no mail", select(2, Bx.fits(p, b, battle(6))) == "mail")
+  check("released from it", Bx.release(p, battle(6)) == true and #Bx.battle(p) == 5)
+  p.battleBox.locked, b.mons[1].item = true, nil
+  local first = Bx.get(p, battle(1))
+  check("locked: nothing in or out", select(2, Bx.take(p, { battle(1) })) == "locked" and select(2, Bx.fits(p, b, battle(1))) == "locked"
+    and select(2, Bx.release(p, battle(1))) == "locked")
+  check("nor an item", select(2, Bx.giveItem(p, first, "I234")) == "locked" and select(2, Bx.takeItem(p, first)) == "locked")
+  check("said in words", T("reason.box.locked") ~= "reason.box.locked")
+  p.battleBox.locked = nil
+
+  -- (its side of the window)
+  do
+    local W = dofile("mods/woob_os/src/apps/boxes.lua")({ session = p, app = "battlebox" }, { bx = Bx, T = T, K = { inside = function() return false end } },
+      function() return { modeColor = {}, C = {}, draw = function() end } end, nil, { tray = "battle" })
+    local st, A, held = W.state, W.A, nil
+    local function press(btn) W.input({ wasPressed = function(_, k) return k == btn end, isDown = function() return false end }, {}) end
+    local function nav(d) W.input({ wasPressed = function() return false end, isDown = function() return false end }, { [d] = true }) end
+    check("opens on it", st.tray == "battle" and st.area == "party" and W.previewMon() == first)
+    W.setMode(W.SWAP)
+    press("a") held = st.held
+    check("picked up", held ~= nil and held.mons[1] == first and #Bx.battle(p) == 4)
+    nav("up") check("its head", st.area == "tray")
+    press("a") check("turned over, still in the hand", st.tray == "party" and st.held == held)
+    W.close() check("closing puts it back", Bx.get(p, battle(1)) == first and st.held == nil)
+    W.tap(A.TRAY) check("a tap turns it", st.tray == "battle")
+    W.tap(A.TRAY + 1) check("the switch", st.tray == "party") W.tap(A.TRAY + 2) check("and back", st.tray == "battle")
+    st.geo.portrait, st.area = true, "tray"
+    nav("left") check("upright: left the party", st.tray == "party") nav("right") check("right the Battle Box", st.tray == "battle")
+    nav("down") check("down into it", st.area == "party")
+    local W2 = dofile("mods/woob_os/src/apps/boxes.lua")({ session = p, app = "storage" }, { bx = Bx, T = T, K = {} },
+      function() return { modeColor = {}, C = {}, draw = function() end } end)
+    check("the Boxes app opens on the party", W2.state.tray == "party" and W2.state.trays == true)
+  end
+  p.battleBox = nil
+
   -- the summary
   local s = Bx.summary(p, st, T)
   check("a summary", s and #s.rows == 6 and #s.moves > 0 and s.abilityName ~= "" and s.evTotal == 0 and s.moves[1].ppText:find("%d/%d"))

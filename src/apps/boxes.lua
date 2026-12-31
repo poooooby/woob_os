@@ -20,18 +20,21 @@
 --            moves, then Up / Down, A picks one and A another swaps them), B back
 --   touch    the tabs, the arrows, a move (twice: swap), the picture (its cry), < back; drag scrolls
 -- Its drawing is src/apps/boxes_summary.lua.
+-- Black / White's Battle Box: the party's column turns over to it and back (its head, or the switch over it upright: a
+-- tap, or Up from the first and A; a carried Pokémon held over it turns it as < and > turn the box). `opts.tray =
+-- "battle"` opens on it (the Battle Box's own icon).
 -- Choosing (ctx.pick: another mod asking for a Pokémon, exports.boxes.pick in main.lua): the same window
 -- with nothing that changes the save. A on a Pokémon: Choose / Summary (read only); START or the box's
 -- name: Jump to Box; no modes, no carrying, no items, no release. Pokémon pick.can turns down are dimmed;
 -- Choose hands the Pokémon to pick.onSelect and closes (ctx.done). pick.party == false: the boxes alone,
 -- as the game's Withdraw (no party column; the box and the preview take its room).
 --
---   window(ctx, env, makeView, makeSummary) -> win (src/apps.lua)
+--   window(ctx, env, makeView, makeSummary, opts) -> win (src/apps.lua)
 
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 
 -- hit args
-local A = { PARTY = 100, BOX = 200, PREV = 301, NEXT = 302, NAME = 303, MODE = 310,
+local A = { PARTY = 100, BOX = 200, PREV = 301, NEXT = 302, NAME = 303, MODE = 310, TRAY = 320,
             DIM = 399, NO = 390, YES = 391, ROW = 400, WALL = 500,
             SUM_BACK = 600, SUM_PREV = 601, SUM_NEXT = 602, SUM_PIC = 603, SUM_TAB = 610, SUM_MOVE = 620 }
 local SUM_TABS = { "sum.tab.info", "sum.tab.stats", "sum.tab.moves" }
@@ -55,7 +58,7 @@ local BOX_ACTIONS = { "boxes.jump", "boxes.rename", "boxes.wallpaper" }
 local BUTTONS = { "a", "b", "l", "r", "start", "select" }
 local NO_T = setmetatable({ list = function(l) return l end, f = string.format }, { __call = function(_, k) return k end })
 
-return function(ctx, env, makeView, makeSummary)
+return function(ctx, env, makeView, makeSummary, opts)
   local K, Bx, T = env.K, env.bx, env.T or NO_T
   local W = { title = "Boxes", pad = true, ball = true }
   local P = type(ctx.pick) == "table" and ctx.pick or nil
@@ -79,8 +82,11 @@ return function(ctx, env, makeView, makeSummary)
     geo = { portrait = false, gx = 0, gy = 0, cell = 1, partyX = 0, partyY = 0, partyW = 0, slotH = 1,
             slotW = 1, prev = { 0, 0, 0, 0 }, next = { 0, 0, 0, 0 } },
     names = {},
+    -- (what the party's column shows: "party" | "battle"; `trays`: it can turn over)
+    tray = "party", trays = Bx.battle ~= nil and not P,
   }
   W.state = st
+  if st.trays and opts and opts.tray == "battle" then st.tray, st.area = "battle", "party" end
   -- (choosing: whether the caller takes a Pokémon, asked once each while the window is up)
   if P then
     st.pick = P
@@ -108,6 +114,7 @@ return function(ctx, env, makeView, makeSummary)
     local r = resume.state
     st.mode, st.area, st.pi, st.bi = r.mode or SELECT, r.area or "box", r.pi or 1, r.bi or 1
     st.box = r.box or st.box
+    if st.trays then st.tray = r.tray or st.tray end
     Bx.setCurrent(session(), st.box)
   end
   ctx.resume = nil
@@ -121,7 +128,7 @@ return function(ctx, env, makeView, makeSummary)
   -- ------- places
 
   local function addrOf(area, idx)
-    if area == "party" then return Bx.addr("party", idx) end
+    if area == "party" then return Bx.addr(st.tray, idx) end
     if area == "box" then return Bx.addr("box", idx, st.box) end
     return nil
   end
@@ -144,6 +151,15 @@ return function(ctx, env, makeView, makeSummary)
       haptic("tick")
     end
   end
+
+  local function setTray(which)
+    if not st.trays or st.tray == which then return end
+    st.tray, st.rect = which, nil
+    se("ui.page")
+    haptic("tick")
+  end
+  local function turnTray() setTray(st.tray == "party" and "battle" or "party") end
+  W.setTray = setTray
 
   -- ------- carrying
 
@@ -278,7 +294,7 @@ return function(ctx, env, makeView, makeSummary)
   end
 
   local function state()
-    return { mode = st.mode, area = st.area, pi = st.pi, bi = st.bi, box = st.box }
+    return { mode = st.mode, area = st.area, pi = st.pi, bi = st.bi, box = st.box, tray = st.tray }
   end
   -- one of the game's screens over the desktop; the window back as it was after
   local function over(open)
@@ -294,9 +310,9 @@ return function(ctx, env, makeView, makeSummary)
     if not Ctl then return end
     local s = session()
     local list, index
-    if addr.loc == "party" then
+    if addr.loc ~= "box" then
       list, index = {}, nil
-      for i, m in ipairs(Bx.party(s)) do
+      for i, m in ipairs(addr.loc == "battle" and Bx.battle(s) or Bx.party(s)) do
         list[i] = m
         if i == addr.slot then index = i end
       end
@@ -465,6 +481,7 @@ return function(ctx, env, makeView, makeSummary)
 
   -- A (or a tap on the cursor's place)
   local function actA()
+    if st.area == "tray" then return turnTray() end
     if st.held then return drop(cursorAddr()) end
     if st.area == "head" then return openBoxMenu() end
     local addr = cursorAddr()
@@ -491,12 +508,21 @@ return function(ctx, env, makeView, makeSummary)
         if nav.left then pi = max(1, pi - 1)
         elseif nav.right then pi = min(Bx.PARTY, pi + 1)
         elseif nav.down then area = "head"
+        elseif nav.up and st.trays then area = "tray"
         end
       else
-        if nav.up then pi = max(1, pi - 1)
+        if nav.up then
+          if pi == 1 and st.trays then area = "tray" else pi = max(1, pi - 1) end
         elseif nav.down then pi = min(Bx.PARTY, pi + 1)
         elseif nav.right then area, bi = "box", (min(pi, Bx.ROWS) - 1) * Bx.COLS + 1
         end
+      end
+    elseif area == "tray" then
+      if nav.down then area = "party"
+      elseif portrait then
+        if nav.left then setTray("party") elseif nav.right then setTray("battle") end
+      elseif nav.left then turnTray()
+      elseif nav.right then area = "head"
       end
     elseif area == "head" then
       if nav.left then setBox(st.box - 1)
@@ -578,7 +604,7 @@ return function(ctx, env, makeView, makeSummary)
     if pressed("l") then setBox(st.box - 1)
     elseif pressed("r") then setBox(st.box + 1)
     elseif pressed("a") then
-      if st.mode == DRAG and not st.held and st.area ~= "head" then
+      if st.mode == DRAG and not st.held and st.area ~= "head" and st.area ~= "tray" then
         st.rect = { area = st.area, a = idx(), b = idx(), keys = true }
         se("ui.click")
       else
@@ -609,6 +635,7 @@ return function(ctx, env, makeView, makeSummary)
   local function arrowAt(x, y)
     if K.inside(st.geo.prev, x, y) then return -1 end
     if K.inside(st.geo.next, x, y) then return 1 end
+    if st.trays and st.geo.tray and K.inside(st.geo.tray, x, y) then return "tray" end
     return nil
   end
   local function track(x, y)
@@ -715,6 +742,8 @@ return function(ctx, env, makeView, makeSummary)
       return
     end
     if arg > A.MODE and arg <= A.MODE + 3 then return setMode(arg - A.MODE) end
+    if st.trays and arg == A.TRAY then return turnTray() end
+    if st.trays and (arg == A.TRAY + 1 or arg == A.TRAY + 2) then return setTray(arg == A.TRAY + 1 and "party" or "battle") end
     if arg == A.PREV then return setBox(st.box - 1) end
     if arg == A.NEXT then return setBox(st.box + 1) end
     if arg == A.NAME then
@@ -780,7 +809,7 @@ return function(ctx, env, makeView, makeSummary)
     end
     -- (carried over < or > for a moment: the box turns)
     if st.held and st.usePtr and st.arrow and clock - st.arrowSince > 0.5 then
-      setBox(st.box + st.arrow)
+      if st.arrow == "tray" then turnTray() else setBox(st.box + st.arrow) end
       st.arrowSince = clock
     end
     view.draw(body, clock, portrait, W.previewMon(), modeColor[st.mode],

@@ -352,7 +352,14 @@ return function(mod, loadSibling, fontData)
   end
   onPc("capsules", "Ball Capsules", "pokeball", { 255, 95, 109 }, 30.2, Host.capsules, function(s) return Host.seals(s) > 0 end)
   onPc("photos", "Photo Album", "camera", { 88, 140, 236 }, 30.4, Host.photos, function(s) return Host.photoCount(s) > 0 end)
-  onPc("battlebox", "Battle Box", "glove", { 214, 72, 66 }, 30.2, Host.battleBox)
+  if Host.battleBox and env.bx and env.bx.battle and W4.boxes and W4.boxes_view then
+    -- (the Boxes app opened on the Battle Box's side: src/apps/boxes.lua `opts.tray`)
+    Apps.register({ id = "battlebox", labelKey = "app.battlebox", label = "Battle Box", glyph = "glove", color = { 214, 72, 66 },
+                    order = 30.2, pad = false, available = function(ctx) return ctx.mode == "select" end,
+                    window = function(ctx, e) return W4.boxes(ctx, e, W4.boxes_view, W4.boxes_summary, { tray = "battle" }) end })
+  else
+    onPc("battlebox", "Battle Box", "glove", { 214, 72, 66 }, 30.2, Host.battleBox)
+  end
   onPc("help", "Help", "question", { 104, 116, 140 }, 68, Host.help)
   -- the Radio, once the Pokegear has its card
   if env.radio and W4.radio then

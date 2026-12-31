@@ -266,6 +266,7 @@ return {
     ["reason.box.mail"] = "Retirez d'abord la lettre (app Courrier).",
     ["reason.box.capsule"] = "Retire d'abord sa Capsule Ball.",
     ["reason.box.party_full"] = "Votre équipe est pleine.",
+    ["reason.box.locked"] = "Il est inscrit à une compétition : le Box Combat est verrouillé.",
     ["reason.box.no_room"] = "Ils ne tiennent pas ici.",
     ["reason.box.egg"] = "Un Œuf ne peut pas être relâché.",
     ["reason.box.gone"] = "Ce Pokémon n'est plus là.",

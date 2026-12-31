@@ -274,6 +274,7 @@ return {
     ["reason.box.mail"] = "Ta av brevet først (Brev-appen).",
     ["reason.box.capsule"] = "Ta av ballkapselen først.",
     ["reason.box.party_full"] = "Laget ditt er fullt.",
+    ["reason.box.locked"] = "Den er meldt på en konkurranse: Kampboksen er låst.",
     ["reason.box.no_room"] = "De får ikke plass der.",
     ["reason.box.egg"] = "Et egg kan ikke slippes fri.",
     ["reason.box.gone"] = "Den Pokémonen er ikke der lenger.",

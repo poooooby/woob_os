@@ -266,6 +266,7 @@ return {
     ["reason.box.mail"] = "Tire a carta antes (app Cartas).",
     ["reason.box.capsule"] = "Tire a Cápsula de Bola primeiro.",
     ["reason.box.party_full"] = "Sua equipe está cheia.",
+    ["reason.box.locked"] = "Está inscrita em uma competição: a Caixa de Batalha está bloqueada.",
     ["reason.box.no_room"] = "Eles não cabem aí.",
     ["reason.box.egg"] = "Um Ovo não pode ser libertado.",
     ["reason.box.gone"] = "Esse Pokémon não está mais aqui.",

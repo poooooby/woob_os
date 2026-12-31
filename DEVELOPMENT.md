@@ -2112,7 +2112,11 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
   `game.host` (`H.options()`, and `H.optionsGame()` for the shared readers).
 - **Everything on its PC** (`src/core/game5/menu/Mail.lua` `front`) has an app: Boxes, Mail, the Hall of Fame with the
   first-clear team under it (`first`), the Professor's PC (`src/gen5/prof.lua` for `src/apps/oak.lua`: the engine's
-  `DexEvaluation.report(g, 1)`, its words bank 281), and the game's own Battle Box and Help System (`H.battleBox`, `H.help`).
+  `DexEvaluation.report(g, 1)`, its words bank 281), and the game's own Help System (`H.help`). The Battle Box is a side
+  of our Boxes: places of `loc` "battle" in `src/gen4/boxes.lua` over `store.battle` / `store.battleLocked`
+  (`src/gen5/boxes.lua`, the save's `battleBox`: up to six, packed, no mail; `locked` while it's entered in a competition: nothing
+  in or out, no item changes hands), the window's `st.tray` ("party" | "battle", hits `A.TRAY`), its own icon opening the
+  same window with `opts.tray`. The game's own (`H.battleBox`) only when our Boxes can't be made.
 - **Events are coroutines** (`game:event`, `game:resume`), and the game's screens run in them. A PC anywhere is
   `Apps.pc(g)` inside one: ours opens the desktop there and yields (`waiting`), resumed with a function to run one of the
   game's screens in the same event (`H.run`), or with nothing once logged off. From WoobPad there's no event: `H.run`

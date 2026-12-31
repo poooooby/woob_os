@@ -267,6 +267,7 @@ return {
     ["reason.box.mail"] = "Nimm zuerst den Brief ab (Post-App).",
     ["reason.box.capsule"] = "Nimm zuerst die Ballkapsel ab.",
     ["reason.box.party_full"] = "Dein Team ist voll.",
+    ["reason.box.locked"] = "Sie ist für ein Turnier angemeldet: Die Kampfbox ist gesperrt.",
     ["reason.box.no_room"] = "Sie passen dort nicht hin.",
     ["reason.box.egg"] = "Ein Ei kann nicht freigelassen werden.",
     ["reason.box.gone"] = "Dieses Pokémon ist nicht mehr da.",

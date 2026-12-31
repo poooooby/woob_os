@@ -278,6 +278,7 @@ return {
     ["reason.box.mail"] = "Take the mail off first (Mail app).",
     ["reason.box.capsule"] = "Take its Ball Capsule off first.",
     ["reason.box.party_full"] = "Your party is full.",
+    ["reason.box.locked"] = "It's entered in a competition: the Battle Box is locked for now.",
     ["reason.box.no_room"] = "They don't fit there.",
     ["reason.box.egg"] = "An Egg can't be released.",
     ["reason.box.gone"] = "That Pokémon isn't there anymore.",

@@ -266,6 +266,7 @@ return {
     ["reason.box.mail"] = "Togli prima la lettera (app Posta).",
     ["reason.box.capsule"] = "Togli prima la Capsula Ball.",
     ["reason.box.party_full"] = "La squadra è piena.",
+    ["reason.box.locked"] = "È iscritto a una competizione: il Box Lotta è bloccato.",
     ["reason.box.no_room"] = "Non ci stanno lì.",
     ["reason.box.egg"] = "Un Uovo non può essere liberato.",
     ["reason.box.gone"] = "Quel Pokémon non c'è più.",

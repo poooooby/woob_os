@@ -267,6 +267,7 @@ return {
     ["reason.box.mail"] = "さきに メールを はずしてください（メール）。",
     ["reason.box.capsule"] = "さきに ボールカプセルを はずしてください。",
     ["reason.box.party_full"] = "てもちが いっぱいです。",
+    ["reason.box.locked"] = "大会に エントリー中の ため バトルボックスは ロックされています。",
     ["reason.box.no_room"] = "そこには はいりません。",
     ["reason.box.egg"] = "タマゴは にがせません。",
     ["reason.box.gone"] = "その ポケモンは もう いません。",

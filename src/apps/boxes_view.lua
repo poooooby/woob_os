@@ -170,9 +170,47 @@ return function(K, env, T, Bx, st, A)
 
   -- ------- the party
 
+  -- a padlock, `s` units across (the Battle Box, while it's entered in a competition)
+  local function padlock(x, y, s, c)
+    local G = K.graphics()
+    K.col(c)
+    K.box("fill", K.R(x, y + s * 0.42, s, s * 0.58), s * 0.12)
+    G.setLineWidth(max(1, s * 0.16 * K.sc))
+    G.arc("line", "open", K.X(x + s / 2), K.Y(y + s * 0.44), s * 0.28 * K.sc, math.pi, math.pi * 2)
+    G.setLineWidth(1)
+  end
+  -- (Black / White) which of the two the column shows: wide, a head like the box's; upright, a switch
+  local function drawTray(x, y, w, h, portrait)
+    local g = st.geo
+    g.tray = g.tray or { 0, 0, 0, 0 }
+    g.tray[1], g.tray[2], g.tray[3], g.tray[4] = x, y, w, h
+    local battle = st.tray == "battle"
+    local shut = battle and Bx.battleLocked(session())
+    if portrait then
+      K.segmented(x, y, w, h, battle and 2 or 1, "win", A.TRAY + 1, T("boxes.party"), A.TRAY + 2, T("app.battlebox"))
+      if shut then padlock(x + w - 8, y + (h - 4) / 2, 4, K.WHITE) end
+    else
+      local hb = K.R(x, y, w, h)
+      K.glass(hb, 3)
+      if st.held and st.usePtr and st.arrow == "tray" then
+        K.col(C.accent, 0.16)
+        K.box("fill", hb, 3)
+      end
+      K.chevron(x + 3.6, y + h / 2, 3, C.accent, -1)
+      K.chevron(x + w - 3.6, y + h / 2, 3, C.accent, 1)
+      local name = T(battle and "app.battlebox" or "boxes.party")
+      local room = w - 13 - (shut and 4.5 or 0)
+      local ns = K.fit(name, 4.6, room)
+      K.bold(name, x + 7, y + (h - ns * 1.2) / 2, ns, C.ink, "center", room, outCubic((mv.clock - (mv.trayAt or 0)) / 0.3))
+      if shut then padlock(x + w - 11, y + (h - 3.6) / 2, 3.6, C.soft) end
+      K.addHit(hb, "win", A.TRAY)
+    end
+    if st.area == "tray" and not st.usePtr then K.ring(K.R(x, y, w, h), 2.5, V.modeColor[st.mode], K.pulse(), 0.9) end
+  end
+
   local function drawParty(x, y, w, portrait, clock, color)
     local s, g = session(), st.geo
-    local party = Bx.party(s)
+    local party = st.tray == "battle" and Bx.battle(s) or Bx.party(s)
     if portrait then K.glass(K.R(g.partyX, g.partyY, g.slotW * Bx.PARTY - 1, g.slotH - 1), 4)
     else K.glass(K.R(g.partyX, g.partyY, g.partyW, g.slotH * Bx.PARTY - 1), 4) end
     -- (the cursor's highlight gliding along the party)
@@ -188,7 +226,7 @@ return function(K, env, T, Bx, st, A)
     else
       mv.px = nil
     end
-    local since = clock - (mv.openAt or clock)
+    local since = clock - max(mv.openAt or clock, mv.trayAt or 0)
     for i = 1, Bx.PARTY do
       local sx, sy, sw, sh
       if portrait then
@@ -442,13 +480,13 @@ return function(K, env, T, Bx, st, A)
 
   -- ------- where the carried Pokémon would land: green when they fit, red when not
 
-  local fitHeld, fitArea, fitIdx, fitBox, fitOk = nil, nil, nil, nil, false
+  local fitHeld, fitArea, fitIdx, fitBox, fitTray, fitOk = nil, nil, nil, nil, nil, false
   local function fitsHere()
     local held = st.held
     local idx = st.area == "party" and st.pi or st.bi
-    if held ~= fitHeld or st.area ~= fitArea or idx ~= fitIdx or st.box ~= fitBox then
-      fitHeld, fitArea, fitIdx, fitBox = held, st.area, idx, st.box
-      local addr = st.area == "party" and Bx.addr("party", idx) or (st.area == "box" and Bx.addr("box", idx, st.box))
+    if held ~= fitHeld or st.area ~= fitArea or idx ~= fitIdx or st.box ~= fitBox or st.tray ~= fitTray then
+      fitHeld, fitArea, fitIdx, fitBox, fitTray = held, st.area, idx, st.box, st.tray
+      local addr = st.area == "party" and Bx.addr(st.tray, idx) or (st.area == "box" and Bx.addr("box", idx, st.box))
       fitOk = addr ~= nil and Bx.fits(session(), held, addr) == true
     end
     return fitOk
@@ -469,11 +507,13 @@ return function(K, env, T, Bx, st, A)
     elseif st.area == "party" then
       if g.portrait then ox, oy = g.partyX + (st.pi - 1) * g.slotW, g.partyY - 3
       else ox, oy = g.partyX + 8, g.partyY + (st.pi - 1) * g.slotH - 3 end
+    elseif st.area == "tray" and g.tray then
+      ox, oy = g.tray[1] + g.tray[3] / 2 - cell / 2, g.tray[2] - 3
     else
       ox, oy = g.gx + g.cell * 2.5, g.gy - HEAD_H - 4
     end
     -- (with the buttons: the cells they'd take, ringed)
-    if not st.usePtr and st.area ~= "head" then
+    if not st.usePtr and st.area ~= "head" and st.area ~= "tray" then
       local ok = fitsHere()
       if st.area == "box" then
         for i = 1, held.n do
@@ -720,6 +760,10 @@ return function(K, env, T, Bx, st, A)
       end
       mv.box = st.box
     end
+    if mv.tray ~= st.tray then
+      if mv.tray ~= nil then mv.trayAt = clock end
+      mv.tray = st.tray
+    end
     if mon ~= mv.mon then mv.mon, mv.monAt = mon, clock end
     if st.sheet ~= mv.sheet then mv.sheet, mv.sheetAt = st.sheet, clock end
     -- (the backdrop's lights: the previewed Pokémon's types, eased; kept while no Pokémon is shown)
@@ -744,7 +788,10 @@ return function(K, env, T, Bx, st, A)
     if portrait then
       g.slotW = noParty and 0 or (w - 6) / Bx.PARTY
       g.slotH = noParty and 0 or min(20, g.slotW)
-      g.partyX, g.partyY, g.partyW = x + 3, y + 2, noParty and 0 or w - 6
+      -- (Black / White: which of the two the row shows, over it)
+      local th = st.trays and K.tabH(9) + 2 or 0
+      g.partyX, g.partyY, g.partyW = x + 3, y + 2 + th, noParty and 0 or w - 6
+      if th > 0 then drawTray(x + 3, y + 1.5, w - 6, th - 2, true) end
       local headY = noParty and y + 2 or g.partyY + g.slotH + 2
       g.cell = min(floor(w / Bx.COLS), 22)
       g.gx, g.gy = x + (w - g.cell * Bx.COLS) / 2, headY + HEAD_H + GAP
@@ -765,7 +812,7 @@ return function(K, env, T, Bx, st, A)
       g.slotH = min(15, (h - HEAD_H - 2) / Bx.PARTY)
       local bx = x + partyW
       if not noParty then
-        K.bold(T("boxes.party"), x + 1, y + 2.4, 4.6, C.soft, "center", partyW - 1)
+        if st.trays then drawTray(x + 1, y, partyW - 1, HEAD_H, false) else K.bold(T("boxes.party"), x + 1, y + 2.4, 4.6, C.soft, "center", partyW - 1) end
         drawParty(x, y, partyW, false, clock, color)
         bx = x + partyW + GAP + 1
       end

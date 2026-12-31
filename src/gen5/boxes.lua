@@ -1,6 +1,7 @@
 -- The Boxes app's model on Black / White: src/gen4/boxes.lua's (its header) over this save's own boxes. They are 24 of
 -- 30, each a table of its own by place. The rules here (src/core/game5/Storage.lua): the party keeps one that can battle,
--- and early on its first Pokemon; mail stays out; a Shaymin in Sky Forme goes back to Land; nobody is healed.
+-- and early on its first Pokemon; mail stays out; a Shaymin in Sky Forme goes back to Land; nobody is healed. The Battle
+-- Box is a second party of six, locked while it's entered in a competition.
 --
 --   Bx = boxes(under)(host, Gd, Art, deps)
 
@@ -82,6 +83,17 @@ return function(under)
         Bx.forget(mon)
       end
       function st.sync() end
+      -- (the Battle Box: up to six kept together, apart from the party and the boxes; `make`: something's going in)
+      local NONE = {}
+      function st.battle(s, make)
+        local box = s and s.battleBox
+        if box and box.mons then return box.mons end
+        if not (s and make) then return NONE end
+        s.battleBox = box or {}
+        s.battleBox.mons = {}
+        return s.battleBox.mons
+      end
+      function st.battleLocked(s) return s ~= nil and s.battleBox ~= nil and s.battleBox.locked == true end
       function st.toBox() return true end
       function st.needed() return false end
       -- (the first Pokemon stays in the party until the story lets it go)
