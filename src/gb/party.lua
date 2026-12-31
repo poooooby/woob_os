@@ -79,7 +79,7 @@ return function(H, Gd, deps)
     end
     local out = {}
     for page in (s0 .. "\f"):gmatch("(.-)\f") do
-      local s = page:gsub("[\n\r\t]", " "):gsub("%c", ""):gsub("%s%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+      local s = page:gsub("[\n\r\t\v]", " "):gsub("%c", ""):gsub("%s%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
       if s ~= "" then out[#out + 1] = s end
     end
     if #out == 0 then out[1] = "" end

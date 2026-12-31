@@ -120,6 +120,8 @@ All notable changes to this mod are documented here, in
 
 ### Fixed
 - The trainer card: the small words on the Silver and Gold cards' Badges and Records pages are dark, and can be read.
+- **The game's messages on the Game Boy games**: two words no longer run together ("This isn't thetime to use that!") in
+  the modern Bag and Pokémon menu, evolutions and a first catch's page.
 - Switching in a battle: a Pokémon holding an item shows its matchup chips like the others. On a phone held upright they
   could be left out for want of room, and with bigger text on a wide screen too.
 - **Options**: opening another mod's settings from its own row (WoobleDex, WoobleView, WoobleSpawns) and going back with
