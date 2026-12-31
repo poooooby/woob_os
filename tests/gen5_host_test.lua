@@ -122,6 +122,8 @@ game.menu:draw({}, 0) check("the button drawn", drawn[1] == "Pad") game.menu:dra
 over(H.boxes) check("an event of its own", game.script ~= nil and boxesOpen == 2)
 game:resume() H.tick(game) check("the menu again under WoobPad", back == 3 and game.mode == "menu" and game.script == nil)
 game.menu:begin(game.player) game.menu:press("select") check("rows gone: no WoobPad", pads == 2)
+-- (what gives Pokemon or Poke Balls waits for Juniper's: the game won't save with a Ball before)
+check("begun at the catching lesson's end", not H.begun(nil) and not H.begun({}) and not H.begun({ stage = 4 }) and H.begun({ stage = 5 }) and H.begun({ stage = 6 }))
 
 print(string.format("%d/%d checks passed%s  (woob_os gen5 host)", n - bad, n, bad > 0 and (", " .. bad .. " FAILURES") or ""))
 os.exit(bad == 0 and 0 or 1)

@@ -11,6 +11,8 @@
 --   H.ready(Sh)              the PC: field/Events.begin of its script (PC_SCRIPT, every PC's) is the desktop
 --   H.boxes(back) / H.gamePc(back) / H.gear(back)   the game's own Boxes, whole PC menu and Pokegear, back() after
 --   H.capsules(back) / H.photos(back)   its Ball Capsules and Photo Album ; H.seals(s) / H.photoCount(s)
+--   H.begun(s)   the Pokedex given (Elm's script takes whoever is first in the party for the starter chosen: nobody of
+--                ours may be there before) ; H.lent()   the Bug-Catching Contest, the Safari Zone, the Union Room
 --   H.startRows(list, row)   WoobPad in the Pokegear's place (the Pokegear is an app on it), else among OPTIONS' rows
 
 return function(mod, deps)
@@ -25,6 +27,17 @@ return function(mod, deps)
   function H.playing(g) return not g.title end
   -- (the engine's own test)
   function H.roams(g) return g:roaming() end
+  function H.begun(s) return type(s) == "table" and s.dex ~= nil and s.dex ~= false and s.party ~= nil and s.party[1] ~= nil end
+  -- (the contest keeps the rest of the party aside and puts it back over whoever is there; none of the three has the
+  -- game's own Pokegear jobs to stand in for, or a PC)
+  function H.lent(s)
+    s = s or H.session()
+    if not s then return false end
+    if s.contest ~= nil then return true end
+    local Sa, Un = engine("src.core.game4.safari.Menu"), engine("src.core.game4.field.UnionRoom")
+    local ok, l = pcall(Sa and Sa.layout or error, s)
+    return ok and l ~= nil or Un ~= nil and Un.map ~= nil and s.map == Un.map
+  end
   function H.gameId()
     local cur = H.game()
     local v = type(cur) == "table" and tostring(cur.version or "") or ""
@@ -132,6 +145,8 @@ return function(mod, deps)
     if Phone and Phone.stop then pcall(Phone.stop, H.game()) end
     H.sfx(H.SFX.SE_PC_ON)
     return Sh.openDesktop({ session = s, onClose = function()
+      -- (as the PC's script does once it's put away: Bill rings about full Boxes)
+      if Phone and Phone.checkBoxes then pcall(Phone.checkBoxes, H.game()) end
       if not (deps.ui and deps.ui.shut and deps.ui.shut()) then H.sfx(H.SFX.SE_PC_OFF) end
     end }, "select", nil) == true
   end
@@ -258,8 +273,10 @@ return function(mod, deps)
         end
       end
     end
+    -- (the contest's, the Safari Zone's, the Union Room's: the Pokegear stays the game's, no WoobPad)
+    H.padRow = nil
+    if H.lent() then return rows end
     for _, e in ipairs(rows) do
-      -- (the contest's, the Union Room's: theirs have no Pokegear button of ours to take)
       if e.id == "gear" then
         local orig = e.onSelect
         e.label, e.woobOs = row.label, true

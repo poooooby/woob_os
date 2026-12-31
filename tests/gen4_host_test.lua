@@ -12,7 +12,9 @@ local Phone = { ringing = function() return rung and {} or nil end, stop = funct
 local PC = { new = function(_, onClose, mode) return { close = onClose, mode = mode } end }
 local FieldMenu = { openGear = function(g, card) g.menu = { panel = true, card = card } return true end }
 local MODULES = { ["src.core.game4.field.Events"] = Events, ["src.core.game4.field.Phone"] = Phone,
-                  ["src.core.game4.field.PC"] = PC, ["src.core.game4.FieldMenu"] = FieldMenu }
+                  ["src.core.game4.field.PC"] = PC, ["src.core.game4.FieldMenu"] = FieldMenu,
+                  ["src.core.game4.safari.Menu"] = { layout = function(p) return p.safari and {} or nil end },
+                  ["src.core.game4.field.UnionRoom"] = { map = 2 } }
 local stack = { states = {} }
 function stack:push(s) self.states[#self.states + 1] = s end
 function stack:pop() return table.remove(self.states) end
@@ -44,6 +46,7 @@ check("another script is the game's", #began == 1 and opened == 0) game.events.t
 check("the PC's script is the desktop", game.events:begin(2010) == true and opened == 1 and #began == 1)
 check("with its sound", sounds[#sounds] == 1547)
 desk.onClose() check("and the one of it going off", sounds[#sounds] == 1549) isOpen = false
+check("logged off: Bill looks at the Boxes, as after the game's own", checked == 1)
 on = false game.events:begin(2010)
 check("Desktop off: the game's own", opened == 1 and #began == 2) on, game.events.thread = true, nil
 game.pc = {} game.events:begin(2010) check("not free: the game's own", opened == 1) game.pc, game.events.thread = nil, nil
@@ -69,7 +72,7 @@ local function reopen() back = back + 1 end
 H.hold(reopen) H.boxes(function() reopen() isOpen = true end)
 check("Boxes, moving Pokemon", game.pc and game.pc.mode == 2)
 H.tick(game) check("kept waiting", back == 0)
-game.pc.close() check("back at its close", back == 1 and game.pc == nil and checked == 1)
+game.pc.close() check("back at its close", back == 1 and game.pc == nil and checked == 2)
 H.tick(game) check("and only once", back == 1) isOpen = false
 H.tick(game) check("nothing left waiting", back == 1)
 H.hold(reopen) H.gamePc() check("the game's PC menu, past our own", began[#began] == 2010 and opened == 1)
@@ -112,6 +115,18 @@ rows[2].onSelect() check("it's WoobPad", ours == 1 and theirs == 0)
 rung = true rows[2].onSelect() check("a call ringing is answered", ours == 1 and theirs == 1)
 local early = H.startRows({ { id = "options", label = "OPTIONS" } }, row)
 check("no Pokegear yet: a row of its own", #early == 2 and early[2].id == "woob_watch")
+-- (the contest's, the Safari Zone's, the Union Room's: the game's own rows)
+for _, at in ipairs({ { "contest", { held = {} } }, { "safari", true }, { "map", 2 } }) do
+  game.player[at[1]] = at[2]
+  local kept = H.startRows({ { id = "party", onSelect = function() end }, { id = "gear", label = "POKEGEAR" } }, row)
+  check(at[1] .. ": the Pokegear the game's, no WoobPad", H.lent() and #kept == 2 and kept[2].label == "POKEGEAR" and not H.padRow)
+  game.player[at[1]] = nil
+end
+check("back in the field: WoobPad's again", not H.lent() and H.startRows({ { id = "gear" } }, row)[1].label == "WOOBPAD")
+-- (what gives Pokemon waits for the starter and the Pokedex)
+check("before the story: not begun", not H.begun(nil) and not H.begun({ party = {} }) and not H.begun({ party = { {} } })
+  and not H.begun({ party = {}, dex = true }))
+check("begun", H.begun({ party = { {} }, dex = true }))
 
 print(string.format("%d/%d checks passed%s  (woob_os gen4 host)", n - bad, n, bad > 0 and (", " .. bad .. " FAILURES") or ""))
 os.exit(bad == 0 and 0 or 1)

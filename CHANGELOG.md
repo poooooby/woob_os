@@ -140,6 +140,11 @@ All notable changes to this mod are documented here, in
 - **Menus over a list** (the Pokémon menu's, the Bag's) no longer let the words under them show through.
 
 ### Fixed
+- **A Pokémon won on R-Bay never arrives at a bad moment.** It waits while a scene, a battle, a Bug-Catching Contest or a
+  Battle Frontier challenge is going on, when it could have been lost or have taken the place of a Pokémon someone was
+  about to give you, and comes to you in the field or at the PC right after.
+- Gold, Silver, Crystal: the Bug-Catching Contest keeps the game's own Pokégear in the START menu. WoobPad is there again
+  once it's over.
 - The trainer card: the small words on the Silver and Gold cards' Badges and Records pages are dark, and can be read.
 - **The game's messages on the Game Boy games**: two words no longer run together ("This isn't thetime to use that!") in
   the modern Bag and Pokémon menu, evolutions and a first catch's page.

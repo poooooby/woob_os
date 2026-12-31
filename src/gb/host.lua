@@ -60,6 +60,11 @@ return function(mod, deps)
     local g = H.game()
     return g and g.save or nil
   end
+  -- (Gold / Silver / Crystal's Bug-Catching Contest: the rest of the party is kept aside and comes back behind it)
+  function H.lent(s)
+    s = s or H.session()
+    return type(s) == "table" and type(s.bugContest) == "table" and s.bugContest.stash ~= nil
+  end
 
   local GAMES = { "red", "blue", "yellow", "gold", "silver", "crystal" }
   function H.gameId()
@@ -617,7 +622,7 @@ return function(mod, deps)
       opts = opts or {}
       local wanted = Sh and (not deps.enabled or deps.enabled()) and (not deps.gearOn or deps.gearOn())
       if not wanted then return gearBuiltin(game, opts) end
-      if not (opts.fly or opts.townMap) and deps.padOn and not deps.padOn() then return gearBuiltin(game, opts) end
+      if not (opts.fly or opts.townMap) and (deps.padOn and not deps.padOn() or H.lent()) then return gearBuiltin(game, opts) end
       local c = H.noId({ update = gearCarrierUpdate, draw = stateDraw, isOpaque = true, game = game,
                          opts = opts })
       local function popSelf()
@@ -821,7 +826,7 @@ return function(mod, deps)
   -- (Gold / Silver / Crystal with the Pokégear option on: in the POKéGEAR row's place, as WoobPad takes the
   -- PokéNav's on Ruby / Sapphire / Emerald; its Map, Phone and Radio do the Pokégear's jobs)
   function H.startRows(list, row)
-    if type(list) ~= "table" then return list end
+    if type(list) ~= "table" or H.lent() then return list end
     local at, gear = nil, nil
     -- (Red / Blue / Yellow's rows are their words: SAVE as a translation mod has it too)
     local Strings = gen == 1 and H.engine("src.core.Strings") or nil

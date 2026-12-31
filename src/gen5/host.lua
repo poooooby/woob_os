@@ -6,6 +6,8 @@
 --                    at a PC that's the one waiting for our desktop, else (WoobPad) an event of its own
 --   H.boxes(back) / H.gamePc(back)   the game's own Boxes, its whole PC menu
 --   H.battleBox(back) / H.help(back)   its Battle Box and Help System
+--   H.begun(s)   Juniper's first Poke Balls given: until then the game won't save with a Poke Ball in the Bag, or with
+--                anybody in the party before the gift box
 --   H.startRows(list, row)   WoobPad from the field menu: SELECT, its button at the foot, and a row in OPTIONS
 
 return function(mod, deps)
@@ -28,6 +30,7 @@ return function(mod, deps)
     return g.mode == "field" and g:quickSaveAllowed() == true
       and not (g.credits or g.cruise or g.musical or g.castleDemo or g.cannonFlight or g.global or g.unionUi or g.encounter)
   end
+  function H.begun(s) return type(s) == "table" and (tonumber(s.stage) or 0) >= 5 end
   function H.gameId()
     local g = H.game()
     return g and g.version == "white" and "white" or "black"

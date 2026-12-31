@@ -113,6 +113,21 @@ local function valid(why)
   local fine, reason = Profile.valid(p, game.field, game.battle)
   check("the engine takes the save after " .. why, fine, reason)
 end
+-- (why the shops and the rest wait for stage 5, src/gen5/host.lua H.begun: a Poke Ball before it, and the game won't save)
+do
+  local Inv5 = require("src.core.game5.Inventory")
+  local early = Profile.new(GAME)
+  early.name, early.stage, early.starter = "Hilbert", 4, 495
+  early.map, early.x, early.y, early.dir = "zone:1", 5, 12, "up"
+  early.party[1] = Pt.make(495, 7, {})
+  early.seen["495"], early.caught["495"] = true, true
+  local fine, why = Profile.valid(early, game.field, game.battle)
+  check("stage 4 saves", fine, why)
+  Inv5.add(early, 4, 1)
+  check("with a Poke Ball it doesn't", not Profile.valid(early, game.field, game.battle))
+  early.stage = 5
+  check("from stage 5 it does", Profile.valid(early, game.field, game.battle))
+end
 local own = Pt.make(495, 7, {})
 check("the first one", Pt.give(p, own) == "party" and own.metLocation == game.field:zone("zone:1").place and own.otName == nil)
 valid("the first Pokemon")

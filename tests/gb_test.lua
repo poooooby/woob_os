@@ -751,6 +751,13 @@ if L then
   local okBid = Au.bid(save, L, math.min(money(), Au.minBid(L) + 100000), now0)
   T.check(okBid and money() < before, "a bid holds the money")
   local partyN = #save.party
+  T.check(Au.settle(save, L.finish + 10, true) == 0 and #save.party == partyN, "the game busy: the Pokémon waits")
+  save.bugContest = save.bugContest or {}
+  local stash0 = save.bugContest.stash
+  save.bugContest.stash = {}
+  T.check(Sh.lent(save), "the Bug-Catching Contest keeps the party aside")
+  save.bugContest.stash = stash0
+  T.check(not Sh.lent(save), "  and gives it back")
   local won = Au.settle(save, L.finish + 10)
   T.check(won == 1 and (#save.party == partyN + 1 or Bx.count(save, Bx.current(save)) > 0), "won: the Pokémon delivered")
 end

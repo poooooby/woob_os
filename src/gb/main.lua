@@ -1056,7 +1056,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     -- under the hand could leave it nowhere to go back to)
     local held = carrying()
     if env.auction and not held then
-      local okA, won, _, sp = pcall(env.auction.settle, s)
+      local okA, won, _, sp = pcall(env.auction.settle, s, nil, not (Sh and Sh.receiving()))
       if okA and won and won > 0 and sp and Desktop.isOpen() then Desktop.padTransfer(sp, "in", "ball") end
     end
     if env.gts and not held then pcall(env.gts.settle, s) end
@@ -1553,7 +1553,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     if Gps then pcall(Gps.route.load) end
     if Play then Play.resetBadges() end
     local s = ev and ev.save or session()
-    if env.auction then pcall(env.auction.settle, s) end
+    if env.auction then pcall(env.auction.settle, s, nil, Sh.lent(s)) end
     if env.gts then pcall(env.gts.settle, s) end
     if env.cage then pcall(env.cage.settle) end
     if env.errands then pcall(env.errands.settle, s) end

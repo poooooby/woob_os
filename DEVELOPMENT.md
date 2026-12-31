@@ -2101,6 +2101,34 @@ the engine's own checks.
 
 Test: `tests/api3_test.lua [game]` (the real loader, on Gen 1 / 2 / 3) and `tests/gen4_models_test.lua`'s "API 3" checks.
 
+## Staying out of the story's way (2026-12-31)
+
+What was read for it: every HeartGold script's commands, Black / White's `Story` / `Apps` / `Profile`, and each takeover's
+way back to the game. The rules, for anything added later:
+
+- **A Pokémon of ours joins the party only when `Sh.receiving()`**: the player free in the field, or at our PC or pad.
+  Scripts count the party, talk, then give (`Loan.command` returns silently at six); a battle or a contest puts a kept
+  party back over whoever came meanwhile (Gen 4 `BugContest.finish`, Gen 5's Subway / Institute, Emerald's
+  `loadPlayerParty`; Gen 2's `returnMons` appends, so seven). `Au.settle(s, now, wait)`: a win stays a bid, asked again a
+  second later. A new automatic gift goes the same way.
+- **`Sh.lent(s)`**: the party is only part of theirs. `H.lent` (Gen 2's `bugContest.stash`; Gen 4's `p.contest`, the Safari
+  Zone, the Union Room), Emerald's `frontier.challengeStatus` through `deps.lent`. No WoobPad (`Sh.openWatch` refuses, so a
+  banner's tap does too, and `H.startRows` leaves the game's Pokégear), no deliveries; on `save.loaded` it's asked of the
+  save loaded.
+- **`H.begun(s)`** (the DS games): the apps that give things (`Apps.hold`: Mart, R-Bay, Casino, GTS, Errands, Challenges)
+  wait for it. Gen 4: a Pokémon and the Pokédex (Elm's script takes party slot 0 for the starter, `Starter` writes it).
+  Gen 5: `stage >= 5` (`Profile.valid` refuses a save with `balls > 0` before it, and anybody in the party before the
+  gift box). `Apps.held(id, ctx)` stops a notification opening one early.
+- **What the game's PC does after itself, ours does too**: HeartGold's Bill rings about full Boxes
+  (`Phone.checkBoxes` at log off).
+- **A question taken away is answered** (`job.abandon`): no nickname, and the script or battle goes on, unless it's
+  another game by then.
+
+Read and found safe: the DS PCs' scripts set no flags; no HeartGold script waits for the Pokégear to be opened (Emerald's
+PokéNav lesson does), forced calls and a ringing one stay the game's; Fly and wall maps answer as the game's; choosing a
+Pokémon for a script answers "nobody" when put away; catching lessons keep the game's own menus; none of our prize TMs is
+one a Unova script gives, and the game keeps one of each.
+
 ## Black and White (2026-12-31)
 
 Branch `gen5`, made from `gen4`. A preview as below, on the same wiring: `src/ds/main.lua` takes a generation's parts from

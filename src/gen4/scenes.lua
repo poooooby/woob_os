@@ -294,8 +294,13 @@ return function(H, Gd, deps)
       answer = { nick = nick }
       onClose()
     end
-    function job.abandon() done = true end
-    local stand = { update = nothing, keypressed = nothing, mousepressed = nothing, action = nothing, pointer = nothing, woobOs = true }
+    local stand
+    -- (taken away with no answer: no nickname, the game not left waiting -- unless it's another game by now)
+    function job.abandon()
+      if not done and g == H.game() and g.player == p and g.menu == stand then return job.finish(nil) end
+      done = true
+    end
+    stand = { update = nothing, keypressed = nothing, mousepressed = nothing, action = nothing, pointer = nothing, woobOs = true }
     function stand.draw()
       local G = love.graphics
       if not c.battle then return G.clear(0, 0, 0, 1) end
@@ -372,7 +377,9 @@ return function(H, Gd, deps)
       after(nick ~= nil)
       given = nil
     end
+    local p = g.player
     function job.abandon()
+      if not done and g == H.game() and g.player == p and (again and g.battle == battle or not again and g.namingScreen == stand) then return job.finish(nil) end
       done = true
       if g.namingScreen == stand then g.namingScreen = nil end
     end

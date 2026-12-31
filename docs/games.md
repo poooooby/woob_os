@@ -43,6 +43,9 @@ backup of your save, and please report what you find.
 - **The apps:** Boxes, Mail, the Mart, the Bank, R-Bay, GTS, R//OCKET.EXE, Errands, Challenges, the News, the Hall of
   Fame, the Pokédex, the Phone and the Radio. The Pokégear is an app on WoobPad, and the
   **[Photo Album](apps.md)** is there once you have a photo, the **[Ball Capsules](apps.md)** once you have a Seal.
+- **After your first Pokémon and the Pokédex:** the Mart, R-Bay, the GTS, R//OCKET.EXE, Errands and Challenges open once
+  Professor Oak has given you your Pokédex. In the Bug-Catching Contest, the Safari Zone and the Union Room the Pokégear is
+  the game's own, and WoobPad waits outside.
 - **The 3D map** of Johto and Kanto, made of the game's own land, buildings and light, day and night. It's an app on the PC
   and WoobPad, and it opens for Fly and for the map on a Pokémon Center's wall (**START** there for the game's own). It
   turns as far as the land has sides to show. Markers work, and the [GPS](map.md) knows both regions, their roadblocks and
@@ -85,6 +88,8 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
   SELECT in the field menu, and on the Pad button at its foot.
 - **Most of the PC's apps:** Boxes with its summary, Mail, the Mart, the Bank, the GTS, R-Bay, Errands, Challenges, the
   News, the Casino, the Hall of Fame and the App Store, with the game's own Pokémon in motion.
+- **After the catching lesson:** the Mart, R-Bay, the GTS, the Casino, Errands and Challenges open once Professor Juniper has
+  given you your first Poké Balls. The game can't save with one in the Bag before that.
 - **The Pokédex app:** Unova's numbers or the National ones, forms, hidden abilities, and where to find each Pokémon:
   dark grass, rustling grass, rippling water, and the season it's there in. It's the field menu's Pokédex too, with the
   game's own on **Classic**.

@@ -25,7 +25,8 @@
 --   Au.step(price) -> the least raise          Au.minBid(L) -> the least the player may bid now
 --   Au.pools() -> { tier = { { sp, name } } } ; Au.tierOf(sp) ; Au.minLevel(sp) (an evolution's level)
 --   Au.bid(s, L, max, now) -> true | false, reason ("too_low" | "money" | "ended")
---   Au.settle(s, now) -> won, lost, lastSpecies   (ended auctions the player bid on)
+--   Au.settle(s, now, wait) -> won, lost, lastSpecies   (ended auctions the player bid on; wait: a win stays where it is
+--                           for now, the game busy with the party -- a script, a battle, a contest)
 --   Au.mine(s, now) -> { bid records, soonest first }   Au.results() -> { newest first }
 --   Au.unread() / Au.seen()
 --   reasons: lang/*.lua "reason.auction.<reason>"
@@ -661,7 +662,7 @@ return function(engine, deps)
   end
 
   -- the ended auctions the player bid on: a win delivered (the change back), a loss refunded
-  function Au.settle(s, now)
+  function Au.settle(s, now, wait)
     now = now or Au.now()
     if not s then return 0, 0 end
     local d = data()
@@ -682,7 +683,7 @@ return function(engine, deps)
       end
     end
     for key, b in pairs(d.bids) do
-      if now >= (b.finish or 0) then
+      if now >= (b.finish or 0) and not (wait and b.won) then
         any = true
         local price, leader = b.price, b.won
         local gone = false
@@ -700,7 +701,7 @@ return function(engine, deps)
           dropStale(s, key, b, d)
           lost = lost + 1
         elseif leader then
-          local where = deliver(s, b)
+          local where = not wait and deliver(s, b) or nil
           if where then
             pay(s, heldOf(b) - price)
             table.insert(d.results, 1, { sp = b.sp, name = b.name, level = b.level, price = price, won = true,
@@ -712,7 +713,7 @@ return function(engine, deps)
             b.where = where
             notify("won", b)
           end
-          -- (no room in the party or the PC: it waits, won, for the next time)
+          -- (no room in the party or the PC, or the game busy: it waits, won, for the next time)
         else
           pay(s, heldOf(b))
           table.insert(d.results, 1, { sp = b.sp, name = b.name, level = b.level, price = price, won = false,

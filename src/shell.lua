@@ -37,7 +37,7 @@
 --                           map3d (env.map3d: its model) ; map3dOn() -> the 3D Town Map wanted ;
 --                           pokenav (src/pokenav.lua) ; onCall(session, trainerId, msg) (a field call)
 --   Sh.install() (load: the hooks) ; Sh.ready() (game.ready: the PC menu wrap) ; Sh.layer ;
---   Sh.openWatch(session, opts) (opts: { app, state } to open an app at once) ; Sh.free(game) ;
+--   Sh.openWatch(session, opts) (opts: { app, state } to open an app at once) ; Sh.free(game) ; Sh.receiving() ; Sh.lent(s) ;
 --   Sh.openFromGear(appId, game) -> true (a Kanto Gear tile: the app on the Gear's screen, src/gear_panel.lua,
 --   only with the player free in the field) ; Sh.gearOpen(appId) ; Sh.closeGear() ; Sh.showing(id) -> that
 --   app is up in a full-screen host or on the Gear's screen ;
@@ -638,6 +638,7 @@ return function(mod, deps)
     if Sh.enabled and not Sh.enabled() then return false end
     if deps.padOn and not deps.padOn() then return false end
     s = s or (deps.session and deps.session())
+    if Sh.lent(s) then return false end
     local ctx = { session = s, mode = "pad", host = "pad", family = familyOf(gameId()), rows = {}, warm = true }
     function ctx.row() return nil end
     local closed = false
@@ -1234,6 +1235,21 @@ return function(mod, deps)
     if not ok or busy then return false end
     local ok2, allowed = pcall(Hud.startButtonAllowed)
     return ok2 and allowed == true
+  end
+
+  -- a Pokemon of ours may join the party now: the player free in the field, or at our PC or pad. A script that has just
+  -- counted the party, a battle, a contest that keeps the others aside: never under their feet
+  -- (Sh.lent(s): the party is part of theirs only -- a contest, a Frontier challenge -- and the rest comes back over it)
+  function Sh.lent(s)
+    local ask = H and H.lent or not H and deps.lent
+    if not ask then return false end
+    local ok, yes = pcall(ask, s or deps.session and deps.session())
+    return ok and yes == true
+  end
+  function Sh.receiving()
+    if Sh.lent() or H and H.begun and not H.begun(deps.session and deps.session()) then return false end
+    if D.isOpen() or (Wt and Wt.isOpen()) then return true end
+    return Sh.free(curGame) == true
   end
 
   -- the wrap of pc_menu.show: once per process, calling this instance

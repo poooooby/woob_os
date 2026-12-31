@@ -133,6 +133,23 @@ return function(deps)
     if yes and app.available then ok, yes = pcall(app.available, ctx) end
     return ok and yes
   end
+  -- (these only once yes(ctx): the DS games, before the story is ready for what they give)
+  -- A.held(id, ctx): held now, so a notification's tap doesn't open it either
+  local holds = {}
+  function A.held(id, ctx)
+    local yes = holds[id]
+    return yes ~= nil and not yes(ctx)
+  end
+  function A.hold(ids, yes)
+    for _, id in ipairs(ids) do
+      local app = byId[id]
+      if app then
+        holds[id] = yes
+        local was = app.available
+        app.available = function(ctx) return yes(ctx) and (was == nil or was(ctx)) end
+      end
+    end
+  end
   -- the apps this PC shows (a list made per opening, not per frame; WoobPad leaves out pad = false)
   function A.list(ctx)
     local out = {}

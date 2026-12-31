@@ -243,8 +243,13 @@ do
   game:capture(pidgey, false)
   up = false battle:nickname(after) up = true
   check("the host busy: the game's question", own.asked == 1)
-  battle:nickname(after) opened.job.abandon()
-  check("let go: nothing held", game.namingScreen == nil)
+  said, nick = nil, "none"
+  battle:nickname(after) opened.job.abandon() opened.job.abandon()
+  check("taken away: nothing held, the battle told no", game.namingScreen == nil and said == false and nick == "none")
+  said = nil
+  battle:nickname(after) game.battle = nil opened.job.abandon()
+  check("the battle gone: nobody told", said == nil)
+  game.battle = battle
   game.battle = nil
 end
 
@@ -258,6 +263,19 @@ check("nothing typed: no nickname", named == nil and game.namingScreen == nil)
 game:naming("pokemon", pidgey, function(nick) named = nick end)
 opened.job.finish("Wing")
 check("told the name", named == "Wing")
+named = "none"
+game:naming("pokemon", pidgey, function(nick) named = nick end)
+opened.job.abandon()
+check("taken away: no nickname, the script goes on", named == nil and game.namingScreen == nil)
+named = "none"
+game:naming("pokemon", pidgey, function(nick) named = nick end)
+do
+  local was = game.player
+  game.player = {}
+  opened.job.abandon()
+  game.player = was
+  check("another game by now: nobody told", named == "none" and game.namingScreen == nil)
+end
 game:naming("rival", nil, function() end)
 check("a person's name: the game's", own.naming == 1)
 env.catch = false

@@ -133,6 +133,16 @@ T.eq(ids(Apps.list(ctxWith("select", rowsAll))), "storage items map mail gts mar
   "a cleared game's PC: every app")
 T.eq(ids(Apps.list(ctxWith("select", { { id = "storage" }, { id = "player" }, { id = "quit" } }))),
   "storage items map mail gts mart bank auction slots errands challenges news store settings logoff", "early on: no Oak's PC, no Hall of Fame")
+do
+  -- (held until yes: the DS games' goods before the story hands out its own)
+  local yes, was = false, Apps.byId("mart").available
+  Apps.hold({ "mart", "nobody" }, function() return yes end)
+  T.check(not ids(Apps.list(ctxWith("bedroom"))):find("mart", 1, true) and Apps.held("mart", {}), "held: not on the PC")
+  yes = true
+  T.check(not Apps.held("mart", {}) and not Apps.held("mail", {}), "  nor held after")
+  T.check(ids(Apps.list(ctxWith("bedroom"))):find("mart", 1, true) ~= nil, "  and there once it may be")
+  Apps.byId("mart").available = was
+end
 T.eq(ids(Apps.list(ctxWith("bedroom"))), "items map mail gts mart bank auction slots errands challenges news store settings logoff", "the bedroom PC: Items, Map, Mail, GTS, Mart, Bank, R-Bay, Slots, Settings")
 do
   local c = ctxWith("bedroom")
@@ -1077,6 +1087,15 @@ as.party = {}
 local before = as.money
 local won, lost = Au.settle(as, Lw.finish - 1)
 T.check(won == 0 and lost == 0, "not before it ends")
+won, lost = Au.settle(as, Lw.finish, true)
+T.check(won == 0 and lost == 0 and #as.party == 0, "ended with the game busy: the Pokémon waits")
+won, lost = Au.settle(as, Lw.finish, true)
+T.check(won == 0 and lost == 0 and #as.party == 0 and Au.unread() == 0, "  and is asked for again")
+do
+  -- (a Battle Frontier challenge: the party there is only the three chosen)
+  local held = { party = {}, money = 0, frontier = { challengeStatus = 1 } }
+  T.check(Sh.lent(held) and not Sh.lent({ frontier = { challengeStatus = 0 } }) and not Sh.lent({}), "a Frontier challenge's party isn't the player's")
+end
 -- (it ended while the game was closed: save.loaded settles it into the save loaded, whatever the session reads)
 do
   local GR = require("src.core.game3.runtime")

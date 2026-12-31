@@ -273,6 +273,7 @@ return function(deps)
       end
       for i, app in ipairs(grid) do if app.id == resume.app then r.cursor = i end end
       local app = deps.apps.byId(resume.app)
+      if deps.apps.held and deps.apps.held(resume.app, ctx) then app = nil end
       if app and app.window then r.resumeApp, r.ballSkip = app, true
       -- (an app with no window -- another mod's own screen through ctx.over, as Kanto Pinball's -- zooms back
       -- into its icon as a window's close does; WoobPad's way back always hands a resume)
@@ -402,7 +403,7 @@ return function(deps)
   function D.openApp(id, state)
     if not r then return false end
     local app = deps.apps.byId(id)
-    if not (app and app.window) then return false end
+    if not (app and app.window) or deps.apps.held and deps.apps.held(id, r.ctx) then return false end
     if r.win then
       local w = r.win
       dropTouch(w)

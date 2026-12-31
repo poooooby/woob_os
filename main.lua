@@ -1705,7 +1705,7 @@ return function(mod)
     -- under the hand could leave it nowhere to go back to)
     local held = SC.carrying()
     if env.auction and not held then
-      local okA, won, _, sp = pcall(env.auction.settle, s)
+      local okA, won, _, sp = pcall(env.auction.settle, s, nil, not (Sh and Sh.receiving()))
       if okA and won and won > 0 and sp and Desktop.isOpen() then Desktop.padTransfer(sp, "in", "ball") end
     end
     if env.gts and not held then pcall(env.gts.settle, s) end
@@ -2068,7 +2068,11 @@ return function(mod)
       now = function() return love and love.timer and love.timer.getTime() or 0 end,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end })
   end
-  Sh = makeShell(mod, { touchKeep = SC.keep, sfx = SC.ui, battlePad = SC.pad, startPad = SC.start, savePad = SC.save, titleMenu = SC.tt, newGame = SC.ng, dialogue = SC.dlg, battleUi = SC.bu, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+  -- (lent: a Battle Frontier challenge, the party the three chosen for it and the player's own put back after)
+  Sh = makeShell(mod, { lent = function(s)
+    local f = type(s) == "table" and s.frontier
+    return type(f) == "table" and (tonumber(f.challengeStatus) or 0) ~= 0
+  end, touchKeep = SC.keep, sfx = SC.ui, battlePad = SC.pad, startPad = SC.start, savePad = SC.save, titleMenu = SC.tt, newGame = SC.ng, dialogue = SC.dlg, battleUi = SC.bu, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         gearPanel = GearPanel,
                         notify = Nt, tick = tick, frame = frame, session = session,
                         townmap = TownMap, scenes = SC.host, map3d = env.map3d, pokenav = Pokenav,
@@ -2482,7 +2486,7 @@ return function(mod)
     Sh.closeGear()
     reloadSaved()
     -- (auctions that ended while the game was closed: settled with the save they belong to)
-    if env.auction then pcall(env.auction.settle, ev and ev.save or session()) end
+    if env.auction then pcall(env.auction.settle, ev and ev.save or session(), nil, Sh.lent(ev and ev.save)) end
     if env.gts then pcall(env.gts.settle, ev and ev.save or session()) end
     if env.cage then pcall(env.cage.settle) end
     if env.errands then pcall(env.errands.settle, ev and ev.save or session()) end

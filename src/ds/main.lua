@@ -344,6 +344,10 @@ return function(mod, loadSibling, fontData)
     end or nil,
     settings = T and Settings and settingsWindow or nil,
   })
+  -- (what gives Pokemon or things waits for the game's own first ones: src/gen4/host.lua, src/gen5/host.lua H.begun)
+  Apps.hold({ "mart", "auction", "slots", "gts", "errands", "challenges" }, function(ctx)
+    return Host.begun(ctx and ctx.session or session())
+  end)
   -- what the game's own PC has that no window of ours does: its own screens, the desktop back after each
   local function onPc(id, label, glyph, color, order, open, has)
     if not open then return end
@@ -499,7 +503,7 @@ return function(mod, loadSibling, fontData)
     local held = carrying()
     if env.bx and not held then env.bx.reload() end
     if env.auction and not held then
-      local okA, won, _, sp = pcall(env.auction.settle, s)
+      local okA, won, _, sp = pcall(env.auction.settle, s, nil, not (Sh and Sh.receiving()))
       if okA and won and won > 0 and sp and Desktop.isOpen() then Desktop.padTransfer(sp, "in", "ball") end
     end
     if env.gts and not held then pcall(env.gts.settle, s) end
