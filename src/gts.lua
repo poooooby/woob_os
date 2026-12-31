@@ -110,8 +110,8 @@ return function(engine, deps)
   -- (a Pokémon's species: Gen 3's number; the Game Boy games' string id)
   local function spOf(mon)
     if not mon then return nil end
-    if Port then return mon.species end
-    return tonumber(mon.species or mon.speciesId)
+    if Port then return mon.species or mon.id end
+    return tonumber(mon.species or mon.speciesId or mon.id)
   end
   local function isEgg(mon)
     if Port then return Port.isEgg(mon) end
@@ -203,7 +203,7 @@ return function(engine, deps)
   function Gx.make(s, sp, level, who, id, shiny)
     if Port then
       local mon = Port.make(sp, level, { ot = who[1], otId = id % 65536, shiny = shiny, traded = true })
-      if mon and (Port.gen == 2 or Port.gen == 4) and roll(4) == 1 then
+      if mon and (Port.gen == 2 or Port.gen >= 4) and roll(4) == 1 then
         local item = Port.item(HELD[roll(#HELD)])
         if item and deps.hasItem and deps.hasItem(item) then mon.item = Port.heldId and Port.heldId(item) or item end
       end

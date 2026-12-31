@@ -121,6 +121,7 @@ docs/screenshots/midnight-masquerade.png
 docs/screenshots/murders-count.png
 docs/screenshots/live-fights.png
 tests/gen5_host_test.lua
+tests/gen5_models_test.lua
 tests/gen4_host_test.lua
 tests/gen4_models_test.lua
 tests/gen4_map_test.lua

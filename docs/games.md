@@ -82,8 +82,13 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
 
 - **The PC and WoobPad**, on one screen or two, with the themes, wallpapers, languages and Settings. WoobPad is on
   SELECT in the field menu, and on the Pad button at its foot.
-- **Boxes and Classic PC** open the game's own, and the desktop comes back after them.
-- **Still the game's own:** everything else.
+- **Most of the PC's apps:** Boxes with its summary, Mail, the Mart, the Bank, the GTS, R-Bay, Errands, Challenges, the
+  News, the Casino, the Hall of Fame and the App Store, with the game's own Pokémon in motion.
+- **The Pokédex app:** Unova's numbers or the National ones, forms, hidden abilities, and where to find each Pokémon:
+  dark grass, rustling grass, rippling water, and the season it's there in.
+- **Items aren't stored in the PC** in these games, so there's no Items app. **Classic PC** opens the game's own PC, and
+  the desktop comes back after it.
+- **Still the game's own:** the menus out in the field, battles, shops, the Pokémon Center and the Town Map.
 
 ## Item pictures on the Game Boy games
 

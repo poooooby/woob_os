@@ -1,10 +1,10 @@
--- Every app's model on HeartGold / SoulSilver: this game's own (src/gen4/*.lua) and the shared ones (src/auction.lua,
--- src/gts.lua, src/slots.lua, the Casino's ...) over src/gen4/port.lua, put on `env` for the windows, as
+-- Every app's model on the DS games: this generation's own (src/gen4/*.lua, src/gen5/*.lua) and the shared ones
+-- (src/auction.lua, src/gts.lua, src/slots.lua, the Casino's ...) over its port, put on `env` for the windows, as
 -- src/gb/main.lua does for the Game Boy games.
 --
 --   local Play = apps({ mod, env, host, kit, T, settings, option, load(path), warn, notify(kind, data, quiet, appId),
 --                       game = { data, art, port, boxes, items, mail, mart, hall, play }, shared = { bank .. news },
---                       windows = { slots, summary_ctl, type_art } })   -> src/gen4/play.lua's, or nil
+--                       windows = { slots, summary_ctl, type_art } })   -> play.lua's, or nil
 
 return function(d)
   local mod, env, Host, Kit, T, Settings = d.mod, d.env, d.host, d.kit, d.T, d.settings
@@ -17,7 +17,7 @@ return function(d)
   -- ------- the game's facts and pictures
   local Gd = G4.data(Host)
   if T and T.titled then Gd.setTitler(T.titled) end
-  local Art = G4.art(Host, Gd, Kit)
+  local Art = G4.art(Host, Gd, Kit, G4.pixels)
   env.gd, env.art, env.money = Gd, Art, Gd.money
   env.forgetPictures = function()
     if env.bx then env.bx.forgetPictures() end
@@ -51,7 +51,7 @@ return function(d)
     Art.drawIcon(base, x, y, size, frame, r, g, b, a, mon)
   end
   env.monIconOf = function(mon, x, y, size, frame, a)
-    if type(mon) == "table" then return Art.drawIcon(mon.species, x, y, size, frame, 1, 1, 1, a, mon) end
+    if type(mon) == "table" then return Art.drawIcon(Gd.spOf(mon), x, y, size, frame, 1, 1, 1, a, mon) end
   end
   env.monPic = function(sp, x, y, size, a, mon)
     local base, one = formed(sp)
@@ -59,22 +59,11 @@ return function(d)
   end
   env.itemIcon = function(id, x, y, size, a) return Art.drawItem(env.port.item(id), x, y, size, a) end
 
-  -- (a cry, as the game's own Pokedex plays one)
   env.cry = function(sp, mon)
-    local g, Sound = Host.game(), engine("src.core.game4.field.Sound")
     if not mon then sp, mon = formed(sp) end
-    if g and Sound and Sound.cry and Gd.def(sp) then
-      pcall(Sound.cry, g, { species = tonumber(sp), form = mon and mon.form, pid = mon and mon.pid }, nil, 127)
-    end
+    Art.cry(sp, mon)
   end
   Gd.cry = env.cry
-  -- a Pokemon's picture alive: its battle entrance once it's chosen (the cart's motion, twice as tall as wide a
-  -- squash at most), then breathing
-  local LIVE = 2.6
-  local function live(sp, mon, t)
-    if t < 0 or t > LIVE then return nil end
-    return Art.livePic(sp, mon, t)
-  end
   local measured = {}
   env.dexSprite = {
     -- (where the picture's drawn pixels sit in draw()'s box, as fractions of its size; read once per species)
@@ -101,17 +90,9 @@ return function(d)
       sp, mon = base, mon or one
       local pic = Art.pic(sp, mon)
       if not pic then return end
-      local G, k0 = Kit.graphics(), size * Kit.sc / pic.box
-      local k = k0 * (scale or 1)
-      local ok, img, dx, dy, sx, sy, rot = pcall(live, sp, mon, clock - (chosenAt or -10))
-      if not ok or not img then
-        local b = 1 + 0.018 * math.sin(clock * 2.3)
-        img, dx, dy, sx, sy, rot = pic.image, 0, 0, 2 - b, b, 0
-      end
-      G.setColor(1, 1, 1, alpha or 1)
-      -- (turned and stretched round its feet, as the battle does)
-      G.draw(img, Kit.X(cx) + (dx or 0) * k, Kit.Y(cy) + pic.box / 2 * k0 + (dy or 0) * k, rot or 0, k * (sx or 1), k * (sy or 1),
-             pic.w / 2, pic.h)
+      local k = size * Kit.sc / pic.box
+      Kit.graphics().setColor(1, 1, 1, alpha or 1)
+      Art.drawLive(sp, mon, Kit.X(cx), Kit.Y(cy) + pic.box / 2 * k, k, clock, clock - (chosenAt or -10), scale or 1)
     end,
   }
 
@@ -122,25 +103,8 @@ return function(d)
   env.mb = G4.mail and G4.mail(Host, Gd) or nil
   env.hall = G4.hall and G4.hall(Host, Gd) or nil
   -- a box's wallpaper, the game's own (its panel alone, not the name's plate), cut to fill a frame
-  local wallKit, wallCart, walls = nil, nil, {}
-  local PANEL = { 7, 40, 154, 113 }
   env.boxWall = function(id, x, y, w, h)
-    local cart = Gd.cart()
-    if wallCart ~= cart then
-      local DK, Wi, Draw = engine("src.core.game4.dex.Kit"), engine("src.core.game4.battle.Widgets"),
-                           engine("src.core.game4.boxes.Draw")
-      wallKit = cart and DK and Wi and Draw and DK.new(cart, Wi.new(cart), "a/0/1/9", Draw.sets) or nil
-      wallCart, walls = cart, {}
-    end
-    id = floor(tonumber(id) or 1)
-    local q = walls[id]
-    if q == nil then
-      local img = wallKit and Gd.call(wallKit.layer, wallKit, 15 + id, 15, 39 + id)
-      q = img and { image = img, w = PANEL[3], h = PANEL[4],
-                    quad = love.graphics.newQuad(PANEL[1], PANEL[2], PANEL[3], PANEL[4], img:getDimensions()) } or false
-      walls[id] = q
-      Kit.rescissor()
-    end
+    local q = Art.wall(floor(tonumber(id) or 1))
     if not q then return false end
     local G = Kit.graphics()
     local px, py, pw, ph = Kit.X(x), Kit.Y(y), w * Kit.sc, h * Kit.sc
@@ -241,8 +205,8 @@ return function(d)
   if env.casino and env.gts and env.mart and env.bx then
     env.cage = (load("src/cage.lua") or function() end)({
       casino = env.casino, gts = env.gts, mart = env.mart, bx = env.bx, gen = 4, notify = notify, now = os.time,
-      spOf = function(mon) return mon and mon.species end,
-      value = function(mon) return env.auction.valueOf(mon.species, Port.ivsOf(mon), Port.shiny(mon) == true) end,
+      spOf = Gd.spOf,
+      value = function(mon) return env.auction.valueOf(Gd.spOf(mon), Port.ivsOf(mon), Port.shiny(mon) == true) end,
       itemId = function(name) return Port.item(name) end,
     })
     env.casinoGames.cage = load("src/apps/casino_cage.lua")
@@ -296,18 +260,12 @@ return function(d)
   end)
 
   -- ------- people: the Mart's clerk (the Marts' own, down, up, side), the News's anchor
-  local CLERK = 193
   local clerk, clerkFor
   env.clerk = function()
     local cart = Gd.cart()
     if clerkFor == cart then return clerk or nil end
     clerk, clerkFor = false, cart
-    local Actors = engine("src.core.game4.Actors")
-    local people = cart and Actors and Gd.call(Actors.new, cart)
-    local poses = {}
-    for i, dir in ipairs({ "down", "up", "left" }) do
-      poses[i] = people and Gd.call(people.image, people, CLERK, dir, 0) or nil
-    end
+    local poses = Art.clerk and Art.clerk() or {}
     if poses[1] and poses[1].image and love.graphics.newCanvas then
       -- (each pose is a picture of its own: put side by side, the sheet the window reads)
       local w, h = poses[1].width, poses[1].height

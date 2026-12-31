@@ -240,7 +240,7 @@ return function(ctx, env)
           info = okI and info or nil
           local offer, why = Cg.offer(s, addr)
           cands[#cands + 1] = { addr = addr, mon = mon, name = info and info.name or "?",
-                                sp = tonumber(mon.species or mon.speciesId) or mon.species,
+                                sp = tonumber(mon.species or mon.speciesId or mon.id) or mon.species,
                                 levelT = T.f("boxes.level", tonumber(mon.level) or 1), offer = offer,
                                 -- (what buying it back would cost: as Cg.costOf will say once it's pawned)
                                 back = offer and math.ceil(offer * (1 + Cg.FEE) - 1e-9) or nil,

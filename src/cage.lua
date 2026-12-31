@@ -48,7 +48,7 @@ return function(deps)
 
   local function spOf(mon)
     if deps.spOf then return deps.spOf(mon) end
-    return mon and tonumber(mon.species or mon.speciesId)
+    return mon and tonumber(mon.species or mon.speciesId or mon.id)
   end
   local function nameOf(sp)
     local ok, n = pcall(Gx and Gx.name or error, sp)

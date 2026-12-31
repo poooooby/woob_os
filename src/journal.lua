@@ -111,7 +111,7 @@ return function(engine, deps)
   -- (a species: Gen 3's numbers; the Game Boy games' string ids as they are)
   local function spId(v)
     -- (HeartGold / SoulSilver: National Dex numbers)
-    if Port and Port.gen == 4 then return tonumber(v) end
+    if Port and Port.gen >= 4 then return tonumber(v) end
     if Port then return type(v) == "string" and v ~= "" and v or nil end
     return tonumber(v)
   end
@@ -121,7 +121,7 @@ return function(engine, deps)
   end
   local function speciesOf(mon)
     mon = own(mon)
-    return mon and spId(mon.species or mon.speciesId) or nil
+    return mon and spId(mon.species or mon.speciesId or mon.id) or nil
   end
   local function shiny(mon)
     mon = own(mon)

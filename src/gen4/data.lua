@@ -13,8 +13,15 @@
 --   Gd.full(rec) -> the engine's whole Pokemon for a saved record (its stats, types, moves; the record untouched)
 --   Gd.text(bank, id) ; Gd.personal(sp, form) -> the personal data's bytes ; the rest: src/gb/data.lua's header
 
-return function(H)
-  local Gd = { gen = 4, MAX_MONEY = 999999, SPECIES = 493, FORM = 10000 }
+--
+-- Black and White's (src/gen5/data.lua) are these with what differs put over them: own = { gen, core (where the engine
+-- keeps that game), SPECIES, MAX_MONEY, BANK (the message banks) }.
+
+return function(H, own)
+  local Gd = own and own.core and own or { gen = 4, core = "src.core.game4.", MAX_MONEY = 999999, SPECIES = 493,
+    BANK = { species = 237, type = 735, move = 750, moveDesc = 749, ability = 720, abilityDesc = 722, nature = 34 } }
+  Gd.FORM = 10000
+  local BANK = Gd.BANK
   local engine = H.engine
   local floor, max, min = math.floor, math.max, math.min
 
@@ -92,7 +99,7 @@ return function(H)
     end
     return got or nil
   end
-  local function Species() return engine("src.core.game4.Species") end
+  local function Species() return engine(Gd.core .. "Species") end
   -- (one a mod added while the game runs: a real species with a number of its own)
   function Gd.added(sp)
     local S = Species()
@@ -127,7 +134,7 @@ return function(H)
   function Gd.speciesName(sp)
     local got = spNames[sp]
     if got then return got end
-    local raw = Gd.def(sp) and Gd.text(237, tonumber(sp))
+    local raw = Gd.def(sp) and Gd.text(BANK.species, tonumber(sp))
     if not raw or raw == "" then return "?" end
     got = Gd.title(raw)
     spNames[sp] = got
@@ -144,7 +151,7 @@ return function(H)
     if byId and ids[1] then return end
     ids, byId = {}, {}
     for i = 1, Gd.SPECIES do
-      local id = spell(Gd.text(237, i) or "")
+      local id = spell(Gd.text(BANK.species, i) or "")
       if id ~= "" then ids[i], byId[id] = id, i end
     end
   end
@@ -156,7 +163,7 @@ return function(H)
   function Gd.speciesId(sp)
     sp = tonumber(sp)
     if sp and sp > Gd.SPECIES then
-      local id = Gd.added(sp) and records() and call(records().id, sp, "species", 4, gameData())
+      local id = Gd.added(sp) and records() and call(records().id, sp, "species", Gd.gen, gameData())
       return type(id) == "string" and not tonumber(id) and id or nil
     end
     named()
@@ -167,7 +174,7 @@ return function(H)
     local n = tonumber(id)
     if n or type(id) ~= "string" then return Gd.def(n) end
     named()
-    return byId[id] or records() and Gd.def(call(records().number, id, "species", 4, gameData())) or nil
+    return byId[id] or records() and Gd.def(call(records().number, id, "species", Gd.gen, gameData())) or nil
   end
   local list
   function Gd.species()
@@ -180,12 +187,13 @@ return function(H)
 
   -- ------- a Pokemon (a saved record)
   Gd.eggName = nil
+  function Gd.spOf(mon) return type(mon) == "table" and mon.species or nil end
   function Gd.isEgg(mon) return type(mon) == "table" and mon.egg ~= nil and mon.egg ~= false end
   function Gd.monName(mon)
     if type(mon) ~= "table" then return "?" end
     if Gd.isEgg(mon) then return Gd.eggName and Gd.eggName() or "Egg" end
     if type(mon.nickname) == "string" and mon.nickname ~= "" then return mon.nickname end
-    return Gd.speciesName(mon.species)
+    return Gd.speciesName(Gd.spOf(mon))
   end
   -- (the engine's reader fills in the record's PP as it goes: a copy for it)
   function Gd.full(rec)
@@ -198,6 +206,11 @@ return function(H)
     return call(R.mon, cart, copy)
   end
   function Gd.level(mon) return tonumber(mon and mon.level) or 1 end
+  function Gd.nature(mon) return (tonumber(mon and mon.pid) or 0) % 25 end
+  function Gd.ability(mon)
+    local full = Gd.full(mon)
+    return full and tonumber(full.ability)
+  end
   function Gd.maxHp(mon)
     if type(mon) ~= "table" then return 0 end
     local m = tonumber(mon.maxHp)
@@ -237,10 +250,10 @@ return function(H)
   -- ------- types (the numbers are Gen 3's; their words WoobOS's: Gd.typeWord, src/gen4/main.lua)
   Gd.typeWord, Gd.wordsCode = nil, nil
   local typesOf, typesIn = {}, nil
-  function Gd.typeId(t) return tonumber(t) or 0 end
+  function Gd.typeId(t) return tonumber(t) or 0 end     -- (the cart's own number -> Gen 3's)
   function Gd.typeName(t)
     t = tonumber(t) or 0
-    return Gd.typeWord and Gd.typeWord(t) or Gd.title(Gd.text(735, t) or "?")
+    return Gd.typeWord and Gd.typeWord(t) or Gd.title(Gd.text(BANK.type, t) or "?")
   end
   function Gd.typesOf(sp, form)
     local code = Gd.wordsCode and Gd.wordsCode() or nil
@@ -251,7 +264,7 @@ return function(H)
     got = {}
     local d = Gd.personal(sp, form)
     if not d then return got end
-    local a, b = d:byte(7), d:byte(8)
+    local a, b = Gd.typeId(d:byte(7)), Gd.typeId(d:byte(8))
     got[1] = { id = a, name = Gd.typeName(a) }
     if b ~= a then got[2] = { id = b, name = Gd.typeName(b) } end
     typesOf[key] = got
@@ -260,7 +273,7 @@ return function(H)
 
   -- ------- moves
   function Gd.moveName(id)
-    local n = tonumber(id) and Gd.text(750, tonumber(id))
+    local n = tonumber(id) and Gd.text(BANK.move, tonumber(id))
     return n and n ~= "" and n or "?"
   end
   local moves = {}
@@ -275,7 +288,7 @@ return function(H)
     end
     return got or nil
   end
-  function Gd.moveDesc(id) return clean(Gd.text(749, tonumber(id) or 0)) end
+  function Gd.moveDesc(id) return clean(Gd.text(BANK.moveDesc, tonumber(id) or 0)) end
 
   -- ------- items
   local ID = { MASTER_BALL = 1, ULTRA_BALL = 2, GREAT_BALL = 3, POKE_BALL = 4, NET_BALL = 6, DIVE_BALL = 7, NEST_BALL = 8,

@@ -184,7 +184,7 @@ return function(ctx, env)
         r.name, r.level, r.party = info and info.name or "?", tonumber(mon.level) or 1, addr.loc == "party"
         r.where = (st.picking and st.picking.purpose == "accept")
           and (r.party and T("boxes.party") or Bx.boxName(s, addr.boxId) or "") or nil
-        r.sp = (tonumber(mon.species or mon.speciesId) or mon.species)
+        r.sp = (tonumber(mon.species or mon.speciesId or mon.id) or mon.species)
         r.shiny = info and info.shiny == true
         setTypes(r, info or false)
       end
@@ -236,7 +236,7 @@ return function(ctx, env)
       local info = Bx.info(dep.mon, T)
       d.name = info and info.name or "?"
       d.seek = T.f("gts.seeking", Gx.name(dep.species), rangeText(dep.levels))
-      d.sp = (tonumber(dep.mon.species or dep.mon.speciesId) or dep.mon.species)
+      d.sp = (tonumber(dep.mon.species or dep.mon.speciesId or dep.mon.id) or dep.mon.species)
       d.level = tonumber(dep.mon.level) or 1
       d.shiny = info and info.shiny == true
       setTypes(d, info or false)
@@ -252,7 +252,7 @@ return function(ctx, env)
 
   local function tierOf(mon)
     local A = env.auction
-    return A and A.tierOf and A.tierOf((tonumber(mon.species or mon.speciesId) or mon.species)) or "common"
+    return A and A.tierOf and A.tierOf((tonumber(mon.species or mon.speciesId or mon.id) or mon.species)) or "common"
   end
   -- the trade's show: `dur` seconds of searching (the globe), then found (the Poké Balls cross the
   -- pad), then the newcomer revealed
@@ -280,7 +280,7 @@ return function(ctx, env)
         or mon.ivs and ((mon.ivs.hp or 0) + (mon.ivs.atk or 0) + (mon.ivs.def or 0) + (mon.ivs.spa or 0)
         + (mon.ivs.spd or 0) + (mon.ivs.spe or 0))) or 0,
       evolve = Gx.evolveTarget(s, mon), shiny = info and info.shiny == true,
-      sp = (tonumber(mon.species or mon.speciesId) or mon.species),
+      sp = (tonumber(mon.species or mon.speciesId or mon.id) or mon.species),
     }
     setTypes(st.reveal, info or false)
     -- (the newcomer animated as the Pokédex's, where the game has an animation)
@@ -346,7 +346,7 @@ return function(ctx, env)
     st.confirm = nil
     local ok, mon = Gx.withdraw(session())
     if not ok then return toast(why(mon), true) end
-    if env.pad and env.pad.transfer then pcall(env.pad.transfer, (tonumber(mon.species or mon.speciesId) or mon.species), "in", "ball") end
+    if env.pad and env.pad.transfer then pcall(env.pad.transfer, (tonumber(mon.species or mon.speciesId or mon.id) or mon.species), "in", "ball") end
     local info = Bx.info(mon, T)
     toast(T.f("gts.withdrawn", info and info.name or "?"), false, "SE_BALL_TRADE")
     rebuildRows()

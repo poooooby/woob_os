@@ -67,9 +67,9 @@ local function range(t, a, b) for n = a, b do t[n] = true end return t end
 -- and the six Paradox legends -- Walking Wake, Iron Leaves, Gouging Fire, Raging Bolt, Iron Boulder, Iron Crown --
 -- sell as legends, the other Paradox Pokémon as prized)
 local LEGENDARY = set(144, 145, 146, 150, 243, 244, 245, 249, 250, 377, 378, 379, 380, 381, 382, 383, 384,
-                      480, 481, 482, 483, 484, 485, 486, 487, 488,
+                      480, 481, 482, 483, 484, 485, 486, 487, 488, 638, 639, 640, 641, 642, 643, 644, 645, 646,
                       793, 794, 795, 796, 797, 798, 799, 803, 804, 805, 806, 1009, 1010, 1020, 1021, 1022, 1023)
-local MYTHICAL = set(151, 251, 385, 386, 489, 490, 491, 492, 493)
+local MYTHICAL = set(151, 251, 385, 386, 489, 490, 491, 492, 493, 494, 647, 648, 649)
 local PRIZED = set(131, 143, 196, 197, 349, 350, 470, 471, 700, 1005, 1006)
 range(PRIZED, 984, 995)
 for _, r in ipairs({ { 1, 9 }, { 152, 160 }, { 252, 260 }, { 387, 395 }, { 495, 503 }, { 650, 658 }, { 722, 730 },

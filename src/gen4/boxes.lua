@@ -6,7 +6,8 @@
 -- stay out of the boxes; one going in is healed; a Pokemon alone in knowing Surf, Fly, Waterfall or Rock Climb isn't
 -- released; the last eight wallpapers have to be won.
 --
---   Bx = boxes(host, Gd, Art, deps)   deps: placeWord(name)
+--   Bx = boxes(host, Gd, Art, deps)   deps: placeWord(name) ; own(Bx, common) (Black / White: src/gen5/boxes.lua, which
+--   gives its own way of keeping them -- the functions of `store` below -- and what its summary says)
 --   Bx.putAway(s, mon) -> box, slot | nil   one that's nowhere yet, into the open box (or the next with room)
 
 return function(H, Gd, Art, deps)
@@ -14,6 +15,7 @@ return function(H, Gd, Art, deps)
   local engine, call = H.engine, Gd.call
   local Bx = { SLOTS = 30, COLS = 6, ROWS = 5, PARTY = 6, BOXES = 18 }
   local floor, max, min = math.floor, math.max, math.min
+  Bx.BOXES = deps.boxes or Bx.BOXES
   local TOTAL = Bx.BOXES * Bx.SLOTS
   local function mods() return engine("src.core.game4.boxes.Storage"), engine("src.core.game4.battle.Roster") end
 
@@ -100,6 +102,24 @@ return function(H, Gd, Art, deps)
     mon.pcSlot = at
     s.box[#s.box + 1] = mon
     slots[at], slotsN = mon, #s.box
+  end
+
+  local function toBox(_, mon) return not mon.capsule or nil, "capsule" end
+  local function needed(s, addr)
+    local St = mods()
+    if not (St and St.new and St.needed) then return false end
+    local store = call(St.new, Gd.cart(), s)
+    if not store then return false end
+    local at = addr.loc == "party" and St.party + addr.slot - 1 or addr.slot - 1
+    if addr.loc == "box" then store.active = addr.boxId - 1 end
+    return call(store.needed, store, at) == true
+  end
+  -- (may the party do without these, with this one in their place? -> nil or why not)
+  local function stays() return nil end
+  local own = deps.own and deps.own(Bx) or nil
+  if own then
+    local st = own.store
+    read, lift, drop, sync, toBox, needed, stays = st.read, st.lift, st.drop, st.sync, st.toBox, st.needed, st.stays
   end
 
   local VIEW, viewOf = {}, nil
@@ -200,6 +220,7 @@ return function(H, Gd, Art, deps)
     local M = Mail()
     return type(mon) == "table" and call(M and M.is, mon.item) == true
   end
+  if own then hasMail = own.hasMail end
   Bx.usable, Bx.hasMail, Bx.isEgg = usable, hasMail, isEgg
 
   local function newHeld() return { n = 0, mons = {}, origins = {}, dx = {}, dy = {} } end
@@ -219,6 +240,8 @@ return function(H, Gd, Art, deps)
       local left = false
       for i = 1, #party do if not leaving[i] and usable(party[i]) then left = true end end
       if not left then return nil, "last_usable" end
+      local why = stays(s, leaving)
+      if why then return nil, why end
     end
     local minC, minR = math.huge, math.huge
     for _, a in ipairs(addrs) do
@@ -260,7 +283,8 @@ return function(H, Gd, Art, deps)
     if target.loc == "box" then
       for i = 1, held.n do
         if hasMail(held.mons[i]) then return false, "mail" end
-        if held.mons[i].capsule then return false, "capsule" end
+        local ok, why = toBox(s, held.mons[i])
+        if not ok then return false, why end
       end
       if held.n == 1 then return true end
       local all, base = read(s), (target.boxId - 1) * Bx.SLOTS
@@ -277,6 +301,8 @@ return function(H, Gd, Art, deps)
         for i = 1, #party do if i ~= target.slot and usable(party[i]) then any = true end end
         if not any then return false, "last_usable" end
       end
+      local why = stays(s, target.slot, held.mons[1])
+      if why then return false, why end
       return true
     end
     if #party + held.n > Bx.PARTY then return false, held.n == 1 and "party_full" or "no_room" end
@@ -331,7 +357,7 @@ return function(H, Gd, Art, deps)
     for i = 1, held.n do
       local mon, o = held.mons[i], held.origins[i]
       if mon and o then
-        local boxable = not hasMail(mon) and not mon.capsule
+        local boxable = not hasMail(mon) and toBox(s, mon) == true
         if o.loc == "party" and #party < Bx.PARTY then
           table.insert(party, min(o.slot, #party + 1), mon)
           held.mons[i] = nil
@@ -367,26 +393,19 @@ return function(H, Gd, Art, deps)
   end
 
   -- ------- release, items
-  local function needed(s, addr)
-    local St = mods()
-    if not (St and St.new and St.needed) then return false end
-    local store = call(St.new, Gd.cart(), s)
-    if not store then return false end
-    local at = addr.loc == "party" and St.party + addr.slot - 1 or addr.slot - 1
-    if addr.loc == "box" then store.active = addr.boxId - 1 end
-    return call(store.needed, store, at) == true
-  end
   function Bx.release(s, addr)
     local mon = Bx.get(s, addr)
     if not mon then return false, "gone" end
     if isEgg(mon) then return false, "egg" end
     if hasMail(mon) then return false, "mail" end
-    if mon.capsule then return false, "capsule" end
+    if toBox(s, mon) ~= true then return false, "capsule" end
     local party = Bx.party(s)
     if addr.loc == "party" then
       local any = false
       for i = 1, #party do if i ~= addr.slot and usable(party[i]) then any = true end end
       if not any then return false, "last_usable" end
+      local why = stays(s, addr.slot)
+      if why then return false, why end
     end
     if needed(s, addr) then return false, "needed" end
     if addr.loc == "party" then table.remove(party, addr.slot) else lift(s, placeOf(addr)) end
@@ -396,7 +415,7 @@ return function(H, Gd, Art, deps)
 
   -- (what a Pokemon holds changes some: Giratina's form, Arceus' plate)
   local function heldChanged(mon)
-    local F = engine("src.core.game4.Forms")
+    local F = not own and engine("src.core.game4.Forms")
     call(F and F.held, Gd.cart(), mon)
     Bx.forget(mon)
   end
@@ -445,19 +464,18 @@ return function(H, Gd, Art, deps)
     local got = infos[mon]
     if got then return got end
     local egg = isEgg(mon)
-    got = { moves = {}, types = {}, egg = egg, name = Gd.monName(mon), species = mon.species, level = Gd.level(mon) }
+    got = { moves = {}, types = {}, egg = egg, name = Gd.monName(mon), species = Gd.spOf(mon), level = Gd.level(mon) }
     got.levelText = T and T.f("boxes.level", got.level) or ("Lv. " .. got.level)
     got.hp, got.maxHp = Gd.hp(mon), Gd.maxHp(mon)
-    got.pic = Art and Art.pic(mon.species, mon) or nil
+    got.pic = Art and Art.pic(got.species, mon) or nil
     if not egg then
       got.shiny, got.gender = Gd.shiny(mon), Gd.gender(mon)
-      got.types = Gd.typesOf(mon.species, mon.form)
-      for _, id in ipairs(mon.moves or {}) do got.moves[#got.moves + 1] = Gd.moveName(id) end
-      got.nature = Gd.text(34, (tonumber(mon.pid) or 0) % 25)
-      local full = Gd.full(mon)
-      local ab = full and tonumber(full.ability)
+      got.types = Gd.typesOf(got.species, mon.form)
+      for _, m in ipairs(mon.moves or {}) do got.moves[#got.moves + 1] = Gd.moveName(type(m) == "table" and m.id or m) end
+      got.nature = Gd.text(Gd.BANK.nature, Gd.nature(mon))
+      local ab = Gd.ability(mon)
       got.abilityId = ab
-      got.ability = ab and ab > 0 and Gd.text(720, ab) or nil
+      got.ability = ab and ab > 0 and Gd.text(Gd.BANK.ability, ab) or nil
     end
     local n = tonumber(mon.item)
     if n and n ~= 0 then got.item, got.itemName = Gd.key(n), Gd.itemName(Gd.key(n)) end
@@ -512,11 +530,45 @@ return function(H, Gd, Art, deps)
     return call(I and I.locked, tonumber(id)) == true
   end
 
+  -- what the page says of one, where the two generations keep it apart
+  local SHEET = own and own.sheet or {
+    -- (whose: the trainer's name, a girl's, ID, the player's own)
+    owner = function(s, mon)
+      local Memo, Actors = engine("src.core.game4.summary.Memo"), engine("src.core.game4.Actors")
+      return tostring(mon.ot or (s and s.name) or ""),
+             mon.otGender == 1 or mon.ot == nil and s and Actors and s.sprite == Actors.female,
+             tonumber(mon.otId or (s and s.trainerId)) or 0, mon.ot == nil or call(Memo and Memo.mine, s, mon) == true
+    end,
+    eggLeft = function(mon) return tonumber(mon.eggCycles) or 20 end,
+    -- (where it was met, at what level; hatched; in a trade)
+    met = function(mon)
+      local where, lv = placeName(mon.metLocation), tonumber(mon.metLevel)
+      if mon.isStarter and not mon.metLocation then where, lv = placeName(126), 5 end
+      return where, lv, mon.eggLocation ~= nil, tonumber(mon.metLocation) == 2001
+    end,
+    ribbons = function(mon)
+      local Rib = engine("src.core.game4.summary.Ribbons")
+      return #(call(Rib and Rib.of, mon) or {})
+    end,
+    friendship = function(mon)
+      local _, Ro = mods()
+      return tonumber(call(Ro and Ro.friendship, Gd.cart(), mon))
+    end,
+    status = function(mon) return STATUS[mon.status] end,
+    -- (its stats, by the cart's own order and name; its EXP, and what a level takes; its moves: { id, pp, maxPp })
+    stats = function(mon)
+      local full = Gd.full(mon) or {}
+      local moves = {}
+      for i, m in ipairs(full.moves or {}) do moves[i] = { m.id, full.pp and full.pp[m.key], m.maxPP } end
+      return full, tonumber(full.experience), full.growth and function(lv) return call(full.growth.u32, lv * 4) end or nil, moves
+    end,
+  }
+
   function Bx.summary(s, mon, T)
     if not mon then return nil end
     local got = sums[mon]
     if got then return got end
-    local info, sp = Bx.info(mon, T), mon.species
+    local info, sp = Bx.info(mon, T), Gd.spOf(mon)
     got = { egg = info.egg, sp = sp, name = info.name, level = info.level, levelText = info.levelText, gender = info.gender,
             shiny = info.shiny, types = info.types, info = {}, rows = {}, radar = {}, radarKeys = RADAR_KEYS, moves = {},
             ivMax = 31, evMax = 252, evTotalMax = 510, hp = info.hp, maxHp = info.maxHp, itemId = info.item,
@@ -526,14 +578,11 @@ return function(H, Gd, Art, deps)
     got.speciesName, got.dexText = Gd.speciesName(sp), ("No. %03d"):format(tonumber(sp) or 0)
     local rows = got.info
     local function row(label, value, tint) rows[#rows + 1] = { label = label, value = tostring(value or ""), tint = tint } end
-    local Memo, Actors = engine("src.core.game4.summary.Memo"), engine("src.core.game4.Actors")
-    local mine = mon.ot == nil or call(Memo and Memo.mine, s, mon) == true
-    local female = mon.otGender == 1 or mon.ot == nil and s and Actors and s.sprite == Actors.female
-    local ot = tostring(mon.ot or (s and s.name) or "")
-    local otId = ("%05d"):format((tonumber(mon.otId or (s and s.trainerId)) or 0) % 65536)
+    local ot, female, otId, mine = SHEET.owner(s, mon)
+    otId = ("%05d"):format(otId % 65536)
     if got.egg then
       got.name = word(T, "sum.egg")
-      local c = tonumber(mon.eggCycles) or 20
+      local c = SHEET.eggLeft(mon)
       got.eggText = word(T, c <= 5 and "sum.egg.soon" or c <= 10 and "sum.egg.close" or c <= 40 and "sum.egg.time" or "sum.egg.long")
       row(word(T, "sum.ot"), ot, female and "female" or "male")
       row(word(T, "sum.id"), otId)
@@ -543,7 +592,7 @@ return function(H, Gd, Art, deps)
     row(word(T, "sum.species"), got.dexText .. "  " .. got.speciesName)
     row(word(T, "sum.ot"), ot, female and "female" or "male")
     row(word(T, "sum.id"), otId)
-    local nature = (tonumber(mon.pid) or 0) % 25
+    local nature = Gd.nature(mon)
     local up, down = floor(nature / 5), nature % 5
     local nWord = info.nature or ""
     if up ~= down then
@@ -556,7 +605,8 @@ return function(H, Gd, Art, deps)
     end
     row(word(T, "sum.nature"), nWord)
     got.abilityName = info.ability or ""
-    got.abilityDesc = info.abilityId and Gd.clean(Gd.text(722, info.abilityId)) or ""
+    got.abilityHidden = Gd.hiddenAbility and Gd.hiddenAbility(mon) or nil
+    got.abilityDesc = info.abilityId and Gd.clean(Gd.text(Gd.BANK.abilityDesc, info.abilityId)) or ""
     row(word(T, "sum.item"), info.itemName or word(T, "boxes.noItem"))
     local ball = Gd.key(mon.ball or 4)
     if ball and Gd.item(ball) then
@@ -564,12 +614,11 @@ return function(H, Gd, Art, deps)
       row(word(T, "sum.ball"), got.ballName)
     end
     -- (where it came from: hatched, met, in a trade, or by the game's own word for a gift)
-    local where, lv = placeName(mon.metLocation), tonumber(mon.metLevel)
-    if mon.isStarter and not mon.metLocation then where, lv = placeName(126), 5 end
-    if mon.eggLocation then
+    local where, lv, hatched, traded = SHEET.met(mon)
+    if hatched then
       got.memo = where and word(T, "sum.hatchedAt", where) or word(T, "sum.hatched")
     elseif mon.fateful then got.memo = word(T, "sum.fateful")
-    elseif tonumber(mon.metLocation) == 2001 then got.memo = word(T, "sum.trade")
+    elseif traded then got.memo = word(T, "sum.trade")
     else
       lv = lv or info.level
       got.memo = where and word(T, "sum.metAt", lv, where) or word(T, "sum.met", lv)
@@ -578,35 +627,30 @@ return function(H, Gd, Art, deps)
     row(word(T, "sum.origin"), got.memo)
     local virus = tonumber(mon.pokerus) or 0
     if virus ~= 0 then row(word(T, "sum.pokerus"), word(T, virus % 16 ~= 0 and "sum.pokerus.now" or "sum.pokerus.cured")) end
-    local Rib = engine("src.core.game4.summary.Ribbons")
-    local ribbons = call(Rib and Rib.of, mon)
-    if ribbons and #ribbons > 0 then row(word(T, "sum.ribbons"), #ribbons) end
-    local _, Ro = mods()
-    got.friendship = tonumber(call(Ro and Ro.friendship, Gd.cart(), mon))
+    local ribbons = SHEET.ribbons(mon)
+    if ribbons > 0 then row(word(T, "sum.ribbons"), ribbons) end
+    got.friendship = SHEET.friendship(mon)
     if info.hp <= 0 then got.status = word(T, "sum.status.fnt")
-    elseif STATUS[mon.status] then got.status = word(T, STATUS[mon.status]) end
+    elseif SHEET.status(mon) then got.status = word(T, SHEET.status(mon)) end
     -- (the stats as the game works them out, the EVs as they are now)
-    local full = Gd.full(mon) or {}
+    local full, exp, need, known = SHEET.stats(mon)
     local ivs, evs = type(mon.ivs) == "table" and mon.ivs or {}, type(mon.evs) == "table" and mon.evs or {}
     local total = 0
     for i, r in ipairs(ROWS) do
       local ev = floor(tonumber(evs[r.i]) or 0)
       total = total + ev
-      got.rows[i] = { key = r.key, value = tonumber(full[r.stat]) or 0, iv = floor(tonumber(ivs[r.i]) or 0), ev = ev,
+      got.rows[i] = { key = r.key, value = tonumber(full[r.stat]) or 0, iv = floor(tonumber(ivs[r.i] or mon.iv) or 0), ev = ev,
                       nature = up ~= down and (r.nat == up and 1 or r.nat == down and -1) or nil }
     end
     for j, i in ipairs(RADAR_ORDER) do got.radar[j] = got.rows[i].ev end
     got.evTotal = total
-    local exp = tonumber(full.experience)
-    if exp and full.growth then
-      local here = call(full.growth.u32, info.level * 4)
-      local nxt = info.level < 100 and call(full.growth.u32, (info.level + 1) * 4) or nil
+    if exp and need then
+      local here = need(info.level)
+      local nxt = info.level < 100 and need(info.level + 1) or nil
       got.exp, got.expNext = exp, nxt and max(0, nxt - exp) or 0
       got.expPct = (here and nxt and nxt > here) and max(0, min(1, (exp - here) / (nxt - here))) or 1
     end
-    for slot, m in ipairs(full.moves or {}) do
-      got.moves[slot] = Bx.moveRecord(m.id, T, slot, full.pp and full.pp[m.key], m.maxPP)
-    end
+    for slot, m in ipairs(known) do got.moves[slot] = Bx.moveRecord(m[1], T, slot, m[2], m[3]) end
     sums[mon] = got
     return got
   end
@@ -633,5 +677,6 @@ return function(H, Gd, Art, deps)
     end)
   end
 
+  if own and own.finish then own.finish() end
   return Bx
 end

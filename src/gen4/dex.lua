@@ -7,7 +7,7 @@
 -- Gd.FORM x form. One a mod added past 493 has a number of its own and shows its National one; a regional form that a mod
 -- added shares its species' page, and is one of its forms here.
 --
---   Dx = dex(host, Gd, deps)   deps: T ; place(mapId) -> its name ; spawnArea (WoobleSpawns' places, when it's here)
+--   Dx = dex(host, Gd, deps)   deps: own(Dx, common) (Black / White's, src/gen5/dex.lua: `own` below names what it gives) ; T ; place(mapId) -> its name ; spawnArea (WoobleSpawns' places, when it's here)
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -17,7 +17,7 @@ local SURF, ROCK, FISH, TREE = { 60, 30, 5, 4, 1 }, { 80, 20 }, { 40, 30, 15, 10
 -- (a wild table's places: each kind's rate byte and its slots, a pair of levels and a species each)
 local WATER = { { "surf", 1, 100, SURF }, { "rock", 2, 0x78, ROCK }, { "old", 3, 0x80, FISH }, { "good", 4, 0x94, FISH, 4 },
                 { "super", 5, 0xA8, FISH, 2 } }
-local METHOD_ORDER = { grass = 1, headbutt = 2, surf = 3, rock = 4, old = 5, good = 6, super = 7 }
+local METHOD_ORDER = { grass = 1, dark = 1.2, shaking = 1.4, headbutt = 2, surf = 3, ripple = 3.5, rock = 4, old = 5, good = 6, super = 7, rippleRod = 8 }
 -- (the forms' names in the Pokedex's own words, bank 802: the first of each)
 local FORM_WORD = { [386] = 145, [412] = 118, [413] = 118, [422] = 116, [423] = 116, [492] = 149, [487] = 151, [479] = 153,
                     [351] = 160, [421] = 164 }
@@ -47,6 +47,7 @@ return function(H, Gd, deps)
   local split = Gd.split
   Dx.split = split
 
+  local own
   local pages, prevOf, whereOf, numbers = {}, nil, nil, nil
   function Dx.reset() pages, prevOf, whereOf, numbers = {}, nil, nil, nil end
   -- (another cart or language: everything read again)
@@ -69,12 +70,20 @@ return function(H, Gd, deps)
     return name, sex
   end
   -- (Johto's number of each species; 0: not in it)
+  local REGION = "johto"
   local function johtoOf()
     if numbers then return numbers end
+    if own then
+      numbers = own.numbers() or nil
+      return numbers or {}
+    end
     local r = reader("a/1/3/8", 0)
     if not r then return {} end
     numbers = {}
-    for sp = 1, min(Gd.SPECIES, r.size / 2 - 1) do numbers[sp] = r.u16(sp * 2) end
+    for sp = 1, min(Gd.SPECIES, r.size / 2 - 1) do
+      local n = r.u16(sp * 2)
+      numbers[sp] = n > 0 and n or nil
+    end
     return numbers
   end
   local function entry(s, sp, num)
@@ -87,9 +96,9 @@ return function(H, Gd, deps)
   end
   function Dx.open(s)
     fresh()
-    local book = { modes = { "johto" }, lists = { johto = {} }, counts = {} }
-    local by, johto = johtoOf(), book.lists.johto
-    for sp = 1, Gd.SPECIES do if (by[sp] or 0) > 0 then johto[#johto + 1] = entry(s, sp, by[sp]) end end
+    local book = { modes = { REGION }, lists = { [REGION] = {} }, counts = {} }
+    local by, johto = johtoOf(), book.lists[REGION]
+    for sp = 1, Gd.SPECIES do if by[sp] then johto[#johto + 1] = entry(s, sp, by[sp]) end end
     table.sort(johto, function(a, b) return a.num < b.num end)
     if s and s.nationalDex then
       book.modes[2], book.lists.national = "national", {}
@@ -112,7 +121,7 @@ return function(H, Gd, deps)
     local base, form = split(tonumber(sp) or 0)
     if not Gd.def(base) then return nil end
     local by, page = johtoOf(), Gd.page(base)
-    local e = entry(s, page, s and s.nationalDex and Gd.dex(page) or (by[page] or 0) > 0 and by[page] or Gd.dex(page))
+    local e = entry(s, page, s and s.nationalDex and Gd.dex(page) or by[page] or Gd.dex(page))
     if form == 0 and page == base then return e end
     for _, f in ipairs(Dx.forms(e, s)) do if f.sp == sp then return Dx.formEntry(e, f) end end
     return e
@@ -166,7 +175,7 @@ return function(H, Gd, deps)
     return prevOf
   end
   local MALE, FEMALE = " \226\153\130", " \226\153\128"
-  local function howEvolves(e)
+  local function howEvolves(e, from)
     local m, p = e.method, e.param
     local function item() return Gd.itemName(Gd.key(p)) end
     if m == 1 then return word("dex.evo.friendship") end
@@ -193,6 +202,7 @@ return function(H, Gd, deps)
     if m == 24 then return word("dex.evo.magnet") end
     if m == 25 then return word("dex.evo.moss") end
     if m == 26 then return word("dex.evo.ice") end
+    if m == 27 then return word("dex.evo.tradeFor", own and own.partner and Gd.speciesName(own.partner(from)) or "?") end
     return word("dex.evo.other")
   end
   local function evolutions(sp)
@@ -202,7 +212,7 @@ return function(H, Gd, deps)
     local function walk(from, depth)
       if depth > 6 then return end
       for _, e in ipairs(evosOf(from)) do
-        out[#out + 1] = { from = from, to = e.into, toName = (nameOf(e.into)), how = howEvolves(e), depth = depth }
+        out[#out + 1] = { from = from, to = e.into, toName = (nameOf(e.into)), how = howEvolves(e, from), depth = depth }
         walk(e.into, depth + 1)
       end
     end
@@ -218,7 +228,7 @@ return function(H, Gd, deps)
     end)
     for _, r in ipairs(list) do
       r.methodText = word("dex.where." .. r.method)
-      if r.when then r.methodText = r.methodText .. " · " .. word("dex.where." .. r.when) end
+      if r.when or r.whenText then r.methodText = r.methodText .. " · " .. (r.whenText or word("dex.where." .. r.when)) end
       r.levels = r.lo == r.hi and word("dex.lv", r.lo) or word("dex.lvRange", r.lo, r.hi)
       if r.rare then r.chanceText = word("dex.where.rare")
       elseif r.chance > 0 and r.chance < 1 then r.chanceText = "<1%"
@@ -332,6 +342,7 @@ return function(H, Gd, deps)
     return whereOf
   end
   local function whereNow(sp)
+    if own and not whereOf then whereOf = own.where(finish) end
     local cart = where()[split(sp)] or {}
     local Sa = Dx.spawnArea
     local rows = Sa and Sa.rows(sp)
@@ -348,7 +359,7 @@ return function(H, Gd, deps)
 
   -- ------- the forms: the ones seen (Castform's and Cherrim's all, as the game's own page has them)
   function Dx.forms(e, s)
-    local F, sp = engine("src.core.game4.Forms"), e and e.sp and split(e.sp)
+    local F, sp = own and own.forms or engine("src.core.game4.Forms"), e and e.sp and split(e.sp)
     if not (F and sp) then return {} end
     -- (a mod's own that share this page: a regional form is a species here)
     local shared
@@ -362,7 +373,8 @@ return function(H, Gd, deps)
     if n < 2 and not shared then return {} end
     local id = tostring(sp)
     local seen, any = {}, false
-    for _, f in ipairs(s and s.seenForms and s.seenForms[id] or {}) do
+    if own then seen, any = own.forms.seen(s, sp, n) end
+    for _, f in ipairs(not own and s and s.seenForms and s.seenForms[id] or {}) do
       -- (Pichu's list counts its two sexes first, then the one with the spiky ear)
       if sp == 172 then f = f == 2 and 1 or 0 end
       seen[f], any = true, true
@@ -372,6 +384,7 @@ return function(H, Gd, deps)
     for f = 0, max(n, 1) - 1 do
       local name
       if n < 2 then name = e.name
+      elseif own then name = own.forms.name(sp, f, e)
       elseif sp == 201 then name = f < 26 and string.char(65 + f) or f == 26 and "!" or "?"
       elseif sp == 172 then name = f == 0 and e.name or Gd.text(802, 166)
       else name = FORM_WORD[sp] and Gd.text(802, FORM_WORD[sp] + f) end
@@ -401,17 +414,20 @@ return function(H, Gd, deps)
 
   -- ------- the page
   local EV = { "dex.stat.hp", "dex.stat.atk", "dex.stat.def", "dex.stat.spe", "dex.stat.spa", "dex.stat.spd" }
+  -- (a species' record: Gen 4's places in it, from 1)
+  local FIELD = { catch = 9, exp = function(d) return d:byte(10) end, ratio = 17, hatch = 18, steps = 255, friend = 19, growth = 20,
+                  groups = 21, abilities = { 23, 24 } }
   local function info(d)
     local out = {}
     local function add(label, value) out[#out + 1] = { label = word(label), value = value } end
     local function names(list) return #list > 0 and table.concat(list, ", ") or word("dex.none") end
-    local groups = { word("dex.egg." .. d:byte(21)) }
-    if d:byte(22) ~= d:byte(21) then groups[2] = word("dex.egg." .. d:byte(22)) end
+    local groups = { word("dex.egg." .. d:byte(FIELD.groups)) }
+    if d:byte(FIELD.groups + 1) ~= d:byte(FIELD.groups) then groups[2] = word("dex.egg." .. d:byte(FIELD.groups + 1)) end
     add("dex.info.eggGroups", names(groups))
-    add("dex.info.hatch", tostring(d:byte(18) * 255))
-    add("dex.info.catch", tostring(d:byte(9)))
-    add("dex.info.exp", tostring(d:byte(10)))
-    add("dex.info.growth", word("dex.growth." .. (GROWTH[d:byte(20)] or "medium_fast")))
+    add("dex.info.hatch", tostring(d:byte(FIELD.hatch) * FIELD.steps))
+    add("dex.info.catch", tostring(d:byte(FIELD.catch)))
+    add("dex.info.exp", tostring(FIELD.exp(d)))
+    add("dex.info.growth", word("dex.growth." .. (GROWTH[d:byte(FIELD.growth)] or "medium_fast")))
     local evs, bits = {}, d:byte(11) + d:byte(12) * 256
     for i = 1, 6 do
       local n = floor(bits / 4 ^ (i - 1)) % 4
@@ -425,7 +441,7 @@ return function(H, Gd, deps)
       if name and items[#items] ~= name then items[#items + 1] = name end
     end
     add("dex.info.items", names(items))
-    add("dex.info.friend", tostring(d:byte(19)))
+    add("dex.info.friend", tostring(d:byte(FIELD.friend)))
     return out
   end
   local function measure(which, sp)
@@ -447,9 +463,10 @@ return function(H, Gd, deps)
     if not d then return nil end
     pg = {}
     -- (its edition's own words: SoulSilver's list is the next one)
-    pg.category = Gd.text(816, base) or ""
-    pg.description = Gd.clean(Gd.text(H.gameId and H.gameId() == "soulsilver" and 804 or 803, base))
-    local dm, hg = measure(0, base), measure(1, base)
+    pg.category = Gd.text(own and own.CATEGORY or 816, base) or ""
+    pg.description = Gd.clean(Gd.text(own and own.WORDS or H.gameId and H.gameId() == "soulsilver" and 804 or 803, base))
+    local dm, hg
+    if own then dm, hg = own.measures(d) else dm, hg = measure(0, base), measure(1, base) end
     local inches = floor(dm * 10 / 2.54 + 0.5)
     pg.heightMeters = dm / 10
     pg.heightM, pg.heightI = ("%.1f m"):format(dm / 10), ("%d'%02d\""):format(floor(inches / 12), inches % 12)
@@ -465,17 +482,18 @@ return function(H, Gd, deps)
       pg.statText[i] = tostring(pg.stats[i])
     end
     pg.totalText = tostring(pg.total)
-    local r = d:byte(17)
+    local r = d:byte(FIELD.ratio)
     if r < 255 then
       pg.female = r >= 254 and 1 or r == 0 and 0 or (r + 1) / 256
       pg.maleText = ("%g%%"):format(floor((1 - pg.female) * 1000 + 0.5) / 10)
       pg.femaleText = ("%g%%"):format(floor(pg.female * 1000 + 0.5) / 10)
     end
     pg.abilities = {}
-    for i, at in ipairs({ 23, 24 }) do
+    for i, at in ipairs(FIELD.abilities) do
       local a = d:byte(at)
-      if a > 0 and not (i == 2 and a == d:byte(23)) then
-        pg.abilities[#pg.abilities + 1] = { name = Gd.text(720, a) or "?", desc = Gd.clean(Gd.text(722, a)) }
+      local again = i > 1 and a == d:byte(FIELD.abilities[1]) or i > 2 and a == d:byte(FIELD.abilities[2])
+      if a > 0 and not again then
+        pg.abilities[#pg.abilities + 1] = { name = (Gd.text(Gd.BANK.ability, a) or "?") .. (i == 3 and "  ·  " .. word("sum.hidden") or ""), desc = Gd.clean(Gd.text(Gd.BANK.abilityDesc, a)), }
       end
     end
     pg.evolutions, pg.base, pg.baseName = evolutions(base)
@@ -485,6 +503,10 @@ return function(H, Gd, deps)
     pg.forms = {}
     pages[sp] = pg
     return pg
+  end
+  if deps.own then
+    own = deps.own(Dx, { moveRow = moveRow, word = word, split = split })
+    REGION, FIELD, moves = own.REGION, own.FIELD, own.moves
   end
   return Dx
 end

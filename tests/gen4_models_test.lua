@@ -1,4 +1,4 @@
--- HeartGold / SoulSilver's models (src/gen4/*.lua, src/gen4/apps.lua) over the real cart: Boxes, the Bag, Mail, the
+-- HeartGold / SoulSilver's models (src/gen4/*.lua, src/ds/apps.lua) over the real cart: Boxes, the Bag, Mail, the
 -- Mart, the port and the play-tied apps. Needs HeartGold imported (skipped without it).
 --   luajit mods/woob_os/tests/gen4_models_test.lua [heartgold|soulsilver]  (from the gen1recomp root)
 local GAME = arg and arg[1] or "heartgold"
@@ -72,7 +72,7 @@ end
 for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio" }) do
   G4[k] = load("src/gen4/" .. k .. ".lua")
 end
-local Play = load("src/gen4/apps.lua")({ mod = mod, env = env, host = H, kit = env.K, T = T, settings = nil,
+local Play = load("src/ds/apps.lua")({ mod = mod, env = env, host = H, kit = env.K, T = T, settings = nil,
   option = function(_, d) return d end, load = load, warn = function(...) print("warn", string.format(...)) end,
   notify = function(kind, data, _, app) posted[#posted + 1] = { kind, data, app } end, game = G4, shared = shared, windows = {} })
 check("the models are made", Play ~= nil)

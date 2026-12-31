@@ -8,7 +8,7 @@ return function(H, Gd, deps)
   deps = deps or {}
   local engine, call = H.engine, Gd.call
   local floor, max, min = math.floor, math.max, math.min
-  local Pt = { gen = 4, MAX_DEX = Gd.SPECIES, shinyOk = true }
+  local Pt = { gen = Gd.gen, MAX_DEX = Gd.SPECIES, shinyOk = true }
   local ID = Gd.ID
 
   -- ------- items: Gen 3's numbers as this game's
@@ -73,16 +73,18 @@ return function(H, Gd, deps)
   end
   -- (the cart's rows: method, parameter, species; method 4 is by level)
   local evos = {}
+  local EVO = Gd.EVOLUTIONS or { file = "a/0/3/4" }
   function Pt.evolutions(sp)
     local got = evos[sp]
     if got then return got end
     got = {}
     local cart = Gd.cart()
-    local d = Gd.def(sp) and cart and call(cart.member, cart, "a/0/3/4", tonumber(sp))
+    local d = Gd.def(sp) and cart and call(cart.member, cart, EVO.file, tonumber(sp))
     if not d then return got end
     for pos = 1, min(#d, 42) - 5, 6 do
       local method, param = d:byte(pos) + d:byte(pos + 1) * 256, d:byte(pos + 2) + d:byte(pos + 3) * 256
       local into = d:byte(pos + 4) + d:byte(pos + 5) * 256
+      if EVO.method then method = EVO.method(method) end
       if method ~= 0 and Gd.def(into) then
         got[#got + 1] = { into = into, method = method, param = param,
                           -- (by level: plainly, or by what else it also asks of one -- Attack and Defense, the personality)

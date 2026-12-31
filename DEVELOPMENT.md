@@ -61,7 +61,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/gb/main.lua` | The Game Boy games' wiring (Red / Blue / Yellow, Gold / Silver / Crystal): main.lua hands over to it on generation 1 or 2 |
 | `src/ds/main.lua`, `src/ds/host.lua` | The DS games' wiring (generations 4 and 5) and what their hosts share |
 | `src/gen4/host.lua`, `src/gen5/host.lua` | HeartGold / SoulSilver's host, Black / White's |
-| `src/gen4/apps.lua`, `src/gen4/*.lua` | its apps' models, the shared windows' interfaces over the DS save and cart |
+| `src/ds/apps.lua`, `src/gen4/*.lua` | the DS games' apps' models, the shared windows' interfaces over the DS save and cart |
 | `src/api3.lua` | The engine's mod API 3: which hooks go on its converted buses, which on the plain one, and why |
 | `src/pick.lua` | `exports.boxes`: another mod asking the player for a Pokémon, on every game |
 | `src/gb/host.lua` | Their host for the shell: the game's state stack, sounds, the free test, the PC takeover, the START rows, Gen 2's Pokégear and decorations |
@@ -2117,7 +2117,25 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
 - **WoobPad**: the field menu has six keys at most, all taken from the Trainer Card on, and a mod's extra row goes under
   OPTIONS. So `Menu.press / tap / draw` are wrapped for SELECT and a button at the foot (88..136: EXIT is before it, the
   Ready list's Y after).
-- Test `tests/gen5_host_test.lua`.
+- **The apps** (`src/ds/apps.lua`, both generations'): most of a Gen 5 model is Gen 4's. `OWN` says which: `true` its own
+  file, `"gen4"` Gen 4's as it is, `"over"` a file that is handed Gen 4's (`return function(under) return function(H, ...)`)
+  and changes what differs. Gen 4's files take those differences as hooks (`own` / `deps.own`): `data.lua` (text banks,
+  money), `items.lua` (pockets), `boxes.lua` (`store`, `sheet`, `hasMail`), `dex.lua` (`FIELD`, `WORDS`, `moves`, `where`,
+  `forms`, `partner`), `port.lua` (`Gd.EVOLUTIONS`). A Gen 5 path must never reach a `game4` module: the test's `H.engine`
+  refuses them.
+- **A Pokemon's record** has `id` where Gen 4's has `species` (shared code: `mon.species or mon.id`), `status` 1..6, stats in
+  the order HP, Attack, Defense, Speed, Sp. Atk, Sp. Def, `ivs[1] == iv`, EVs to 510 in all. The engine checks each one as
+  a save loads (`game.battle:valid(mon)`, `Profile.valid`): a wrong `maxHp` is a refused save, so anything that changes
+  EVs, level or form goes through `Port.restat`.
+- **Boxes**: 24, or a save's own `p.boxCount` (8 / 16 / 24); sparse tables of 30. Naming one is the game's own screen,
+  through `ctx.over` and `H.run`.
+- **The Pokedex** (`src/gen5/dex.lua`): the cart's own files (`a/0/1/6` personal, `a/0/1/9` evolutions, `a/1/2/3` Egg moves),
+  wild tables through `R:wildSlots(area, method, season)`: a row names its season only when the tables differ by it.
+- **Pictures** (`src/gen5/art.lua`): the engine's battle actor, a stage of ours struck after a dozen Pokemon (it keeps every
+  pose it has drawn). A pose drawn the first time makes garbage once, up to 10 ms; after that 0.02 KB a frame.
+- **API 3 hands events over as records**, the game's own Pokemon in `native` (`src/gen5/play.lua`).
+- Tests `tests/gen5_host_test.lua`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
+  save check after each model's changes; `DEX=1` prints pages).
 
 ## HeartGold and SoulSilver (2026-12-30)
 
@@ -2139,7 +2157,7 @@ break under us; we follow it, or send it a PR. The DS games take only a mod of A
   id, and the Pokégear is an app on it (`FieldMenu.openGear` on the card used last; without a card it crashes). A
   ringing phone still answers from the button.
 - **₽** is the cart font's own `$` (`H.sign`).
-- **The apps**: `src/gen4/apps.lua` puts every model on `env`; the windows are the shared ones. An item outside
+- **The apps**: `src/ds/apps.lua` puts every model on `env`; the windows are the shared ones. An item outside
   `src/gen4` is a string, `"I17"` (`Gd.key` / `Gd.num`): a plain number from shared code is Gen 3's and goes through
   `Port.item`. `mon.item` in a record stays the game's number. A species is its National number, one of its forms
   species + `Gd.FORM` x form (the Pokédex's pages). No Items app: the game has no PC storage for items.

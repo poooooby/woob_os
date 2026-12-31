@@ -6,14 +6,19 @@
 --   ds(mod, loadSibling, fontData)   called from main.lua when mod.generation is 4 or 5
 
 -- what Black / White have so far, by file name
-local OWN = { host = true }
+local OWN = { host = true, art = true, pixels = true, mail = true, hall = true,
+              -- (Gen 4's with what differs put over them, or its very own)
+              data = "over", port = "over", items = "over", boxes = "over", play = "over", dex = "over", mart = "gen4" }
 
 return function(mod, loadSibling, fontData)
   local gen = mod.generation == 5 and 5 or 4
   local function part(path) return loadSibling(mod, path) end
   local function own(name)
     if gen == 5 and not OWN[name] then return nil end
-    return part("src/gen" .. gen .. "/" .. name .. ".lua")
+    local how = gen == 5 and OWN[name]
+    if how == "gen4" then return part("src/gen4/" .. name .. ".lua") end
+    local f = part("src/gen" .. gen .. "/" .. name .. ".lua")
+    return how == "over" and f and f(part("src/gen4/" .. name .. ".lua")) or f
   end
   local makeKit, makeApps = part("src/ui_kit.lua"), part("src/apps.lua")
   local makeDesktop, makeShell, makeHost = part("src/desktop.lua"), part("src/shell.lua"), own("host")
@@ -53,13 +58,14 @@ return function(mod, loadSibling, fontData)
   -- what there is of WoobOS here: the options' rows (the engine's own list and the Settings app's) and that app's sections
   local FEATURES = {}
   local HAS5 = "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
-    .. "language wallpaper display watch game features"
+    .. "language wallpaper display notify watch game features swarms modernUi modernMenus pokedex"
   for k in (gen == 5 and HAS5 or "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops fieldGps "
     .. "mapObjectives pokecenter menuEvolution menuCatch touchBattle battleUi battleNumbers touchMatchup dialogueBoxes titleMenu touchStart"):gmatch("%S+") do FEATURES[k] = true end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
+  if gen == 5 then G4.pixels = own("pixels") end
   G4.gps = { make = own("gps"), graph = part("src/gps/graph.lua"), route = part("src/gps/route.lua"),
              arrow = part("src/gps/arrow.lua"), reader = gen == 4 and part("src/gps/read4.lua") or nil }
   G4.center = { probe = own("pokecenter"), monitor = part("src/healmon.lua") }
@@ -221,8 +227,8 @@ return function(mod, loadSibling, fontData)
 
   local Desktop, Watch
   local Nt
-  -- (src/gen4/apps.lua: every app's model on env, over this game's save)
-  local makeModels = own("apps")
+  -- (src/ds/apps.lua: every app's model on env, over this game's save)
+  local makeModels = part("src/ds/apps.lua")
   local Play = makeModels and makeModels({
     mod = mod, env = env, host = Host, kit = Kit, T = T, settings = Settings, option = option, load = part, warn = warn,
     game = G4, shared = M4, windows = W4,

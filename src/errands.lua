@@ -176,9 +176,9 @@ return function(engine, deps)
 
   -- how well a team suits a job: its types, its levels, how many -> "great" | "good" | "ok"
   local function typesOf(mon)
-    if Port then return Port.types(mon.species) end
+    if Port then return Port.types(mon.species or mon.id) end
     local Pk = P()
-    local ok, types = pcall(Pk and Pk.types or error, tonumber(mon.species or mon.speciesId))
+    local ok, types = pcall(Pk and Pk.types or error, tonumber(mon.species or mon.speciesId or mon.id))
     return ok and type(types) == "table" and types or {}
   end
   function Er.fit(job, mon)

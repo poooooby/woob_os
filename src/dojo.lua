@@ -103,8 +103,7 @@ return function(deps)
   local function remake(s, mon)
     local before = tonumber(mon.maxHp or (type(mon.stats) == "table" and mon.stats.hp)) or 0
     local hp = tonumber(mon.hp) or 0
-    if gb then
-      if deps.refresh then pcall(deps.refresh, mon) end
+    if deps.refresh then pcall(deps.refresh, mon)
     else
       local P = deps.pokemon and deps.pokemon()
       if P and P.applyStats then pcall(P.applyStats, mon, s) end

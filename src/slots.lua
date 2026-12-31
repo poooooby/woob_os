@@ -1107,7 +1107,7 @@ return function(engine, deps)
       local spc = speciesOfDex(mon.dex)
       add(mon, { kind = "mon", id = spc, cost = mon.cost, name = speciesName(spc), desc = "" }, true)
     end
-    local items = Port and Port.gen ~= 4 and Sl.HIGH_ITEMS_GB or Sl.HIGH_ITEMS
+    local items = Port and Port.gen < 4 and Sl.HIGH_ITEMS_GB or Sl.HIGH_ITEMS
     local it = pick(items, "item", function(e) return itemEntry(e.id, e.cost) ~= nil end)
     if it then add(it, itemEntry(it.id, it.cost), true) end
     -- (yesterday's daily claims forgotten)

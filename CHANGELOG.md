@@ -30,8 +30,11 @@ All notable changes to this mod are documented here, in
   And the Pokémon Center's monitor. And the touch START menu and save screen, with the Running Shoes and registered items on it.
   And Touch Battle (off unless you turn it on): a battle's commands as big buttons on a phone held upright.
 - **Black and White, as an early preview.** The Pokémon Center's PC as the WoobOS desktop, and WoobPad on SELECT (or the
-  Pad button) in the field menu, with the themes, wallpapers, languages and Settings, on one screen or two. Boxes and
-  everything else are the game's own for now.
+  Pad button) in the field menu, with the themes, wallpapers, languages and Settings, on one screen or two. And the apps:
+  Boxes and its summary, Mail, the Mart, the Bank, the GTS, R-Bay, Errands, Challenges, the News, the Casino, the Hall of
+  Fame and the Pokédex, with Unova's numbers, hidden abilities, and where each Pokémon is by the season. The field's menus,
+  battles and shops are the game's own for now.
+- **R-Bay** sells Unova's legendary and mythical Pokémon as legends and myths.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your
   Pokémon on it, the Bag, Pokémon and Run; your moves in their types' colours with their PP; whom to aim at in a double

@@ -15,7 +15,7 @@ return function(deps)
 
   local function add(mon)
     if type(mon) ~= "table" then return end
-    local sp = mon.species or mon.speciesId
+    local sp = mon.species or mon.speciesId or mon.id
     if sp == nil or have[tonumber(sp) or sp] or deps.isEgg(mon) then return end
     have[tonumber(sp) or sp] = true
   end
