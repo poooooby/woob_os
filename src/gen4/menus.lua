@@ -1,0 +1,111 @@
+-- The modern menus on HeartGold / SoulSilver: the party menu and the Bag from START, a script's "Choose a Pokemon.", and
+-- the page to forget a move (the Move Deleter's, the Move Relearner's), as src/apps/menus.lua's window over the game's
+-- START menu (it stays in game.menu) or in place of a screen of its own (a stand-in there that does nothing).
+-- While the game puts up a screen of its own over ours -- a letter, an evolution, the Berry Pots, another mod's -- our
+-- state leaves the engine's stack, so that screen has the buttons and the picture, and comes back after it.
+--
+--   Mn = menus(host, Gd, deps)   deps: Sh, os, on(kind) ("party" | "bag" | "summary"), log, now
+--   Mn.open("party" | "bag") -> opened ; Mn.window() -> the window | nil ; Mn.covered() ; Mn.tick() each frame ; Mn.install()
+
+return function(H, Gd, deps)
+  local Mn = {}
+  local Sh, Os = deps.Sh, deps.os
+  local engine = H.engine
+  local cur = nil
+  local function log(fmt, ...) if deps.log then pcall(deps.log, fmt, ...) end end
+
+  function Mn.window()
+    local w = cur and cur.m.win
+    return w and not w.state.closed and w or nil
+  end
+  function Mn.covered() return cur ~= nil and H.covered(Sh.MAP_ID) end
+
+  -- m: the window's (src/apps/menus.lua) ; done(m) once it's closed. root: the START menu it's over
+  local function show(m, root, done)
+    local g = H.game()
+    if cur then return false end
+    local c = { m = m, root = root }
+    cur = c
+    local ok = Sh.openFull("menus", g.player, function()
+      if cur == c then cur = nil end
+      Os.cancel()
+      if m.after then
+        local okA, err = pcall(m.after)
+        if not okA then log("a menu's end: %s", tostring(err)) end
+      end
+      if done then done(m) end
+    end, nil, { menu = m, chrome = false, grow = true })
+    if not ok and cur == c then cur = nil end
+    return ok == true
+  end
+
+  function Mn.open(kind)
+    local g = H.game()
+    if not (g and g.player and deps.on(kind)) then return false end
+    if kind == "party" and not (g.player.party and g.player.party[1]) then return false end
+    -- (a call rings on under the menu: put down, as the game's own menu does)
+    local Phone = engine("src.core.game4.field.Phone")
+    if Phone and Phone.stop then pcall(Phone.stop, g) end
+    if kind == "party" then return show({ kind = "party", party = g.player.party, mode = "list" }, g.menu) end
+    return show({ kind = "bag" }, g.menu)
+  end
+
+  local last
+  function Mn.tick()
+    local t = deps.now and deps.now() or 0
+    local dt = last and t - last or 0
+    last = t
+    local c, g = cur, H.game()
+    if c and g then
+      local over = g.pc ~= nil or g.battle ~= nil or g.namingScreen ~= nil or c.root ~= nil and g.menu ~= nil and g.menu ~= c.root
+      if over ~= H.covered(Sh.MAP_ID) and H.has(Sh.MAP_ID) then H.cover(Sh.MAP_ID, over) end
+    end
+    Os.tick(dt)
+  end
+
+  -- (each once per process on the engine's module, calling this instance)
+  local function wrap(name, impl)
+    local M = engine(name)
+    if not (M and type(M.new) == "function") then return end
+    local w = rawget(M, "__woobOs")
+    if not w then
+      w = { orig = M.new }
+      M.__woobOs = w
+      M.new = function(...)
+        if w.impl then
+          local ok, got = pcall(w.impl, ...)
+          if ok and got then return got end
+          if not ok and w.log then w.log("a menu stays the game's: %s", tostring(got)) end
+        end
+        return w.orig(...)
+      end
+    end
+    w.impl, w.log = impl, log
+  end
+
+  function Mn.install()
+    H.menuRow = Mn.open
+    -- (300:29, "Choose a Pokemon.": a script's, answered with one or with nobody)
+    wrap("src.core.game4.Party", function(_, player, onClose, onTarget, prompt)
+      local g = H.game()
+      if prompt ~= 29 or onTarget == nil or onClose ~= onTarget or not g or player ~= g.player then return nil end
+      if not deps.on("party") or not player.party[1] then return nil end
+      local ok = show({ kind = "party", party = player.party, mode = "choose" }, nil, function(m)
+        onTarget(m.result and m.result.chosen or nil)
+      end)
+      return ok and Os.standIn() or nil
+    end)
+    wrap("src.core.game4.ForgetMove", function(_, record, move, done)
+      local stand = Os.forget(record, move, done)
+      if stand then return stand end
+      if cur or not deps.on("summary") then return nil end
+      local m = { kind = "summary", list = { record }, index = 1, learn = move or nil, choose = not move and "sum.pick.delete" or nil }
+      local ok = show(m, nil, function()
+        local at = m.result and m.result.picked
+        done(type(at) == "number" and at + 1 or nil)
+      end)
+      return ok and Os.standIn() or nil
+    end)
+  end
+  return Mn
+end

@@ -25,11 +25,13 @@ return function(mod, loadSibling, fontData)
   if not (makeKit and makeApps and makeDesktop and makeShell and makeHost) then return end
   -- the apps' models of this game's (src/gen4), and the shared windows and models over them
   local G4, W4, M4 = {}, {}, {}
-  for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio" }) do
+  for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio",
+                       "offscreen", "party", "bag", "menus" }) do
     G4[k] = part("src/gen4/" .. k .. ".lua")
   end
   for _, k in ipairs({ "boxes", "boxes_view", "boxes_summary", "mail", "hall", "mart", "bank", "auction", "slots", "gts",
-                       "challenges", "errands", "news", "appstore", "summary_ctl", "type_art", "pokedex", "pokedex_view", "phone", "radio" }) do
+                       "challenges", "errands", "news", "appstore", "summary_ctl", "type_art", "pokedex", "pokedex_view", "phone", "radio",
+                       "menus", "party", "party_view", "bag", "bag_view" }) do
     W4[k] = part("src/apps/" .. k .. ".lua")
   end
   for _, k in ipairs({ "bank", "auction", "slots", "gts", "swarm", "journal", "challenges", "errands", "news" }) do
@@ -39,7 +41,8 @@ return function(mod, loadSibling, fontData)
   -- what there is of WoobOS here: the options' rows (the engine's own list and the Settings app's) and that app's sections
   local FEATURES = {}
   for k in ("theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
-    .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex"):gmatch("%S+") do FEATURES[k] = true end
+    .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
+    .. "menuBag menuParty menuSummary"):gmatch("%S+") do FEATURES[k] = true end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
   local T = makeI18n and makeI18n({
@@ -467,6 +470,24 @@ return function(mod, loadSibling, fontData)
                         watchRow = function() return not Settings or Settings.get("watchRow", true) ~= false end,
                         watchLabel = function() return T and T("watch.start") or "WATCH" end })
   Sh.enabled = function() return option("desktop", true) ~= false end
+  -- the modern menus (src/gen4/menus.lua): the party, the Bag and the pages they share
+  if G4.menus and G4.offscreen and G4.party and G4.bag and W4.menus and W4.party and W4.party_view and W4.bag and W4.bag_view
+      and env.gd and env.bx and env.inv and env.summaryCtl and T then
+    local Mn
+    local Off = G4.offscreen(Host, env.gd, { log = warn, window = function() return Mn and Mn.window() end,
+                                             covered = function() return Mn ~= nil and Mn.covered() end })
+    env.party = G4.party(Host, env.gd, { T = T, os = Off, bx = env.bx, log = warn })
+    env.bagRules = G4.bag(Host, env.gd, { T = T, os = Off, inv = env.inv, party = env.party, log = warn })
+    env.partyCtl, env.bagCtl = W4.party, W4.bag
+    Apps.register({ id = "menus", labelKey = "menus.title", label = "Menus", glyph = "pokeball", color = { 10, 132, 255 },
+                    order = 99, pad = false, available = function() return false end,
+                    window = function(ctx, e) return W4.menus(ctx, e, W4.boxes_summary, W4.party_view, W4.bag_view) end })
+    local KEY = { party = "menuParty", bag = "menuBag", summary = "menuSummary" }
+    Mn = G4.menus(Host, env.gd, { Sh = Sh, os = Off, log = warn, now = env.now,
+      on = function(kind) return Sh.enabled() and SC.tree.menu(KEY[kind]) == true end })
+    Host.onTick = Mn.tick
+    SC.menus, SC.off = Mn, Off
+  end
   Host.install()
   local okI, errI = pcall(Sh.install)
   if not okI then mod.log:warn("the desktop's hooks failed: %s", tostring(errI)) end
@@ -477,6 +498,10 @@ return function(mod, loadSibling, fontData)
   mod.events:on("game.ready", function(ev)
     pcall(SC.tree.define, mod, part("options.lua"), leave)
     if ev and ev.game then Host.bind(ev.game) end
+    if SC.menus then
+      local okM, errM = pcall(SC.menus.install)
+      if not okM then mod.log:warn("the game keeps its own menus: %s", tostring(errM)) end
+    end
     local ok, err = pcall(Sh.ready)
     if not ok then mod.log:warn("the PC keeps its own menu: %s", tostring(err)) end
   end)
@@ -510,6 +535,6 @@ return function(mod, loadSibling, fontData)
   end
   mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
                         settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host,
-                        sceneHost = SC.host, tree = SC.tree, play = Play,
+                        sceneHost = SC.host, tree = SC.tree, menus = SC.menus, off = SC.off, play = Play,
                         post = function(kind, data) if Nt then Nt.push(kind, data) end end }
 end

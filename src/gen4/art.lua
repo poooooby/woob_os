@@ -24,7 +24,7 @@ return function(H, Gd, K)
     if not (sp and cart and F and U and love and love.graphics) then return nil end
     local egg = type(mon) == "table" and Gd.isEgg(mon)
     local form = formOf(sp, mon)
-    local key = egg and (sp == 490 and 1002 or 1001) or sp + 2000 * form
+    local key = egg and (sp == 490 and -2 or -1) or sp + Gd.FORM * form
     local got = icons[key]
     if got ~= nil then return got or nil end
     got = false
@@ -66,7 +66,7 @@ return function(H, Gd, K)
     -- (Spinda: each its own spots, so the engine keeps those, and only the last few)
     local shy = type(mon) == "table"
     local key = sp == 327 and shy and mon.pid and mon
-      or sp + 1000 * formOf(sp, mon) + (shy and Gd.shiny(mon) and 0.5 or 0) + (shy and Gd.female(mon) and 0.25 or 0)
+      or sp + Gd.FORM * formOf(sp, mon) + (shy and Gd.shiny(mon) and 0.5 or 0) + (shy and Gd.female(mon) and 0.25 or 0)
          + (shy and Gd.isEgg(mon) and 0.125 or 0)
     local got = pics[key]
     if got ~= nil then return got or nil end

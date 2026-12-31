@@ -405,6 +405,13 @@ return function(ctx, env, makeSummary, makeParty, makeBag)
     if st.party and not st.closed then Pc.giveFromBag(st.party, item, source, after) end
   end
   function W.bagState() return st.bag end
+  -- (the way in of the page that's up, when it's that one: its `ui`)
+  function W.pageUi(page)
+    if st.closed or st.page ~= page then return nil end
+    if page == "party" and st.party then return Pc.ui(st.party) end
+    if page == "bag" and st.bag then return Bc.ui(st.bag) end
+    return nil
+  end
   -- (the game's words for the Bag while it's up: ItemUse's field message)
   function W.say(text, after)
     if st.closed then return false end

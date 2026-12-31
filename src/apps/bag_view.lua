@@ -20,11 +20,14 @@ local POCKET_C = {
   ITEMS = { { 255, 170, 90 }, { 255, 214, 120 } }, KEY_ITEMS = { { 150, 120, 230 }, { 120, 170, 255 } },
   POKE_BALLS = { { 240, 90, 90 }, { 255, 160, 140 } }, TM_CASE = { { 90, 150, 240 }, { 120, 210, 230 } },
   BERRY_POUCH = { { 110, 200, 110 }, { 200, 230, 120 } }, PYRAMID = { { 230, 190, 110 }, { 240, 220, 160 } },
+  MEDICINE = { { 80, 200, 180 }, { 150, 230, 190 } }, MAIL = { { 240, 130, 180 }, { 255, 190, 210 } },
+  BATTLE_ITEMS = { { 225, 80, 110 }, { 255, 170, 90 } },
 }
 -- (each type's colour: the kit's K.TYPE, set when the window is made)
 local TYPE
 local POCKET_KEY = { ITEMS = "pocket.ITEMS", KEY_ITEMS = "pocket.KEY_ITEMS", POKE_BALLS = "pocket.POKE_BALLS",
-                     TM_CASE = "pocket.TM_CASE", BERRY_POUCH = "pocket.BERRY_POUCH", PYRAMID = "bag.pyramid" }
+                     TM_CASE = "pocket.TM_CASE", BERRY_POUCH = "pocket.BERRY_POUCH", PYRAMID = "bag.pyramid",
+                     MEDICINE = "pocket.MEDICINE", MAIL = "pocket.MAIL", BATTLE_ITEMS = "pocket.BATTLE_ITEMS" }
 
 return function(K, env, T, A, partyView)
   TYPE = K.TYPE
@@ -124,12 +127,15 @@ return function(K, env, T, A, partyView)
   V.chanceChip = chanceChip
 
   -- the pockets' tabs: a capsule, a white thumb sliding to the one shown
-  -- (on the Kanto Gear's small screen, B.compact: each pocket's picture in place of its name, taller)
-  local TAB_PIC = 13
+  -- (on the Kanto Gear's small screen, B.compact, and with more pockets than names fit, HeartGold / SoulSilver's
+  -- eight: each pocket's picture in place of its name, taller, the name the screen's title)
+  local TAB_PIC, TAB_NAMES = 13, 5
+  local function pictured(B) return env.typeArt ~= nil and (B.compact or #B.pockets > TAB_NAMES) end
   local function tabs(B, x, y, w, dt)
     local n = #B.pockets
     if n < 1 then return end
-    local th = B.compact and TAB_PIC or K.tabH(TAB_H)
+    local pics = pictured(B)
+    local th = B.compact and TAB_PIC or K.tabH(pics and TAB_PIC - 2 or TAB_H)
     mv.tab = mv.tab and approach(mv.tab, B.pi, dt, 16) or B.pi
     local tb = K.R(x, y, w, th)
     local rad = th / 2
@@ -151,7 +157,7 @@ return function(K, env, T, A, partyView)
       local p = B.pockets[i]
       local sb = K.R(x + 0.5 + (i - 1) * sw, y + 0.5, sw, th - 1)
       local on = abs(mv.tab - i) < 0.5
-      if B.compact and env.typeArt then
+      if pics then
         local pc = POCKET_C[p] or POCKET_C.ITEMS
         -- (words, not decoration: the theme's ink, and held, as the pictures are drawn at half strength on the dark)
         local c = (slanted and (on or K.look()) and C.white) or K.toneInk(on and pc[1] or K.UI.secondary)
@@ -556,7 +562,7 @@ return function(K, env, T, A, partyView)
       bw = bw + sw2 + 2
     end
     -- (the Kanto Gear's screen: the pocket's name as the title, its tabs pictures)
-    local title = B.compact and T(POCKET_KEY[pocket] or "pocket.ITEMS") or (B.title or "")
+    local title = (B.compact or pictured(B)) and T(POCKET_KEY[pocket] or "pocket.ITEMS") or (B.title or "")
     -- (the glass themes: on a slanted plate in the pocket's colour)
     if not K.titlePlate(title, x + M, y + 2.5, w - bw - 2 * M - 4, ph, ph > 8 and 6.4 or 5.2) then
       local fs = K.fit(title, 6, w - bw - 2 * M - 6)

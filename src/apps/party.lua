@@ -379,7 +379,7 @@ return function(env, T, A, Ctl)
       run(P, Pt.hookRow, c, i, r)
     elseif r.fm then
       P.menu, P.view = nil, "pick"
-      run(P, Pt.fieldMove, c, i, act, ui)
+      run(P, Pt.fieldMove, c, i, act, ui, r)
     else
       -- (CANCEL: an item menu goes back to the Pokémon's, the Pokémon's to the cards)
       se("ui.back")

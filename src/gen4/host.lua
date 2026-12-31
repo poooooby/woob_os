@@ -97,6 +97,7 @@ return function(mod, deps)
   end
   function H.pop(id)
     local st = states[id]
+    if st then st.covered = nil end
     local i = st and indexOf(st)
     if not i then return end
     local l = list()
@@ -106,7 +107,20 @@ return function(mod, deps)
     local st = states[id]
     if st then st.isOpaque = yes and true or false end
   end
-  function H.has(id) return states[id] ~= nil and indexOf(states[id]) ~= nil end
+  -- (a screen of the game's over one of ours: ours off the stack, so that one has the buttons, and still open)
+  function H.cover(id, yes)
+    local st = states[id]
+    if not st or (st.covered == true) == yes then return end
+    if yes then
+      H.pop(id)
+      st.covered = true
+    else
+      st.covered = nil
+      H.push(id, st.layer, not st.isOpaque)
+    end
+  end
+  function H.covered(id) return states[id] ~= nil and states[id].covered == true end
+  function H.has(id) return states[id] ~= nil and (states[id].covered == true or indexOf(states[id]) ~= nil) end
   function H.top()
     local l = list()
     return l and l[#l] or nil
@@ -129,6 +143,7 @@ return function(mod, deps)
   function H.hold(reopen) pending = { f = reopen } end
   function H.tick(game)
     H.bind(game)
+    if H.onTick then H.onTick() end
     local p = pending
     if not p then return end
     -- (its own callback had ours back already)
@@ -316,6 +331,16 @@ return function(mod, deps)
         local orig = e.onSelect
         e.onSelect = function(...)
           if Sh and Sh.openDex and Sh.openDex(nil, {}, function() orig() end) then return end
+          return orig(...)
+        end
+      end
+    end
+    -- (the party and the Bag: ours over the START menu, else the game's own)
+    for _, e in ipairs(rows) do
+      if (e.id == "party" or e.id == "bag") and e.onSelect then
+        local orig, kind = e.onSelect, e.id
+        e.onSelect = function(...)
+          if H.menuRow and H.menuRow(kind) then return end
           return orig(...)
         end
       end

@@ -24,6 +24,7 @@ return function(d)
     Art.forget()
   end
   env.itemName = function(id) return Gd.itemName(env.port.item(id)) end
+  env.forgetMon = function(mon) if env.bx then env.bx.forget(mon) end end
   Gd.typeWord = function(id)
     local key = "type." .. tostring(id)
     return T and T.has and T.has(key) and T(key) or nil
@@ -31,15 +32,16 @@ return function(d)
   Gd.wordsCode = function() return T and T.code and T.code() or nil end
   Gd.eggName = function() return T and T("sum.egg") or "Egg" end
   env.typeName = Gd.typeName
-  -- (the Pokedex writes a form as species + 1000 x form: -> the species and a stand-in for that one)
+  -- (the Pokedex writes a form as species + Gd.FORM x form: -> the species and a stand-in for that one)
   local stand = {}
   local function formed(sp, shiny)
     sp = tonumber(sp) or 0
-    if sp < 1000 and not shiny then return sp, nil end
+    if sp < Gd.FORM and not shiny then return sp, nil end
     local key = shiny and -sp or sp
     local got = stand[key]
     if not got then
-      got = { species = sp % 1000, form = floor(sp / 1000), isShiny = shiny and true or nil }
+      local base, form = Gd.split(sp)
+      got = { species = base, form = form, isShiny = shiny and true or nil }
       stand[key] = got
     end
     return got.species, got

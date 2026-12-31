@@ -2109,7 +2109,7 @@ break under us; we follow it, or send it a PR. The DS games take only a mod of A
 - **The apps**: `src/gen4/apps.lua` puts every model on `env`; the windows are the shared ones. An item outside
   `src/gen4` is a string, `"I17"` (`Gd.key` / `Gd.num`): a plain number from shared code is Gen 3's and goes through
   `Port.item`. `mon.item` in a record stays the game's number. A species is its National number, one of its forms
-  species + 1000 x form (the Pokédex's pages). No Items app: the game has no PC storage for items.
+  species + `Gd.FORM` x form (the Pokédex's pages). No Items app: the game has no PC storage for items.
 - **Only `game4` modules**: the loader refuses a mod the other generations' (`src.import.gen5.Binary`, which the DS
   engine itself reads with): `src/gen4/dex.lua` has its own small reader. The test's `H.engine` refuses them too.
 - **The Pokédex** (`src/gen4/dex.lua`): Johto's numbers `a/1/3/8`, heights / weights `a/2/1/4`, learnsets `a/0/3/3`,
@@ -2137,10 +2137,25 @@ break under us; we follow it, or send it a PR. The DS games take only a mod of A
   - The engine at 0.4.23 crashes as any Fly takes off, with no mod on: `Game4:field` takes `Show.camera` (a zoom's record)
     for a doorway's `camera()` (`self.scene.passage`). Its own to fix; scratchpad `hg_rawfly.lua` shows it, and
     `hg_fly.lua` stands in for it to test ours.
+- **Other mods' Pokemon, moves and items** (`game.data`'s DS records): `src/gen4/data.lua` asks the engine's `Species` /
+  `ItemList` / `MoveList` for what was added; nothing stops at 493 or 536.
+- **The party, the Bag and the summary** (`src/gen4/menus.lua`; options `menuParty`, `menuBag`, `menuSummary`): the shared
+  window over the START menu, which stays in `game.menu`; `party.lua` and `bag.lua` are its rules.
+  - `offscreen.lua` runs the game's own item, held-item, letter and form scripts with no picture (its Bag code over a
+    stand-in, its party menu made and never shown) and hands their words, questions, HP bars, a level's numbers and the
+    move to forget to our window. So what an item does, and to whom, is never decided by us.
+  - A message about a Pokemon in bank 300 takes its name: `Os.about(id, i)`, never `Os.text(300, id)` (without the name
+    it comes back empty and nothing is said).
+  - A screen of the game's over ours (a letter, an evolution, naming): `H.cover` takes our state off the engine's stack,
+    so that screen has the buttons, and puts it back after. `H.has` stays true meanwhile.
+  - `Party.new` with prompt 29 (a script's "Choose a Pokemon.") and `ForgetMove.new` are wrapped, a stand-in returned.
+  - More than five pockets: the tabs are pictures and the title the pocket's name (`bag_view.lua` `pictured`).
+  - Still the game's: the Bag and the party in a battle, selling, the Mart's own Bag.
 
-Tests: `tests/gen4_host_test.lua` (stand-ins, no cart), `tests/gen4_models_test.lua` and `tests/gen4_map_test.lua` (every
-model and the map over the real cart; skipped without HeartGold). In the engine: scratchpad `hg_driver.lua` (one screen or two,
-`DUAL`), `hgt_driver.lua` (by touch) through `carno.sh`, over the engine's own `tests/gen4/support/goldenrod_save.lua`.
+Tests: `tests/gen4_host_test.lua` (stand-ins, no cart), `tests/gen4_models_test.lua`, `tests/gen4_menus_test.lua` and
+`tests/gen4_map_test.lua` (the models, the menus played by their buttons and the map, over the real cart; skipped without
+HeartGold). In the engine: scratchpad `hg_driver.lua` (one screen or two,
+`DUAL`), `hgt_driver.lua` (by touch), `hg_menus.lua` (the party and the Bag) through `carno.sh`, over the engine's own `tests/gen4/support/goldenrod_save.lua`.
 
 ## The real shops
 

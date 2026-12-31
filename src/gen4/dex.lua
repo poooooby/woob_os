@@ -3,7 +3,9 @@
 -- height and weight, types, base stats, abilities, its edition's words, evolutions, moves (level, TM / HM, egg, the
 -- tutors') and where it's found (grass by the time of day, water, the rods, Rock Smash, Headbutt). Read only.
 --
--- A species is its National number; one of its forms the engine's own way of writing one, species + 1000 x form.
+-- A species is its National number; one of its forms the engine's own way of writing one, species +
+-- Gd.FORM x form. One a mod added past 493 has a number of its own and shows its National one; a regional form that a mod
+-- added shares its species' page, and is one of its forms here.
 --
 --   Dx = dex(host, Gd, deps)   deps: T ; place(mapId) -> its name ; spawnArea (WoobleSpawns' places, when it's here)
 
@@ -42,7 +44,7 @@ return function(H, Gd, deps)
     local d = cart and call(cart.member, cart, path, member)
     return type(d) == "string" and readerOf(d) or nil
   end
-  local function split(sp) return sp % 1000, floor(sp / 1000) end
+  local split = Gd.split
   Dx.split = split
 
   local pages, prevOf, whereOf, numbers = {}, nil, nil, nil
@@ -77,10 +79,10 @@ return function(H, Gd, deps)
   end
   local function entry(s, sp, num)
     local name, sex = nameOf(sp)
-    local id = tostring(sp)
+    local id = tostring(Gd.page(sp))
     local caught = s and s.caught and s.caught[id] and true or false
     local t = Gd.typesOf(sp)
-    return { sp = sp, nat = sp, num = num, numText = ("%03d"):format(num), name = name, sex = sex, caught = caught,
+    return { sp = sp, nat = Gd.dex(sp), num = num, numText = ("%03d"):format(num), name = name, sex = sex, caught = caught,
              seen = caught or s ~= nil and s.seen ~= nil and s.seen[id] and true or false, t1 = t[1] and t[1].id or nil }
   end
   function Dx.open(s)
@@ -92,6 +94,9 @@ return function(H, Gd, deps)
     if s and s.nationalDex then
       book.modes[2], book.lists.national = "national", {}
       for sp = 1, Gd.SPECIES do book.lists.national[sp] = entry(s, sp, sp) end
+      for _, sp in ipairs(Gd.addedList()) do
+        if Gd.page(sp) == sp then book.lists.national[#book.lists.national + 1] = entry(s, sp, Gd.dex(sp)) end
+      end
     end
     for mode, list in pairs(book.lists) do
       local seen, caught = 0, 0
@@ -106,9 +111,9 @@ return function(H, Gd, deps)
   function Dx.entryOf(s, sp)
     local base, form = split(tonumber(sp) or 0)
     if not Gd.def(base) then return nil end
-    local by = johtoOf()
-    local e = entry(s, base, s and s.nationalDex and base or (by[base] or 0) > 0 and by[base] or base)
-    if form == 0 then return e end
+    local by, page = johtoOf(), Gd.page(base)
+    local e = entry(s, page, s and s.nationalDex and Gd.dex(page) or (by[page] or 0) > 0 and by[page] or Gd.dex(page))
+    if form == 0 and page == base then return e end
     for _, f in ipairs(Dx.forms(e, s)) do if f.sp == sp then return Dx.formEntry(e, f) end end
     return e
   end
@@ -125,13 +130,11 @@ return function(H, Gd, deps)
   local function moves(sp)
     local base, form = split(sp)
     local out, cart, I = { level = {}, tm = {}, egg = {}, tutor = {} }, Gd.cart(), Gd.inventory()
-    local F = engine("src.core.game4.Forms")
+    local F, S = engine("src.core.game4.Forms"), engine("src.core.game4.Species")
     local index = F and F.index(base, form) or base
-    local r = reader("a/0/3/3", index)
-    for at = 0, r and r.size - 2 or -1, 2 do
-      local e = r.u16(at)
-      if e == 65535 then break end
-      out.level[#out.level + 1] = moveRow(e % 512, tostring(floor(e / 512)))
+    local L = engine("src.core.game4.MoveList")
+    for _, e in ipairs(L and L.learned and call(L.learned, cart, index) or {}) do
+      out.level[#out.level + 1] = moveRow(e[2], tostring(e[1]))
     end
     local d = Gd.personal(base, form)
     for n = 0, 99 do
@@ -144,7 +147,7 @@ return function(H, Gd, deps)
     local list = cart.table and call(cart.table, cart, "field.tutors")
     local tr = type(list) == "string" and readerOf(list) or nil
     for n = 0, tr and tr.size / 4 - 1 or -1 do
-      if call(cart.tutorBit, cart, index > Gd.SPECIES and index - 2 or base, n) then
+      if call(cart.tutorBit, cart, index ~= base and index - 2 or S and S.base(base) or base, n) then
         out.tutor[#out.tutor + 1] = moveRow(tr.u16(n * 4))
       end
     end
@@ -155,9 +158,11 @@ return function(H, Gd, deps)
   local function parents()
     if prevOf then return prevOf end
     prevOf = {}
-    for sp = 1, Gd.SPECIES do
+    local function from(sp)
       for _, e in ipairs(evosOf(sp)) do if not prevOf[e.into] then prevOf[e.into] = sp end end
     end
+    for sp = 1, Gd.SPECIES do from(sp) end
+    for _, sp in ipairs(Gd.addedList()) do from(sp) end
     return prevOf
   end
   local MALE, FEMALE = " \226\153\130", " \226\153\128"
@@ -344,8 +349,17 @@ return function(H, Gd, deps)
   -- ------- the forms: the ones seen (Castform's and Cherrim's all, as the game's own page has them)
   function Dx.forms(e, s)
     local F, sp = engine("src.core.game4.Forms"), e and e.sp and split(e.sp)
-    local n = F and sp and F.counts[sp]
-    if not n or n < 2 or sp > Gd.SPECIES or sp == 493 then return {} end
+    if not (F and sp) then return {} end
+    -- (a mod's own that share this page: a regional form is a species here)
+    local shared
+    for _, own in ipairs(Gd.addedList()) do
+      if own ~= sp and Gd.page(own) == sp then
+        shared = shared or {}
+        shared[#shared + 1] = own
+      end
+    end
+    local n = sp ~= 493 and F.counts[sp] or 0
+    if n < 2 and not shared then return {} end
     local id = tostring(sp)
     local seen, any = {}, false
     for _, f in ipairs(s and s.seenForms and s.seenForms[id] or {}) do
@@ -355,14 +369,23 @@ return function(H, Gd, deps)
     end
     if not any or sp == 351 or sp == 421 then seen[0] = true end
     local out = {}
-    for f = 0, n - 1 do
+    for f = 0, max(n, 1) - 1 do
       local name
-      if sp == 201 then name = f < 26 and string.char(65 + f) or f == 26 and "!" or "?"
+      if n < 2 then name = e.name
+      elseif sp == 201 then name = f < 26 and string.char(65 + f) or f == 26 and "!" or "?"
       elseif sp == 172 then name = f == 0 and e.name or Gd.text(802, 166)
       else name = FORM_WORD[sp] and Gd.text(802, FORM_WORD[sp] + f) end
-      local known = seen[f] == true or e.caught and (sp == 351 or sp == 421)
-      out[#out + 1] = { sp = sp + 1000 * f, name = Gd.title(name or "?"), base = f == 0 or nil, seen = known,
+      local known = seen[f] == true or e.caught and (sp == 351 or sp == 421) or n < 2 and e.seen
+      out[#out + 1] = { sp = sp + Gd.FORM * f, name = Gd.title(name or "?"), base = f == 0 or nil, seen = known,
                         caught = known and e.caught }
+    end
+    -- (a page's seen and caught marks are the page's: a mod's form goes by them; named by its id, less the species')
+    local own = shared and (Gd.speciesId(sp) or "") .. "_" or ""
+    for _, k in ipairs(shared or {}) do
+      local word = Gd.speciesId(k) or ""
+      if word:sub(1, #own) == own then word = word:sub(#own + 1) end
+      word = word:gsub("_", " "):lower():gsub("%f[%w]%l", string.upper)
+      out[#out + 1] = { sp = k, name = word ~= "" and word or Gd.speciesName(k), seen = e.seen, caught = e.caught }
     end
     return out
   end

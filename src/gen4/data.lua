@@ -4,7 +4,9 @@
 --
 -- Two kinds of number meet here. The shared models and windows name items by Gen 3's numbers, and this game's own are
 -- others, so an item of this game is always a string outside this folder: "I17" is the Potion (Gd.key / Gd.num). A
--- species is its National Dex number (1..493), the cart's own; a move its number, a type Gen 3's (the same list).
+-- species is the cart's own number: its National Dex number up to 493, past that one a mod added (WoobleDex's: Gd.dex(sp) is
+-- the National number it shows; Gd.added(sp)). A form is packed as the engine packs one, species + Gd.FORM x form (Gd.split).
+-- A move is its number, a type Gen 3's (the same list).
 --
 --   Gd = data(host)
 --   Gd.cart() ; Gd.key(n) -> "I17" ; Gd.num(id) -> 17 | nil ; Gd.ID.NUGGET (numbers by name) ; Gd.item(id) -> row | nil
@@ -12,7 +14,7 @@
 --   Gd.text(bank, id) ; Gd.personal(sp, form) -> the personal data's bytes ; the rest: src/gb/data.lua's header
 
 return function(H)
-  local Gd = { gen = 4, MAX_MONEY = 999999, SPECIES = 493 }
+  local Gd = { gen = 4, MAX_MONEY = 999999, SPECIES = 493, FORM = 10000 }
   local engine = H.engine
   local floor, max, min = math.floor, math.max, math.min
 
@@ -80,7 +82,7 @@ return function(H)
   function Gd.personal(sp, form)
     local F, cart = engine("src.core.game4.Forms"), Gd.cart()
     sp = tonumber(sp)
-    if not (F and cart and sp and sp >= 1 and sp <= Gd.SPECIES) then return nil end
+    if not (F and cart and Gd.def(sp)) then return nil end
     local at = F.index(sp, form)
     local got = persons[at]
     if got == nil then
@@ -89,11 +91,36 @@ return function(H)
     end
     return got or nil
   end
+  local function Species() return engine("src.core.game4.Species") end
+  -- (one a mod added while the game runs: a real species with a number of its own)
+  function Gd.added(sp)
+    local S = Species()
+    return S ~= nil and S.added ~= nil and S.added(sp) == true
+  end
   function Gd.def(sp)
     sp = tonumber(sp)
-    return sp and sp >= 1 and sp <= Gd.SPECIES and sp % 1 == 0 and sp or nil
+    if not sp or sp < 1 or sp % 1 ~= 0 then return nil end
+    return (sp <= Gd.SPECIES or Gd.added(sp)) and sp or nil
   end
-  function Gd.dex(sp) return Gd.def(sp) or 0 end
+  -- (the added ones, in the National Pokedex's order)
+  function Gd.addedList()
+    local S, cart = Species(), Gd.cart()
+    return S and S.list and cart and call(S.list, cart) or {}
+  end
+  -- (the species whose Pokedex page it's on, and what the save's seen / caught lists call it)
+  function Gd.page(sp)
+    local S = Species()
+    return S and S.page and call(S.page, sp) or sp
+  end
+  function Gd.split(sp)
+    sp = tonumber(sp) or 0
+    return sp % Gd.FORM, floor(sp / Gd.FORM)
+  end
+  function Gd.dex(sp)
+    sp = Gd.def(sp)
+    if not sp or sp <= Gd.SPECIES then return sp or 0 end
+    return tonumber(call(Species().national, Gd.cart(), sp)) or sp
+  end
   Gd.dexShown = Gd.dex
   local spNames = {}
   function Gd.speciesName(sp)
@@ -120,16 +147,26 @@ return function(H)
       if id ~= "" then ids[i], byId[id] = id, i end
     end
   end
+  local function records() return engine("src.mods.DSRecords") end
+  local function gameData()
+    local g = H.game()
+    return g and g.data or nil
+  end
   function Gd.speciesId(sp)
+    sp = tonumber(sp)
+    if sp and sp > Gd.SPECIES then
+      local id = Gd.added(sp) and records() and call(records().id, sp, "species", 4, gameData())
+      return type(id) == "string" and not tonumber(id) and id or nil
+    end
     named()
-    return ids[tonumber(sp)]
+    return ids[sp]
   end
   -- (a species' number: from its id, a number, or a number as text)
   function Gd.speciesNumber(id)
     local n = tonumber(id)
     if n or type(id) ~= "string" then return Gd.def(n) end
     named()
-    return byId[id]
+    return byId[id] or records() and Gd.def(call(records().number, id, "species", 4, gameData())) or nil
   end
   local list
   function Gd.species()
@@ -207,7 +244,7 @@ return function(H)
   function Gd.typesOf(sp, form)
     local code = Gd.wordsCode and Gd.wordsCode() or nil
     if code ~= typesIn then typesOf, typesIn = {}, code end
-    local key = (tonumber(sp) or 0) + 1000 * (tonumber(form) or 0)
+    local key = (tonumber(sp) or 0) + Gd.FORM * (tonumber(form) or 0)
     local got = typesOf[key]
     if got then return got end
     got = {}
@@ -281,7 +318,8 @@ return function(H)
     local I, cart, n = Inv(), Gd.cart(), Gd.num(id)
     if not (I and cart) then return nil end
     got = false
-    local pocket = n and n <= 536 and call(I.pocket, n)
+    local L = engine("src.core.game4.ItemList")
+    local pocket = n and (n <= 536 or L and L.added and L.added(n)) and call(I.pocket, n)
     local name = pocket and call(I.name, cart, n)
     if name and name ~= "" and name ~= "???" then
       got = { id = id, num = n, pocket = pocket, raw = name, price = tonumber(call(I.price, cart, n)) or 0,

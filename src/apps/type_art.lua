@@ -173,6 +173,17 @@ return function(K)
     PYRAMID = function() -- a pyramid
       poly(P.pyramid)
     end,
+    MEDICINE = function() -- a cross
+      G.rectangle("fill", -0.27, -0.85, 0.54, 1.7, 0.12) G.rectangle("fill", -0.85, -0.27, 0.58, 0.54, 0.12)
+      G.rectangle("fill", 0.27, -0.27, 0.58, 0.54, 0.12)
+    end,
+    MAIL = function() -- an envelope, closed
+      lw(0.14) G.rectangle("line", -0.85, -0.58, 1.7, 1.16, 0.12)
+      G.line(-0.78, -0.48, 0, 0.16, 0.78, -0.48)
+    end,
+    BATTLE_ITEMS = function() -- two arrows up: a stat raised
+      lw(0.24) G.line(-0.62, -0.05, 0, -0.67, 0.62, -0.05) G.line(-0.62, 0.62, 0, 0, 0.62, 0.62)
+    end,
   }
   POCKET_DRAW.BERRIES, POCKET_DRAW.TM_HM = POCKET_DRAW.BERRY_POUCH, POCKET_DRAW.TM_CASE
 
@@ -218,6 +229,12 @@ return function(K)
                         TM_HM = "pocketTm", BERRY_POUCH = "pocketBerries", BERRIES = "pocketBerries",
                         PYRAMID = "pocketPyramid" }
 
+  -- (one with a shape and no atlas picture keeps its shape)
+  local function pocketOf(key)
+    if POCKET_DRAW[key] then return POCKET_DRAW[key], POCKET_NAME[key] end
+    return POCKET_DRAW.ITEMS, POCKET_NAME.ITEMS
+  end
+
   local function draw(fn, cx, cy, size, turn, c, a, name)
     if not fn then return end
     G = K.graphics()
@@ -251,7 +268,8 @@ return function(K)
     draw(fn, cx, cy, size, turn, c, a, name)
   end
   function Art.pocket(name, cx, cy, size, turn, c, a)
-    draw(POCKET_DRAW[name] or POCKET_DRAW.ITEMS, cx, cy, size, turn, c, a, POCKET_NAME[name] or POCKET_NAME.ITEMS)
+    local fn, sprite = pocketOf(name)
+    draw(fn, cx, cy, size, turn, c, a, sprite)
   end
 
   -- a field of them over b: fixed places (fractions of b), each size and speed its own, drifting and turning
@@ -264,7 +282,7 @@ return function(K)
     local x, y, w, h = b[1], b[2], b[3], b[4]
     -- (a pocket without an atlas picture keeps its own shape: never a type's)
     local one, name
-    if kind == "pocket" then one, name = POCKET_DRAW[key] or POCKET_DRAW.ITEMS, POCKET_NAME[key] or POCKET_NAME.ITEMS
+    if kind == "pocket" then one, name = pocketOf(key)
     else one, name = typeOf(key) end
     for i = 1, #FIELD do
       local f = FIELD[i]
