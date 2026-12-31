@@ -10,7 +10,8 @@
 --   "catch"      a first catch's Pokédex page (Gen 1's "DexEntryMenu" pushed by the battle, Gen 2's
 --                "Gen2PokedexMenu" with a new entry -- through src/gb/host.lua's registration) with the game's
 --                question, give it a nickname?, answered there; the battle's own question (Gen 1's askNicknameUI,
---                Gen 2's askNickname) then isn't asked. And the naming screen for a Pokémon (Gen 1's "NamingScreen"
+--                Gen 2's askNickname) then isn't asked; after any other catch that question opens
+--                the same page with that one's own facts. And the naming screen for a Pokémon (Gen 1's "NamingScreen"
 --                with a mon, Gen 2's "Gen2NamingScreen" of type nickname: a catch, a gift, an Egg, the Name Rater):
 --                the keyboard
 -- With the option off, the scene host busy, or anything failing: the game's own screen.
@@ -411,15 +412,18 @@ return function(H, Gd, Art, deps)
     return job
   end
 
-  -- the page after a first catch -> a carrier, or nil (the game's own). onClose: how the game hears back
-  local function dexPage(game, sp, mon, onClose)
+  -- the page after a first catch -> a carrier, or nil (the game's own). onClose: how the game hears back.
+  -- again: any other catch's (its own facts, straight to the question) -- `again(c, nick | false)` hears it
+  local function dexPage(game, sp, mon, onClose, again)
     if not (on("catch") and Sh and Sh.openScene and Gd.def(sp)) then return nil end
     local job = catchJob("dex", sp, mon, 10)
     job.info = deps.dexInfo and call(deps.dexInfo, sp) or nil
+    job.first = not again
+    job.facts = again and deps.facts and call(deps.facts, mon) or nil
     job.title = job.name
     job.seed = speciesWord(sp)
     local said = gameName(mon or { species = sp })
-    function job.registered() return T.f("caught.registered", job.name) end
+    function job.registered() return not again and T.f("caught.registered", job.name) or nil end
     function job.ask()
       local text = gen == 2 and rom("_AskGiveNicknameText", nil, said) or rom("_DoYouWantToNicknameText", "Do you want to\ngive a nickname\nto %s?", said)
       local got = pages(text)
@@ -432,6 +436,7 @@ return function(H, Gd, Art, deps)
     function job.finish(a)
       if c.done then return end
       c.done = true
+      if again then return again(c, type(a) == "string" and a:find("%S") and a or false) end
       answer = { sp = sp, nick = a }
       if onClose then onClose(c) end
     end
@@ -501,6 +506,25 @@ return function(H, Gd, Art, deps)
       if ok and type(got) == "string" then return got end
     end
     return name:sub(1, 10)
+  end
+
+  -- the battle's question after a catch that isn't its species' first: the page asks it. ask(): the game's
+  -- own (ours can't open, or went away without a word); go(c): the battle carries on -> a carrier, or nil
+  local function againPage(battle, mon, ask, go)
+    local game = battle.game
+    if type(mon) ~= "table" or not (game and game.stack) then return nil end
+    local c = dexPage(game, mon.species, mon, nil, function(c0, nick)
+      if nick then mon.nickname = clip(nick) end
+      go(c0)
+    end)
+    if not c then return nil end
+    c.fallback = ask
+    function c.lost()
+      c.done = true
+      popIfTop(game, c)
+      ask()
+    end
+    return c
   end
 
   -- the naming screen for a Pokémon -> a carrier, or nil (the game's own)
@@ -620,9 +644,17 @@ return function(H, Gd, Art, deps)
         return Sc.evolve1(game, mon, newSpecies, onDone, via, batch)
       end)
       -- (the battle's question: the page answered it)
-      wrap(engine("src.battle.BattleState"), "askNicknameUI", "__woobOsNick", function(self, mon)
+      local BS = engine("src.battle.BattleState")
+      wrap(BS, "askNicknameUI", "__woobOsNick", function(self, mon, displayName)
         local a = takeAnswer(mon)
-        if a == nil then return nil end
+        if a == nil then
+          return againPage(self, mon, function()
+            self.game.stack:push(rawget(BS, "__woobOsNick").orig(self, mon, displayName))
+          end, function(c)
+            self.blankForAskName = false
+            popIfTop(self.game, c)
+          end)
+        end
         if a then mon.nickname = clip(a) end
         self.blankForAskName = false
         -- (a state the battle waits on: gone at once)
@@ -631,9 +663,22 @@ return function(H, Gd, Art, deps)
         return st
       end)
     else
-      wrap(engine("src.ui.gen2.BattleState"), "askNickname", "__woobOsNick", function(self, mon)
+      local BS = engine("src.ui.gen2.BattleState")
+      wrap(BS, "askNickname", "__woobOsNick", function(self, mon)
         local a = takeAnswer(mon)
-        if a == nil then return nil end
+        if a == nil then
+          local c = againPage(self, mon, function() rawget(BS, "__woobOsNick").orig(self, mon) end, function(c)
+            self.nicknameMon, self.message = nil, nil
+            self.phase = "resolving"
+            popIfTop(self.game, c)
+            self:advanceQueue()
+          end)
+          if not c then return nil end
+          -- (its phase, held under the page)
+          self.nicknameMon, self.nicknameIndex, self.phase = mon, 1, "ask-nickname"
+          self.game.stack:push(c)
+          return true
+        end
         if a then mon.nickname = clip(a) end
         self.nicknameMon = nil
         self.message = nil

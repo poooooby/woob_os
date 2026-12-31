@@ -98,6 +98,12 @@ All notable changes to this mod are documented here, in
   In WoobOS's options and in Settings > Display.
 
 ### Changed
+- **Every catch gets its page**, not only a species' first: a Pokémon you've caught before comes up with a Caught stamp,
+  its level, gender, nature, ability and held item, and the question to nickname it (every game; HP and held item on the
+  Game Boy games). On FireRed, LeafGreen, Ruby, Sapphire and Emerald the page also says which box a catch went to, in place
+  of the battle's message.
+- **After a catch on a phone held upright**, the Pokémon, its card, the words and Yes / No sit together in the middle, and
+  the Pokémon stays where it is while you type its nickname, which shows on its card.
 - **The Casino's game wheel turns freely**: drag it with a finger or the mouse, or flick it to spin; it stops on the
   nearest game. The mouse wheel turns it too. Tapping a game still picks it.
 - **WoobOS's options are sorted**, with one switch over them: **Modern UI**. On, it opens to everything WoobOS puts in

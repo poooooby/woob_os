@@ -2208,6 +2208,19 @@ return function(mod)
       end
       return nil
     end
+    -- (a catch that isn't its species' first: this one's own facts, from the Boxes' model)
+    local function facts(mon)
+      local info = env.bx and env.bx.info(mon, T)
+      if not info then return nil end
+      local rows = {}
+      local function row(key, value) if value and value ~= "" then rows[#rows + 1] = { label = T(key), value = value } end end
+      row("sum.nature", info.nature and T.titled(info.nature))
+      row("sum.ability", info.ability and T.titled(info.ability))
+      row("sum.item", info.itemName)
+      -- (its name may change on the page: read afresh by whoever asks next)
+      if env.bx.forget then env.bx.forget(mon) end
+      return { levelText = info.levelText .. (info.gender == "M" and " \226\153\130" or info.gender == "F" and " \226\153\128" or ""), rows = rows }
+    end
     local warn = function(fmt, ...) mod.log:warn(fmt, ...) end
     local Scenes = SC.make(engine, {
       Sh = Sh, log = warn,
@@ -2216,7 +2229,7 @@ return function(mod)
         return option(MENU_OPTION[kind] or "", true) ~= false
       end,
       evolve = SC.evolve(engine, { kit = Kit, log = warn }),
-      caught = SC.caught(engine, { kit = Kit, T = T, log = warn, dexInfo = dexInfo }),
+      caught = SC.caught(engine, { kit = Kit, T = T, log = warn, dexInfo = dexInfo, facts = facts }),
       family = function()
         local g = Sh.gameId and Sh.gameId() or ""
         return (g == "firered" or g == "leafgreen") and "frlg" or "rse"

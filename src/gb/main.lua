@@ -1425,8 +1425,19 @@ return function(mod, loadSibling, optionsRow, fontData)
       end
       return { numText = en.numText }
     end
+    -- (a catch that isn't its species' first: this one's own facts, from the Boxes' model)
+    local function facts(mon)
+      local info = env.bx and env.bx.info(mon, T)
+      if not info then return nil end
+      local rows = {}
+      if (info.maxHp or 0) > 0 then rows[1] = { label = T("dex.stat.hp"), value = info.hp .. "/" .. info.maxHp } end
+      if info.itemName then rows[#rows + 1] = { label = T("sum.item"), value = info.itemName } end
+      -- (its name may change on the page: read afresh by whoever asks next)
+      if env.bx.forget then env.bx.forget(mon) end
+      return { levelText = info.levelText .. (info.gender == "M" and " \226\153\130" or info.gender == "F" and " \226\153\128" or ""), rows = rows }
+    end
     SC.gbScenes = SC.scenes(Host, Gd, Art, {
-      Sh = Sh, T = T, kit = Kit, screens = mod.content and mod.content.screens, dexInfo = dexInfo,
+      Sh = Sh, T = T, kit = Kit, screens = mod.content and mod.content.screens, dexInfo = dexInfo, facts = facts,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end,
       on = function(kind)
         if not SC.tree.on("modernMenus", true) then return false end
