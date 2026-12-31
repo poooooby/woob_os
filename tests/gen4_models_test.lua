@@ -537,6 +537,19 @@ do
     check("WoobleDex's names for its forms", #f == 4 and f[2].name == "Galarian" and f[3].name == "Ph. D." and f[4].name == "Ruby Cream", f[2] and f[2].name)
     env.wooble = function() return { formLabel = function() error("no") end } end
     check("by its id without one", Dx.forms(b.lists.national[79], p)[2].name == "Galar")
+    -- (its size from the words WoobleDex writes, no row in the cart's table; what it wasn't given, its species')
+    local text, personal, e79 = Gd.text, Gd.personal, b.lists.national[79]
+    Gd.personal = function(sp, ...) return personal(names[sp] and 79 or sp, ...) end
+    Gd.text = function(bank, sp)
+      if names[sp] then return sp == 2001 and (bank == 814 and "5’03”" or bank == 812 and "155.4 lbs.") or bank == 812 and "0.0 lbs." or "" end
+      return text(bank, sp)
+    end
+    local own79 = Dx.page(e79)
+    local g, h = Dx.page(Dx.formEntry(e79, f[2])), Dx.page(Dx.formEntry(e79, f[3]))
+    check("a form's own size", g and g.heightM == "1.6 m" and g.weightM == "70.5 kg" and g.heightI == "5'03\"", g and g.heightM .. g.weightM)
+    check("its species' where it has none", h and h.heightM == own79.heightM and h.weightM == own79.weightM and h.category == own79.category
+      and #h.description > 20 and h.description == own79.description, h and h.heightM .. h.weightM .. h.category)
+    Gd.text, Gd.personal = text, personal
     Gd.addedList, Gd.page, Gd.speciesId, env.wooble = list, page, id, wd
   end
   if os.getenv("DEX") then

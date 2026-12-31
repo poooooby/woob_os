@@ -644,6 +644,17 @@ do
     check("WoobleDex's names for its forms", #f == 4 and f[2].name == "Galarian" and f[3].name == "Ph. D." and f[4].name == "Ruby Cream", f[2] and f[2].name)
     env.wooble = function() return { formLabel = function() error("no") end } end
     check("by its id without one", Dx.forms(b.lists.national[79], p)[2].name == "Galar")
+    -- (what it wasn't given, its species')
+    local text, personal, e79 = Gd.text, Gd.personal, b.lists.national[79]
+    Gd.personal = function(sp, ...)
+      local d = personal(names[sp] and 79 or sp, ...)
+      return names[sp] and d:sub(1, 36) .. "\0\0\0\0" .. d:sub(41) or d
+    end
+    Gd.text = function(bank, sp) if names[sp] then return "" end return text(bank, sp) end
+    local own79, h = Dx.page(e79), Dx.page(Dx.formEntry(e79, f[3]))
+    check("a form without a size or words: its species'", h and h.heightM == own79.heightM and h.heightM ~= "0.0 m" and h.weightM == own79.weightM
+      and h.category == own79.category and #h.description > 20 and h.description == own79.description, h and h.heightM .. h.weightM .. h.category)
+    Gd.text, Gd.personal = text, personal
     Gd.addedList, Gd.page, Gd.speciesId, env.wooble = list, page, id, wd
   end
   local seasonal

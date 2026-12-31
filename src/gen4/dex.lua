@@ -450,6 +450,21 @@ return function(H, Gd, deps)
     local r = reader("a/2/1/4", which)
     return r and r.size > sp * 4 and r.u32(sp * 4) or 0
   end
+  -- (decimetres, hectograms. A mod's species past the cart's own has no row in its size table: WoobleDex puts its size in
+  -- the words a battle takes the weight from, in feet and pounds as the cart writes them)
+  local function sizeOf(base, d)
+    if own then return own.measures(d) end
+    local dm, hg = measure(0, base), measure(1, base)
+    if dm == 0 then
+      local ft, inch = (Gd.text(814, base) or ""):match("(%d+)%D+(%d+)")
+      if ft then dm = floor((ft * 12 + inch) / 3.937008 + 0.5) end
+    end
+    if hg == 0 then
+      local lbs = (Gd.text(812, base) or ""):match("%d+%.%d+")
+      if lbs then hg = floor(lbs / 0.22046226 + 0.5) end
+    end
+    return dm, hg
+  end
 
   function Dx.page(e)
     fresh()
@@ -465,10 +480,22 @@ return function(H, Gd, deps)
     if not d then return nil end
     pg = {}
     -- (its edition's own words: SoulSilver's list is the next one)
-    pg.category = Gd.text(own and own.CATEGORY or 816, base) or ""
-    pg.description = Gd.clean(Gd.text(own and own.WORDS or H.gameId and H.gameId() == "soulsilver" and 804 or 803, base))
-    local dm, hg
-    if own then dm, hg = own.measures(d) else dm, hg = measure(0, base), measure(1, base) end
+    local KIND, WORDS = own and own.CATEGORY or 816, own and own.WORDS or H.gameId and H.gameId() == "soulsilver" and 804 or 803
+    pg.category = Gd.text(KIND, base) or ""
+    pg.description = Gd.clean(Gd.text(WORDS, base))
+    local dm, hg = sizeOf(base, d)
+    -- (a mod's form is a species of its own there: what it wasn't given is its species')
+    local like = e.baseEntry and tonumber(e.baseEntry.sp)
+    if like and like ~= sp then
+      local b0, f0 = split(like)
+      if pg.category == "" then pg.category = Gd.text(KIND, b0) or "" end
+      if pg.description == "" then pg.description = Gd.clean(Gd.text(WORDS, b0)) end
+      local d0 = (dm == 0 or hg == 0) and Gd.personal(b0, f0)
+      if d0 then
+        local dm0, hg0 = sizeOf(b0, d0)
+        dm, hg = dm > 0 and dm or dm0, hg > 0 and hg or hg0
+      end
+    end
     local inches = floor(dm * 10 / 2.54 + 0.5)
     pg.heightMeters = dm / 10
     pg.heightM, pg.heightI = ("%.1f m"):format(dm / 10), ("%d'%02d\""):format(floor(inches / 12), inches % 12)
