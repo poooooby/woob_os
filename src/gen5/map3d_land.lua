@@ -8,6 +8,8 @@
 --   cells = { { index, zone, x, y, z, scale, cos, sin, save, trim }, ... }: the block, the zone whose pictures it wears,
 --     where its middle is (map units), how big it is drawn (1: to scale) and turned, the save its look follows, and what
 --     of it to leave out (src/gen5/map3d.lua)
+--   o.wild: the land made between the places (src/map3d/wilds.lua): { cols, rows, seed, square(cx, cz) -> its kind there,
+--     cell(cx, cz) -> the cell drawn there, pads, woods = { { index, zone }, ... }, grass / sand / rock = { index, zone, part } }
 --
 -- Map units: 16 tiles are one, a block two; the game's own units (16 a tile) are divided by 256.
 
@@ -162,11 +164,13 @@ return function(H, Gd, deps)
   local WRAP = { clamp = 0, clampzero = 0, ["repeat"] = 1, mirroredrepeat = 2 }
   local QUAD = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 0 }, { 1, 1 }, { 0, 1 } }
 
+  local MADE = {}               -- (a list of parts by its place in it, for what the land between borrows)
   function Land.region(cells, o)
     local nat = { cells = cells, season = o.season }
     local job, done, failed, share = nil, false, nil, 0
     local slice = { start = 0, budget = 0.004 }
     local meshes, images, sea = {}, nil, nil
+    local wilds = {}                       -- (the land between: a mesh or two a chunk)
 
     local function breathe()
       if coroutine.running() and clock() - slice.start > slice.budget then coroutine.yield() end
@@ -211,12 +215,12 @@ return function(H, Gd, deps)
           return out
         end
         for _, m in ipairs(models) do
-          for _, part in ipairs(m.parts) do
+          for k, part in ipairs(m.parts) do
             if not (part.alpha and part.alpha <= 0) and not m.smoke and not m.scripted and not (trim and trimmed(part, m, trim)) then
               local im = picture(part.mesh:getTexture())
               local wu, wv = "clamp", "clamp"
               if im then wu, wv = im:getWrap() end
-              out[#out + 1] = { part = part, model = m, image = im, wrap = (WRAP[wu] or 0) + 3 * (WRAP[wv or wu] or 0) }
+              out[#out + 1] = { part = part, model = m, image = im, first = m == models[1], at = k, wrap = (WRAP[wu] or 0) + 3 * (WRAP[wv or wu] or 0) }
             end
           end
         end
@@ -236,6 +240,21 @@ return function(H, Gd, deps)
         end
         share = 0.4 * i / #cells
         breathe()
+      end
+      -- (what the land between is made of: the parts of a few blocks)
+      local W, stuff = deps.wilds and o.wild, {}
+      if W then
+        local function take(from)
+          local z = from and field:zone(field:mapName(from[2]))
+          local key = z and "w" .. from[1]
+          if key and not made[key] then made[key] = partsOf(from[1], z, nil, nil) end
+          return key and made[key] or MADE
+        end
+        local function one(from) for _, e in ipairs(take(from)) do if e.at == from[3] and e.first then return e end end end
+        stuff[1], stuff[2], stuff[3] = one(W.grass), one(W.sand), one(W.rock)
+        stuff.woods = {}
+        for i, from in ipairs(W.woods) do stuff.woods[i] = take(from) end
+        if not stuff[1] then W = nil end
       end
 
       -- the pictures: drawn many to a sheet, read back a sheet at a time, those alike kept once
@@ -294,6 +313,16 @@ return function(H, Gd, deps)
           local size = big and 64 or 32
           local one = love.image.newImageData(size, size)
           one:paste(data, 0, 0, at % across * CELL, floor(at / across) * CELL, size, size)
+          if W then
+            -- (its colour, and whether anything shows through it: what the edges of the land are read by)
+            local n, r, g, b, whole = 0, 0, 0, 0, true
+            for y = 0, size - 1, 2 do for x = 0, size - 1, 2 do
+              local pr, pg, pb, pa = one:getPixel(x, y)
+              if pa > 0.5 then n, r, g, b = n + 1, r + pr, g + pg, b + pb else whole = false end
+            end end
+            n = max(1, n)
+            pics[im].whole, pics[im].blue = whole, deps.wilds.blue(r / n, g / n, b / n)
+          end
           pics[im].at = keep(one, big)
           if wet[im] then pics[im].at[3] = true end
         end
@@ -338,11 +367,164 @@ return function(H, Gd, deps)
         end
         return m
       end
+      -- ------- the land between the places
+      local function wildLand()
+        local E = deps.wilds.edges()
+        local seaY
+        for _, e in ipairs(seas[(field:zone(field:mapName(o.sea)) or MADE).area] or MADE) do
+          local _, y = e.part.mesh:getVertex(1)
+          seaY = max(seaY or -1e9, (y + e.model.y) / UNIT)
+        end
+        local read = {}
+        local function readEdges(key)
+          read[key] = true
+          for _, e in ipairs(made[key] or MADE) do
+            local pic = e.first and e.image and pics[e.image]
+            if pic and (pic.blue or pic.whole and e.part.alpha >= 1) then
+              local mesh, at = e.part.mesh, e.model
+              for i = 1, mesh:getVertexCount() - 2, 3 do
+                local x1, y1, z1 = mesh:getVertex(i)
+                local x2, y2, z2 = mesh:getVertex(i + 1)
+                local x3, y3, z3 = mesh:getVertex(i + 2)
+                E.triangle(key, x1 + at.x, y1 + at.y, z1 + at.z, x2 + at.x, y2 + at.y, z2 + at.z, x3 + at.x, y3 + at.y, z3 + at.z, pic.blue)
+              end
+              breathe()
+            end
+          end
+        end
+        -- (a few of the matrix's blocks have no ground, or only what can be seen from a route: land like the rest there)
+        local function square(cx, cz)
+          local kind, c = W.square(cx, cz), W.cell(cx, cz)
+          if kind ~= "real" or not (c and c.key) then return kind end
+          if not read[c.key] then readEdges(c.key) end
+          local much = E.covered(c.key)
+          return much == 0 and "wood" or much < 0.9 and "part" or kind
+        end
+        local wild = deps.wilds.make({ cols = W.cols, rows = W.rows, seed = W.seed, sea = seaY or 0, square = square, rise = W.rise,
+          pads = W.pads, breathe = breathe, edge = function(cx, cz, s, k)
+            local c = W.cell(cx, cz)
+            local key = c and c.key
+            if not key then return seaY or 0, false end
+            if not read[key] then readEdges(key) end
+            local h, water = E.at(key, s, k)
+            return h or 0, water
+          end, has = function(cx, cz, i, j) return E.has(W.cell(cx, cz).key, i, j) end })
+        nat.wild = wild
+        share = 0.62
+        breathe()
+
+        -- a corner of it, in the colours and the light of the part its picture is from
+        local function corner(m, k, e, pic, x, y, z, u, v, shade, a, nx, ny, nz, through)
+          local p = e.part
+          local _, _, _, _, _, r, g, b = p.mesh:getVertex(1)
+          local d, am, own = p.diffuse, p.ambient, p.emission
+          m:setVertex(k, x, y, z, u, v, r * shade, g * shade, b * shade, a, (nx + 1) / 2, (ny + 1) / 2, (nz + 1) / 2,
+            (p.lit and 1 or 0) / 255, pic[1] / 255, pic[2] / 255, (p.lamps or 1) / 255, 4 / 255,
+            (d[1] + d[2] + d[3]) / 93, (am[1] + am[2] + am[3]) / 93, (own[1] + own[2] + own[3]) / 93, 0)
+          if k % 512 == 0 then breathe() end
+        end
+        local function picOf(e) return e and e.image and pics[e.image].at or blank end
+        -- one tree of a block of them: its layers of leaves lying flat, and its picture standing, crossed
+        local kinds = {}
+        for i, parts in ipairs(stuff.woods) do
+          local kind = {}
+          for _, e in ipairs(parts) do
+            local pic = e.image and pics[e.image]
+            if e.first and pic and not pic.whole and not e.part.mixed and not e.part.blended then
+              local y0, y1 = 1e9, -1e9
+              for v = 1, 6 do
+                local _, y = e.part.mesh:getVertex(v)
+                y0, y1 = min(y0, y + e.model.y), max(y1, y + e.model.y)
+              end
+              kind[#kind + 1] = { e = e, pic = pic.at, y0 = y0 / UNIT, y1 = y1 / UNIT }
+            end
+          end
+          if #kind > 0 then kinds[#kinds + 1] = kind end
+        end
+        local trees, HALF = wild.trees, 16 / UNIT
+        local function plant(m, k, i)
+          local kind = kinds[floor(trees.kind[i] * #kinds) + 1]
+          local x, y, z, s = trees.x[i], trees.y[i], trees.z[i], trees.size[i]
+          local r = HALF * s
+          for _, q in ipairs(kind) do
+            if q.y1 - q.y0 < 0.01 then
+              if m then
+                for c = 1, 6 do
+                  local u, v = QUAD[c][1], QUAD[c][2]
+                  corner(m, k + c, q.e, q.pic, x + (u * 2 - 1) * r, y + q.y0 * s, z + (v * 2 - 1) * r, u, v, 1, 1, 0, 1, 0)
+                end
+              end
+              k = k + 6
+            else
+              if m then
+                for c = 1, 6 do
+                  local u, v = QUAD[c][1], QUAD[c][2]
+                  local at, up = (u * 2 - 1) * r, y + (q.y1 + (q.y0 - q.y1) * v) * s
+                  corner(m, k + c, q.e, q.pic, x + at, up, z, u, v, 1, 1, 0, 0, 1)
+                  corner(m, k + 6 + c, q.e, q.pic, x, up, z + at, u, v, 1, 1, 1, 0, 0)
+                end
+              end
+              k = k + 12
+            end
+          end
+          return k
+        end
+        local tiles = {}                 -- (how many times a picture goes over a map unit: its pixels are the game's own size)
+        for b = 1, 3 do
+          stuff[b] = stuff[b] or stuff[1]
+          tiles[b] = stuff[b].image and UNIT / max(32, (stuff[b].image:getWidth())) or 8
+        end
+        for i, c in ipairs(wild.chunks) do
+          local solid, over = 0, 0
+          wild.ground(c, function(_, _, _, _, _, _, _, _, grass) solid, over = solid + 1, over + (grass > 0 and 1 or 0) end)
+          -- (a triangle is laid over whole, its bare corners too)
+          local overlaid = 0
+          if over > 0 then
+            local n, some = 0, false
+            wild.ground(c, function(_, _, _, _, _, _, _, _, grass)
+              n, some = n + 1, some or grass > 0
+              if n % 3 == 0 then overlaid, some = overlaid + (some and 3 or 0), false end
+            end)
+          end
+          local all = solid
+          if #kinds > 0 then for t = c.trees[1], c.trees[2] do all = plant(nil, all, t) end end
+          if all > 0 then
+            local m = G.newMesh(FORMAT, all, "triangles", "static")
+            local g = overlaid > 0 and G.newMesh(FORMAT, overlaid, "triangles", "static") or nil
+            local k, n, lap = 0, 0, {}
+            for v = 1, 3 do lap[v] = {} end
+            wild.ground(c, function(base, x, y, z, nx, ny, nz, shade, grass)
+              k = k + 1
+              local e, per = stuff[base], tiles[base]
+              corner(m, k, e, picOf(e), x, y, z, x * per, (base == 3 and z - y or z) * per, shade, 1, nx, ny, nz)
+              if g then
+                local q = lap[(k - 1) % 3 + 1]
+                q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8] = x, y, z, nx, ny, nz, shade, grass
+                if k % 3 == 0 and max(lap[1][8], lap[2][8], lap[3][8]) > 0 then
+                  for v = 1, 3 do
+                    local w = lap[v]
+                    n = n + 1
+                    corner(g, n, stuff[1], picOf(stuff[1]), w[1], w[2], w[3], w[1] * tiles[1], w[3] * tiles[1], w[7], w[8], w[4], w[5], w[6])
+                  end
+                end
+              end
+            end)
+            if #kinds > 0 then for t = c.trees[1], c.trees[2] do k = plant(m, k, t) end end
+            wilds[#wilds + 1] = { x = c.x, z = c.z, reach = c.reach, solid = m, through = g }
+          end
+          share = 0.62 + 0.1 * i / #wild.chunks
+          breathe()
+        end
+      end
+      if W then
+        local ok, err = pcall(wildLand)
+        if not ok and deps.log then deps.log("the land between: %s", tostring(err)) end
+      end
       nat.count = 0
       for i, key in ipairs(order) do
         meshes[key] = { solid = meshOf(made[key], false), through = meshOf(made[key], true) }
         nat.count = nat.count + 1
-        share = 0.6 + 0.3 * i / #order
+        share = 0.72 + 0.18 * i / #order
         breathe()
       end
       -- (the open sea's layers, laid where there's no block: some towns' beaches lie lower than it)
@@ -425,10 +607,14 @@ return function(H, Gd, deps)
         if m.solid then m.solid:release() end
         if m.through then m.through:release() end
       end
+      for _, m in ipairs(wilds) do
+        m.solid:release()
+        if m.through then m.through:release() end
+      end
       if sea and sea.solid then sea.solid:release() end
       if sea and sea.through then sea.through:release() end
       for _, img in pairs(images or {}) do img:release() end
-      meshes, images, sea, done, job, share = {}, nil, nil, false, nil, 0
+      meshes, images, sea, done, job, share, wilds, nat.wild = {}, nil, nil, false, nil, 0, {}, nil
     end
 
     -- ------- the drawing
@@ -473,10 +659,10 @@ return function(H, Gd, deps)
         s[1], s[2], s[3], s[4] = a / l, b / l, c / l, d / l
       end
     end
-    local function seen(x, z)
+    local function seen(x, z, reach)
       for i = 1, 4 do
         local s = SIDE[i]
-        if s[1] * x + s[3] * z + s[4] < -REACH then return false end
+        if s[1] * x + s[3] * z + s[4] < -reach then return false end
       end
       return true
     end
@@ -509,11 +695,22 @@ return function(H, Gd, deps)
           sh:send("uTurn", TURN)
           G.draw(s)
         end
+        ORIGIN[1], ORIGIN[2], ORIGIN[3], ORIGIN[4], TURN[1], TURN[2] = 0, 0, 0, 1, 1, 0
+        sh:send("uOrigin", ORIGIN)
+        sh:send("uTurn", TURN)
+        for i = 1, #wilds do
+          local c = wilds[i]
+          local m = pass == 1 and c.solid or pass == 2 and c.through
+          if m and seen(c.x, c.z, c.reach) then
+            G.draw(m)
+            n = n + 1
+          end
+        end
         for i = 1, #cells do
           local c = cells[i]
           local m = c.key and meshes[c.key]
           m = m and (pass == 1 and m.solid or pass == 2 and m.through)
-          if m and seen(c.x, c.z) then
+          if m and seen(c.x, c.z, REACH) then
             ORIGIN[1], ORIGIN[2], ORIGIN[3], ORIGIN[4] = c.x, c.y or 0, c.z, c.scale or 1
             TURN[1], TURN[2] = c.cos or 1, c.sin or 0
             sh:send("uOrigin", ORIGIN)

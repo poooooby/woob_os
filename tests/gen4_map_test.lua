@@ -42,7 +42,12 @@ end
 local logged = {}
 local function log(...) logged[#logged + 1] = string.format(...) end
 local Gd = load("src/gen4/data.lua")(H, {})
-local Land = load("src/gen4/map3d_land.lua")(H, Gd, { log = log, clock = function() return 12, 0 end })
+local Wilds, wild = load("src/map3d/wilds.lua"), nil
+local Land = load("src/gen4/map3d_land.lua")(H, Gd, { wilds = Wilds, log = log, clock = function() return 12, 0 end })
+do
+  local region = Land.region
+  Land.region = function(cells, w) wild = w return region(cells, w) end
+end
 local M = load("src/gen4/map3d.lua")(H, Gd, { log = log, land = Land, place = function(id) return "map " .. id end })
 
 -- ------- the regions
@@ -92,17 +97,24 @@ check("Violet City", violet and violet.kind == "town" and violet.badge == 0, vio
 check("Goldenrod City", goldenrod and goldenrod.badge == 2, goldenrod and goldenrod.badge)
 check("heights are never under the sea", M.heightAt(J, 0.5, 0.5) >= 0 and M.heightAt(J, violet.x, violet.z) >= 0)
 
--- (the land whole: no town under the sea, every square between lands filled, whatever lies in them)
+-- (the land whole: no town under the sea, none of the blocks of nothing but trees, rock or sea; the land made between)
 do
   local C = J.native.cells
-  local sea, low, woods = J.native.sea or 99, 0, 0
-  for _, c in ipairs(C) do
-    if c.map == 0 and c.model == 208 then woods = woods + 1 end
-  end
-  for _, c in ipairs(C) do if c.map == 0 and c.model ~= 209 and c.altitude <= sea then low = low + 1 end end
+  local sea, filler = J.native.sea or 99, 0
+  for _, c in ipairs(C) do if c.map == 0 then filler = filler + 1 end end
   check("the sea at its own height", sea <= 1, sea)
-  check("no woods or rock down at the sea's", low == 0, low)
-  check("woods between the lands", woods > 60, woods)
+  check("none of the fillers drawn", filler == 0 and #C > 90, filler)
+  check("what the land between is made of", wild and wild.wood and wild.rock and wild.water and #wild.look > 100 and wild.c0 ~= nil)
+  local W = Wilds.make({ cols = wild.cols, rows = wild.rows, seed = wild.seed, sea = 8 / 256, square = wild.square, rise = wild.rise,
+    edge = function(cx, cz) return wild.cell(cx, cz).altitude * 8 / 256, false end })
+  local rocky, wide, high = 0, 0, 0
+  for cz = 0, 16 do for cx = 0, 46 do
+    local h, r = wild.rise(cx, cz)
+    if h and W.solid(cx * 2 + 1, cz * 2 + 1) then wide = wide + 1 if r == 1 then rocky, high = rocky + 1, math.max(high, W.heightAt(cx * 2 + 1, cz * 2 + 1)) end end
+  end end
+  check("land where the game has woods and rock", wide > 150 and rocky > 60, wide .. " " .. rocky)
+  check("mountains", high > 0.8, high)
+  check("woods, not a carpet of them", W.trees.n > 5000 and W.trees.n < 30000, W.trees.n)
 end
 
 -- ------- what the save says

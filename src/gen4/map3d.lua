@@ -83,6 +83,32 @@ return function(H, Gd, deps)
       -- goes on over them. Land to the west, the east and the south of one: the sea is the south's and the edges')
       local out, woods = {}, nil
       -- (bare rock kept at the sea's own height, unseen from the ground, is a hole as well)
+      -- (what the land between the places is made from, src/map3d/wilds.lua: the squares as the matrix has them)
+      local kinds, rises, real = {}, {}, {}
+      local wild = { cols = WIDE, rows = TALL, seed = 3, sea = nil, look = {} }
+      for i = 0, WIDE * TALL - 1 do
+        local c = t.blocks[i]
+        if c and c.map ~= 0 then
+          kinds[i], real[i] = "real", c
+          -- (the grass and the beach are looked for on these first)
+          if c.model == 59 or c.model == 146 then table.insert(wild.look, 1, c) else wild.look[#wild.look + 1] = c end
+        elseif c and c.model == SEA then
+          wild.water = wild.water or c
+          wild.sea = min(wild.sea or c.altitude, c.altitude)
+          -- (some of it stands high behind the cliffs west of Cianwood: no sea)
+          if c.altitude <= 1 then kinds[i] = "clear" end
+        elseif c and c.altitude > 1 then
+          kinds[i], rises[i] = "wood", { c.altitude * 8 / UNIT, c.model == WOODS and 0 or 1 }
+          if c.model == WOODS then wild.wood = wild.wood or c else wild.rock = wild.rock or c end
+        end
+      end
+      function wild.square(cx, cz) return kinds[cz * WIDE + cx] end
+      function wild.cell(cx, cz) return real[cz * WIDE + cx] end
+      function wild.rise(cx, cz)
+        local r = rises[cz * WIDE + cx]
+        if r then return r[1], r[2] end
+      end
+      if wild.water and wild.wood and wild.rock then t.wild = wild end
       for i = 0, WIDE * TALL - 1 do
         local c = t.blocks[i]
         if c and c.map == 0 then
@@ -190,6 +216,8 @@ return function(H, Gd, deps)
     local cx, cz = floor(x / TILES), floor(z / TILES)
     if not t or cx < 0 or cz < 0 or cx >= WIDE then return 0 end
     local c = t.blocks[cz * WIDE + cx]
+    local made = t.wild and t.wild.made
+    if made and (not c or c.map == 0) then return made.heightAt(x / MT, z / MT) end
     if not c then return 0 end
     local ok, g = pcall(t.plates, c)
     local h
@@ -340,6 +368,7 @@ return function(H, Gd, deps)
     share[id] = 0.2
     breathe()
     local cells = {}
+    local between = deps.land and deps.land.wilds and t.wild
     -- (how high a block's side is: its lowest point along it, so a wall under it never stands over the ground)
     local function side(cx, cz, k, back)
       local c = cx >= 0 and cz >= 0 and cx < WIDE and cz < TALL and t.blocks[cz * WIDE + cx]
@@ -358,11 +387,16 @@ return function(H, Gd, deps)
     for cz = 0, TALL - 1 do
       for cx = d.c0, d.c1 do
         local c = t.blocks[cz * WIDE + cx]
+        if c and between and c.map == 0 then c = nil end
         local edge, beside = {}, {}
         if c then
           for k = 1, 4 do
             edge[k] = side(cx, cz, k)
-            beside[k] = side(cx + NEXT[k][1], cz + NEXT[k][2], k, true)
+            local nx, nz = cx + NEXT[k][1], cz + NEXT[k][2]
+            local by = nx >= 0 and nz >= 0 and nx < WIDE and nz < TALL
+            -- (the land between comes up to it by itself)
+            if between and by and not between.cell(nx, nz) then beside[k] = edge[k]
+            else beside[k] = side(nx, nz, k, true) end
           end
           breathe()
         end
@@ -372,7 +406,7 @@ return function(H, Gd, deps)
     end
     local region = { id = id, key = d.key, family = H.family, terrain = coarse(d, t), places = places, x0 = d.c0 * BLOCK, z0 = 0,
                      w = (d.c1 - d.c0 + 1) * BLOCK, h = TALL * BLOCK, step = STEP, fromPicture = true, unit = MT,
-                     world = { native = true }, turn = TURN, native = deps.land and deps.land.region(cells) or nil }
+                     world = { native = true }, turn = TURN, native = deps.land and deps.land.region(cells, between and setmetatable({ c0 = d.c0, c1 = d.c1, all = between }, { __index = between })) or nil }
     return region
   end
   local function resume(id)

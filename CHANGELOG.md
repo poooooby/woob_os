@@ -15,6 +15,7 @@ All notable changes to this mod are documented here, in
   Classic PC is the game's PC menu with everything in it; the Pokégear is an app on WoobPad.
   And the 3D map: Johto and Kanto from the game's own land, buildings and light, by day and by night, in the Map app, for
   Fly and for the Pokémon Center's wall map.
+  Between the towns and routes lies open country: coasts, lakes, hills, woods and mountains in the game's own colours.
   And the modern Pokémon menu, summary and Bag, in battles too (each Ball's chance, how each Pokémon fares): field moves, items, TMs, evolution stones, held items
   and letters, all eight pockets, and Pokémon, moves and items from other mods.
   And the real shops, every counter with its own goods, and selling from the Bag. And the trainer card,

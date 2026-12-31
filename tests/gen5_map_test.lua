@@ -92,7 +92,12 @@ local Gd = over("data")(H)
 
 local logged = {}
 local function log(...) logged[#logged + 1] = string.format(...) end
-local Land = load("src/gen5/map3d_land.lua")(H, Gd, { log = log, clock = function() return 12, 0 end })
+local Wilds, wild = load("src/map3d/wilds.lua"), nil
+local Land = load("src/gen5/map3d_land.lua")(H, Gd, { wilds = Wilds, log = log, clock = function() return 12, 0 end })
+do
+  local region = Land.region
+  Land.region = function(cells, o) wild = o.wild return region(cells, o) end
+end
 local M = load("src/gen5/map3d.lua")(H, Gd, { log = log, land = Land })
 p.season = 1
 
@@ -136,17 +141,32 @@ do
   check("and hills", high > 0.2 and high < 4, high)
 end
 
--- the blocks: every one of the matrix's, forest between, water under the bridges
+-- the blocks: every place's, none of the fillers, the land made between
 do
-  local C, forest, bridges, bad5 = R.native.cells, 0, {}, 0
+  local C, filler, bridges, bad5 = R.native.cells, 0, {}, 0
   for _, c in ipairs(C) do
-    if c.fill then forest = forest + 1 end
+    if not c.scale and (c.index == 104 or c.index == 106 or c.index == 204) then filler = filler + 1 end
     if c.scale then bridges[c.zone] = (bridges[c.zone] or 0) + 1 end
     if not (c.index and c.zone and c.x and c.z) then bad5 = bad5 + 1 end
-    if c.fill and (math.abs(c.x - 18) < 2 and math.abs(c.z - 27) < 1) then check("no forest under the Drawbridge", false) end
   end
   check("each with a zone to wear", bad5 == 0, bad5)
-  check("forest between the lands", forest > 120, forest)
+  check("none of the blocks of nothing but trees or sea", filler == 0, filler)
+  check("what the land between is made of", wild and wild.grass and wild.sand and wild.rock and #wild.woods == 2 and #wild.pads == 2)
+  -- (made here with flat edges: the land's drawing reads them from its meshes)
+  local t0 = os.clock()
+  local W = Wilds.make({ cols = wild.cols, rows = wild.rows, seed = wild.seed, sea = 0, square = wild.square, sort = wild.sort, pads = wild.pads,
+    edge = function() return 0.02, false end })
+  check("made in good time", os.clock() - t0 < 6, os.clock() - t0)
+  local real, land, all = 0, 0, 0
+  for cz = 0, 26 do for cx = 0, 28 do
+    if wild.square(cx, cz) == "real" then real = real + 1 if not wild.cell(cx, cz) then check("a place with its block", false, cx .. "," .. cz) end
+    elseif W.solid(cx * 2 + 1, cz * 2 + 1) then land = land + 1 end
+    all = all + 1
+  end end
+  check("places, land between and sea", real > 120 and land > 120 and all - real - land > 150, real .. " " .. land)
+  check("woods, not a carpet of them", W.trees.n > 6000 and W.trees.n < 26000, W.trees.n)
+  check("water under the bridges", not W.solid(33, 27) and not W.solid(17, 27) and not W.solid(33, 39))
+  check("a wide land west of Nimbasa's strait", W.solid(20, 17) or W.solid(22, 20))
   check("the bridges, Castelia, the League, Black City or White Forest", bridges[28] == 4 and bridges[253] == 8 and bridges[254] == 6 and bridges[255] == 6
     and bridges[263] == 12 and bridges[249] == 3 and bridges[136] == 1 and (bridges[GAME == "white" and 424 or 0] or 0) == 4, tostring(bridges[253]))
 end

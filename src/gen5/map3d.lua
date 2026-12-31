@@ -12,7 +12,7 @@ local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 local MT, BLOCK, TILES, UNIT = 16, 2, 32, 256
 local WIDE, TALL = 29, 27
 local OUT = "town"                   -- (any map on the outdoor matrix: Nuvema Town's name in the engine)
-local TREES, SEA = 104, 106          -- (the blocks of nothing but trees, and of nothing but open sea)
+local TREES, SEA, WOODS = 104, 106, 204     -- (the blocks of nothing but trees, of nothing but open sea, and the round-topped trees')
 local TURN = 1.15                    -- (how far the view turns from the south: houses and trees have no backs)
 local STEP = 0.5
 -- a town's zone -> its Gym's badge (1 .. 8)
@@ -125,7 +125,16 @@ return function(H, Gd, deps)
     local ok, h = pcall(t.El.sample, t.planes, block, x - cx * TILES - 0.5, z - cz * TILES - 0.5)
     return ok and h / UNIT or 0
   end
-  function M.heightAt(_, x, z) return max(0, heightTiles(x * MT, z * MT)) end
+  local built, job, failed, share = nil, nil, nil, 0
+  function M.heightAt(_, x, z)
+    -- (between the places: the land made there)
+    local wild = built and built.native and built.native.wild
+    local c = wild and kept and kept.blocks[floor(z / BLOCK) * WIDE + floor(x / BLOCK)]
+    if wild and x >= 0 and z >= 0 and x < WIDE * BLOCK and z < TALL * BLOCK and (not c or c.index == TREES or c.index == WOODS or c.index == SEA) then
+      return max(0, wild.heightAt(x, z))
+    end
+    return max(0, heightTiles(x * MT, z * MT))
+  end
 
   -- ------- the places
   -- the doors of the land: each zone inside -> where its way in is, on which zone's land
@@ -253,7 +262,6 @@ return function(H, Gd, deps)
   end
 
   -- ------- building it
-  local built, job, failed, share = nil, nil, nil, 0
   local slice = { start = 0, budget = 0.004 }
   local function clock() return love and love.timer and love.timer.getTime() or os.clock() end
   local function breathe()
@@ -292,64 +300,30 @@ return function(H, Gd, deps)
       end
       return got
     end
+    -- (the squares of nothing but trees or sea aren't drawn: the land between the places is made, src/map3d/wilds.lua)
+    local kinds, at, woods, pads = {}, {}, {}, {}
     for cz = 0, TALL - 1 do
       for cx = 0, WIDE - 1 do
         local index, owner = t.Maps.cell(t.outdoors, cx, cz, season, s)
-        if index then
-          taken[cz * WIDE + cx] = index
-          cells[#cells + 1] = { index = index, zone = t.zone(owner) and owner or nearest(cx, cz), x = (cx + 0.5) * BLOCK, z = (cz + 0.5) * BLOCK,
-                                trim = ISLAND[owner] and WALLS or nil }
+        local i = cz * WIDE + cx
+        if index == TREES or index == WOODS then
+          taken[i], kinds[i] = index, "wood"
+          woods[index] = woods[index] or { index, t.zone(owner) and owner or nearest(cx, cz) }
+        elseif index == SEA then kinds[i] = "clear"
+        elseif index then
+          local c = { index = index, zone = t.zone(owner) and owner or nearest(cx, cz), x = (cx + 0.5) * BLOCK, z = (cz + 0.5) * BLOCK,
+                      trim = ISLAND[owner] and WALLS or nil }
+          cells[#cells + 1] = c
+          taken[i], at[i], kinds[i] = index, c, ISLAND[owner] and "isle" or "real"
         end
       end
     end
-    -- (where the places fitted in go, nothing else does; the sea doesn't come in under a bridge)
-    local kept, dry = {}, {}
+    -- (where the bridges and the cities on the water go, no land does)
     for _, i in ipairs(INSETS) do
       local w = i.water
       if w then for cz = w[2], w[4] do for cx = w[1], w[3] do
-        local at = cz * WIDE + cx
-        if not taken[at] then kept[at], dry[at] = true, i.land end
+        if not taken[cz * WIDE + cx] then kinds[cz * WIDE + cx] = "clear" end
       end end end
-    end
-    -- (a gap with land all round it is no sea)
-    local open, queue = {}, {}
-    local function reach(cx, cz)
-      local i = cz * WIDE + cx
-      if cx < 0 or cz < 0 or cx >= WIDE or cz >= TALL or open[i] or kept[i] or taken[i] and taken[i] ~= SEA then return end
-      open[i] = true
-      queue[#queue + 1] = i
-    end
-    for cx = 0, WIDE - 1 do reach(cx, 0) reach(cx, TALL - 1) end
-    for cz = 0, TALL - 1 do reach(0, cz) reach(WIDE - 1, cz) end
-    while #queue > 0 do
-      local i = table.remove(queue)
-      local cx, cz = i % WIDE, floor(i / WIDE)
-      reach(cx - 1, cz) reach(cx + 1, cz) reach(cx, cz - 1) reach(cx, cz + 1)
-    end
-    -- (a square the matrix leaves empty: trees with land about it, the sea past that)
-    for cz = 0, TALL - 1 do
-      for cx = 0, WIDE - 1 do
-        if not (taken[cz * WIDE + cx] or kept[cz * WIDE + cx]) then
-          if not open[cz * WIDE + cx] then
-            cells[#cells + 1] = { index = TREES, zone = nearest(cx, cz), x = (cx + 0.5) * BLOCK, z = (cz + 0.5) * BLOCK, fill = true }
-          else
-          local best, kind = 8, nil
-          for dz = -2, 2 do
-            for dx = -2, 2 do
-              local x, z = cx + dx, cz + dz
-              local n = x >= 0 and x < WIDE and z >= 0 and (taken[z * WIDE + x] or dry[z * WIDE + x])
-              local far = dx * dx + dz * dz
-              local c = n and t.blocks[z * WIDE + x]
-              local wet = n == SEA or c and ISLAND[c.zone]
-              if n and (far < best or far == best and wet) then best, kind = far, wet and SEA or TREES end
-            end
-          end
-          if kind == TREES then
-            cells[#cells + 1] = { index = TREES, zone = nearest(cx, cz), x = (cx + 0.5) * BLOCK, z = (cz + 0.5) * BLOCK, fill = true }
-          end
-          end
-        end
-      end
     end
     for _, i in ipairs(INSETS) do
       local id = i.white and Gd.cart().version == "white" and i.white or i.zone
@@ -367,10 +341,19 @@ return function(H, Gd, deps)
             local ok, index = pcall(t.field.cell, t.field, live, cx, cy)
             if ok and index and (not i.rows or i.rows[cy]) and (not i.columns or i.columns[cx]) then
               local x, y = (cx + 0.5 - m.width / 2) * size, (cy + 0.5 - m.height / 2) * size
-              cells[#cells + 1] = { index = index, zone = id, x = i.x * BLOCK + x * cos + y * sin, z = i.y * BLOCK + y * cos - x * sin,
-                                    y = i.up, scale = i.scale, cos = cos, sin = sin, save = live, trim = i.trim }
+              local c = { index = index, zone = id, x = i.x * BLOCK + x * cos + y * sin, z = i.y * BLOCK + y * cos - x * sin,
+                          y = i.up, scale = i.scale, cos = cos, sin = sin, save = live, trim = i.trim }
+              cells[#cells + 1] = c
+              -- (one that fills a square of the land's is a place like the rest)
+              local gx, gz = c.x / BLOCK - 0.5, c.z / BLOCK - 0.5
+              if i.scale == 1 and gx % 1 == 0 and gz % 1 == 0 then at[gz * WIDE + gx], kinds[gz * WIDE + gx] = c, "real" end
             end
           end
+        end
+        -- (one on the land that fits no square stands on ground of its own, no trees in it)
+        if i.up or i.zone == 0 then
+          local rx, rz = m.width / 2 * size, m.height / 2 * size
+          pads[#pads + 1] = { i.x * BLOCK - rx, i.y * BLOCK - rz, i.x * BLOCK + rx, i.y * BLOCK + rz, i.up and i.up - 0.03 or -0.04 }
         end
       end
     end
@@ -390,7 +373,28 @@ return function(H, Gd, deps)
         end
       end
     end
-    return cells, sea
+    -- (the pictures the land between is made of: its grass, the beach at Undella, the rock of Route 8's cliffs)
+    local function from(index, part)
+      for i = 0, WIDE * TALL - 1 do
+        local c = t.blocks[i]
+        if c and c.index == index then return { index, c.zone or nearest(c.cx, c.cz), part } end
+      end
+    end
+    -- (the round-topped trees grow about the squares the game fills with them)
+    local function sort(x, z)
+      local best, got = math.huge, 0
+      for i, index in pairs(taken) do
+        if index == TREES or index == WOODS then
+          local d = (i % WIDE * BLOCK + 1 - x) ^ 2 + (floor(i / WIDE) * BLOCK + 1 - z) ^ 2
+          if d < best then best, got = d, index == WOODS and 0.75 or 0.25 end
+        end
+      end
+      return got
+    end
+    local wild = { sort = sort, cols = WIDE, rows = TALL, seed = 5, pads = pads, woods = {}, grass = from(TREES, 1), sand = from(85, 4), rock = from(78, 3),
+                   square = function(cx, cz) return kinds[cz * WIDE + cx] end, cell = function(cx, cz) return at[cz * WIDE + cx] end }
+    for _, index in ipairs({ TREES, WOODS }) do wild.woods[#wild.woods + 1] = woods[index] end
+    return cells, sea, wild
   end
 
   local function make()
@@ -401,11 +405,11 @@ return function(H, Gd, deps)
     local places = placesOf(t)
     share = 0.2
     breathe()
-    local cells, sea = landOf(t, s, season)
+    local cells, sea, wild = landOf(t, s, season)
     breathe()
     return { id = "unova", key = "map.region.unova", family = H.family, terrain = coarse(t), places = places, x0 = 0, z0 = 0,
              w = WIDE * BLOCK, h = TALL * BLOCK, step = STEP, fromPicture = true, unit = MT, world = { native = true }, turn = TURN,
-             season = season, native = deps.land and deps.land.region(cells, { season = season, sea = 389, open = sea, field = t.field }) or nil }
+             season = season, native = deps.land and deps.land.region(cells, { season = season, sea = 389, open = sea, wild = wild, field = t.field }) or nil }
   end
   local function resume()
     local ok, err = coroutine.resume(job)

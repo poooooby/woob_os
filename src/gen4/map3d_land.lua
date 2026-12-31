@@ -4,12 +4,16 @@
 -- used in many places is made once), drawn where the outdoor matrix puts it.
 --
 --   Land = land(host, Gd, { log, clock() -> hour, minute })
---   nat = Land.region(cells, x0, x1)     a region's drawing, handed to src/map3d/render.lua as region.native:
+--   nat = Land.region(cells, wild)     a region's drawing, handed to src/map3d/render.lua as region.native:
 --     nat.prepare(G, budget) -> true while there's more ; nat.ready() ; nat.progress() -> 0..1 ; nat.problem()
 --     nat.draw(G, vp, eye, t, night, flat)  into the canvas bound (depth on), vp column-major
 --     nat.limit(column | nil)  blocks east of it left out ; nat.release()
 --   cells = { { cx, cz, area, model, altitude, edge, beside }, ... } (src/gen4/map3d.lua reads them; edge: how high
 --     the block is along its north, east, south and west sides, beside: its neighbour there)
+--   wild: the land made between the places (src/map3d/wilds.lua), over both regions, a region drawing its own columns of
+--     it: { cols, rows, seed, c0, c1, sea, square(cx, cz), rise(cx, cz), cell(cx, cz), wood = a block of nothing but trees,
+--     rock = one of bare rock, water = one of open sea, look = those to find the grass and the beach on (cells),
+--     all = the table both regions share, the land kept in it once made }
 --
 -- Map units: 16 tiles are one, a block two; the game's own units (16 a tile) are divided by 256.
 
@@ -118,7 +122,7 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
 return function(H, Gd, deps)
   deps = deps or {}
   local engine = H.engine
-  local Land = {}
+  local Land = { wilds = deps.wilds }
   local function clock() return love and love.timer and love.timer.getTime() or os.clock() end
 
   -- ------- the shader, once for both regions
@@ -169,12 +173,15 @@ return function(H, Gd, deps)
     return table.concat(rows)
   end
 
-  function Land.region(cells)
+  function Land.region(cells, W)
     local nat = { cells = cells }
+    if not deps.wilds then W = nil end
+    local wilds = {}                       -- (the land between: a mesh or two a chunk)
     -- (the open sea's height, the lowest it lies: some of it stands high behind the cliffs west of Cianwood)
     for _, c in ipairs(cells) do
       if c.map == 0 and c.model == 209 and c.altitude < (nat.sea or 1e9) then nat.sea = c.altitude end
     end
+    if W then nat.sea = W.sea end
     local job, done, failed, share = nil, false, nil, 0
     local slice = { start = 0, budget = 0.004 }
     local meshes, images, sea, east = {}, nil, nil, nil
@@ -356,7 +363,7 @@ return function(H, Gd, deps)
           wet = wet or p.water
         end
         -- (the block that is only open sea: its layers laid out as far as the eye goes, round the land)
-        if c.map == 0 and wet and not open then
+        if not W and c.map == 0 and wet and not open then
           open = {}
           for _, e in ipairs(list) do open[#open + 1] = laid(e[1], nat.sea or c.altitude) end
         end
@@ -371,8 +378,145 @@ return function(H, Gd, deps)
           end
         end
         meshes[c.key] = { solid = meshOf(list, false), through = meshOf(list, true) }
-        share = i / #order * 0.92
+        share = i / #order * (W and 0.7 or 0.92)
         breathe()
+      end
+      -- ------- the land between the places
+      local function groundOf(c)
+        local a = area(c.area)
+        local r = Gd.reader(cart:member("a/0/6/5", c.model))
+        return partsOf(r.sub(20 + r.u16(18) + r.u32(0) + r.u32(4), r.u32(8)), a.ground, a.id .. "g")
+      end
+      if W then
+        open = {}
+        for _, p in ipairs(groundOf(W.water)) do open[#open + 1] = laid(p, nat.sea) end
+        for _, p in ipairs(groundOf(W.rock)) do if not rock and (p.name or ""):find("^cliff") then rock = laid(p, 0) end end
+      end
+      -- (water by its picture's name in the cart, or by what moves; the ground: what has nothing clear in it)
+      local clearIn = {}
+      local function see(p)
+        local id = p.s * 256 + p.l
+        if clearIn[id] == nil then
+          local px, n = sets[p.s][p.l + 1], 0
+          for i = 4, px and #px or 0, 28 do if px:byte(i) < 128 then n = n + 1 end end
+          clearIn[id] = n > 0
+        end
+        return clearIn[id]
+      end
+      local WET = { "^sea", "^river", "^pond", "^puddle", "^lake", "^water", "^umi", "^taki" }
+      local function watery(p)
+        if p.water then return true end
+        for _, w in ipairs(WET) do if (p.name or ""):find(w) then return true end end
+        return false
+      end
+      local function wildLand()
+        local E, read = deps.wilds.edges(), {}
+        local function readEdges(c)
+          read[c.key or false] = true
+          for _, p in ipairs(groundOf(c)) do
+            local water = watery(p)
+            if water or not see(p) and p.alpha >= 1 then
+              for i = 1, #p.v - 2, 3 do
+                local a, b, d = p.v[i], p.v[i + 1], p.v[i + 2]
+                E.triangle(c.key, a[1], a[2], a[3], b[1], b[2], b[3], d[1], d[2], d[3], water)
+              end
+            end
+            breathe()
+          end
+        end
+        local seaY = (nat.sea or 0) * 8 / UNIT
+        local wild = W.all.made
+        if not wild then
+          wild = deps.wilds.make({ cols = W.cols, rows = W.rows, seed = W.seed, sea = seaY, square = W.square, rise = W.rise, breathe = breathe,
+            edge = function(cx, cz, s, k)
+              local c = W.cell(cx, cz)
+              c.key = c.model .. "/" .. c.area
+              if not read[c.key] then readEdges(c) end
+              local h, water = E.at(c.key, s, k)
+              return (h or 0) + c.altitude * 8 / UNIT, water
+            end })
+          W.all.made = wild
+        end
+        nat.wild = wild
+        share = 0.76
+        breathe()
+
+        -- (its pictures: the grass, the beach and the rock by their names in the cart, wherever they're used; the tree)
+        local function named4(p, name) return (p.name or ""):find(name) ~= nil and not see(p) end
+        local stuff, tree = {}, nil
+        for _, p in ipairs(groundOf(W.rock)) do if named4(p, "^cliff") then stuff[3] = p end end
+        for _, p in ipairs(groundOf(W.wood)) do if see(p) and not tree then tree = p end end
+        for _, c in ipairs(W.look) do
+          for _, p in ipairs(groundOf(c)) do
+            if not stuff[1] and named4(p, "^grass01") then stuff[1] = p end
+            if not stuff[2] and named4(p, "^beach01") then stuff[2] = p end
+          end
+          if stuff[1] and stuff[2] then break end
+        end
+        if not (stuff[1] and tree) then error("no grass, or no tree", 0) end
+        stuff[2], stuff[3] = stuff[2] or stuff[1], stuff[3] or stuff[1]
+        -- (one tree of the block of them: its picture leaning back, half as wide as the picture's square)
+        local q1, y0, y1, zf, zb = tree.v[1], 1e9, -1e9, nil, nil
+        for i = 1, 6 do
+          local v = tree.v[i]
+          if v[2] < y0 then y0, zf = v[2], v[3] end
+          if v[2] > y1 then y1, zb = v[2], v[3] end
+        end
+        local lean, tall, wide = (zf - zb) / UNIT, (y1 - y0) / UNIT, 32 / UNIT
+
+        local function corner(m, k, p, x, y, z, u, v, shade, a, nx, ny, nz, way)
+          local c = p.v[1]
+          m:setVertex(k, x, y, z, u, v, c[6] * shade, c[7] * shade, c[8] * shade, a, (nx + 1) / 2, (ny + 1) / 2, (nz + 1) / 2,
+            ((way or 4) + (c[10] and 18 or 0)) / 255, p.l / 255, p.s / 255, p.nl / 255, p.ns / 255)
+          if k % 512 == 0 then breathe() end
+        end
+        local trees, PER = wild.trees, 8
+        local tn = { q1[10] or 0, q1[11] or 1, q1[12] or 0 }
+        for i, c in ipairs(wild.chunks) do
+          if c.c0 >= W.c0 and c.c1 <= W.c1 + 1 then
+            local solid, overlaid, n, some = 0, 0, 0, false
+            wild.ground(c, function(_, _, _, _, _, _, _, _, grass)
+              solid, some = solid + 1, some or grass > 0
+              if solid % 3 == 0 then overlaid, some = overlaid + (some and 3 or 0), false end
+            end)
+            local all = solid + max(0, c.trees[2] - c.trees[1] + 1) * 6
+            if all > 0 then
+              local m = G.newMesh(FORMAT, all, "triangles", "static")
+              local g = overlaid > 0 and G.newMesh(FORMAT, overlaid, "triangles", "static") or nil
+              local k, lap = 0, { {}, {}, {} }
+              wild.ground(c, function(base, x, y, z, nx, ny, nz, shade, grass)
+                k = k + 1
+                corner(m, k, stuff[base], x, y, z, x * PER, (base == 3 and z - y or z) * PER, shade, 1, nx, ny, nz)
+                if g then
+                  local q = lap[(k - 1) % 3 + 1]
+                  q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8] = x, y, z, nx, ny, nz, shade, grass
+                  if k % 3 == 0 and max(lap[1][8], lap[2][8], lap[3][8]) > 0 then
+                    for v = 1, 3 do
+                      local w = lap[v]
+                      n = n + 1
+                      corner(g, n, stuff[1], w[1], w[2], w[3], w[1] * PER, w[3] * PER, w[7], w[8], w[4], w[5], w[6])
+                    end
+                  end
+                end
+              end)
+              for t = c.trees[1], c.trees[2] do
+                local s, x, y, z = trees.size[t], trees.x[t], trees.y[t], trees.z[t]
+                for _, q in ipairs(QUAD) do
+                  k = k + 1
+                  corner(m, k, tree, x + (q[1] - 0.5) * wide * s, y + (1 - q[2]) * tall * s, z + lean / 2 - (1 - q[2]) * lean * s,
+                    q[1] * 0.5, q[2], 1, 1, tn[1], tn[2], tn[3], 0)
+                end
+              end
+              wilds[#wilds + 1] = { x = c.x, z = c.z, reach = c.reach, c0 = c.c0, solid = m, through = g }
+            end
+          end
+          share = 0.76 + 0.16 * i / #wild.chunks
+          breathe()
+        end
+      end
+      if W then
+        local ok, err = pcall(wildLand)
+        if not ok and deps.log then deps.log("the land between: %s", tostring(err)) end
       end
       if open then
         local far = 400
@@ -461,6 +605,11 @@ return function(H, Gd, deps)
         if m.solid then m.solid:release() end
         if m.through then m.through:release() end
       end
+      for _, m in ipairs(wilds) do
+        m.solid:release()
+        if m.through then m.through:release() end
+      end
+      wilds = {}
       if sea then sea:release() end
       if wall then wall:release() end
       for _, img in pairs(images or {}) do img:release() end
@@ -508,10 +657,10 @@ return function(H, Gd, deps)
         s[1], s[2], s[3], s[4] = a / l, b / l, c / l, d / l
       end
     end
-    local function seen(x, y, z)
+    local function seen(x, y, z, reach)
       for i = 1, 4 do
         local s = SIDE[i]
-        if s[1] * x + s[2] * y + s[3] * z + s[4] < -REACH then return false end
+        if s[1] * x + s[2] * y + s[3] * z + s[4] < -reach then return false end
       end
       return true
     end
@@ -558,13 +707,23 @@ return function(H, Gd, deps)
           sh:send("uPass", 2)
           G.setDepthMode("lequal", false)
         end
+        ORIGIN[1], ORIGIN[2], ORIGIN[3] = 0, 0, 0
+        sh:send("uOrigin", ORIGIN)
+        for i = 1, #wilds do
+          local c = wilds[i]
+          local m = pass == 1 and c.solid or pass == 2 and c.through
+          if m and (not east or c.c0 <= east) and seen(c.x, 0, c.z, c.reach) then
+            G.draw(m)
+            n = n + 1
+          end
+        end
         for i = 1, #cells do
           local c = cells[i]
           local m = meshes[c.key]
           m = m and (pass == 1 and m.solid or pass == 2 and m.through)
           if m and (not east or c.cx <= east) then
             local x, y, z = (c.cx + 0.5) * BLOCK, c.altitude * 8 / UNIT, (c.cz + 0.5) * BLOCK
-            if seen(x, y, z) then
+            if seen(x, y, z, REACH) then
               ORIGIN[1], ORIGIN[2], ORIGIN[3] = x, y, z
               sh:send("uOrigin", ORIGIN)
               G.draw(m)
