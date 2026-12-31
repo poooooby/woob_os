@@ -2132,7 +2132,7 @@ one a Unova script gives, and the game keeps one of each.
 
 ## Black and White (2026-12-31)
 
-Branch `gen5`, made from `gen4`. A preview as below, on the same wiring: `src/ds/main.lua` takes a generation's parts from
+Branch `gen5`, made from `gen4`. In beta as below, on the same wiring: `src/ds/main.lua` takes a generation's parts from
 `src/gen4` or `src/gen5` by the same file names. `OWN` there is what Gen 5 has so far and `HAS5` its options; a part that isn't
 there leaves the game's own screen. Engine modules are `src.core.game5.*` only (`game4` ones are refused a mod here).
 
@@ -2295,7 +2295,7 @@ described at its top.
 
 ## HeartGold and SoulSilver (2026-12-30)
 
-Branch `gen4`. A preview, and called one wherever players read about it: the engine's DS support is unfinished and will
+Branch `gen4`. In beta, and called that wherever players read about it: the engine's DS support is unfinished and will
 break under us; we follow it, or send it a PR. The DS games take only a mod of API 3 that names them (`"api": 3`,
 `"gen4"` in `games`): "API 3" below.
 
@@ -3017,7 +3017,11 @@ HeartGold / SoulSilver's lower screen.
   our menu: `Gp.openBattle` takes the layout before (`was`) when it changed under `SWAP` seconds ago and was the larger.
 - **The text size round its draw** is saved with `K.textSet()`, the size set. `K.textScale()` has a phone's lift of small
   words in it: put back from that, every word grew 12% a frame while a tall panel was up.
-- **Drivers:** scratchpad `hg_tiles.lua`, `hg_gearbattle.lua` (`BUI=`), `gbgear_driver.lua` (`BU_PART=gear`) with Kanto Gear's
+- **Another mod's answer has a price.** Kanto Gear's to a battle hook is 6-13 KB of tables: Battle UI asks about the caught
+  mark four times a second (`marked`), never each frame. The same for the engine's `Renderer:frameRects` on Red / Blue /
+  Yellow (`rectsOf`: asked again when the window or the scale changes).
+- **Drivers:** scratchpad `hg_tiles.lua`, `hg_gearbattle.lua` (`BUI=`), `gbgear_driver.lua` (`BU_PART=gear`), `bw_tiles.lua` and
+  `bw_menubattle_g.lua` (inside `kgwrap.lua`), `meter.lua` (our frame's garbage by the second, `WHO=1` / `LINES=1`) with Kanto Gear's
   `display_mode` set to combined; on engine 0.4.35 through `ssgo435.sh` / `carno435.sh`.
 - **The look.** Page `BATTLE_PAGE` 160 x 144 units (the Gear's own 10:9), a 720 x 648 picture on a separate
   display (the Gear's shape: its bars don't jump when the two take turns), text x1.35 (`K.setTextScale` round

@@ -5,11 +5,11 @@ All notable changes to this mod are documented here, in
 
 ## [2.0.0] - Unreleased
 
-A new look for every screen, battles, dialogue and the title included; the DS games, as a preview; four themes after
+A new look for every screen, battles, dialogue and the title included; the DS games, in beta; four themes after
 them; and buttons made for a thumb.
 
 ### Added
-- **HeartGold and SoulSilver, as a preview.** The engine's support for them is still being built and so is ours: things
+- **HeartGold and SoulSilver, in beta.** The engine's support for them is still being built and so is ours: things
   are missing, and updates to either can break something until the other catches up. What's here: the Pokémon Center's PC as the WoobOS desktop and WoobPad in the START
   menu, with the themes, wallpapers, languages and Settings, on one screen or two. The apps are here too: Boxes
   (with the game's wallpapers), Mail, the Mart, the Bank, R-Bay, GTS, the Casino, Errands, Challenges, the News, the Hall
@@ -34,7 +34,7 @@ them; and buttons made for a thumb.
   arrow. And Map Objectives: each place's story moments, Gyms, key items, people and shops, ticked as you go.
   And the Pokémon Center's monitor. And the touch START menu and save screen, with the Running Shoes and registered items on it.
   And Touch Battle (off unless you turn it on): a battle's commands as big buttons on a phone held upright.
-- **Black and White, as an early preview.** The Pokémon Center's PC as the WoobOS desktop, and WoobPad on SELECT (or the
+- **Black and White, in beta.** The Pokémon Center's PC as the WoobOS desktop, and WoobPad on SELECT (or the
   Pad button) in the field menu, with the themes, wallpapers, languages and Settings, on one screen or two. And the apps:
   Boxes with the Battle Box and its summary, Mail, the Mart, the Bank, the GTS, R-Bay, Errands, Challenges, the News, the Casino, the Hall of
   Fame (the team that first finished the story too), Professor Juniper's rating, Help and the Pokédex, with Unova's numbers, hidden abilities, and where each Pokémon is by the season. And the modern
@@ -77,9 +77,9 @@ them; and buttons made for a thumb.
   counts what's in your party and Boxes as caught when it opens.
 - **R-Bay** sells Unova's legendary and mythical Pokémon as legends and myths.
 - **Kanto Gear on more games.** R//OCKET.EXE, R-Bay and the GTS are in its Silph Store on Red, Blue, Yellow, Gold, Silver,
-  Crystal, HeartGold and SoulSilver too, on the Gear's own screen. And a battle's Bag, Pokémon menu and summary open there
+  Crystal, HeartGold, SoulSilver, Black and White too, on the Gear's own screen. And a battle's Bag, Pokémon menu and summary open there
   on all of them (Kanto Gear Battle Menus), with the battle left on the game's screen. Touch Battle stands aside for it on
-  HeartGold and SoulSilver, as on the GBA games.
+  the DS games, as on the GBA games.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your
   Pokémon on it, the Bag, Pokémon and Run; your moves in their types' colours with their PP; whom to aim at in a double

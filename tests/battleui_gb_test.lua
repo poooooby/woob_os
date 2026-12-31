@@ -303,6 +303,23 @@ do
   draws(2)
 end
 
+-- (what makes something new at each asking is asked a few times a second: the renderer's measures, the caught mark)
+do
+  local R, BS = require("src.render.Renderer"), getmetatable(b).__index
+  local rects, mark, nr, nm = R.frameRects, b.caughtMarkerVisible, 0, 0
+  R.frameRects = function(...) nr = nr + 1 return rects(...) end
+  b.caughtMarkerVisible = function(...) nm = nm + 1 return mark(...) end
+  draws(60)
+  T.check(nr <= 4 and nm <= 6, ("asked a few times a second: %d measures, %d marks"):format(nr, nm))
+  T.check(nm >= 1, "and asked at all")
+  if nr > 0 then
+    local n0 = nr
+    VP.width = VP.width + 40 draw() T.check(nr > n0, "a window of another size: measured at once") VP.width = VP.width - 40 draw()
+  end
+  R.frameRects, b.caughtMarkerVisible = rects, nil
+  draws(2)
+end
+
 -- ------- the garbage, then a failure of ours
 b.phase = "menu"
 draws(250)

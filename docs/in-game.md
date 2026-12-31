@@ -107,7 +107,7 @@ types alone, so an Ability such as Levitate isn't counted. With WoobleDex, its T
 With Kanto Gear showing its own screen, a battle's Bag, Pokémon menu and summary open there instead, laid out
 for its shape with larger text, while the battle stays on the game's screen. **Kanto Gear Battle Menus** turns
 this off. A catch's page and the nickname keyboard stay on the game's screen. It works on every game that Kanto Gear
-plays, Red to Emerald, HeartGold and SoulSilver.
+plays, Red to Emerald and the DS games.
 
 Use, give, toss (choosing how many), register and reorder items there (SELECT, or Reorder in an item's
 menu, then tap where it goes). START (or the Sort button by Close)

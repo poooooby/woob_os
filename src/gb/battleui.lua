@@ -337,6 +337,15 @@ return function(H, Gd, deps)
     if L and L.visible and call(L.visible, mon, where, b.game) == false then return nil end
     return floor(tonumber(lv) or 1)
   end
+  -- (the caught mark: other mods answer it, and an answer may cost them something: asked four times a second, not every frame)
+  local mark = { at = 0 }
+  local function marked(b, mon)
+    local t = now()
+    if mark.b ~= b or mark.mon ~= mon or t < mark.at or t - mark.at >= 0.25 then
+      mark.b, mark.mon, mark.at, mark.is = b, mon, t, b:caughtMarkerVisible()
+    end
+    return mark.is
+  end
   local function team(bar, party)
     for i = 1, 6 do
       local p = party and party[i]
@@ -360,7 +369,7 @@ return function(H, Gd, deps)
       local m, mon = boxes[1], foe.mon
       fill(m, b, mon, foe.name, levelOf(b, mon, mon.level, "battle.enemy"), floor(foe.shownHP or mon.hp or 0), max(mon.hp or 0, foe.drainFloor or 0), mon.stats.hp,
         foe.shownStatus, foe.toxicCounter and "toxic" or foe.shownStatus and call(b.statusLabel, b, { status = foe.shownStatus }), foe.curTypes, foe.stages, b.ghost and true or false)
-      m.caught = b:caughtMarkerVisible()
+      m.caught = marked(b, mon)
       m.dx = tonumber(b.fx and b.fx.hudShakeX) or 0
     end
     if sawHud and still and b.safari then
@@ -392,7 +401,7 @@ return function(H, Gd, deps)
       local kind = b:hudStatus(foe, "enemy")
       fill(m, b, foe, b:enemyHudName(foe), levelOf(b, foe, foe.level, "battle.enemy"), b:hudHp(foe, "enemy"), anim and anim.side == "enemy" and anim.to or nil,
         foe.maxHp or foe.stats and foe.stats.hp, kind, kind and call(b.statusTag, b, foe, "enemy"), bt and bt:battlerTypes(foe) or foe.types, bt and bt.stages and bt.stages.enemy, false)
-      m.caught, m.dx = b:caughtMarkerVisible(), 0
+      m.caught, m.dx = marked(b, foe), 0
     end
     if showMe then
       local m = boxes[0]
@@ -775,6 +784,18 @@ return function(H, Gd, deps)
   -- where the game's picture is on the window: its left, its top (the foe's box's: with the HUD at the window's edges they
   -- part), where the foot ends, a row's size ; its width, the row its foot begins at
   local place = { x = 0, top = 0, y = 0, bottom = 144, s = 1, w = 160, foot = 96, bare = true }
+  -- (the engine makes a new table of its measures each time it's asked: kept until one of them changes, or half a second)
+  local rects = { at = -1 }
+  local function rectsOf(R, w, h, t)
+    local up, uw, uh = call(R.uiScale, R), call(R.uiSize, R)
+    if rects.r == nil or rects.R ~= R or rects.w ~= w or rects.h ~= h or rects.up ~= up or rects.uw ~= uw or rects.uh ~= uh
+      or rects.fill ~= R.uiFill or rects.shift ~= R.uiShiftRight or rects.mid ~= R.uiCentered or t < rects.at or t - rects.at >= 0.5 then
+      rects.R, rects.w, rects.h, rects.up, rects.uw, rects.uh, rects.fill, rects.shift, rects.mid, rects.at =
+        R, w, h, up, uw, uh, R.uiFill, R.uiShiftRight, R.uiCentered, t
+      rects.r = call(R.frameRects, R)
+    end
+    return rects.r
+  end
   local function placeOf(b, vp)
     local wide = b:wideLayout() and true or false
     place.wide, place.w, place.foot = wide, wide and 304 or 160, wide and gen == 1 and 104 or 96
@@ -788,7 +809,7 @@ return function(H, Gd, deps)
     local w, h = tonumber(vp.width) or 0, tonumber(vp.height) or 0
     if gen == 1 then
       local R = b.game and b.game.renderer or engine("src.render.Renderer")
-      local r = R and R.frameRects and call(R.frameRects, R)
+      local r = R and R.frameRects and rectsOf(R, w, h, now())
       if type(r) == "table" and tonumber(r.uox) and tonumber(r.uoy) and tonumber(r.Ux) then place.x, place.y, place.s = r.uox, r.uoy, r.Ux
       else place.x, place.y, place.s = tonumber(vp.gameX) or 0, tonumber(vp.gameY) or 0, tonumber(vp.scale) or 1 end
     else

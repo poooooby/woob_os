@@ -245,6 +245,20 @@ do
   for _, i in ipairs({ 1, 2, 4, 5 }) do far = math.max(far, math.abs(l[i] - n[i]) / u, math.abs(s[i] - n[i]) / u) end
   check("each in its own corner", far < 1.6, far)
 end
+-- (the caught mark is other mods' to answer, and Kanto Gear's answer made 13 KB: not asked every frame)
+do
+  local ok, DS = pcall(require, "src.mods.DSHooks")
+  if ok and type(DS) == "table" and DS.markerVisible then
+    local real, asked, says, had = DS.markerVisible, 0, false, p.caught["74"]
+    p.caught["74"] = true
+    DS.markerVisible = function() asked = asked + 1 return says end
+    for _ = 1, 60 do draw() end
+    check("the caught mark: asked a few times a second", asked >= 3 and asked <= 6, asked)
+    check("and as they say", not drew.box1.caught) says = true clock = clock + 0.3 draw() check("either way", drew.box1.caught == true, drew.box1.caught)
+    DS.markerVisible, p.caught["74"] = real, had
+    clock = clock + 0.3 draw()
+  end
+end
 b:draw(1) check("the whole field while it asks", shown == 1, shown)
 tapped, sounds = {}, {}
 b:press("down") draw() check("down: Pokemon", b.cursor == 3 and drew.menu.sel == 3)

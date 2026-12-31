@@ -16,10 +16,10 @@ WoobOS is a mod for [Gen1Recomp](https://github.com/bryanthaboi/gen1recomp) and 
 GBA games: Red, Blue, Yellow, Gold, Silver, Crystal, FireRed, LeafGreen, Ruby, Sapphire and Emerald. Play it
 with a controller, a touch screen, or a mouse and keyboard.
 
-> **HeartGold, SoulSilver, Black and White are a preview.** The engine's support for them is still being built, and so is WoobOS's.
+> **HeartGold, SoulSilver, Black and White are in beta.** The engine's support for them is still being built, and so is WoobOS's.
 > Things will be missing, and an update to either can break something until the other catches up. Keep a backup of
-> your save. What's there: [HeartGold and SoulSilver](docs/games.md#heartgold-and-soulsilver-preview),
-> [Black and White](docs/games.md#black-and-white-preview)
+> your save. What's there: [HeartGold and SoulSilver](docs/games.md#heartgold-and-soulsilver-beta),
+> [Black and White](docs/games.md#black-and-white-beta)
 
 ## ✨ What's inside
 

@@ -1,7 +1,7 @@
 # What each game has
 
 WoobOS works on Gen1Recomp's eleven Game Boy and GBA games, with [HeartGold and
-SoulSilver](#heartgold-and-soulsilver-preview) and [Black and White](#black-and-white-preview) as previews. The desktop, WoobPad, most apps, the 3D map, OPTIONS and the
+SoulSilver](#heartgold-and-soulsilver-beta) and [Black and White](#black-and-white-beta) in beta. The desktop, WoobPad, most apps, the 3D map, OPTIONS and the
 modern [Bag, Pokémon menu and summary](in-game.md) are the same everywhere, with each game's own Pokémon, items
 and moves. A few things depend on what the game itself had.
 
@@ -33,9 +33,9 @@ Everything, plus:
 - FLY, the TOWN MAP and the houses' wall maps open the 3D map, and the Map app flies too. There's no GPS,
   but markers work.
 
-## HeartGold and SoulSilver (preview)
+## HeartGold and SoulSilver (beta)
 
-These two are a preview: the engine's own support for them is still being built, and WoobOS follows it. Expect gaps,
+These two are in beta: the engine's own support for them is still being built, and WoobOS follows it. Expect gaps,
 and expect an update to the engine or to WoobOS to break something now and then until the two match again. Keep a
 backup of your save, and please report what you find.
 
@@ -80,9 +80,9 @@ backup of your save, and please report what you find.
   both screens shown they're the game's own.
 - **Still the game's own:** the Pokégear's map.
 
-## Black and White (preview)
+## Black and White (beta)
 
-A preview too, and an early one: expect gaps, and keep a backup of your save.
+In beta too, and early: expect gaps, and keep a backup of your save.
 
 - **The PC and WoobPad**, on one screen or two, with the themes, wallpapers, languages and Settings. WoobPad is on
   SELECT in the field menu, and on the Pad button at its foot.

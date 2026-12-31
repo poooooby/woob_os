@@ -317,9 +317,14 @@ return function(H, Gd, deps)
     end
   end
 
+  -- (other mods answer it, and an answer may cost them something: asked four times a second, not every frame)
+  local markFor, markAt, markIs = nil, 0, true
   local function marked(b)
+    local t = now()
+    if markFor == b and t >= markAt and t - markAt < 0.25 then return markIs end
     local Hooks = maybe("src.mods.DSHooks")
-    return not (Hooks and Hooks.markerVisible) or call(Hooks.markerVisible, b) ~= false
+    markFor, markAt, markIs = b, t, not (Hooks and Hooks.markerVisible) or call(Hooks.markerVisible, b) ~= false
+    return markIs
   end
   -- which boxes the game would show, and how far out of the picture each still is (its pixels): View.lua's field()
   local on = {}

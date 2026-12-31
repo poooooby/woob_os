@@ -280,6 +280,22 @@ draw(b) check("how much each went up", drew.stats and drew.stats[1].n == 3 and d
 b.levelWindow.totals = true draw(b) check("then what they are", drew.stats[1].n == 23 and not drew.stats[1].plus) b.levelWindow = nil
 G.show(b, 2, 0) draw(b) check("a side's Balls", drew.bar2 and #drew.bar2.balls == 6) b.gauges = nil
 
+-- ------- the caught mark: other mods answer it, and an answer may cost them something, so not every frame
+do
+  local ok, DS = pcall(require, "src.mods.DSHooks")
+  if ok and type(DS) == "table" and DS.markerVisible then
+    b:_choose() b.menu, b.cursor = "command", 1
+    local real, had, asked, says = DS.markerVisible, b.familiar, 0, false
+    b.familiar = true
+    DS.markerVisible = function() asked = asked + 1 return says end
+    for _ = 1, 60 do draw(b) end
+    check("the caught mark: asked a few times a second", asked >= 3 and asked <= 6, asked)
+    check("as they say", not drew.box1.caught) says = true clock = clock + 0.3 draw(b) check("either way", drew.box1.caught == true, drew.box1.caught)
+    DS.markerVisible, b.familiar = real, had
+    clock = clock + 0.3 draw(b)
+  end
+end
+
 -- ------- a panel of the game's: nothing of ours, but under a window of ours
 b:_choose() b.menu, b.cursor = "command", 2 b.panel = { page = "bag" } draw(b)
 check("the game's Bag: its own", not drew.box0 and not drew.menu)
