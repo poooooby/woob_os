@@ -17,6 +17,8 @@ All notable changes to this mod are documented here, in
   Fly and for the Pokémon Center's wall map.
   And the modern Pokémon menu, summary and Bag, in battles too (each Ball's chance, how each Pokémon fares): field moves, items, TMs, evolution stones, held items
   and letters, all eight pockets, and Pokémon, moves and items from other mods.
+  And the real shops, every counter with its own goods, and selling from the Bag. And the trainer card,
+  with the game's own a button away for signing it.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your
   Pokémon on it, the Bag, Pokémon and Run; your moves in their types' colours with their PP; whom to aim at in a double
@@ -107,6 +109,7 @@ All notable changes to this mod are documented here, in
 - **Menus over a list** (the Pokémon menu's, the Bag's) no longer let the words under them show through.
 
 ### Fixed
+- The trainer card: the small words on the Silver and Gold cards' Badges and Records pages are dark, and can be read.
 - Switching in a battle: a Pokémon holding an item shows its matchup chips like the others. On a phone held upright they
   could be left out for want of room, and with bigger text on a wide screen too.
 - **Options**: opening another mod's settings from its own row (WoobleDex, WoobleView, WoobleSpawns) and going back with

@@ -14,13 +14,14 @@
 --            tier (0..4), champion (words) | nil, region (words), sets = { { title, badges = { { name, leader,
 --            have, color } } } }, records = { { icon, color, label, value, sub, bar } }, party = { { sp, level,
 --            mon } }, art = { portrait(cx, foot, w, h), badge(set, i, cx, cy, size, clock, have),
---            face(set, i, cx, cy, size, have) | nil }, sounds = { open, flip, close } | nil, release() | nil }
+--            face(set, i, cx, cy, size, have) | nil }, sounds = { open, flip, close } | nil, release() | nil,
+--            classic() | nil (START, or its button: told, then ours closes for the game's own card) }
 -- Nothing made while drawing: the words are the model's (made when it's opened), the particles a fixed pool, the
 -- flip's canvas and mesh made once (again only when the window's size changes).
 
 local floor, max, min, sin, cos, abs, pi = math.floor, math.max, math.min, math.sin, math.cos, math.abs, math.pi
 
-local A = { CARD = 3001, CLOSE = 3002, PREV = 3003, NEXT = 3004, DOT = 3010 }
+local A = { CARD = 3001, CLOSE = 3002, PREV = 3003, NEXT = 3004, CLASSIC = 3005, DOT = 3010 }
 local FLIP, IN, OUT = 0.5, 0.7, 0.28
 local RATIO = 1.586
 local STRIPS = 28
@@ -88,7 +89,7 @@ return function(ctx, env)
   -- the words this card shows, once
   local wd = {
     title = word("tc.title"), badges = word("tc.badges"), records = word("tc.records"), idNo = word("tc.id"),
-    money = word("tc.money"), dex = word("tc.dex"), time = word("tc.time"), party = word("tc.party"),
+    classic = word("wall.classic"), money = word("tc.money"), dex = word("tc.dex"), time = word("tc.time"), party = word("tc.party"),
     seen = word("tc.seen"), none = word("tc.none"), tierName = word("tc.tier." .. tostring(tierN)),
   }
   wd.hours = tostring(floor(tonumber(card.hours) or 0))
@@ -139,9 +140,15 @@ return function(ctx, env)
     se(card.sounds and card.sounds.close or "ui.back")
   end
 
+  local function classic()
+    if not card.classic or st.outAt then return end
+    card.classic()
+    leave()
+  end
   function W.input(input, nav)
     if st.outAt then return true end
-    if input:wasPressed("b") or input:wasPressed("start") then leave()
+    if card.classic and input:wasPressed("start") then classic()
+    elseif input:wasPressed("b") or input:wasPressed("start") then leave()
     elseif input:wasPressed("a") or input:wasPressed("r") or (nav and nav.right) then turn(1)
     elseif input:wasPressed("l") or (nav and nav.left) then turn(-1) end
     return true
@@ -149,6 +156,7 @@ return function(ctx, env)
   function W.tap(arg)
     if st.outAt or type(arg) ~= "number" then return end
     if arg == A.CLOSE then leave()
+    elseif arg == A.CLASSIC then classic()
     elseif arg == A.CARD or arg == A.NEXT then turn(1)
     elseif arg == A.PREV then turn(-1)
     elseif arg > A.DOT and arg <= A.DOT + NP then goTo(arg - A.DOT) end
@@ -462,7 +470,7 @@ return function(ctx, env)
   -- ------- a set of badges
   local function badgesPage(x, y, w, h, clock, si)
     local set = sets[si]
-    local ink, soft = C.white, C.back
+    local ink, soft = tier.dark and C.white or tier.ink, tier.dark and C.back or tier.soft
     local pad = min(w, h) * 0.07
     local top = stripe(x, y, w, h, set.title or wd.badges, setWords[si]) + pad * 0.6
     if set.haveN == #set.badges and #set.badges > 0 then
@@ -503,7 +511,7 @@ return function(ctx, env)
 
   -- ------- the records
   local function recordsPage(x, y, w, h, clock)
-    local ink, soft = C.white, C.back
+    local ink, soft = tier.dark and C.white or tier.ink, tier.dark and C.back or tier.soft
     local pad = min(w, h) * 0.07
     local top = stripe(x, y, w, h, wd.records, nil, true) + pad * 0.5
     local recs = card.records or {}
@@ -739,6 +747,15 @@ return function(ctx, env)
     G.line(K.X(x + 6.6), K.Y(y + 6.1), K.X(x + 10.4), K.Y(y + 9.9))
     G.line(K.X(x + 10.4), K.Y(y + 6.1), K.X(x + 6.6), K.Y(y + 9.9))
     K.addHit(cb, "win", A.CLOSE)
+    end
+    if card.classic then
+      local bh = big and K.navH(9) or 9
+      local size = big and 5.6 or 3.6
+      local bw = big and K.pillW(wd.classic, bh) or K.width(wd.classic, size) + 8
+      local pb = K.R(big and x + 3 or x + 16, big and y + 3 or y + 3.5, bw, bh)
+      K.glass(pb, bh / 2, 0.18, C.white, 0.5, 0.6)
+      K.text(wd.classic, pb[1], pb[2] + (bh - size * 1.2) / 2, size, C.white, "center", bw)
+      K.addHit(pb, "win", A.CLASSIC)
     end
     -- (the dots under the card, the tier's name at the foot)
     local dw = 4.2

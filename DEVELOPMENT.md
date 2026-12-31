@@ -2153,7 +2153,16 @@ break under us; we follow it, or send it a PR. The DS games take only a mod of A
   - A battle's (`src/gen4/battle.lua`, `menuBattle`): the game's panel (`battle.panel`) stays, unseen, and is pressed as
     its buttons would be; `Mn.tick` puts our window over one that has come up. Words are bank 5 on its Bag's pages and 6 on
     its party's. Left to the game: link battles, the lesson, the Frontier beside a partner. `Bt.chance` is the engine's own.
-  - Still the game's: selling.
+  - Selling (`Mart.sell`): the Bag with `location = "shop"`, bank 10's words, paid through `env.mart`.
+- **The trainer card** (`src/gen4/trainercard.lua`; option `menuTrainerCard`): `TrainerCard.open` is wrapped (`Mn.wrap`) and
+  answers nothing: the START menu stays under ours. Stars, records and dates are the engine's; the portrait and the Badges
+  are drawn once from `a/0/4/9` and cut to their edges. `card.classic` (the window's button, START) opens the game's own
+  after ours: signing stays there. Driver scratchpad `hg_card.lua` (`STARS=0..3`).
+- **The real shops** (`src/gen4/realshop.lua`; option `realShops`): `Mart.new` is wrapped, the game's own counter made
+  first and its `goods` asked for everything (stock, price, room, payment, the Premier Ball), so another mod's goods come
+  along. Only a shop for money: the Pokéathlon's and the Seal shop have counters of their own. Buy only: selling is a
+  separate answer to the clerk. The floors' looks go by the engine's own map names and the goods' pockets. Driver
+  scratchpad `hg_shop.lua` (`MAP PX PZ PD`: which shop, where to stand).
 
 Tests: `tests/gen4_host_test.lua` (stand-ins, no cart), `tests/gen4_models_test.lua`, `tests/gen4_menus_test.lua` and
 `tests/gen4_map_test.lua` (the models, the menus played by their buttons and the map, over the real cart; skipped without

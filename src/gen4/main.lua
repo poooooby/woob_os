@@ -26,12 +26,12 @@ return function(mod, loadSibling, fontData)
   -- the apps' models of this game's (src/gen4), and the shared windows and models over them
   local G4, W4, M4 = {}, {}, {}
   for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio",
-                       "offscreen", "battle", "party", "bag", "menus" }) do
+                       "offscreen", "battle", "party", "bag", "menus", "realshop", "trainercard" }) do
     G4[k] = part("src/gen4/" .. k .. ".lua")
   end
   for _, k in ipairs({ "boxes", "boxes_view", "boxes_summary", "mail", "hall", "mart", "bank", "auction", "slots", "gts",
                        "challenges", "errands", "news", "appstore", "summary_ctl", "type_art", "pokedex", "pokedex_view", "phone", "radio",
-                       "menus", "party", "party_view", "bag", "bag_view" }) do
+                       "menus", "party", "party_view", "bag", "bag_view", "trainercard", "scene_fx" }) do
     W4[k] = part("src/apps/" .. k .. ".lua")
   end
   for _, k in ipairs({ "bank", "auction", "slots", "gts", "swarm", "journal", "challenges", "errands", "news" }) do
@@ -42,7 +42,7 @@ return function(mod, loadSibling, fontData)
   local FEATURES = {}
   for k in ("theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
-    .. "menuBag menuParty menuSummary menuBattle"):gmatch("%S+") do FEATURES[k] = true end
+    .. "menuBag menuParty menuSummary menuBattle menuTrainerCard realShops"):gmatch("%S+") do FEATURES[k] = true end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
   local T = makeI18n and makeI18n({
@@ -478,17 +478,32 @@ return function(mod, loadSibling, fontData)
                                              covered = function() return Mn ~= nil and Mn.covered() end })
     local Bt = G4.battle(Host, env.gd, { T = T, os = Off, log = warn })
     env.party = G4.party(Host, env.gd, { T = T, os = Off, bx = env.bx, battle = Bt, log = warn })
-    env.bagRules = G4.bag(Host, env.gd, { T = T, os = Off, inv = env.inv, battle = Bt, party = env.party, log = warn })
+    env.bagRules = G4.bag(Host, env.gd, { T = T, os = Off, inv = env.inv, mart = env.mart, battle = Bt, party = env.party, log = warn })
     env.partyCtl, env.bagCtl = W4.party, W4.bag
     Apps.register({ id = "menus", labelKey = "menus.title", label = "Menus", glyph = "pokeball", color = { 10, 132, 255 },
                     order = 99, pad = false, available = function() return false end,
                     window = function(ctx, e) return W4.menus(ctx, e, W4.boxes_summary, W4.party_view, W4.bag_view) end })
     local KEY = { party = "menuParty", bag = "menuBag", summary = "menuSummary" }
-    Mn = G4.menus(Host, env.gd, { Sh = Sh, os = Off, battle = Bt, log = warn, now = env.now,
+    local makeShop, Themes = part("src/shop.lua"), part("src/shop_themes.lua")
+    local Shop = G4.realshop and makeShop and Themes and env.mart and G4.realshop(Host, env.gd, {
+      Sh = Sh, base = env.mart, T = T, makeShop = makeShop, themes = Themes, clerk = env.clerk, place = env.bx.placeName,
+      standIn = Off.standIn, log = warn, on = function() return Sh.enabled() and SC.tree.on("realShops", true) end }) or nil
+    env.realShop = Shop
+    Mn = G4.menus(Host, env.gd, { Sh = Sh, os = Off, battle = Bt, shop = Shop, card = function() return SC.card end, log = warn, now = env.now,
       on = function(kind, battle)
         if battle and SC.tree.menu("menuBattle") ~= true then return false end
         return Sh.enabled() and SC.tree.menu(KEY[kind]) == true
       end })
+    env.sceneFx = W4.scene_fx and W4.scene_fx(Kit, T) or nil
+    SC.card = { install = function() end }
+    if G4.trainercard and W4.trainercard and env.sceneFx then
+      Apps.register({ id = "trainercard", labelKey = "tc.title", label = "Trainer Card", glyph = "pokeball",
+                      color = { 255, 184, 40 }, order = 99, pad = false, available = function() return false end,
+                      window = function(ctx, e) return W4.trainercard(ctx, e) end })
+      SC.card = G4.trainercard(Host, env.gd, { Sh = Sh, T = T, kit = Kit, dex = env.dex, wrap = Mn.wrap, standIn = Off.standIn,
+        log = warn, on = function() return Sh.enabled() and SC.tree.menu("menuTrainerCard") == true end })
+    end
+    env.trainerCard = SC.card
     Host.onTick = Mn.tick
     SC.menus, SC.off = Mn, Off
   end

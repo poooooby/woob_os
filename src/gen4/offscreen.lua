@@ -21,12 +21,14 @@ return function(H, Gd, deps)
   local USE, GIVE = 0, 3
   local function log(fmt, ...) if deps.log then pcall(deps.log, fmt, ...) end end
   local function nothing() end
-  function Os.standIn() return { update = nothing, draw = nothing, keypressed = nothing, mousepressed = nothing, action = nothing, pointer = nothing } end
+  -- (overField: the game still paints the field under it, for ours to come in over)
+  function Os.standIn() return { overField = true, update = nothing, draw = nothing, keypressed = nothing, mousepressed = nothing, action = nothing, pointer = nothing } end
 
   local function text(bank, id, vars)
     local g = H.game()
     local D = g and g.dialogue
-    return D and call(D.message, D, bank, id, vars, true) or ""
+    -- (the cart's "$" is its Pokedollar sign)
+    return (tostring(D and call(D.message, D, bank, id, vars, true) or ""):gsub("%$", "₽"))
   end
   Os.text = text
   -- (the party menu's: each takes the name of the one it's about)

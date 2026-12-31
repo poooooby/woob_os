@@ -4,7 +4,7 @@
 -- While the game puts up a screen of its own over ours -- a letter, an evolution, the Berry Pots, another mod's -- our
 -- state leaves the engine's stack, so that screen has the buttons and the picture, and comes back after it.
 --
---   Mn = menus(host, Gd, deps)   deps: Sh, os, battle (battle.lua's), on(kind, battle) ("party" | "bag" | "summary"), log, now
+--   Mn = menus(host, Gd, deps)   deps: Sh, os, battle (battle.lua's), shop (realshop.lua's), card() (trainercard.lua's), on(kind, battle) ("party" | "bag" | "summary"), log, now
 --   Mn.open("party" | "bag") -> opened ; Mn.window() -> the window | nil ; Mn.covered() ; Mn.tick() each frame ; Mn.install()
 
 return function(H, Gd, deps)
@@ -78,14 +78,23 @@ return function(H, Gd, deps)
   end
 
   -- (each once per process on the engine's module, calling this instance)
-  local function wrap(name, impl)
+  local function wrap(name, impl, fn, after)
+    fn = fn or "new"
     local M = engine(name)
-    if not (M and type(M.new) == "function") then return end
-    local w = rawget(M, "__woobOs")
+    if not (M and type(M[fn]) == "function") then return end
+    local mark = "__woobOs" .. (fn == "new" and "" or fn)
+    local w = rawget(M, mark)
     if not w then
-      w = { orig = M.new }
-      M.__woobOs = w
-      M.new = function(...)
+      w = { orig = M[fn] }
+      M[mark] = w
+      M[fn] = function(...)
+        -- (after: ours is made from the game's own)
+        if w.impl and after then
+          local own = w.orig(...)
+          local ok, got = pcall(w.impl, own, ...)
+          if not ok and w.log then w.log("a screen stays the game's: %s", tostring(got)) end
+          return ok and got or own
+        end
         if w.impl then
           local ok, got = pcall(w.impl, ...)
           if ok and got then return got end
@@ -95,9 +104,12 @@ return function(H, Gd, deps)
       end
     end
     w.impl, w.log = impl, log
+    return w
   end
+  Mn.wrap = wrap
 
   function Mn.install()
+    if deps.card then deps.card().install() end
     H.menuRow = Mn.open
     -- (300:29, "Choose a Pokemon.": a script's, answered with one or with nobody)
     wrap("src.core.game4.Party", function(_, player, onClose, onTarget, prompt)
@@ -121,6 +133,14 @@ return function(H, Gd, deps)
       end)
       return ok and Os.standIn() or nil
     end)
+    -- (a clerk's counter, and selling to one: the Bag)
+    wrap("src.core.game4.Mart", function(counter, _, p, done)
+      return deps.shop and not cur and deps.shop.open(counter, p, done) or nil
+    end, "new", true)
+    wrap("src.core.game4.Mart", function(g, done)
+      if g ~= H.game() or not deps.on("bag") then return nil end
+      return show({ kind = "bag", location = "shop" }, nil, done) and Os.standIn() or nil
+    end, "sell")
   end
   return Mn
 end

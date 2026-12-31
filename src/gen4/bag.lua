@@ -3,7 +3,7 @@
 -- (src/gen4/offscreen.lua); TOSS asks how many, then the game's question and words; REGISTER for the two buttons; CHECK
 -- shows a letter's paper; an item is moved and a pocket sorted in the save's own order.
 --
---   Bg = bag(host, Gd, deps)   deps: T, inv (items.lua's), os (offscreen.lua's), battle (battle.lua's), party, log
+--   Bg = bag(host, Gd, deps)   deps: T, inv (items.lua's), mart (env.mart), os (offscreen.lua's), battle (battle.lua's), party, log
 
 return function(H, Gd, deps)
   local Bg = {}
@@ -123,8 +123,23 @@ return function(H, Gd, deps)
   function Bg.battleParty() return Bt.party() end
   function Bg.battleUse(_, _, _, i, item, ui) return Bt.target(i, ui, item) end
   function Bg.deposit() end
-  function Bg.sell() end
-  function Bg.sellPrice() return 0 end
+  -- (a clerk's "sell": the game's words, half the price, paid as the Mart app pays: past a full wallet, the Bank)
+  function Bg.sellPrice(_, row)
+    local unit = deps.mart and deps.mart.sellPrice(row.id)
+    if unit then return unit end
+    return 0, Os.text(10, 76, Gd.itemName(row.id))
+  end
+  function Bg.sell(c, row, qty, ui)
+    local unit = Bg.sellPrice(c, row)
+    local earn = unit * qty
+    ui.sellAsk(row, qty, unit, earn, Os.text(10, 78, tostring(earn)), function(yes)
+      if not yes then return end
+      H.se("ui.money")
+      deps.mart.sell(c.session, row.id, qty)
+      ui.refresh()
+      ui.say(Os.text(10, 79, { Gd.clean(Gd.text(qty > 1 and 224 or 222, Gd.num(row.id))), tostring(earn) }))
+    end)
+  end
   Bg.party = Pt
   return Bg
 end

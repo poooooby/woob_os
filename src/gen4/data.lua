@@ -56,7 +56,8 @@ return function(H)
   end
   local function clean(d)
     d = tostring(d or ""):gsub("%-\n", ""):gsub("[\n\f\v\r]", " "):gsub("%s+", " ")
-    return (d:gsub("^%s+", ""):gsub("%s+$", ""))
+    -- (the cart's "$" is its Pokedollar sign)
+    return (d:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%$", "₽"))
   end
   Gd.clean = clean
   local titled, titler = {}, tostring

@@ -97,7 +97,8 @@ local Os = load("src/gen4/offscreen.lua")(H, Gd, { log = warn, window = function
                                                    covered = function() return Mn.covered() end })
 local Bt = load("src/gen4/battle.lua")(H, Gd, { T = T, os = Os, log = warn })
 env.party = load("src/gen4/party.lua")(H, Gd, { T = T, os = Os, bx = env.bx, battle = Bt, log = warn })
-env.bagRules = load("src/gen4/bag.lua")(H, Gd, { T = T, os = Os, inv = env.inv, battle = Bt, party = env.party, log = warn })
+local Bg4 = { T = T, os = Os, inv = env.inv, battle = Bt, party = env.party, log = warn }
+env.bagRules = load("src/gen4/bag.lua")(H, Gd, Bg4)
 env.partyCtl, env.bagCtl = load("src/apps/party.lua"), load("src/apps/bag.lua")
 Mn = load("src/gen4/menus.lua")(H, Gd, { Sh = Sh, os = Os, battle = Bt, log = warn, now = env.now, on = function(k) return on[k] end })
 Mn.install()
@@ -411,6 +412,53 @@ frame(2) check("a move to forget in a battle", win and win.state.sum and win.sta
 check("the second", slotB == 2 and win == nil, slotB)
 bt:_ask() bt.panel = require("src.core.game4.battle.Panels").new(cart, p, "party", function() bt.panel = nil end, bt)
 bt.tutorialMode = true frame(3) check("a lesson keeps the game's", win == nil) bt.tutorialMode = nil bt.panel, game.battle = nil, nil
+
+-- ------- the shops: a counter's goods, and selling
+local base = load("src/gen4/mart.lua")(H, Gd, env.inv, { save = nil, pay = function(s, k) return Gd.addMoney(s, k) end })
+Bg4.mart = base
+local Shop = load("src/gen4/realshop.lua")(H, Gd, { Sh = Sh, base = base, T = T, makeShop = load("src/shop.lua"), themes = load("src/shop_themes.lua"),
+  place = env.bx.placeName, standIn = Os.standIn })
+local MartM = require("src.core.game4.Mart")
+local function counter(map, clerk) p.map = map return Shop.model(MartM.new(cart, p, function() end, clerk), p) end
+local homeMap = p.map
+p.badges, p.money, p.inventory = 8, 5000, {}
+local m0 = counter(68, "normal")
+check("a Poke Mart's counter", m0 and m0.buyOnly and #m0.tabs() > 1 and m0.price("I4") == 200, m0 and #m0.tabs())
+local okB, bonus = m0.buy(p, "I4", 10)
+check("ten Poke Balls and a Premier Ball", okB and bonus == true and I.count(p, 4) == 10 and I.count(p, 12) == 1 and p.money == 3000, p.money)
+check("no money, no goods", select(2, m0.buy(p, "I23", 9)) == "money" and I.count(p, 23) == 0)
+check("a floor of Goldenrod's store, the herbs", counter(192, 6).kind == "dept" and counter(68, 8).kind == "herb", counter(68, 8).kind)
+p.map = homeMap
+has(17, 3) has(450, 1)
+local over = 0
+MartM.sell(game, function() over = over + 1 end) frame(2)
+check("selling is our Bag", win and win.state.bag.c.location == "shop")
+toItem(17) press("a") press("up") press("a") check("the price asked", state().prompt and state().prompt.kind == "yesno" and said():find("300") ~= nil, said()) press("a")
+check("sold: half price each", I.count(p, 17) == 1 and p.money == 3300, p.money) said() press("a")
+toItem(450) press("a") check("not a key item", (said("msg") or "") ~= "" and I.count(p, 450) == 1, said()) press("a") press("b")
+check("and the clerk goes on", over == 1 and win == nil)
+
+-- ------- the trainer card
+local Tc = require("src.core.game4.TrainerCard")
+local shown, closeCard, own = nil, nil, 0
+local Card = load("src/gen4/trainercard.lua")(H, Gd, { T = T, kit = env.K, wrap = Mn.wrap, standIn = Os.standIn, on = function() return true end,
+  dex = { open = function() return { modes = { "nat" }, counts = { nat = { caught = 7, seen = 9 } }, lists = { nat = { 1, 2, 3 } } } end },
+  Sh = { openFull = function(_, _, done, _, o) shown, closeCard = o.menu, done return true end } })
+local tcOpen = Tc.open
+Tc.open = function() own = own + 1 end
+Card.install()
+p.badgeSet, p.badges, p.dex, p.playtime, p.money, p.flags["2404"] = { ["0"] = true, ["3"] = true, ["8"] = true }, 3, true, 3600 * 27 + 65, 1234, nil
+p.records = p.records or {} p.records["26"], p.records["22"], p.records["12"] = 5, 3, 1200
+Tc.open(game)
+check("the card is ours: who, when, how much", shown and shown.name == p.name and shown.hours == 27 and shown.minutes == 1 and shown.money == 1234 and own == 0)
+check("Johto's Badges until the game's card has Kanto's", shown and #shown.sets == 1 and shown.sets[1].badges[4].have and not shown.sets[1].badges[2].have)
+local rec = {} for _, r in ipairs(shown.records) do rec[r.label] = r.value end
+check("the records", rec[T("tc.rec.eggs")] == "1,200" and rec[T("tc.rec.link")] == "5" and rec[T("tc.rec.badges")] == "2 / 8", rec[T("tc.rec.link")])
+closeCard() check("closed: nothing of the game's", own == 0)
+p.flags["2404"], p.hallOfFame = true, { total = 2, teams = { { date = "2026-01-02 13:05", mons = {} } } }
+Tc.open(game) check("after the Hall of Fame", #shown.sets == 2 and shown.sets[2].badges[1].have and shown.stars == Tc.stars(p) and shown.champion ~= nil)
+shown.classic() closeCard() check("Classic: the game's own card", own == 1)
+Tc.open = tcOpen
 
 check("nothing failed on the way", #warned == 0, warned[1])
 print(bad == 0 and ("gen4_menus_test: %d checks passed"):format(n) or ("gen4_menus_test: FAILURES %d of %d (checks passed: %d)"):format(bad, n, n - bad))

@@ -47,8 +47,12 @@ backup of your save, and please report what you find.
   turns as far as the land has sides to show. Markers work; objectives and the GPS don't come with these two games.
 - **The modern Pokémon menu, summary and Bag** from the START menu: field moves, items, TMs, evolution stones, held items
   and letters. The Bag's eight pockets are pictures along the top.
-  They open in battles too, with each Ball's chance to catch and how each Pokémon fares against the one it would face.
-- **Still the game's own:** its battle screen, the Pokégear's map, the trainer card and OPTIONS.
+  They open in battles too, with each Ball's chance to catch and how each Pokémon fares against the one it would face,
+  and the Bag again when you sell to a clerk.
+- **The real shops:** a clerk's BUY opens that counter's own goods full screen, department stores and the herb shop too.
+- **The trainer card:** your stars, Johto's Badges and Kanto's, and your records. **Classic** (START) is the game's own card,
+  where you can sign it.
+- **Still the game's own:** its battle screen, the Pokégear's map and OPTIONS.
 
 ## Item pictures on the Game Boy games
 
