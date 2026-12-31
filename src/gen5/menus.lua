@@ -127,7 +127,7 @@ return function(H, Gd, deps)
       return Sh.openFull("menus", H.game().player, function()
         if cur == c then cur = nil end
         Bt.done(c.m)
-      end, nil, { menu = c.m, chrome = false, grow = true })
+      end, nil, { menu = c.m, chrome = false, gear = deps.gear ~= nil and deps.gear() == true, grow = true })
     end)
     if ok and shown then return end
     if not ok then log("a battle's menu stays the game's: %s", tostring(shown)) end

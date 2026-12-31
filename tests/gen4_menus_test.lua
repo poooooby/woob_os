@@ -76,8 +76,10 @@ env.log = warn
 -- the shell's part: one window, open until it says it's done
 local win, closeWin
 local Sh = { MAP_ID = "woob_map" }
+local geared, onGear = nil, false
 function Sh.openFull(_, s, onClose, _, o)
   if win then return false end
+  geared = o.gear
   local ctx = { session = s, menu = o.menu }
   closeWin = function()
     if not win then return end
@@ -101,7 +103,7 @@ env.party = load("src/gen4/party.lua")(H, Gd, { T = T, os = Os, bx = env.bx, bat
 local Bg4 = { T = T, os = Os, inv = env.inv, battle = Bt, party = env.party, log = warn }
 env.bagRules = load("src/gen4/bag.lua")(H, Gd, Bg4)
 env.partyCtl, env.bagCtl = load("src/apps/party.lua"), load("src/apps/bag.lua")
-Mn = load("src/gen4/menus.lua")(H, Gd, { Sh = Sh, os = Os, battle = Bt, log = warn, now = env.now, on = function(k) return on[k] end })
+Mn = load("src/gen4/menus.lua")(H, Gd, { Sh = Sh, os = Os, battle = Bt, log = warn, now = env.now, on = function(k) return on[k] end, gear = function() return onGear end })
 Mn.install()
 
 local I = require("src.core.game4.Inventory")
@@ -369,7 +371,8 @@ p.inventory = {}
 has(17, 3) has(4, 5) has(18, 1) has(38, 1) has(57, 2) has(149, 1) has(63, 1) has(328, 1) has(450, 1)
 local bt = fresh(Battle.new(cart, p, 74, 30))
 on.party = false check("off: the game's own panel", not opens(bt, 4) and bt.panel ~= nil) bt.panel = nil on.party = true
-check("Pokemon in a battle is ours", opens(bt, 4) and win.state.party.c.mode == "battle_switch" and #stack.states == 1)
+onGear = true check("Pokemon in a battle is ours", opens(bt, 4) and win.state.party.c.mode == "battle_switch" and #stack.states == 1)
+check("on the Kanto Gear's screen, the option on", geared == true) onGear = false
 check("how each fares against a Geodude", win.state.party.cards[2].atkK and win.state.party.cards[2].defK, win.state.party.cards[2].atkK)
 press("a") check("SHIFT, SUMMARY, CANCEL", #state().menu.rows == 3 and row("SHIFT")) press("a")
 check("the one that's out can't come in", (said("msg") or ""):find("battle") ~= nil and bt.panel ~= nil, said()) press("a")
@@ -377,7 +380,7 @@ press("b") check("put away: the commands again", win == nil and bt.panel == nil 
 opens(bt, 4) press("right") press("a") press("a")
 check("the other sent in", win == nil and bt.panel == nil and bt.phase ~= "choose")
 advance(bt) check("and it's out", bt:indexAt(1, 1) == 2)
-check("the Bag in a battle", opens(bt, 2) and win.state.bag.c.battle)
+check("the Bag in a battle", opens(bt, 2) and win.state.bag.c.battle) check("off: over the battle", geared == false)
 local names = table.concat(win.state.bag.pockets, " ")
 check("only what a battle takes", names:find("MEDICINE") and names:find("POKE_BALLS") and names:find("BATTLE_ITEMS") and names:find("BERRY_POUCH") and names:find("ITEMS") and not names:find("TM_CASE") and not names:find("KEY"), names)
 check("a Ball's chance", toItem(4) and (BC.rowsOf(win.state.bag)[win.state.bag.cur].chance or 0) > 0)

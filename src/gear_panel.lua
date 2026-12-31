@@ -35,9 +35,11 @@ return function(deps)
   local BATTLE_PAGE = { height = 144, minWidth = 160, maxWidth = 160, portraitWidth = 160, portraitHeight = 144,
                         portraitAspect = 0.5 }
   local BAT_W, BAT_H, BAT_TEXT = 720, 648, 1.35
+  local SWAP = 0.6
   local battle = false
 
   local seen = nil                 -- the Gear's own layout, as fractions of the window, while it was up
+  local was, wasAt = { 0, 0, 1, 1 }, -1   -- ... and the one before it, when it changed
   local ext = nil                  -- the bridge, while it has a display
   local game = { x = 0, y = 0, width = 1, height = 1 }
   local panel = { x = 0, y = 0, width = 1, height = 1 }
@@ -110,6 +112,12 @@ return function(deps)
   function Gp.isBattle() return battle and host.isOpen() end
   function Gp.openBattle(ctx, opts)
     reset()
+    -- (a battle's commands have the Gear's larger side, and it can give the game that side back in the moment between
+    -- a command chosen and our menu up: the menu goes where the commands were)
+    local since = clock() - wasAt
+    if seen and since >= 0 and since < SWAP and was[3] * was[4] < seen[3] * seen[4] then
+      seen[1], seen[2], seen[3], seen[4] = was[1], was[2], was[3], was[4]
+    end
     battle = true
     if not host.open(ctx, opts) then
       battle = false
@@ -145,8 +153,13 @@ return function(deps)
     if not host.isOpen() then
       local rect = nxt(ctx)
       if type(rect) == "table" and (rect.width < ctx.width or rect.height < ctx.height) then
+        local x, y, w, h = rect.x / ctx.width, rect.y / ctx.height, rect.width / ctx.width, rect.height / ctx.height
+        if seen and (seen[3] ~= w or seen[4] ~= h) then
+          was[1], was[2], was[3], was[4] = seen[1], seen[2], seen[3], seen[4]
+          wasAt = clock()
+        end
         seen = seen or {}
-        seen[1], seen[2], seen[3], seen[4] = rect.x / ctx.width, rect.y / ctx.height, rect.width / ctx.width, rect.height / ctx.height
+        seen[1], seen[2], seen[3], seen[4] = x, y, w, h
       else
         seen = nil
       end
@@ -230,7 +243,7 @@ return function(deps)
     VP.width, VP.height = w, h
     host.PAGE = battle and BATTLE_PAGE or (exact and EXT_PAGE or WINDOW_PAGE)
     local kit = deps.kit
-    local ts0 = kit and kit.textScale and kit.textScale()
+    local ts0 = kit and kit.textSet and kit.textSet()
     if kit then
       kit.exactFonts(exact)
       if battle and ts0 then kit.setTextScale(math.min(1.6, ts0 * BAT_TEXT)) end

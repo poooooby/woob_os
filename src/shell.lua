@@ -370,6 +370,12 @@ return function(mod, deps)
     elseif Tm and Tm.isOpen() then feed(input) end
   end
   function MapLayer.update() end
+  -- (a battle's menu on the Kanto Gear's screen, on the DS and the Game Boy games: a layer that shows the battle through
+  -- and takes its buttons meanwhile; the GBA games' battles hand theirs over themselves)
+  local GearLayer = {}
+  function GearLayer.handleInput(input) feed(input, Gp) end
+  function GearLayer.update() end
+  function GearLayer.draw() end
 
   -- (the desktop is full screen: the field isn't drawn under it; the pad's field stays, dimmed)
   local FULL, OVER = { hideBelow = true, fullscreen = true }, { hideBelow = true, fullscreen = false }
@@ -497,7 +503,8 @@ return function(mod, deps)
     return nil
   end
   Sh.host = host
-  function Sh.hostOpen() return host() ~= nil end
+  -- (a battle's menu on the Kanto Gear's screen counts where it has a layer of its own: openOnGear)
+  function Sh.hostOpen() return host() ~= nil or (H ~= nil and Gp ~= nil and Gp.isBattle()) end
   -- (where a modern menu is: the full-screen host, or the Kanto Gear's screen in a battle)
   function Sh.menuHost()
     if Gp and Gp.isBattle and Gp.isBattle() then
@@ -1027,6 +1034,7 @@ return function(mod, deps)
   -- the game's: no layer on the stack (the battle asks its menus itself, and hands them its buttons:
   -- Sh.feedHost), the Gear standing down while it's up. A Gear app open there (locked in a battle) waits
   -- under it and comes back after
+  -- (the DS and the Game Boy games: a see-through layer, GearLayer)
   function openOnGear(appId, s, onClose, o)
     if not (Gp and Gp.openBattle and Gp.battleReady()) then return false end
     if Tm and Tm.isOpen() or D.isOpen() or (Wt and Wt.isOpen()) then return false end
@@ -1057,6 +1065,7 @@ return function(mod, deps)
       if closed then return end
       closed = true
       Gp.closeBattle()
+      if H then H.pop(Sh.MAP_ID) end
       help(false)
       unpark()
       if onClose then onClose() end
@@ -1070,6 +1079,16 @@ return function(mod, deps)
     if not Gp.openBattle(ctx, so) then
       unpark()
       return false
+    end
+    if H then
+      if not H.push(Sh.MAP_ID, GearLayer, true) then
+        closed = true
+        Gp.closeBattle()
+        unpark()
+        return false
+      end
+      -- (and through the game's stand-in under it, where there is one: the Game Boy games)
+      H.opaque(Sh.MAP_ID, false)
     end
     -- (FireRed / LeafGreen's Help off while it's up: L / R are the summary's tabs, not the Help's)
     help(true)
@@ -1103,12 +1122,14 @@ return function(mod, deps)
     -- locked meanwhile and made again after it
     function ctx.over(open, resume)
       over = true
+      local came = false
       local function back()
-        if closed then return end
-        over = false
+        if closed or came then return end
+        came, over = true, false
         ctx.resume = { app = appId, state = resume }
         Gp.reopen(ctx, so)
       end
+      if H and H.hold then H.hold(back) end
       local ok, err = pcall(open, back)
       if not ok then
         if log then log:warn("the game's screen failed to open: %s", tostring(err)) end

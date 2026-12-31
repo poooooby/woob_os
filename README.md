@@ -191,7 +191,8 @@ installed mods are sorted by kind, each marked On or Off.
 
 - **Other mods** can add their own apps to the desktop.
 - **Kanto Gear:** R//OCKET.EXE, R-Bay and the GTS are apps in its Silph Store, on the Gear's own screen, and a
-  battle's Bag and Pokémon menu can open there too (the Kanto Gear Battle Menus option).
+  battle's Bag and Pokémon menu can open there too (the Kanto Gear Battle Menus option), on every game both of them
+  play.
 - **WoobleDex:** every box of its Bigger PC, its Pokémon in R-Bay and the Pokédex, a page for each of its
   forms, and Dynamax Level and G-Max Factor in Boxes. A hidden ability is marked in the summary and the
   Pokémon menu, and Ash-Greninja is a Prize Vault prize. On Red, Blue, Yellow, Gold, Silver and Crystal the

@@ -104,8 +104,10 @@ env.log = warn
 -- the shell's part: one window, open until it says it's done
 local win, closeWin
 local Sh = { MAP_ID = "woob_map" }
+local geared, onGear = nil, false
 function Sh.openFull(_, s, onClose, _, o)
   if win then return false end
+  geared = o.gear
   local ctx = { session = s, menu = o.menu }
   closeWin = function()
     if not win then return end
@@ -415,7 +417,7 @@ do
   env.party = over("party")(H, Gd, { T = T, os = Os, bx = env.bx, battle = Bt, log = warn })
   env.bagRules = load("src/gen5/bag.lua")(H, Gd, { T = T, os = Os, inv = env.inv, party = env.party, mart = env.mart, battle = Bt, log = warn })
   local onB = { party = true, bag = true, summary = true }
-  Mn = load("src/gen5/menus.lua")(H, Gd, { Sh = Sh, os = Os, party = env.party, battle = Bt, T = T, log = warn, now = env.now, on = function(k) return onB[k] end })
+  Mn = load("src/gen5/menus.lua")(H, Gd, { Sh = Sh, os = Os, party = env.party, battle = Bt, T = T, log = warn, now = env.now, on = function(k) return onB[k] end, gear = function() return onGear end })
   local said5 = {}
   -- on to the next choice, every message read (a question answered as told)
   local function to(answer)
@@ -497,6 +499,7 @@ do
   -- switching
   check("a second one", begin("wild", wild(504, 5)) == "commands")
   fb:advance(3) frame(2)
+  check("not on the Kanto Gear's screen, the option off", geared == false)
   check("our party over the battle", win and win.state.page == "party" and state().c.mode == "battle_switch" and state().cards[1].active, win and win.state.page)
   check("how they fare: Lucario on a Normal one", state().cards[3].atkK == 2 and state().cards[3].defK == 0.5, tostring(state().cards[3].atkK) .. " " .. tostring(state().cards[3].defK))
   at(1) press("a") if row("SHIFT") then choose("SHIFT") end check("the one out: refused in the game's words", said("msg") ~= nil and win ~= nil and fb.mode == "party", said()) press("a") frame(10)

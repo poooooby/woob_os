@@ -926,7 +926,7 @@ st.ctx.done()
       T.check(not spec.available({ generation = 3 }) and not spec.open() and not spec.shown(),
         "woob_battle: never offered, never opened, shown only with a battle's menu up")
     else
-      T.check(spec.available({ generation = 3 }) and not spec.available({ generation = 1 }), spec.id .. ": Gen 3 only")
+      T.check(spec.available({ generation = 3 }) and spec.available({ generation = 1 }) and not spec.available(nil), spec.id .. ": on every game")
       for code, words in pairs(spec.translations) do
         T.check(words[spec.description[1]] ~= nil and words[spec.description[2]] ~= nil, spec.id .. ": " .. code)
       end
@@ -1035,6 +1035,17 @@ st.ctx.done()
   T.check(Gp.pointer({ id = 4, phase = "pressed", x = 240, y = 190 }) == false, "and the panel starts under it")
   Sh.closeGear()
   T.check(not gts.shown(), "closed by a reset")
+  -- (upright and narrow beside the game, as the Gear's own layout has it: a phone's lift of small words is the panel's
+  -- alone -- it was put back as the player's text size, and every word of ours stayed bigger)
+  do
+    local function beside(c) return { x = 0, y = 0, width = c.width - 150, height = c.height } end
+    local ts = K.textSet()
+    frame(beside)
+    T.check(gts.open(), "open beside the game")
+    for _ = 1, 4 do frame(beside) end
+    T.eq(K.textSet(), ts, "the text size as it was")
+    Sh.closeGear()
+  end
 
   -- a save loaded with the Casino up on the Gear: closed (a held win settled) while the old save is still the session
   -- -- the engine swaps the session in before save.loaded

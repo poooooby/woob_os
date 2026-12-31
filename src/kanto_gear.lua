@@ -5,7 +5,7 @@
 --
 --   Gear = KantoGear(deps)   deps: find(id) -> mod.find's handle ; open(appId) -> true when it took the
 --                            screen ; shown(appId) ; color(appId) -> { r, g, b } ; glyph(G, kind, cx, cy,
---                            size, a, tile) ; log(fmt, ...)
+--                            size, a, tile) ; log(fmt, ...) ; has(appId) -> this game has that app (nil: all of them)
 --   Gear.bind()      (game.ready: at most once, and only if Kanto Gear's there)
 --   Gear.bound()     true once Kanto Gear took the specs
 --   One more spec never offered (available() false): "woob_battle", shown() while a battle's menu is on the
@@ -68,7 +68,7 @@ return function(deps)
         deps.glyph(G, it.glyph, x + 12, y + 12, 24, 1, tile)
         G.setColor(1, 1, 1, 1)
       end,
-      available = function(ctx) return ctx ~= nil and ctx.generation == 3 end,
+      available = function(ctx) return ctx ~= nil and (deps.has == nil or deps.has(it.app) == true) end,
       shown = function() return deps.shown(it.app) == true end,
       open = function() return deps.open(it.app) == true end,
     }

@@ -3422,4 +3422,59 @@ do
   T.eq(X._test.scenes.pages(said)[1], want, "the scenes' words: a scrolled line keeps its space")
 end
 
+-- Kanto Gear: its tiles, an app on its screen with the game running on above, and a battle's menu there
+do
+  local Gear, Gp, Tm = X._test.gear, X._test.gearPanel, X._test.townmap
+  local got, find0, bridge0, free0 = {}, Gear.find, Gp.bridge, Sh.free
+  T.check(not X._test.env.gearBound(), "no Kanto Gear: no row for its battle menus")
+  Gear.find = function(id)
+    return id == "kanto_gear" and { exports = { modules = { api = 1, register = function(s) got[s.id] = s return true end } } } or nil
+  end
+  Gear.bind()
+  T.check(X._test.env.gearBound(), "its hook taken")
+  for _, id in ipairs({ "woob_slots", "woob_rbay", "woob_gts" }) do
+    T.check(got[id] ~= nil and got[id].available({ generation = GEN }) == true, id .. ": a tile on this game")
+  end
+  local n0 = #stack.states
+  Gp.bridge = nil
+  Sh.free = function() return false end
+  T.check(not got.woob_gts.open() and not Gp.isOpen(), "not free in the field: refused")
+  Sh.free = function() return true end
+  T.check(got.woob_gts.open() and Gp.isOpen() and got.woob_gts.shown() and #stack.states == n0 and not Tm.isOpen(),
+    "the GTS there, nothing on the game's stack")
+  -- (a traded Pokemon's evolution told twice -- its own callback, then the host's watch -- brings it back once)
+  local back
+  Gp.hostState().ctx.over(function(f) back = f end, { tab = "deposit" })
+  back()
+  local w1 = Gp.hostState().win
+  back()
+  X._test.host.tick(game)
+  T.check(Gp.hostState().win == w1, "back from the game's screen once, however often it's told")
+  X._test.gearSetup.close()
+  T.check(not Gp.isOpen() and not got.woob_gts.shown(), "a save's change closes it")
+  Sh.free = free0
+
+  Gp.bridge = function()
+    return { available = function() return true end, push = function() end, pollTouch = function() return nil end }
+  end
+  local ran = 0
+  local under = { isOpaque = true, draw = function() end, update = function() ran = ran + 1 end }
+  stack:push(under)
+  local closed = 0
+  local mon = game.save.party[1]
+  local ok = Sh.openFull("menus", game.save, function() closed = closed + 1 end, nil,
+    { menu = { kind = "summary", list = { mon }, index = 1 }, chrome = false, gear = true, grow = true })
+  T.check(ok and Gp.isBattle() and not Tm.isOpen() and got.woob_battle.shown(), "a battle's menu on its screen, the Gear standing down")
+  T.check(stack:top() ~= under and stack:top().isOpaque == false and Sh.hostOpen(), "a layer over the battle that shows it")
+  local sum = Gp.hostState().win.state.sum
+  local tab0 = sum and sum.tab
+  press("right") frame(1)
+  T.check(ran == 0 and Gp.isBattle(), "the battle waits, its buttons the menu's")
+  press("b") frame(2)
+  T.check(not Gp.isOpen() and closed == 1 and stack:top() == under and not Sh.hostOpen(), "B: closed, the battle back on top")
+  stack:pop()
+  T.eq(#stack.states, n0, "nothing left behind")
+  Gear.find, Gp.bridge = find0, bridge0
+end
+
 T.finish("woob_os gb (" .. GAME .. ")")

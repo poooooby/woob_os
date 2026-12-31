@@ -87,10 +87,11 @@ local Power = load("src/ds/power.lua")({ now = function() return clock end, othe
     moveName = function(i) if dex.on and dex.names[i] then return dex.names[i][1], dex.names[i][2] end end,
     host = function(fn) dex.host = fn return true end, scene = function() return dex.cut == true end, skip = function() return false end },
   battleHud = { api = 1, mark = function(mon) return dex.marks[mon] end, types = function(mon) return dex.types[mon] end } } } end })
+local gone = false
 local on, cover, tapped = { on = true, eff = "detailed" }, false, {}
 local Bu = load("src/gen4/battleui.lua")(H, Gd, { K = K, T = T, view = V, now = function() return clock end, text = Gd.text,
   on = function() return on.on end, eff = function() return on.eff end, numbers = function() return true end,
-  se = function(s) tapped[#tapped + 1] = s end, covered = function() return cover end, power = Power, log = function(...) print(string.format(...)) end })
+  se = function(s) tapped[#tapped + 1] = s end, covered = function() return cover end, away = function() return gone end, power = Power, log = function(...) print(string.format(...)) end })
 check("wrapped", Bu.wrap() == true)
 local Battle = require("src.core.game4.battle.Battle")
 local View, Animation = require("src.core.game4.battle.View"), require("src.core.game4.battle.Animation")
@@ -290,6 +291,20 @@ stack:push({}) draw(b) check("something over it: the game's", hud == true) stack
 on.on = false clock = clock + 1 draw(b) check("the option off: the game's", hud == true) on.on = true clock = clock + 1
 for _ = 1, 40 do Bu.hide("hud", yes, b) end check("none of our frames: the game's again", Bu.hide("hud", yes, b) == true) Bu.rest() draw(b) check("and ours once there are", hud == false)
 
+-- (the menu asked for is up on Kanto Gear's screen: the battle alone on this one, the option on or off)
+do
+  local on0, cover0 = on.on, cover
+  cover = true
+  for _, o in ipairs({ true, false }) do
+    on.on, gone, clock = o, true, clock + 1
+    draw(b)
+    check("on the Gear's screen: no commands here, Battle UI " .. (o and "on" or "off"), foot == false and drew.menu == nil)
+    check("its boxes " .. (o and "ours" or "the game's"), hud == not o and (drew.box0 ~= nil) == o)
+  end
+  gone = false draw(b) check("back: the game's own, the option off", foot == true)
+  on.on, cover, clock = on0, cover0, clock + 1
+  draw(b) check("and ours, on", foot == false and drew.menu ~= nil)
+end
 -- (another mod shows the commands itself -- Kanto Gear, on its own screen -- and ours aren't drawn a second time: the hooks
 -- are wrapped outermost, or its answer would never be heard)
 do

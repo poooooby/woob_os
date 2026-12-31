@@ -1322,6 +1322,18 @@ do
   gframe(1, "a")
   T.check(not Gp.isOpen() and table.concat(used, " ") == "use:4:nil", "USE: the battle told, as ever (" .. table.concat(used, " ") .. ")")
   T.check(not Sh.gearOpen("battle"), "closed: the Gear back")
+  -- (the Gear's commands on the larger side, and the game given it back in the frame before our menu's up)
+  do
+    local function at(k) return function(c2) return { x = 0, y = 0, width = c2.width * k, height = c2.height } end end
+    local W = VP.width
+    Gp.viewport(at(0.25), VP)
+    Gp.viewport(at(0.75), VP)
+    BM.show(s.bag, { session = s, battle = true, onBattleUse = function() end, onClose = function() end })
+    T.check(Gp.isBattle(), "a menu there again")
+    T.eq(Gp.viewport(at(0.75), VP).width, math.floor(W * 0.25), "where the commands were, not in the narrow side")
+    Gp.hostState().ctx.done()
+    Gp.viewport(function(c2) return { x = 0, y = 0, width = c2.width, height = c2.height } end, VP)
+  end
   used = {}
   BM.show(s.bag, { session = s, battle = true,
                    onBattleUse = function(id, slot) used[#used + 1] = "use:" .. tostring(id) .. ":" .. tostring(slot) end,

@@ -34,7 +34,7 @@ return function(H, Gd, deps)
         if not okA then log("a menu's end: %s", tostring(err)) end
       end
       if done then done(m) end
-    end, nil, { menu = m, chrome = false, grow = true })
+    end, nil, { menu = m, chrome = false, gear = c.battle ~= nil and deps.gear ~= nil and deps.gear() == true, grow = true })
     if not ok and cur == c then cur = nil end
     return ok == true
   end

@@ -117,10 +117,11 @@ local Power = load("src/ds/power.lua")({ now = function() return clock end, othe
     moveName = function(i) if dex.on and dex.names[i] then return dex.names[i][1], dex.names[i][2] end end,
     host = function(fn) dex.host = fn return true end, scene = function() return dex.cut == true end, skip = function() return false end },
   battleHud = { api = 1, mark = function(mon) return dex.marks[mon] end, types = function(mon) return dex.types[mon] end } } } end })
+local gone = false
 local on, cover, tapped, sounds = { on = true, eff = "detailed" }, false, {}, {}
 local Bu = load("src/gen5/battleui.lua")(H, Gd, { K = K, T = T, view = V, now = function() return clock end, weigh = Bt.weigh,
   on = function() return on.on end, eff = function() return on.eff end, numbers = function() return true end,
-  se = function(s) tapped[#tapped + 1] = s end, covered = function() return cover end, power = Power, log = function(...) print(string.format(...)) end })
+  se = function(s) tapped[#tapped + 1] = s end, covered = function() return cover end, away = function() return gone end, power = Power, log = function(...) print(string.format(...)) end })
 -- (its pictures: only who asked for the upper screen's)
 local View, Controls = require("src.core.game5.battle.View"), require("src.core.game5.battle.Controls")
 local shown, balls, tapsIn = nil, 0, 0
@@ -196,6 +197,20 @@ check("both boxes", drew.box0 and drew.box1, b.mode)
 check("the foe's name, level, types", drew.box1.name == Gd.speciesName(74) and drew.box1.lv == 12 and drew.box1.nTypes == 2 and drew.box1.types[1] == 5, drew.box1.name)
 check("ours: HP, EXP", drew.box0.hp == A.maxHp and drew.box0.max == A.maxHp and drew.box0.exp ~= nil and drew.box1.exp == nil)
 check("the commands", drew.menu and drew.menu.kind == "command" and drew.menu.labels[1] == "FIGHT" and drew.menu.labels[4] == "RUN", b.mode)
+-- (the menu asked for is up on Kanto Gear's screen: the battle alone on this one, the option on or off)
+do
+  local on0, cover0 = on.on, cover
+  cover = true
+  for _, o in ipairs({ true, false }) do
+    on.on, gone, clock = o, true, clock + 1
+    draw()
+    check("on the Gear's screen: no commands here, Battle UI " .. (o and "on" or "off"), foot == false and drew.menu == nil)
+    check("its boxes " .. (o and "ours" or "the game's"), hud == not o and (drew.box0 ~= nil) == o)
+  end
+  gone = false draw() check("back: the game's own, the option off", foot == true)
+  on.on, cover, clock = on0, cover0, clock + 1
+  draw() check("and ours, on", foot == false and drew.menu ~= nil)
+end
 -- (another mod shows the commands itself -- Kanto Gear, on its own screen -- and ours aren't drawn a second time: the hooks
 -- are wrapped outermost, or its answer would never be heard)
 do

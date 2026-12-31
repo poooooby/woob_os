@@ -64,10 +64,10 @@ return function(mod, loadSibling, fontData)
   local FEATURES = {}
   local HAS5 = "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY fieldGps mapObjectives swarms modernUi modernMenus pokedex "
-    .. "menuBag menuParty menuSummary menuBattle touchBattle battleUi battleNumbers touchMatchup realShops menuTrainerCard menuOptions pokecenter menuEvolution menuCatch dialogueBoxes titleMenu touchStart"
+    .. "menuBag menuParty menuSummary menuBattle gearMenus touchBattle battleUi battleNumbers touchMatchup realShops menuTrainerCard menuOptions pokecenter menuEvolution menuCatch dialogueBoxes titleMenu touchStart"
   for k in (gen == 5 and HAS5 or "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
-    .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops fieldGps "
+    .. "menuBag menuParty menuSummary menuBattle gearMenus menuTrainerCard menuOptions realShops fieldGps "
     .. "mapObjectives pokecenter menuEvolution menuCatch touchBattle battleUi battleNumbers touchMatchup dialogueBoxes titleMenu touchStart"):gmatch("%S+") do FEATURES[k] = true end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
@@ -456,6 +456,18 @@ return function(mod, loadSibling, fontData)
   local hostDeps = { kit = Kit, T = T, env = env, scene = MAP.scene, se = env.se, log = function(fmt, ...) mod.log:warn(fmt, ...) end }
   local TownMap = makeTownMap and makeTownMap(hostDeps) or nil
   SC.host = makeTownMap and makeTownMap(hostDeps) or nil
+  -- Kanto Gear: the Casino, R-Bay and the GTS as its tiles, and our panel on its screen (src/gear_setup.lua)
+  do
+    local setup = part("src/gear_setup.lua")
+    local parts = { townmap = makeTownMap, panel = part("src/gear_panel.lua"), gear = part("src/kanto_gear.lua") }
+    if setup and parts.townmap and parts.panel and parts.gear then
+      local okG, got = pcall(setup, parts, { kit = Kit, T = T, env = env, scene = MAP.scene, apps = Apps, glyph = Desktop.glyph,
+        find = mod.find, bridge = function() return Host.engine("src.render.SecondScreen") end, warn = warn })
+      if okG then SC.gear = got else warn("no Kanto Gear apps: %s", tostring(got)) end
+    end
+  end
+  -- (Settings' Kanto Gear Battle Menus row only while it's on and took them)
+  env.gearBound = function() return SC.gear ~= nil and SC.gear.bound() end
   env.pad = { transfer = function(id, dir, kind)
     if Desktop.isOpen() then Desktop.padTransfer(id, dir, kind) end
   end }
@@ -600,6 +612,7 @@ return function(mod, loadSibling, fontData)
       SC.bu = G4.battleui(Host, env.gd, { K = Kit, T = T, view = SC.buView, now = env.now, se = env.se, haptic = env.haptic, log = warn,
         save = mod.save, text = env.gd.text, pad = function() return SC.pad end, power = SC.power,
         covered = function(b) return SC.menus ~= nil and SC.menus.covers(b) end,
+        away = function() return SC.gear ~= nil and Sh ~= nil and Sh.gearOpen("battle") end,
         weigh = function(b, kind, foe) return SC.bt and SC.bt.weigh and SC.bt.weigh(b, kind, foe) or nil end,
         on = function() return SC.tree.on("battleUi", false) end,
         numbers = function() return option("battleNumbers", true) ~= false end,
@@ -630,7 +643,7 @@ return function(mod, loadSibling, fontData)
         fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
       SC.padView = SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = warn })
       SC.pad = G4.battlepad(Host, env.gd, { K = Kit, T = T, view = SC.padView, now = env.now, se = env.se, haptic = env.haptic, log = warn,
-        on = function() return SC.tree.on("touchBattle", false) end, eff = SC.bu.state().deps.eff,
+        on = function() return SC.tree.on("touchBattle", false) and not (SC.gear and SC.gear.on()) end, eff = SC.bu.state().deps.eff,
         read = SC.bu.peek, follow = SC.bu.follow, power = SC.power,
         -- (outside every other mod's drawing, for as long as a cut-in plays over the window)
         over = function(fn)
@@ -657,7 +670,8 @@ return function(mod, loadSibling, fontData)
       warn("no touch battle panel: %s", tostring(errP))
     end
   end
-  env.touchBattle = function() return SC.pad ~= nil end
+  -- (Kanto Gear's screen has a battle's commands already: with it on there's no panel, and no option for one)
+  env.touchBattle = function() return SC.pad ~= nil and not (SC.gear and SC.gear.on()) end
   -- what people say, signs and questions in WoobOS's look (src/gen4/dialogue.lua; the option "dialogueBoxes")
   if G4.dialogue and SC.dialogueView and SC.dialogueLooks and SC.dialogueShaders and SC.battleView and SC.battleWords and SC.battleShaders
       and env.gd and T then
@@ -777,7 +791,7 @@ return function(mod, loadSibling, fontData)
   end
   Sh = makeShell(mod, { touchKeep = SC.keep, battlePad = SC.pad, startPad = SC.start, savePad = SC.save, battleUi = SC.bu, dialogue = SC.dlg, titleMenu = SC.tt, newGame = SC.ng, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         notify = Nt, tick = tick, session = session, townmap = TownMap, host = Host, frame = frame,
-                        scenes = SC.host, map3d = env.map3d,
+                        scenes = SC.host, map3d = env.map3d, gearPanel = SC.gear and SC.gear.panel or nil,
                         map3dOn = function() return env.map3d ~= nil and (not Settings or Settings.get("map3d", true) ~= false) end,
                         dexOn = env.dex and function()
                           return env.dexOption() and (not Settings or Settings.get("pokedexApp", true) ~= false)
@@ -790,6 +804,7 @@ return function(mod, loadSibling, fontData)
                         end,
                         watchLabel = function() return T and T("watch.start") or "WATCH" end })
   Sh.enabled = function() return option("desktop", true) ~= false end
+  if SC.gear then SC.gear.wire(Sh) end
   -- the Pokémon Center: the healing machine's monitor over the field (the shell's fieldDraw; the option "pokecenter")
   if G4.center.probe and G4.center.monitor and env.gd then
     SC.healing = G4.center.probe(Host, env.gd, { now = env.now })
@@ -818,6 +833,7 @@ return function(mod, loadSibling, fontData)
       standIn = Off.standIn, log = warn, on = function() return Sh.enabled() and SC.tree.on("realShops", true) end }) or nil
     env.realShop = Shop
     Mn = G4.menus(Host, env.gd, { map = function() return env.map3d ~= nil and Sh.enabled() end, Sh = Sh, os = Off, battle = Bt, party = env.party, T = T, shop = Shop, card = function() return SC.card end, options = function() return SC.gameOptions end, log = warn, now = env.now,
+      gear = function() return SC.tree.menu("gearMenus") == true and SC.gear ~= nil and SC.gear.bound() end,
       on = function(kind, battle)
         if battle and SC.tree.menu("menuBattle") ~= true then return false end
         return Sh.enabled() and SC.tree.menu(KEY[kind]) == true
@@ -920,12 +936,24 @@ return function(mod, loadSibling, fontData)
     if SC.bu and not SC.bu.wrap() then mod.log:warn("some of a battle keeps its own look") end
     local ok, err = pcall(Sh.ready)
     if not ok then mod.log:warn("the PC keeps its own menu: %s", tostring(err)) end
+    if SC.gear then SC.gear.ready() end
   end)
   mod.events:on("map.entered", function() Sh.forget() end)
+  -- (Kanto Gear's panel closed before the save changes, a round on it settled into the save being left; and a round open
+  -- while the game saves above it paid into the one being written: as on the GBA games, main.lua)
+  mod.events:on("save.loading", function() if SC.gear then SC.gear.close() end end)
+  mod.events:on("save.writing", function(ev)
+    local Cs = env.casino
+    if Cs and Cs.settleAll then
+      local okC, errC = pcall(Cs.settleAll, session(), ev and ev.save)
+      if not okC then warn("the casino at a save: %s", tostring(errC)) end
+    end
+  end)
   mod.events:on("save.loaded", function()
     if SC.dlg then SC.dlg.forget() end
     if SC.scenes then SC.scenes.reset() end
     Sh.forget()
+    if SC.gear then SC.gear.close() end
     if env.bx then env.bx.reload() end
     if Play then Play.resetBadges() end
     if SC.gps then pcall(SC.gps.load) end
@@ -952,7 +980,7 @@ return function(mod, loadSibling, fontData)
     local makePick = part("src/pick.lua")
     mod.exports.boxes = makePick and makePick({ shell = function() return Sh end, apps = Apps, session = session, warn = warn })
   end
-  mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
+  mod.exports._test = { gear = SC.gear and SC.gear.gear, gearPanel = SC.gear and SC.gear.panel, gearSetup = SC.gear, desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
                         settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host, moreBoxes = SC.more, power = SC.power,
                         sceneHost = SC.host, scenes = SC.scenes, pokecenter = env.pokecenter, gps = SC.gps, objectives = SC.objectives, tree = SC.tree, battlePad = SC.pad, battleView = SC.padView, startPad = SC.start, savePad = SC.save, startView = SC.startView, fieldMenu = SC.fieldMenu, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, titleMenu = SC.tt, newGame = SC.ng, newGameView = SC.ngView, newGamePort = SC.ngPort, titleView = SC.ttView, titlePort = SC.ttPort, options = SC.gameOptions, play = Play,
                         post = function(kind, data) if Nt then Nt.push(kind, data) end end }

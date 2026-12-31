@@ -611,8 +611,11 @@ return function(H, Gd, deps)
   end
 
   -- ------- the game's asking, answered for it
+  local function away(b) return type(b) == "table" and deps.away ~= nil and deps.away() == true end
   function Bu.hide(what, nxt, b, ...)
     local yes = nxt(b, ...)
+    -- (what was asked for is up on the Kanto Gear's screen: the battle alone here, Battle UI on or not)
+    if what == "text" and away(b) then return false end
     if yes == false or type(b) ~= "table" or not ours(b) then return yes end
     passes = passes + 1
     seen = b
@@ -672,7 +675,7 @@ return function(H, Gd, deps)
   end
   -- the whole field while it asks, and under a window of ours
   function impl.view(o, v, b, time, screen, ...)
-    if screen == nil and b.script and b.mode ~= "message" and ours(b) and (ASKS[b.mode] or deps.covered and deps.covered(b)) then
+    if screen == nil and b.script and b.mode ~= "message" and (away(b) or ours(b) and (ASKS[b.mode] or deps.covered and deps.covered(b))) then
       return o(v, b, time, 1, ...)
     end
     local touch = pad()

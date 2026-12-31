@@ -995,6 +995,19 @@ return function(mod, loadSibling, optionsRow, fontData)
   env.pad = { transfer = function(id, dir, kind)
     if Desktop.isOpen() then Desktop.padTransfer(id, dir, kind) end
   end }
+  -- Kanto Gear: the Casino, R-Bay and the GTS as its tiles, and our panel on its screen (src/gear_setup.lua)
+  do
+    local setup = loadSibling(mod, "src/gear_setup.lua")
+    local parts = { townmap = makeTownMap, panel = loadSibling(mod, "src/gear_panel.lua"), gear = loadSibling(mod, "src/kanto_gear.lua") }
+    if setup and parts.townmap and parts.panel and parts.gear then
+      local okG, got = pcall(setup, parts, { kit = Kit, T = T, env = env, scene = mapScene, apps = Apps, glyph = Desktop.glyph,
+        find = mod.find, bridge = function() return engine("src.render.SecondScreen") end,
+        warn = function(fmt, ...) mod.log:warn(fmt, ...) end })
+      if okG then SC.gear = got else mod.log:warn("no Kanto Gear apps: %s", tostring(got)) end
+    end
+  end
+  -- (Settings' Kanto Gear Battle Menus row only while it's on and took them)
+  env.gearBound = function() return SC.gear ~= nil and SC.gear.bound() end
   env.apps = Apps
   env.appIcon = function(app, x, y, size, a) Desktop.appIcon(app, x, y, size, nil, a) end
   env.glyph = Desktop.glyph
@@ -1263,7 +1276,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   end
   Sh = makeShell(mod, { touchKeep = SC.keep, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch, battleUi = SC.bu, titleMenu = SC.tt, newGame = SC.ng,
                         notify = Nt, tick = tick, session = session, townmap = TownMap, host = Host, frame = frame,
-                        scenes = SC.host,
+                        scenes = SC.host, gearPanel = SC.gear and SC.gear.panel or nil,
                         fieldDraw = function(G, vp, free, t)
                           if Gps and Gps.arrow then Gps.arrow.draw(G, vp, free, t) end
                           if env.pokecenter then env.pokecenter.draw(G, vp, t) end
@@ -1274,6 +1287,7 @@ return function(mod, loadSibling, optionsRow, fontData)
                         watchRow = function() return not Settings or Settings.get("watchRow", true) ~= false end,
                         watchLabel = function() return T and T("watch.start") or "WATCH" end })
   Sh.enabled = function() return option("desktop", true) ~= false end
+  if SC.gear then SC.gear.wire(Sh) end
 
   Host.install()
   if makeGbShop and makeShop and ShopThemes and env.mart and Gd then
@@ -1387,6 +1401,7 @@ return function(mod, loadSibling, optionsRow, fontData)
                     window = function(ctx, e) return SC.menusWindow(ctx, e, boxesSummary, SC.partyView, SC.bagView) end })
     SC.gbMenus = SC.menus(Host, Gd, {
       Sh = Sh, party = env.party, bag = env.bagRules, screens = mod.content and mod.content.screens,
+      gear = function() return SC.tree.menu("gearMenus") == true and SC.gear ~= nil and SC.gear.bound() end,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end,
       on = function(kind, battle)
         if not SC.tree.on("modernMenus", true) then return false end
@@ -1459,6 +1474,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     local ok, err = pcall(Sh.ready)
     if not ok then mod.log:warn("the PC keeps its own menu: %s", tostring(err)) end
     SC.allLoaded = true
+    if SC.gear then SC.gear.ready() end
     if SC.ng then
       local okN, errN = pcall(SC.ngPort.wrap, SC.ng)
       if not okN then mod.log:warn("the New Game screens' keyboard: %s", tostring(errN)) end
@@ -1541,6 +1557,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   end
   -- (a casino round open while the game saves -- on the Kanto Gear's screen, where the game runs on: a round already
   -- decided paid into the save being written now, a hand in play kept as a stake in it; src/casino.lua settleAll)
+  mod.events:on("save.loading", function() if SC.gear then SC.gear.close() end end)
   mod.events:on("save.writing", function(ev)
     local Cs = env.casino
     if Cs and Cs.settleAll then
@@ -1550,6 +1567,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   end)
   mod.events:on("save.loaded", function(ev)
     Sh.forget()
+    if SC.gear then SC.gear.close() end
     if env.marks then pcall(env.marks.load) end
     if Gps then pcall(Gps.route.load) end
     if Play then Play.resetBadges() end
@@ -1596,7 +1614,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     local makePick = loadSibling(mod, "src/pick.lua")
     mod.exports.boxes = makePick and makePick({ shell = function() return Sh end, apps = Apps, session = session, warn = warn })
   end
-  mod.exports._test = { titleMenu = SC.tt, titleView = SC.ttView, newGame = SC.ng, newGameView = SC.ngView, townmap = TownMap, battleUi = SC.bu, battleUiView = SC.buView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, env = env, i18n = T, gd = Gd, art = Art,
+  mod.exports._test = { gear = SC.gear and SC.gear.gear, gearPanel = SC.gear and SC.gear.panel, gearSetup = SC.gear, titleMenu = SC.tt, titleView = SC.ttView, newGame = SC.ng, newGameView = SC.ngView, townmap = TownMap, battleUi = SC.bu, battleUiView = SC.buView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, env = env, i18n = T, gd = Gd, art = Art,
                         marks = env.marks, gps = Gps,
                         bx = env.bx, inv = env.inv, mb = env.mb, hall = env.hall, oak = env.oak, port = Port, play = Play,
                         mart = env.mart, bank = env.bank, auction = env.auction, slots = env.slots, casino = env.casino, cage = env.cage, gts = env.gts,

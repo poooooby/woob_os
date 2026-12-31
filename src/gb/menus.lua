@@ -61,6 +61,10 @@ return function(H, Gd, deps)
       G.setColor(1, 1, 1, 1)
     end
   end
+  -- (a battle's, with Kanto Gear on and the option gearMenus: on its screen, when it shows one)
+  local function onGear(game)
+    return deps.gear ~= nil and Pt.battleOf ~= nil and Pt.battleOf(game) ~= nil and deps.gear() == true
+  end
   local function win()
     local w = cur and cur.m and cur.m.win
     return w
@@ -101,7 +105,7 @@ return function(H, Gd, deps)
   local function shut(c)
     c.done = true
     if cur == c then cur = nil end
-    local h = Sh.host and Sh.host()
+    local h = Sh.menuHost and Sh.menuHost() or Sh.host and Sh.host()
     local st = h and h.state and h.state()
     if st and st.ctx and st.ctx.done then pcall(st.ctx.done) end
     if h and h.leaving and h.leaving() and h.finishOut then pcall(h.finishOut) end
@@ -116,7 +120,7 @@ return function(H, Gd, deps)
       onClosed(m)
     end
     -- (grow: it comes in over the field or the battle as OPTIONS does, growing from the screen's middle)
-    if not Sh.openFull("menus", game.save, closed, nil, { menu = m, chrome = false, grow = true }) then
+    if not Sh.openFull("menus", game.save, closed, nil, { menu = m, chrome = false, gear = onGear(game), grow = true }) then
       return false
     end
     cur = c
@@ -532,7 +536,7 @@ return function(H, Gd, deps)
     return Sh.openFull("menus", game.save, function()
       local res = m.result or {}
       after(type(res.picked) == "number" and res.picked + 1 or nil)
-    end, nil, { menu = m, chrome = false, grow = true }) == true
+    end, nil, { menu = m, chrome = false, gear = onGear(game), grow = true }) == true
   end
   local function pickState(game, mon, choose, answer)
     local s = H.noId({ isOpaque = false, woobOsAbove = true, woobOsPick = true, game = game, mon = mon,
@@ -686,7 +690,7 @@ return function(H, Gd, deps)
       self.phase = "resolving"
       self:pushFront(self.battle:takeEvents())
       self:advanceQueue()
-    end, nil, { menu = m, chrome = false, grow = true })
+    end, nil, { menu = m, chrome = false, gear = onGear(game), grow = true })
     if not opened then
       self.phase = was
       return nil

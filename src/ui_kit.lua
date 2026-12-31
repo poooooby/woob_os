@@ -1312,6 +1312,8 @@ return function(deps)
   -- line given a width it fitted at 1x shrinks back into it rather than wrap or run over
   local TS = 1
   function K.setTextScale(v) TS = max(1, min(1.6, tonumber(v) or 1)) end
+  -- (the size set, alone: what to put back after another. K.textScale() has a phone's own lift in it as well)
+  function K.textSet() return TS end
   -- (what a text of `size` units is drawn at. On a phone (MV.lift, set by K.frame) small text is lifted towards a
   -- readable size, the smaller the more -- 3.2 units to 4.5, 4.6 to 5.4, 6.4 and up as they are -- so captions can
   -- be read and still look like captions; the player's text size counts for a little less on top of that.

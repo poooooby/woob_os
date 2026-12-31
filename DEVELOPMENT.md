@@ -71,6 +71,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/gb/map3d.lua` | The 3D map's model there: the outdoor maps built to scale |
 | `src/arrange.lua` | Arranging the home grid and the dock: the long press, carrying an app, `dockApps` / `homeApps` |
 | `src/gear_panel.lua` | The Kanto Gear's own host: Slots, R-Bay and the GTS on its screen, a battle's menus there (`gearMenus`) |
+| `src/gear_setup.lua` | Both of them wired for the Game Boy and the DS games (main.lua wires the GBA ones itself) |
 | `src/hint_keys.lua` | The hints' buttons as the player's own: keycaps for the bound keys, the controller's shapes, the plain caps on touch |
 | `src/sfx.lua` | The menus' own sounds, by part (`ui.move`, `ui.back` ...), or the game's in their place |
 | `src/fieldcall.lua` | A phone call in the field (Emerald): the banner that rings, the earpiece box, in place of the game's call window |
@@ -3006,6 +3007,18 @@ HeartGold / SoulSilver's lower screen.
   usual full-screen host. No stack layer: the battle asks its menus itself and hands them its buttons
   (`Sh.feedHost` -> `Gp.input`); `Sh.menuHost()` is where `Mn.closeOurs` finds it. A Gear app open there
   (locked in a battle) is closed under it and made again after (`gearApp`, `Gp.reopen`).
+- **The DS and the Game Boy games** (2026-12-31): `src/gear_setup.lua` (`SC.gear` in both mains) makes the panel before the
+  shell and hands the tiles over at `game.ready`. Their battles don't hand a menu its buttons, so `openOnGear` puts
+  `GearLayer` on the stack under `Sh.MAP_ID`: not opaque (`H.opaque` clears the Game Boy stand-in under it too), it takes the
+  buttons and the battle waits, drawn. Same id as the full-screen host's layer, so `H.cover` / `H.forward` work as ever;
+  `Sh.hostOpen()` counts it there. The game's own Bag / party panel isn't drawn meanwhile on the DS games, Battle UI on or
+  off (`deps.away` in `src/gen4|gen5/battleui.lua`: `Bu.hide` answers for the words, `impl.view` puts the panel by).
+- **Which side.** Kanto Gear gives a battle's commands its larger side and can swap back in the frame between a command and
+  our menu: `Gp.openBattle` takes the layout before (`was`) when it changed under `SWAP` seconds ago and was the larger.
+- **The text size round its draw** is saved with `K.textSet()`, the size set. `K.textScale()` has a phone's lift of small
+  words in it: put back from that, every word grew 12% a frame while a tall panel was up.
+- **Drivers:** scratchpad `hg_tiles.lua`, `hg_gearbattle.lua` (`BUI=`), `gbgear_driver.lua` (`BU_PART=gear`) with Kanto Gear's
+  `display_mode` set to combined; on engine 0.4.35 through `ssgo435.sh` / `carno435.sh`.
 - **The look.** Page `BATTLE_PAGE` 160 x 144 units (the Gear's own 10:9), a 720 x 648 picture on a separate
   display (the Gear's shape: its bars don't jump when the two take turns), text x1.35 (`K.setTextScale` round
   the Gear's draw, capped at 1.6). At 160 wide the party, Bag and summary take their narrow layouts; the Bag's

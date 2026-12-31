@@ -3,7 +3,8 @@
 --
 --   Bu = BattleUi(H, Gd, deps)   H the host (src/gen4/host.lua) ; deps: K, T, view (V) ; on() ; now() ; se(part) ;
 --     haptic(kind) ; log(fmt, ...) ; eff() -> "detailed" | "limited" | "off" ; numbers() ; save (mod.save: the species met) ;
---     text(bank, id) -> the cart's words ; covered(battle) -> a window of ours stands for the panel that's up
+--     text(bank, id) -> the cart's words ; covered(battle) -> a window of ours stands for the panel that's up ; away() -> it's on
+--     the Kanto Gear's screen
 --     pad() -> the touch panel (src/gen4/battlepad.lua) | nil: what it asks isn't asked here too
 --   Bu.peek(battle) what the game asks, for that panel, the option on or not ; Bu.follow(battle | nil) the species met
 --   Bu.wrap() ; Bu.hide(what, next, battle) the hooks battle.status_hud_visible ("hud") / battle.bottom_ui_visible ("text")
@@ -606,8 +607,11 @@ return function(H, Gd, deps)
   end
 
   -- ------- the game's asking, answered for it
+  local function away(b) return type(b) == "table" and deps.away ~= nil and deps.away() == true end
   function Bu.hide(what, nxt, b, ...)
     local yes = nxt(b, ...)
+    -- (what was asked for is up on the Kanto Gear's screen: the battle alone here, Battle UI on or not)
+    if what == "text" and away(b) then return false end
     if yes == false or type(b) ~= "table" or not ours(b) then return yes end
     passes = passes + 1
     seen = b
@@ -662,7 +666,7 @@ return function(H, Gd, deps)
   function impl.view(o, b, ...)
     local touch = pad()
     if touch and not b.panel then return touch.shows(o, b, ...) end
-    if not (b.panel and deps.covered and deps.covered(b) and ours(b)) then return o(b, ...) end
+    if not (b.panel and deps.covered and deps.covered(b) and (away(b) or ours(b))) then return o(b, ...) end
     local p = b.panel
     b.panel = nil
     local ok, err = pcall(o, b, ...)

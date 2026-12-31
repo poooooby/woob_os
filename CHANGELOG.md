@@ -76,6 +76,10 @@ them; and buttons made for a thumb.
   height and weight, and with its Register Owned on,
   counts what's in your party and Boxes as caught when it opens.
 - **R-Bay** sells Unova's legendary and mythical Pokémon as legends and myths.
+- **Kanto Gear on more games.** R//OCKET.EXE, R-Bay and the GTS are in its Silph Store on Red, Blue, Yellow, Gold, Silver,
+  Crystal, HeartGold and SoulSilver too, on the Gear's own screen. And a battle's Bag, Pokémon menu and summary open there
+  on all of them (Kanto Gear Battle Menus), with the battle left on the game's screen. Touch Battle stands aside for it on
+  HeartGold and SoulSilver, as on the GBA games.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your
   Pokémon on it, the Bag, Pokémon and Run; your moves in their types' colours with their PP; whom to aim at in a double
@@ -205,6 +209,8 @@ them; and buttons made for a thumb.
   last hint.
 - **The Pokémon menu**: ♂ and ♀ no longer touch the name.
 - **The Bag on an upright screen**: an item's description starts under its name.
+- **Kanto Gear's screen beside or under the game**: a menu opening there takes the larger side, where the battle's commands
+  were.
 
 ## [1.5.6] - 2026-12-29
 
