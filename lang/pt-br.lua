@@ -2952,6 +2952,7 @@ return {
     ["touch.tap"] = "Toque para continuar",
     ["dialogue.powder"] = "Pó de Berry",
     ["dialogue.floor"] = "Andar",
+    ["dialogue.savings"] = "Poupança",
     ["start.pokedex"] = "Pokédex",
     ["start.bag"] = "Bolsa",
     ["start.save"] = "Salvar",

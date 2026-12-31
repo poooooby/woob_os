@@ -3182,6 +3182,22 @@ answers to the game's box, whose font a translation can bring. A line too long t
 **Taps** set the game's own cursor and press A. Left to the game: battles, the Day Care's list, the Battle Frontier's
 exchange counters.
 
+**HeartGold / SoulSilver** (`src/gen4/dialogue.lua`, the same page, looks and scenes):
+
+- The field's state is plain fields of the game (`dialog`, `textTime`, `pages`, `prompt`, `no`, `list`, `toast`,
+  `showMoney` ...), and one function draws it: `Hud.draw`. `impl.draw` reads them (`take`), then lets it draw with its list
+  and money put out of its sight and `Hud.message / yesNo / arrow / focusIndicator` doing nothing (`inPass`), so the place's
+  name, the arrows, the caller's strip and its fades stay the game's. Everything put aside is given back, an error or not.
+- `textTime` counts bytes, its colour marks (`\4` and a digit) left out: each letter keeps the count it's shown at (`tx.at`).
+- Whose words: `Script.message` is wrapped to note each text's bank and number, `Game4.say` which text is said. The cart's
+  own text at that address (`original`: read past `cart.words`, where translations go) begins with its speaker, "Falkner: ":
+  `NAME` gives the look, `"name"` for people in the plain box. A name put in ("{1}: ") is the rival's when the value is
+  `player.rivalName`. Nobody named: the person talked to, by their trainer's class (`CLASS`) or sprite (`SPRITE`), or the
+  one they were named as earlier in the same script (`talk`; only one name so far, the same map's words, not a line that
+  begins with a name put in: "X received ..."). The numbers were found by walking every map's scripts in the cart.
+- Left to the game: both screens shown (the answers are buttons below), its menus' own words, a letter no font has.
+- 0.22 KB a frame while it types. Tests: `tests/gen4_dialogue_test.lua`.
+
 ### The battle UI (the option `battleUi`, off by default)
 
 `src/battleui.lua` (Bu, `X._test.battleUi`), its page `src/apps/battleui_view.lua`, effects `src/battleui_shaders.lua`.

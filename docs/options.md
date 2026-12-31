@@ -33,7 +33,7 @@ whichever place you changed last is the one that counts.
 | - Touch Battle | On / Off | Off | FireRed, LeafGreen, Ruby, Sapphire, Emerald, on a phone held upright: a battle's commands as big buttons in the space under the picture. Not with Kanto Gear, whose screen has a battle's commands. |
 | - Type Matchup | Detailed / Limited / Off | Limited | How well each move does, on the move buttons of Touch Battle and Battle UI. Detailed: the number, always. Limited: words, for species you've battled before or caught. WoobleDex's Type Hints turned off leaves them out too. |
 | - Touch START | On / Off | Off | FireRed, LeafGreen, Ruby, Sapphire, Emerald: START as big keys, at the foot of an upright screen or down the side of a wide one, other mods' entries included, and the save screen with it. Hold a key to move it (SELECT with a controller). Not while OmniUI draws the menu. |
-| - Dialogue | On / Off | Off | FireRed, LeafGreen, Ruby, Sapphire, Emerald: what people say, signs, Yes / No and lists of answers in WoobOS's theme, with a look of their own for trainers. Not in battles (Battle UI has those), nor while OmniUI draws the boxes. |
+| - Dialogue | On / Off | Off | FireRed, LeafGreen, Ruby, Sapphire, Emerald, HeartGold, SoulSilver: what people say, signs, Yes / No and lists of answers in WoobOS's theme, with a look of their own for trainers. Not in battles (Battle UI has those), nor while OmniUI draws the boxes. |
 | - Real Shops | On / Off | On | Off: every shop counter opens the game's own shop menu. |
 | - Poké Center | On / Off | On | The healing machine's monitor over the room while your team heals. Off: the game's machine alone. |
 | - Pokégear | On / Off | On | Gold, Silver and Crystal. Off: the game's own Pokégear. |

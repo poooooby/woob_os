@@ -2960,6 +2960,7 @@ return {
     ["touch.tap"] = "Trykk for å fortsette",
     ["dialogue.powder"] = "Bærpulver",
     ["dialogue.floor"] = "Etasje",
+    ["dialogue.savings"] = "Sparepenger",
     ["start.pokedex"] = "Pokédex",
     ["start.bag"] = "Veske",
     ["start.save"] = "Lagre",

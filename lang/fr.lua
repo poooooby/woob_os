@@ -2952,6 +2952,7 @@ return {
     ["touch.tap"] = "Touchez pour continuer",
     ["dialogue.powder"] = "Poudre de Baies",
     ["dialogue.floor"] = "Étage",
+    ["dialogue.savings"] = "Épargne",
     ["start.pokedex"] = "Pokédex",
     ["start.bag"] = "Sac",
     ["start.save"] = "Sauver",

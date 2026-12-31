@@ -179,7 +179,7 @@ return {
     type = "toggle",
     default = false,
     visible_if = { key = "modernUi", equals = true },
-    description = "FireRed, LeafGreen, Ruby, Sapphire and Emerald: what people say, signs, Yes / No and lists of answers in WoobOS's theme, with a look of their own for trainers: moving scenes for Gym Leaders, the Elite Four, Champions, rivals and the villain teams. Tap an answer to pick it, the box to go on. Not in battles, nor while OmniUI draws the boxes.",
+    description = "FireRed, LeafGreen, Ruby, Sapphire, Emerald, HeartGold and SoulSilver: what people say, signs, Yes / No and lists of answers in WoobOS's theme, with a look of their own for trainers: moving scenes for Gym Leaders, the Elite Four, Champions, rivals and the villain teams. Tap an answer to pick it, the box to go on. Not in battles, nor while OmniUI draws the boxes.",
   },
   {
     key = "realShops",

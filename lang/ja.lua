@@ -2953,6 +2953,7 @@ return {
     ["touch.tap"] = "タップで つづける",
     ["dialogue.powder"] = "きのみのこな",
     ["dialogue.floor"] = "かい",
+    ["dialogue.savings"] = "ちょきん",
     ["start.pokedex"] = "ずかん",
     ["start.bag"] = "バッグ",
     ["start.save"] = "レポート",

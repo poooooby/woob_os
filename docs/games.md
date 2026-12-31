@@ -57,7 +57,10 @@ backup of your save, and please report what you find.
 - **Battle UI** (an option, off by default): the HP boxes, words, commands, moves, targets and questions in WoobOS's theme,
   with the Pokémon in sight while you choose; double battles, the Safari Zone and the Bug-Catching Contest too. With both
   screens shown, and in link battles, recordings and the catching lesson, the game draws its own.
-- **Still the game's own:** its text boxes, title menu, evolution and catch scenes, and the Pokégear's map.
+- **Dialogue** (an option, off by default): what people say, signs, Yes / No, lists of answers and the money beside them in
+  WoobOS's theme. Gym Leaders, the Elite Four, the Champion, your rival and Team Rocket have a look of their own. With both
+  screens shown the game draws its own.
+- **Still the game's own:** its title menu, evolution and catch scenes, and the Pokégear's map.
 
 ## Item pictures on the Game Boy games
 

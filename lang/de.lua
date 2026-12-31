@@ -2953,6 +2953,7 @@ return {
     ["touch.tap"] = "Tippen zum Fortfahren",
     ["dialogue.powder"] = "Beerenpuder",
     ["dialogue.floor"] = "Etage",
+    ["dialogue.savings"] = "Ersparnisse",
     ["start.pokedex"] = "Pokédex",
     ["start.bag"] = "Beutel",
     ["start.save"] = "Sichern",

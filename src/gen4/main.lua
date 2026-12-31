@@ -22,13 +22,13 @@ return function(mod, loadSibling, fontData)
                battleWords = part("src/battle_words.lua"), battleShaders = part("src/battle_shaders.lua"),
                dialogueShaders = part("src/dialogue_shaders.lua"), look = part("src/look.lua"),
                titleShaders = part("src/title_shaders.lua"),
-               battleView = part("src/apps/battlepad_view.lua"), dialogueView = part("src/apps/dialogue_view.lua"),
+               battleView = part("src/apps/battlepad_view.lua"), dialogueView = part("src/apps/dialogue_view.lua"), dialogueLooks = part("src/dialogue_looks.lua"),
                battleUiView = part("src/apps/battleui_view.lua"), battleUiShaders = part("src/battleui_shaders.lua") }
   if not (makeKit and makeApps and makeDesktop and makeShell and makeHost) then return end
   -- the apps' models of this game's (src/gen4), and the shared windows and models over them
   local G4, W4, M4 = {}, {}, {}
   for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio",
-                       "offscreen", "battle", "battleui", "party", "bag", "menus", "realshop", "trainercard", "options" }) do
+                       "offscreen", "battle", "battleui", "dialogue", "party", "bag", "menus", "realshop", "trainercard", "options" }) do
     G4[k] = part("src/gen4/" .. k .. ".lua")
   end
   for _, k in ipairs({ "boxes", "boxes_view", "boxes_summary", "mail", "hall", "mart", "bank", "auction", "slots", "gts",
@@ -45,7 +45,7 @@ return function(mod, loadSibling, fontData)
   for k in ("theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops "
-    .. "battleUi battleNumbers touchMatchup"):gmatch("%S+") do FEATURES[k] = true end
+    .. "battleUi battleNumbers touchMatchup dialogueBoxes"):gmatch("%S+") do FEATURES[k] = true end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
   local T = makeI18n and makeI18n({
@@ -500,7 +500,27 @@ return function(mod, loadSibling, fontData)
     end
   end
   env.battleUi = function() return SC.bu ~= nil end
-  Sh = makeShell(mod, { touchKeep = SC.keep, battleUi = SC.bu, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+  -- what people say, signs and questions in WoobOS's look (src/gen4/dialogue.lua; the option "dialogueBoxes")
+  if G4.dialogue and SC.dialogueView and SC.dialogueLooks and SC.dialogueShaders and SC.battleView and SC.battleWords and SC.battleShaders
+      and env.gd and T then
+    local okD, errD = pcall(function()
+      local words = SC.battleWords(Kit, { shaders = SC.battleShaders, log = warn,
+        font = function(rel) return fontData and fontData(mod, mod.assets:path(rel)) or nil end,
+        fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
+      SC.dlgView = SC.dialogueView(Kit, env, { words = words, shaders = SC.dialogueShaders, log = warn,
+        keys = SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = warn }) })
+      SC.dlg = G4.dialogue(Host, env.gd, { K = Kit, T = T, view = SC.dlgView, looks = SC.dialogueLooks, now = env.now,
+        haptic = env.haptic, log = warn, has = Tf and Tf.has,
+        on = function() return SC.tree.on("dialogueBoxes", false) end,
+        tap = function(btn) if Host.game() then mod.input:tap(Host.game(), btn) end end })
+    end)
+    if not okD then
+      SC.dlg = nil
+      warn("no dialogue boxes: %s", tostring(errD))
+    end
+  end
+  env.dialogueBoxes = function() return SC.dlg ~= nil end
+  Sh = makeShell(mod, { touchKeep = SC.keep, battleUi = SC.bu, dialogue = SC.dlg, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         notify = Nt, tick = tick, session = session, townmap = TownMap, host = Host, frame = frame,
                         scenes = SC.host, map3d = env.map3d,
                         map3dOn = function() return env.map3d ~= nil and (not Settings or Settings.get("map3d", true) ~= false) end,
@@ -575,12 +595,14 @@ return function(mod, loadSibling, fontData)
       local okM, errM = pcall(SC.menus.install)
       if not okM then mod.log:warn("the game keeps its own menus: %s", tostring(errM)) end
     end
+    if SC.dlg and not SC.dlg.wrap() then mod.log:warn("the dialogue boxes keep their own look") end
     if SC.bu and not SC.bu.wrap() then mod.log:warn("some of a battle keeps its own look") end
     local ok, err = pcall(Sh.ready)
     if not ok then mod.log:warn("the PC keeps its own menu: %s", tostring(err)) end
   end)
   mod.events:on("map.entered", function() Sh.forget() end)
   mod.events:on("save.loaded", function()
+    if SC.dlg then SC.dlg.forget() end
     Sh.forget()
     if env.bx then env.bx.reload() end
     if Play then Play.resetBadges() end
@@ -609,6 +631,6 @@ return function(mod, loadSibling, fontData)
   end
   mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
                         settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host,
-                        sceneHost = SC.host, tree = SC.tree, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, options = SC.gameOptions, play = Play,
+                        sceneHost = SC.host, tree = SC.tree, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, options = SC.gameOptions, play = Play,
                         post = function(kind, data) if Nt then Nt.push(kind, data) end end }
 end
