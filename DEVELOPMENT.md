@@ -59,7 +59,8 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/pokenav.lua` | The PokéNav takeover: stand-in screens for every feature, which open our apps |
 | `src/townmap.lua` | The third host: the 3D map full screen in place of the game's Town Map / Fly map |
 | `src/gb/main.lua` | The Game Boy games' wiring (Red / Blue / Yellow, Gold / Silver / Crystal): main.lua hands over to it on generation 1 or 2 |
-| `src/gen4/main.lua`, `src/gen4/host.lua` | HeartGold / SoulSilver's wiring and host (generation 4) |
+| `src/ds/main.lua`, `src/ds/host.lua` | The DS games' wiring (generations 4 and 5) and what their hosts share |
+| `src/gen4/host.lua`, `src/gen5/host.lua` | HeartGold / SoulSilver's host, Black / White's |
 | `src/gen4/apps.lua`, `src/gen4/*.lua` | its apps' models, the shared windows' interfaces over the DS save and cart |
 | `src/api3.lua` | The engine's mod API 3: which hooks go on its converted buses, which on the plain one, and why |
 | `src/pick.lua` | `exports.boxes`: another mod asking the player for a Pokémon, on every game |
@@ -2100,13 +2101,31 @@ the engine's own checks.
 
 Test: `tests/api3_test.lua [game]` (the real loader, on Gen 1 / 2 / 3) and `tests/gen4_models_test.lua`'s "API 3" checks.
 
+## Black and White (2026-12-31)
+
+Branch `gen5`, made from `gen4`. A preview as below, on the same wiring: `src/ds/main.lua` takes a generation's parts from
+`src/gen4` or `src/gen5` by the same file names. `OWN` there is what Gen 5 has so far and `HAS5` its options; a part that isn't
+there leaves the game's own screen. Engine modules are `src.core.game5.*` only (`game4` ones are refused a mod here).
+
+- **The host** (`src/gen5/host.lua` over `src/ds/host.lua`): the same stack of mod screens. `H.playing` goes by
+  `game.background`: there's a player table on the title too. `game.options` is the options MENU here; the options are
+  `game.host` (`H.options()`, and `H.optionsGame()` for the shared readers).
+- **Events are coroutines** (`game:event`, `game:resume`), and the game's screens run in them. A PC anywhere is
+  `Apps.pc(g)` inside one: ours opens the desktop there and yields (`waiting`), resumed with a function to run one of the
+  game's screens in the same event (`H.run`), or with nothing once logged off. From WoobPad there's no event: `H.run`
+  begins one, and puts the field menu back after it.
+- **WoobPad**: the field menu has six keys at most, all taken from the Trainer Card on, and a mod's extra row goes under
+  OPTIONS. So `Menu.press / tap / draw` are wrapped for SELECT and a button at the foot (88..136: EXIT is before it, the
+  Ready list's Y after).
+- Test `tests/gen5_host_test.lua`.
+
 ## HeartGold and SoulSilver (2026-12-30)
 
 Branch `gen4`. A preview, and called one wherever players read about it: the engine's DS support is unfinished and will
 break under us; we follow it, or send it a PR. The DS games take only a mod of API 3 that names them (`"api": 3`,
 `"gen4"` in `games`): "API 3" below.
 
-- **What there is**: the PC's desktop, WoobPad, Settings, themes, languages, notifications and the apps (below). `FEATURES` in `src/gen4/main.lua` is the list: the engine's options page keeps only those rows, and the Settings
+- **What there is**: the PC's desktop, WoobPad, Settings, themes, languages, notifications and the apps (below). `FEATURES` in `src/ds/main.lua` is the list: the engine's options page keeps only those rows, and the Settings
   app asks `env.has(id)` for its sections and rows. A new feature adds its option there.
 - **The host** (`H`, the same interface as `src/gb/host.lua`): states on `game.stack` (`dsCanvas`); while one's there
   `Game4:step` runs nothing else, and `render.hud` still draws over the whole window, both screens. `H.free` is

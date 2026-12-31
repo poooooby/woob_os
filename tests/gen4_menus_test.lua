@@ -56,7 +56,7 @@ game.world = { tile = function() return 0 end, level = function() return true en
 end }
 local began
 game.events = { begin = function(_, id, _, vars) began = { id, vars } end }
-local H = load("src/gen4/host.lua")({ game = game }, { require = require, log = { warn = function(_, ...) print("warn", string.format(...)) end } })
+local H = load("src/gen4/host.lua")({ game = game }, { base = load("src/ds/host.lua"), require = require, log = { warn = function(_, ...) print("warn", string.format(...)) end } })
 local T = load("src/i18n.lua")({ read = function(path) local f = io.open(ROOT .. path, "rb") if not f then return nil end
   local d = f:read("*a") f:close() return d end, list = function() return { "en.lua" } end, log = function() end })
 T.set("en")

@@ -1,7 +1,7 @@
 # What each game has
 
-WoobOS works on Gen1Recomp's eleven Game Boy and GBA games, with HeartGold and SoulSilver as a
-[preview](#heartgold-and-soulsilver-preview). The desktop, WoobPad, most apps, the 3D map, OPTIONS and the
+WoobOS works on Gen1Recomp's eleven Game Boy and GBA games, with [HeartGold and
+SoulSilver](#heartgold-and-soulsilver-preview) and [Black and White](#black-and-white-preview) as previews. The desktop, WoobPad, most apps, the 3D map, OPTIONS and the
 modern [Bag, Pokémon menu and summary](in-game.md) are the same everywhere, with each game's own Pokémon, items
 and moves. A few things depend on what the game itself had.
 
@@ -75,6 +75,15 @@ backup of your save, and please report what you find.
 - **Evolutions, a first catch's Pokédex page and nicknames** full screen, with the summary to pick a move to forget. With
   both screens shown they're the game's own.
 - **Still the game's own:** the Pokégear's map.
+
+## Black and White (preview)
+
+A preview too, and an early one: expect gaps, and keep a backup of your save.
+
+- **The PC and WoobPad**, on one screen or two, with the themes, wallpapers, languages and Settings. WoobPad is on
+  SELECT in the field menu, and on the Pad button at its foot.
+- **Boxes and Classic PC** open the game's own, and the desktop comes back after them.
+- **Still the game's own:** everything else.
 
 ## Item pictures on the Game Boy games
 

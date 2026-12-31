@@ -95,9 +95,9 @@ return function(mod)
     if gb then return gb(mod, loadSibling, optionsRow, fontData) end
     return
   end
-  -- (HeartGold, SoulSilver: src/gen4/main.lua, the same again over the DS games' host)
-  if mod.generation == 4 then
-    local ds = loadSibling(mod, "src/gen4/main.lua")
+  -- (HeartGold, SoulSilver, Black, White: src/ds/main.lua, the same again over the DS games' host)
+  if mod.generation == 4 or mod.generation == 5 then
+    local ds = loadSibling(mod, "src/ds/main.lua")
     if ds then return ds(mod, loadSibling, fontData) end
     return
   end

@@ -1,7 +1,8 @@
 -- HeartGold and SoulSilver's pieces for the shell (src/shell.lua's deps.host), as src/gb/host.lua is the Game Boy
 -- games': the DS games' stack of mod screens, sounds, the free test, the PC and the START menu's row.
 --
---   H = Host(mod, deps)   deps: require, log, ui (src/sfx.lua's), padOn(), enabled() -> the option Desktop
+--   H = Host(mod, deps)   deps: base (src/ds/host.lua: what's under these), require, log, ui (src/sfx.lua's),
+--                         enabled() -> the option Desktop
 --   H.game() / H.session()   the engine's Game4, its player (the save: party, money, name ...)
 --   H.push / pop / has / isTop / top / opaque   one state a layer id on game.stack: while one's there the engine
 --                            stops the field and its presses, and hands us the buttons
@@ -12,34 +13,19 @@
 --   H.startRows(list, row)   WoobPad in the Pokegear's place (the Pokegear is an app on it), else among OPTIONS' rows
 
 return function(mod, deps)
-  local H = { gen = 4, family = "gen4" }
-  local req, log = deps.require or require, deps.log
+  local H = deps.base(mod, deps)
+  H.gen, H.family = 4, "gen4"
+  local engine, warn, holdUntil = H.engine, H.warn, H.holdUntil
   -- (scr_seq 3's script for a PC, whichever Center: src.core.game4.field.Events' tile 131, faced from below)
   H.PC_SCRIPT = 2010
   local Sh
 
-  local kept = {}
-  local function engine(name)
-    if kept[name] ~= nil then return kept[name] or nil end
-    local ok, m = pcall(req, name)
-    m = ok and type(m) == "table" and m or nil
-    -- (not found while loading isn't not found for good)
-    if m then kept[name] = m end
-    return m
-  end
-  H.engine = engine
-  local function warn(fmt, ...) if log then log:warn(fmt, ...) end end
-
-  local cur = mod.game
-  function H.bind(game) if type(game) == "table" then cur = game end end
-  function H.game() return cur end
-  function H.session()
-    local g = cur
-    -- (none on the title: its Continue holds a save not yet in play)
-    if type(g) ~= "table" or g.title then return nil end
-    return type(g.player) == "table" and g.player or nil
-  end
+  -- (none on the title: its Continue holds a save not yet in play)
+  function H.playing(g) return not g.title end
+  -- (the engine's own test)
+  function H.roams(g) return g:roaming() end
   function H.gameId()
+    local cur = H.game()
     local v = type(cur) == "table" and tostring(cur.version or "") or ""
     return v:find("soulsilver", 1, true) and "soulsilver" or "heartgold"
   end
@@ -47,122 +33,10 @@ return function(mod, deps)
   -- ------- sounds: the apps' Gen 3 names as the DS game's sequences; one it hasn't is quiet (our own cover the menus)
   H.SFX = { SE_SELECT = 1500, SE_BAG_CURSOR = 1500, SE_PIN = 1500, SE_BALL_CLICK = 1500, SE_PC_ON = 1547, SE_PC_LOGIN = 1548,
             SE_PC_OFF = 1549, SE_POKENAV_ON = 1548, SE_POKENAV_CALL = 2168, SE_POKENAV_HANG_UP = 2170 }
-  function H.sfx(id)
-    local a = cur and cur.audio
-    if id and a and a.effect then pcall(a.effect, a, id) end
-  end
-  function H.se(name, alt)
-    if deps.ui then
-      name = deps.ui.play(name, alt)
-      if not name then return end
-    end
-    H.sfx(H.SFX[name])
-  end
-  function H.prewarm() end
-
-  -- ------- the stack
-  local states = {}
-  local function list()
-    local s = cur and cur.stack
-    return s and s.states or nil
-  end
-  local function indexOf(st)
-    local l = list()
-    for i = l and #l or 0, 1, -1 do if l[i] == st then return i end end
-    return nil
-  end
-  local function update(self)
-    local input = cur and cur.input
-    if input and self.layer and self.layer.handleInput then self.layer.handleInput(input) end
-  end
-  -- (the game's picture under a full screen of ours: black, by the engine for an opaque state)
-  local function draw() end
-  local function stateFor(id)
-    local st = states[id]
-    if not st then
-      st = { woobOs = id, dsCanvas = true, update = update, draw = draw }
-      states[id] = st
-    end
-    return st
-  end
-  function H.push(id, layer, over)
-    local st = stateFor(id)
-    st.layer, st.isOpaque = layer, not over
-    if indexOf(st) then return true end
-    local stk = cur and cur.stack
-    if not (stk and stk.push) then return false end
-    local ok, err = pcall(stk.push, stk, st)
-    if not ok then warn("the desktop could not open: %s", tostring(err)) return false end
-    return true
-  end
-  function H.pop(id)
-    local st = states[id]
-    if st then st.covered = nil end
-    local i = st and indexOf(st)
-    if not i then return end
-    local l = list()
-    if i == #l then pcall(cur.stack.pop, cur.stack) else table.remove(l, i) end
-  end
-  function H.opaque(id, yes)
-    local st = states[id]
-    if st then st.isOpaque = yes and true or false end
-  end
-  -- (a screen of the game's over one of ours: ours off the stack, so that one has the buttons, and still open)
-  function H.cover(id, yes)
-    local st = states[id]
-    if not st or (st.covered == true) == yes then return end
-    if yes then
-      H.pop(id)
-      st.covered = true
-    else
-      st.covered = nil
-      H.push(id, st.layer, not st.isOpaque)
-    end
-  end
-  function H.covered(id) return states[id] ~= nil and states[id].covered == true end
-  function H.has(id) return states[id] ~= nil and (states[id].covered == true or indexOf(states[id]) ~= nil) end
-  function H.top()
-    local l = list()
-    return l and l[#l] or nil
-  end
-  function H.isTop(id) return states[id] ~= nil and H.top() == states[id] end
-  function H.mine(s)
-    for _, st in pairs(states) do if st == s then return true end end
-    return false
-  end
-  function H.noId(t) return t end
-
-  -- the player free to move in the field: the engine's own test, and no mod's screen up
-  function H.free(game)
-    game = game or cur
-    if type(game) ~= "table" or type(game.roaming) ~= "function" then return false end
-    local s = game.stack
-    if s and s.states and #s.states > 0 then return false end
-    local ok, yes = pcall(game.roaming, game)
-    return ok and yes == true
-  end
-
   -- ------- the game's screens opened over ours
-  local pending = nil
-  function H.hold(reopen) pending = { f = reopen } end
-  function H.tick(game)
-    H.bind(game)
-    if H.onTick then H.onTick() end
-    local p = pending
-    if not p then return end
-    -- (its own callback had ours back already)
-    if Sh and Sh.hostOpen and Sh.hostOpen() then pending = nil return end
-    local ok, over = pcall(p.over or H.free, cur)
-    if ok and over then
-      pending = nil
-      p.f()
-    end
-  end
-  local function holdUntil(over) if pending then pending.over = over end end
-
   -- (each with back(): the shell's reopen; an error before it's up throws, and the shell has ours back)
   function H.boxes(back)
-    local g, PC = cur, engine("src.core.game4.field.PC")
+    local g, PC = H.game(), engine("src.core.game4.field.PC")
     if not (PC and PC.new) then error("no Boxes", 0) end
     -- (mode 2, Move Pokemon: the party and every box)
     local pc
@@ -177,7 +51,7 @@ return function(mod, deps)
   end
   -- (the naming screen, as the field shows one: a box's name; `done` once it's answered)
   function H.naming(screen, done)
-    local g = cur
+    local g = H.game()
     screen.onAccept = function(...)
       if g.namingScreen == screen then g.namingScreen = nil end
       done(...)
@@ -187,13 +61,13 @@ return function(mod, deps)
   end
   local origBegin
   function H.gamePc()
-    local ev = cur and cur.events
+    local ev = H.game() and H.game().events
     if not (origBegin and ev and origBegin(ev, H.PC_SCRIPT)) then error("the PC's script didn't start", 0) end
     holdUntil(function(g) return not (g.events and g.events.thread) and H.free(g) end)
   end
   local CARDS = { [0] = "settings", "radio", "map", "phone" }
   function H.gear()
-    local g, Menu = cur, engine("src.core.game4.FieldMenu")
+    local g, Menu = H.game(), engine("src.core.game4.FieldMenu")
     -- (from the START menu: it comes back under us as it was)
     local was = g.menu
     g.menu = nil
@@ -218,9 +92,9 @@ return function(mod, deps)
   function H.openPc()
     if not Sh or (deps.enabled and not deps.enabled()) then return false end
     local s = H.session()
-    if not (s and H.free(cur)) then return false end
+    if not (s and H.free(H.game())) then return false end
     local Phone = engine("src.core.game4.field.Phone")
-    if Phone and Phone.stop then pcall(Phone.stop, cur) end
+    if Phone and Phone.stop then pcall(Phone.stop, H.game()) end
     H.sfx(H.SFX.SE_PC_ON)
     return Sh.openDesktop({ session = s, onClose = function()
       if not (deps.ui and deps.ui.shut and deps.ui.shut()) then H.sfx(H.SFX.SE_PC_OFF) end
@@ -228,7 +102,7 @@ return function(mod, deps)
   end
   -- (once per process on the engine's module, calling this instance)
   function H.ready(shell)
-    Sh = shell
+    Sh, H.shell = shell, shell
     local Ev = engine("src.core.game4.field.Events")
     if not (Ev and type(Ev.begin) == "function") then
       warn("the PC's script wasn't found: the PC keeps its own menu")
@@ -250,7 +124,7 @@ return function(mod, deps)
     H.takeMap()
     w.id = H.PC_SCRIPT
     w.impl = function(ev)
-      if not cur or cur.events ~= ev then return false end
+      if not H.game() or H.game().events ~= ev then return false end
       return H.openPc()
     end
     return true
@@ -299,7 +173,7 @@ return function(mod, deps)
   -- ------- the Pokedollar sign, from the cart's own font (its "$"): px a font size -> its width; draw or only measure
   local SIGN_EM, SIGN_DROP = 13, 0.02
   local function signOf()
-    local f, Font = cur and cur.font, engine("src.core.game4.Font")
+    local f, Font = H.game() and H.game().font, engine("src.core.game4.Font")
     local id = f and Font and Font.id and Font.id("$")
     if not id then return nil end
     -- (its pictures are made by its first draw)
@@ -323,7 +197,7 @@ return function(mod, deps)
   -- ------- the START menu
   local function ringing()
     local Phone = engine("src.core.game4.field.Phone")
-    local ok, r = pcall(Phone and Phone.ringing or error, cur)
+    local ok, r = pcall(Phone and Phone.ringing or error, H.game())
     return ok and r ~= nil and r ~= false
   end
   function H.startRows(rows, row)
@@ -367,6 +241,5 @@ return function(mod, deps)
     return rows
   end
 
-  function H.install() end
   return H
 end

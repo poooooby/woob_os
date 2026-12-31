@@ -144,7 +144,7 @@ do
   local on, asked = true, nil
   local G = { version = GAME, player = p, stack = { states = {} }, events = {} }
   local make = load("src/gen4/host.lua")
-  local host = make({ game = G }, { enabled = function() return on end,
+  local host = make({ game = G }, { base = load("src/ds/host.lua"), enabled = function() return on end,
     require = function(name) return MODULES[name] or {} end })
   local opens = true
   host.ready({ hostOpen = function() return false end, openMapScreen = function(o) asked = o return opens end })

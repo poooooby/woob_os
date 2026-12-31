@@ -23,8 +23,9 @@ function game:roaming() return not (self.menu or self.pc or self.events.thread o
 
 local on = true
 local make = assert(loadfile("mods/woob_os/src/gen4/host.lua"))()
+local base = assert(loadfile("mods/woob_os/src/ds/host.lua"))()
 local function host()
-  return make({ game = game }, { require = function(name) return assert(MODULES[name], name) end, enabled = function() return on end })
+  return make({ game = game }, { base = base, require = function(name) return assert(MODULES[name], name) end, enabled = function() return on end })
 end
 local H = host()
 local opened, isOpen = 0, false

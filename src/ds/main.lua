@@ -1,14 +1,22 @@
--- WoobOS on HeartGold and SoulSilver (Gen 4): the same kit, desktop, WoobPad, notifications and settings as the other
--- games (main.lua), over the DS games' host (src/gen4/host.lua). Their own models -- boxes, bag, party, Pokedex -- aren't
--- here yet: an app on the PC opens the game's own screen for those, and FEATURES says what the Settings app may offer.
+-- WoobOS on the DS games, HeartGold / SoulSilver (Gen 4) and Black / White (Gen 5): the same kit, desktop, WoobPad, notifications and settings as the other
+-- games (main.lua), over the DS games' host (src/ds/host.lua). A generation's own parts are in src/gen4 and src/gen5 under
+-- the same names (OWN: what Gen 5 has of them so far): what isn't there leaves the game's own screen, and FEATURES says what
+-- the Settings app and the options may offer.
 --
---   gen4(mod, loadSibling, fontData)   called from main.lua when mod.generation is 4
+--   ds(mod, loadSibling, fontData)   called from main.lua when mod.generation is 4 or 5
+
+-- what Black / White have so far, by file name
+local OWN = { host = true }
 
 return function(mod, loadSibling, fontData)
-  local gen = 4
+  local gen = mod.generation == 5 and 5 or 4
   local function part(path) return loadSibling(mod, path) end
+  local function own(name)
+    if gen == 5 and not OWN[name] then return nil end
+    return part("src/gen" .. gen .. "/" .. name .. ".lua")
+  end
   local makeKit, makeApps = part("src/ui_kit.lua"), part("src/apps.lua")
-  local makeDesktop, makeShell, makeHost = part("src/desktop.lua"), part("src/shell.lua"), part("src/gen4/host.lua")
+  local makeDesktop, makeShell, makeHost = part("src/desktop.lua"), part("src/shell.lua"), own("host")
   local makeI18n, makeSettings = part("src/i18n.lua"), part("src/settings.lua")
   local makeWall, settingsWindow = part("src/wallpaper.lua"), part("src/apps/settings.lua")
   local Arrange, Icons = part("src/arrange.lua"), part("src/icons.lua")
@@ -16,7 +24,7 @@ return function(mod, loadSibling, fontData)
   local makeTownMap = part("src/townmap.lua")
   -- (the 3D map: the shared window and drawing over this game's own land, src/gen4/map3d.lua / map3d_land.lua)
   local MAP = { scene = part("src/map3d/scene.lua"), render = part("src/map3d/render.lua"), marks = part("src/marks.lua"),
-                model = part("src/gen4/map3d.lua"), land = part("src/gen4/map3d_land.lua") }
+                model = own("map3d"), land = own("map3d_land") }
   local SC = { controlsScreen = part("src/controls_screen.lua"), touchKeep = part("src/touchkeep.lua"),
                hintKeys = part("src/hint_keys.lua"), haptics = part("src/haptics.lua"), sfx = part("src/sfx.lua"),
                battleWords = part("src/battle_words.lua"), battleShaders = part("src/battle_shaders.lua"),
@@ -31,7 +39,7 @@ return function(mod, loadSibling, fontData)
   local G4, W4, M4 = {}, {}, {}
   for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio",
                        "offscreen", "battle", "battleui", "dialogue", "title", "newgame", "startpad", "battlepad", "scenes", "party", "bag", "menus", "realshop", "trainercard", "options" }) do
-    G4[k] = part("src/gen4/" .. k .. ".lua")
+    G4[k] = own(k)
   end
   for _, k in ipairs({ "boxes", "boxes_view", "boxes_summary", "mail", "hall", "mart", "bank", "auction", "slots", "gts",
                        "challenges", "errands", "news", "appstore", "summary_ctl", "type_art", "pokedex", "pokedex_view", "phone", "radio",
@@ -44,16 +52,18 @@ return function(mod, loadSibling, fontData)
 
   -- what there is of WoobOS here: the options' rows (the engine's own list and the Settings app's) and that app's sections
   local FEATURES = {}
-  for k in ("theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
+  local HAS5 = "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
+    .. "language wallpaper display watch game features"
+  for k in (gen == 5 and HAS5 or "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops fieldGps "
     .. "mapObjectives pokecenter menuEvolution menuCatch touchBattle battleUi battleNumbers touchMatchup dialogueBoxes titleMenu touchStart"):gmatch("%S+") do FEATURES[k] = true end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
-  G4.gps = { make = part("src/gen4/gps.lua"), graph = part("src/gps/graph.lua"), route = part("src/gps/route.lua"),
-             arrow = part("src/gps/arrow.lua"), reader = part("src/gps/read4.lua") }
-  G4.center = { probe = part("src/gen4/pokecenter.lua"), monitor = part("src/healmon.lua") }
-  G4.objectives = { make = part("src/gen4/objectives.lua"), view = part("src/map3d/objectives_view.lua"),
+  G4.gps = { make = own("gps"), graph = part("src/gps/graph.lua"), route = part("src/gps/route.lua"),
+             arrow = part("src/gps/arrow.lua"), reader = gen == 4 and part("src/gps/read4.lua") or nil }
+  G4.center = { probe = own("pokecenter"), monitor = part("src/healmon.lua") }
+  G4.objectives = { make = own("objectives"), view = part("src/map3d/objectives_view.lua"),
                     shopKind = part("src/map3d/shop_kind.lua") }
   local T = makeI18n and makeI18n({
     read = function(path) return mod:read(path) end,
@@ -86,7 +96,7 @@ return function(mod, loadSibling, fontData)
       local a = g and g.audio
       return a and tonumber(a.sfxGain) or 1
     end }) or nil
-  local Host = makeHost(mod, { ui = SC.ui, require = require, log = mod.log,
+  local Host = makeHost(mod, { base = part("src/ds/host.lua"), ui = SC.ui, require = require, log = mod.log,
                                enabled = function() return option("desktop", true) ~= false end })
   local engine = Host.engine
   if T then T.strings = function() return engine("src.core.Strings") end end
@@ -183,8 +193,8 @@ return function(mod, loadSibling, fontData)
     setOption = function(key, v)
       local MS, game = engine("src.mods.ManagerState"), Sh and Sh.game and Sh.game()
       if not (MS and MS.new and game) then return false end
-      -- (its game's save holds the options; a DS game's `save` is a function, the options game.options)
-      local as = setmetatable({ save = { options = game.options }, writeOptions = function() return game:writeOptions() end },
+      -- (its game's save holds the options; a DS game's `save` is a function, the options the host's to say)
+      local as = setmetatable({ save = { options = Host.options() }, writeOptions = function() return game:writeOptions() end },
                               { __index = game })
       local ok, err = pcall(function() MS.new(as):setOption(mod.id or "woob_os", key, v) end)
       if not ok then mod.log:warn("the option %s couldn't be set: %s", tostring(key), tostring(err)) end
@@ -192,14 +202,14 @@ return function(mod, loadSibling, fontData)
       return ok
     end,
   }
-  -- (the DS games keep their options where Gen 3's are, game.options: gen = 3 to the shared readers)
+  -- (the DS games' options as Gen 3's are, game.options: gen = 3 to the shared readers, Host.optionsGame the game)
   if SC.haptics then
     SC.hp = SC.haptics(engine, { gen = 3, now = env.now, on = function() return option("haptics", true) ~= false end,
       device = function()
         if env.hintKeys then return (env.hintKeys.now()) end
         return "keys"
       end,
-      game = function() return Host.game() end })
+      game = Host.optionsGame })
     env.haptics = SC.hp
     env.sfx = SC.ui
   end
@@ -212,7 +222,7 @@ return function(mod, loadSibling, fontData)
   local Desktop, Watch
   local Nt
   -- (src/gen4/apps.lua: every app's model on env, over this game's save)
-  local makeModels = part("src/gen4/apps.lua")
+  local makeModels = own("apps")
   local Play = makeModels and makeModels({
     mod = mod, env = env, host = Host, kit = Kit, T = T, settings = Settings, option = option, load = part, warn = warn,
     game = G4, shared = M4, windows = W4,
@@ -324,11 +334,11 @@ return function(mod, loadSibling, fontData)
                     available = function(ctx) return env.radio.available(ctx.session or session()) end, window = W4.radio })
   end
   -- the Pokegear (Map, Phone, Radio), once the player has it: WoobPad has its button in the START menu
-  Apps.register({ id = "pokegear", labelKey = "app.pokegear", label = "Pokégear", glyph = "phone", color = { 52, 199, 89 },
+  if Host.gear then Apps.register({ id = "pokegear", labelKey = "app.pokegear", label = "Pokégear", glyph = "phone", color = { 52, 199, 89 },
                   order = 24, available = function(ctx)
                     local s = ctx.session or session()
                     return ctx.mode == "pad" and s ~= nil and s.gear == true
-                  end, open = function(ctx) ctx.over(Host.gear) end })
+                  end, open = function(ctx) ctx.over(Host.gear) end }) end
   Nt = makeNotify and makeNotify({
     K = Kit, T = T, now = env.now, epoch = os.time, apps = Apps, monIcon = env.monIcon,
     -- (a banner's sound alone: nothing felt in the hand while walking about)
@@ -490,7 +500,7 @@ return function(mod, loadSibling, fontData)
     env.optionsScreen = SC.options
     env.controlsScreen = SC.controlsScreen(engine, { Os = SC.options, T = T, gen = 4, log = warn })
     env.hintKeys = SC.hintKeys(engine, { Ct = env.controlsScreen, gen = 3,
-      game = function() return Host.game() end,
+      game = Host.optionsGame,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end })
     Kit.setHintKeys(env.hintKeys.now)
     -- (shown at all: the option Button Hints, read with the text size; Auto: not while playing by touch alone)
