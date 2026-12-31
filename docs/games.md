@@ -45,7 +45,7 @@ backup of your save, and please report what you find.
 - **The 3D map** of Johto and Kanto, made of the game's own land, buildings and light, day and night. It's an app on the PC
   and WoobPad, and it opens for Fly and for the map on a Pokémon Center's wall (**START** there for the game's own). It
   turns as far as the land has sides to show. Markers work, and the [GPS](map.md) knows both regions, their roadblocks and
-  the ways between them; objectives don't come with these two games.
+  the ways between them. Its [objectives](map.md) list each place's story moments, Gyms, key items, people and shops.
 - **The modern Pokémon menu, summary and Bag** from the START menu: field moves, items, TMs, evolution stones, held items
   and letters. The Bag's eight pockets are pictures along the top.
   They open in battles too, with each Ball's chance to catch and how each Pokémon fares against the one it would face,

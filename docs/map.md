@@ -31,8 +31,8 @@ its close button, the 3D button, pinch and drag.
 
 ## ✅ Objectives
 
-On every game but HeartGold and SoulSilver, a window at the top right lists what the place under the cursor holds: its story moments,
-its Gym Leader (and the Elite Four at the League), the key items handed out there, its notable people (Move
+On every game, a window at the top right lists what the place under the cursor holds: its story moments, its
+Gym Leader (and the Elite Four at the League), the key items handed out there, its notable people (Move
 Tutors, the Move Relearner and Deleter, the Name Rater, the Day Care, in-game trades, Goldenrod's Lucky Number
 show) and its shops. A department store's floors and Slateport's market stalls say what each counter sells
 (Dept Store - TMs - 4F, Market - Vitamins), and someone selling a single thing is listed as a vendor (Vendor -

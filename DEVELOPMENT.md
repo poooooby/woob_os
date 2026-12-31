@@ -2147,7 +2147,7 @@ break under us; we follow it, or send it a PR. The DS games take only a mod of A
     Johto and Kanto can't be flown between, as on the game's map.
   - The host wraps `FlyMap.new` (`H.takeMap`): Fly from the party menu and the Centers' wall map open ours; the answer
     goes back as the game's does. The Pokégear's own map card is left alone.
-  - Its GPS is under "The GPS". No objectives there yet. A mod can't use `ffi`: the meshes are filled with `setVertex`, in slices.
+  - Its GPS is under "The GPS", its objectives under "The map's objectives". A mod can't use `ffi`: the meshes are filled with `setVertex`, in slices.
   - The engine at 0.4.23 crashes as any Fly takes off, with no mod on: `Game4:field` takes `Show.camera` (a zoom's record)
     for a doorway's `camera()` (`self.scene.passage`). Its own to fix; scratchpad `hg_rawfly.lua` shows it, and
     `hg_fly.lua` stands in for it to test ours.
@@ -2848,6 +2848,16 @@ Red at Mt. Silver: the object whose own script `loadtrainer`s class RED, a story
 flag (`EVENT_RED_IN_MT_SILVER`: set at a new game, cleared by the Hall of Fame, set again when he's beaten) and
 `EVENT_BEAT_CHAMPION_LANCE` are (`all`). The Lucky Number Show is its own kind (`lucky`).
 Tests: tests/gb_test.lua's last block (`OBJ_DUMP=1` prints every place's list).
+
+HeartGold / SoulSilver's are `src/gen4/objectives.lua` (test `tests/gen4_objectives_test.lua`): every map's objects, signs, steps
+and arrival scripts, read with the engine's own command tables (`field/Opcodes`, `field/ops/Index`: names and widths, nothing
+run), about 0.2 s in 3 ms slices, begun the first time the map asks. Every branch is followed but the other version's
+(`GetGameVersion`), each way with what it holds: `0x8004` is the item the shared scripts hand out (`CallStd` 2008 / 2033),
+2048-2050 open a Mart, 2052-2054 a counter by number, `0x8001` a vending machine's choice. A thing's mark is the first
+flag its script sets after, else a variable moved on; flags a new game starts with (script file 149) hide somebody and
+are never one. Leaders go by trainer class and `badgeSet` (the Dojo's rematches left out), the Elite Four by their
+rooms' flags 228-231, `BEATS` by hand: the flag or variable each beat's own script sets. Stock is worded from item numbers,
+never names.
 
 `src/map3d/objectives.lua` (Ob) reads each map's own scripts once per game (objects', signs', steps' and map scripts,
 their `goto` / `call` jumps and the scripts a `trainerbattle` goes on to; never the shared `Common_` / `Std_` /

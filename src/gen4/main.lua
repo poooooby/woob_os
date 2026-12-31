@@ -46,11 +46,13 @@ return function(mod, loadSibling, fontData)
   for k in ("theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops fieldGps "
-    .. "menuEvolution menuCatch battleUi battleNumbers touchMatchup dialogueBoxes titleMenu"):gmatch("%S+") do FEATURES[k] = true end
+    .. "mapObjectives menuEvolution menuCatch battleUi battleNumbers touchMatchup dialogueBoxes titleMenu"):gmatch("%S+") do FEATURES[k] = true end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
   G4.gps = { make = part("src/gen4/gps.lua"), graph = part("src/gps/graph.lua"), route = part("src/gps/route.lua"),
              arrow = part("src/gps/arrow.lua"), reader = part("src/gps/read4.lua") }
+  G4.objectives = { make = part("src/gen4/objectives.lua"), view = part("src/map3d/objectives_view.lua"),
+                    shopKind = part("src/map3d/shop_kind.lua") }
   local T = makeI18n and makeI18n({
     read = function(path) return mod:read(path) end,
     list = function(dir) return mod:list(dir) end,
@@ -244,6 +246,22 @@ return function(mod, loadSibling, fontData)
       invert = function() return option("mapInvertX", false) == true, option("mapInvertY", false) == true end,
     }
     if MAP.marks then env.marks = MAP.marks({ save = mod.save }) end
+    -- (the places' objectives, read a little each frame: src/gen4/objectives.lua)
+    local o4 = G4.objectives
+    if o4.make and o4.view and T then
+      local okO, Ob = pcall(o4.make, Host, Gd, { T = T, log = warn, shopKind = o4.shopKind and o4.shopKind() or nil,
+        sections = function() return env.map3d.model.sections() end })
+      if okO then
+        SC.objectives = Ob
+        env.objectives = {
+          at = Ob.at, reset = Ob.reset, index = Ob.index, view = o4.view(Kit, T),
+          mode = function()
+            local m = option("mapObjectives", "on")
+            return (m == "spoilers" or m == "off") and m or "on"
+          end,
+        }
+      else warn("no objectives: %s", tostring(Ob)) end
+    end
     -- (the GPS: src/gen4/gps.lua; the map works without it)
     local g4 = G4.gps
     if g4.make and g4.graph and g4.route and g4.reader then
@@ -447,6 +465,8 @@ return function(mod, loadSibling, fontData)
       local g = Host.game()
       SC.gps.step(g ~= nil and Sh ~= nil and Sh.free(g))
     end
+    -- (once the map has asked: a slice a frame until they're all read)
+    if SC.objectives then SC.objectives.step(0.003) end
   end
 
   -- the screens' look (src/look.lua): the kit's shared pieces in the dialogue boxes' frames, keys and lettering
@@ -747,6 +767,6 @@ return function(mod, loadSibling, fontData)
   end
   mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
                         settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host,
-                        sceneHost = SC.host, scenes = SC.scenes, gps = SC.gps, tree = SC.tree, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, titleMenu = SC.tt, newGame = SC.ng, newGameView = SC.ngView, newGamePort = SC.ngPort, titleView = SC.ttView, titlePort = SC.ttPort, options = SC.gameOptions, play = Play,
+                        sceneHost = SC.host, scenes = SC.scenes, gps = SC.gps, objectives = SC.objectives, tree = SC.tree, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, titleMenu = SC.tt, newGame = SC.ng, newGameView = SC.ngView, newGamePort = SC.ngPort, titleView = SC.ttView, titlePort = SC.ttPort, options = SC.gameOptions, play = Play,
                         post = function(kind, data) if Nt then Nt.push(kind, data) end end }
 end

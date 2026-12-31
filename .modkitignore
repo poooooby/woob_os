@@ -130,3 +130,4 @@ tests/gen4_title_test.lua
 tests/gen4_newgame_test.lua
 tests/gen4_scenes_test.lua
 tests/gen4_gps_test.lua
+tests/gen4_objectives_test.lua

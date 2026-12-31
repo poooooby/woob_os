@@ -26,7 +26,7 @@ All notable changes to this mod are documented here, in
   and a new game's opening: Professor Oak and Marill, boy or girl, and your name on WoobOS's keyboard.
   And evolutions, a first catch's Pokédex page and nicknames, full screen.
   And the GPS: a waypoint's way over Johto and Kanto on the 3D map, with what's in the way signed, and the Overworld GPS
-  arrow.
+  arrow. And Map Objectives: each place's story moments, Gyms, key items, people and shops, ticked as you go.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your
   Pokémon on it, the Bag, Pokémon and Run; your moves in their types' colours with their PP; whom to aim at in a double

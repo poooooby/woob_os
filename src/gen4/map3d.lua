@@ -169,6 +169,18 @@ return function(H, Gd, deps)
 
   function M.regions() return REGIONS end
   function M.toScale() return tables() ~= nil end
+  -- the sections (the names of places) with a place on the map, in either region
+  function M.sections()
+    local t = tables()
+    if not t then return nil end
+    local out = {}
+    for sec in pairs(t.bySection) do out[sec] = true end
+    for _, e in ipairs(t.places) do
+      local row = t.Maps.all[e.map]
+      if row and row.section and not UNNAMED[e.map] then out[row.section] = true end
+    end
+    return out
+  end
   function M.storm() return nil end
   function M.weatherData() return nil end
 

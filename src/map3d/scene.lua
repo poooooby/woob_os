@@ -1735,7 +1735,8 @@ return function(ctx, env, opts)
     end
     if O.view.fit and st.objFit then list = st.objFit end
     local oh = O.view.height(list, ow, room)
-    if oh < 22 then
+    -- (a single row is just under 22)
+    if oh < 20 then
       st.objMore = 0
       return
     end
