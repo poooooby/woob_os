@@ -2273,14 +2273,21 @@ break under us; we follow it, or send it a PR. The DS games take only a mod of A
   `game.options` (so `gen = 3` to hint_keys, haptics and controls_screen, and a stand-in game for `ManagerState:setOption`).
 - **The PC**: every Center's is script 2010 of the common bank, begun by `field/Events.begin` (wrapped once per
   process). The desktop takes its place. Everything on that script's menus has an app: Boxes (its four modes), Mail and
-  the Hall of Fame are windows of ours, so is the Photo Album (`src/gen4/photos.lua`, `src/apps/photos.lua`), and Ball
-  Capsules the game's own screen (`H.capsules`); both shown once there's a photo or a Seal. `H.hold` with an `over()` test brings ours back. `H.gamePc` (the script itself,
+  the Hall of Fame are windows of ours, so are the Photo Album (`src/gen4/photos.lua`, `src/apps/photos.lua`) and the Ball
+  Capsules (`src/gen4/capsules.lua`, `src/apps/capsules.lua`); both shown once there's a photo or a Seal, the game's own screens
+  (`H.photos`, `H.capsules`) only where ours didn't load. `H.hold` with an `over()` test brings ours back. `H.gamePc` (the script itself,
   past the wrap) is only the way out when ours can't open.
 - **The Photo Album**: a photo holds no picture, only its place, the time and who stood there. `Ph.paint` lends the game's
   field scene (`game.scene`) a world at that place, through the engine's own `PhotoAlbum.draw`, into a 512 x 384 canvas, and
   hands it back as it was even when that fails halfway (the graphics stack too). The window paints one small print a frame at
   most, once it stands still, onto one sheet of 256 x 192 places (they develop out of the dark, which hides the 10-40 ms a
   place's land takes to load), and the one looked at fifteen times a second. Driver scratchpad `hg_photos.lua` (`N` photos).
+- **The Ball Capsules**: everything is the save's own at once (`BallCapsules.store / change / wear / swap`); a Seal in the hand
+  is out of both the case and the capsule, so `W.close` puts it back. Places are kept in the game's pixels (dx, dy from the
+  capsule's middle within `Cp.R`). The case turns pages rather than scrolling, so any drag picks up. Seal pictures are painted
+  once onto a sheet of 40 px cells. Try It is the engine's `BallCapsules.show` painted by `battle.anim.Draw.sparkle`, handed a
+  graphics table whose `pop` puts the scissor right (it draws straight after leaving its canvas: the burst was cut across the
+  top). Driver scratchpad `hg_caps.lua`.
 - **START**: the DS menu has eight fixed places, other rows going under OPTIONS. WoobPad takes the Pokégear's, by its
   id, and the Pokégear is an app on it (`FieldMenu.openGear` on the card used last; without a card it crashes). A
   ringing phone still answers from the button.

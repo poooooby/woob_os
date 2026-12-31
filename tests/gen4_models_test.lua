@@ -69,7 +69,7 @@ local shared, G4 = {}, {}
 for _, k in ipairs({ "bank", "auction", "slots", "gts", "swarm", "journal", "challenges", "errands", "news" }) do
   shared[k] = load("src/" .. k .. ".lua")
 end
-for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio", "photos" }) do
+for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio", "photos", "capsules" }) do
   G4[k] = load("src/gen4/" .. k .. ".lua")
 end
 local Play = load("src/ds/apps.lua")({ mod = mod, env = env, host = H, kit = env.K, T = T, settings = nil,
@@ -599,6 +599,64 @@ do
   local months = 0
   for _ in T("photos.months"):gmatch("[^,]+") do months = months + 1 end
   check("twelve months", months == 12)
+  game.audio = was
+end
+-- ------- the Ball Capsules
+do
+  local Cp, C = env.capsules, require("src.core.game4.BallCapsules")
+  local s = game.player
+  check("no Seals, no app", Cp.count(s) == 0)
+  for id = 1, 12 do C.change(s, id, 2) end
+  check("twelve kinds", Cp.count(s) == 12 and Cp.owned(s, 1) == 2 and Cp.name(1) ~= "", Cp.name(1))
+  local egg
+  for i, mon in ipairs(s.party) do mon.capsule = nil if mon.egg then egg = i end end
+  if #s.party == 0 or s.party[1].egg then table.insert(s.party, 1, { species = 155, level = 5 }) end
+  local was = game.audio
+  game.audio = { effect = function() end, play = function() end }
+  local W = load("src/apps/capsules.lua")({ session = s }, { capsules = Cp, T = T, now = os.clock, bx = nil,
+    K = { textCache = function(f) return f end, tall = function() return false end } })
+  local st, AR, geo = W.state, W.A, W.geo
+  local down = nil
+  local function input(k) return { wasPressed = function(_, b) return b == k end, isDown = function(_, b) return b == down end } end
+  local function press(k) return W.input(input(k), {}) end
+  local function nav(d) return W.input(input(), { [d] = true }) end
+  nav("right") press("a") check("a capsule's buttons", st.at == 2 and st.mode == "pane")
+  nav("right") press("a") check("an empty one isn't worn", st.mode == "pane" and st.toast ~= nil)
+  nav("left") press("a") check("decorating", st.mode == "edit" and #st.kinds == 12)
+  press("a") check("one in the hand", st.hold and Cp.owned(s, st.kinds[1]) == 1)
+  press("b") check("back in the case", not st.hold and Cp.owned(s, st.kinds[1]) == 2 and not Cp.design(s, 2))
+  press("a") press("a") check("placed", #Cp.design(s, 2) == 1 and Cp.owned(s, st.kinds[1]) == 1)
+  nav("left") check("over on the capsule", st.side == "ball")
+  press("a") st.hold.dx, st.hold.dy = 20, 0 press("a")
+  local dx, dy = Cp.at(Cp.design(s, 2)[1])
+  check("moved", #Cp.design(s, 2) == 1 and dx == 20 and dy == 0, dx)
+  -- a finger: the case at 200, the capsule 120 units wide at 100, 100
+  geo.bx, geo.by, geo.r, geo.cx, geo.cy, geo.cw, geo.ch = 100, 100, 60, 200, 0, 20, 20
+  W.pointer("pressed", 225, 5) W.pointer("moved", 215, 20) check("lifted from the case", st.hold and st.hold.id == st.kinds[2])
+  W.pointer("moved", 90, 110) check("dropped on it", W.pointer("released", 90, 110) == true and #Cp.design(s, 2) == 2)
+  dx, dy = Cp.at(Cp.design(s, 2)[1]) check("where it was let go", dx == -10 and dy == 10, dx)
+  W.pointer("pressed", 90, 110) W.pointer("moved", 90, 104) W.pointer("released", 190, 100)
+  check("dragged off it", #Cp.design(s, 2) == 1 and Cp.owned(s, st.kinds[2]) == 2)
+  W.pointer("pressed", 90, 110) check("a press that goes nowhere is a tap", not W.pointer("released", 90, 110) and not st.hold)
+  for i = 2, 8 do W.tap(AR.KIND + i) end
+  check("eight at most", #Cp.design(s, 2) == 8)
+  W.tap(AR.KIND + 9) check("not a ninth", #Cp.design(s, 2) == 8 and Cp.owned(s, st.kinds[9]) == 2 and not st.hold)
+  local burst = Cp.show(Cp.design(s, 2))
+  check("its burst", burst ~= nil and (burst.length or 0) > 0)
+  press("b") check("done", st.mode == "pane")
+  W.tap(AR.BTN + 2) check("who's to wear it", st.mode == "wear")
+  W.tap(AR.WHO + 1) check("worn", s.party[1].capsule == 2 and Cp.wearer(s, 2) == s.party[1])
+  W.tap(AR.BTN + 3) W.tap(AR.CAP + 5) check("swapped, its wearer with it", Cp.design(s, 5) and not Cp.design(s, 2) and s.party[1].capsule == 5 and st.at == 5)
+  local ok, why = Cp.wear(s, 5, 1) check("one capsule each", not ok and why == "wears", why)
+  W.tap(AR.BTN + 1)
+  for _ = 1, 8 do st.side, st.on = "ball", 1 press("a") press("b") end
+  press("b") check("nothing left on it: off its wearer", not Cp.design(s, 5) and s.party[1].capsule == nil)
+  -- closed with one in the hand: never lost
+  W.tap(AR.BTN + 1) st.side, st.kind = "case", 1 press("a") W.close()
+  check("closing puts it back", Cp.owned(s, st.kinds[1]) == 2)
+  st.mode = "shelf" check("only B closes", press("b") == false and nav("up") == true)
+  C.store(s, 1, { { id = 1, x = 190, y = 70 } }) for id = 1, 12 do C.change(s, id, -2) end
+  check("all of them stuck on: still there", Cp.count(s) == 1 and Cp.owned(s, 1) == 0)
   game.audio = was
 end
 for name, err in pairs(errors) do check("the engine's " .. name, false, err) end

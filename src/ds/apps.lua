@@ -102,6 +102,7 @@ return function(d)
   env.bx = G4.boxes and G4.boxes(Host, Gd, Art, { placeWord = placeWord }) or nil
   env.mb = G4.mail and G4.mail(Host, Gd) or nil
   env.hall = G4.hall and G4.hall(Host, Gd) or nil
+  env.capsules = G4.capsules and G4.capsules(Host, Gd, { log = warn }) or nil
   env.photos = G4.photos and G4.photos(Host, Gd, { place = placeWord, log = warn }) or nil
   -- a box's wallpaper, the game's own (its panel alone, not the name's plate), cut to fill a frame
   env.boxWall = function(id, x, y, w, h)

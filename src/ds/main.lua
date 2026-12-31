@@ -46,13 +46,13 @@ return function(mod, loadSibling, fontData)
   -- the apps' models of this game's (src/gen4), and the shared windows and models over them
   local G4, W4, M4 = {}, {}, {}
   for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio",
-                       "offscreen", "battle", "battleui", "dialogue", "title", "newgame", "startpad", "battlepad", "scenes", "party", "bag", "menus", "realshop", "trainercard", "options", "photos" }) do
+                       "offscreen", "battle", "battleui", "dialogue", "title", "newgame", "startpad", "battlepad", "scenes", "party", "bag", "menus", "realshop", "trainercard", "options", "photos", "capsules" }) do
     G4[k] = own(k)
   end
   G4.prof = gen == 5 and own("prof") or nil      -- (the Johto games' PC has no professor on it)
   for _, k in ipairs({ "boxes", "boxes_view", "boxes_summary", "mail", "hall", "oak", "mart", "bank", "auction", "slots", "gts",
                        "challenges", "errands", "news", "appstore", "summary_ctl", "type_art", "pokedex", "pokedex_view", "phone", "radio",
-                       "menus", "party", "party_view", "bag", "bag_view", "trainercard", "scene_fx", "options", "evolution", "caught", "photos" }) do
+                       "menus", "party", "party_view", "bag", "bag_view", "trainercard", "scene_fx", "options", "evolution", "caught", "photos", "capsules" }) do
     W4[k] = part("src/apps/" .. k .. ".lua")
   end
   for _, k in ipairs({ "bank", "auction", "slots", "gts", "swarm", "journal", "challenges", "errands", "news" }) do
@@ -350,7 +350,12 @@ return function(mod, loadSibling, fontData)
                     available = function(ctx) return ctx.mode == "select" and (not has or has(ctx.session or session())) end,
                     open = function(ctx) ctx.over(open) end })
   end
-  onPc("capsules", "Ball Capsules", "pokeball", { 255, 95, 109 }, 30.2, Host.capsules, function(s) return Host.seals(s) > 0 end)
+  if env.capsules and W4.capsules then
+    Apps.register({ id = "capsules", labelKey = "app.capsules", label = "Ball Capsules", glyph = "pokeball", color = { 255, 95, 109 }, order = 30.2,
+                    available = function(ctx) return env.capsules.count(ctx.session or session()) > 0 end, window = W4.capsules })
+  else
+    onPc("capsules", "Ball Capsules", "pokeball", { 255, 95, 109 }, 30.2, Host.capsules, function(s) return Host.seals(s) > 0 end)
+  end
   if env.photos and W4.photos then
     Apps.register({ id = "photos", labelKey = "app.photos", label = "Photo Album", glyph = "camera", color = { 88, 140, 236 }, order = 30.4,
                     available = function(ctx) return env.photos.count(ctx.session or session()) > 0 end, window = W4.photos })
