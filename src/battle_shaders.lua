@@ -34,7 +34,16 @@ uniform WHP vec4 rect; uniform vec3 tone; uniform WHP float rad; uniform WHP flo
 uniform WHP float sweep; uniform WHP float wide; uniform WHP float unit; uniform float focus; uniform float alpha;
 uniform float res;
 uniform Image art; uniform WHP vec4 artBox; uniform float artA;
+#ifdef JOHTO
+// (bow: a curve's middle and half its width, how far the key's top and its foot rise there -- FIGHT's foot arched, the
+// others drawn in at the waist. `rise` 0..1 at this pixel, `lean` how it changes along x)
+uniform WHP vec4 bow;
+WHP float rise; WHP float lean;
+#endif
 WHP float box(WHP vec2 p, WHP vec2 o) {
+#ifdef JOHTO
+  p.y += (rise + lean * (p.x - vPos.x)) * (p.y < rect.y + o.y + rect.w * 0.5 ? bow.z : bow.w);
+#endif
   WHP vec2 h = rect.zw * 0.5; WHP vec2 q = abs(p - rect.xy - o - h) - h + rad;
 #ifdef UNOVA
   q -= rad;
@@ -50,6 +59,14 @@ float band(WHP float u) {
 vec4 effect(vec4 c, Image t, vec2 tc, vec2 sc) {
   WHP vec2 p = vPos;
   WHP vec2 o = vec2(0.0, lip * press);
+  WHP float gy = p.y;
+#ifdef JOHTO
+  WHP float bu = clamp((p.x - bow.x) / bow.y, -1.0, 1.0);
+  // (a wave across the panel ; a waist, one plain arc)
+  if (bow.z < 0.0) { rise = 1.0 - bu * bu; lean = -2.0 * bu / bow.y; }
+  else { rise = 0.5 + 0.5 * cos(bu * 3.14159); lean = -1.5708 * sin(bu * 3.14159) / bow.y; }
+  gy += rise * mix(bow.z, bow.w, clamp((p.y - rect.y - o.y) / rect.w, 0.0, 1.0));
+#endif
   WHP float d = box(p, o);
   WHP float dl = box(p, vec2(0.0, lip));
   WHP float u = p.x + p.y * 0.55 - sweep;
@@ -66,11 +83,11 @@ vec4 effect(vec4 c, Image t, vec2 tc, vec2 sc) {
     vec2 n = vec2(box(p + e.xy, o) - box(p - e.xy, o), box(p + e.yx, o) - box(p - e.yx, o)) * 0.5;
     float k = 1.0 - clamp(-d / bw, 0.0, 1.0);
     float edge = k * k * (3.0 - 2.0 * k);
-    float v = (p.y - rect.y - o.y) / rect.w;
+    float v = (gy - rect.y - o.y) / rect.w;
     vec3 f = tone * mix(1.10, 0.86, v) + vec3(0.05) * (1.0 - v);
 #ifdef JOHTO
     WHP float ux = (p.x - rect.x) / rect.z - 0.5;
-    f *= 1.0 + 0.06 * (clamp(0.5 - (p.y - rect.y - o.y - rect.w * (0.42 + 0.5 * ux * ux)) * res, 0.0, 1.0) - 0.4);
+    f *= 1.0 + 0.06 * (clamp(0.5 - (gy - rect.y - o.y - rect.w * (0.42 + 0.5 * ux * ux)) * res, 0.0, 1.0) - 0.4);
 #endif
 #ifdef UNOVA
     WHP float us = (p.x - rect.x) + (p.y - rect.y - o.y) * 0.9 - rect.z * 0.36;
@@ -85,14 +102,26 @@ vec4 effect(vec4 c, Image t, vec2 tc, vec2 sc) {
     // the sweep: bent where the edge turns away, brighter on the edge facing the light
     WHP float bend = dot(n, vec2(1.0, 0.55)) * edge * bw * 2.6;
     f += vec3(0.34 + 0.45 * edge * max(l, 0.0)) * band(u + bend) * (1.0 - press * 0.5);
-    f *= 1.0 - press * (0.14 + 0.22 * exp(-(p.y - rect.y - o.y) / (unit * 3.0)));
+    f *= 1.0 - press * (0.14 + 0.22 * exp(-(gy - rect.y - o.y) / (unit * 3.0)));
     r = vec4(mix(r.rgb, f, cf), max(r.a, cf));
   }
   if (focus > 0.0) {
     WHP float w = unit * 1.15;
     float ring = clamp(0.5 - (abs(d - w * 0.5) - w * 0.5) * res, 0.0, 1.0);
+#ifdef JOHTO
+    // (its outer half dark: white alone is lost on HeartGold's porcelain)
+    float outer = clamp(0.5 - (abs(d - w * 0.95) - w * 0.45) * res, 0.0, 1.0);
+    r = vec4(mix(r.rgb, tone * 0.34, outer * focus), max(r.a, outer * focus));
+    ring = clamp(0.5 - (abs(d - w * 0.12) - w * 0.42) * res, 0.0, 1.0);
+#endif
     r = vec4(mix(r.rgb, vec3(1.0), ring * focus), max(r.a, ring * focus));
   }
+#ifdef JOHTO
+  // (its shadow, along the same curve)
+  float sh = clamp(1.0 - box(p, vec2(0.0, lip + unit * 0.9)) / (unit * 2.4), 0.0, 1.0);
+  sh *= sh * 0.22 * (1.0 - r.a);
+  r = vec4(r.rgb * r.a / max(r.a + sh, 0.001), r.a + sh);
+#endif
   return vec4(r.rgb, r.a * alpha);
 }
 #endif

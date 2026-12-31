@@ -46,8 +46,10 @@ All notable changes to this mod are documented here, in
 - **Four themes after the DS games:** HeartGold, SoulSilver, Unova White and Unova Black, on every game, under Theme (the
   option, Settings > Display > Appearance, or the setup page).
   - **HeartGold** (light) and **SoulSilver** (dark) are all curves: one colour a screen with waves and a big Poké Ball
-    behind it, broad round frames on ivory or deep sea blue, a red ring round what's chosen. Touch keys
-    are squared off, and the touch START menu's are in quiet, warm (HeartGold) or cool (SoulSilver) colours.
+    behind it, broad round frames on ivory or deep sea blue, a red ring round what's chosen, buttons, tabs and titles
+    with small, neat corners. The touch controls lie on a battle court, porcelain with gold lines or slate with silver:
+    FIGHT's foot arches over BAG, RUN and POKéMON along the court's own wave, the moves are drawn in a little at the
+    waist, and the touch START menu's keys are in quiet, warm (HeartGold) or cool (SoulSilver) colours.
   - **Unova White** and **Unova Black** are all angles: corners cut off, keys with pointed ends, fine lit lines, and a
     grid with lights running along it.
   - Each has a PC and a WoobPad of its own, and dresses the menus, battles, dialogue, touch keys and title too. The
@@ -100,7 +102,8 @@ All notable changes to this mod are documented here, in
   tick at a time, and takes you back to the game; Not now leaves everything as it was. It also says not to run WoobOS
   together with other UI mods.
 - **The PC's boot made over**: the W is folded stroke by stroke over a glow in your game's colour, with a light running
-  along it, the name, a glossy bar and the version in the corner. Blocks and big dots in the Retro themes.
+  along it, the name, a glossy bar and the version in the corner. Blocks and big dots in the Retro themes. Once the bar is
+  full it says "Welcome" and your name; WoobPad does too, the first time you take it out after loading a save.
 - **WoobOS and its version** in the corner of the title menu.
 - **Battle UI** (every game; off unless you turn it on): a battle's HP boxes, words, commands, moves and Yes / No in
   WoobOS's themes. The boxes react: a burn burns, a freeze ices over, poison drips,

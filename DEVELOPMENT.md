@@ -2709,6 +2709,10 @@ our own, in phases (the plan: the Summary, then the Party, then the Bag); the mo
   in red while `env.omniOn()`; no mod is named (the owner). A later update's notice: a new entry (new id) and its words.
   Test: `tests/menus_test.lua` (the end); driver scratchpad `nl_driver.lua` through `tt.sh` (`OFFONE=1`, `BYTOUCH=1`,
   `LANGC`).
+- **The welcome** (`r.hello`, made in `D.open` by `hello(ctx)`: `boot.welcome` with the player's name): from `D.BOOT.HELLO`
+  on, in the bar's place, and whole on the way out of a skip. WoobPad has numbers of its own and no bar, only on the
+  first `ctx.rise` for a session (`greeted`), never on an app or back from a game screen, nor where `SLIDE.IN` is 0 (the
+  tests). Boot Screen off: neither.
 - **The boot's look** (`src/boot_look.lua` Bo, `env.boot`, the desktop's `deps.bootLook`): the PC's boot (`D.BOOT`'s times)
   and the notice's install page. The W written stroke by stroke in its path's order, a light along it, both through a
   canvas so it fades as one; `env.titleLook()`'s key colour. Without it the desktop draws the plain W. Driver scratchpad
@@ -3892,7 +3896,8 @@ from the carts:
   the same whether held or not, `"retro"` for the Retro themes (what the typeface goes by); `K.pale()` light or dark
   paper. Never compare `K.themeName()` with `"light"`: `K.pale()`.
 - **The kit** (`src/ui_kit.lua`): `box` / `gradient` cut corners in Unova (`MV.cut`; what would be a circle is an
-  octagon), `K.slant` is a capsule in Johto, `K.slash` a Poké Ball's rings there, `K.echo` the arcs after a plate, the
+  octagon), `K.slant` is a box with a small corner in Johto (`K.corner(h)`, a quarter of the height, 4 at most: keys, tabs and
+  titles as glossy capsules looked like a toy's: the owner), `K.slash` a Poké Ball's rings there, `K.echo` the two bars after a plate, the
   title's `MV.stepLine`, `MV.shapeRing` round what's chosen, `K.slate()` a plain key's colour, `MV.BOARD` a tab board's.
 - **Behind a screen:** `src/ground_shaders.lua` (`K.setGrounds`), one quad over the whole box: waves, a Poké Ball and a
   Pokégear's dots; a grid, its lights and the leaning plates. The dot-and-band backdrop where no shader can be made.
@@ -3901,8 +3906,18 @@ from the carts:
 - **Panes, keys, dialogue boxes:** `S.box(scene, pane, form)` (`src/dialogue_shaders.lua`) with `#define JOHTO` /
   `UNOVA`, its `form` uniform from `Lk.send`; the touch panel's `GLASS_JOHTO` / `GLASS_UNOVA`
   (`src/battle_shaders.lua`). Each paper's in `src/look.lua`, the battle UI's and the dialogue's own tables.
-- **The touch keys in Johto** are squared (`button()` in `src/apps/battlepad_view.lua`: a fifth of the height at most) with a
-  thin bevel and little gloss: round and glossy they looked like a toy's (the owner). The START menu and SAVE page quiet
+- **Behind the touch keys in Johto** is `Gs.court`, through `K.court(b, clock, r, g, bl, cx, cy, rad, glow)` (false in
+  every other theme): a battle court mirrored about cx, near enough without a colour of its own. A window's ground in the
+  lead Pokémon's colour was a peach under red, orange and yellow keys, its waves and ball to one side of a page that's the
+  same on both (the owner). Its button blinks while a tap is waited for, in place of the turning ball.
+- **The touch keys in Johto** have a small corner (`button()` in `src/apps/battlepad_view.lua`: a fifth of the height at
+  most), a thin bevel, little gloss, and a curve, the `bow` uniform of `GLASS_JOHTO`: the curve's middle and half width,
+  how far the key's top and its foot rise there. `bow(top, foot, x, w)` before a button puts it on the wave across the
+  whole panel, the court's own (FIGHT's foot, the row under it, a Yes / No's foot; the words go up with it) ; `V.flat()`
+  makes it a plain rounded rectangle (the last row: BACK, the gimmick, SAVE, CLOSE) ; a key with neither is drawn in at
+  the waist by a twentieth of its height, one plain arc. The moves aren't on the wave: it leans each of them, and their
+  words are level. The shader draws the key's shadow, along the same curve. The focus ring is dark outside: white alone
+  is lost on the porcelain. The START menu and SAVE page quiet
   their colours too: `CALM` in `src/apps/startpad_view.lua` mixes each with the theme's tint, takes some colour out and
   evens its lightness, handed to its own instance of the view as `V.tone(c)`, remembered per colour. Turning the hue
   instead made an olive and a violet. A battle's keys keep the types' own colours.

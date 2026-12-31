@@ -838,10 +838,15 @@ return function(deps)
   -- a slanted bar inside b, in the colour set: its left and right edges lean by l and r units (the top to the
   -- right of the foot when positive, as "/"; 0: upright; r nil: as l). Its edges smoothed by a line of the same
   -- colour (LOVE fills a polygon without smoothing). Retro: the box
+  -- (a key's, a tab's, a title's corner in HeartGold / SoulSilver, h its height)
+  function K.corner(h) return min(4, h * 0.24) end
   local function slant(b, l, r)
     if retroOn then return box("fill", b) end
-    -- (HeartGold / SoulSilver: nothing leans, its ends round)
-    if shapeOn == "johto" then return box("fill", b, min(b[3], b[4]) / 2) end
+    -- (HeartGold / SoulSilver: nothing leans, squared as their keys are ; a bar's ends round)
+    if shapeOn == "johto" then
+      local s = min(b[3], b[4])
+      return box("fill", b, s < 4 and s / 2 or K.corner(s))
+    end
     l = l or 0
     r = r or l
     local x0, y0, x1, y1 = X(b[1]), Y(b[2]), X(b[1] + b[3]), Y(b[2] + b[4])
@@ -2562,12 +2567,10 @@ return function(deps)
   end
   -- HeartGold / SoulSilver's plates: two arcs off a round right end (at x, y down h), a Pokegear's signal
   function K.echo(x, y, h, c, a)
-    local r = h * sc / 2
-    local cx, cy = X(x) - r, Y(y) + r
     for i = 1, 2 do
       raw(c, (a or 1) * (i == 1 and 0.7 or 0.35))
-      G.setLineWidth(max(1, r * (i == 1 and 0.26 or 0.2)))
-      G.arc("line", "open", cx, cy, r + r * 0.42 * i + sc * 0.3, -0.78, 0.78, 16)
+      local w = h * (i == 1 and 0.16 or 0.1)
+      box("fill", R(x + h * (i == 1 and 0.14 or 0.42), y, w, h), w / 2)
     end
   end
   -- the ring round what's chosen: HeartGold / SoulSilver's red one with a white line in it ; Black / White's, a lit
@@ -2575,6 +2578,8 @@ return function(deps)
   MV.RED = { 240, 58, 52 }
   function MV.shapeRing(b, rad, o, a)
     if shapeOn == "johto" then
+      -- (round a squared key; a circle's stays one)
+      if b[4] < 20 and rad < min(b[3], b[4]) * 0.49 then rad = min(rad, b[4] * 0.26) end
       raw(MV.RED, a)
       G.setLineWidth(max(1, 1.25 * sc))
       box("line", R(b[1] - o, b[2] - o, b[3] + o * 2, b[4] + o * 2), rad + o)
@@ -2949,17 +2954,18 @@ return function(deps)
     patternLayer(b, clock, r, g, bl, dark)
   end
   -- (the DS themes' ground: src/ground_shaders.lua, set by K.setGrounds) -> false: none can be made here
-  MV.grounds, MV.gsent = {}, { { 0, 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } }
+  MV.grounds, MV.gsent = {}, { { 0, 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0, 0 } }
   MV.RIM = { [5] = { 0.93, 0.76, 0.40 }, [6] = { 0.74, 0.83, 0.96 }, [7] = { 1, 1, 1 }, [8] = { 1, 1, 1 } }
   function K.setGrounds(src, log) MV.gsrc, MV.glog = src, log end
-  function MV.ground(b, clock, r, g, bl, r2, g2, b2, dk)
-    local s = MV.grounds[shapeOn]
+  function MV.ground(b, clock, r, g, bl, r2, g2, b2, dk, cx, cy, rad, glow)
+    local name = cx and "court" or shapeOn
+    local s = MV.grounds[name]
     if s == nil then
       local ok, got = false, nil
-      if MV.gsrc then ok, got = pcall(function() return love.graphics.newShader(MV.gsrc[shapeOn]) end) end
+      if MV.gsrc then ok, got = pcall(function() return love.graphics.newShader(MV.gsrc[name]) end) end
       s = ok and type(got) == "userdata" and got or false
       if MV.gsrc and not ok and MV.glog then MV.glog("the theme's ground: %s", tostring(got)) end
-      MV.grounds[shapeOn] = s
+      MV.grounds[name] = s
     end
     if not s then return false end
     local S, rim = MV.gsent, MV.RIM[themeN]
@@ -2971,9 +2977,12 @@ return function(deps)
     s:send("res", G.getDPIScale and G.getDPIScale() or 1)
     s:send("t", (clock or 0) % 3600)
     s:send("c1", S[2])
+    if cx then
+      S[5][1], S[5][2], S[5][3], S[5][4] = cx - b[1], cy - b[2], rad, glow or 0
+      s:send("mid", S[5])
+    elseif shapeOn == "johto" then s:send("c2", S[3]) end
     if shapeOn == "johto" then
       S[4][1], S[4][2], S[4][3] = rim[1], rim[2], rim[3]
-      s:send("c2", S[3])
       s:send("rim", S[4])
     end
     s:send("dark", dk and 1 or 0)
@@ -2982,6 +2991,15 @@ return function(deps)
     G.setColor(1, 1, 1, 1)
     G.rectangle("fill", S[1][1], S[1][2], S[1][3], S[1][4])
     G.setShader()
+    return true
+  end
+  -- K.court(b, clock, r, g, bl, cx, cy, rad, glow) -> true: HeartGold / SoulSilver's ground for the touch keys, a battle
+  -- court round cx, cy (page units), its button lit by `glow` (0..1) ; false in every other theme: the caller's own
+  function K.court(b, clock, r, g, bl, cx, cy, rad, glow)
+    if shapeOn ~= "johto" then return false end
+    K.scissor(b)
+    if not MV.ground(b, clock, r, g, bl, r, g, bl, darkN and hold == 0, cx, cy, rad, glow) then return false end
+    K.accentFrom(r, g, bl)
     return true
   end
   function K.backdrop(b, clock, r, g, bl, r2, g2, b2)

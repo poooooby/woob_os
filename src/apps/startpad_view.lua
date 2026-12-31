@@ -334,9 +334,11 @@ return function(K, env, deps)
     local cw = m.save and (w - M * 2) * 0.34 or w - M * 2
     if m.save then
       local sw = w - M * 2 - cw - GAP
+      V.flat()
       V.button(m, SAVE, x0 + M, y, sw, fh, 7, BLUE, "glyph", "database", fh * 0.72, 0.9, 0.5, 0.5)
       V.word(m.save, x0 + M, y + fh / 2, 11, BLUE, "center", sw, sw * 0.62)
     end
+    V.flat()
     V.button(m, CLOSE, x0 + w - M - cw, y, cw, fh, 7, GREY)
     V.word(m.close, x0 + w - M - cw, y + fh / 2, 9, GREY, "center", cw, cw - 6)
     P.sc = sc

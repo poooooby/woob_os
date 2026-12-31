@@ -200,6 +200,16 @@ return function(K, env, deps)
     if not r then r = {} hits[nHits] = r end
     r[1], r[2], r[3], r[4], r[5] = x, y, w, h, id
   end
+  -- HeartGold / SoulSilver's keys are curved: each drawn in at the waist a little ; after bow(top, foot, x, w), the
+  -- next one rides a wave across x .. x + w instead, the court's own -- its top `top` units up in the middle, its foot
+  -- `foot`, the words after it with it ; after V.flat(), it's a plain rounded rectangle (a page's last row: BACK, SAVE,
+  -- CLOSE and what's beside them). Nothing in another theme
+  local WAVE, WAIST = 6, 0.05  -- (FIGHT's foot and the row under it ; of a key's height)
+  local BOW, bowT, bowF, bowX, bowW = { 0, 1, 0, 0 }, nil, 0, 0, 1
+  local function bow(top, foot, x, w)
+    if K.shape() == "johto" then bowT, bowF, bowX, bowW = top, foot, x + w / 2, w / 2 end
+  end
+  local function flat() bow(0, 0, 0, 2) end
   -- a button x, y, w, h (units), in colour c: `kind` / `id` its picture, `size` units across, its middle at ax, ay of
   -- the button, `aa` strong. Its hit, its press and its ring from m by `n` (nil: neither). Leaves how far its words go
   -- down with it in keyDrop, and how clear it is in keyE
@@ -222,6 +232,21 @@ return function(K, env, deps)
     local px = Wd.texel()
     keyE = e
     keyDrop = dy + press * (retro and 5 * px / sc or LIP)
+    local over = 0
+    if form == "johto" then
+      local bt, bf, bx, bw = bowT, bowF, bowX, bowW
+      if bt then
+        over = bt
+        local up = (0.5 + 0.5 * math.cos(math.pi * max(-1, min(1, (x + w / 2 - bx) / bw)))) * (bt + bf) / 2
+        keyDrop = keyDrop - up
+        ay = (ay or 0.5) - up / h
+      else
+        bf, bx, bw = min(1.9, h * WAIST), x + w / 2, w / 2
+        bt = -bf
+      end
+      bowT = nil
+      BOW[1], BOW[2], BOW[3], BOW[4] = K.X(bx), bw * sc, bt * sc, bf * sc
+    end
     if not s then
       K.themeHold(true)
       K.col(c, e)
@@ -231,7 +256,7 @@ return function(K, env, deps)
     end
     if retro then
       X, Y, W, H = floor(X / px) * px, floor(Y / px) * px, floor(W / px) * px, floor(H / px) * px
-    elseif e > 0.95 then
+    elseif e > 0.95 and form ~= "johto" then
       K.themeHold(true)
       K.shadow(K.R(x, y + 2.4, w, h), rad, 1.8 - press, 0.2)
       K.themeHold(false)
@@ -266,11 +291,12 @@ return function(K, env, deps)
       s:send("lip", LIP * sc)
       s:send("unit", sc)
       s:send("res", Wd.dpi())
+      if form == "johto" then s:send("bow", BOW) end
     end
     G.setShader(s)
     G.setColor(1, 1, 1, 1)
     local o = 3 * sc
-    G.rectangle("fill", X - o, Y - o, W + o * 2, H + o * 2 + LIP * sc)
+    G.rectangle("fill", X - o, Y - o - over * sc, W + o * 2, H + o * 2 + (LIP + over) * sc)
     G.setShader()
   end
   local function word(s, x, cy, size, shade, align, box, w, big, a, ink)
@@ -339,6 +365,8 @@ return function(K, env, deps)
 
   -- ------- the ground: the whole of the window under the picture, `full` units down to its foot (from `y0`, or 0)
   local C1, C2 = { 0, 0, 0 }, { 0, 0, 0 }
+  local COURT, court = 0.46, false   -- (how far down the court's middle is ; one was drawn)
+  local function courtR(ph) return min(ph * 0.3, 44) end
   local function ground(m, x0, w, full, ph, tall, y0)
     y0 = y0 or 0
     local G = love.graphics
@@ -359,6 +387,16 @@ return function(K, env, deps)
       G.setColor(1, 1, 1, 1)
       G.rectangle("fill", RECT[1], RECT[2], RECT[3], RECT[4])
       G.setShader()
+      return
+    end
+    -- (HeartGold / SoulSilver: a court with no colour of its own, the same on both sides, its button blinking for a tap)
+    local glow = m.scene == "wait" and (m.waiting and K.pulse() or 0.18) or 0
+    court = K.court(K.R(x0, y0, w, full), clock, c1[1] / 255, c1[2] / 255, c1[3] / 255, x0 + w / 2, ph * COURT, courtR(ph), glow)
+    if court then
+      K.scissor()
+      K.themeHold(true)
+      K.grad(K.R(x0, y0, w, 4), 0, V.SEAM, V.CLEAR, 0.6)
+      K.themeHold(false)
       return
     end
     K.backdrop(K.R(x0, y0, w, full), clock, c1[1] / 255, c1[2] / 255, c1[3] / 255, c2[1] / 255, c2[2] / 255, c2[3] / 255)
@@ -420,6 +458,7 @@ return function(K, env, deps)
     local fh, gap = h * 0.54, tall and 8 or 6
     local fw = w - 24
     local safari = m.sp == nil
+    bow(0, WAVE, x0, w)
     button(m, 1, x0 + 12, top, fw, fh, 9, RED, "ball", nil, fh * 1.5, 0.79, 0.52, retro and 0.2 or 0.13)
     word(m.labels[1], x0 + (safari and 12 or 14), top + fh / 2, tall and 27 or 22, RED, "center",
       safari and fw or fw * 0.6, fw * (safari and 0.8 or 0.54), true)
@@ -433,6 +472,9 @@ return function(K, env, deps)
       local id = i == 1 and 2 or i == 2 and 4 or 3
       local x = x0 + 8 + (i - 1) * (bw + 6)
       local yy, hh = i == 2 and y + bh * 0.2 or y, i == 2 and bh * 0.8 or bh
+      -- (HeartGold / SoulSilver: RUN's at the top of the wave, as tall as the others)
+      if K.shape() == "johto" then yy, hh = y, bh end
+      bow(WAVE, WAVE * 0.6, x0, w)
       local c = m.dead and m.dead[id] and OFF or i == 1 and GOLD or i == 2 and BLUE or GREEN
       button(m, id, x, yy, bw, hh, 7, c, i == 1 and "pocket" or i == 2 and "run" or "ball", i == 1 and "ITEMS" or nil,
         hh * 1.12, 0.79, 0.66, aa)
@@ -482,6 +524,7 @@ return function(K, env, deps)
     return top + 1.5, (h - ch - gap * 2 - 1.5) / 2, (w - 22) / 2, gap, ch
   end
   local function back(m, x0, y, w, ch, tall)
+    flat()
     button(m, BACK, x0 + 8, y, w - 16, ch, min(7, ch / 2), GREY)
     word(m.back, x0 + 8, y + ch / 2, tall and 9.4 or 8.6, GREY, "center", w - 16, w * 0.6)
   end
@@ -503,6 +546,7 @@ return function(K, env, deps)
     local c = g.kind == "tera" and g.type and K.TYPE[g.type] and vib(K.TYPE[g.type]) or GIM[g.kind] or GIM.mega
     local shown = g.on and c or dim(c)
     local tera = g.kind == "tera" and g.type and K.TYPE[g.type]
+    flat()
     button(m, GIMMICK, x, y, gw, ch, rad, shown, tera and "type" or "burst", tera and g.type or nil, ch * 1.5, 0.86, 0.5,
       g.on and 0.42 or 0.2, g.on and 0.72 + 0.28 * K.pulse() or nil)
     -- (where the whole of it would be too small to read: MEGA)
@@ -510,6 +554,7 @@ return function(K, env, deps)
     local text = m.gimShort and Wd.width(m.gimWord, size) * 0.6 > gw - 10 and m.gimShort or m.gimWord
     word(text, x, y + ch / 2, size, shown, "center", gw, gw - 10, false, g.on and 1 or 0.86)
     if nw > 0 then
+      flat()
       button(m, NEXT, x + gw + gap, y, nw, ch, rad, BLUE, "turn", nil, ch * 0.92, 0.5, 0.5, 0.95)
     end
   end
@@ -526,11 +571,13 @@ return function(K, env, deps)
         w = w - gw - gap
       elseif g and g.kind then gimKey(m, x0 + 8, y + ch + 7, w - 16, ch, tall) end
       local bw = (w - 16 - gap * n) / (n + 1)
+      flat()
       button(m, BACK, x0 + 8, y, bw, ch, rad, GREY)
       word(m.back, x0 + 8, y + ch / 2, tall and 9 or 8, GREY, "center", bw, bw - 6)
       for i = 1, n do
         if m.extras[i] ~= "" then
           local x = x0 + 8 + (bw + gap) * i
+          flat()
           button(m, 4 + i, x, y, bw, ch, rad, BLUE, "turn", nil, ch * 0.92, 0.88, 0.5, 0.4)
           word(m.extras[i], x, y + ch / 2, tall and 9 or 8, BLUE, "center", bw, bw - 6)
         end
@@ -540,6 +587,7 @@ return function(K, env, deps)
     if not (g and g.kind) or m.from then return back(m, x0, y, w, ch, tall) end
     local rad, gap = min(7, ch / 2), 5
     local bw = (w - 16) * 0.33
+    flat()
     button(m, BACK, x0 + 8, y, bw, ch, rad, GREY)
     word(m.back, x0 + 8, y + ch / 2, tall and 9 or 8, GREY, "center", bw, bw - 6)
     gimKey(m, x0 + 8 + bw + gap, y, w - 16 - bw - gap, ch, tall)
@@ -605,6 +653,7 @@ return function(K, env, deps)
       local size = Wd.fit(tall and 22 or 19, bw - 12, choiceWord, n)
       for i = 1, n do
         local x, c = x0 + 12 + (i - 1) * (bw + 8), TWO[i]
+        bow(0, WAVE, x0, w)
         button(m, i, x, y, bw, h, 9, c, "ball", nil, h * 1.1, 0.78, 0.64, 0.16)
         word(m.choices[i], x, y + h / 2, size, c, "center", bw, bw - 10, true)
       end
@@ -623,11 +672,15 @@ return function(K, env, deps)
   local function wait(m, x0, w, ph, tall)
     local cy = ph * 0.53
     local ink = K.pale() and not K.retro() and DUSK or WHITE
-    K.themeHold(true)
-    K.ballMark(x0 + w / 2, cy, tall and 21 or 16, clock * 0.6, ink, m.waiting and 0.4 or 0.22)
-    K.themeHold(false)
+    local wy = cy + (tall and 31 or 23)
+    if court then wy = ph * COURT + courtR(ph) + (tall and 13 or 11)
+    else
+      K.themeHold(true)
+      K.ballMark(x0 + w / 2, cy, tall and 21 or 16, clock * 0.6, ink, m.waiting and 0.4 or 0.22)
+      K.themeHold(false)
+    end
     if m.waiting then
-      Wd.draw(m.cut and m.skip or m.tap, x0, cy + (tall and 31 or 23), 7, nil, "center", w, w - 20, false, 0.62 + 0.18 * K.pulse(), ink)
+      Wd.draw(m.cut and m.skip or m.tap, x0, wy, 7, nil, "center", w, w - 20, false, 0.62 + 0.18 * K.pulse(), ink)
     end
     hit(ALL, bounds[1], bounds[2], bounds[3], bounds[4])
   end
@@ -687,7 +740,7 @@ return function(K, env, deps)
     sweepAt = m.sweep and K.X(0) + K.Y(0) * lean + (-40 + m.sweep * (pw + ph * lean + 90)) * K.sc or -1e5
     return pw, ph
   end
-  V.button, V.word, V.ground, V.hit = button, word, ground, hit
+  V.button, V.word, V.ground, V.hit, V.flat = button, word, ground, hit, flat
   -- (another drawing's own frame, its units already set: only the buttons begun again)
   function V.reset(m, t)
     cur, clock, nHits, nKey, enter = m, t, 0, 0, m.enter or 1

@@ -68,7 +68,7 @@ return function(K, env, deps)
     end
     local form = K.shape()
     if form == "johto" then
-      if (skew or 0) ~= 0 then rad, skew = h / 2, 0 else rad = rad * 1.2 end
+      if (skew or 0) ~= 0 then rad, skew = K.corner(h), 0 else rad = rad * 1.2 end
       bw = bw * 1.15
     elseif form == "unova" then
       if bw > 0 then rad, bw = rad * 1.1, max(0.9, bw * 0.62) else rad = min(h * 0.46, max(rad, 5)) end

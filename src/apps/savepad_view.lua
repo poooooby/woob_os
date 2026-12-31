@@ -94,8 +94,10 @@ return function(K, env, deps)
       local yw = iw - nw - GAP
       local c, yes = BLUE, p.yes
       if p.kind == "over" then c, yes = ORANGE, p.over end
+      V.flat()
       V.button(m, P.SAVE, x, by, yw, bh, 9, c, "glyph", "database", bh * 0.7, 0.88, 0.5, 0.5)
       V.word(yes, x, by + bh / 2, 15, c, "center", yw * 0.78, yw * 0.70, true)
+      V.flat()
       V.button(m, P.CLOSE, x + yw + GAP, by, nw, bh, 9, GREY)
       V.word(p.no, x + yw + GAP, by + bh / 2, 10, GREY, "center", nw, nw - 7)
       return
@@ -113,6 +115,7 @@ return function(K, env, deps)
     mark(p, lx + r, my, r, ink, t)
     Wd.draw(p.say, lx + r * 2 + 5, my, 10, nil, nil, nil, tw + 1, false, 1, ink)
     local c = p.kind == "saved" and GREEN or GREY
+    V.flat()
     V.button(m, P.SAVE, x, by, iw, bh, 9, c)
     V.word(p.ok, x, by + bh / 2, 15, c, "center", iw, iw - 10, true)
   end

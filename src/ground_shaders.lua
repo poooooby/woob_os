@@ -5,6 +5,10 @@
 --   Gs.unova   Black / White's: a grid, its crossings marked, light running along its lines, angled plates in the corner
 --              with a halftone at their edge
 --
+--   Gs.court   HeartGold / SoulSilver's under the touch keys: a battle court, the same to the left as to the right, on
+--              porcelain in gold lines or on slate in silver ones -- no colour of its own, for the keys have theirs ; mid:
+--              the middle of its circle, its radius, how lit the button in it is
+--
 -- rect: the box (the drawing's own units) ; unit: a page unit in them ; res: device pixels to one ; t seconds ; c1, c2
 -- the screen's two colours ; rim: the theme's metal ; dark 0 | 1 ; alpha. OpenGL ES (Android): as in
 -- src/dialogue_shaders.lua -- WHP for what needs more than mediump, no `precision` statement, no uniform in both stages.
@@ -116,6 +120,45 @@ vec4 effect(vec4 c, Image tx, vec2 tc, vec2 sc) {
   }
   // the crossings: a small lozenge
   f = mix(f, mix(wire * 0.92, wire * 1.5, dark), ink((a.x + a.y) - 0.95) * mix(0.75, 0.85, dark));
+  return vec4(f, alpha);
+}
+#endif
+]]
+
+Gs.court = HEAD .. [[
+uniform WHP vec4 mid;
+vec4 effect(vec4 c, Image tx, vec2 tc, vec2 sc) {
+  WHP vec2 p = (vPos - rect.xy) / unit;
+  WHP float w = rect.z / unit; WHP float h = rect.w / unit;
+  WHP vec2 q = p - mid.xy; WHP float R = mid.z;
+  q.x = abs(q.x);
+  WHP float d = length(q);
+  vec3 paper = mix(mix(vec3(0.962, 0.960, 0.955), c1, 0.025), mix(vec3(0.118, 0.145, 0.212), c1, 0.02), dark);
+  vec3 deep = mix(paper * vec3(0.928, 0.926, 0.924), paper * 1.32 + vec3(0.012), dark);
+  vec3 line = mix(rim * vec3(0.90, 0.88, 0.86), mix(paper * 1.7, rim, 0.30), dark);
+  // lit in the middle, falling off alike to both sides
+  WHP float far = length(q / vec2(w, h) * vec2(1.7, 1.5));
+  vec3 f = paper * (1.02 - mix(0.075, 0.34, dark) * smoothstep(0.25, 1.15, far));
+  // sheets along the foot, the same to the left as to the right
+  for (int k = 0; k < 2; k++) {
+    WHP float i = float(k);
+    WHP float y = h * (0.865 + 0.075 * i) - (h * 0.045 - 0.012 * h * i) * (1.0 + 0.22 * sin(t * 0.16 + i * 1.4)) * cos(q.x / w * (5.4 + 2.6 * i));
+    WHP float s = p.y - y;
+    f = mix(f, deep * (1.0 - 0.035 * i), clamp(0.5 + s * res * unit, 0.0, 1.0) * mix(0.62, 0.5, dark));
+    f = mix(f, line, ink(abs(s) - 0.28) * mix(0.55, 0.42, dark));
+  }
+  // the court: its circle, the line across it, the ball's button in the middle
+  float in_ = ink(d - R);
+  float bar = ink(abs(q.y) - R * 0.075);
+  float hub = ink(d - R * 0.30);
+  f = mix(f, deep, in_ * (1.0 - bar) * (1.0 - hub) * mix(0.75, 0.62, dark));
+  f = mix(f, line, ink(abs(d - R) - 0.55) * 0.85);
+  // (waiting for a tap: the button's light comes and goes)
+  f = mix(f, mix(rim, mix(rim, vec3(1.0), 0.25), dark), ink(d - R * 0.22) * mid.w * 0.75);
+  f += rim * exp(-max(d - R * 0.22, 0.0) / 5.0) * step(R * 0.22, d) * mid.w * mix(-0.02, 0.22, dark);
+  f = mix(f, line, ink(abs(d - R * 0.22) - 0.5) * 0.85);
+  f = mix(f, line, ink(abs(d - R - 5.0) - 0.22) * 0.6);
+  f = mix(f, line, ink(abs(q.y) - 0.28) * step(R + 5.0, d) * 0.6);
   return vec4(f, alpha);
 }
 #endif

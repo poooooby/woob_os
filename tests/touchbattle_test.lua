@@ -728,6 +728,47 @@ do
   loader.events:emit("game.ready", {})
 end
 
+-- ------- HeartGold / SoulSilver's keys: FIGHT's foot and the row under it on one wave, a waist on the moves, BACK plain
+do
+  local K, G = X._test.kit, love.graphics
+  local name0, new0, set0 = K.themeName(), G.newShader, G.setShader
+  local bows, rects = {}, {}
+  local sh = { send = function(_, k, v)
+    if k == "bow" then bows[#bows + 1] = { v[1], v[2], v[3], v[4] } elseif k == "rect" then rects[#rects + 1] = { v[1], v[2], v[3], v[4] } end
+  end }
+  local Wd = setmetatable({ draw = function() end, width = function(t, s) return #tostring(t) * s * 0.5 end, dpi = function() return 1 end,
+    texel = function() return 1 end, fit = function(s) return s end, ready = function() return true end }, { __index = function() return function() return 0 end end })
+  local canvas0 = G.newCanvas
+  local cv = { setFilter = function() end, release = function() end, getWidth = function() return 8 end, getHeight = function() return 8 end }
+  G.newShader, G.setShader, G.newCanvas = function() return sh end, function() end, function() return cv end
+  local ok, err = pcall(function()
+    local view = dofile("mods/woob_os/src/apps/battlepad_view.lua")(K, {}, { words = Wd, shaders = { GLASS_JOHTO = "", GLASS_UNOVA = "", GLASS = "" }, log = function() end })
+    local vp, area = { width = 540, height = 1170 }, { 0, 780, 540, 380 }
+    local m = { scene = "command", sel = 1, focus = false, pressK = 0, enter = 1, c1 = { 200, 90, 40 }, c2 = { 90, 90, 160 }, mine = { "ok" },
+      labels = { "FIGHT", "BAG", "POKEMON", "RUN" }, moves = {}, nMoves = 0, targets = {}, back = "BACK", effWords = {}, eff = "off" }
+    local function shot() bows, rects = {}, {} view.draw(G, vp, area, m, 1) return #bows end
+    K.setTheme("heartGold")
+    T.eq(shot(), 4, "HeartGold's four commands")
+    local f, bag, run_, mon = bows[1], bows[2], bows[3], bows[4]
+    T.check(f[3] == 0 and f[4] > 0, "FIGHT: its top level, its foot up in the middle")
+    T.check(bag[1] == f[1] and run_[1] == f[1] and mon[1] == f[1] and bag[2] == f[2] and bag[3] == f[4] and run_[3] == f[4] and mon[3] == f[4],
+      "the row under it: its tops on the same wave")
+    T.check(rects[3][2] == rects[2][2] and rects[3][4] == rects[2][4], "RUN as tall as the others, at the wave's top")
+    m.scene, m.nMoves = "moves", 4
+    for i = 1, 4 do m.moves[i] = { n = "Tackle", t = 1, tn = "NORMAL", pp = "35/35", k = nil } end
+    T.eq(shot(), 5, "four moves and BACK")
+    local mv, rc, bk = bows[2], rects[2], bows[5]
+    T.check(mv[3] < 0 and mv[4] == -mv[3] and mv[4] < rc[4] * 0.06 and math.abs(mv[1] - (rc[1] + rc[3] / 2)) < 0.01,
+      "a move: drawn in a little at its own waist")
+    T.check(bk[3] == 0 and bk[4] == 0, "BACK: a plain rounded rectangle")
+    K.setTheme("white")
+    T.eq(shot(), 0, "no curves in another theme")
+  end)
+  G.newShader, G.setShader, G.newCanvas = new0, set0, canvas0
+  K.setTheme(name0)
+  T.check(ok, "the curved keys draw (" .. tostring(err) .. ")")
+end
+
 -- ------- Kanto Gear on: neither the panel nor its options
 do
   local rows = run.loader.optionSchemas.woob_os

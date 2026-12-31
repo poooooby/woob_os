@@ -62,7 +62,7 @@ return function(K, deps)
     if not form then return end
     local dk = K.theme() ~= "light"
     if form == "johto" then
-      FORM[1], FORM[2], FORM[3], FORM[4] = 0.13 * k, dk and 0.34 or 0.92, 0.5, 0
+      FORM[1], FORM[2], FORM[3], FORM[4] = 0.07 * k, dk and 0.34 or 0.92, 0.5, 0
     else
       FORM[1], FORM[2], FORM[3], FORM[4] = plate and 1 or 0.42, (dk and 0.20 or 0.07) * k, dk and 0.22 or 0.05, plate and (dk and 0.62 or 0.4) or 0
     end
@@ -92,8 +92,12 @@ return function(K, deps)
     else
       local form = K.shape()
       if form == "johto" then
-        -- (nothing leans: what did is a capsule. The frames broader, the corners rounder)
-        if (skew or 0) ~= 0 then rad, skew = b[4] / 2, 0 elseif bw > 0 then rad = rad * 1.25 end
+        -- (nothing leans. Keys, tabs and titles squared, their corners a quarter of their height: as glossy capsules
+        -- they looked like a toy's. A big pane's frame broader, its corners rounder)
+        local h = b[4]
+        if (skew or 0) ~= 0 then rad, skew = K.corner(h), 0
+        elseif bw > 0 then rad = h < 16 and min(rad * 1.25, h * 0.3) or rad * 1.25
+        elseif h < 20 then rad = min(rad, K.corner(h)) end
         bw = bw > 1 and bw * 1.25 or bw
       elseif form == "unova" then
         -- (rad is what's cut off a corner: a key's all but to a point, a pane's two)

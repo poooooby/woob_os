@@ -196,8 +196,9 @@ the Pokégear, phone calls and every menu. Every one of
 The themes are Light, Dark and OLED, all in glass; four after the DS games' menus; and Retro and Retro Dark.
 
 HeartGold (light) and SoulSilver (dark) are all curves, after those games' menus: each screen in one colour with waves
-and a big Poké Ball behind it, broad round frames on ivory or deep sea blue, squared touch keys and a red ring
-round what's chosen. Unova White and Unova Black are all angles, after Black and White's: corners cut off, keys with
+and a big Poké Ball behind it, broad round frames on ivory or deep sea blue, buttons and tabs with small, neat corners
+and a red ring round what's chosen. Their touch controls are gently curved, on a battle court in porcelain and gold or
+slate and silver. Unova White and Unova Black are all angles, after Black and White's: corners cut off, keys with
 pointed ends, fine lit lines, and a grid with lights running along it. Each has a PC and a WoobPad to match: ivory and
 gold, navy and silver, white and carbon, black and steel. HeartGold and SoulSilver bring the round Nunito with them,
 the Unova pair Lexend, if you haven't picked a typeface of your own; leaving them switches back.
