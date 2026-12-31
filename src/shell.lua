@@ -544,6 +544,7 @@ return function(mod, deps)
       if ok and type(got) == "table" then rows = got end
       if #rows == 0 then return false end
     end
+    if H and H.showing then H.showing("pc") end
     local ctx = { session = opts.session, mode = mode, family = familyOf(gameId()), rows = rows }
     function ctx.row(id)
       for i, row in ipairs(rows) do
@@ -639,6 +640,7 @@ return function(mod, deps)
     if deps.padOn and not deps.padOn() then return false end
     s = s or (deps.session and deps.session())
     if Sh.lent(s) then return false end
+    if H and H.showing then H.showing("pad") end
     local ctx = { session = s, mode = "pad", host = "pad", family = familyOf(gameId()), rows = {}, warm = true }
     function ctx.row() return nil end
     local closed = false
@@ -845,6 +847,7 @@ return function(mod, deps)
     local app = A.byId(appId)
     if not (app and app.window) then return false end
     o = o or {}
+    if H and H.showing then H.showing(appId) end
     local ctx = { session = s, mode = o.mode or "pokenav", family = familyOf(gameId()), rows = {}, app = appId,
                   shop = o.shop, menu = o.menu, notice = o.notice, pick = o.pick, full = true }
     if state then ctx.resume = { app = appId, state = state } end

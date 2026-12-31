@@ -1,6 +1,6 @@
 -- The Boxes app's model on HeartGold / SoulSilver: the party and the PC's 18 boxes of 30, the same interface as
 -- src/boxes.lua (its header), so the Boxes window is the same. The save keeps the boxed ones in one list, each with its
--- place (`pcSlot`, 1..540); here a box is a view of thirty places over it, kept in a table that's filled again when the
+-- place (`pcSlot`, 1..540; further with more boxes than the game's, src/ds/more_boxes.lua); here a box is a view of thirty places over it, kept in a table that's filled again when the
 -- list changed under us (Bx.reload, once a second and as a window opens).
 -- The game's rules (src/core/game4/boxes/Storage.lua): the party keeps one that can battle; mail and a Ball Capsule
 -- stay out of the boxes; one going in is healed; a Pokemon alone in knowing Surf, Fly, Waterfall or Rock Climb isn't
@@ -15,10 +15,20 @@
 return function(H, Gd, Art, deps)
   deps = deps or {}
   local engine, call = H.engine, Gd.call
-  local Bx = { SLOTS = 30, COLS = 6, ROWS = 5, PARTY = 6, BOXES = 18 }
   local floor, max, min = math.floor, math.max, math.min
-  Bx.BOXES = deps.boxes or Bx.BOXES
-  local TOTAL = Bx.BOXES * Bx.SLOTS
+  -- (how many boxes there are now is the engine's own word: a mod with more raises it while they're there)
+  local OWN = deps.boxes or 18
+  local Kept
+  local function boxesNow(s)
+    Kept = Kept or engine(deps.storage or "src.core.game4.boxes.Storage")
+    local n = Kept and tonumber(Kept.boxes) or OWN
+    return deps.boxesOf and deps.boxesOf(s, n) or n
+  end
+  local Bx = setmetatable({ SLOTS = 30, COLS = 6, ROWS = 5, PARTY = 6 }, { __index = function(_, k)
+    if k == "BOXES" then return boxesNow(H.session()) end
+    return nil
+  end })
+  local function total(s) return boxesNow(s) * Bx.SLOTS end
   local function mods() return engine("src.core.game4.boxes.Storage"), engine("src.core.game4.battle.Roster") end
 
   -- ------- places
@@ -26,14 +36,18 @@ return function(H, Gd, Art, deps)
   for i = 1, Bx.PARTY do
     PARTY_ADDR[i], BATTLE_ADDR[i] = { loc = "party", slot = i }, { loc = "battle", slot = i }
   end
-  for b = 1, Bx.BOXES do
-    BOX_ADDR[b] = {}
-    for i = 1, Bx.SLOTS do BOX_ADDR[b][i] = { loc = "box", slot = i, boxId = b } end
+  local function boxAddrs(b)
+    if not b or b < 1 or b % 1 ~= 0 or b > Bx.BOXES then return nil end
+    if not BOX_ADDR[b] then
+      BOX_ADDR[b] = {}
+      for i = 1, Bx.SLOTS do BOX_ADDR[b][i] = { loc = "box", slot = i, boxId = b } end
+    end
+    return BOX_ADDR[b]
   end
   function Bx.addr(loc, slot, box)
     if loc == "party" then return PARTY_ADDR[slot] end
     if loc == "battle" then return Bx.battle and BATTLE_ADDR[slot] or nil end
-    local row = BOX_ADDR[tonumber(box)]
+    local row = boxAddrs(tonumber(box))
     return row and row[slot]
   end
   function Bx.party(s)
@@ -43,7 +57,7 @@ return function(H, Gd, Art, deps)
   end
 
   -- (who is where: slots[1..540], read from the save's list)
-  local slots, slotsFor, slotsOf, slotsN = {}, nil, nil, -1
+  local slots, slotsFor, slotsOf, slotsN, slotsTo, slotsMost = {}, nil, nil, -1, 0, 0
   function Bx.reload() slotsFor = nil end
   local function read(s)
     local list = s.box
@@ -51,8 +65,10 @@ return function(H, Gd, Art, deps)
       list = {}
       s.box = list
     end
-    if slotsFor == s and slotsOf == list and slotsN == #list then return slots end
-    for i = 1, TOTAL do slots[i] = nil end
+    local TOTAL = total(s)
+    if slotsFor == s and slotsOf == list and slotsN == #list and slotsTo == TOTAL then return slots end
+    slotsMost = max(slotsMost, TOTAL)
+    for i = 1, slotsMost do slots[i] = nil end
     -- (one without a place, or with another's: the first free from the open box on, as the game gives it one)
     local loose
     for i = 1, #list do
@@ -67,11 +83,12 @@ return function(H, Gd, Art, deps)
     if loose then
       local at = (Bx.current(s) - 1) * Bx.SLOTS + 1
       for _, rec in ipairs(loose) do
-        while slots[at] do at = at % TOTAL + 1 end
-        rec.pcSlot, slots[at] = at, rec
+        local tried = 0
+        while slots[at] and tried < TOTAL do at, tried = at % TOTAL + 1, tried + 1 end
+        if not slots[at] then rec.pcSlot, slots[at] = at, rec end
       end
     end
-    slotsFor, slotsOf, slotsN = s, list, #list
+    slotsFor, slotsOf, slotsN, slotsTo = s, list, #list, TOTAL
     return slots
   end
   local function sync(s)
@@ -137,7 +154,9 @@ return function(H, Gd, Art, deps)
   end
 
   local VIEW, viewOf = {}, nil
-  for b = 1, Bx.BOXES do
+  local function viewAt(b)
+    if VIEW[b] or type(b) ~= "number" or b < 1 or b % 1 ~= 0 then return b and b <= Bx.BOXES and VIEW[b] or nil end
+    if b > Bx.BOXES then return nil end
     local base = (b - 1) * Bx.SLOTS
     VIEW[b] = setmetatable({}, {
       __index = function(_, i)
@@ -149,11 +168,13 @@ return function(H, Gd, Art, deps)
         lift(viewOf, base + i)
         if mon then drop(viewOf, base + i, mon) end
       end })
+    return VIEW[b]
   end
   function Bx.boxMons(s, b)
-    if not s or not VIEW[b] then return nil end
+    local view = s and viewAt(b)
+    if not view then return nil end
     viewOf = s
-    return VIEW[b]
+    return view
   end
   function Bx.get(s, addr)
     if not (s and addr) then return nil end
@@ -166,7 +187,7 @@ return function(H, Gd, Art, deps)
   end
   function Bx.setCurrent(s, b) if s then s.activeBox = (b - 1) % Bx.BOXES + 1 end end
   function Bx.count(s, b)
-    if not s or not VIEW[b] then return 0 end
+    if not s or type(b) ~= "number" or b < 1 or b > Bx.BOXES then return 0 end
     local n, all, base = 0, read(s), (b - 1) * Bx.SLOTS
     for i = 1, Bx.SLOTS do if all[base + i] then n = n + 1 end end
     return n
@@ -175,7 +196,7 @@ return function(H, Gd, Art, deps)
   function Bx.roomAhead() return nil end
   function Bx.sendBox() end
   local function firstFree(s)
-    local all, at = read(s), (Bx.current(s) - 1) * Bx.SLOTS
+    local all, at, TOTAL = read(s), (Bx.current(s) - 1) * Bx.SLOTS, total(s)
     for i = 0, TOTAL - 1 do
       local k = (at + i) % TOTAL + 1
       if not all[k] then return k end
@@ -192,12 +213,19 @@ return function(H, Gd, Art, deps)
   end
 
   -- ------- names and wallpapers (the game's number + 1)
+  -- (one past the game's own has the first one's name with its own number)
   local defaults = {}
+  function Bx.ownName(b, textOf)
+    if b <= OWN then return textOf(b) end
+    local first = textOf(1)
+    return type(first) == "string" and first:find("1", 1, true) and (first:gsub("1", tostring(b), 1)) or "BOX " .. b
+  end
+  local function named(b) return Gd.text(24, 5 + b) end
   function Bx.boxName(s, b)
     local own = s and s.boxNames and s.boxNames[tostring(b)]
     if type(own) == "string" and own ~= "" then return own end
     if not defaults[b] then
-      local word = Gd.text(24, 5 + b)
+      local word = Bx.ownName(b, named)
       if not word or word == "" then return "BOX " .. b end
       defaults[b] = word
     end

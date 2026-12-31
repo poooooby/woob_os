@@ -156,6 +156,8 @@ return function(mod, deps)
       p.f()
     end
   end
+  -- (one of the game's screens is over ours, which comes back after it)
+  function H.waiting() return pending ~= nil end
   function H.holdUntil(over) if pending then pending.over = over end end
 
 

@@ -2391,6 +2391,21 @@ Tests: `tests/gen4_host_test.lua` (stand-ins, no cart), `tests/gen4_models_test.
 HeartGold). In the engine: scratchpad `hg_driver.lua` (one screen or two,
 `DUAL`), `hgt_driver.lua` (by touch), `hg_menus.lua` (the party and the Bag) through `carno.sh`, over the engine's own `tests/gen4/support/goldenrod_save.lua`.
 
+### More Boxes than the game's (2026-12-31)
+
+WoobleDex's Bigger PC gives HeartGold / SoulSilver 42 Boxes and Black / White 40. A save keeps the game's own 18 or 24, so
+the rest live in WoobleDex's part of the save and join the player's only between its `exports.boxes.open()` and `close()`.
+`src/ds/more_boxes.lua` (`SC.more`, `X._test.moreBoxes`) asks for both:
+
+- **Opened** through `Host.showing(app)`, which the shell calls before the PC, WoobPad or Boxes (`exports.boxes.pick`) come up.
+- **Kept** while one of the game's screens is over ours (`Host.waiting()`: a Box renamed there would come back under its old
+  name otherwise), **put away** by the host's tick once nothing of ours that shows Boxes is up.
+- **Saving** meanwhile is WoobleDex's to put right: it takes them out for the writing and back in after.
+
+`src/gen4/boxes.lua` and `src/gen5/boxes.lua` never keep a count: `Bx.BOXES` reads the engine's `Storage.boxes`, which
+WoobleDex raises and lowers. A model with a smaller count would give a Pokemon in Box 24 a new place in Box 1. Addresses
+and views are made the first time a box is asked for. A box past the game's own is named as the first one, with its own number.
+
 ## The real shops
 
 Every shop counter opens the Mart window full screen with that counter's model (`src/shop.lua`: the

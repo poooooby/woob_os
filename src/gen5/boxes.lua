@@ -1,5 +1,5 @@
 -- The Boxes app's model on Black / White: src/gen4/boxes.lua's (its header) over this save's own boxes. They are 24 of
--- 30, each a table of its own by place. The rules here (src/core/game5/Storage.lua): the party keeps one that can battle,
+-- 30 (more with src/ds/more_boxes.lua), each a table of its own by place. The rules here (src/core/game5/Storage.lua): the party keeps one that can battle,
 -- and early on its first Pokemon; mail stays out; a Shaymin in Sky Forme goes back to Land; nobody is healed. The Battle
 -- Box is a second party of six, locked while it's entered in a competition.
 --
@@ -62,7 +62,6 @@ return function(under)
       function st.read(s)
         s.boxes = s.boxes or {}
         of = s.boxes
-        Bx.BOXES = tonumber(s.boxCount) or 24
         return row
       end
       function st.lift(s, at)
@@ -119,16 +118,17 @@ return function(under)
       end
       return { store = st, sheet = sheet(), hasMail = hasMail, finish = function()
         local names = {}
+        local function named(b) return Gd.text(9, 5 + b) end
         function Bx.boxName(s, b)
           local mine = s and s.boxNames and s.boxNames[tostring(b)]
           if type(mine) == "string" and mine ~= "" then return mine end
-          names[b] = names[b] or Gd.text(9, 5 + b)
+          names[b] = names[b] or Bx.ownName(b, named)
           return names[b] or "BOX " .. b
         end
         function Bx.rename(s, b, name)
           if not s or type(name) ~= "string" or not name:find("%S") then return end
           s.boxNames = s.boxNames or {}
-          s.boxNames[tostring(b)] = name ~= Gd.text(9, 5 + b) and name or nil
+          s.boxNames[tostring(b)] = name ~= Bx.ownName(b, named) and name or nil
           if not next(s.boxNames) then s.boxNames = nil end
         end
         -- (the last eight are won, four and four)
@@ -164,7 +164,11 @@ return function(under)
         end
       end }
     end
-    local with = { boxes = 24, own = own }
+    -- (a save that has yet to be given some of the game's own has its count; past that, the engine's)
+    local with = { boxes = 24, own = own, storage = "src.core.game5.Storage", boxesOf = function(s, n)
+      local given = s and tonumber(s.boxCount)
+      return given and given < 24 and given or n
+    end }
     for k, v in pairs(deps or {}) do with[k] = v end
     return under(H, Gd, Art, with)
   end

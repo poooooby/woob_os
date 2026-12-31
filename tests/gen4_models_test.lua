@@ -234,6 +234,55 @@ do
   collectgarbage("restart")
 end
 
+-- ------- more boxes than the game's own (WoobleDex's Bigger PC): the engine's count is what the model follows
+do
+  local St = require("src.core.game4.boxes.Storage")
+  local own = St.boxes
+  local function box(b, i) return Bx.addr("box", i, b) end
+  check("the game's own", Bx.BOXES == own and Bx.addr("box", 1, own + 1) == nil and Bx.boxMons(p, own + 1) == nil)
+  local stood = {}
+  local theirs = { count = function() return own + 16 end,
+    open = function() stood[#stood + 1] = "open" St.boxes = own + 16 return true end,
+    -- (WoobleDex takes its own Boxes out of the save as it closes)
+    close = function()
+      stood[#stood + 1] = "close"
+      St.boxes = own
+      if p.boxes then for b = own + 1, own + 16 do p.boxes[b] = nil end end
+      return true
+    end }
+  local up, given = true, theirs
+  local Mb = load("src/ds/more_boxes.lua")({ boxes = function() return given end, up = function() return up end,
+    changed = function() Bx.reload() end })
+  check("opened once", Mb.open() and Mb.open() and #stood == 1 and Bx.BOXES == own + 16)
+  Mb.tick()
+  check("kept while one of ours is up", Mb.isOpen())
+  local mon = Pt.make(25, 9, {})
+  local last = own + 16
+  check("into the last one", Bx.place(p, { n = 1, mons = { mon }, origins = { box(1, 1) }, dx = { 0 }, dy = { 0 } }, box(last, 30)))
+  Bx.reload()
+  check("and it stays there", Bx.get(p, box(last, 30)) == mon and Bx.count(p, last) == 1 and Bx.boxMons(p, last)[30] == mon)
+  check("its name has its number", Bx.boxName(p, last):find(tostring(last), 1, true) ~= nil, Bx.boxName(p, last))
+  local cur = Bx.current(p)
+  Bx.setCurrent(p, last)
+  check("opened on it", Bx.current(p) == last)
+  Bx.setCurrent(p, last + 1)
+  check("round to the first", Bx.current(p) == 1)
+  Bx.setCurrent(p, cur)
+  local held = Bx.take(p, { box(last, 30) })
+  check("out again", held ~= nil and held.mons[1] == mon and Bx.count(p, last) == 0)
+  up = false
+  Mb.tick()
+  Mb.tick()
+  check("put away with the last of ours", #stood == 2 and stood[2] == "close" and not Mb.isOpen() and Bx.BOXES == own)
+  check("not there any more", Bx.addr("box", 1, last) == nil and Bx.count(p, last) == 0)
+  given = nil
+  check("nothing without WoobleDex", Mb.open() == false and Bx.BOXES == own)
+  given = { open = function() return false end, close = function() end }
+  check("nor with its option off", Mb.open() == false and not Mb.isOpen())
+  given = { open = function() error("no") end, close = function() end }
+  check("an error of theirs is no error of ours", Mb.open() == false)
+end
+
 -- ------- the Bag, the Mart, Mail
 do
   local rows = Inv.bagRows(p, "MEDICINE")

@@ -844,6 +844,25 @@ return function(mod, loadSibling, fontData)
     end
     SC.menus, SC.off = Mn, Off
   end
+  -- (WoobleDex's Bigger PC: its Boxes past the game's own are there while one of ours that shows Boxes is)
+  if env.bx then
+    SC.more = part("src/ds/more_boxes.lua")({ log = warn, changed = function() env.bx.reload() end,
+      boxes = function()
+        local m = mod.find and mod.find("national_dex_gen3")
+        return m and m.exports and m.exports.boxes or nil
+      end,
+      up = function()
+        if Desktop.isOpen() or Watch.isOpen() or Host.waiting() then return true end
+        local r = TownMap and TownMap.isOpen() and TownMap.state()
+        return r and r.ctx and r.ctx.app == "storage" or false
+      end })
+    Host.showing = function(app) if app == "pc" or app == "pad" or app == "storage" then SC.more.open() end end
+    local before = Host.onTick
+    Host.onTick = function()
+      if before then before() end
+      SC.more.tick()
+    end
+  end
   Host.install()
   local okI, errI = pcall(Sh.install)
   if not okI then mod.log:warn("the desktop's hooks failed: %s", tostring(errI)) end
@@ -903,7 +922,7 @@ return function(mod, loadSibling, fontData)
     mod.exports.boxes = makePick and makePick({ shell = function() return Sh end, apps = Apps, session = session, warn = warn })
   end
   mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
-                        settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host,
+                        settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host, moreBoxes = SC.more,
                         sceneHost = SC.host, scenes = SC.scenes, pokecenter = env.pokecenter, gps = SC.gps, objectives = SC.objectives, tree = SC.tree, battlePad = SC.pad, battleView = SC.padView, startPad = SC.start, savePad = SC.save, startView = SC.startView, fieldMenu = SC.fieldMenu, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, titleMenu = SC.tt, newGame = SC.ng, newGameView = SC.ngView, newGamePort = SC.ngPort, titleView = SC.ttView, titlePort = SC.ttPort, options = SC.gameOptions, play = Play,
                         post = function(kind, data) if Nt then Nt.push(kind, data) end end }
 end
