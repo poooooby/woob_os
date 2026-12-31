@@ -14,10 +14,12 @@
 --     who    "prof" | "player" | "rival" | nil ; female ; both: a boy and a girl to pick from
 --     ball, mon   a Poké Ball out, a Pokémon out of it ; species() -> which, for env.dexSprite
 --     lines[1..nLines] what's printed so far ; book[1..nBook] every line of it, whole ; bookId ; arrow
---     items[1..nItems], sel (1..), menu "gender" | "yesno" | "names" | nil
+--     items[1..nItems], sel (1..), menu "gender" | "yesno" | "names" | "topics" | nil
+--     alone: the Pokémon by itself in the middle ; title: a word's key over the box in the professor's place
 --     naming ; max (letters) ; seed (the name it falls back on) ; rival ; only[letter]: the letters it may have | nil
 --     gone 0..1 the player shrinking into the world ; white 0..1
 --     hour, minute, phase "hour" | "minute" | nil, value ; page, pages ; rows[i] = { btn, text } ; back
+--            (backKey: the button that is, "b" unless it says)
 --   pick(i) -> the cursor's on it and listening: A does it ; move(d) ; turn(d) the clock's ; name(s) the typed one
 --   draw(who, female, cx, foot, h, alpha, k, shade)   a person, their feet at foot, about h units tall (k: scaled more ;
 --     shade 0..1: in the dark)
@@ -64,6 +66,7 @@ return function(deps)
     M.next, M.back, M.ok, M.tap = shout(T("hint.next")), shout(T("hint.back")), shout(T("button.ok")), T("touch.tap")
     M.yourName, M.rivalName, M.guide, M.world = T("ng.your_name"), T("ng.rival_name"), T("ng.guide"), T("ng.world")
     M.kbOk = T("kb.ok")
+    M.titleOf, M.title = nil, nil
     lang = T.code and T.code()
   end
 
@@ -105,7 +108,7 @@ return function(deps)
   -- ------- a press, carried out
   local function act(id)
     if id == ID.ALL or id == ID.NEXT then deps.tap("a")
-    elseif id == ID.BACK then deps.tap("b")
+    elseif id == ID.BACK then deps.tap(port.backKey or "b")
     elseif id >= ID.KEY then
       if kb then typed(Kb.type(kb, id - ID.KEY, now())) end
     elseif id <= R.nItems then pend = { i = id, menu = R.menu, till = now() + TAKEN } end
@@ -210,6 +213,7 @@ return function(deps)
         M.words[i] = shout(tostring(R.items[i]))
       end
     end
+    if M.titleOf ~= R.title then M.titleOf, M.title = R.title, R.title and T(R.title) or nil end
     M.sel = R.sel or 1
     M.enter = max(0, min(1, (t - enteredAt) / 0.8))
     sideways()

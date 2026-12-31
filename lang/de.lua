@@ -3000,5 +3000,7 @@ return {
     ["ng.rival_name"] = "Name deines Rivalen",
     ["ng.guide"] = "Die Steuerung",
     ["ng.world"] = "Willkommen",
+    ["ng.boy"] = "Junge",
+    ["ng.girl"] = "Mädchen",
   },
 }

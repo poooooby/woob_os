@@ -2999,5 +2999,7 @@ return {
     ["ng.rival_name"] = "Nom de ton rival",
     ["ng.guide"] = "Les commandes",
     ["ng.world"] = "Bienvenue",
+    ["ng.boy"] = "Garçon",
+    ["ng.girl"] = "Fille",
   },
 }

@@ -2269,7 +2269,12 @@ while they're up.
   chose is tapped, let through to the game's own action with its beep off. The page has asked about the save, so the
   game's own question (mode "replace") is answered in the same key. Row "slot" is only this family's; after it the port
   says "wait" for a moment and the page reads the other save. Mode "refused" and no save: the game's own.
-- Tests `tests/title_test.lua`, `tests/title_gb_test.lua`, `tests/gen4_title_test.lua`. In the engine, Gen 2 needs `POKEPORT_BOOT_CINEMA=1` to boot
+  The New Game screens (`src/gen4/newgame.lua`) read `game.title.intro` (Intro.lua): the topics and "understood?" with
+  the title's own Pokémon alone on the stage (`alone`, `title`, menu "topics"), a topic's paragraphs as a page's rows,
+  Back = START (`port.backKey`), the people cut from their whole screens (`PEOPLE`), names over `Naming.action`. Both
+  screens shown: the game's own. The cart's words stay the cart's; Boy / Girl are ours (it has pictures only).
+- Tests `tests/title_test.lua`, `tests/title_gb_test.lua`, `tests/gen4_title_test.lua`,
+  `tests/gen4_newgame_test.lua`. In the engine, Gen 2 needs `POKEPORT_BOOT_CINEMA=1` to boot
   through its title under a driver.
 
 ## The touch START menu

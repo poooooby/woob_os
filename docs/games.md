@@ -61,8 +61,10 @@ backup of your save, and please report what you find.
   WoobOS's theme. Gym Leaders, the Elite Four, the Champion, your rival and Team Rocket have a look of their own. With both
   screens shown the game draws its own.
 - **Title Menu** (an option, off by default): Continue with your trainer, party, Badges, money and place, New Game,
-  Mystery Gift, Exit and changing the save slot. Without a save, or with one the game can't open, its own screens.
-- **Still the game's own:** a new game's opening, evolution and catch scenes, and the Pokégear's map.
+  Mystery Gift, Exit and changing the save slot. A new game's opening too: the topics, Professor Oak and Marill, boy or
+  girl, and your name on WoobOS's keyboard. With both screens shown the opening is the game's own, and so is the menu for
+  a save the game can't open.
+- **Still the game's own:** evolution and catch scenes, and the Pokégear's map.
 
 ## Item pictures on the Game Boy games
 

@@ -205,7 +205,7 @@ return function(K, env, deps)
       K.themeHold(false)
     end
     Tk.box(x, y, w, h, 8, paper[1], paper[2], look[5], 2, 0, scene, a)
-    Tk.plate(m.prof, x + 7, y - 8.4, scene, w - 20, a)
+    Tk.plate(m.title or m.prof, x + 7, y - 8.4, scene, w - 20, a)
     local size = sizeFor(r, w - 26)
     local step = STEP * (1 + (K.textScale() - 1) * 0.9)
     local n = max(2, r.nLines)
@@ -229,7 +229,7 @@ return function(K, env, deps)
   local function toneOf(r, i, look)
     if r.menu == "yesno" then return i == 1 and GREEN or RED end
     if r.menu == "gender" then return i == 1 and BLUE or PINK end
-    if i == 1 then return look[5] end
+    if i == 1 or r.menu == "topics" and i == 2 then return look[5] end
     return GREY
   end
   local function key(m, look, i, x, y, w, h, size)
@@ -345,7 +345,7 @@ return function(K, env, deps)
     local dx = (1 - e) * 26 * pageDir
     K.setFade(e)
     local n = r.nRows or 1
-    local capW = n > 1 and (tall and 34 or 40) or 0
+    local capW = n > 1 and r.rows[1].btn and (tall and 34 or 40) or 0
     local tx, tw = x + 10 + capW, w - 20 - capW
     local rh = (foot - y - 8) / n
     local size = tall and 9.6 or 9.2
@@ -536,7 +536,7 @@ return function(K, env, deps)
           if r.both then V.hit(id == "boy" and 1 or 2, K.X(c.x - gap), K.Y(floorY - shownH), gap * 2 * K.sc, (shownH + 8) * K.sc) end
         end
       end
-      pokemon(look, r, tall and pw * 0.26 or cx - shownH * 0.64, floorY + 3, tall and min(pw * 0.52, shownH * 0.8) or shownH * 0.92, dt, t)
+      pokemon(look, r, r.alone and cx or tall and pw * 0.26 or cx - shownH * 0.64, floorY + 3, tall and min(pw * 0.52, shownH * 0.8) or shownH * 0.92, dt, t)
 
       -- what's said
       boxK = K.approach(boxK, r.nLines > 0 and not r.naming and gone == 0 and 1 or 0, dt, 14)

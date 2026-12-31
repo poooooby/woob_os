@@ -22,14 +22,14 @@ return function(mod, loadSibling, fontData)
                battleWords = part("src/battle_words.lua"), battleShaders = part("src/battle_shaders.lua"),
                dialogueShaders = part("src/dialogue_shaders.lua"), look = part("src/look.lua"),
                titleShaders = part("src/title_shaders.lua"), titleMenu = part("src/titlemenu.lua"), titleView = part("src/apps/titlemenu_view.lua"),
-               startPadView = part("src/apps/startpad_view.lua"),
+               startPadView = part("src/apps/startpad_view.lua"), newGame = part("src/newgame.lua"), newGameView = part("src/apps/newgame_view.lua"),
                battleView = part("src/apps/battlepad_view.lua"), dialogueView = part("src/apps/dialogue_view.lua"), dialogueLooks = part("src/dialogue_looks.lua"),
                battleUiView = part("src/apps/battleui_view.lua"), battleUiShaders = part("src/battleui_shaders.lua") }
   if not (makeKit and makeApps and makeDesktop and makeShell and makeHost) then return end
   -- the apps' models of this game's (src/gen4), and the shared windows and models over them
   local G4, W4, M4 = {}, {}, {}
   for _, k in ipairs({ "data", "art", "port", "boxes", "items", "mail", "mart", "hall", "play", "dex", "phone", "radio",
-                       "offscreen", "battle", "battleui", "dialogue", "title", "party", "bag", "menus", "realshop", "trainercard", "options" }) do
+                       "offscreen", "battle", "battleui", "dialogue", "title", "newgame", "party", "bag", "menus", "realshop", "trainercard", "options" }) do
     G4[k] = part("src/gen4/" .. k .. ".lua")
   end
   for _, k in ipairs({ "boxes", "boxes_view", "boxes_summary", "mail", "hall", "mart", "bank", "auction", "slots", "gts",
@@ -523,6 +523,10 @@ return function(mod, loadSibling, fontData)
   env.dialogueBoxes = function() return SC.dlg ~= nil end
   -- the title menu (src/gen4/title.lua; the option "titleMenu", under Modern UI): Continue, New Game and the rest over the
   -- game's own
+  function SC.safe()
+    local SA = Host.engine("src.core.SafeArea")
+    if SA and SA.windowRect then return SA.windowRect() end
+  end
   if G4.title and SC.titleMenu and SC.titleView and SC.titleShaders and SC.battleView and SC.battleWords and SC.battleShaders
       and env.gd and T then
     local okM, errM = pcall(function()
@@ -531,6 +535,7 @@ return function(mod, loadSibling, fontData)
         fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
       env.speciesOf = env.speciesOf or function(nat) return nat end
       local keys = SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = warn, glyph = Desktop.glyph })
+      SC.ttWords = words
       local sheet = SC.startPadView and SC.startPadView(Kit, env, { V = keys, words = words })
       SC.ttView = SC.titleView(Kit, env, { words = words, shaders = SC.titleShaders, log = warn, V = keys, tag = sheet and sheet.tag })
       local ST = { poison = { 1, "psn" }, toxic = { 1, "psn" }, paralyze = { 2, "par" }, sleep = { 3, "slp" }, freeze = { 4, "frz" }, burn = { 5, "brn" } }
@@ -541,10 +546,7 @@ return function(mod, loadSibling, fontData)
         tap = function(btn) if Host.game() then mod.input:tap(Host.game(), btn) end end })
       SC.tt = SC.titleMenu({ K = Kit, T = T, view = SC.ttView, port = SC.ttPort, now = env.now, haptic = env.haptic,
         on = function() return SC.tree.on("titleMenu", false) end, se = env.se, log = warn,
-        safe = function()
-          local SA = Host.engine("src.core.SafeArea")
-          if SA and SA.windowRect then return SA.windowRect() end
-        end })
+        safe = SC.safe })
       env.titleBack = function(sx, sy, t)
         SC.backVp = SC.backVp or {}
         SC.backVp.width, SC.backVp.height = Kit.ww, Kit.wh
@@ -557,7 +559,28 @@ return function(mod, loadSibling, fontData)
     end
   end
   env.titleMenu = function() return SC.tt ~= nil end
-  Sh = makeShell(mod, { touchKeep = SC.keep, battleUi = SC.bu, dialogue = SC.dlg, titleMenu = SC.tt, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+  -- (and the New Game screens after it: src/newgame.lua over src/gen4/newgame.lua)
+  if SC.tt and G4.newgame and SC.newGame and SC.newGameView and SC.dialogueView and SC.dialogueShaders and env.keyboard then
+    local okN, errN = pcall(function()
+      local keys = SC.battleView(Kit, env, { words = SC.ttWords, shaders = SC.battleShaders, log = warn, glyph = Desktop.glyph })
+      local talk = SC.dialogueView(Kit, env, { words = SC.ttWords, keys = keys, shaders = SC.dialogueShaders, log = warn })
+      SC.ngPort = G4.newgame(Host, env.gd, { K = Kit, T = T })
+      SC.ngView = SC.newGameView(Kit, env, { V = keys, words = SC.ttWords, looks = SC.titleShaders.LOOKS, title = SC.ttView, talk = talk,
+        port = SC.ngPort, keyboard = env.keyboard })
+      SC.ng = SC.newGame({ K = Kit, T = T, view = SC.ngView, port = SC.ngPort, keyboard = env.keyboard, now = env.now, haptic = env.haptic,
+        on = function() return SC.tree.on("titleMenu", false) end, se = env.se, safe = SC.safe, log = warn,
+        tap = function(btn) if Host.game() then mod.input:tap(Host.game(), btn) end end,
+        isDown = function(btn)
+          local In = Host.engine("src.core.Input")
+          return In ~= nil and In.isDown ~= nil and In:isDown(btn)
+        end })
+    end)
+    if not okN then
+      SC.ng = nil
+      warn("no New Game screens: %s", tostring(errN))
+    end
+  end
+  Sh = makeShell(mod, { touchKeep = SC.keep, battleUi = SC.bu, dialogue = SC.dlg, titleMenu = SC.tt, newGame = SC.ng, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         notify = Nt, tick = tick, session = session, townmap = TownMap, host = Host, frame = frame,
                         scenes = SC.host, map3d = env.map3d,
                         map3dOn = function() return env.map3d ~= nil and (not Settings or Settings.get("map3d", true) ~= false) end,
@@ -633,6 +656,7 @@ return function(mod, loadSibling, fontData)
       if not okM then mod.log:warn("the game keeps its own menus: %s", tostring(errM)) end
     end
     if SC.tt and not SC.ttPort.wrap(SC.tt) then mod.log:warn("the title keeps its own menu") end
+    if SC.ng and not SC.ngPort.wrap(SC.ng) then mod.log:warn("the introduction keeps its own screens") end
     if SC.dlg and not SC.dlg.wrap() then mod.log:warn("the dialogue boxes keep their own look") end
     if SC.bu and not SC.bu.wrap() then mod.log:warn("some of a battle keeps its own look") end
     local ok, err = pcall(Sh.ready)
@@ -669,6 +693,6 @@ return function(mod, loadSibling, fontData)
   end
   mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
                         settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host,
-                        sceneHost = SC.host, tree = SC.tree, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, titleMenu = SC.tt, titleView = SC.ttView, titlePort = SC.ttPort, options = SC.gameOptions, play = Play,
+                        sceneHost = SC.host, tree = SC.tree, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, titleMenu = SC.tt, newGame = SC.ng, newGameView = SC.ngView, newGamePort = SC.ngPort, titleView = SC.ttView, titlePort = SC.ttPort, options = SC.gameOptions, play = Play,
                         post = function(kind, data) if Nt then Nt.push(kind, data) end end }
 end

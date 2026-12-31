@@ -3014,5 +3014,7 @@ return {
     ["ng.rival_name"] = "Your rival's name",
     ["ng.guide"] = "The Controls",
     ["ng.world"] = "Welcome",
+    ["ng.boy"] = "Boy",
+    ["ng.girl"] = "Girl",
   },
 }
