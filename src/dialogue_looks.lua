@@ -37,12 +37,16 @@ local LOOK = {
   e_dragon = { scene = "scales", c1 = { 66, 62, 196 }, c2 = { 138, 84, 236 }, edge = { 128, 104, 255 }, mark = 16, top = { 28, 26, 78 }, foot = { 14, 12, 40 } },
   e_fighting = { scene = "brush", c1 = { 206, 74, 34 }, c2 = { 120, 34, 28 }, edge = { 236, 98, 50 }, mark = 1, top = { 56, 24, 20 }, foot = { 28, 12, 12 } },
   e_poison = { scene = "ooze", c1 = { 130, 48, 170 }, c2 = { 206, 116, 236 }, edge = { 190, 92, 230 }, mark = 3, top = { 46, 20, 62 }, foot = { 24, 10, 34 } },
+  e_psychic = { scene = "ripple", c1 = { 206, 62, 142 }, c2 = { 186, 126, 255 }, edge = { 236, 96, 176 }, mark = 14, top = { 58, 22, 58 }, foot = { 28, 12, 34 } },
   elite = { scene = "rays", c1 = { 116, 74, 214 }, c2 = { 214, 178, 255 }, edge = { 158, 110, 250 }, top = { 38, 26, 72 }, foot = { 18, 12, 38 } },
   champion = { scene = "rays", c1 = { 196, 132, 24 }, c2 = { 255, 220, 110 }, edge = { 236, 180, 48 }, top = { 58, 42, 18 }, foot = { 26, 18, 8 } },
   -- the teams
   rocket = { scene = "brush", c1 = { 214, 26, 40 }, c2 = { 78, 78, 90 }, edge = { 226, 34, 46 }, letter = "R", top = { 40, 40, 48 }, foot = { 16, 16, 22 } },
   aqua = { scene = "water", c1 = { 22, 92, 196 }, c2 = { 46, 156, 226 }, edge = { 46, 142, 240 }, top = { 18, 40, 82 }, foot = { 8, 16, 38 } },
   magma = { scene = "flame", c1 = { 206, 26, 24 }, c2 = { 255, 136, 20 }, edge = { 240, 62, 40 }, top = { 72, 20, 22 }, foot = { 32, 8, 12 } },
+  plasma = { scene = "scales", c1 = { 66, 122, 176 }, c2 = { 196, 208, 222 }, edge = { 96, 164, 214 }, letter = "P", top = { 26, 34, 52 }, foot = { 10, 14, 26 } },
+  -- (N: the green of his hair, and the wind)
+  n = { scene = "wind", c1 = { 58, 158, 112 }, c2 = { 186, 226, 190 }, edge = { 60, 164, 110 }, top = { 20, 48, 42 }, foot = { 10, 24, 24 } },
   rival = { scene = "brush", c1 = { 255, 128, 28 }, c2 = { 40, 110, 214 }, edge = { 246, 116, 20 } },
   -- everybody else, by what they're about
   bug = { scene = "grass", c1 = { 150, 192, 52 }, c2 = { 104, 156, 56 }, edge = { 116, 160, 34 }, still = true },

@@ -105,7 +105,9 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
 - **Evolutions** full screen, with the stats before and after and the moves learned. **A first catch's Pokédex page** as the
   battle ends, with a nickname if you like, and WoobOS's keyboard for an Egg's name or the Name Rater. With both screens
   shown they're the game's own.
-- **Still the game's own:** what people say, the title menu and the Town Map.
+- **Dialogue Boxes** (off unless you turn it on): what people say, signs, questions and lists of answers in WoobOS's look,
+  with a box of their own for the Gym Leaders, the Elite Four, the Champion, Cheren and Bianca, N and Team Plasma.
+- **Still the game's own:** the title menu and the Town Map.
 
 ## Item pictures on the Game Boy games
 

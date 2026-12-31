@@ -2181,7 +2181,14 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
   on waiting if something resumes it early. The engine asks no nickname after a catch: our page comes in as the battle
   fades (`Scenes.cover(g, "battle")`), for a first catch alone (`DSHooks.caught`'s `isNew`), and never for one another mod
   took. A move to forget is `Mn.forget`: the window under the scene, or one of its own.
-- Tests `tests/gen5_host_test.lua`, `tests/gen5_scenes_test.lua [black|white]`, `tests/gen5_battlepad_test.lua [black|white]`, `tests/gen5_battleui_test.lua [black|white]`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
+- **The dialogue boxes** (`dialogue.lua`, the shape of Gen 4's): the game's `message` and `confirmation` are locals of
+  `View`, drawn from `g.mode`. So the picture is drawn with a mode it has no words for: put in after `DSRender.begin`, the
+  game's own back at `DSHost.hud`, before anything else looks (and after `View.draw`, should it fail). Both screens, a
+  scene, a save or anything but the field: the game's. What's said is caught at `Game5:say` and paged as the game does
+  (two lines at 232), so the box keeps one size; the count shown is the game's own (`printTime * printRate`). Who speaks:
+  the last `Text:get` of the story's files, read again from a `Text` of our own with no translation in it, for the
+  "Cheren: " the cart puts first; else the actor in `g.speaker`: a trainer's class (`a/0/9/2`, byte 2), then the model.
+- Tests `tests/gen5_host_test.lua`, `tests/gen5_dialogue_test.lua [black|white]`, `tests/gen5_scenes_test.lua [black|white]`, `tests/gen5_battlepad_test.lua [black|white]`, `tests/gen5_battleui_test.lua [black|white]`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
   save check after each model's changes; `DEX=1` prints pages).
 
 ## HeartGold and SoulSilver (2026-12-30)
