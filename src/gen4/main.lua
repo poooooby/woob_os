@@ -46,11 +46,12 @@ return function(mod, loadSibling, fontData)
   for k in ("theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops fieldGps "
-    .. "mapObjectives menuEvolution menuCatch battleUi battleNumbers touchMatchup dialogueBoxes titleMenu"):gmatch("%S+") do FEATURES[k] = true end
+    .. "mapObjectives pokecenter menuEvolution menuCatch battleUi battleNumbers touchMatchup dialogueBoxes titleMenu"):gmatch("%S+") do FEATURES[k] = true end
 
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
   G4.gps = { make = part("src/gen4/gps.lua"), graph = part("src/gps/graph.lua"), route = part("src/gps/route.lua"),
              arrow = part("src/gps/arrow.lua"), reader = part("src/gps/read4.lua") }
+  G4.center = { probe = part("src/gen4/pokecenter.lua"), monitor = part("src/healmon.lua") }
   G4.objectives = { make = part("src/gen4/objectives.lua"), view = part("src/map3d/objectives_view.lua"),
                     shopKind = part("src/map3d/shop_kind.lua") }
   local T = makeI18n and makeI18n({
@@ -631,9 +632,17 @@ return function(mod, loadSibling, fontData)
                         end or nil,
                         padOn = function() return env.padOption() end,
                         watchRow = function() return not Settings or Settings.get("watchRow", true) ~= false end,
-                        fieldDraw = SC.gps and SC.gps.draw or nil,
+                        fieldDraw = function(G, vp, free, t)
+                          if SC.gps then SC.gps.draw(G, vp, free, t) end
+                          if env.pokecenter then env.pokecenter.draw(G, vp, t) end
+                        end,
                         watchLabel = function() return T and T("watch.start") or "WATCH" end })
   Sh.enabled = function() return option("desktop", true) ~= false end
+  -- the Pokémon Center: the healing machine's monitor over the field (the shell's fieldDraw; the option "pokecenter")
+  if G4.center.probe and G4.center.monitor and env.gd then
+    env.pokecenter = G4.center.monitor({ K = Kit, T = T, now = env.now, monIconOf = env.monIconOf,
+      on = function() return SC.tree.on("pokecenter", true) end, probe = G4.center.probe(Host, env.gd) })
+  end
   -- the modern menus (src/gen4/menus.lua): the party, the Bag and the pages they share
   if G4.menus and G4.offscreen and G4.battle and G4.party and G4.bag and W4.menus and W4.party and W4.party_view and W4.bag and W4.bag_view
       and env.gd and env.bx and env.inv and env.summaryCtl and T then
@@ -767,6 +776,6 @@ return function(mod, loadSibling, fontData)
   end
   mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
                         settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host,
-                        sceneHost = SC.host, scenes = SC.scenes, gps = SC.gps, objectives = SC.objectives, tree = SC.tree, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, titleMenu = SC.tt, newGame = SC.ng, newGameView = SC.ngView, newGamePort = SC.ngPort, titleView = SC.ttView, titlePort = SC.ttPort, options = SC.gameOptions, play = Play,
+                        sceneHost = SC.host, scenes = SC.scenes, pokecenter = env.pokecenter, gps = SC.gps, objectives = SC.objectives, tree = SC.tree, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, titleMenu = SC.tt, newGame = SC.ng, newGameView = SC.ngView, newGamePort = SC.ngPort, titleView = SC.ttView, titlePort = SC.ttPort, options = SC.gameOptions, play = Play,
                         post = function(kind, data) if Nt then Nt.push(kind, data) end end }
 end

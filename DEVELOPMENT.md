@@ -3339,6 +3339,9 @@ scene out: on Crystal with it there our no goes only to `drawEnemyHud` / `drawPl
 
 ## The Pokémon Center
 
+HeartGold / SoulSilver's probe is `src/gen4/pokecenter.lua`: `game.world.heal` (the engine's `field/Heal`), its `balls`, only
+while its `machine` is prop 36 (the Hall of Fame's is 38). Test `tests/gen4_pokecenter_test.lua`; driver scratchpad `hg_heal.lua`.
+
 Since 2026-12-26 the Pokémon Center is one thing: the healing machine's monitor, drawn over the field while the
 game's own machine runs (the option `pokecenter`). The full-screen counter that came before it (2026-11-16: the
 nurse's close-up, the lit room, the machine from above; `src/apps/pokecenter.lua`, its view, `src/lighting.lua`,
