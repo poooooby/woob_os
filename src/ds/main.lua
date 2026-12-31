@@ -11,7 +11,7 @@ local OWN = { host = true, art = true, pixels = true, mail = true, hall = true,
               data = "over", port = "over", items = "over", boxes = "over", play = "over", dex = "over", mart = "gen4",
               party = "over", bag = true, menus = true, offscreen = true, battle = true, battleui = true, battlepad = true, realshop = true, trainercard = "over", options = "over",
               pokecenter = true, scenes = true, dialogue = true, title = true, newgame = true, startpad = true,
-              map3d = true, map3d_land = true, gps = true }
+              map3d = true, map3d_land = true, gps = true, objectives = true }
 
 return function(mod, loadSibling, fontData)
   local gen = mod.generation == 5 and 5 or 4
@@ -61,7 +61,7 @@ return function(mod, loadSibling, fontData)
   -- what there is of WoobOS here: the options' rows (the engine's own list and the Settings app's) and that app's sections
   local FEATURES = {}
   local HAS5 = "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
-    .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY fieldGps swarms modernUi modernMenus pokedex "
+    .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY fieldGps mapObjectives swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle touchBattle battleUi battleNumbers touchMatchup realShops menuTrainerCard menuOptions pokecenter menuEvolution menuCatch dialogueBoxes titleMenu touchStart"
   for k in (gen == 5 and HAS5 or "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "

@@ -2221,6 +2221,12 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
   curved street its way is the one on the picture (`deps.aim`), and answers are kept while nothing moves (the engine makes
   the camera again at each: 4.4 KB a frame, 0.1 now). Test `tests/gen5_gps_test.lua [black|white]`: every step, seam
   and route against the engine.
+- **The map's objectives** (`src/gen5/objectives.lua`): each zone's script file searched for shapes, nothing followed --
+  an item put in 0x8000, how many in 0x8001, then the shared script that hands it over (2800-2819); a list's number and
+  the clerks' 10110; a Leader's class in a trainer battle. A key item's mark is the first lasting flag or story variable
+  set after (`MARK` where that's shared, or the item is handed back). The story's variables (0x4080-0x40dc) only count
+  up: a beat is one of them and the number it's done at. A zone's place is its own, its parent's, or through its doors.
+  Test `tests/gen5_objectives_test.lua [black|white]` (`DUMP=1` prints every place's rows).
 - Tests `tests/gen5_host_test.lua`, `tests/gen5_startpad_test.lua [black|white]`, `tests/gen5_title_test.lua [black|white]`, `tests/gen5_dialogue_test.lua [black|white]`, `tests/gen5_scenes_test.lua [black|white]`, `tests/gen5_battlepad_test.lua [black|white]`, `tests/gen5_battleui_test.lua [black|white]`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
   save check after each model's changes; `DEX=1` prints pages).
 
