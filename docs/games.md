@@ -115,6 +115,8 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
 - **The 3D map** of Unova, made of the game's own land, buildings and light, by the season and the time of day: Castelia's
   towers, the bridges, the Village Bridge's houses, and Black City or White Forest as yours has grown. It's an app on the
   PC and WoobPad, and opens for the Town Map and for Fly. **Classic** (START) shows the game's own.
+- **The GPS**: a waypoint on the map, the walk there drawn on it with the story's roadblocks signed, and an arrow in the
+  field (Overworld GPS). See [the map's page](map.md#-the-gps).
 
 ## Item pictures on the Game Boy games
 

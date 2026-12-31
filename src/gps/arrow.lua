@@ -8,7 +8,8 @@
 --                      on its map), mapId, camX, camY (the field's camera), ox, oy, sx, sy (the world canvas
 --                      on the window: its origin and scale; nil: the game's own rectangle, the HUD's scale)
 --                      ; project(px, py, mapId) -> x, y on the window, its scale there | nil (a field drawn in
---                      perspective, the DS games': in place of the camera and the canvas)
+--                      perspective, the DS games': in place of the camera and the canvas) ; aim(px, py, target, dx, dy)
+--                      -> dx, dy (a way of its own to say where the target lies)
 --   Ar.draw(G, vp, free, clock)
 
 local max, min, abs, sqrt, atan2, cos, sin, pi = math.max, math.min, math.abs, math.sqrt, math.atan2 or math.atan,
@@ -61,6 +62,7 @@ return function(deps)
       local dx, dy = t.x * 16 - px, t.y * 16 - py
       -- (over an edge: on past it, the way it leads)
       if t.dx ~= 0 or t.dy ~= 0 then dx, dy = dx + t.dx * 28, dy + t.dy * 28 end
+      if deps.aim then dx, dy = deps.aim(px, py, t, dx, dy) end
       if dx == 0 and dy == 0 then dx, dy = t.dx, t.dy end
       if dx ~= 0 or dy ~= 0 then
         local goal = atan2(dy, dx)

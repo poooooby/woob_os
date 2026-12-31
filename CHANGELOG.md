@@ -39,7 +39,8 @@ All notable changes to this mod are documented here, in
   Badges, OPTIONS, the Pokémon Center's monitor, evolutions, and a first catch's Pokédex page with a nickname. And the
   Dialogue Boxes (off unless you turn it on), with looks for Unova's leaders, Elite Four, N and Team Plasma. And the title
   menu and Professor Juniper's introduction (off unless you turn it on). And Touch START, with SAVE on a page of its own
-  (off unless you turn it on). And Unova's 3D map, by the season and the hour, for the Town Map and Fly too.
+  (off unless you turn it on). And Unova's 3D map, by the season and the hour, for the Town Map and Fly too, with the GPS
+  and its arrow in the field, the story's roadblocks signed.
 - **R-Bay** sells Unova's legendary and mythical Pokémon as legends and myths.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your

@@ -263,6 +263,13 @@ return function(engine, deps)
     return ab.surf, ab.hms
   end
   function Rt.refresh() ab.at = nil end
+  -- (the graph made again -- another season: nothing of the old one kept)
+  function Rt.renew()
+    for k in pairs(exitTiles) do exitTiles[k] = nil end
+    for k in pairs(looseExits) do looseExits[k] = nil end
+    ab.at, Rt.target.on = nil, false
+    forget()
+  end
   -- (the mode a way is found in: the player's own; else through the HMs they can't use yet, marked)
   local function pick(m, px, py, surfing, s)
     local surf, have = abilities(s)
@@ -313,7 +320,9 @@ return function(engine, deps)
     t.dx, t.dy, t.dest = 0, 0, best.node == 0
     local n = best.node
     if n and n > 0 and Gw.NK[n] == 2 then
-      if t.y == 0 then t.dy = -1 elseif t.y == rec.h - 1 then t.dy = 1
+      local hop = rec.hopOut and rec.hopOut[best.i]
+      if hop then t.dx, t.dy = Gw.DX[hop], Gw.DY[hop]
+      elseif t.y == 0 then t.dy = -1 elseif t.y == rec.h - 1 then t.dy = 1
       elseif t.x == 0 then t.dx = -1 else t.dx = 1 end
     end
     -- (a mat or a side door, left by a step on: that way)

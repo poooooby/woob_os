@@ -54,9 +54,9 @@ Markers work on every game.
 
 ## 🧭 The GPS
 
-On FireRed, LeafGreen, Ruby, Sapphire, Emerald, Gold, Silver, Crystal, HeartGold and SoulSilver, set a waypoint on any town,
+On FireRed, LeafGreen, Ruby, Sapphire, Emerald, Gold, Silver, Crystal, HeartGold, SoulSilver, Black and White, set a waypoint on any town,
 landmark or spot and the map draws a glowing line along the shortest walk there. It goes through caves,
-forests and gatehouses, and rides Mt. Chimney's cable car, the Magnet Train and the S.S. Aqua. A cave or
+forests and gatehouses, and rides Mt. Chimney's cable car, the Magnet Train, the S.S. Aqua and Anville Town's train. A cave or
 tunnel shows as a dotted line between its doors.
 
 **It keeps to the story's way.** Cut trees, Rock Smash rocks and Strength boulders (and, in Johto,
@@ -71,6 +71,10 @@ way: Sudowoodo, the sleeping Snorlax by Diglett's Cave, Team Rocket holding Maho
 Victory Road Gate's guards and Badge check, the Cycling Road's Bicycle, the Magnet Train's Pass and the
 S.S. Ticket. HeartGold and SoulSilver sign theirs too: the same ones, both sleeping Snorlax, and the Badges Mt. Silver
 asks for.
+
+**On Black and White**: Team Plasma in Pinwheel Forest and before Tubeline Bridge, the drawbridge, Chargestone Cave's web,
+Twist Mountain's guard, the roads closed until the League is behind you, and Victory Road's Badge gates. The ways that open
+or shut with the season are the season's own, and the line follows Castelia's curved streets.
 
 **Water** counts once you can Surf. Until then the map says "No suitable route found. Requires Surf".
 A place only Fly can reach (or a boat, on FireRed, LeafGreen, Ruby, Sapphire and Emerald) says "No

@@ -98,7 +98,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/apps/radio.lua` | The Radio window (Gold / Silver / Crystal's Pokégear) |
 | `src/story.lua`, `src/spawn_area.lua`, `src/size_art.lua` | The story's beats for the News; WoobleSpawns' places for the Pokédex's Where tab; the Size tab's trainer |
 | `src/marks.lua`, `src/map3d/objectives.lua`, `src/map3d/objectives_view.lua`, `src/map3d/shop_kind.lua` | The map's markers; Map Objectives (read from the cart), their card, what a shop sells |
-| `src/gps/graph.lua`, `src/gps/read2.lua`, `src/gps/read3.lua`, `src/gps/read4.lua`, `src/gen4/gps.lua`, `src/gps/route.lua`, `src/gps/arrow.lua` | The GPS: the walk graph over each generation's maps, the route, the field's arrow |
+| `src/gps/graph.lua`, `src/gps/read2.lua`, `src/gps/read3.lua`, `src/gps/read4.lua`, `src/gps/read5.lua`, `src/gen4/gps.lua`, `src/gen5/gps.lua`, `src/gps/route.lua`, `src/gps/arrow.lua` | The GPS: the walk graph over each generation's maps, the route, the field's arrow |
 | `src/casino.lua`, `src/casino/*.lua`, `src/cage.lua` | R//OCKET.EXE's R-Chips and Pokédollars, the Ledger, dice, cards and records; each table's model (roulette, blackjack, Hold'em, the race, the fights and their fighters); the Cage's exchange and pawns |
 | `src/apps/casino.lua`, `src/apps/casino_lobby.lua`, `src/apps/casino_prizes.lua`, `src/apps/casino_cage.lua`, `src/apps/casino_kit.lua`, `src/apps/casino_<table>.lua` | The R//OCKET.EXE window: the lobby, the Prize Vault, the Cage, the shared pieces, each table's window |
 | `src/pmd_art.lua`, `src/pmd_data.lua` | PMD SpriteCollab's sprites for the Casino (`assets/pmd/`) and their frames |
@@ -2211,6 +2211,16 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
   the edge reaches them. Under it all lies one more sheet of sea (`DEEP`): some blocks have holes.
   `Mn.wrap(TownMap, "open")` in `src/gen5/menus.lua` answers Fly and the Bag's Town Map with a place, as the game's own
   does. Test `tests/gen5_map_test.lua [black|white]`.
+- **The GPS** (`src/gps/read5.lua` for the graph, `src/gen5/gps.lua`): outdoors the graph's maps are the land matrix's 32 x 32
+  blocks (`B<cx>_<cz>`), a zone with a matrix of its own is one (`Z<zone>`). A square's flags bit 1 is a wall, bit 2 water;
+  heights stop nobody. Zones in `ASKED` (curved streets, Pinwheel Forest's logs, Dragonspiral Tower) are built by asking
+  `Field:step` square by square; a street's rails are laid out as rows under its grid (`def.rails`; `R.unit` / `R.square` /
+  `R.world` go between them, the engine's and the map's). `R.hops`: a shore on a block's last row, crossed in one move.
+  The story's gates are flags and variables read from the scripts (`G`, `STANDS`, `SQUARES`), Gear Station's train a ride.
+  The graph is of a season: `R.stale()` -> made again. The arrow is placed by the engine's `field.Route.project`; on a
+  curved street its way is the one on the picture (`deps.aim`), and answers are kept while nothing moves (the engine makes
+  the camera again at each: 4.4 KB a frame, 0.1 now). Test `tests/gen5_gps_test.lua [black|white]`: every step, seam
+  and route against the engine.
 - Tests `tests/gen5_host_test.lua`, `tests/gen5_startpad_test.lua [black|white]`, `tests/gen5_title_test.lua [black|white]`, `tests/gen5_dialogue_test.lua [black|white]`, `tests/gen5_scenes_test.lua [black|white]`, `tests/gen5_battlepad_test.lua [black|white]`, `tests/gen5_battleui_test.lua [black|white]`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
   save check after each model's changes; `DEX=1` prints pages).
 

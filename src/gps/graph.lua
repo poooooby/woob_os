@@ -33,7 +33,8 @@
 --   R.included(id, def) ; R.build(id, def) -> rec | nil ; R.conns(def) -> { { dir (1 up 2 down 3 left 4 right),
 --   map, ... }, ... } ; R.landing(conn, x, y) -> lx, ly, cls | nil ; R.destOf(warp) -> mapId, x, y | nil ;
 --   R.links(ids) -> { { a = mapId, b = mapId, cost, gate (a bit, 0: none) }, ... } ; R.fingerprint(all) ;
---   R.forget() (anything it keeps)
+--   R.forget() (anything it keeps) ; R.hops(rec) -> { { x, y, mapId, lx, ly }, ... } | nil (ways over the edge from a
+--   square short of it, with Surf; rec.hopOut[i] the way, 1..4)
 
 local floor = math.floor
 
@@ -639,6 +640,11 @@ return function(engine, deps)
         local okC, conns = pcall(R.conns, rec.def)
         if okC and type(conns) == "table" then
           for _, c in ipairs(conns) do edgeRuns(mi, rec, c) end
+        end
+        -- (a way over the edge from a square short of it: a shore on the last row, crossed in one move)
+        for _, o in ipairs(R.hops and R.hops(rec) or {}) do
+          local dmi = Gw.mi[o[3]]
+          if dmi then addEdge(newNode(mi, o[1], o[2], 2), newNode(dmi, o[4], o[5], 3), -1, 2) end
         end
       end
       state.progress = 0.3 * mi / n

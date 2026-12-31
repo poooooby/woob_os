@@ -122,6 +122,7 @@ docs/screenshots/murders-count.png
 docs/screenshots/live-fights.png
 tests/gen5_host_test.lua
 tests/gen5_map_test.lua
+tests/gen5_gps_test.lua
 tests/gen5_menus_test.lua
 tests/gen5_battleui_test.lua
 tests/gen5_dialogue_test.lua

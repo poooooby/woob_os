@@ -11,7 +11,7 @@ local OWN = { host = true, art = true, pixels = true, mail = true, hall = true,
               data = "over", port = "over", items = "over", boxes = "over", play = "over", dex = "over", mart = "gen4",
               party = "over", bag = true, menus = true, offscreen = true, battle = true, battleui = true, battlepad = true, realshop = true, trainercard = "over", options = "over",
               pokecenter = true, scenes = true, dialogue = true, title = true, newgame = true, startpad = true,
-              map3d = true, map3d_land = true }
+              map3d = true, map3d_land = true, gps = true }
 
 return function(mod, loadSibling, fontData)
   local gen = mod.generation == 5 and 5 or 4
@@ -61,7 +61,7 @@ return function(mod, loadSibling, fontData)
   -- what there is of WoobOS here: the options' rows (the engine's own list and the Settings app's) and that app's sections
   local FEATURES = {}
   local HAS5 = "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
-    .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
+    .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY fieldGps swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle touchBattle battleUi battleNumbers touchMatchup realShops menuTrainerCard menuOptions pokecenter menuEvolution menuCatch dialogueBoxes titleMenu touchStart"
   for k in (gen == 5 and HAS5 or "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
@@ -71,7 +71,7 @@ return function(mod, loadSibling, fontData)
   local function warn(fmt, ...) mod.log:warn(fmt, ...) end
   if gen == 5 then G4.pixels = own("pixels") end
   G4.gps = { make = own("gps"), graph = part("src/gps/graph.lua"), route = part("src/gps/route.lua"),
-             arrow = part("src/gps/arrow.lua"), reader = gen == 4 and part("src/gps/read4.lua") or nil }
+             arrow = part("src/gps/arrow.lua"), reader = part(gen == 4 and "src/gps/read4.lua" or "src/gps/read5.lua") }
   G4.center = { probe = own("pokecenter"), monitor = part("src/healmon.lua") }
   G4.objectives = { make = own("objectives"), view = part("src/map3d/objectives_view.lua"),
                     shopKind = part("src/map3d/shop_kind.lua") }
