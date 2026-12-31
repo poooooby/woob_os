@@ -51,7 +51,7 @@ return function(H, Gd, deps)
     if overDue and overVp and Bp.isUp() then
       overDue = false
       V.draw(G, overVp, AREA, M, now())
-    elseif now() - cutAt > LIFT then
+    elseif now() - cutAt > LIFT and not deps.power.scene() then
       if overOff then overOff() end
       overOff, overDue = nil, false
     end
@@ -269,7 +269,7 @@ return function(H, Gd, deps)
     read(b, got)
     M.scene, M.focus, M.sel = s, focus, selOf(b)
     M.aux = s == "command" and b.double and "HP" or nil
-    M.cut = s == "wait" and overOff ~= nil and t - cutAt < 0.1
+    M.cut = s == "wait" and overOff ~= nil and (t - cutAt < 0.1 or deps.power.scene())
     M.waiting = M.cut or s == "wait" and got.waits or false
     local who = not b.safari and b.ally or nil
     local w1 = who and K.TYPE[who.primary] or K.TYPE[12] or GREY
@@ -285,7 +285,7 @@ return function(H, Gd, deps)
     M.sweep = s ~= "wait" and since > 0.12 and w < SWEEP and w / SWEEP or nil
     local e = 1 - (1 - min(1, (t - upAt) / RISE)) ^ 3
     area[2] = area[2] + (vp.height - area[2]) * (1 - e)
-    if overOff and t - cutAt <= LIFT then overVp, overDue = vp, true
+    if overOff and (t - cutAt <= LIFT or deps.power.scene()) then overVp, overDue = vp, true
     else V.draw(G, vp, area, M, t) end
     shownAt = t
   end

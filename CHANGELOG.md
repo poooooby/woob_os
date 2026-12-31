@@ -57,6 +57,8 @@ All notable changes to this mod are documented here, in
 - **WoobleDex's Mega Evolution, Z-Moves, Ultra Burst and Terastallization on the DS games:** a button beside the moves in
   Battle UI (R, and L for the next one) and on Touch Battle's panel, with the moves renamed as they'll be. The health box
   wears the change, with its new types, and the panel stays up under a cut-in: tap it to skip.
+  Galar Rising's Dynamax is there too, with or without WoobleDex: the button, the Max Moves by name, and the health box's
+  storm.
 - **The Pokédex on the DS games** calls WoobleDex's forms by their names (Alolan, Galarian, Hisuian), each with its own
   height and weight, and with its Register Owned on,
   counts what's in your party and Boxes as caught when it opens.

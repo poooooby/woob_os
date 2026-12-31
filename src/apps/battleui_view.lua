@@ -41,7 +41,7 @@ local TYPE = { [0] = { 144, 148, 120 }, { 200, 62, 44 }, { 110, 140, 226 }, { 16
   { 236, 172, 0 }, { 240, 70, 128 }, { 60, 176, 196 }, { 96, 60, 236 }, { 88, 70, 62 }, { 236, 110, 190 } }
 local FOE, MINE, LOW, GOLD, BLUE = { 104, 116, 142 }, { 30, 116, 255 }, { 226, 40, 54 }, { 232, 172, 30 }, { 60, 168, 255 }
 -- (the power-up beside the moves ; its keys' numbers as the touch panel's)
-local GIM = { mega = { 222, 44, 142 }, z = { 250, 176, 0 }, ultra = { 112, 88, 250 }, tera = { 70, 190, 220 } }
+local GIM = { mega = { 222, 44, 142 }, z = { 250, 176, 0 }, ultra = { 112, 88, 250 }, tera = { 70, 190, 220 }, dynamax = { 226, 18, 84 } }
 local GIMMICK, NEXT = 11, 12
 local CAP_R, CAP_L = { { "R", "" } }, { { "L", "" } }
 local MALE, FEMALE = { 40, 120, 240 }, { 240, 74, 130 }

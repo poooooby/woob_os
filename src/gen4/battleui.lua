@@ -234,6 +234,7 @@ return function(H, Gd, deps)
     -- (Stellar: no one type)
     if label == "TERA" then m.wear, m.c1, m.c2 = "tera", V.TYPE[tera] or VIOLET, V.TYPE[tera] or PINK
     elseif label == "ULTRA" then m.wear, m.c1, m.c2 = "mega", GOLD, PALE
+    elseif label == "DYNAMAX" or label == "G-MAX" then m.wear, m.c1, m.c2 = "dynamax", nil, nil
     else m.wear, m.c1, m.c2 = "mega", t1 or VIOLET, t2 or t1 or PINK end
   end
   -- (mon who's there ; shown whose name, level and HP the box has: while EXP is counted, as it was a level ago)
@@ -476,10 +477,10 @@ return function(H, Gd, deps)
   end
   -- the power-up to pick beside the moves (WoobleDex's; ours stands for its button while we're up)
   local gimFor, gimCode = nil, nil
-  local function readPower()
+  local function readPower(b)
     local P, g = deps.power, ask.gim
     if not P then return end
-    local kind = P.read(g)
+    local kind = P.read(g, b.ally)
     local code = T.code and T.code() or "en"
     if kind and (gimFor ~= kind or gimCode ~= code) then
       gimFor, gimCode = kind, code
@@ -509,7 +510,7 @@ return function(H, Gd, deps)
     -- (what a power-up picked makes of them ; while a move is aimed it stays as it was picked)
     if b.menu == "moves" and deps.power then
       for i = 1, 4 do
-        local name, ty = deps.power.move(i)
+        local name, ty = deps.power.move(i, b, b.ally, b.moves[i])
         if sig[i + 10] ~= name or sig[i + 20] ~= ty then same = false end
         sig[i + 10], sig[i + 20] = name, ty
       end
@@ -596,7 +597,7 @@ return function(H, Gd, deps)
         end
       elseif b.menu == "moves" or b.menu == "target" then
         panel, ask.sel = "moves", b.menu == "moves" and b.cursor or b.lastMove or 1
-        if b.menu == "moves" then readPower() end
+        if b.menu == "moves" then readPower(b) end
         readMoves(b)
       end
     end
@@ -668,6 +669,10 @@ return function(H, Gd, deps)
     b.panel = p
     if not ok then error(err, 0) end
   end
+  function impl.step(o, b, ...)
+    if deps.power and b.phase == "choose" and b.menu == "moves" and not b.panel and (pad() or b == battleOf and Bu.isUp()) then deps.power.keyed(b) end
+    return o(b, ...)
+  end
   function Bu.wrap()
     local B, L, G = part("Battle"), part("LevelWindow"), part("Gauge")
     local Vw = part("View")
@@ -681,6 +686,7 @@ return function(H, Gd, deps)
         cls[name] = function(...) return slot.impl[method](inner, ...) end
       end
       around(B, "keypressed", "key")
+      if B.update then around(B, "update", "step") end
       around(L, "draw", "stats")
       around(G, "draw", "balls")
       around(Vw, "draw", "view")
@@ -799,7 +805,10 @@ return function(H, Gd, deps)
     if sawText then readPanel(b) else panel = nil end
     -- (its answers are on the touch panel: here only what's asked)
     if panel and pad() then panel, asking, M.nChoices, M.nShow, M.yesno = "text", false, 0, 0, false end
-    local all = whiter(b, b.whiteAll)
+    -- (a cut-in over it all: ours go as it comes)
+    local open = deps.power and deps.power.clear() or 1
+    if open <= 0 then shownAt = t return true end
+    local all = whiter(b, b.whiteAll) * open
     local clear, any, s = min(all, whiter(b, b.white)), false, place.s
     -- the foot: the page's 240 across the picture
     local cut, ks = place.y + FOOT * s, s * WIDE / 240

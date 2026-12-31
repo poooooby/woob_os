@@ -78,8 +78,9 @@ local under
 V.hitAt = function() return under end
 V.dialogue = { draw = function(_, _, _, m) drew.said = m end, hitAt = function() return under end }
 -- (WoobleDex's button and marks, stood in for behind the bridge itself: src/ds/power.lua)
+local gal
 local dex = { n = 1, marks = {}, types = {}, names = {}, pressed = 0 }
-local Power = load("src/ds/power.lua")({ now = function() return clock end, other = function() return { exports = {
+local Power = load("src/ds/power.lua")({ now = function() return clock end, other = function(id) if id == "max_raids" then return gal and { exports = gal } or nil end return { exports = {
   powerButton = { api = 1, shown = function() if dex.kind then return dex.kind, dex.on == true, dex.n, dex.tera end end,
     toggle = function() dex.pressed, dex.on = dex.pressed + 1, not dex.on return true end, cycle = function() dex.kind = "tera" return true end,
     moveName = function(i) if dex.on and dex.names[i] then return dex.names[i][1], dex.names[i][2] end end,
@@ -155,6 +156,53 @@ tap(12, b) check("the way on to the next", drew.menu.gim.kind == "tera" and tapp
 dex.names[1] = { "Z-Test", "FAIRY" } draw(b)
 check("a Z-Move by its own name and type", drew.menu.moves[1].name == "Z-Test" and drew.menu.moves[1].type == 18 and drew.menu.moves[2].name ~= "Z-Test")
 dex.on = false draw(b) check("not picked: the move again", drew.menu.moves[1].name ~= "Z-Test")
+-- (Galar Rising's Dynamax: among WoobleDex's kinds with both, its own button without)
+do
+  local X = { on = {}, look = {} }
+  local asks, host, picked = 0, nil, false
+  gal = { dynamaxButton = { api = 2, active = function(m) return X.on[m] ~= nil end, shown = function() asks = asks + 1 return true end,
+    picked = function() return picked end, toggle = function() picked = not picked return true end, host = function(f) host = f end }, _test = { gen4Dmax = X } }
+  clock = clock + 1.1
+  dex.kind, dex.on, dex.names = "dynamax", true, {}
+  local moves = b.moves
+  b.moves = {}
+  for i, m in ipairs(moves) do local c = {} for k, v in pairs(m) do c[k] = v end b.moves[i] = c end
+  b.moves[1].mrMax, b.moves[1].name = {}, "Max Test"
+  draw(b) draw(b)
+  local v = drew.menu.moves
+  check("Dynamax: its word, the Max Moves by name", drew.menu.gim.kind == "dynamax" and drew.menu.gimWord == "DYNAMAX" and drew.menu.gimLines[2] == nil
+    and v[1].name == "Max Test" and v[2].name ~= "Max Test" and v[2].name ~= "", v[1].name)
+  b.moves = moves
+  dex.kind, dex.on = nil, false
+  X.on[b.ally] = {} clock = clock + 0.25 draw(b)
+  check("Dynamaxed: the mark, its look", drew.box0.mark == "DYNAMAX" and drew.box0.wear == "dynamax", drew.box0.mark)
+  X.on[b.ally] = { gmax = {} } clock = clock + 0.25 draw(b)
+  check("a Gigantamax", drew.box0.mark == "G-MAX" and drew.box0.wear == "dynamax", drew.box0.mark)
+  X.on[b.ally] = nil clock = clock + 0.25 draw(b)
+  check("over: itself", drew.box0.mark == nil and drew.box0.wear == nil)
+  X.look.scene = { t = 0.1 }
+  for _ = 1, 4 do clock = clock + 0.1 draw(b) end
+  check("its cut-in: nothing of ours over it, still up", drew.box0 == nil and drew.box1 == nil and drew.menu == nil and Bu.isUp())
+  check("not skipped by the press that began it", Power.skip() == true and not X.look.scene.skip)
+  X.look.scene.t = 1 Power.skip() check("a tap skips it", X.look.scene.skip == true)
+  X.look.scene = nil
+  for _ = 1, 5 do clock = clock + 0.1 draw(b) end
+  check("and all of it back", drew.box0 ~= nil and drew.box1 ~= nil and drew.menu ~= nil and Power.clear() == 1)
+
+  local P = load("src/ds/power.lua")({ now = function() return clock end, other = function(id) return id == "max_raids" and { exports = gal } or nil end })
+  P.hosting(function() return true end)
+  local out = {}
+  asks = 0
+  for _ = 1, 9 do P.read(out, 1) end
+  check("WoobleDex away: Dynamax alone, asked now and then", out.kind == "dynamax" and out.n == 1 and out.on == false and asks == 1 and host() == true, asks)
+  P.keyed({ game = { input = { wasPressed = function(_, k) return k == "r" end } } }) P.read(out, 1)
+  check("R is ours to do then", out.on == true)
+  P.keyed({ game = { input = { wasPressed = function() return false end } } }) P.read(out, 1)
+  check("only R", out.on == true)
+  Power.keyed({ game = { input = { wasPressed = function() return true end } } })
+  check("with WoobleDex it's WoobleDex's", picked == true)
+  gal = nil
+end
 dex.cut = true under = 1
 check("a cut-in: a tap isn't ours", Bu.pointer({ phase = "pressed", id = 1, x = 1, y = 1 }) == nil)
 dex.cut, dex.kind, dex.names = false, nil, {} draw(b)

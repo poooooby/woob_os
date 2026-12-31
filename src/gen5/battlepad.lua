@@ -52,7 +52,7 @@ return function(H, Gd, deps)
     if overDue and overVp and Bp.isUp() then
       overDue = false
       V.draw(G, overVp, AREA, M, now())
-    elseif now() - cutAt > LIFT then
+    elseif now() - cutAt > LIFT and not deps.power.scene() then
       if overOff then overOff() end
       overOff, overDue = nil, false
     end
@@ -266,7 +266,7 @@ return function(H, Gd, deps)
     if t - ballsAt > 0.5 or t < ballsAt then ballsAt = t balls(b) end
     read(b, got)
     M.scene, M.focus, M.sel = s, focus, selOf(b)
-    M.cut = s == "wait" and overOff ~= nil and t - cutAt < 0.1
+    M.cut = s == "wait" and overOff ~= nil and (t - cutAt < 0.1 or deps.power.scene())
     M.waiting = M.cut or s == "wait" and got.waits or false
     local h = b.hero
     if h and (lit.id ~= h.id or lit.form ~= h.form) then
@@ -287,7 +287,7 @@ return function(H, Gd, deps)
     M.sweep = s ~= "wait" and since > 0.12 and w < SWEEP and w / SWEEP or nil
     local e = 1 - (1 - min(1, (t - upAt) / RISE)) ^ 3
     area[2] = area[2] + (vp.height - area[2]) * (1 - e)
-    if overOff and t - cutAt <= LIFT then overVp, overDue = vp, true
+    if overOff and (t - cutAt <= LIFT or deps.power.scene()) then overVp, overDue = vp, true
     else V.draw(G, vp, area, M, t) end
     shownAt = t
   end

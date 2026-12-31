@@ -2428,6 +2428,16 @@ views' numbers, 18 Fairy.
   is below it. On the panel beside a triple battle's own keys the word is its first half (MEGA) when the whole would be too
   small to read.
 
+**Galar Rising's Dynamax** comes the same way (2026-12-31). With WoobleDex it's one of `powerButton`'s kinds (`"dynamax"`:
+`shown`, `toggle` and `cycle` as for the rest, `moveName` nil); without it, Galar Rising's own `exports.dynamaxButton`, asked
+ten times a second (its answers make over a KB) with R done by us (`Pw.keyed` from the battle's `update`: whoever hosts that
+button does its R). What that export doesn't say is read from its battle half (`_test.gen4Dmax`, each read guarded, as the
+GBA games' `src/battle_gimmicks.lua` does): the Max Moves' names, a Gigantamax, its cut-in and skipping it.
+
+**Under a cut-in** our boxes and words fade out and come back after (`Pw.clear()`), whoever draws last: the engine sorts a
+hook's chain anew at every wrap with an unstable sort, so the panel's hook going on top could put our `render.hud` over
+the cut-in's.
+
 **The Pokedex** there asks WoobleDex for two things more (`env.wooble()`, its exports or nil): `formLabel(slot)` for the forms
 that share a species' page (`Dx.forms`; by their ids without it), and `registerOwned(session)` as the window is made.
 
