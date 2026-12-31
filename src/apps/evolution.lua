@@ -284,7 +284,7 @@ return function(ctx, env)
   local plusT = K.textCache(function(n) return (n >= 0 and "+" or "") .. tostring(n) end)
   local levelWord = T.f and T.f("boxes.level", job.level) or ("Lv. " .. tostring(job.level))
   local cardName = tostring(job.toName or "")
-  local function cardH() return 13 + nStats() * (8 + (K.textScale() - 1) * 3) + 4 end
+  local function cardH(n) return 13 + (n or nStats()) * (8 + (K.textScale() - 1) * 3) + 4 end
   -- the stats card: the new one's name and level, each stat from before to after, counting up, the gain
   local function statsCard(x, y, w, clock, k)
     local G = K.graphics()
@@ -347,7 +347,7 @@ return function(ctx, env)
     K.bold(name, x + h * 0.98, y + h * 0.18, h * 0.6, C.white)
     return tw
   end
-  local function ribbon(x, y, w, clock)
+  local function ribbon(x, y, w, clock)   -- (y: the top it hangs from)
     if not st.burstAt or st.phase == "cancel" then return end
     local e = K.outBack(min(1, max(0, (clock - st.burstAt - 0.9) / 0.45)))
     if e <= 0 then return end
@@ -471,11 +471,27 @@ return function(ctx, env)
     local foot = y + h - bh - 4
     local rad = min((foot - y) * 0.42, w * 0.3, 52)
     local cx, cy = x + w / 2, y + (foot - y) * 0.5 + 2
+    local side = w >= 200 and not portrait
+    -- (upright: the name, the Pokemon and the words as one group in the middle of the screen, room kept under the words
+    -- for their Yes / No or the stats card, so nothing moves from the first word to the last)
+    local wordsY, hang = y + h - bh - 3, y
+    local group = false
+    if not side then
+      -- (six stats' worth from the start: they're only known once it has changed)
+      local lower = max(bh + 3 + Fx.belowH(), cardH(6))
+      local size = min(w * 0.68, 88, h - 24 - 6 - lower - 4)
+      if size >= 40 then
+        group = true
+        local top = y + 24 + (h - 24 - size - 6 - lower - 4) / 2
+        rad, cy = size / 1.75, top + size / 2
+        wordsY, hang = top + size + 6, max(y, top - 22)
+        foot = wordsY - 1
+      end
+    end
     -- (the stats card: the Pokémon steps aside for it when there's room, the card beside it; else over its foot)
     local sk = 0
     if st.statsAt and st.phase == "stats" then sk = K.outCubic(min(1, (clock - st.statsAt) / 0.35))
     elseif st.statsOut then sk = 1 - min(1, (clock - st.statsOut) / CARD_OUT) end
-    local side = w >= 200 and not portrait
     if side and sk > 0 then cx = cx - w * 0.2 * sk end
     -- (how lit the sky is: up as the music starts, full through the swap, calming after)
     local t = clock - st.at
@@ -562,12 +578,12 @@ return function(ctx, env)
     burst(cx, cy, rad, clock)
     twinkles(cx, cy, rad, clock)
 
-    ribbon(x, y, w, clock)
+    ribbon(x, hang, w, clock)
     if sk > 0 and job.before and job.after then
       local cw = side and min(130, w * 0.42) or min(w - 16, 140)
       local ch = cardH()
       local cardX = side and (x + w * 0.5 + (w * 0.5 - cw) / 2 + (1 - sk) * 20) or (x + (w - cw) / 2)
-      local cardY = side and (y + (foot - y - ch) / 2 + 4) or (foot - ch + (1 - sk) * 10)
+      local cardY = side and (y + (foot - y - ch) / 2 + 4) or group and (wordsY + (1 - sk) * 10) or (foot - ch + (1 - sk) * 10)
       statsCard(cardX, cardY, cw, clock, sk)
     end
     -- (the flash: white over everything, held a moment, then fading as the new one shows)
@@ -580,7 +596,7 @@ return function(ctx, env)
       end
     end
     -- (a tap anywhere goes on with the words; the buttons over it)
-    if st.words.pages and not st.words.ask then K.addHit(K.R(x, y, w, foot - y), "win", A.WORDS) end
+    if st.words.pages and not st.words.ask then K.addHit(K.R(x, y, w, group and h or foot - y), "win", A.WORDS) end
     -- (Stop: while it still can be stopped)
     if canStop() then
       local label = T("evo.stop")
@@ -593,8 +609,8 @@ return function(ctx, env)
       end
       K.addHit(sb, "win", A.STOP)
     end
-    -- the words along the foot
-    Fx.bubble(st.words, K.R(x + 6, y + h - bh - 3, w - 12, bh), clock, A.WORDS, A.YES, A.NO)
+    -- the words: along the foot, upright under the Pokemon
+    Fx.bubble(st.words, K.R(x + 6, wordsY, w - 12, bh), clock, A.WORDS, A.YES, A.NO, group)
     -- (in from black, out to it)
     local black = 1 - min(1, (clock - t0) / 0.35)
     if st.outAt then black = max(black, min(1, (clock - st.outAt) / OUT)) end
