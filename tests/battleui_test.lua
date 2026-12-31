@@ -391,6 +391,96 @@ do
   T.check(through == 3 and #heard == 3, "another sound, no menu of ours, Menu Sounds off: the game's (" .. through .. ")")
   slot.instead, slot.orig = was, orig
 
+-- ------- the DS games' themes: a box runs out to a point at the end facing its Pokemon, a message's box and a board's frame
+-- take the keys' shape, and letters on pale paper are dark
+do
+  local K, G = X.kit, love.graphics
+  local name0, new0, set0, canvas0 = K.themeName(), G.newShader, G.setShader, G.newCanvas
+  local sent, made = {}, {}
+  local function shaderOf(src)
+    local sh = {}
+    function sh:hasUniform(n) return src:find("%f[%w]" .. n .. "%f[%W]") ~= nil end
+    function sh:send(n, v) sent[n] = sent[n] or {} local l = sent[n] l[#l + 1] = type(v) == "table" and { v[1], v[2], v[3], v[4] } or v end
+    return sh
+  end
+  local cv = { setFilter = function() end, release = function() end, getWidth = function() return 8 end, getHeight = function() return 8 end }
+  G.newShader = function(src) made[#made + 1] = src return shaderOf(src) end
+  G.setShader, G.newCanvas = function() end, function() return cv end
+  local drawn = {}
+  local ok, err = pcall(function()
+    local real = dofile("mods/woob_os/src/battle_words.lua")(K, { shaders = {} })
+    local Wd = setmetatable({ draw = function(s, _, _, _, shade) drawn[#drawn + 1] = { s, shade } end, width = function(t, s) return #tostring(t) * s * 0.5 end,
+      dpi = function() return 1 end, texel = function() return 1 end, onPaper = real.onPaper }, { __index = function() return function() return 0 end end })
+    local at = {}
+    local keys = { button = function(_, id, x, y, w, h) at[id] = { x, y, w, h, bow = at.bow } at.bow = nil end, bow = function(t, f, x, w) at.bow = { t, f, x, w } end,
+      key = function() return 0, 1 end }
+    setmetatable(keys, { __index = function() return function() end end })
+    local boxes = {}
+    local talk = { box = function(x, y, w, h) boxes[#boxes + 1] = { x, y, w, h } end, clear = function() end, flush = function() end }
+    local Fx = dofile("mods/woob_os/src/battleui_shaders.lua")
+    local view = dofile("mods/woob_os/src/apps/battleui_view.lua")(K, X.env, { words = Wd, keys = keys, dialogue = talk, shaders = Fx, log = function(f, ...) error(f:format(...)) end })
+    local function box(foe) return { id = foe and 1 or 0, foe = foe, x = foe and 8 or 126, y = 40, name = "GEODUDE", lv = 12, hp = 30, max = 40, types = { 5 }, nTypes = 1, a = 1 } end
+    local function show(m) sent, drawn, boxes = {}, {}, {} K.place(G, 0, 0, 3, 1) view.box(m, 1) end
+    K.setTheme("heartGold")
+    show(box(true))
+    T.check(#boxes == 0 and sent.tail and sent.tail[1] > 10, "HeartGold: a foe's box runs out to the right, to its Pokemon")
+    T.check(made[1]:find("#define JOHTO", 1, true) == 1, "in Johto's shape")
+    T.check(drawn[1][1] == "GEODUDE" and drawn[1][2].halo ~= nil and drawn[1][2][1] < 60, "its name in dark letters")
+    show(box(false))
+    T.check(sent.tail[1] < -10, "ours to the left")
+    local low = box(false)
+    low.hp, low.cond, low.aim = 4, 3, true
+    show(low)
+    local all = #sent.tail >= 3
+    for _, t in ipairs(sent.tail) do all = all and t == sent.tail[1] end
+    T.check(all, "what it wears (low HP, a burn) follows the same edge")
+    T.check(sent.aim[1] > 1.5, "a target: its line round all of that")
+    K.setTheme("black")
+    show(box(true))
+    T.check(sent.tail[1] > 10 and made[#made]:find("#define UNOVA", 1, true) == 1 and drawn[1][2].halo == nil, "Black: the bolt's edge, light letters")
+    K.setTheme("light")
+    show(box(true))
+    T.check(#boxes == 1 and sent.tail == nil, "Light: the box it was")
+    -- (every theme's boards, with a power-up to pick and two keys beside the moves)
+    local moves = {}
+    for i = 1, 4 do moves[i] = { name = "CUT", pp = "30/30", type = 0, eff = 2, effWord = "2x" } end
+    local function board(m) at, boxes = {}, {} K.place(G, 0, 0, 3, 1) view.menu(m, 1) end
+    local B = { kind = "moves", sel = 1, n = 4, moves = moves, a = 1, nExtras = 2, extras = { "A", "B" }, gim = { kind = "mega", n = 2 }, gimLines = { "MEGA" } }
+    local C = { kind = "command", sel = 1, a = 1, labels = { "FIGHT", "BAG", "POKEMON", "RUN" }, ask = { "What?" }, askSize = 9, party = { "ok" } }
+    for _, th in ipairs({ "light", "dark", "oled", "heartGold", "soulSilver", "black", "white", "retro", "retroDark" }) do
+      K.setTheme(th)
+      local fine, why = pcall(board, B)
+      T.check(fine and at[11] and at[12] and at[6] and at[4], th .. ": the moves, the keys beside them and the power-up's (" .. tostring(why) .. ")")
+      local curved = th == "heartGold" or th == "soulSilver"
+      T.check((at[1].bow ~= nil) == curved and (at[11].bow ~= nil) == curved, th .. (curved and ": cut from the frame's curve" or ": as they were"))
+    end
+    K.setTheme("heartGold")
+    board(C)
+    local f, frame = at, boxes[2]
+    T.check(f[1].bow[1] < 0 and f[1].bow[2] == 0 and f[2].bow[1] == f[1].bow[1] and f[2].bow[3] == f[1].bow[3], "FIGHT and BAG: one curve along their tops")
+    T.check(f[3].bow[2] == -f[1].bow[1] and math.abs(f[3].bow[1]) < 0.01, "POKEMON and RUN: the same along their feet")
+    T.check(f[1].bow[3] == frame[1] and f[1].bow[4] == frame[3] and -f[1].bow[1] == K.waist(frame[3], frame[4]), "the frame's own")
+    T.check(f[1][1] - frame[1] > 3.9 and f[1][2] - frame[2] > 3.2, "the lit one's ring stays inside the frame")
+    -- a message's box over a page, and a pane that isn't one
+    local Lk = dofile("mods/woob_os/src/look.lua")(K, { words = Wd, shaders = dofile("mods/woob_os/src/dialogue_shaders.lua") })
+    local ud = newproxy and newproxy(true)
+    if ud then
+      getmetatable(ud).__index = { send = function(_, n, v) sent[n] = sent[n] or {} local l = sent[n] l[#l + 1] = type(v) == "table" and { v[1], v[2], v[3], v[4] } or v end }
+      G.newShader = function() return ud end
+      local b = { 10, 10, 80, 40 }
+      K.place(G, 0, 0, 3, 1)
+      sent = {} Lk.pane(b, 6, 1)
+      local pane, r0 = sent.form[1][4], sent.rad[1]
+      sent = {} K.say(true) Lk.pane(b, 6, 1) K.say(false)
+      T.check(pane == 0 and sent.form[1][4] > 0 and sent.rad[1] < r0, "a question's box: small corners and a waist ; a page's own pane keeps its round ones")
+      T.check(K.saying() == false, "only that one")
+    end
+  end)
+  G.newShader, G.setShader, G.newCanvas = new0, set0, canvas0
+  K.setTheme(name0)
+  T.check(ok, "the DS themes' boxes draw (" .. tostring(err) .. ")")
+end
+
   local mo = run.loader.modOptions
   local o = mo.woob_os
   T.check(Bu.state().deps.numbers() == true, "the numbers on as it comes")

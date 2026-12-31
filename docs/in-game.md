@@ -64,6 +64,8 @@ on:
 - **Hits:** the box shakes with the move's type (flames, leaves, lightning, water and more), with the damage and how
   effective it was. Healing runs a light up the bar, and a level up flashes gold.
 - **Stats:** a small tag beside the box for each stat raised or lowered.
+- **Shapes:** in the HeartGold and SoulSilver themes each box sweeps out toward its Pokémon like a wing, and in the Unova
+  ones it ends in a lightning bolt, with a little of the Pokémon's type in it.
 - **WoobleDex and Galar Rising:** Mega Evolution, Terastallization, Z-Power and Dynamax each give the box a frame of
   their own, over whatever condition it has. On HeartGold, SoulSilver, Black and White, what your Pokémon can do has a
   button right of its moves: tap it or press R, and L for the next one when there's more than one.

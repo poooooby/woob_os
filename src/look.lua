@@ -57,12 +57,12 @@ return function(K, deps)
   end
   function Lk.on() return shader() ~= false end
 
-  function Lk.send(s, k, plate)
+  function Lk.send(s, k, plate, waist)
     local form = K.shape()
     if not form then return end
     local dk = K.theme() ~= "light"
     if form == "johto" then
-      FORM[1], FORM[2], FORM[3], FORM[4] = 0.07 * k, dk and 0.34 or 0.92, 0.5, 0
+      FORM[1], FORM[2], FORM[3], FORM[4] = 0.07 * k, dk and 0.34 or 0.92, 0.5, waist or 0
     else
       FORM[1], FORM[2], FORM[3], FORM[4] = plate and 1 or 0.42, (dk and 0.20 or 0.07) * k, dk and 0.22 or 0.05, plate and (dk and 0.62 or 0.4) or 0
     end
@@ -81,7 +81,7 @@ return function(K, deps)
     local G, sc = love.graphics, K.sc
     local X, Y, W, H = K.X(b[1]), K.Y(b[2]), b[3] * sc, b[4] * sc
     if W <= 0 or H <= 0 then return true end
-    local retro, px = K.retro(), 0
+    local retro, px, waist = K.retro(), 0, 0
     if retro then
       px, skew = Wd.texel(), 0
       local x1, y1 = floor((X + W) / px + 0.5) * px, floor((Y + H) / px + 0.5) * px
@@ -95,7 +95,9 @@ return function(K, deps)
         -- (nothing leans. Keys, tabs and titles squared, their corners a quarter of their height: as glossy capsules
         -- they looked like a toy's. A big pane's frame broader, its corners rounder)
         local h = b[4]
+        -- ; a message's the keys' own shape, small corners and a waist
         if (skew or 0) ~= 0 then rad, skew = K.corner(h), 0
+        elseif bw > 0 and K.saying() then rad, waist = K.corner(h), K.waist(b[3], h) * sc
         elseif bw > 0 then rad = h < 16 and min(rad * 1.25, h * 0.3) or rad * 1.25
         elseif h < 20 then rad = min(rad, K.corner(h)) end
         bw = bw > 1 and bw * 1.25 or bw
@@ -121,7 +123,7 @@ return function(K, deps)
     s:send("edge", tone(C, edge))
     s:send("alpha", (a or 1) * K.getFade())
     -- (the gloss: a key's in full, a small cell's a little, none across a pane of words)
-    Lk.send(s, bw <= 0 and 1 or b[4] < 26 and 0.4 or 0, bw <= 0)
+    Lk.send(s, bw <= 0 and 1 or b[4] < 26 and 0.4 or 0, bw <= 0, waist)
     G.setShader(s)
     G.setColor(1, 1, 1, 1)
     local o = abs(skew) * H / 2 + 2
@@ -241,6 +243,7 @@ return function(K, deps)
     return true
   end
   function Lk.width(s, size) return Wd.width(s, size) end
+  function Lk.onPaper(c, k) return Wd.onPaper(c, k) end
   function Lk.fit(s, size, w) local tw = Wd.width(s, size) return tw > w and size * w / tw or size end
   return Lk
 end

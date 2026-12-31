@@ -236,8 +236,10 @@ return function(K, env, deps)
     if form == "johto" then
       local bt, bf, bx, bw = bowT, bowF, bowX, bowW
       if bt then
-        over = bt
-        local up = (0.5 + 0.5 * math.cos(math.pi * max(-1, min(1, (x + w / 2 - bx) / bw)))) * (bt + bf) / 2
+        over = max(0, bt)
+        -- (top < 0: its top a waist's arc, a whole board's ; else the wave)
+        local u = max(-1, min(1, (x + w / 2 - bx) / bw))
+        local up = (bt < 0 and 1 - u * u or 0.5 + 0.5 * math.cos(math.pi * u)) * (bt + bf) / 2
         keyDrop = keyDrop - up
         ay = (ay or 0.5) - up / h
       else
@@ -740,7 +742,7 @@ return function(K, env, deps)
     sweepAt = m.sweep and K.X(0) + K.Y(0) * lean + (-40 + m.sweep * (pw + ph * lean + 90)) * K.sc or -1e5
     return pw, ph
   end
-  V.button, V.word, V.ground, V.hit, V.flat = button, word, ground, hit, flat
+  V.button, V.word, V.ground, V.hit, V.flat, V.bow = button, word, ground, hit, flat, bow
   -- (another drawing's own frame, its units already set: only the buttons begun again)
   function V.reset(m, t)
     cur, clock, nHits, nKey, enter = m, t, 0, 0, m.enter or 1

@@ -5,7 +5,8 @@
 --   S.box(scene, pane, form) -> the source ; pane: a screen's (src/look.lua) ; form: nil, or a DS theme's shapes --
 --                       "johto" (a white line inside the frame, a gloss cut on a curve) | "unova" (corners cut off, a
 --                       fine bright frame, a slanted gloss) -- which take one more uniform, `form` (vec4):
---                       johto: the gloss's strength, the inner line's, how round its cut ; unova: how much of the cut the
+--                       johto: the gloss's strength, the inner line's, how round its cut, how far its top and foot are
+--                       drawn in half way along (window units ; 0: straight) ; unova: how much of the cut the
 --                       other pair of corners has, the gloss's strength, the light inside the frame, the outline's on a plate
 --                       scene: a name in S.SCENES | nil (a plain box, a name's plate)
 --
@@ -73,6 +74,11 @@ WHP float box(WHP vec2 p, WHP float o) {
   WHP float cut = r.x * r.y > 0.0 ? rad : rad * form.x;
   return max(max(q.x / sqrt(1.0 + skew * skew), q.y), (q.x + q.y + cut) * 0.7071);
 #else
+#ifdef JOHTO
+  // (drawn in at the waist, as the theme's keys are)
+  WHP float u = clamp(r.x / h.x, -1.0, 1.0);
+  r.y += (r.y < 0.0 ? -form.w : form.w) * (1.0 - u * u);
+#endif
   WHP vec2 q = abs(r) - h + rad;
   return (length(max(q, 0.0)) + min(max(q.x, q.y), 0.0)) / sqrt(1.0 + skew * skew) - rad;
 #endif

@@ -840,6 +840,18 @@ return function(deps)
   -- colour (LOVE fills a polygon without smoothing). Retro: the box
   -- (a key's, a tab's, a title's corner in HeartGold / SoulSilver, h its height)
   function K.corner(h) return min(4, h * 0.24) end
+  -- (how far a message's box is drawn in, top and foot, half way along: as those keys are)
+  function K.waist(w, h) return min(2.1, h * 0.052, w * 0.03) end
+  -- between K.say(true) and K.say(false), what's framed is a message's box -- a question, a menu over the page, a
+  -- notification -- and takes that shape (src/look.lua) ; K.saying()
+  function K.say(on) MV.say = on end
+  function K.saying() return MV.say == true end
+  -- (K.glass, as a message's)
+  function K.sayGlass(b, rad, a, tint, sheen, edge)
+    MV.say = true
+    K.glass(b, rad, a, tint, sheen, edge)
+    MV.say = false
+  end
   local function slant(b, l, r)
     if retroOn then return box("fill", b) end
     -- (HeartGold / SoulSilver: nothing leans, squared as their keys are ; a bar's ends round)
@@ -1783,7 +1795,7 @@ return function(deps)
     G = g
     if MV.look then MV.look.frame(g) end
     nRect, nHitRec, fade, sHold = 0, 0, 1, 0
-    MV.mute, MV.clipN, MV.slideN = 0, 0, 0
+    MV.mute, MV.clipN, MV.slideN, MV.say = 0, 0, 0, false
     MV.big, MV.tall, MV.side, MV.lift, overTS, MV.z = false, false, false, false, nil, 1
     retroOn, accCur, shapeOn = retroTheme, nil, SHAPES[themeN]
     for i = #hits, 1, -1 do hits[i] = nil end
@@ -2372,9 +2384,10 @@ return function(deps)
     if a <= 0 then return false end
     local tw2 = min(area[3] - 10, width(state.text, 5.5) + 20)
     local tb = R(area[1] + (area[3] - tw2) / 2, area[2] + area[4] - 17 + (1 - min(1, age / 0.15)) * 4, tw2, 12)
-    K.shadow(tb, 6, 1, 0.25 * a)
+    local rad = shapeOn == "johto" and K.corner(12) or 6
+    K.shadow(tb, rad, 1, 0.25 * a)
     col(state.bad and badColor or ink, 0.94 * a)
-    box("fill", tb, 6)
+    box("fill", tb, rad)
     col(state.bad and WHITE or goodColor, a)
     G.circle("fill", X(tb[1] + 6.5), Y(tb[2] + 6), 1.8 * sc)
     local fs = K.fit(state.text, 5.5, tb[3] - 14)
@@ -2810,6 +2823,10 @@ return function(deps)
   end
   -- (a menu over other words: the same pane with nothing showing through)
   function K.menuGlass(b, rad)
+    MV.say = true
+    local ours = MV.look and MV.look.pane(b, rad, 1)
+    MV.say = false
+    if ours then return end
     if not retroOn then
       for _ = 1, 3 do
         col(WHITE, 1)
@@ -3193,7 +3210,10 @@ return function(deps)
     rad = rad or 6
     if retroOn and not K.look() then return retroPanel(b, 1, nil, "float") end
     K.shadow(b, rad, 1.6, 0.3)
-    if MV.look and MV.look.pane(b, rad, 1) then return end
+    MV.say = true
+    local ours = MV.look and MV.look.pane(b, rad, 1)
+    MV.say = false
+    if ours then return end
     col(UI.card)
     box("fill", b, rad)
     ring(b, rad, BLACK, 0.06, 0.4)

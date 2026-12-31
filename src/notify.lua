@@ -377,7 +377,9 @@ return function(deps)
     local f0 = K.getFade()
     K.setFade(f0 * a)
     K.shadow(b, 5, 2.2, 0.26)
+    K.say(true)
     lk.box(b, 5, P[1], P[2], tile, 1.3, 1.7, 0, 1)
+    K.say(false)
     -- (the plate inside the frame, the same gap all round: leaning, its foot reaches `out` further left than its
     -- middle and its top as far right)
     local gap = 2.9
@@ -403,7 +405,7 @@ return function(deps)
     K.themeHold(true)
     K.text(whenS, tx, y + 3.4, ws, soft, "right", corner - tx)
     local room = corner - tx - K.width(whenS, ws) - 3
-    lk.word(T(rec.title), tx, y + 3.2 + ts * 0.6, lk.fit(T(rec.title), ts * 1.06, room), tile, nil, nil, nil, 1, tile)
+    lk.word(T(rec.title), tx, y + 3.2 + ts * 0.6, lk.fit(T(rec.title), ts * 1.06, room), lk.onPaper(tile, 0.5), nil, nil, nil, 1, tile)
     local f = lineFit(rec, right - tx, true)
     local fs = f.size
     if f.two then

@@ -53,6 +53,13 @@ All notable changes to this mod are documented here, in
     waist, and the touch START menu's keys are in quiet, warm (HeartGold) or cool (SoulSilver) colours.
   - **Unova White** and **Unova Black** are all angles: corners cut off, keys with pointed ends, fine lit lines, and a
     grid with lights running along it.
+  - **Battles have an edge to them** with Battle UI on. In HeartGold and SoulSilver each health box sweeps out toward its
+    Pokémon in a curved blade with two feathers behind it; in the Unova pair its end is a lightning bolt with shards broken
+    off it. Both take a little of the Pokémon's type, and burns, frost, low HP and Dynamax follow the same outline. Names,
+    levels and HP are in dark letters on HeartGold's and Unova White's pale boxes.
+  - **Message boxes, questions, menus over a page and notifications** follow the keys' shape: small corners, drawn in a
+    little at the waist, in HeartGold and SoulSilver. The frame round FIGHT, BAG, POKéMON and RUN and the keys in it are
+    cut from one curve.
   - Each has a PC and a WoobPad of its own, and dresses the menus, battles, dialogue, touch keys and title too. The
     first two bring the Nunito typeface, the other two Lexend, unless you've picked one yourself.
 - **WoobleDex's Bigger PC on the DS games:** all 42 Boxes on HeartGold and SoulSilver, 40 on Black and White, in Boxes on

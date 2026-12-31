@@ -559,7 +559,9 @@ return function(deps)
     local lk = K.look()
     if lk then
       K.shadow(b, rad, 1.6, 0.4 * a)
+      K.say(true)
       lk.call(b, 5, talk and C.green or st.tint, a)
+      K.say(false)
     elseif not (a >= 0.999 and K.panel(b, "float", C.card)) then
       K.shadow(b, rad, 1.6, 0.4 * a)
       K.col(C.card, 0.97 * a)

@@ -55,15 +55,23 @@ return function(K, env, deps)
   local function sizeOf(m) return m.trio and V.SIZE.trio or m.slim and V.SIZE.slim or m.foe and V.SIZE.foe or V.SIZE.mine end
   V.sizeOf = sizeOf
   local Wd, keys, D, S = deps.words, deps.keys, deps.dialogue, deps.shaders
-  local made = {}
+  local made, forms = {}, { johto = {}, unova = {} }
+  -- the DS themes' boxes run out to a point at the end facing their Pokémon: how far, units (< 0: the left end)
+  local tailNow = 0
+  local function tailOf(m, h)
+    local form = K.shape()
+    return form and (m.foe and 1 or -1) * h * (form == "johto" and 0.62 or 0.50) or 0
+  end
   local RECT, A, B, AT = { 0, 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0 }
   local function shader(name)
-    local s = made[name]
+    local form = K.shape()
+    local of = form and forms[form] or made
+    local s = of[name]
     if s == nil then
-      local ok, got = pcall(function() return love.graphics.newShader(S.src(name)) end)
+      local ok, got = pcall(function() return love.graphics.newShader(S.src(name, form)) end)
       s = ok and got or false
       if not s and deps.log then deps.log("a battle box's %s: %s", name, tostring(got)) end
-      made[name] = s
+      of[name] = s
     end
     return s
   end
@@ -79,14 +87,42 @@ return function(K, env, deps)
     c1, c2 = c1 or WHITE, c2 or WHITE
     for i = 1, 3 do A[i], B[i] = c1[i] / 255, c2[i] / 255 end
     AT[1], AT[2] = ax or 0, ay or 0
-    send(s, "rect", RECT) send(s, "unit", sc) send(s, "rad", retro and 1.5 or K.shape() == "unova" and 3 or 6) send(s, "px", px)
+    send(s, "rect", RECT) send(s, "unit", sc) send(s, "rad", retro and 1.5 or K.shape() and 4 or 6) send(s, "px", px)
+    send(s, "tail", tailNow)
     send(s, "t", t % 3600) send(s, "k", k or 1) send(s, "u", u or 0) send(s, "c1", A) send(s, "c2", B) send(s, "at", AT)
     big = big or 1
     send(s, "big", big)
     G.setShader(s)
     G.setColor(1, 1, 1, 1)
-    local m = u and floor(34 * max(1, big)) or 16
+    local m = (u and floor(34 * max(1, big)) or 16) + math.ceil(math.abs(tailNow))
     G.rectangle("fill", K.X(x - m), K.Y(y - m), (w + m * 2) * sc, (h + m * 2) * sc)
+    G.setShader()
+    return true
+  end
+
+  -- a DS theme's box itself -> false: none can be made here
+  local METAL = { heartGold = { 226, 170, 44 }, soulSilver = { 196, 208, 228 }, black = { 232, 238, 250 }, white = { 62, 68, 84 } }
+  local function plain(m, x, y, w, h, P, edge, bw, a)
+    local s = K.shape() and shader("hp")
+    if not s then return false end
+    local G, sc = love.graphics, K.sc
+    local ty, metal = TYPE[m.types and m.types[1] or -1] or edge, METAL[K.themeName()] or WHITE
+    RECT[1], RECT[2], RECT[3], RECT[4] = K.X(x), K.Y(y), w * sc, h * sc
+    for i = 1, 3 do A[i], B[i] = ty[i] / 255, metal[i] / 255 end
+    send(s, "rect", RECT) send(s, "unit", sc) send(s, "rad", 4) send(s, "tail", tailNow)
+    send(s, "res", Wd.dpi()) send(s, "lip", 2.4) send(s, "bw", bw) send(s, "dark", K.pale() and 0 or 1) send(s, "k", a)
+    send(s, "c1", A) send(s, "c2", B)
+    -- (a double battle's target: a line round all of it, breathing)
+    send(s, "aim", m.aim and 2.6 + sin(K.t * 7) * 0.6 or 0)
+    for i = 1, 3 do A[i], B[i] = P[1][i] / 255, P[2][i] / 255 end
+    send(s, "top", A) send(s, "foot", B)
+    for i = 1, 3 do A[i] = edge[i] / 255 end
+    send(s, "edge", A)
+    G.setShader(s)
+    G.setColor(1, 1, 1, 1)
+    -- (Johto's outer feather comes down 1.33 of the height past the end)
+    local out = h * 1.42
+    G.rectangle("fill", K.X(x - out), K.Y(y - 5), (w + out * 2) * sc, (h + 12) * sc)
     G.setShader()
     return true
   end
@@ -212,7 +248,7 @@ return function(K, env, deps)
     if h.crit or h.eff and h.eff >= 20 or h.from >= m.max then return "shatter" end
     return "pop"
   end
-  local AROUND, COLS, ROWS = 14, 11, 5
+  local AROUND, COLS, ROWS = 14, 11, 5   -- (room round it: more where it runs out to a point)
   local shards
   local function forget(m)
     if m.still then pcall(m.still.release, m.still) end
@@ -284,6 +320,7 @@ return function(K, env, deps)
     local size = sizeOf(m)
     local w, h = size[1], size[2]
     local G = love.graphics
+    AROUND = K.shape() and 28 or 14
     if not m.leftAt then
       m.leftAt, m.exit = t, V.exit(m)
       if not still(m, t, w, h) then m.still = nil end
@@ -352,11 +389,16 @@ return function(K, env, deps)
     m.low = not m.balls and m.hp > 0 and m.hp / m.max <= 0.2
     local edge = edgeOf(m, cond)
     local P = PAPER[K.themeName()] or PAPER.light
+    tailNow = tailOf(m, h)
     -- behind it, then the paper, then in it and over its frame: low HP, the gimmick, the condition
     if m.wear then wear(m.wear, x, y, w, h, t, m.trio and a * WORN or a, m.c1, m.c2) end
     -- (three a side: clear enough to see who's behind it ; whole while it's the one aimed at)
     local trio = m.trio
-    D.box(x, y, w, h, slim and 5 or 6, P[1], P[2], edge, trio and 1 or slim and 1.5 or 1.8, 0, nil, trio and not m.aim and a * SEEN or a)
+    local pa = trio and not m.aim and a * SEEN or a
+    if not plain(m, x, y, w, h, P, edge, trio and 0.9 or slim and 1.2 or 1.5, pa) then
+      tailNow = 0
+      D.box(x, y, w, h, slim and 5 or 6, P[1], P[2], edge, trio and 1 or slim and 1.5 or 1.8, 0, nil, pa)
+    end
     if m.low then wear("low", x, y, w, h, t, a) end
     if m.wear then wear(m.wear, x, y, w, h, t, (trio and WORN or 0.9) * a, m.c1, m.c2) end
     if cond then wear(cond[3], x, y, w, h, t, trio and a * WORN or a, cond[4], cond[5]) end
@@ -369,7 +411,7 @@ return function(K, env, deps)
     if m.level then wear("level", x, y, w, h, t, a, nil, nil, m.level) end
 
     K.themeHold(true)
-    if m.aim then
+    if m.aim and tailNow == 0 then
       -- (a double battle's target: a frame round it, breathing)
       local g = 2.4 + sin(t * 7) * 0.8
       K.col(GOLD, a)
@@ -378,6 +420,7 @@ return function(K, env, deps)
       love.graphics.setLineWidth(1)
     end
     local pad = trio and 4.4 or slim and 6.4 or 8
+    local shade, edge = edge, Wd.onPaper(edge)
     local ns, ls = trio and 5.9 or slim and 6.3 or 7.6, trio and 4.9 or slim and 5.2 or 6.4
     local ny = y + (trio and 5.4 or slim and 6.4 or 8.6)
     local lw = m.lv and Wd.width("Lv", ls) + spread(m.lv, ls) + 0.4 or 0
@@ -440,9 +483,11 @@ return function(K, env, deps)
     -- the marks, on its top edge: the types at its right, what it has become at its left
     local ds = trio and 7.4 or slim and 8.6 or 10.6
     for i = 1, m.nTypes or 0 do disc(m.types[i], x + w - (slim and 7 or 9) - (m.nTypes - i) * (ds + 1), y - (slim and 0.6 or 1.4), ds, a) end
-    if m.mark then plate(m.mark, x + (slim and 6 or 7), y - (slim and 4.6 or 5.6), slim and 3.9 or 4.7, edge, a) end
+    if m.mark then plate(m.mark, x + (slim and 6 or 7), y - (slim and 4.6 or 5.6), slim and 3.9 or 4.7, shade, a) end
     -- its stats raised and lowered: a column beside it, to the picture's middle
     local cx, cy = m.foe and x + w + 4 or x - 4, y + 1.5
+    -- (clear of its point: further out where they reach down to it)
+    cx = cx + tailNow * ((slim or (m.nChips or 0) > 2) and 1.35 or 0.95)
     for i = 1, min(m.nChips or 0, slim and 4 or 6) do
       local c = m.chips[i]
       local cw = plate(c.text, cx, cy, 4.6, c.up and UP or DOWN, a, not m.foe)
@@ -537,6 +582,14 @@ return function(K, env, deps)
     if on then for n = 1, 3 do frameC[n] = frameC[n] + (c[n] - frameC[n]) * min(1, dt * 12) end end
     return to, k
   end
+  -- the keys on a framed board: cut from its frame's own curve, their row's top or foot drawn in as the frame is (Johto) ;
+  -- the lit one no bigger than leaves its ring inside the frame
+  local curveX, curveW, curveD = 0, 1, 0
+  local function board(x, w, h) curveX, curveW, curveD = x, w, K.shape() == "johto" and K.waist(w, h) or 0 end
+  local function curve(row, rows)
+    if curveD > 0 then keys.bow(row == 1 and -curveD or -0.001, row == rows and curveD or 0, curveX, curveW) end
+  end
+  local function grow(k) return K.retro() and 0 or k * (K.shape() and 0.35 or 1.1) end
   -- (m.dead: a command that can't be had ; m.extras[1..2] with m.nExtras: keys 5 and 6 at the moves' right, by name)
   -- (m.L its page ; m.order: which command each key is, 1 FIGHT 2 the Bag 3 POKéMON 4 RUN, where the game has them in
   -- another order ; m.pics: a key's own picture)
@@ -550,6 +603,7 @@ return function(K, env, deps)
     local c = tera and TYPE[tera] or GIM[g.kind] or GIM.mega
     local shade = g.on and c or deep(c)
     local caps = K.hintsShown()
+    curve(1, nh > 0 and 2 or 1)
     keys.button(km, GIMMICK, x, y, w, h, 4.8, shade, tera and "type" or "burst", tera, h * 1.05, 0.5, 0.5, g.on and 0.42 or 0.24,
       g.on and 0.72 + 0.28 * K.pulse() or nil)
     local drop, clear = keys.key()
@@ -565,6 +619,7 @@ return function(K, env, deps)
     end
     if caps and clear > 0.9 then cap(CAP_R, under and x + w / 2 or x + w - 4, under and y + h - 10 or y - 3) end
     if nh > 0 then
+      curve(2, 2)
       keys.button(km, NEXT, x, y + h + 1.6, w, nh, min(4.8, nh / 2), BLUE, "turn", nil, nh * 0.8, caps and 0.26 or 0.5, 0.5, 0.95)
       if caps and clear > 0.9 then cap(CAP_L, x + w * 0.68, y + h + 1.6 + (nh - 8) / 2) end
     end
@@ -593,16 +648,18 @@ return function(K, env, deps)
         K.themeHold(false)
       end
       D.box(bx, L.y, bw, L.h, 7.5, NIGHT[1], NIGHT[2], frameC, 2, 0, nil, a)
+      board(bx, bw, L.h)
       -- (the lit one last, over its neighbours)
       for o = 1, 5 do
         local i = o == 5 and m.sel or o
         if o == 5 or i ~= m.sel then
           local o2 = not m.safari and m.order and m.order[i] or i
           local c, k = wake(i, m.dead and m.dead[i] and FOE or CMD[o2], i == m.sel, dt)
-          local g = retro and 0 or k * 1.1
+          local g = grow(k)
           local x, y = bx + 4.5 + (i - 1) % 2 * (kw + 1.6) - g, L.y + 3.8 + floor((i - 1) / 2) * (kh + 3) - g
           local w, h = kw + g * 2, kh + g * 2
           local pic = m.pics and m.pics[i] or (m.safari and SAFARI or ART)[o2]
+          curve(i > 2 and 2 or 1, 2)
           keys.button(km, i, x, y, w, h, 4.8, c, pic[1], pic[2], min(h, w * 0.29) * (0.74 + 0.10 * k), 0.155, 0.5, 0.62 + 0.38 * k)
           local pips = o2 == 3 and m.party
           keys.word(m.labels[i], x + w * 0.29, y + h / 2 - (pips and 1.8 * f or 0), 7.4 * f + 0.5 * k, c, "center", w * 0.68, w * 0.65)
@@ -619,6 +676,7 @@ return function(K, env, deps)
       end
     else
       D.box(2, L.y, L.w - 4, L.h, 7.5, NIGHT[1], NIGHT[2], frameC, 2, 0, nil, a)
+      board(2, L.w - 4, L.h)
       -- (a triple battle's step to the middle, a rotation battle's two behind: a column of their own)
       local side = (m.nExtras or 0) > 0 and 38 or 0
       local gw = m.gim and m.gim.kind and 40 or 0
@@ -630,10 +688,11 @@ return function(K, env, deps)
         if word ~= "" then
           local on = i == m.sel
           if on then for n = 1, 3 do frameC[n] = frameC[n] + (MINE[n] - frameC[n]) * min(1, dt * 12) end end
-          local g = on and not retro and 1.1 or 0
+          local g = on and grow(1) or 0
           local h = (m.nExtras == 1 and kh * 2 + 3 or kh) + g * 2
           local x, y, w = L.w - 4.6 - gw - side + 1.6 - g, L.y + 3.8 + (j - 1) * (kh + 3) - g, side - 1.6 + g * 2
           local c = on and MINE or deep(MINE)
+          curve(j, m.nExtras)
           keys.button(km, i, x, y, w, h, 4.8, c, nil, nil, 0, 0.5, 0.5, on and 1 or 0.62)
           keys.word(word, x + 2, y + h / 2, 5.4 * f, c, "center", w - 4, w - 5)
         end
@@ -643,14 +702,17 @@ return function(K, env, deps)
         if (o == 5 or i ~= m.sel) and i <= m.n then
           local v = m.moves[i]
           local c, k = wake(i, (v.none or v.off) and FOE or TYPE[v.type] or TYPE[0], i == m.sel, dt)
-          local g = retro and 0 or k * 1.1
+          local g = grow(k)
           local x, y = 6.6 + (i - 1) % 2 * (kw + 1.6) - g, L.y + 3.8 + floor((i - 1) / 2) * (kh + 3) - g
           local w, h = kw + g * 2, kh + g * 2
           local drawn = not v.none and v.type ~= 9 and v.type <= 18
+          curve(i > 2 and 2 or 1, 2)
           keys.button(km, i, x, y, w, h, 4.8, c, drawn and "type" or nil, v.type, h * (0.72 + 0.08 * k) / f, 0.085 * 112.6 / kw, 0.5, 0.62 + 0.38 * k, nil, m.from == i)
           if not v.none then
-            keys.word(v.name, x + 19, y + h / 2 - 1.8 * f, 6.6 * f + 0.4 * k, c, nil, nil, w - 26)
-            keys.word(v.pp, x + 19, y + h / 2 + 4.3 * f, 4.3 * f, c, nil, nil, 44)
+            -- (the round face's letters are taller: a little further apart)
+            local apart = K.shape() == "johto" and 0.55 * f or 0
+            keys.word(v.name, x + 19, y + h / 2 - 1.8 * f - apart, 6.6 * f + 0.4 * k, c, nil, nil, w - 26)
+            keys.word(v.pp, x + 19, y + h / 2 + 4.3 * f + apart, 4.3 * f, c, nil, nil, 44)
             if v.eff and EFF[v.eff] then
               local drop, clear = keys.key()
               K.themeHold(true)
@@ -710,12 +772,13 @@ return function(K, env, deps)
       local size = 6.8
       -- (as many as it takes: a small gain is there at once)
       local shown = floor(math.abs(r.n) * min(1, k * 1.05) + 0.5)
-      local at = number(shown, x + w - 8.5 + dx, cy, size, r.plus and UP or c, false, k)
+      local ink = Wd.onPaper(r.plus and UP or c, 0.46)
+      local at = number(shown, x + w - 8.5 + dx, cy, size, ink, false, k)
       if r.plus then
         at = at - Wd.width("+", size)
-        Wd.draw(r.n < 0 and "-" or "+", at, cy, size, UP, nil, nil, nil, false, k)
+        Wd.draw(r.n < 0 and "-" or "+", at, cy, size, ink, nil, nil, nil, false, k)
       end
-      Wd.draw(r.label, x + 10.5 + dx, cy, 5.8, c, nil, nil, at - x - dx - 13, false, k)
+      Wd.draw(r.label, x + 10.5 + dx, cy, 5.8, Wd.onPaper(c, 0.46), nil, nil, at - x - dx - 13, false, k)
     end
     -- the plate, its arrows up
     if m.lv then

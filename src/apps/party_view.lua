@@ -854,7 +854,7 @@ return function(K, env, T, A, sumView)
       local sh = th + n * rh + 4
       local sx, sy = body[1] + (body[3] - sw) / 2, body[2] + (body[4] - sh) / 2 + (1 - e) * 6
       local b = K.R(sx, sy, sw, sh)
-      K.glass(b, 6, 0.92)
+      K.sayGlass(b, 6, 0.92)
       K.addHit(b, "win", A.MSG)
       if tl then
         for k = 1, #tl do K.bold(tl[k], sx + 5, sy + 3 + (k - 1) * lineH(4.4), 4.4, C.ink) end
@@ -894,7 +894,7 @@ return function(K, env, T, A, sumView)
     local bh = min(body[4] - M * 2, max(P.tall and (yes and 35 or 22) or 16, #lines * lineH(size) + 7))
     local by = body[2] + body[4] - bh - M + (1 - e) * 6
     local b = K.R(x, by, w, bh)
-    K.glass(b, 6, 0.93)
+    K.sayGlass(b, 6, 0.93)
     K.addHit(b, "win", A.MSG)
     -- (typed out as the game's are, quickly: each line uncovered left to right)
     local left = (clock - (p.at or mv.promptAt)) * 90

@@ -558,7 +558,7 @@ return function(ctx, env)
     local b = K.R(x + (w - sw) / 2, y + (h - sh) / 2, sw, sh)
     K.rise(e, 6)
     K.shadow(b, 6, 1.6, 0.25)
-    K.glass(b, 6, 0.84)
+    K.sayGlass(b, 6, 0.84)
     local r = row()
     -- (the title, the words under it and the rows apart as the text grows: nothing at 100%)
     local gs = K.textScale() - 1

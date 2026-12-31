@@ -3909,6 +3909,21 @@ from the carts:
 - **Panes, keys, dialogue boxes:** `S.box(scene, pane, form)` (`src/dialogue_shaders.lua`) with `#define JOHTO` /
   `UNOVA`, its `form` uniform from `Lk.send`; the touch panel's `GLASS_JOHTO` / `GLASS_UNOVA`
   (`src/battle_shaders.lua`). Each paper's in `src/look.lua`, the battle UI's and the dialogue's own tables.
+- **A message's box in Johto** -- a battle's and the field's words, a question, a menu over a page, a notification, a
+  call -- has the keys' shape: `K.corner(h)` and `K.waist(w, h)`, how far its top and foot are drawn in half way along
+  (`form.w` in `S.box`). The dialogue view's `box` does it for whatever has a frame; `Lk.box` between `K.say(true)` and
+  `K.say(false)` only, or through `K.sayGlass`, `K.sheet`, `K.menuGlass`. A page's own panes keep their round corners.
+- **A battle's health boxes** (`plain()` in `src/apps/battleui_view.lua`, `HP` in `src/battleui_shaders.lua`; the owner:
+  fights with something at stake, not plain UI): the end facing its Pokémon runs out to a point, `tail` units (< 0 the
+  left end; `tailOf`, by the box's height). `ahead()` is that edge -- Johto a sweep, Unova a slant broken off half way --
+  and `sd()` the whole outline, compiled into every effect by `Fx.src(name, form)`, so a burn, ice, a Dynamax's storm
+  follow it. `trail()` is what's past the point: the first in the Pokémon's type, the second the theme's metal. The type
+  goes into the paper toward the point as barbs or bars. A target's line is drawn there too (`aim`). Fainting keeps more
+  room round the box (`AROUND`), the stat chips start clear of the point. Without a shader: the plain box.
+- **The board under a battle:** `board()` / `curve()` / `grow()` there: the keys take the frame's own curve through the
+  touch keys' `V.bow` (top < 0: an arc), and the lit one grows little enough for its ring to stay inside the frame.
+- **Letters on pale paper:** `Wd.onPaper(c, k)` (`src/battle_words.lua`): in heartGold and white a dark shade with `halo`,
+  the paper's own colour round it, so it reads over a burn or a see-through box too; any other theme's gets c back.
 - **Behind the touch keys in Johto** is `Gs.court`, through `K.court(b, clock, r, g, bl, cx, cy, rad, glow)` (false in
   every other theme): a battle court mirrored about cx, near enough without a colour of its own. A window's ground in the
   lead Pokémon's colour was a peach under red, orange and yellow keys, its waves and ball to one side of a page that's the
@@ -3930,7 +3945,9 @@ from the carts:
 - **The typeface:** `Tf.themeChanged(style)`: Nunito with Johto, Lexend with Unova, while the player has Rubik or Inter;
   out of a style the face it replaced first, then the next one's.
 
-Tests: the theme loops in desktop_test, gb_test, menus_test, pokedex_test, pokecenter_test and call_test.
+Tests: the theme loops in desktop_test, gb_test, menus_test, pokedex_test, pokecenter_test and call_test; the shapes in
+battleui_test and touchbattle_test. `tests/globals_test.lua` reads every source file's bytecode for a global of its own (a
+helper used above its `local` line fails only when that line runs).
 
 ### The Retro themes
 

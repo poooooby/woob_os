@@ -66,9 +66,11 @@ return function(K, env, deps)
       K.themeHold(false)
       return
     end
-    local form = K.shape()
+    local form, waist = K.shape(), 0
     if form == "johto" then
-      if (skew or 0) ~= 0 then rad, skew = K.corner(h), 0 else rad = rad * 1.2 end
+      -- (the keys' shape: a small corner, and what's framed drawn in a little at the waist)
+      rad, skew = K.corner(h), 0
+      if bw > 0 then waist = K.waist(w, h) end
       bw = bw * 1.15
     elseif form == "unova" then
       if bw > 0 then rad, bw = rad * 1.1, max(0.9, bw * 0.62) else rad = min(h * 0.46, max(rad, 5)) end
@@ -91,7 +93,7 @@ return function(K, env, deps)
     s:send("alpha", a)
     if form then
       local Lk = K.look()
-      if Lk then Lk.send(s, bw <= 0 and 1 or h < 26 and 0.4 or 0, bw <= 0) end
+      if Lk then Lk.send(s, bw <= 0 and 1 or h < 26 and 0.4 or 0, bw <= 0, waist * sc) end
     end
     if look then
       send(s, "c1", tone(D, look.c1))

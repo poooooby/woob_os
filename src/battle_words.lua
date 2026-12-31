@@ -7,7 +7,10 @@
 --                         can't draw) ; shaders (src/battle_shaders.lua) ; log(fmt, ...)
 --   Wd.draw(s, x, cy, size, shade, align, box, max, big, a, ink)
 --                         its capitals centred on cy, from x, or "center" / "right" in `box` units from x; no wider
---                         than `max` (smaller then); shade: the button's colour {r,g,b} (nil: plain, in `ink`)
+--                         than `max` (smaller then); shade: the button's colour {r,g,b} (nil: plain, in `ink`) ; with
+--                         shade.halo {r,g,b} (pale paper's): dark letters of that colour, their outline the paper's own
+--   Wd.onPaper(c, k)      the shade to write in on a theme's paper: c itself, or on HeartGold's and White's pale one dark
+--                         letters of k of it (0.30) in the paper's own outline -- white ones were an outline and nothing in it
 --   Wd.width(s, size) ; Wd.fit(size, max, get, n) -> the one size every get(1..n) fits at
 --   Wd.dpi() -> device pixels a unit ; Wd.texel() -> the retro grid's texel, in units of the window ; Wd.snap(v)
 --   Wd.flush()            the kept words let go (a window resized: their canvases may be blank)
@@ -61,6 +64,21 @@ return function(K, deps)
   local inks, nInk = {}, 0
   local fill
   local NONE = {}
+
+  local HALO, inksOn = { heartGold = { 255, 254, 249 }, white = { 255, 255, 255 } }, {}
+  function Wd.onPaper(c, k)
+    local name = K.themeName and K.themeName()
+    local halo = HALO[name]
+    if not halo then return c end
+    local of = inksOn[name]
+    if not of then of = setmetatable({}, { __mode = "k" }) inksOn[name] = of end
+    local l = of[c]
+    if not l or l.k ~= (k or 0.30) then
+      l = { c[1] * (k or 0.30), c[2] * (k or 0.30), c[3] * (k or 0.30), halo = halo, k = k or 0.30 }
+      of[c] = l
+    end
+    return l
+  end
 
   function Wd.dpi()
     local G = love.graphics
@@ -184,7 +202,8 @@ return function(K, deps)
     local o = dotted and 1 or max(1.2, p * (big and 0.075 or 0.085))
     local o2 = big and (dotted and 1 or p * 0.035) or 0
     local drop = dotted and 1 or p * (big and 0.07 or 0.05)
-    if not shade then o, o2, drop = 0, 0, 0 end
+    local halo = shade and shade.halo
+    if not shade then o, o2, drop = 0, 0, 0 elseif halo then o2, drop = 0, 0 end
     local m = ceil(o + o2 + drop + 2)
     local accents = false
     if face == "pixel" then
@@ -245,7 +264,10 @@ return function(K, deps)
     G.clear(0, 0, 0, 0)
     G.setFont(f)
     local ok, err = pcall(function()
-      if shade then
+      if halo then
+        G.setColor(halo[1] / 255, halo[2] / 255, halo[3] / 255, 1)
+        ring(o, 0)
+      elseif shade then
         local r, g, b = shade[1] / 255 * 0.24, shade[2] / 255 * 0.24, shade[3] / 255 * 0.24
         if big then
           G.setColor(r, g, b, 1)
@@ -263,7 +285,7 @@ return function(K, deps)
         fill:send("hard", dotted and 1 or 0)
         G.setShader(fill)
       end
-      G.setColor(1, 1, 1, 1)
+      if halo then G.setColor(shade[1] / 255, shade[2] / 255, shade[3] / 255, 1) else G.setColor(1, 1, 1, 1) end
       put(0, 0)
       -- (the engine's face is thin: a second stroke by the first)
       if F.heavy then put(dotted and 1 or p / (F.heavy == true and 15 or F.heavy), 0) end
@@ -305,7 +327,7 @@ return function(K, deps)
     if w then size = shrink(s, size, w) end
     a = a or 1
     if not ready() then
-      K.bold(s, x, cy - size * 0.62, size, ink or WHITE, align, align and box or nil, a)
+      K.bold(s, x, cy - size * 0.62, size, ink or shade and shade.halo and shade or WHITE, align, align and box or nil, a)
       return
     end
     local face, p, z = pick(s, size)
@@ -323,7 +345,7 @@ return function(K, deps)
       nInk = nInk + 1
     end
     if not e then
-      K.bold(s, x, cy - size * 0.62, size, ink or WHITE, align, align and box or nil, a)
+      K.bold(s, x, cy - size * 0.62, size, ink or shade and shade.halo and shade or WHITE, align, align and box or nil, a)
       return
     end
     local G, d = love.graphics, Wd.dpi()

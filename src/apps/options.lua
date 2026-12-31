@@ -868,7 +868,7 @@ return function(ctx, env)
       local shH = 8 + sh.textH + 5 + bh + 6
       local k = K.outBack(min(1, (clock - sh.at) / 0.22))
       local sb = K.R(x + (w - sw) / 2, y + (h - shH) / 2 + (1 - k) * 8, sw, shH)
-      K.glass(sb, 7, 0.97, C.white)
+      K.sayGlass(sb, 7, 0.97, C.white)
       K.text(sh.text, sb[1] + 7, sb[2] + 7, 4.2, C.ink, "center", sw - 14)
       local by = sb[2] + shH - 6 - bh
       if sh.yes then
@@ -891,7 +891,7 @@ return function(ctx, env)
       local shH = 9 + K.lineH(5.4) * 1.3 + 3 + lines * lh + 8
       local k = K.outBack(min(1, (clock - st.waitAt) / 0.2))
       local sb = K.R(x + (w - sw) / 2, y + (h - shH) / 2 + (1 - k) * 8, sw, shH)
-      K.glass(sb, 7, 0.97, C.white)
+      K.sayGlass(sb, 7, 0.97, C.white)
       K.bold(head, sb[1] + 7, sb[2] + 8, K.fit(head, 5.4, sw - 14), C.accent, "center", sw - 14,
              0.7 + 0.3 * sin(clock * 5))
       K.text(T("ctl.release"), sb[1] + 7, sb[2] + 9 + K.lineH(5.4) * 1.3 + 3, 4.2, C.soft, "center", sw - 14)

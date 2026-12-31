@@ -1,6 +1,8 @@
 -- What a battle's HP boxes wear (src/apps/battleui_view.lua): a condition's, a gimmick's, low HP, a hit's burst by its
 -- type, a cure. Each is one quad round the box, drawn over the last, so they stack.
---   Fx.src(name) -> the shader's source ; Fx.names[name]
+--   Fx.src(name, form) -> the shader's source ; Fx.names[name] ; form: nil, or a DS theme's shapes -- "johto" | "unova",
+--   whose boxes run out to a point at the end facing their Pokemon (`tail`, units ; < 0 the left end): a wing's sweep, or
+--   a lightning bolt's edge. Their paper, frame, feathers and shards are S.hp, everything they wear follows the same edge
 -- `rect` the box (window units), `unit` a unit of the page, `px` a texel of the Retro themes (0: smooth), `t` seconds,
 -- `big` a hit's size (1: as drawn), `k` how strong, `c1` / `c2` its colours, `u` 0..1 a hit's way, `at` where it lands from the box's middle (units).
 -- OpenGL ES (Android): WHP as in src/battle_shaders.lua, never a `precision` statement, no uniform in both stages.
@@ -27,7 +29,46 @@ WHP float noise(WHP vec2 p) { WHP vec2 i = floor(p); WHP vec2 f = fract(p); f = 
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
 WHP float fbm(WHP vec2 p) { return noise(p) * 0.55 + noise(p * 2.03 + 7.1) * 0.28 + noise(p * 4.1 + 3.7) * 0.17; }
 vec4 over(vec4 a, vec3 c, float s) { s = clamp(s, 0.0, 1.0); if (s < 0.004) return a; float o = s + a.a * (1.0 - s); return vec4(o > 0.0 ? (c * s + a.rgb * a.a * (1.0 - s)) / o : c, o); }
+#if defined(JOHTO) || defined(UNOVA)
+uniform WHP float tail;
+#endif
+#if defined(JOHTO)
+// how far out a sweep is at v 0..1 of its way ; how fast it goes there
+WHP float sweep_(WHP float v) { return v * v * (0.30 + 0.70 * v); }
+WHP float swift(WHP float v) { return v * (0.60 + 2.10 * v); }
+// from the end that runs out to its foot (the box turned so that it's the right one)
+WHP float ahead(WHP vec2 p, WHP vec2 h, WHP float T) {
+  WHP float v = clamp((p.y + h.y) / (2.0 * h.y), 0.0, 1.0);
+  WHP float s = T * swift(v) / (2.0 * h.y);
+  return (p.x - h.x + 1.0 - T * sweep_(v)) / sqrt(1.0 + s * s);
+}
+WHP float sd(WHP vec2 p, WHP vec2 h, WHP float r) {
+  WHP float T = abs(tail);
+  if (tail < 0.0) p.x = -p.x;
+  WHP float dx = p.x > 0.0 ? ahead(p, h, T) : ahead(-p, h, T * 0.24);
+  WHP float o = p.x * p.y < 0.0 ? r : 0.7;
+  WHP vec2 q = vec2(dx, abs(p.y) - h.y) + o;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - o;
+}
+#elif defined(UNOVA)
+// the bolt's edge: a slant, broken off at half way and gone on further in
+WHP float slope(WHP vec2 h, WHP float T) { return T * 1.55 / (2.0 * h.y); }
+WHP float ahead(WHP vec2 p, WHP vec2 h, WHP float T) {
+  WHP float s = slope(h, T); WHP float n = 1.0 / sqrt(1.0 + s * s);
+  WHP float d = (p.x - h.x + 1.0 - s * (p.y + h.y)) * n;
+  return min(d + T * 0.55 * n, max(d, p.y - h.y * 0.06));
+}
+WHP float sd(WHP vec2 p, WHP vec2 h, WHP float r) {
+  if (tail < 0.0) p.x = -p.x;
+  WHP float T = abs(tail);
+  WHP float dx = p.x > 0.0 ? ahead(p, h, T) : (-p.x - h.x - 2.0 + (p.y + h.y) * 0.16) * 0.986;
+  WHP float dy = abs(p.y) - h.y;
+  WHP float d = max(dx, dy);
+  return p.x * p.y < 0.0 ? max(d, (dx + dy + r) * 0.7071) : d;
+}
+#else
 WHP float sd(WHP vec2 p, WHP vec2 h, WHP float r) { WHP vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+#endif
 // how far round the edge a point is, in units, from the top left clockwise
 WHP float round_(WHP vec2 p, WHP vec2 h) {
   WHP vec2 e = abs(p) - h;
@@ -50,6 +91,74 @@ vec4 effect(vec4 c, Image tx, vec2 tc, vec2 sc) {
 #endif
 ]]
 local S = {}
+-- a DS theme's box itself (JOHTO or UNOVA, never without): its paper, its frame, its lip ; past its point two feathers, or
+-- shards broken off it ; c1 its Pokemon's type, let into the paper toward the point ; c2 the theme's metal
+local HP = [[
+uniform vec3 top; uniform vec3 foot; uniform vec3 edge; uniform WHP float res; uniform WHP float lip; uniform WHP float bw; uniform float dark; uniform WHP float aim;
+float cover(WHP float d) { return clamp(0.5 - d * unit * res, 0.0, 1.0); }
+// what trails behind the point: the i-th one's distance
+WHP float trail(WHP vec2 p, WHP vec2 h, WHP float i) {
+  if (tail < 0.0) p.x = -p.x;
+  WHP float T = abs(tail); WHP float z = h.y / 14.0;
+#ifdef JOHTO
+  WHP float v = (p.y + h.y) / (2.0 * h.y); WHP float v0 = 0.22 + 0.24 * i;
+  WHP float w = (3.7 - 1.1 * i) * z * sqrt(clamp((v - v0) / (1.0 - v0), 0.0, 1.0));
+  WHP float d = ahead(p, h, T * (1.0 + 0.10 * i)) - (1.4 + 4.6 * i) * z;
+  return max(max(-d, d - w), max(p.y - h.y, (v0 - v) * 2.0 * h.y));
+#else
+  WHP float s = slope(h, T); WHP float n = 1.0 / sqrt(1.0 + s * s);
+  WHP float d = (p.x - h.x + 1.0 - s * (p.y + h.y)) * n - (1.7 + 4.4 * i) * z;
+  WHP float w = (3.0 - 1.1 * i) * z;
+  WHP float up = max(max(-d, d - w), max(-h.y * (0.72 - 0.5 * i) - p.y, p.y + h.y * 0.10));
+  d += T * 0.55 * n;
+  return min(up, max(max(-d, d - w), max(h.y * (0.18 + 0.22 * i) - p.y, p.y - h.y * (1.0 - 0.18 * i))));
+#endif
+}
+vec4 effect(vec4 c, Image tx, vec2 tc, vec2 sc) {
+  WHP vec2 h = rect.zw * 0.5 / unit;
+  WHP vec2 p = (vPos - rect.xy) / unit - h;
+  WHP vec2 under = p - vec2(0.0, lip);
+  WHP float d = sd(p, h, rad);
+  vec4 r = vec4(0.0);
+  for (int j = 0; j < 2; j++) {
+    WHP float i = 1.0 - float(j);
+    vec3 t = i > 0.5 ? c2 : c1;
+    r = over(r, t * 0.36, cover(trail(under, h, i)));
+    WHP float e = trail(p, h, i);
+    r = over(r, t * (1.16 - 0.34 * clamp((p.y + h.y) / (2.0 * h.y), 0.0, 1.0)), cover(e));
+    r = over(r, mix(t, vec3(1.0), 0.6), cover(abs(e + 0.45) - 0.22) * cover(e) * 0.55);
+  }
+  r = over(r, edge * 0.36, cover(sd(under, h, rad)));
+  if (aim > 0.0) r = over(r, vec3(0.91, 0.67, 0.12), cover(abs(min(d, sd(under, h, rad)) - aim) - 0.7));
+  float cf = cover(d);
+  if (cf > 0.0) {
+    float v = clamp((p.y + h.y) / (2.0 * h.y), 0.0, 1.0);
+    vec3 f = mix(top, foot, v);
+    // its type toward the point, in the theme's own pattern: a feather's barbs, or slanted bars
+    WHP float x = p.x * (tail < 0.0 ? -1.0 : 1.0);
+    WHP float a = -ahead(vec2(x, p.y), h, abs(tail));
+    float near = smoothstep(26.0, 1.0, a) * (0.35 + 0.65 * v);
+    f = mix(f, c1, near * mix(0.34, 0.46, dark));
+#ifdef JOHTO
+    WHP float g = fract(a / 3.4) - 0.5;
+    f = mix(f, mix(c1, vec3(1.0), 0.25), cover(abs(g) * 3.4 - 0.34) * near * 0.55);
+#else
+    WHP float g = fract((x - p.y * slope(h, abs(tail))) / 4.4) - 0.5;
+    f = mix(f, mix(c1, vec3(1.0), 0.2), cover(abs(g) * 4.4 - 0.9) * near * 0.42);
+#endif
+    // the frame, lit from above, a fine line inside it
+    WHP float m = -d;
+    WHP vec2 n = vec2(sd(p + vec2(0.4, 0.0), h, rad) - sd(p - vec2(0.4, 0.0), h, rad), sd(p + vec2(0.0, 0.4), h, rad) - sd(p - vec2(0.0, 0.4), h, rad)) * 1.25;
+    float l = clamp(dot(n, vec2(-0.42, -0.91)), -1.0, 1.0);
+    f = mix(f, mix(f, vec3(1.0), mix(0.9, 0.30, dark)), cover(m - bw - 0.6) );
+    f = mix(f, edge * (1.02 + 0.16 * l) + vec3(0.34) * max(l, 0.0), cover(m - bw));
+    f = mix(f, edge * 0.5, cover(m - 0.34) * 0.8);
+    r = over(r, f, cf);
+  }
+  return vec4(r.rgb, r.a * k);
+}
+#endif
+]]
 -- fire: tongues along the top edge and the foot, the frame glowing hot, embers
 S.burn = [[
 vec4 fx(WHP vec2 p, WHP vec2 h, WHP float d) {
@@ -511,4 +620,8 @@ vec4 fx(WHP vec2 p, WHP vec2 h, WHP float d) {
   return glints(o, p, h, c2, 0.30);
 }
 ]]
-return { names = S, src = function(n) return HEAD .. S[n] .. FOOT end }
+return { names = S, src = function(n, form)
+  local head = (form and "#define " .. form:upper() .. " 1\n" or "") .. HEAD
+  if n == "hp" then return head .. HP end
+  return head .. S[n] .. FOOT
+end }

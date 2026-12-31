@@ -337,7 +337,7 @@ return function(K, env, deps)
     K.themeHold(true)
     K.shadow(K.R(x, y + 2, w, h), 9, 3.4, 0.4)
     K.themeHold(false)
-    K.glass(K.R(x, y, w, h), 9, 0.96)
+    K.sayGlass(K.R(x, y, w, h), 9, 0.96)
     K.accent(nil)
     local bh = 21
     local by = y + h - bh - 8
