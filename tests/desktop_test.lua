@@ -158,6 +158,12 @@ openPc({ startMode = "select" })
 T.check(D.isOpen() and Stack.has("woob_os"), "the PC menu opens the desktop, on the UI stack")
 local st = D.state()
 T.check(D.booting(), "it boots first")
+do
+  local ses = st.ctx.session or {}
+  local who = ses.name or ses.playerName
+  T.eq(st.hello, who and who ~= "" and X._test.i18n.f("boot.welcome", who) or nil, "with a welcome by name (" .. tostring(st.hello) .. ")")
+  T.check(D.BOOT.HELLO > D.BOOT.FILL and D.BOOT.LOGO - D.BOOT.HELLO > 0.7, "  once the bar is full, long enough to read")
+end
 press("a")
 T.check(D.booting(), "the A that turned it on doesn't skip (still held)")
 D.input(input({}, {}))

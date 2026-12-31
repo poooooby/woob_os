@@ -1166,6 +1166,13 @@ do
   local rest = K.oy
   T.check(low > rest and top < rest and st.riseAt == nil and st.dimK == 1,
           ("it starts below its place, goes a little past it and settles (%.0f, %.0f, %.0f px)"):format(low - rest, top - rest, 0))
+  -- (the first time in a game: a welcome by name, which any button skips)
+  T.eq(st.hello, X._test.i18n.f("boot.welcome", s.name or s.playerName), "the first time: a welcome, by name")
+  T.check(Wt.booting() and not st.booted, "  on the pad's screen as it comes up")
+  press("b")
+  T.check(Wt.isOpen() and not Wt.booting() and st.leaveAt == nil, "  B skips it, the pad staying")
+  draw(60)
+  T.check(st.booted, "  the home screen after it")
   -- (B: not gone at once -- back down first, nothing answering meanwhile)
   press("b")
   T.check(Wt.isOpen() and st.leaveAt ~= nil, "B on the home screen: on its way down, still there")
@@ -1177,6 +1184,7 @@ do
   T.check(not Wt.isOpen() and not Stack.has(PAD_ID), "then put away")
   -- (back from one of the game's screens: there at once)
   Sh.openWatch(s)
+  T.check(Wt.state().hello == nil and Wt.state().booted, "the next time: no welcome")
   draw(30)
   Wt.state().ctx.over(function(reopen) reopen() end)
   T.check(Wt.isOpen() and Wt.state().riseAt == nil, "back from one of the game's screens: at once")

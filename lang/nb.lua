@@ -34,6 +34,7 @@ return {
     ["button.cancel"] = "Avbryt",
     ["button.logoff"] = "Logg av",
     ["button.ok"] = "OK",
+    ["boot.welcome"] = "Velkommen, %s",
     ["about.version"] = "Versjon %s",
     ["nav.back"] = "< Tilbake",
 

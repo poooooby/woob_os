@@ -164,6 +164,16 @@ return function(K, deps)
     K.themeHold(false)
   end
 
+  -- the player's welcome, `into` seconds since it began: coming up into its place
+  function Bo.welcome(s, x, cy, w, size, into, a)
+    local e = K.outCubic(min(1, max(0, into / 0.34)))
+    if e <= 0 or a <= 0 then return end
+    size = K.fit(s, size, w)
+    K.themeHold(true)
+    K.bold(s, x, cy + (1 - e) * 4 - size * 0.6, size, WHITE, "center", w, a * e)
+    K.themeHold(false)
+  end
+
   function Bo.bar(x, y, w, h, k, a)
     if a <= 0 then return end
     local c = colour()

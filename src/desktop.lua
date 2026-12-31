@@ -59,8 +59,10 @@ return function(deps)
   local Nd    -- the notifications drawer (made below, once the glyphs are)
 
   -- the boot (seconds): the screen black, the W folded over a glow with its progress bar (src/boot_look.lua; full
-  -- FILL in, held full to the end of LOGO), the desktop fading up
-  D.BOOT = { BLACK = 0.25, LOGO = 1.45, FILL = 1.05, REVEAL = 0.45 }
+  -- FILL in, from HELLO on giving way to the player's welcome, there to the end of LOGO), the desktop fading up.
+  -- WoobPad's: shorter, no bar, only the first time it's taken out in a game (r.hello)
+  D.BOOT = PAD and { BLACK = 0, LOGO = 1.3, FILL = 0, HELLO = 0.4, REVEAL = 0.35 }
+    or { BLACK = 0.25, LOGO = 2.05, FILL = 1.05, HELLO = 1.14, REVEAL = 0.45 }
   -- how they come and go (seconds; 0: at once). The PC: the field to black, then the black off the PC, its boot
   -- starting from there (ctx.fade, ctx.seeField: the shell shows the field under the black); logged off, the same
   -- backwards -- the PC to black (LEAVE), then the black off the field (LIFT) and only then the game told. WoobPad:
@@ -264,6 +266,19 @@ return function(deps)
     return grid, dock
   end
 
+  -- "Welcome, RED": the boot's last word (nil: no name to say)
+  local greeted = setmetatable({}, { __mode = "k" })
+  local function hello(ctx)
+    local s = ctx.session or deps.session and deps.session()
+    local name = type(s) == "table" and (s.name or s.playerName)
+    if type(name) ~= "string" or name == "" then return nil end
+    -- (WoobPad: once a game, taken out by hand -- not back from one of the game's screens, nor opened on an app)
+    if PAD then
+      if greeted[s] or ctx.resume or not ctx.rise or D.SLIDE.IN <= 0 then return nil end
+      greeted[s] = true
+    end
+    return T.f("boot.welcome", name)
+  end
   function D.open(ctx)
     ctx = ctx or {}
     local grid, dock = placeApps(ctx)
@@ -274,6 +289,8 @@ return function(deps)
           -- the pad: its light (0..1), its effects (the first playing, the rest waiting)
           padGlow = 0, padN = 0, padQ = { {}, {}, {} },
           waitRelease = true, booted = PAD or ctx.warm or options().boot == false }
+    if options().boot ~= false and (PAD or not r.booted) then r.hello = hello(ctx) end
+    if PAD then r.booted = r.hello == nil end
     if r.booted then r.t0 = now() - bootLength() end
     -- (the PC opened from the field: through black first; the pad taken out: up from the foot)
     if not PAD and ctx.fade and D.FADE.IN > 0 then r.fadeAt = now() end
@@ -2797,7 +2814,7 @@ return function(deps)
     local into = bt - B.BLACK
     if not r.chimed then
       r.chimed = true
-      se("ui.pcOn")
+      if not PAD then se("ui.pcOn") end
     end
     local a = 1 - out
     local Bo = deps.bootLook
@@ -2815,7 +2832,9 @@ return function(deps)
       local at = out > 0 and max(into, 2) or into
       Bo.mark(cx, cy, size * (1 + 0.10 * out), at, a)
       Bo.name(sb[1], cy + size * 0.31 + 10, sb[3], 8.5, at, a)
-      Bo.bar(cx - bw / 2, by, bw, 3, fill, a * min(1, into / 0.3))
+      -- (the bar done: the player's welcome in its place)
+      if not PAD then Bo.bar(cx - bw / 2, by, bw, 3, fill, a * min(1, into / 0.3) * (r.hello and 1 - min(1, max(0, (at - B.HELLO) / 0.16)) or 1)) end
+      if r.hello then Bo.welcome(r.hello, sb[1] + 5, by + 1.5, sb[3] - 10, 7, at - B.HELLO - (PAD and 0 or 0.1), a) end
       Bo.foot(sb, a * min(1, into / 0.6))
       K.scissor(nil)
     else

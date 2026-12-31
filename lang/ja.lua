@@ -32,6 +32,7 @@ return {
     ["button.cancel"] = "やめる",
     ["button.logoff"] = "ログオフ",
     ["button.ok"] = "OK",
+    ["boot.welcome"] = "ようこそ、%s",
     ["about.version"] = "バージョン %s",
     ["nav.back"] = "< もどる",
 
