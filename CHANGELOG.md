@@ -34,7 +34,8 @@ All notable changes to this mod are documented here, in
   Boxes and its summary, Mail, the Mart, the Bank, the GTS, R-Bay, Errands, Challenges, the News, the Casino, the Hall of
   Fame and the Pokédex, with Unova's numbers, hidden abilities, and where each Pokémon is by the season. And the modern
   Pokémon menu, summary and Bag, with letters, the Ready list, selling, and the choices the game's people ask for; in
-  battles too, triple and rotation battles among them, with each Ball's chance. Shops are the game's own for now.
+  battles too, triple and rotation battles among them, with each Ball's chance. And the Battle UI (off unless you turn it
+  on), up to six boxes of it. Shops are the game's own for now.
 - **R-Bay** sells Unova's legendary and mythical Pokémon as legends and myths.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your

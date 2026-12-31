@@ -9,7 +9,7 @@
 local OWN = { host = true, art = true, pixels = true, mail = true, hall = true,
               -- (Gen 4's with what differs put over them, or its very own)
               data = "over", port = "over", items = "over", boxes = "over", play = "over", dex = "over", mart = "gen4",
-              party = "over", bag = true, menus = true, offscreen = true, battle = true }
+              party = "over", bag = true, menus = true, offscreen = true, battle = true, battleui = true }
 
 return function(mod, loadSibling, fontData)
   local gen = mod.generation == 5 and 5 or 4
@@ -60,7 +60,7 @@ return function(mod, loadSibling, fontData)
   local FEATURES = {}
   local HAS5 = "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features swarms modernUi modernMenus pokedex "
-    .. "menuBag menuParty menuSummary menuBattle"
+    .. "menuBag menuParty menuSummary menuBattle battleUi battleNumbers touchMatchup"
   for k in (gen == 5 and HAS5 or "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops fieldGps "
@@ -543,6 +543,7 @@ return function(mod, loadSibling, fontData)
       SC.bu = G4.battleui(Host, env.gd, { K = Kit, T = T, view = SC.buView, now = env.now, se = env.se, haptic = env.haptic, log = warn,
         save = mod.save, text = env.gd.text, pad = function() return SC.pad end,
         covered = function(b) return SC.menus ~= nil and SC.menus.covers(b) end,
+        weigh = function(b, kind, foe) return SC.bt and SC.bt.weigh and SC.bt.weigh(b, kind, foe) or nil end,
         on = function() return SC.tree.on("battleUi", false) end,
         numbers = function() return option("battleNumbers", true) ~= false end,
         -- (WoobleDex's Type Hints off says no to ours as well)
@@ -726,6 +727,7 @@ return function(mod, loadSibling, fontData)
                                              outside = function(...) return Mn.outside(...) end,
                                              covered = function() return Mn ~= nil and Mn.covered() end })
     local Bt = G4.battle and G4.battle(Host, env.gd, { T = T, os = Off, inv = env.inv, log = warn })
+    SC.bt = Bt
     env.party = G4.party(Host, env.gd, { T = T, os = Off, bx = env.bx, battle = Bt, log = warn })
     env.bagRules = G4.bag(Host, env.gd, { T = T, os = Off, inv = env.inv, mart = env.mart, battle = Bt, party = env.party, log = warn })
     env.partyCtl, env.bagCtl = W4.party, W4.bag

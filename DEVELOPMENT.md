@@ -2151,7 +2151,14 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
   the list is theirs between ours (`b.roster.order`, 7 to 9 theirs). The match-ups go through `Rules.multiplier` with a
   stand-in whose ability is -1, so an Ability is never given away. A link battle, a Battle Video and the lesson stay the
   game's (`Bt.panel` is nil). Once `b.mode` is "done" a script's wraps work again: an evolution's new move.
-- Tests `tests/gen5_host_test.lua`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
+- **The battle UI** (`battleui.lua`, Gen 4's window and view): `View.draw`, `Controls.trainerBalls`, `Controls.tap` and
+  `Battle.press` are wrapped once. While the battle asks, the game squeezes its picture over the lower screen's buttons:
+  ours draws `View.draw(..., 1)`, the whole field. Boxes 0 / 2 / 4 are ours and 1 / 3 / 5 theirs, in the rows
+  `Gauge.row` gives; a rotation battle's back ones are dimmed. The Shift / turn keys are the cursor's 5 and 6
+  (`ask.extras`, drawn by `V.menu`), a command that can't be had is `ask.dead`. `Formation.prompt` builds its words anew
+  each time (0.7 KB a frame), so it's kept for half a second. The cart's small PkMn is two letters: ours is `K.PKMN`.
+  Two screens shown, a link battle, a Battle Video and the lesson stay the game's.
+- Tests `tests/gen5_host_test.lua`, `tests/gen5_battleui_test.lua [black|white]`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
   save check after each model's changes; `DEX=1` prints pages).
 
 ## HeartGold and SoulSilver (2026-12-30)

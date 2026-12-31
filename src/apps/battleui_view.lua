@@ -524,6 +524,7 @@ return function(K, env, deps)
     if on then for n = 1, 3 do frameC[n] = frameC[n] + (c[n] - frameC[n]) * min(1, dt * 12) end end
     return to, k
   end
+  -- (m.dead: a command that can't be had ; m.extras[1..2] with m.nExtras: keys 5 and 6 at the moves' right, by name)
   -- (m.L its page ; m.order: which command each key is, 1 FIGHT 2 the Bag 3 POKéMON 4 RUN, where the game has them in
   -- another order ; m.pics: a key's own picture)
   function V.menu(m, t)
@@ -555,7 +556,7 @@ return function(K, env, deps)
         local i = o == 5 and m.sel or o
         if o == 5 or i ~= m.sel then
           local o2 = not m.safari and m.order and m.order[i] or i
-          local c, k = wake(i, CMD[o2], i == m.sel, dt)
+          local c, k = wake(i, m.dead and m.dead[i] and FOE or CMD[o2], i == m.sel, dt)
           local g = retro and 0 or k * 1.1
           local x, y = bx + 4.5 + (i - 1) % 2 * (kw + 1.6) - g, L.y + 3.8 + floor((i - 1) / 2) * (kh + 3) - g
           local w, h = kw + g * 2, kh + g * 2
@@ -576,8 +577,23 @@ return function(K, env, deps)
       end
     else
       D.box(2, L.y, L.w - 4, L.h, 7.5, NIGHT[1], NIGHT[2], frameC, 2, 0, nil, a)
-      local kw = (L.w - 14.8) / 2
+      -- (a triple battle's step to the middle, a rotation battle's two behind: a column of their own)
+      local side = (m.nExtras or 0) > 0 and 38 or 0
+      local kw = (L.w - 14.8 - side) / 2
       local f = min(1 + (kh / 15 - 1) * 0.6, 1.3)
+      for j = 1, m.nExtras or 0 do
+        local word, i = m.extras[j], 4 + j
+        if word ~= "" then
+          local on = i == m.sel
+          if on then for n = 1, 3 do frameC[n] = frameC[n] + (MINE[n] - frameC[n]) * min(1, dt * 12) end end
+          local g = on and not retro and 1.1 or 0
+          local h = (m.nExtras == 1 and kh * 2 + 3 or kh) + g * 2
+          local x, y, w = L.w - 4.6 - side + 1.6 - g, L.y + 3.8 + (j - 1) * (kh + 3) - g, side - 1.6 + g * 2
+          local c = on and MINE or deep(MINE)
+          keys.button(km, i, x, y, w, h, 4.8, c, nil, nil, 0, 0.5, 0.5, on and 1 or 0.62)
+          keys.word(word, x + 2, y + h / 2, 5.4 * f, c, "center", w - 4, w - 5)
+        end
+      end
       for o = 1, 5 do
         local i = o == 5 and m.sel or o
         if (o == 5 or i ~= m.sel) and i <= m.n then

@@ -91,9 +91,11 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
 - **In battles too:** each Ball's chance to catch, how each Pokémon fares against those across, and everyone who's out
   marked, in double, triple and rotation battles and beside a partner. In link battles, Battle Videos and the catching
   lesson, the game's own.
+- **Battle UI** (off unless you turn it on): battles in WoobOS's look, on one screen, with a box for each of up to six
+  Pokémon. A triple battle's Shift sits beside the moves, and so do the two waiting behind in a rotation battle.
 - **Items aren't stored in the PC** in these games, so there's no Items app. **Classic PC** opens the game's own PC, and
   the desktop comes back after it.
-- **Still the game's own:** the battle's own picture and commands, a shop's own counter, OPTIONS, the Trainer Card, the Pokémon Center and the Town Map.
+- **Still the game's own:** a shop's own counter, OPTIONS, the Trainer Card, the Pokémon Center and the Town Map.
 
 ## Item pictures on the Game Boy games
 
