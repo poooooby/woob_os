@@ -62,6 +62,9 @@ backup of your save, and please report what you find.
 - **Dialogue** (an option, off by default): what people say, signs, Yes / No, lists of answers and the money beside them in
   WoobOS's theme. Gym Leaders, the Elite Four, the Champion, your rival and Team Rocket have a look of their own. With both
   screens shown the game draws its own.
+- **Touch START** (an option, off by default): the START menu as big keys, with the Running Shoes' switch, your registered
+  items and other mods' entries among them, and SAVE on the same sheet. With both screens shown the lower one keeps the
+  game's own menu.
 - **Title Menu** (an option, off by default): Continue with your trainer, party, Badges, money and place, New Game,
   Mystery Gift, Exit and changing the save slot. A new game's opening too: the topics, Professor Oak and Marill, boy or
   girl, and your name on WoobOS's keyboard. With both screens shown the opening is the game's own, and so is the menu for

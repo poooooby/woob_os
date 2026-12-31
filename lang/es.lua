@@ -2974,6 +2974,8 @@ return {
     ["start.saving"] = "Guardando. No cierres el juego.",
     ["start.saved"] = "Partida guardada",
     ["start.save_failed"] = "No se pudo guardar la partida",
+    ["start.run_on"] = "Correr: sí",
+    ["start.run_off"] = "Correr: no",
     ["title.continue"] = "Continuar",
     ["title.new"] = "Partida nueva",
     ["title.gift"] = "Regalo Misterioso",

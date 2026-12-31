@@ -2974,6 +2974,8 @@ return {
     ["start.saving"] = "Salvataggio. Non chiudere il gioco.",
     ["start.saved"] = "Partita salvata",
     ["start.save_failed"] = "Salvataggio non riuscito",
+    ["start.run_on"] = "Corsa: sì",
+    ["start.run_off"] = "Corsa: no",
     ["title.continue"] = "Continua",
     ["title.new"] = "Nuova partita",
     ["title.gift"] = "Dono Segreto",

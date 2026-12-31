@@ -2989,6 +2989,8 @@ return {
     ["start.saving"] = "Saving. Don't close the game.",
     ["start.saved"] = "Game saved",
     ["start.save_failed"] = "The game couldn't be saved",
+    ["start.run_on"] = "Run: On",
+    ["start.run_off"] = "Run: Off",
     ["title.continue"] = "Continue",
     ["title.new"] = "New Game",
     ["title.gift"] = "Mystery Gift",

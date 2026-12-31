@@ -5,7 +5,7 @@
 --   Sp = StartPad(engine, deps)   deps: K, T, view (P), on() -> the option ; omni() -> OmniUI draws the menu itself ;
 --     se(name) ; haptic(kind) ; now() ; order() -> text | nil ; saveOrder(text) ; place() -> where the player is ;
 --     money() -> words ; safe() -> x, y, w, h (window units) ; hp(mon) -> hp, max ; egg(mon) ; status(mon) ->
---     its condition's id and word (src/party.lua's) | nil ; other(entry) -> the
+--     its condition's id and word (src/party.lua's) | nil ; note() -> words in the money's place | nil ; other(entry) -> the
 --     mod that added a row, unused ; glyphs (src/icons.lua's has) ; log(fmt, ...)
 --   Sp.wrap()                    the game's menu, once per process (game.ready)
 --   Sp.frame(G, vp, t) -> true   while it's drawn (the shell: render.hud, nothing else of ours open)
@@ -29,7 +29,7 @@ local PURPLE, TEAL, ORANGE = { 150, 78, 240 }, { 0, 164, 156 }, { 255, 112, 30 }
 -- the rows it knows, by their ids
 local STYLE = {
   pokedex = { RED, "dex" }, bag = { GOLD, "bag" }, pyramid_bag = { GOLD, "bag" }, woob_watch = { BLUE, "screen" },
-  trainer = { PURPLE, "medal" }, trainer_link = { PURPLE, "medal" }, pokenav = { ORANGE, "radar" }, option = { GREY, "gear" },
+  trainer = { PURPLE, "medal" }, trainer_link = { PURPLE, "medal" }, pokenav = { ORANGE, "radar" }, pokegear = { ORANGE, "phone" }, option = { GREY, "gear" },
   mods = { TEAL, "appstore" }, exit = { GREY, "power" }, retire = { ORANGE, "shoes" }, retire_frontier = { ORANGE, "shoes" },
 }
 -- (other mods' rows that say nothing of a picture: one that suits them, by the row's key. Only the picture: a row
@@ -198,7 +198,7 @@ return function(engine, deps)
     M.place = deps.place and call(deps.place) or nil
     M.money = deps.money and call(deps.money) or nil
     -- (the Safari Zone's steps and Balls, the Pyramid's floor: the game's own words)
-    M.note = nil
+    M.note = deps.note and call(deps.note) or nil
     local d = SM._data
     local ex = d and d.extraWindow and SM._ctx and call(d.extraWindow, SM._kind, SM._ctx) or nil
     local R = ex and engine("src.core.game3.rom_text")

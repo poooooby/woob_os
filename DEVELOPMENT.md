@@ -2330,6 +2330,15 @@ the id and word the party menu uses; none for an egg or a fainted one.
   `WAIT` at most), then passed on; Ruby / Sapphire / Emerald's `saving_msg` waits for the same. A write that takes long
   doesn't bring the game's box back (`shownAt` set after it). The answers are where SAVE and CLOSE were. Tests
   `tests/savepad_test.lua [game]` (`saveGame` stood in for: nothing written).
+- **HeartGold / SoulSilver** (`src/gen4/startpad.lua` Fm, `X._test.fieldMenu`): `Fm.engine(name)` answers the names
+  startpad.lua and savepad.lua ask the engine for with stand-ins of the same shape (`SM`, `SV`, a stack whose top is "start"
+  or "save") over the engine's `FieldMenu`, whose `new / action / update / draw` are wrapped once per process
+  (`FieldMenu.__woobOsStart`). A row sets the menu's cursor and presses "z" in it. `menu.overField` is the engine's own
+  flag for "draw the field under this". Rows of ours: the Running Shoes, the registered items, `menu.extra` (what other
+  mods add: the game lists those under OPTIONS). The save's page follows the words the game's script asks for by number
+  (`PHASE`, bank 40); an answer waits for its question and counts once (`sent`). `deps.note`: who's ringing, the
+  contest's or the Safari Zone's Balls. Both screens shown: the game's own. Test `tests/gen4_startpad_test.lua`; drivers
+  scratchpad `hg_start.lua`, `hg_start2.lua`.
 - **Checks:** `tests/startpad_test.lua [game]`; in the game, scratchpad `start_driver.lua` (NaviPlay as the third
   party; `PADCHECK=1` with `POKEPORT_TOUCH=1` for the touch pad -- NaviPlay hides the pad itself while its panel shows).
 

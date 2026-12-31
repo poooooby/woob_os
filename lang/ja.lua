@@ -2975,6 +2975,8 @@ return {
     ["start.saving"] = "かいています。とじないでください。",
     ["start.saved"] = "レポートを かきました",
     ["start.save_failed"] = "レポートを かけませんでした",
+    ["start.run_on"] = "ダッシュ：オン",
+    ["start.run_off"] = "ダッシュ：オフ",
     ["title.continue"] = "つづきから はじめる",
     ["title.new"] = "さいしょから はじめる",
     ["title.gift"] = "ふしぎなおくりもの",

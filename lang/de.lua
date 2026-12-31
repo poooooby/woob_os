@@ -2975,6 +2975,8 @@ return {
     ["start.saving"] = "Speichert. Spiel nicht schließen.",
     ["start.saved"] = "Spiel gespeichert",
     ["start.save_failed"] = "Speichern fehlgeschlagen",
+    ["start.run_on"] = "Rennen: An",
+    ["start.run_off"] = "Rennen: Aus",
     ["title.continue"] = "Fortsetzen",
     ["title.new"] = "Neues Spiel",
     ["title.gift"] = "Geheimgeschehen",

@@ -2974,6 +2974,8 @@ return {
     ["start.saving"] = "Sauvegarde en cours. Ne quittez pas.",
     ["start.saved"] = "Partie sauvegardée",
     ["start.save_failed"] = "La sauvegarde a échoué",
+    ["start.run_on"] = "Course : oui",
+    ["start.run_off"] = "Course : non",
     ["title.continue"] = "Continuer",
     ["title.new"] = "Nouvelle partie",
     ["title.gift"] = "Cadeau Mystère",

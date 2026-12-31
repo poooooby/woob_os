@@ -2974,6 +2974,8 @@ return {
     ["start.saving"] = "Salvando. Não feche o jogo.",
     ["start.saved"] = "Jogo salvo",
     ["start.save_failed"] = "Não foi possível salvar o jogo",
+    ["start.run_on"] = "Correr: sim",
+    ["start.run_off"] = "Correr: não",
     ["title.continue"] = "Continuar",
     ["title.new"] = "Novo jogo",
     ["title.gift"] = "Presente Misterioso",

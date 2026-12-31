@@ -354,6 +354,7 @@ return function(mod, deps)
       if e.id == "gear" then
         local orig = e.onSelect
         e.label, e.woobOs = row.label, true
+        H.padRow = true                    -- (src/gen4/startpad.lua: its key is WoobPad's)
         -- (a call ringing: it's answered, as the button does)
         e.onSelect = function(...)
           if ringing() then return orig(...) end
