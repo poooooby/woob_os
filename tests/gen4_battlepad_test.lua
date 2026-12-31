@@ -70,13 +70,27 @@ local K = setmetatable({ textScale = function() return 1 end, width = function(s
 local BV = setmetatable({ SIZE = { foe = { 106, 28 }, mine = { 106, 36 }, slim = { 98, 21 } }, dialogue = { draw = none, hitAt = none }, TYPE = K.TYPE }, { __index = function() return none end })
 local finger, m = nil, nil
 local V = { draw = function(_, _, _, x) m = x end, hitAt = function() return finger end, inside = function() return finger ~= nil end, flush = none }
+-- (WoobleDex's button and marks, stood in for behind the bridge itself: src/ds/power.lua)
+local dex = { kind = nil, on = false, n = 1, tera = "FLYING", names = {}, marks = {}, types = {}, cut = false, pressed = 0, cycled = 0, skipped = 0 }
+local Power = load("src/ds/power.lua")({ now = function() return clock end, other = function(id) return id == "national_dex_gen3" and { exports = {
+  powerButton = { api = 1,
+    shown = function() if dex.ready() and dex.kind then return dex.kind, dex.on, dex.n, dex.tera end end,
+    toggle = function() dex.pressed = dex.pressed + 1 dex.on = not dex.on game.audio:effect(1500) return true end,
+    cycle = function() dex.cycled = dex.cycled + 1 dex.kind = "tera" return true end,
+    moveName = function(i) if dex.ready() and dex.on and dex.names[i] then return dex.names[i][1], dex.names[i][2] end end,
+    host = function(fn) dex.host = fn return true end, scene = function() return dex.cut end,
+    skip = function() if not dex.cut then return false end dex.skipped = dex.skipped + 1 dex.cut = false return true end },
+  battleHud = { api = 1, mark = function(mon) return dex.marks[mon] end, types = function(mon) return dex.types[mon] end } } } or nil end })
+local hooked, let = nil, 0
+local function onTop(fn) hooked = fn return function() hooked, let = nil, let + 1 end end
 local on, sounds2, Bp = { pad = true, ui = false, eff = "detailed" }, {}, nil
 local function se(s) sounds2[#sounds2 + 1] = s end
 local Bu = load("src/gen4/battleui.lua")(H, Gd, { K = K, T = T, view = BV, now = function() return clock end, text = Gd.text, on = function() return on.ui end,
-  eff = function() return on.eff end, numbers = function() return true end, se = se, covered = function() return false end, pad = function() return Bp end,
+  eff = function() return on.eff end, numbers = function() return true end, se = se, power = Power, covered = function() return false end, pad = function() return Bp end,
   log = function(...) print(string.format(...)) end })
 Bp = load("src/gen4/battlepad.lua")(H, Gd, { K = K, T = T, view = V, now = function() return clock end, on = function() return on.pad end, eff = function() return on.eff end,
-  se = se, read = Bu.peek, follow = Bu.follow, log = function(...) print(string.format(...)) end })
+  se = se, power = Power, over = onTop, read = Bu.peek, follow = Bu.follow, log = function(...) print(string.format(...)) end })
+dex.ready = function() local g = game.battle return g and g.phase == "choose" and g.menu == "moves" and not g.anim end
 check("wrapped", Bu.wrap() == true)
 local Battle, View = require("src.core.game4.battle.Battle"), require("src.core.game4.battle.View")
 local VP = { width = 540, height = 1100, gameX = 0, gameY = 200, gameWidth = 540, gameHeight = 405, scale = 540 / 256 }
@@ -126,6 +140,45 @@ b.anim = nil b:_choose() local said b:_options(940, function(a) said = a end) st
 check("a question", scene() == "choice" and m.nChoices == 2 and m.choices[1] == "Yes")
 b:keypressed("right") step() check("right: No", b.cursor == 2 and m.sel == 2)
 tap(1) check("Yes", said == true)
+
+-- ------- WoobleDex's power-ups
+b:_choose() step(30)
+dex.kind = "mega" step(2)
+check("no button but in the moves menu", scene() == "command" and m.gim.kind == nil)
+tap(1) step(2)
+check("Mega Evolution beside BACK, not picked", scene() == "moves" and m.gim.kind == "mega" and not m.gim.on and m.gimWord == "MEGA EVOLVE", m.gimWord)
+check("theirs neither drawn nor tapped", dex.host() == true)
+do
+  local s, k = #sounds, #sounds2
+  tap(11)
+  check("a tap on it: R's work, once, with our sound alone", dex.pressed == 1 and m.gim.on and scene() == "moves" and #sounds == s and #sounds2 == k + 1 and sounds2[#sounds2] == "ui.toggle", #sounds - s)
+end
+dex.n = 2 tap(12)
+check("the way on to the next", dex.cycled == 1 and m.gim.kind == "tera" and m.gim.n == 2 and m.gim.type == 2 and m.gimWord == "TERA" and sounds2[#sounds2] == "ui.option")
+dex.kind, dex.names[1] = "z", { "Z-Test", "FAIRY" } step(2)
+check("a Z-Move by its own name and type", m.moves[1].n == "Z-Test" and m.moves[1].t == 18 and m.moves[2].n ~= "Z-Test", m.moves[1].n)
+dex.on = false step(2)
+check("not picked: the move again", m.moves[1].n == Gd.moveName(b.moves[1].id), m.moves[1].n)
+dex.kind, dex.names, dex.n = nil, {}, 1 step(2)
+check("nothing to pick: only BACK", m.gim.kind == nil)
+tap(9)
+-- a cut-in over the window: the panel once more over it, a tap skips it
+b.phase = "action" step(3)
+dex.cut = true Bp.shows(none, b) step(1)
+check("a cut-in: SKIP on it, drawn over the scene", hooked ~= nil and m.cut and m.waiting and scene() == "wait")
+do
+  local n2, was = 0, V.draw
+  V.draw = function(...) n2 = n2 + 1 return was(...) end
+  step(1) check("not under it as well", n2 == 0, n2)
+  hooked(love.graphics) check("once over it", n2 == 1, n2)
+  hooked(love.graphics) check("and once a frame", n2 == 1, n2)
+  V.draw = was
+end
+tap(10) check("a tap skips it, and presses nothing", dex.skipped == 1 and not dex.cut)
+clock = clock + 1 if hooked then hooked(love.graphics) end
+check("let go once the black has lifted", hooked == nil and let == 1)
+step(2) check("and the panel in its own place again", Bp.isUp() and not m.cut)
+b:_choose() step(20)
 
 -- ------- with our battle boxes on too: they leave what's asked to the panel
 on.ui = true clock = clock + 1 b:_choose()

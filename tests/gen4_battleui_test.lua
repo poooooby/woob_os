@@ -77,10 +77,18 @@ local V = { SIZE = { foe = { 106, 28 }, mine = { 106, 36 }, slim = { 98, 21 } },
 local under
 V.hitAt = function() return under end
 V.dialogue = { draw = function(_, _, _, m) drew.said = m end, hitAt = function() return under end }
+-- (WoobleDex's button and marks, stood in for behind the bridge itself: src/ds/power.lua)
+local dex = { n = 1, marks = {}, types = {}, names = {}, pressed = 0 }
+local Power = load("src/ds/power.lua")({ now = function() return clock end, other = function() return { exports = {
+  powerButton = { api = 1, shown = function() if dex.kind then return dex.kind, dex.on == true, dex.n, dex.tera end end,
+    toggle = function() dex.pressed, dex.on = dex.pressed + 1, not dex.on return true end, cycle = function() dex.kind = "tera" return true end,
+    moveName = function(i) if dex.on and dex.names[i] then return dex.names[i][1], dex.names[i][2] end end,
+    host = function(fn) dex.host = fn return true end, scene = function() return dex.cut == true end, skip = function() return false end },
+  battleHud = { api = 1, mark = function(mon) return dex.marks[mon] end, types = function(mon) return dex.types[mon] end } } } end })
 local on, cover, tapped = { on = true, eff = "detailed" }, false, {}
 local Bu = load("src/gen4/battleui.lua")(H, Gd, { K = K, T = T, view = V, now = function() return clock end, text = Gd.text,
   on = function() return on.on end, eff = function() return on.eff end, numbers = function() return true end,
-  se = function(s) tapped[#tapped + 1] = s end, covered = function() return cover end, log = function(...) print(string.format(...)) end })
+  se = function(s) tapped[#tapped + 1] = s end, covered = function() return cover end, power = Power, log = function(...) print(string.format(...)) end })
 check("wrapped", Bu.wrap() == true)
 local Battle = require("src.core.game4.battle.Battle")
 local View, Animation = require("src.core.game4.battle.View"), require("src.core.game4.battle.Animation")
@@ -122,6 +130,36 @@ check("the foe's name, level, types", drew.box1.name == Gd.speciesName(74) and d
 check("the commands at once", drew.menu and drew.menu.kind == "command" and b.menu == "command")
 check("in the cart's words", drew.menu.labels[1] == "FIGHT" and drew.menu.labels[2] == "BAG" and drew.menu.labels[3]:find("MON") and drew.menu.labels[4] == "RUN", table.concat(drew.menu.labels, "|"))
 check("a menu's up", Bu.menuUp() == true)
+
+-- ------- WoobleDex's power-ups
+check("nothing become: no mark, its own types", drew.box0.mark == nil and drew.box0.wear == nil)
+dex.marks[b.ally], dex.types[b.ally] = { label = "MEGA" }, { "FIRE", "DRAGON" } clock = clock + 0.25 draw(b)
+check("Mega Evolved: the mark, its types now, its look", drew.box0.mark == "MEGA" and drew.box0.nTypes == 2 and drew.box0.types[1] == 10 and drew.box0.types[2] == 16 and drew.box0.wear == "mega", drew.box0.mark)
+check("only it", drew.box1.mark == nil)
+dex.marks[b.ally] = { label = "TERA", type = "FLYING" } clock = clock + 0.25 draw(b)
+check("Terastallized: that one type", drew.box0.mark == "TERA" and drew.box0.nTypes == 1 and drew.box0.types[1] == 2 and drew.box0.wear == "tera")
+dex.marks[b.ally], dex.types[b.ally] = nil, nil clock = clock + 1 draw(b) draw(b)
+check("and itself again", drew.box0.mark == nil and drew.box0.wear == nil and drew.box0.nTypes >= 1)
+check("the button is ours while we're up", dex.host == nil or dex.host() == true)
+tap(1, b)
+check("the moves, nothing beside them", drew.menu.kind == "moves" and drew.menu.gim.kind == nil)
+dex.kind = "mega" draw(b)
+check("Mega Evolution beside them, in two lines", drew.menu.gim.kind == "mega" and not drew.menu.gim.on and drew.menu.gimLines[1] == "MEGA" and drew.menu.gimLines[2] == "EVOLVE", drew.menu.gimWord)
+check("theirs neither drawn nor tapped", dex.host() == true)
+do
+  local k, at = #tapped, b.cursor
+  tap(11, b)
+  check("a tap on it: R's work, one sound, the move as it was", dex.pressed == 1 and drew.menu.gim.on and #tapped == k + 1 and tapped[#tapped] == "ui.toggle" and b.cursor == at and drew.menu.kind == "moves")
+end
+tap(12, b) check("the way on to the next", drew.menu.gim.kind == "tera" and tapped[#tapped] == "ui.option")
+dex.names[1] = { "Z-Test", "FAIRY" } draw(b)
+check("a Z-Move by its own name and type", drew.menu.moves[1].name == "Z-Test" and drew.menu.moves[1].type == 18 and drew.menu.moves[2].name ~= "Z-Test")
+dex.on = false draw(b) check("not picked: the move again", drew.menu.moves[1].name ~= "Z-Test")
+dex.cut = true under = 1
+check("a cut-in: a tap isn't ours", Bu.pointer({ phase = "pressed", id = 1, x = 1, y = 1 }) == nil)
+dex.cut, dex.kind, dex.names = false, nil, {} draw(b)
+b:keypressed("x") draw(b) check("back to the commands", b.menu == "command" and drew.menu.kind == "command")
+tapped = {}
 b:keypressed("down") draw(b) check("down: POKeMON", b.cursor == 4 and drew.menu.sel == 3)
 b:keypressed("right") draw(b) check("right: RUN", b.cursor == 3 and drew.menu.sel == 4)
 b:keypressed("right") check("no farther", b.cursor == 3)

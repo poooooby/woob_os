@@ -13,7 +13,7 @@
 -- The game's own: both screens shown, a window that isn't upright, a lesson, a link battle, its Bag and Pokemon panels.
 
 local max, min = math.max, math.min
-local BACK, ALL, AUX = 9, 10, 13
+local BACK, ALL, GIMMICK, NEXT, AUX = 9, 10, 11, 12, 13
 local GREY = { 120, 124, 140 }
 local NAV = { { left = 2, right = 3, down = 4 }, { up = 1, right = 4 }, { up = 1, left = 4 }, { up = 1, left = 2, right = 3 } }
 -- our commands (FIGHT, BAG, POKéMON, RUN) as the game's cursor numbers them ; whom to aim at, theirs above, as they stand
@@ -25,6 +25,7 @@ local MIN_ROOM = 0.30
 local RISE, ENTER, SWEEP, SWEEP_EVERY = 0.42, 0.34, 1.15, 7
 local DOWN, HOLD, UP = 0.05, 0.10, 0.10
 local FRESH, SETTLE = 0.5, 0.15
+local LIFT = 0.45            -- the panel kept over everything this long after a cut-in: the black lifting off the battle
 
 return function(H, Gd, deps)
   local Bp = {}
@@ -43,6 +44,24 @@ return function(H, Gd, deps)
               moves = { {}, {}, {}, {} }, nMoves = 0, targets = { {}, {}, {}, {} }, choices = nil, nChoices = 0, effWords = {},
               back = "", tap = "", skip = "", gim = { n = 0 }, gimWord = "", balls = true, canBack = false }
 
+  -- WoobleDex's cut-in is drawn over the whole window after everything of ours: the panel is drawn once more over it then,
+  -- in its own place, through a hook held only for the scene and the black lifting after it (src/battlepad.lua's way)
+  local overOff, cutAt, overDue, overVp = nil, -10, false, nil
+  local function drawOver(G)
+    if overDue and overVp and Bp.isUp() then
+      overDue = false
+      V.draw(G, overVp, AREA, M, now())
+    elseif now() - cutAt > LIFT then
+      if overOff then overOff() end
+      overOff, overDue = nil, false
+    end
+  end
+  local function watchScene()
+    if deps.over and deps.power and deps.power.scene() then
+      cutAt = now()
+      if not overOff then overOff = deps.over(drawOver) end
+    end
+  end
   function Bp.isUp() return st ~= nil and now() - shownAt < FRESH end
   function Bp.keepsPad() return false end
   function Bp.pressing() return pressing end
@@ -82,7 +101,7 @@ return function(H, Gd, deps)
   end
   -- (what changes seldom, twice a second: the words, the option, the parties' Balls)
   local function balls(b)
-    M.back, M.tap, M.eff = shout(T("hint.back")), shout(T("touch.tap")), deps.eff()
+    M.back, M.tap, M.skip, M.eff = shout(T("hint.back")), shout(T("touch.tap")), shout(T("hint.skip")), deps.eff()
     M.effWords.up, M.effWords.down, M.effWords.none = T("touch.super"), T("touch.weak"), T("touch.none")
     for i = 1, 4 do M.moves[i].t = nil end
     local mine, theirs = b.lineup and call(b.lineup, b, 1), b.trainer and b.lineup and call(b.lineup, b, 2)
@@ -127,10 +146,11 @@ return function(H, Gd, deps)
         v.foe, v.on = i <= 2, can[place]
         v.n = mon and Gd.monName(mon) or nil
         v.sp = mon and mon.species or nil
-        v.k = v.on and v.foe and mv and got.against(b, mv, mon, M.eff) or nil
+        v.k = v.on and v.foe and mv and got.against(b, mv, mon, M.eff, (ask.moves[ask.sel] or mv).over) or nil
       end
     end
     M.choices, M.nChoices = got.choices, got.nChoices
+    if ask.gim then M.gim, M.gimWord, M.gimShort = ask.gim, ask.gimWord, ask.gimLines[2] and ask.gimLines[1] or nil end
   end
   local function selOf(b)
     if scene == "command" then return COMMAND[b.cursor] or 1
@@ -141,7 +161,7 @@ return function(H, Gd, deps)
   end
 
   -- a press carried out: the game's cursor there, its A or B (its own menu sound left out: ours has played)
-  local function send(b, key)
+  local function quiet(b, fn, ...)
     local a = b.audio
     local real, eff = a and rawget(a, "effect"), a and a.effect
     if eff then
@@ -150,12 +170,18 @@ return function(H, Gd, deps)
       end
     end
     pressing = true
-    local ok, err = pcall(b.keypressed, b, key)
+    local ok, err = pcall(fn, ...)
     pressing = false
     if eff then a.effect = real end
     if not ok then error(err, 0) end
   end
+  local function send(b, key) return quiet(b, b.keypressed, b, key) end
   local function act(b, id)
+    if id == ALL and deps.power and deps.power.skip() then return end
+    if id == GIMMICK or id == NEXT then
+      if deps.power then quiet(b, id == GIMMICK and deps.power.press or deps.power.cycle) end
+      return
+    end
     if id == ALL then return send(b, "z")
     elseif id == BACK then return send(b, "x")
     elseif id == AUX then return send(b, "escape") end
@@ -211,6 +237,7 @@ return function(H, Gd, deps)
   end
 
   function Bp.shows(draw, b, ...)
+    watchScene()
     if b.phase ~= "choose" or b.panel or not Bp.isUp() or b ~= st then return draw(b, ...) end
     local menu, asking, message, printer = b.menu, b.asking, b.message, b.printer
     -- (what it has to say about a move is said on its lower screen: here it's the question's place)
@@ -242,7 +269,8 @@ return function(H, Gd, deps)
     read(b, got)
     M.scene, M.focus, M.sel = s, focus, selOf(b)
     M.aux = s == "command" and b.double and "HP" or nil
-    M.waiting = s == "wait" and got.waits or false
+    M.cut = s == "wait" and overOff ~= nil and t - cutAt < 0.1
+    M.waiting = M.cut or s == "wait" and got.waits or false
     local who = not b.safari and b.ally or nil
     local w1 = who and K.TYPE[who.primary] or K.TYPE[12] or GREY
     local w2 = who and who.secondary and K.TYPE[who.secondary] or w1
@@ -257,7 +285,8 @@ return function(H, Gd, deps)
     M.sweep = s ~= "wait" and since > 0.12 and w < SWEEP and w / SWEEP or nil
     local e = 1 - (1 - min(1, (t - upAt) / RISE)) ^ 3
     area[2] = area[2] + (vp.height - area[2]) * (1 - e)
-    V.draw(G, vp, area, M, t)
+    if overOff and t - cutAt <= LIFT then overVp, overDue = vp, true
+    else V.draw(G, vp, area, M, t) end
     shownAt = t
   end
   function Bp.frame(G, vp, t)
@@ -295,7 +324,7 @@ return function(H, Gd, deps)
       focus = false
       press = { ptr = ev.id, id = id, scene = scene, at = now(), inside = id ~= nil }
       if id and id ~= ALL then
-        if deps.se then deps.se(id == BACK and "ui.back" or "ui.confirm") end
+        if deps.se then deps.se(id == BACK and "ui.back" or id == NEXT and "ui.option" or id == GIMMICK and "ui.toggle" or "ui.confirm") end
         if deps.haptic then deps.haptic("select") end
       end
       return true

@@ -2406,6 +2406,26 @@ the rest live in WoobleDex's part of the save and join the player's only between
 WoobleDex raises and lowers. A model with a smaller count would give a Pokemon in Box 24 a new place in Box 1. Addresses
 and views are made the first time a box is asked for. A box past the game's own is named as the first one, with its own number.
 
+### WoobleDex's power-ups on the DS games (2026-12-31)
+
+`src/ds/power.lua` (Pw, `SC.power`, `X._test.power`) is the one place that talks to WoobleDex about Mega Evolution, Z-Moves,
+Ultra Burst and Terastallization there: its `exports.powerButton` (what the Pokemon choosing can do, picking it, the moves'
+new names, the cut-in) and `exports.battleHud` (what one has become). Nothing of the rules is ours. Types come back by our
+views' numbers, 18 Fairy.
+
+- **`Pw.hosting(fn)`** says when the button is ours (our battle UI or panel is up): WoobleDex then neither draws nor taps
+  its own. It forgets that with the battle's session, so `Pw.read` says it again each time.
+- **The battle UIs** (`src/gen4/battleui.lua`, `src/gen5/battleui.lua`) read it in the moves menu only (`readPower`), key 11
+  `GIMMICK` and 12 `NEXT`; a picked one's moves come through `readMoves`' signature and stay while a move is aimed, when
+  WoobleDex answers nil. `becomes` dresses the box (`mark`, `wear`, its types): asked five times a second, never every
+  frame, as its answer on HeartGold makes 0.8 KB each time.
+- **The panels** (`src/gen4/battlepad.lua`, `src/gen5/battlepad.lua`) have the same keys. A cut-in covers the window, so while
+  `Pw.scene()` the panel draws itself again on top from a `render.hud` hook (`drawOver`, `watchScene`; let go `LIFT` after)
+  and a tap skips it. On Black / White the battle's mode is WoobleDex's own `"wait"` meanwhile.
+- **Drawn** by the views' `gimKey`. On the wide menu R's cap is under the words, or on the key's corner when a second key for L
+  is below it. On the panel beside a triple battle's own keys the word is its first half (MEGA) when the whole would be too
+  small to read.
+
 ## The real shops
 
 Every shop counter opens the Mart window full screen with that counter's model (`src/shop.lua`: the

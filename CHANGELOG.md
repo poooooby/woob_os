@@ -53,6 +53,9 @@ All notable changes to this mod are documented here, in
     first two bring the Nunito typeface, the other two Lexend, unless you've picked one yourself.
 - **WoobleDex's Bigger PC on the DS games:** all 42 Boxes on HeartGold and SoulSilver, 40 on Black and White, in Boxes on
   the PC and WoobPad.
+- **WoobleDex's Mega Evolution, Z-Moves, Ultra Burst and Terastallization on the DS games:** a button beside the moves in
+  Battle UI (R, and L for the next one) and on Touch Battle's panel, with the moves renamed as they'll be. The health box
+  wears the change, with its new types, and the panel stays up under a cut-in: tap it to skip.
 - **R-Bay** sells Unova's legendary and mythical Pokémon as legends and myths.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your

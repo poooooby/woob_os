@@ -10,7 +10,7 @@
 -- The game's own: both screens shown, a window that isn't upright, the lesson, a link battle, a Battle Video, its Bag and party.
 
 local max, min, floor = math.max, math.min, math.floor
-local BACK, ALL = 9, 10
+local BACK, ALL, GIMMICK, NEXT = 9, 10, 11, 12
 local GREY = { 120, 124, 140 }
 local ASKS = { commands = "command", moves = "moves", target = "target", ask = "choice" }
 -- FIGHT above, the Bag, RUN and the Pokemon under it
@@ -20,6 +20,7 @@ local MIN_ROOM = 0.30
 local RISE, ENTER, SWEEP, SWEEP_EVERY = 0.42, 0.34, 1.15, 7
 local DOWN, HOLD, UP = 0.05, 0.10, 0.10
 local FRESH, SETTLE = 0.5, 0.15
+local LIFT = 0.45            -- the panel kept over everything this long after a cut-in: the black lifting off the battle
 
 return function(H, Gd, deps)
   local Bp = {}
@@ -44,17 +45,35 @@ return function(H, Gd, deps)
               effWords = {}, back = "", tap = "", skip = "", gim = { n = 0 }, gimWord = "", balls = true, canBack = false,
               extras = { "", "" }, nExtras = 0, dead = nil }
 
+  -- WoobleDex's cut-in is drawn over the whole window after everything of ours: the panel is drawn once more over it then,
+  -- in its own place, through a hook held only for the scene and the black lifting after it (src/battlepad.lua's way)
+  local overOff, cutAt, overDue, overVp = nil, -10, false, nil
+  local function drawOver(G)
+    if overDue and overVp and Bp.isUp() then
+      overDue = false
+      V.draw(G, overVp, AREA, M, now())
+    elseif now() - cutAt > LIFT then
+      if overOff then overOff() end
+      overOff, overDue = nil, false
+    end
+  end
+  local function watchScene()
+    if deps.over and deps.power and deps.power.scene() then
+      cutAt = now()
+      if not overOff then overOff = deps.over(drawOver) end
+    end
+  end
   function Bp.isUp() return st ~= nil and now() - shownAt < FRESH end
   function Bp.keepsPad() return false end
   function Bp.pressing() return pressing end
 
-  -- the battle it may be up for, or nil
+  -- the battle it may be up for, or nil ("wait": WoobleDex's, while its cut-in plays)
   local function wanted()
     if failed or not (V and deps.on()) then return nil end
     local g = H.game()
     local b = g and g.battle
     if type(b) ~= "table" or not b.script or g.dualScreen or b.duel or b.kind == "tutorial" or b.tape and b.tape.playing
-      or not (ASKS[b.mode] or b.mode == "message") then return nil end
+      or not (ASKS[b.mode] or b.mode == "message" or b.mode == "wait") then return nil end
     local list = g.stack and g.stack.states
     for i = 1, type(list) == "table" and #list or 0 do if not H.mine(list[i]) then return nil end end
     return b
@@ -82,7 +101,7 @@ return function(H, Gd, deps)
   end
   -- (what changes seldom, twice a second: the words, the option, the parties' Balls)
   local function balls(b)
-    M.back, M.tap, M.eff = shout(T("hint.back")), shout(T("touch.tap")), deps.eff()
+    M.back, M.tap, M.skip, M.eff = shout(T("hint.back")), shout(T("touch.tap")), shout(T("hint.skip")), deps.eff()
     M.effWords.up, M.effWords.down, M.effWords.none = T("touch.super"), T("touch.weak"), T("touch.none")
     for i = 1, 4 do M.moves[i].t = nil end
     for i = 1, 6 do
@@ -105,7 +124,7 @@ return function(H, Gd, deps)
       v.n, v.sp = b:label(mon), mon.id
       if pick then
         v.on, v.pick = true, b.whole and 1 or pick
-        v.k = v.foe and move and not b.used[mon] and got.against(b, move, mon, M.eff) or nil
+        v.k = v.foe and move and not b.used[mon] and got.against(b, move, mon, M.eff, got.ask.moves[got.ask.sel].over) or nil
       end
     end
     if b.format ~= 3 then
@@ -136,6 +155,7 @@ return function(H, Gd, deps)
       aims(b, got)
     end
     M.choices, M.nChoices = got.choices, got.nChoices
+    if ask.gim then M.gim, M.gimWord, M.gimShort = ask.gim, ask.gimWord, ask.gimLines[2] and ask.gimLines[1] or nil end
   end
   local function selOf(b)
     if scene == "target" then
@@ -147,7 +167,7 @@ return function(H, Gd, deps)
   end
 
   -- a press carried out: the game's cursor there, its A or B (its own menu sound left out: ours has played)
-  local function send(b, key)
+  local function quiet(b, fn, ...)
     local a = b.audio
     local real, eff = a and rawget(a, "effect"), a and a.effect
     if eff then
@@ -156,12 +176,18 @@ return function(H, Gd, deps)
       end
     end
     pressing = true
-    local ok, err = pcall(b.press, b, key)
+    local ok, err = pcall(fn, ...)
     pressing = false
     if eff then a.effect = real end
     if not ok then error(err, 0) end
   end
+  local function send(b, key) return quiet(b, b.press, b, key) end
   local function act(b, id)
+    if id == ALL and deps.power and deps.power.skip() then return end
+    if id == GIMMICK or id == NEXT then
+      if deps.power then quiet(b, id == GIMMICK and deps.power.press or deps.power.cycle) end
+      return
+    end
     if id == ALL then return send(b, "a")
     elseif id == BACK then return send(b, "b") end
     if scene == "target" then
@@ -217,6 +243,7 @@ return function(H, Gd, deps)
   end
 
   function Bp.shows(draw, view, b, time, screen, ...)
+    watchScene()
     if screen == nil and ASKS[b.mode] and Bp.isUp() and b == st then screen = 1 end
     return draw(view, b, time, screen, ...)
   end
@@ -239,7 +266,8 @@ return function(H, Gd, deps)
     if t - ballsAt > 0.5 or t < ballsAt then ballsAt = t balls(b) end
     read(b, got)
     M.scene, M.focus, M.sel = s, focus, selOf(b)
-    M.waiting = s == "wait" and got.waits or false
+    M.cut = s == "wait" and overOff ~= nil and t - cutAt < 0.1
+    M.waiting = M.cut or s == "wait" and got.waits or false
     local h = b.hero
     if h and (lit.id ~= h.id or lit.form ~= h.form) then
       -- (asked once a Pokemon: the answer is a table made anew)
@@ -259,7 +287,8 @@ return function(H, Gd, deps)
     M.sweep = s ~= "wait" and since > 0.12 and w < SWEEP and w / SWEEP or nil
     local e = 1 - (1 - min(1, (t - upAt) / RISE)) ^ 3
     area[2] = area[2] + (vp.height - area[2]) * (1 - e)
-    V.draw(G, vp, area, M, t)
+    if overOff and t - cutAt <= LIFT then overVp, overDue = vp, true
+    else V.draw(G, vp, area, M, t) end
     shownAt = t
   end
   function Bp.frame(G, vp, t)
@@ -297,7 +326,7 @@ return function(H, Gd, deps)
       focus = false
       press = { ptr = ev.id, id = id, scene = scene, at = now(), inside = id ~= nil }
       if id and id ~= ALL then
-        if deps.se then deps.se(id == BACK and "ui.back" or "ui.confirm") end
+        if deps.se then deps.se(id == BACK and "ui.back" or id == NEXT and "ui.option" or id == GIMMICK and "ui.toggle" or "ui.confirm") end
         if deps.haptic then deps.haptic("select") end
       end
       return true

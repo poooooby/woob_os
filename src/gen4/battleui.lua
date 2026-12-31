@@ -17,6 +17,7 @@
 
 local max, min, floor = math.max, math.min, math.floor
 local PASSES = 24                 -- (asked twice a frame: so many with none of our frames, and it's the game's again)
+local GIMMICK, NEXT = 11, 12   -- (the power-up's keys, as the touch panel numbers them)
 local FRESH = 0.5
 local HEAL, LEVEL, ENTER = 0.85, 1.1, 0.30
 local LOST = 5
@@ -209,6 +210,32 @@ return function(H, Gd, deps)
       m.types[m.nTypes] = ty
     end
   end
+  local GOLD, PALE, PINK, VIOLET = { 255, 206, 74 }, { 255, 250, 224 }, { 255, 120, 200 }, { 150, 90, 255 }
+  -- what it has become, and its types as they're shown (WoobleDex's; asked a few times a second: an answer can be a table)
+  local function becomes(m, mon, fresh, t)
+    local P = deps.power
+    m.mark, m.wear, m.c1, m.c2 = nil, nil, nil, nil
+    if not P then return end
+    if fresh or t - (m.typesAt or -1) > 0.2 or t < m.typesAt then
+      m.typesAt = t
+      m.markWas, m.tera = P.mark(mon)
+      m.dex1, m.dex2 = P.types(mon)
+      if m.tera then m.dex1, m.dex2 = m.tera, nil end
+    end
+    local label, tera = m.markWas, m.tera
+    if m.dex1 then
+      m.nTypes = 0
+      typeIn(m, m.dex1)
+      if m.dex2 then typeIn(m, m.dex2) end
+    end
+    if not label then return end
+    local t1, t2 = V.TYPE[m.types[1]], m.nTypes > 1 and V.TYPE[m.types[2]] or nil
+    m.mark = label
+    -- (Stellar: no one type)
+    if label == "TERA" then m.wear, m.c1, m.c2 = "tera", V.TYPE[tera] or VIOLET, V.TYPE[tera] or PINK
+    elseif label == "ULTRA" then m.wear, m.c1, m.c2 = "mega", GOLD, PALE
+    else m.wear, m.c1, m.c2 = "mega", t1 or VIOLET, t2 or t1 or PINK end
+  end
   -- (mon who's there ; shown whose name, level and HP the box has: while EXP is counted, as it was a level ago)
   local function fill(m, b, mon, shown, exp)
     local t, A, W = now(), part("Animation"), part("Widgets")
@@ -275,6 +302,7 @@ return function(H, Gd, deps)
     m.nTypes = 0
     typeIn(m, mon.primary)
     typeIn(m, mon.secondary)
+    becomes(m, mon, fresh, t)
     -- (a change is said as the game says it, not when it's worked out: read while it waits for a command)
     if fresh or menuAt then for i = 1, #STATS do m.stages[i] = tonumber(mon.stages and mon.stages[STATS[i][1]]) or 0 end end
     m.nChips = 0
@@ -348,6 +376,7 @@ return function(H, Gd, deps)
         if not m.balls then m.name = Gd.title(Gd.clean(deps.text(197, 950) or "")) end
         m.balls = max(0, tonumber(Z and call(Z.balls, b.player)) or 0)
         m.lv, m.sex, m.cond, m.mon, m.pid, m.hpWas, m.exp, m.slim, m.hp, m.max = nil, nil, nil, nil, nil, nil, nil, false, 1, 1
+        m.mark, m.wear = nil, nil
         m.nTypes, m.nChips, m.hit, m.heal, m.level, m.hitAt, m.healAt, m.levelAt = 0, 0, nil, nil, nil, nil, nil, nil
         m.dx = b.animated and inset((b.time - b.safari.boxAt) * 30 - 1) or 0
         on[0] = m.dx < 120
@@ -389,7 +418,7 @@ return function(H, Gd, deps)
   end
 
   -- ------- the commands, the moves
-  local ask = { sel = 1, labels = { "", "", "", "" }, ask = {}, askSize = 8.4, moves = {}, n = 0, party = nil }
+  local ask = { sel = 1, labels = { "", "", "", "" }, ask = {}, askSize = 8.4, moves = {}, n = 0, party = nil, gim = { n = 0 }, gimWord = "", gimLines = {} }
   for i = 1, 4 do ask.moves[i] = { name = "", pp = "", type = 0 } end
   local pips, pipsAt, pipsOf = {}, nil, nil
   local function label(id) return Gd.clean(deps.text(197, id) or "") end
@@ -438,12 +467,26 @@ return function(H, Gd, deps)
     return mon and mon.hp > 0 and mon or nil
   end
   -- how well a move does on one, of 4 2 1 0.5 0.25 0 | nil
-  local function against(b, move, foe, eff)
+  local function against(b, move, foe, eff, ty)
     if not foe or (tonumber(move.power) or 0) <= 0 or move.type < 0 or not known(b, foe.species, eff) then return nil end
-    local k = tonumber(call(part("Rules").multiplier, move.type, foe))
+    local k = tonumber(call(part("Rules").multiplier, ty or move.type, foe))
     -- (a power of one: its damage is its own, only whether it lands goes by the types)
     if k and move.power == 1 and k > 0 then k = 1 end
     return k
+  end
+  -- the power-up to pick beside the moves (WoobleDex's; ours stands for its button while we're up)
+  local gimFor, gimCode = nil, nil
+  local function readPower()
+    local P, g = deps.power, ask.gim
+    if not P then return end
+    local kind = P.read(g)
+    local code = T.code and T.code() or "en"
+    if kind and (gimFor ~= kind or gimCode ~= code) then
+      gimFor, gimCode = kind, code
+      ask.gimWord = shout(T("touch.gim." .. kind))
+      local a, b = ask.gimWord:match("^(%S+)[ -](.+)$")
+      ask.gimLines[1], ask.gimLines[2] = a or ask.gimWord, b
+    end
   end
   local sig = {}
   local function readMoves(b)
@@ -463,6 +506,14 @@ return function(H, Gd, deps)
       if sig[i] ~= pp then same = false end
       sig[i] = pp
     end
+    -- (what a power-up picked makes of them ; while a move is aimed it stays as it was picked)
+    if b.menu == "moves" and deps.power then
+      for i = 1, 4 do
+        local name, ty = deps.power.move(i)
+        if sig[i + 10] ~= name or sig[i + 20] ~= ty then same = false end
+        sig[i + 10], sig[i + 20] = name, ty
+      end
+    end
     if same then return end
     sig.moves, sig.ally, sig.eff, sig.code, sig.one, sig.two = b.moves, b.ally, eff, code, one, two
     sig.t1, sig.t2 = one and one.primary, one and one.secondary
@@ -471,12 +522,13 @@ return function(H, Gd, deps)
       local mv, v = b.moves[i], ask.moves[i]
       v.none, v.eff, v.effWord = false, nil, nil
       v.off = mv.key ~= nil and call(part("Rules").moveBlocked, b.ally, mv) and true or false
-      v.name = mv.id and Gd.moveName(mv.id) or Gd.moveName(165)
-      v.type = max(0, tonumber(mv.type) or 0)
+      v.over = sig[i + 20]
+      v.name = sig[i + 10] or (mv.id and Gd.moveName(mv.id) or Gd.moveName(165))
+      v.type = v.over or max(0, tonumber(mv.type) or 0)
       v.pp = mv.key and "PP " .. (tonumber(b.ally.pp[mv.key]) or 0) .. "/" .. (tonumber(mv.maxPP) or 0) or ""
       if eff ~= "off" then
-        v.eff = against(b, mv, one, eff)
-        if two and against(b, mv, two, eff) ~= v.eff then v.eff = nil end
+        v.eff = against(b, mv, one, eff, v.over)
+        if two and against(b, mv, two, eff, v.over) ~= v.eff then v.eff = nil end
         v.effWord = eff == "detailed" and EFFWORD[v.eff] or nil
       end
     end
@@ -544,6 +596,7 @@ return function(H, Gd, deps)
         end
       elseif b.menu == "moves" or b.menu == "target" then
         panel, ask.sel = "moves", b.menu == "moves" and b.cursor or b.lastMove or 1
+        if b.menu == "moves" then readPower() end
         readMoves(b)
       end
     end
@@ -569,6 +622,7 @@ return function(H, Gd, deps)
     local p = deps.pad and deps.pad()
     return p and p.isUp() and p or nil
   end
+  if deps.power then deps.power.hosting(function() return pad() ~= nil or Bu.isUp() end) end
   function impl.key(o, b, key, ...)
     local touch = pad()
     if touch and touch.key(b, key) then return end
@@ -696,6 +750,15 @@ return function(H, Gd, deps)
             choose(b, "z")
             break
           end
+        end
+      elseif p.id == GIMMICK or p.id == NEXT then
+        if p.menu == "moves" and b.menu == "moves" and deps.power then
+          local a = b.audio
+          local real, eff = a and rawget(a, "effect"), a and a.effect
+          if eff then a.effect = function() end end
+          local did = p.id == GIMMICK and deps.power.press() or p.id == NEXT and deps.power.cycle()
+          if eff then a.effect = real end
+          if did and deps.se then deps.se(p.id == NEXT and "ui.option" or "ui.toggle") end
         end
       elseif p.menu == b.menu and b.phase == "choose" then
         -- (the move again, while it's aimed: it's put back)
@@ -892,7 +955,8 @@ return function(H, Gd, deps)
 
   -- ------- by touch: a command, a move, an answer, whom a move is for ; the box goes on
   function Bu.pointer(ev)
-    if type(ev) ~= "table" then return nil end
+    -- (a cut-in over it all: a tap is its own)
+    if type(ev) ~= "table" or deps.power and deps.power.scene() then return nil end
     local x, y = tonumber(ev.gameX) or tonumber(ev.x) or 0, tonumber(ev.gameY) or tonumber(ev.y) or 0
     local b = battleOf
     local function at()

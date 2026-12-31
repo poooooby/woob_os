@@ -38,6 +38,10 @@ local TYPE = { [0] = { 144, 148, 120 }, { 200, 62, 44 }, { 110, 140, 226 }, { 16
   { 132, 160, 24 }, { 104, 86, 156 }, { 120, 130, 156 }, { 90, 160, 140 }, { 240, 100, 30 }, { 44, 124, 240 }, { 62, 168, 60 },
   { 236, 172, 0 }, { 240, 70, 128 }, { 60, 176, 196 }, { 96, 60, 236 }, { 88, 70, 62 }, { 236, 110, 190 } }
 local FOE, MINE, LOW, GOLD, BLUE = { 104, 116, 142 }, { 30, 116, 255 }, { 226, 40, 54 }, { 232, 172, 30 }, { 60, 168, 255 }
+-- (the power-up beside the moves ; its keys' numbers as the touch panel's)
+local GIM = { mega = { 222, 44, 142 }, z = { 250, 176, 0 }, ultra = { 112, 88, 250 }, tera = { 70, 190, 220 } }
+local GIMMICK, NEXT = 11, 12
+local CAP_R, CAP_L = { { "R", "" } }, { { "L", "" } }
 local MALE, FEMALE = { 40, 120, 240 }, { 240, 74, 130 }
 local BARS = { { { 104, 236, 120 }, { 22, 170, 84 } }, { { 255, 222, 92 }, { 240, 150, 16 } }, { { 255, 120, 104 }, { 222, 30, 48 } } }
 local UP, DOWN = { 30, 150, 84 }, { 214, 50, 60 }
@@ -529,6 +533,35 @@ return function(K, env, deps)
   -- (m.dead: a command that can't be had ; m.extras[1..2] with m.nExtras: keys 5 and 6 at the moves' right, by name)
   -- (m.L its page ; m.order: which command each key is, 1 FIGHT 2 the Bag 3 POKéMON 4 RUN, where the game has them in
   -- another order ; m.pics: a key's own picture)
+  -- the power-up to pick, right of the moves: lit once it is, R on it ; more than one: the way on to the next, L
+  local function gimKey(m, L, kh, gw, f, a)
+    local g, lines = m.gim, m.gimLines
+    local x, y, w, h = L.w - 4.6 - gw + 1.6, L.y + 3.8, gw - 1.6, kh * 2 + 3
+    local nh = g.n > 1 and kh * 0.72 or 0
+    if nh > 0 then h = h - nh - 1.6 end
+    local tera = g.kind == "tera" and TYPE[g.type] and g.type or nil
+    local c = tera and TYPE[tera] or GIM[g.kind] or GIM.mega
+    local shade = g.on and c or deep(c)
+    local caps = K.hintsShown()
+    keys.button(km, GIMMICK, x, y, w, h, 4.8, shade, tera and "type" or "burst", tera, h * 1.05, 0.5, 0.5, g.on and 0.42 or 0.24,
+      g.on and 0.72 + 0.28 * K.pulse() or nil)
+    local drop, clear = keys.key()
+    local n, size = lines[2] and 2 or 1, 6 * f
+    -- (R under the words ; on the corner of the shorter key it is when there's more than one)
+    local under = caps and nh == 0
+    local cy = y + (under and h - 8.6 or h) / 2 + (under and 0.8 or 0)
+    for i = 1, n do keys.word(lines[i], x + 1, cy + (i - (n + 1) / 2) * size * 1.12, size, shade, "center", w - 2, w - 5, false, g.on and 1 or 0.8) end
+    local function cap(list, cx, top)
+      K.themeHold(true)
+      K.hints(list, K.R(cx - K.hintsWidth(list) / 2 + 1, top + drop, 20, 8), DARK)
+      K.themeHold(false)
+    end
+    if caps and clear > 0.9 then cap(CAP_R, under and x + w / 2 or x + w - 4, under and y + h - 10 or y - 3) end
+    if nh > 0 then
+      keys.button(km, NEXT, x, y + h + 1.6, w, nh, min(4.8, nh / 2), BLUE, "turn", nil, nh * 0.8, caps and 0.26 or 0.5, 0.5, 0.95)
+      if caps and clear > 0.9 then cap(CAP_L, x + w * 0.68, y + h + 1.6 + (nh - 8) / 2) end
+    end
+  end
   function V.menu(m, t)
     local L = m.L or GBA
     local P = PAPER[K.themeName()] or PAPER.light
@@ -581,7 +614,9 @@ return function(K, env, deps)
       D.box(2, L.y, L.w - 4, L.h, 7.5, NIGHT[1], NIGHT[2], frameC, 2, 0, nil, a)
       -- (a triple battle's step to the middle, a rotation battle's two behind: a column of their own)
       local side = (m.nExtras or 0) > 0 and 38 or 0
-      local kw = (L.w - 14.8 - side) / 2
+      local gw = m.gim and m.gim.kind and 40 or 0
+      local kw = (L.w - 14.8 - side - gw) / 2
+      if gw > 0 then gimKey(m, L, kh, gw, min(1 + (kh / 15 - 1) * 0.6, 1.3), a) end
       local f = min(1 + (kh / 15 - 1) * 0.6, 1.3)
       for j = 1, m.nExtras or 0 do
         local word, i = m.extras[j], 4 + j
@@ -590,7 +625,7 @@ return function(K, env, deps)
           if on then for n = 1, 3 do frameC[n] = frameC[n] + (MINE[n] - frameC[n]) * min(1, dt * 12) end end
           local g = on and not retro and 1.1 or 0
           local h = (m.nExtras == 1 and kh * 2 + 3 or kh) + g * 2
-          local x, y, w = L.w - 4.6 - side + 1.6 - g, L.y + 3.8 + (j - 1) * (kh + 3) - g, side - 1.6 + g * 2
+          local x, y, w = L.w - 4.6 - gw - side + 1.6 - g, L.y + 3.8 + (j - 1) * (kh + 3) - g, side - 1.6 + g * 2
           local c = on and MINE or deep(MINE)
           keys.button(km, i, x, y, w, h, 4.8, c, nil, nil, 0, 0.5, 0.5, on and 1 or 0.62)
           keys.word(word, x + 2, y + h / 2, 5.4 * f, c, "center", w - 4, w - 5)

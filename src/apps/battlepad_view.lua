@@ -473,10 +473,11 @@ return function(K, env, deps)
     Wd.draw(s, x, y + h / 2, size, nil, "center", w, 78, false, 1, st[3] or WHITE)
   end
 
-  -- two by two over a wide BACK: its top, a button's height and width, the gap, BACK's height
-  local function grid(ph, tall, w)
+  -- two by two over a wide BACK: its top, a button's height and width, the gap, BACK's height ; `more`: a row under it
+  local function grid(ph, tall, w, more)
     local top, h = frame(ph, tall)
     local ch, gap = tall and 17 or 12.5, tall and 7 or 5.4
+    if more then h = h - ch - gap end
     return top + 1.5, (h - ch - gap * 2 - 1.5) / 2, (w - 22) / 2, gap, ch
   end
   local function back(m, x0, y, w, ch, tall)
@@ -494,10 +495,35 @@ return function(K, env, deps)
     end
     return d
   end
+  local function gimKey(m, x, y, gw, ch, tall)
+    local g, gap, rad = m.gim, 5, min(7, ch / 2)
+    local nw = g.n > 1 and ch * 1.35 or 0
+    if nw > 0 then gw = gw - nw - gap end
+    local c = g.kind == "tera" and g.type and K.TYPE[g.type] and vib(K.TYPE[g.type]) or GIM[g.kind] or GIM.mega
+    local shown = g.on and c or dim(c)
+    local tera = g.kind == "tera" and g.type and K.TYPE[g.type]
+    button(m, GIMMICK, x, y, gw, ch, rad, shown, tera and "type" or "burst", tera and g.type or nil, ch * 1.5, 0.86, 0.5,
+      g.on and 0.42 or 0.2, g.on and 0.72 + 0.28 * K.pulse() or nil)
+    -- (where the whole of it would be too small to read: MEGA)
+    local size = tall and 10 or 9
+    local text = m.gimShort and Wd.width(m.gimWord, size) * 0.6 > gw - 10 and m.gimShort or m.gimWord
+    word(text, x, y + ch / 2, size, shown, "center", gw, gw - 10, false, g.on and 1 or 0.86)
+    if nw > 0 then
+      button(m, NEXT, x + gw + gap, y, nw, ch, rad, BLUE, "turn", nil, ch * 0.92, 0.5, 0.5, 0.95)
+    end
+  end
+  -- (with a triple or a rotation battle's own keys there: a row of its own where the screen has one, else in line)
+  local function gimApart(m, tall) return tall and (m.nExtras or 0) > 0 and m.gim and m.gim.kind ~= nil and not m.from end
   local function backRow(m, x0, y, w, ch, tall)
     local g = m.gim
     if (m.nExtras or 0) > 0 then
       local rad, gap, n = min(7, ch / 2), 5, m.nExtras
+      local inLine = g and g.kind and not tall
+      local gw = inLine and 46 + (g.n > 1 and ch * 1.35 + gap or 0) or 0
+      if inLine then
+        gimKey(m, x0 + w - 8 - gw, y, gw, ch, tall)
+        w = w - gw - gap
+      elseif g and g.kind then gimKey(m, x0 + 8, y + ch + 7, w - 16, ch, tall) end
       local bw = (w - 16 - gap * n) / (n + 1)
       button(m, BACK, x0 + 8, y, bw, ch, rad, GREY)
       word(m.back, x0 + 8, y + ch / 2, tall and 9 or 8, GREY, "center", bw, bw - 6)
@@ -515,21 +541,11 @@ return function(K, env, deps)
     local bw = (w - 16) * 0.33
     button(m, BACK, x0 + 8, y, bw, ch, rad, GREY)
     word(m.back, x0 + 8, y + ch / 2, tall and 9 or 8, GREY, "center", bw, bw - 6)
-    local nw = g.n > 1 and ch * 1.35 or 0
-    local x, gw = x0 + 8 + bw + gap, w - 16 - bw - gap - (nw > 0 and nw + gap or 0)
-    local c = g.kind == "tera" and g.type and K.TYPE[g.type] and vib(K.TYPE[g.type]) or GIM[g.kind] or GIM.mega
-    local shown = g.on and c or dim(c)
-    local tera = g.kind == "tera" and g.type and K.TYPE[g.type]
-    button(m, GIMMICK, x, y, gw, ch, rad, shown, tera and "type" or "burst", tera and g.type or nil, ch * 1.5, 0.86, 0.5,
-      g.on and 0.42 or 0.2, g.on and 0.72 + 0.28 * K.pulse() or nil)
-    word(m.gimWord, x, y + ch / 2, tall and 10 or 9, shown, "center", gw, gw - 10, false, g.on and 1 or 0.86)
-    if nw > 0 then
-      button(m, NEXT, x + gw + gap, y, nw, ch, rad, BLUE, "turn", nil, ch * 0.92, 0.5, 0.5, 0.95)
-    end
+    gimKey(m, x0 + 8 + bw + gap, y, w - 16 - bw - gap, ch, tall)
   end
   local function moveName(i) return cur.moves[i].n end
   local function moves(m, x0, w, ph, tall)
-    local top, mh, mw, gap, ch = grid(ph, tall, w)
+    local top, mh, mw, gap, ch = grid(ph, tall, w, gimApart(m, tall))
     -- (`low`: a double battle on a shorter screen)
     local low = mh < 23
     local size = Wd.fit(tall and 11.4 or low and 8.8 or 10, mw - 10, moveName, m.nMoves)

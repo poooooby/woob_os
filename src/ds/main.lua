@@ -575,6 +575,8 @@ return function(mod, loadSibling, fontData)
       now = function() return love and love.timer and love.timer.getTime() or 0 end,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end })
   end
+  -- WoobleDex's power-ups in a battle: its button, what a Pokemon has become
+  SC.power = part("src/ds/power.lua")({ now = env.now, other = function(id) return mod.find and mod.find(id) end })
   -- a battle's boxes, words and menus in WoobOS's look (src/gen4/battleui.lua; the option "battleUi", under Modern UI)
   if G4.battleui and SC.battleUiView and SC.battleUiShaders and SC.battleView and SC.battleWords and SC.battleShaders
       and SC.dialogueView and SC.dialogueShaders and env.gd and T then
@@ -586,7 +588,7 @@ return function(mod, loadSibling, fontData)
       local talk = SC.dialogueView(Kit, env, { words = words, keys = keys(), shaders = SC.dialogueShaders, log = warn })
       SC.buView = SC.battleUiView(Kit, env, { words = words, keys = keys(), dialogue = talk, shaders = SC.battleUiShaders, log = warn })
       SC.bu = G4.battleui(Host, env.gd, { K = Kit, T = T, view = SC.buView, now = env.now, se = env.se, haptic = env.haptic, log = warn,
-        save = mod.save, text = env.gd.text, pad = function() return SC.pad end,
+        save = mod.save, text = env.gd.text, pad = function() return SC.pad end, power = SC.power,
         covered = function(b) return SC.menus ~= nil and SC.menus.covers(b) end,
         weigh = function(b, kind, foe) return SC.bt and SC.bt.weigh and SC.bt.weigh(b, kind, foe) or nil end,
         on = function() return SC.tree.on("battleUi", false) end,
@@ -619,7 +621,26 @@ return function(mod, loadSibling, fontData)
       SC.padView = SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = warn })
       SC.pad = G4.battlepad(Host, env.gd, { K = Kit, T = T, view = SC.padView, now = env.now, se = env.se, haptic = env.haptic, log = warn,
         on = function() return SC.tree.on("touchBattle", false) end, eff = SC.bu.state().deps.eff,
-        read = SC.bu.peek, follow = SC.bu.follow })
+        read = SC.bu.peek, follow = SC.bu.follow, power = SC.power,
+        -- (outside every other mod's drawing, for as long as a cut-in plays over the window)
+        over = function(fn)
+          return mod.hooks:wrap("render.hud", function(nxt, game, viewport)
+            local res = nxt(game, viewport)
+            local G = love.graphics
+            G.push("all")
+            G.origin()
+            G.setScissor()
+            G.setShader()
+            G.setBlendMode("alpha")
+            local okO, errO = pcall(fn, G)
+            G.pop()
+            if not okO and not SC.overFailed then
+              SC.overFailed = true
+              warn("the battle panel over a cut-in: %s", tostring(errO))
+            end
+            return res
+          end, 2000)
+        end })
     end)
     if not okP then
       SC.pad = nil
@@ -922,7 +943,7 @@ return function(mod, loadSibling, fontData)
     mod.exports.boxes = makePick and makePick({ shell = function() return Sh end, apps = Apps, session = session, warn = warn })
   end
   mod.exports._test = { desktop = Desktop, watch = Watch, pad = Watch, shell = Sh, kit = Kit, apps = Apps, env = env, T = T,
-                        settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host, moreBoxes = SC.more,
+                        settings = Settings, wall = Wall, notify = Nt, tick = tick, townmap = TownMap, host = Host, moreBoxes = SC.more, power = SC.power,
                         sceneHost = SC.host, scenes = SC.scenes, pokecenter = env.pokecenter, gps = SC.gps, objectives = SC.objectives, tree = SC.tree, battlePad = SC.pad, battleView = SC.padView, startPad = SC.start, savePad = SC.save, startView = SC.startView, fieldMenu = SC.fieldMenu, menus = SC.menus, off = SC.off, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, titleMenu = SC.tt, newGame = SC.ng, newGameView = SC.ngView, newGamePort = SC.ngPort, titleView = SC.ttView, titlePort = SC.ttPort, options = SC.gameOptions, play = Play,
                         post = function(kind, data) if Nt then Nt.push(kind, data) end end }
 end
