@@ -76,7 +76,7 @@ return function(env, T, A, Ctl)
           card.orderN = nil
           for k, sl in ipairs(P.order or {}) do if sl == i then card.orderN = k end end
         end
-        card.active = c.battle and (i == 1 or (c.double and i == 2)) or false
+        card.active = c.battle and (c.isOut and c.isOut(mon) == true or not c.isOut and (i == 1 or (c.double and i == 2))) or false
         -- (a battle's switch: how this one fares against the foe, as multiples -- its moves on it, its types on this)
         card.atkK, card.defK = nil, nil
         if c.battle and (c.mode == "battle_switch" or c.mode == "battle_faint") then
@@ -99,7 +99,7 @@ return function(env, T, A, Ctl)
   function Pc.open(m, ctx)
     local c = { session = ctx.session or (env.session and env.session()), party = m.party or {}, order = m.order,
                 bag = m.bag, item = m.item, giveSource = m.giveSource, battle = m.battle == true, mode = m.mode or "list",
-                double = m.double == true, overlay = m.overlay, eligible = m.eligible, tutor = m.tutor, note = m.note,
+                double = m.double == true, isOut = m.isOut, overlay = m.overlay, eligible = m.eligible, tutor = m.tutor, note = m.note,
                 chooseFullMessage = m.chooseFullMessage }
     if not c.bag and c.session then c.bag = c.session.bag or c.session.inventory end
     local P = { m = m, c = c, cards = {}, cur = 1, n = 0, view = "pick", base = c.mode, menu = nil, prompt = nil,

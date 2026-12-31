@@ -407,6 +407,157 @@ local so = ws.orig ws.orig = function() orig = orig + 1 end
 ask(function(g) return Summary.pick(g, a, 85) end) check("off: the game's page", orig == 1 and win == nil) ws.orig, on.summary = so, true
 valid("everything")
 
+-- ------- a battle's own (src/gen5/battle.lua): the real one, its coroutine and all
+do
+  local fb = game.battle
+  fb.game = game
+  local Bt = over and load("src/gen5/battle.lua")(H, Gd, { T = T, inv = env.inv, log = warn })
+  env.party = over("party")(H, Gd, { T = T, os = Os, bx = env.bx, battle = Bt, log = warn })
+  env.bagRules = load("src/gen5/bag.lua")(H, Gd, { T = T, os = Os, inv = env.inv, party = env.party, mart = env.mart, battle = Bt, log = warn })
+  local onB = { party = true, bag = true, summary = true }
+  Mn = load("src/gen5/menus.lua")(H, Gd, { Sh = Sh, os = Os, party = env.party, battle = Bt, T = T, log = warn, now = env.now, on = function(k) return onB[k] end })
+  local said5 = {}
+  -- on to the next choice, every message read (a question answered as told)
+  local function to(answer)
+    for _ = 1, 4000 do
+      if fb.mode == "done" or not fb.script then return "done" end
+      if fb.mode == "message" then
+        if fb.message and fb.message ~= said5[#said5] then said5[#said5 + 1] = fb.message end
+        if fb.duration == 0 or not fb.effect then fb:advance() else fb:update(10) end
+      elseif fb.mode == "ask" and answer then fb:advance(answer)
+      else return fb.mode end
+    end
+    return "stuck"
+  end
+  local function heard5(w) for _, l in ipairs(said5) do if l:gsub("%s+", " "):find(w, 1, true) then return true end end return false end
+  local function begin(kind, o)
+    game.mode, game.background = "battle", "battle"
+    said5 = {}
+    -- (what other battles left on them)
+    for _, m in ipairs(p.party) do m.hp, m.status = m.maxHp, nil for _, mv in ipairs(m.moves) do mv.pp = fb.data:pp(mv) end end
+    o = o or {}
+    o.lead = o.lead or nil
+    p.nationalDex = true fb:begin(p, kind, o)
+    return to()
+  end
+  local function at(i) state().cur = i end
+  local function wild(id, level) return { species = id, level = level } end
+  p.party = {}
+  for _, one in ipairs({ { 497, 60 }, { 25, 40 }, { 448, 55 }, { 635, 60 } }) do Pt.give(p, Pt.make(one[1], one[2], {})) end
+  local A, B2, C3, D4 = unpack(p.party)
+  A.moves = { { id = 33, pp = 35 }, { id = 22, pp = 25 } } C3.moves = { { id = 396, pp = 20 }, { id = 370, pp = 5 } }
+  B2.moves = { { id = 84, pp = 30 } } D4.moves = { { id = 242, pp = 15 } }
+  for _, m in ipairs(p.party) do m.item = nil m.ability = nil end
+  p.box = p.box or 1
+  has(4, 6) has(3, 2) has(17, 5) has(18, 2) has(38, 2) has(57, 3) has(63, 1) has(28, 2)
+
+  check("a wild one: its commands", begin("wild", wild(504, 5)) == "commands", fb.mode)
+  check("nothing of ours yet", Bt.panel() == nil and not Mn.covers(fb))
+  -- the Bag: a Potion on one hurt
+  B2.hp = 5
+  fb:advance(2)
+  check("the Bag asked for: ours is about to be", fb.mode == "bag" and Mn.covers(fb)) frame(2)
+  check("our Bag, its three pockets", win and win.state.page == "bag" and #win.state.bag.pockets == 3 and win.state.bag.c.battle == true, win and #win.state.bag.pockets)
+  BC = env.bagCtl(env, T, {}, { promptInput = function() end })
+  local function pocketTo(id, pocket)
+    for _ = 1, 4 do if win.state.bag.currentPocket() == pocket then break end press("r") end
+    local st = win.state.bag
+    for i, r in ipairs(BC.rowsOf(st)) do if r.id == "I" .. id then for _ = 1, 40 do if st.cur == i then return true end press(st.cur < i and "down" or "up") end end end
+    return false
+  end
+  check("Potions in medicine once, counted", pocketTo(17, "MEDICINE") and BC.rowsOf(win.state.bag)[win.state.bag.cur].qty == 5)
+  press("a") choose("USE") frame(2)
+  check("for whom: the one out first, marked", win.state.page == "party" and state().cards[1].active == true and not state().cards[2].active)
+  press("a") check("a healthy one: the game's words, nothing answered", said("msg") ~= nil and fb.mode == "bag", said()) press("a") frame(20)
+  if win.state.page ~= "party" then press("a") choose("USE") frame(2) end
+  press("right") press("a") frame(30)
+  check("used: closed, the battle goes on with it", win == nil and fb.mode == "message", fb.mode) to()
+  check("healed by the game, one gone, the turn taken", I.count(p, 17) == 4 and B2.hp > 5 and fb.turn == 2 and fb.mode == "commands", B2.hp .. " " .. fb.turn .. " " .. tostring(fb.mode))
+  -- PP: which move
+  A.moves[2].pp = 1 fb:advance(2) frame(2) pocketTo(38, "MEDICINE") press("a") choose("USE") frame(2) press("a")
+  wait(function() return state().prompt end)
+  check("an Ether: which move", state().prompt and state().prompt.kind == "pick" and state().prompt.names[2] == Gd.moveName(22), state().prompt and state().prompt.kind)
+  press("down") press("a") frame(30) check("three answers in one", win == nil) to()
+  check("its PP back", A.moves[2].pp == 11 and I.count(p, 38) == 1, A.moves[2].pp)
+  -- an X item on the one out ; not on another
+  fb:advance(2) frame(2) check("X Attack among the battle's", pocketTo(57, "BATTLE_ITEMS")) press("a") choose("USE") frame(2) press("right") press("a")
+  check("not on one waiting", said("msg") ~= nil and fb.mode == "bag") press("a") frame(20)
+  if win.state.page ~= "party" then press("a") choose("USE") frame(2) end
+  if state().cur ~= 1 then press("left") end press("a") frame(30) to()
+  check("Attack up", I.count(p, 57) == 2 and (fb.stages[A][2] or 0) > 0, fb.stages[A][2])
+  -- B: back to the commands, no turn taken
+  local turn = fb.turn fb:advance(2) frame(2) press("b") frame(2) check("B: back to the commands", win == nil and fb.mode == "commands" and fb.turn == turn, fb.mode)
+  frame(5) check("and no window comes back", win == nil)
+  -- a Ball: its chance, thrown
+  fb:advance(2) frame(2) pocketTo(3, "POKE_BALLS") local c1 = Bt.chance("I3") pocketTo(4, "POKE_BALLS") local c2 = Bt.chance("I4")
+  check("each Ball's chance", c1 and c2 and c2 > 0 and c2 <= c1 and c1 <= 100, tostring(c1) .. " " .. tostring(c2))
+  local balls = I.count(p, 4) press("a") choose("USE") frame(5) check("thrown", win == nil and fb.ballId == 4 and fb.lastItem == 4, fb.ballId) to(2)
+  check("one gone", I.count(p, 4) == balls - 1, I.count(p, 4))
+
+  -- switching
+  check("a second one", begin("wild", wild(504, 5)) == "commands")
+  fb:advance(3) frame(2)
+  check("our party over the battle", win and win.state.page == "party" and state().c.mode == "battle_switch" and state().cards[1].active, win and win.state.page)
+  check("how they fare: Lucario on a Normal one", state().cards[3].atkK == 2 and state().cards[3].defK == 0.5, tostring(state().cards[3].atkK) .. " " .. tostring(state().cards[3].defK))
+  at(1) press("a") if row("SHIFT") then choose("SHIFT") end check("the one out: refused in the game's words", said("msg") ~= nil and win ~= nil and fb.mode == "party", said()) press("a") frame(10)
+  if state().view == "menu" then press("b") end
+  at(2) press("a") choose("SHIFT") frame(5) check("sent out", win == nil and fb.mode == "message", fb.mode) to()
+  check("Pikachu in", fb.hero == B2 and fb.mode == "commands")
+  fb:advance(3) frame(2) check("it leads the list now", state().cards[1].name == "Pikachu" and state().cards[1].active) press("b") frame(2)
+  check("B: nobody", win == nil and fb.mode == "commands" and fb.hero == B2)
+  -- one faints: another must come
+  B2.hp = 1 fb.foe.moves = { { id = 33, pp = 35 } } fb.foe.level = 60 fb.foe.atk = 200
+  for _ = 1, 10 do if B2.hp == 0 then break end B2.hp = 1 fb:advance(1) to() if fb.mode == "moves" then B2.moves[1] = { id = 45, pp = 40 } fb:advance(1) end if to(1) == "party" then break end end
+  check("fainted: who's next", fb.mode == "party" and fb.mustPick == true, fb.mode) frame(2)
+  check("ours, for good", win and state().c.mode == "battle_faint") press("b") frame(5) check("B does nothing: one must come", win ~= nil and fb.mode == "party")
+  for _ = 1, 6 do if state().c.party[state().cur].hp > 0 then break end press("right") end
+  press("a") if row("SEND OUT") then choose("SEND OUT") end frame(5) to() check("another in", fb.hero ~= B2 and fb.hero.hp > 0 and fb.mode == "commands", fb.mode)
+  B2.moves = { { id = 84, pp = 30 } }
+
+  -- a move learned with four known
+  check("a third", begin("wild", wild(504, 5)) == "commands")
+  A.moves = { { id = 33, pp = 35 }, { id = 43, pp = 30 }, { id = 22, pp = 25 }, { id = 35, pp = 20 } }
+  local picked = "none"
+  fb.script = coroutine.create(function() fb.learning, fb.candidate = A, { id = 202, pp = 10 } picked = fb:choose("learn", 5) fb.learning, fb.candidate = nil, nil fb:choose("commands", 4) end)
+  fb:advance() check("a move to forget", fb.mode == "learn") frame(2)
+  check("our page", win and win.state.sum and win.state.sum.learn.id == 202) press("down") press("a") frame(3) check("the second", picked == 2 and win == nil and fb.mode == "commands", picked)
+  fb.script = coroutine.create(function() fb.learning, fb.candidate = A, { id = 202, pp = 10 } picked = fb:choose("learn", 5) fb.learning, fb.candidate = nil, nil fb:choose("commands", 4) end)
+  fb:advance() frame(2) press("b") frame(3) check("none forgotten", picked == nil and win == nil, picked)
+
+  -- two against two, three against three, and beside a partner
+  local function some(n) local t = { name = "Tester", class = 1, id = 1, party = {}, quotes = {}, items = {}, prize = 1, ai = 0, format = 0 } for i = 1, n do t.party[i] = fb:mon(504, 3) end return t end
+  check("a triple battle", begin("trainer", { facilityTrainer = some(3), format = 2 }) == "commands", fb.mode)
+  check("three of ours out", #fb.allies == 3)
+  fb:advance(3) frame(2) check("three marked", state() and state().cards[1].active and state().cards[2].active and state().cards[3].active and not state().cards[4].active)
+  check("against all three", state().cards[4].atkK ~= nil)
+  at(4)
+  press("a") choose("SHIFT") frame(5) check("the fourth promised", win == nil and fb.reserved and fb.reserved[D4] == true, fb.mode) to()
+  check("the second's turn to choose", fb.mode == "commands" and fb.hero == fb.allies[2]) fb:advance(3) frame(2)
+  at(4)
+  press("a") if row("SHIFT") then choose("SHIFT") end check("promised already: the game's words", said("msg") ~= nil and fb.mode == "party", said()) press("a") for _ = 1, 3 do if win then press("b") frame(3) end end
+  local mate = some(2) mate.party[1] = fb:mon(551, 30) mate.name, mate.class = "Cheren", 1
+  p.party[4] = nil
+  check("beside a partner", begin("trainer", { facilityTrainer = some(4), allyTrainer = mate, format = 1 }) == "commands", fb.mode)
+  fb:advance(3) frame(2)
+  check("theirs between ours", state() and state().cards[2].name == Gd.speciesName(551) and state().cards[2].active and state().cards[1].active and not state().cards[3].active, state() and state().cards[2].name)
+  check("named", env.party.ally(state().c, 2) == "Cheren" and env.party.ally(state().c, 1) == nil, env.party.ally(state().c, 2))
+  at(2) press("a") if row("SHIFT") then choose("SHIFT") end
+  check("theirs can't be sent", said("msg") ~= nil and fb.mode == "party", said()) press("a") frame(5) for _ = 1, 3 do if win then press("b") frame(3) end end
+  check("closed", win == nil and fb.mode == "commands", fb.mode)
+  p.party[4] = D4
+
+  -- switched off, and what isn't ours
+  begin("wild", wild(504, 5)) onB.bag = false fb:advance(2) frame(3) check("off: the game's Bag", win == nil and fb.mode == "bag" and not Mn.covers(fb)) fb:advance(nil) onB.bag = true
+  fb.tape = { playing = {} } fb.mode = "bag" check("a Battle Video plays alone", Bt.panel() == nil) fb.tape, fb.mode = nil, "commands"
+  fb.script, fb.mode = nil, "done"
+  -- (an evolution once it's over: its new move's page)
+  Mn.install() got = "none"
+  game:event(function(g) g.mode, g.background, g.evolution = "evolution", "battle", {} got = Summary.pick(g, A, 202) g.evolution = nil end) frame(2)
+  check("a move after the battle's evolution: our page", win and win.state.sum and win.state.sum.learn.id == 202 and game.mode == "evolution", game.mode)
+  press("a") check("the first", got == 1 and win == nil, got)
+  game.mode, game.background = "field", "field"
+end
+
 check("nothing failed on the way", #warned == 0, warned[1])
 print(bad == 0 and ("gen5_menus_test: %d checks passed"):format(n) or ("gen5_menus_test: FAILURES %d of %d (checks passed: %d)"):format(bad, n, n - bad))
 if bad > 0 then os.exit(1) end

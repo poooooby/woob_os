@@ -111,7 +111,7 @@ return function(H, Gd, deps)
   end
   function Bg.giveSource() return nil end
   function Bg.battleParty() if Bt then return Bt.party() end end
-  function Bg.battleUse(_, _, _, i, item, ui) return Bt.target(i, ui, item) end
+  function Bg.battleUse(_, _, order, i, item, ui) return Bt.target(i, ui, item, order) end
   function Bg.deposit() end
 
   -- (a clerk's "Sell": half the price, paid as the Mart app pays: past a full wallet, the Bank)

@@ -88,9 +88,12 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
   dark grass, rustling grass, rippling water, and the season it's there in.
 - **The Pokémon menu, the summary and the Bag** out in the field: items used on your team, a letter read or written, moves
   taught and forgotten, the Ready list, sorting, selling to a clerk, and the choices people in the game ask of you.
+- **In battles too:** each Ball's chance to catch, how each Pokémon fares against those across, and everyone who's out
+  marked, in double, triple and rotation battles and beside a partner. In link battles, Battle Videos and the catching
+  lesson, the game's own.
 - **Items aren't stored in the PC** in these games, so there's no Items app. **Classic PC** opens the game's own PC, and
   the desktop comes back after it.
-- **Still the game's own:** battles (their Bag and Pokémon screens too), a shop's own counter, OPTIONS, the Trainer Card, the Pokémon Center and the Town Map.
+- **Still the game's own:** the battle's own picture and commands, a shop's own counter, OPTIONS, the Trainer Card, the Pokémon Center and the Town Map.
 
 ## Item pictures on the Game Boy games
 

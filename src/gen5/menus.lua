@@ -4,7 +4,7 @@
 -- the window, and while the window needs a screen of the game's (an evolution, a letter) the event plays that and ours is
 -- off the engine's stack until it's over.
 --
---   Mn = menus(host, Gd, deps)   deps: Sh, os (offscreen.lua's), party (env.party), T, on(kind, battle) ("party" | "bag" |
+--   Mn = menus(host, Gd, deps)   deps: Sh, os (offscreen.lua's), party (env.party), battle (battle.lua's), T, on(kind, battle) ("party" | "bag" |
 --                                "summary"), log, now
 --   Mn.window() -> the window | nil ; Mn.covered() ; Mn.tick() each frame ; Mn.install()
 --   Mn.outside(fn(game), done(got))   a screen of the game's over the window
@@ -15,6 +15,7 @@ return function(H, Gd, deps)
   local Mn = {}
   local Sh, Os, Pt, T = deps.Sh, deps.os, deps.party, deps.T
   local engine = H.engine
+  local Bt = deps.battle
   local cur = nil
   local function log(fmt, ...) if deps.log then pcall(deps.log, fmt, ...) end end
 
@@ -44,7 +45,7 @@ return function(H, Gd, deps)
 
   function Mn.ask(g, m)
     if cur or g ~= H.game() or not g.script then return nil end
-    local c = { m = m, mode = g.mode == "menu" and "menu" or g.background or "field" }
+    local c = { m = m, mode = (g.mode == "menu" or g.evolution) and g.mode or g.background or "field" }
     cur = c
     local ok = Sh.openFull("menus", g.player, function()
       c.over = true
@@ -86,8 +87,38 @@ return function(H, Gd, deps)
     return true, slot
   end
 
+  -- ------- a battle's: it stops at each choice, and our window answers it once closed
+  local SWITCH = { bag = "bag", party = "party", faint = "party", learn = "summary" }
+  local function battle(s, kind)
+    if not deps.on(SWITCH[kind], true) then return end
+    local c = { battle = true }
+    local ok, shown = pcall(function()
+      c.m = Bt.menu(s, kind)
+      cur = c
+      return Sh.openFull("menus", H.game().player, function()
+        if cur == c then cur = nil end
+        Bt.done(c.m)
+      end, nil, { menu = c.m, chrome = false, grow = true })
+    end)
+    if ok and shown then return end
+    if not ok then log("a battle's menu stays the game's: %s", tostring(shown)) end
+    if cur == c then cur = nil end
+    Bt.left(s)
+  end
+  -- the battle's choice is one a window of ours is over, or is about to be (src/gen5/battleui.lua: its field, then, under it)
+  function Mn.covers(b)
+    if not Bt then return false end
+    if Bt.current() == b then return true end
+    local s, kind = Bt.panel()
+    return not cur and s ~= nil and H.game().battle == b and deps.on(SWITCH[kind], true) == true
+  end
+
   function Mn.tick()
     local c = cur
+    if not c and Bt then
+      local s, kind = Bt.panel()
+      if s then return battle(s, kind) end
+    end
     local b = c and c.back
     if b and c.waiting then
       c.back = nil
@@ -171,7 +202,10 @@ return function(H, Gd, deps)
       g.bagPage = nil
       return true, how
     end)
-    local function script(g) return g == H.game() and g.script ~= nil and g.background ~= "battle" end
+    -- (a battle's own choices are above; once it's over, what follows it -- an evolution's new move -- is a script's again)
+    local function script(g)
+      return g == H.game() and g.script ~= nil and (g.background ~= "battle" or g.battle ~= nil and g.battle.mode == "done")
+    end
     -- a script's, or a facility's: one Pokemon
     Mn.wrap("src.core.game5.menu.Member", "pick", function(g, o)
       if not script(g) or cur or not deps.on("party") or not g.player.party[1] then return nil end

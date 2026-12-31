@@ -68,9 +68,9 @@ return function(ctx, env, makeSummary, makeParty, makeBag)
     local s = B.c.session or session()
     local pm
     if want.mode == "battleUse" then
-      local party, order, double = env.bagRules.battleParty(B.c)
+      local party, order, double, isOut = env.bagRules.battleParty(B.c)
       pm = { kind = "party", party = party, order = order, mode = "battleUse", item = want.item, bag = B.c.bag,
-             battle = true, double = double == true, cursor = 1 }
+             battle = true, double = double == true, isOut = isOut, cursor = 1 }
     else
       pm = { kind = "party", party = s and s.party or {}, mode = want.mode, item = want.item, bag = want.bag or B.c.bag,
              cursor = 1 }

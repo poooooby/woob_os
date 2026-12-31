@@ -2144,7 +2144,13 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
   stay on it). Each yield is read: `say` / `ask`, a `service` with `line`, `rows`, `learn`, or a pause passed at once. An
   evolution or a letter needs the real game: `Mn.outside(fn, done)` takes ours off the stack (`H.cover`), runs `fn` in the
   waiting event and comes back. A field move's refusal is found by letting its script run to its first pause, unheard.
-- **Not there yet**: anything in a battle (`deps.battle` is nil, `on(kind, battle)` says no).
+- **In a battle** (`battle.lua`): the battle has a coroutine of its own and stops at each choice (`b.mode`; `b:advance(answer)`,
+  nil = back). `Mn.tick` opens ours when `Bt.panel()` finds one (never `Mn.ask`: nobody yields for us), and `Bt.done` answers
+  once it has closed. An item for one of the team is up to three answers (item, who, which move), given together at the end.
+  `b.allies` / `b.enemies` are nil in a single battle. Who's out is told per card (`isOut`), not by place: beside a partner
+  the list is theirs between ours (`b.roster.order`, 7 to 9 theirs). The match-ups go through `Rules.multiplier` with a
+  stand-in whose ability is -1, so an Ability is never given away. A link battle, a Battle Video and the lesson stay the
+  game's (`Bt.panel` is nil). Once `b.mode` is "done" a script's wraps work again: an evolution's new move.
 - Tests `tests/gen5_host_test.lua`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
   save check after each model's changes; `DEX=1` prints pages).
 

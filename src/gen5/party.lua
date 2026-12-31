@@ -87,6 +87,9 @@ return function(under)
     function Pt.takeMail(_, i, ui) Os.mail(i, ui) end
     function Pt.readMail(_, i, ui) Os.read(i, ui) end
 
+    -- (beside a partner: theirs can't be sent out)
+    function Pt.ally(c, i) return deps.battle and c.order and deps.battle.partner(c.order[i]) or nil end
+
     -- ------- choosing a team (the Battle Subway, a tournament): who may go, and the game's words
     function Pt.eligible(c, i)
       local mon = c.party[i]
