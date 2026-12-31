@@ -64,6 +64,11 @@ return function(env, T, A, Ctl)
           local okT, tag = pcall(Pt.tutorTag, c, mon)
           card.tag = okT and tag and T(tag) or nil
           card.tagOk = okT and tag == "party.able"
+        elseif c.note and Pt.choiceTag then
+          -- (a script's own note on each: Black / White's tutors)
+          local okT, tag = pcall(Pt.choiceTag, c, mon)
+          card.tag = okT and tag and T(tag) or nil
+          card.tagOk = okT and tag == "party.able"
         elseif c.mode == "choose_multi" then
           -- (choosing a team: its place in the order, or that it can't go)
           local okE, yes = pcall(Pt.eligible, c, i)
@@ -94,7 +99,7 @@ return function(env, T, A, Ctl)
   function Pc.open(m, ctx)
     local c = { session = ctx.session or (env.session and env.session()), party = m.party or {}, order = m.order,
                 bag = m.bag, item = m.item, giveSource = m.giveSource, battle = m.battle == true, mode = m.mode or "list",
-                double = m.double == true, overlay = m.overlay, eligible = m.eligible, tutor = m.tutor,
+                double = m.double == true, overlay = m.overlay, eligible = m.eligible, tutor = m.tutor, note = m.note,
                 chooseFullMessage = m.chooseFullMessage }
     if not c.bag and c.session then c.bag = c.session.bag or c.session.inventory end
     local P = { m = m, c = c, cards = {}, cur = 1, n = 0, view = "pick", base = c.mode, menu = nil, prompt = nil,

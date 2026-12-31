@@ -8,7 +8,8 @@
 -- what Black / White have so far, by file name
 local OWN = { host = true, art = true, pixels = true, mail = true, hall = true,
               -- (Gen 4's with what differs put over them, or its very own)
-              data = "over", port = "over", items = "over", boxes = "over", play = "over", dex = "over", mart = "gen4" }
+              data = "over", port = "over", items = "over", boxes = "over", play = "over", dex = "over", mart = "gen4",
+              party = "over", bag = true, menus = true, offscreen = true }
 
 return function(mod, loadSibling, fontData)
   local gen = mod.generation == 5 and 5 or 4
@@ -58,7 +59,8 @@ return function(mod, loadSibling, fontData)
   -- what there is of WoobOS here: the options' rows (the engine's own list and the Settings app's) and that app's sections
   local FEATURES = {}
   local HAS5 = "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
-    .. "language wallpaper display notify watch game features swarms modernUi modernMenus pokedex"
+    .. "language wallpaper display notify watch game features swarms modernUi modernMenus pokedex "
+    .. "menuBag menuParty menuSummary"
   for k in (gen == 5 and HAS5 or "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops fieldGps "
@@ -717,12 +719,13 @@ return function(mod, loadSibling, fontData)
       on = function() return SC.tree.on("pokecenter", true) end, probe = G4.center.probe(Host, env.gd) })
   end
   -- the modern menus (src/gen4/menus.lua): the party, the Bag and the pages they share
-  if G4.menus and G4.offscreen and G4.battle and G4.party and G4.bag and W4.menus and W4.party and W4.party_view and W4.bag and W4.bag_view
+  if G4.menus and G4.offscreen and G4.party and G4.bag and W4.menus and W4.party and W4.party_view and W4.bag and W4.bag_view
       and env.gd and env.bx and env.inv and env.summaryCtl and T then
     local Mn
-    local Off = G4.offscreen(Host, env.gd, { log = warn, window = function() return Mn and Mn.window() end,
+    local Off = G4.offscreen(Host, env.gd, { log = warn, bx = env.bx, window = function() return Mn and Mn.window() end,
+                                             outside = function(...) return Mn.outside(...) end,
                                              covered = function() return Mn ~= nil and Mn.covered() end })
-    local Bt = G4.battle(Host, env.gd, { T = T, os = Off, log = warn })
+    local Bt = G4.battle and G4.battle(Host, env.gd, { T = T, os = Off, log = warn })
     env.party = G4.party(Host, env.gd, { T = T, os = Off, bx = env.bx, battle = Bt, log = warn })
     env.bagRules = G4.bag(Host, env.gd, { T = T, os = Off, inv = env.inv, mart = env.mart, battle = Bt, party = env.party, log = warn })
     env.partyCtl, env.bagCtl = W4.party, W4.bag
@@ -735,7 +738,7 @@ return function(mod, loadSibling, fontData)
       Sh = Sh, base = env.mart, T = T, makeShop = makeShop, themes = Themes, clerk = env.clerk, place = env.bx.placeName,
       standIn = Off.standIn, log = warn, on = function() return Sh.enabled() and SC.tree.on("realShops", true) end }) or nil
     env.realShop = Shop
-    Mn = G4.menus(Host, env.gd, { Sh = Sh, os = Off, battle = Bt, shop = Shop, card = function() return SC.card end, options = function() return SC.gameOptions end, log = warn, now = env.now,
+    Mn = G4.menus(Host, env.gd, { Sh = Sh, os = Off, battle = Bt, party = env.party, T = T, shop = Shop, card = function() return SC.card end, options = function() return SC.gameOptions end, log = warn, now = env.now,
       on = function(kind, battle)
         if battle and SC.tree.menu("menuBattle") ~= true then return false end
         return Sh.enabled() and SC.tree.menu(KEY[kind]) == true

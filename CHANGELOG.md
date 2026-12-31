@@ -32,8 +32,9 @@ All notable changes to this mod are documented here, in
 - **Black and White, as an early preview.** The Pokémon Center's PC as the WoobOS desktop, and WoobPad on SELECT (or the
   Pad button) in the field menu, with the themes, wallpapers, languages and Settings, on one screen or two. And the apps:
   Boxes and its summary, Mail, the Mart, the Bank, the GTS, R-Bay, Errands, Challenges, the News, the Casino, the Hall of
-  Fame and the Pokédex, with Unova's numbers, hidden abilities, and where each Pokémon is by the season. The field's menus,
-  battles and shops are the game's own for now.
+  Fame and the Pokédex, with Unova's numbers, hidden abilities, and where each Pokémon is by the season. And the modern
+  Pokémon menu, summary and Bag out in the field, with letters, the Ready list, selling, and the choices the game's people ask
+  for. Battles and shops are the game's own for now.
 - **R-Bay** sells Unova's legendary and mythical Pokémon as legends and myths.
 - **Touch Battle** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): on a phone held upright, a
   battle's commands as big buttons in the empty space under the picture, after HeartGold and SoulSilver. FIGHT with your

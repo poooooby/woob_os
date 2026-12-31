@@ -86,9 +86,11 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
   News, the Casino, the Hall of Fame and the App Store, with the game's own Pokémon in motion.
 - **The Pokédex app:** Unova's numbers or the National ones, forms, hidden abilities, and where to find each Pokémon:
   dark grass, rustling grass, rippling water, and the season it's there in.
+- **The Pokémon menu, the summary and the Bag** out in the field: items used on your team, a letter read or written, moves
+  taught and forgotten, the Ready list, sorting, selling to a clerk, and the choices people in the game ask of you.
 - **Items aren't stored in the PC** in these games, so there's no Items app. **Classic PC** opens the game's own PC, and
   the desktop comes back after it.
-- **Still the game's own:** the menus out in the field, battles, shops, the Pokémon Center and the Town Map.
+- **Still the game's own:** battles (their Bag and Pokémon screens too), a shop's own counter, OPTIONS, the Trainer Card, the Pokémon Center and the Town Map.
 
 ## Item pictures on the Game Boy games
 

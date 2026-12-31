@@ -2134,7 +2134,18 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
 - **Pictures** (`src/gen5/art.lua`): the engine's battle actor, a stage of ours struck after a dozen Pokemon (it keeps every
   pose it has drawn). A pose drawn the first time makes garbage once, up to 10 ms; after that 0.02 KB a frame.
 - **API 3 hands events over as records**, the game's own Pokemon in `native` (`src/gen5/play.lua`).
-- Tests `tests/gen5_host_test.lua`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
+- **The modern menus** (`src/gen5/menus.lua`, `party.lua`, `bag.lua`, `offscreen.lua`). Every way in is a function that
+  yields in the game's event (`Game5:menuAction`, `Apps.open`, `Member.pick`, `Entry.pick`, `Collectors.pick`, `Bag.sell`,
+  `Summary.open / pick`), so each is wrapped (`Mn.wrap`) and `Mn.ask` yields there until our window closes, then returns the
+  answer; one that can't open runs the game's own. While it waits the game's `mode` is the field's (or its menu's): a
+  screen that has just closed leaves "services" with nothing in it, and drawing that stops the game.
+- **The game's scripts off the screen** (`offscreen.lua`): `Apps.useItem`, `Member.hand / open`, `Mail.held` and
+  `Moves.use` run unchanged in a coroutine of ours against a stand-in game (`ghostOf`: reads go to the real one, writes
+  stay on it). Each yield is read: `say` / `ask`, a `service` with `line`, `rows`, `learn`, or a pause passed at once. An
+  evolution or a letter needs the real game: `Mn.outside(fn, done)` takes ours off the stack (`H.cover`), runs `fn` in the
+  waiting event and comes back. A field move's refusal is found by letting its script run to its first pause, unheard.
+- **Not there yet**: anything in a battle (`deps.battle` is nil, `on(kind, battle)` says no).
+- Tests `tests/gen5_host_test.lua`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
   save check after each model's changes; `DEX=1` prints pages).
 
 ## HeartGold and SoulSilver (2026-12-30)

@@ -39,6 +39,11 @@ return function(mod, deps)
   -- ------- the PC, and the game's own screens
   local waiting = nil          -- (the game whose PC's event waits for our desktop)
   local origPc
+  function H.reopenMenu(g)
+    g.mode = "menu"
+    g.menu:begin(g.player, true, g)
+    g.menu.openAt, g.menu.closeAt = nil, nil
+  end
   function H.run(fn, back)
     local g = H.game()
     local over = false
@@ -55,11 +60,7 @@ return function(mod, deps)
     g:event(function(game)
       job(game)
       if menu then
-        game.afterEvent = function()
-          game.mode = "menu"
-          game.menu:begin(game.player, true, game)
-          game.menu.openAt, game.menu.closeAt = nil, nil
-        end
+        game.afterEvent = function() H.reopenMenu(game) end
       end
     end)
   end

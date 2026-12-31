@@ -4,7 +4,9 @@
 -- game's own way once ours is closed; items, letters and Softboiled go through the game's scripts off the screen
 -- (src/gen4/offscreen.lua). A flow talks to the window through `ui` (src/party.lua's header).
 --
---   Pt = party(host, Gd, deps)   deps: T, os (offscreen.lua's), bx (Boxes' model), battle (battle.lua's), log ; gmax(mon)
+--   Pt = party(host, Gd, deps)   deps: T, os (offscreen.lua's), bx (Boxes' model), battle (battle.lua's), log ; gmax(mon) ;
+--                                own: another game's facts (src/gen5/party.lua): isMail(item), status(mon) -> 0..7,
+--                                exp(mon, level) -> this level's, the next one's, its own
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -17,6 +19,7 @@ local ACT_WORD = { SUMMARY = "party.act.summary", SWITCH = "party.act.switch", I
 
 return function(H, Gd, deps)
   local Pt = {}
+  local own = deps.own or {}
   local T, Os, Bx = deps.T, deps.os, deps.bx
   local engine, call = H.engine, Gd.call
   local function log(fmt, ...) if deps.log then pcall(deps.log, fmt, ...) end end
@@ -35,6 +38,7 @@ return function(H, Gd, deps)
   end
 
   local function isMail(item)
+    if own.isMail then return own.isMail(item) end
     local M = engine("src.core.game4.Mail")
     return item ~= nil and M ~= nil and call(M.is, item) == true
   end
@@ -42,25 +46,31 @@ return function(H, Gd, deps)
   function Pt.card(mon, Tw)
     Tw = Tw or T
     local info = Bx.info(mon, Tw)
-    local c = { mon = mon, egg = info.egg, sp = mon.species, name = info.name, level = info.level }
+    local c = { mon = mon, egg = info.egg, sp = Gd.spOf(mon), name = info.name, level = info.level }
     c.levelText = c.egg and "" or info.levelText
     c.maxHp = max(1, tonumber(info.maxHp) or 1)
     if mon.hp == nil and not c.egg then mon.hp = c.maxHp end
     if not c.egg then
       c.shiny, c.gender = info.shiny == true, info.gender
       c.gmax = deps.gmax and call(deps.gmax, mon) == true or false
-      local st = STATUS[mon.status or ""] or 0
+      local st = own.status and own.status(mon) or STATUS[mon.status or ""] or 0
       if (tonumber(mon.hp) or 0) <= 0 then st = 7 end
       c.statusId, c.status = st, STATUS_KEY[st] and Tw(STATUS_KEY[st]) or nil
       c.t1, c.t2 = info.types[1] and info.types[1].id, info.types[2] and info.types[2].id
       if c.t2 == c.t1 then c.t2 = nil end
       c.nature, c.ability = info.nature, info.ability
-      local full = Gd.full(mon)
-      if full and full.growth and c.level < 100 then
-        local lo = tonumber(call(full.growth.u32, c.level * 4)) or 0
-        local hi = tonumber(call(full.growth.u32, (c.level + 1) * 4)) or lo
-        local exp = tonumber(full.experience) or lo
-        if hi > lo then
+      if c.level < 100 then
+        local lo, hi, exp
+        if own.exp then lo, hi, exp = own.exp(mon, c.level)
+        else
+          local full = Gd.full(mon)
+          if full and full.growth then
+            lo = tonumber(call(full.growth.u32, c.level * 4)) or 0
+            hi = tonumber(call(full.growth.u32, (c.level + 1) * 4)) or lo
+            exp = tonumber(full.experience) or lo
+          end
+        end
+        if lo and hi > lo then
           c.expK = max(0, min(100, floor((exp - lo) / (hi - lo) * 100)))
           c.expNext = max(0, hi - exp)
           c.expText = Tw.f("party.toNext", c.expNext)

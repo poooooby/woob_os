@@ -268,7 +268,7 @@ return function(env, T, A, Pc)
       -- (choosing what to give: straight to it)
       se("ui.confirm")
       return run(B, Bg.act, B.c, "GIVE", row, uiOf(B))
-    elseif loc == "berry_tree" then
+    elseif loc == "berry_tree" or loc == "choose" then
       se("ui.confirm")
       return uiOf(B).chosen(row.id)
     elseif loc == "itempc" then
