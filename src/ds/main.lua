@@ -10,7 +10,7 @@ local OWN = { host = true, art = true, pixels = true, mail = true, hall = true,
               -- (Gen 4's with what differs put over them, or its very own)
               data = "over", port = "over", items = "over", boxes = "over", play = "over", dex = "over", mart = "gen4",
               party = "over", bag = true, menus = true, offscreen = true, battle = true, battleui = true, battlepad = true, realshop = true, trainercard = "over", options = "over",
-              pokecenter = true, scenes = true, dialogue = true }
+              pokecenter = true, scenes = true, dialogue = true, title = true, newgame = true }
 
 return function(mod, loadSibling, fontData)
   local gen = mod.generation == 5 and 5 or 4
@@ -61,7 +61,7 @@ return function(mod, loadSibling, fontData)
   local FEATURES = {}
   local HAS5 = "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features swarms modernUi modernMenus pokedex "
-    .. "menuBag menuParty menuSummary menuBattle touchBattle battleUi battleNumbers touchMatchup realShops menuTrainerCard menuOptions pokecenter menuEvolution menuCatch dialogueBoxes"
+    .. "menuBag menuParty menuSummary menuBattle touchBattle battleUi battleNumbers touchMatchup realShops menuTrainerCard menuOptions pokecenter menuEvolution menuCatch dialogueBoxes titleMenu"
   for k in (gen == 5 and HAS5 or "theme textSize uiScale phoneScale buttonHints clock24 uiSounds haptics desktop boot woobpad "
     .. "language wallpaper display notify watch game features map map3d mapInvertX mapInvertY swarms modernUi modernMenus pokedex "
     .. "menuBag menuParty menuSummary menuBattle menuTrainerCard menuOptions realShops fieldGps "

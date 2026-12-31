@@ -19,7 +19,7 @@ local PAGE = { portraitAspect = 0.9, portraitWidth = 150, portraitHeight = 236, 
                phone = true, sideHeight = 138 }
 local YES, NO, OK = 21, 22, 23
 local LOOK = { new = { nil, "star" }, gift = { VIOLET, "network" }, events = { TEAL, "network" }, option = { BLUE, "gear" },
-               exit = { GREY, "power" }, slot = { BLUE, "folder" }, mod = { TEAL, "cube" } }
+               exit = { GREY, "power" }, slot = { BLUE, "folder" }, mod = { TEAL, "cube" }, competition = { TEAL, "trophy" } }
 
 return function(K, env, deps)
   local V, Wd, S = deps.V, deps.words, deps.shaders

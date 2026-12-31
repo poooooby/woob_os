@@ -2188,7 +2188,15 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
   (two lines at 232), so the box keeps one size; the count shown is the game's own (`printTime * printRate`). Who speaks:
   the last `Text:get` of the story's files, read again from a `Text` of our own with no translation in it, for the
   "Cheren: " the cart puts first; else the actor in `g.speaker`: a trainer's class (`a/0/9/2`, byte 2), then the model.
-- Tests `tests/gen5_host_test.lua`, `tests/gen5_dialogue_test.lua [black|white]`, `tests/gen5_scenes_test.lua [black|white]`, `tests/gen5_battlepad_test.lua [black|white]`, `tests/gen5_battleui_test.lua [black|white]`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
+- **The title menu** (`title.lua`): the engine's mode "titlesave", over the background of the same name. `Game5:press` is
+  kept for the page while it's up and the page's choice is that press itself, without its sound; the game's own question
+  before New Game is answered by a `g.ask` of ours for that one call. After CONTINUE the background stays "titlesave" with
+  no `g.continue`: the season's card, the game's. Going back to the title loads every mod afresh: a driver must fetch
+  `exports._test` again.
+- **The New Game screens** (`newgame.lua`): the backgrounds "intro", "selector", "gender", "name". Juniper is the picture
+  the game's own drawing has just made (`intro.image`, it's running underneath); the boy and the girl are the pictures of
+  its turning model (`int_main_m.2` / `_f.2`, both loaded by a pose at its halfway frame); Cheren and Bianca its cells.
+- Tests `tests/gen5_host_test.lua`, `tests/gen5_title_test.lua [black|white]`, `tests/gen5_dialogue_test.lua [black|white]`, `tests/gen5_scenes_test.lua [black|white]`, `tests/gen5_battlepad_test.lua [black|white]`, `tests/gen5_battleui_test.lua [black|white]`, `tests/gen5_menus_test.lua [black|white]`, `tests/gen5_models_test.lua [black|white]` (every page of the Pokedex, and the engine's
   save check after each model's changes; `DEX=1` prints pages).
 
 ## HeartGold and SoulSilver (2026-12-30)

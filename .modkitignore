@@ -125,6 +125,7 @@ tests/gen5_menus_test.lua
 tests/gen5_battleui_test.lua
 tests/gen5_dialogue_test.lua
 tests/gen5_scenes_test.lua
+tests/gen5_title_test.lua
 tests/gen5_battlepad_test.lua
 tests/gen5_models_test.lua
 tests/gen4_host_test.lua

@@ -107,7 +107,9 @@ A preview too, and an early one: expect gaps, and keep a backup of your save.
   shown they're the game's own.
 - **Dialogue Boxes** (off unless you turn it on): what people say, signs, questions and lists of answers in WoobOS's look,
   with a box of their own for the Gym Leaders, the Elite Four, the Champion, Cheren and Bianca, N and Team Plasma.
-- **Still the game's own:** the title menu and the Town Map.
+- **Title Menu** (off unless you turn it on): Continue with your trainer, party and Badges on it, New Game, Mystery Gift and
+  Battle Competition; then Professor Juniper's introduction, with WoobOS's keyboard for your name.
+- **Still the game's own:** the Town Map.
 
 ## Item pictures on the Game Boy games
 
