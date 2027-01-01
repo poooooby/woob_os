@@ -3,7 +3,7 @@
 All notable changes to this mod are documented here, in
 [keep a changelog](https://keepachangelog.com/en/1.1.0/) format.
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-31
 
 A new look for every screen, battles, dialogue and the title included; the DS games, in beta; four themes after
 them; and buttons made for a thumb.
