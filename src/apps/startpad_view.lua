@@ -1,30 +1,36 @@
 -- The START menu's drawing (its state and the game's side of it: src/startpad.lua), in the touch battle panel's look
 -- (src/apps/battlepad_view.lua's buttons, lettering and ground): POKéMON across the top with the party on it, the rest
 -- of the game's rows as keys under it, three across, SAVE and CLOSE at the foot. On an upright screen a sheet over
--- the foot of the field, under the thumbs; on a wide one a panel down its right side.
+-- the foot of the field, under the thumbs; on a wide one a panel down its right side. On a second screen of the
+-- player's (src/ds/lower.lua) the whole of it: four across, no edge, nothing under it.
 --
 --   P = view(K, env, deps)   deps: V (an instance of battlepad_view's) ; words (Wd)
---   P.layout(ww, wh, safe) -> lay   { side, x, y, w, h (the keys' room, window units), gx, gy, gw, gh (the ground's) }
+--   P.layout(ww, wh, safe, full) -> lay   { side, full, x, y, w, h (the keys' room, window units), gx, gy, gw, gh (the
+--     ground's) } ; P.COLS: the keys across, as it was laid out
 --   P.draw(G, vp, lay, m, t) ; P.hitAt(x, y) -> id | nil ; P.inside(x, y) ; P.at(id) ; P.slotAt(x, y) -> the place in
---     the order nearest a point ; P.unit(x, y) -> its units ; P.flush()
+--     the order nearest a point ; P.unit(x, y) -> its units ; P.flush() ; P.ground(G, vp, m, t, page) -> w, h ; P.ink()
 --
 -- m: scene "menu" | "quit" | "save" (P.page(m, x0, w, top, foot, ink, t): src/apps/savepad_view.lua) ; slide 0..1 (how far in it is) ; sel, focus, pressId, pressK, enter, sweep, c1, c2 (as the
 --   battle's) ; place, money, note (words; note: the Safari's or the Pyramid's own, in the money's place) ; party (a key
 --   or nil: { label }), mons, bars[i] { k, egg, st, word } ; tiles[i] { label, color, glyph, other, cx, cy (kept here) }, nTiles ;
 --   top (the first row shown, eased) ; held (the tile picked up), hx, hy (the finger, units; nil: by buttons) ;
---   save, close, ask, yes, no (words; save nil: none)
+--   save, close, ask, yes, no (words; save nil: none) ; on a second screen: check (close is the A button: TALK, CHECK),
+--   dim ("keys": all but close ; "all")
 -- Ids: PARTY, SAVE, CLOSE, YES, NO ; LESS, MORE (rows above, below: the arrow keys, there only when there are some) ;
 -- TILE + i
 
 local floor, max, min, ceil, abs, sin = math.floor, math.max, math.min, math.ceil, math.abs, math.sin
 local WHITE = { 255, 255, 255 }
 local GREEN, BLUE, GREY, RED = { 20, 186, 92 }, { 30, 116, 255 }, { 88, 100, 128 }, { 244, 44, 54 }
+local ROSE = { 232, 66, 116 }
 local PARTY, SAVE, CLOSE, YES, NO, LESS, MORE, TILE = 1, 2, 3, 4, 5, 6, 7, 100
-local COLS, M, GAP = 3, 8, 5
-local MOST_ROWS = 3
+local M, GAP = 8, 5
+local SHEET, WHOLE = { cols = 3, rows = 3, foot = 19 }, { cols = 4, rows = 2, foot = 23 }   -- (keys across, rows at most)
 local PEEK = 0.36   -- (more rows than fit: how much of the next one shows)
 local RIM = 5       -- (the drawer's edge, over the field)
 local PAGE = { portraitAspect = 99, portraitWidth = 180, portraitHeight = 156, height = 100, minWidth = 180, maxWidth = 180 }
+-- (a second screen's: 4:3)
+local LOWER = { portraitAspect = 0, portraitWidth = 200, portraitHeight = 150, height = 150, minWidth = 200, maxWidth = 200 }
 local CONTENT = 208
 local DARK, DUSK = { 4, 44, 26 }, { 34, 32, 52 }
 -- (a condition's colour: poisoned, paralysed, asleep, frozen, burned ; white words read on each)
@@ -32,10 +38,10 @@ local COND = { { 160, 64, 170 }, { 196, 144, 0 }, { 100, 108, 150 }, { 40, 144, 
 local HP = { { 176, 255, 96 }, { 255, 214, 40 }, { 255, 96, 84 } }
 
 -- HeartGold's and SoulSilver's: every key's colour calmed, with some of the theme's own in it (warm gold, cool silver), and
--- the page behind them, two colours (rim: the drawer's edge too ; gold is gold already)
+-- the page behind them, two colours
 local CALM = {
   heartGold = { tint = { 176, 122, 70 }, sat = 0.74, page = { { 206, 168, 104 }, { 168, 118, 84 } } },
-  soulSilver = { tint = { 84, 108, 156 }, sat = 0.66, rim = true, page = { { 92, 116, 158 }, { 66, 104, 132 } } },
+  soulSilver = { tint = { 84, 108, 156 }, sat = 0.66, page = { { 92, 116, 158 }, { 66, 104, 132 } } },
 }
 local function calm(c, by)
   local out = {}
@@ -59,11 +65,20 @@ return function(K, env, deps)
     return got
   end
   local page = {}
-  local P = { PARTY = PARTY, SAVE = SAVE, CLOSE = CLOSE, YES = YES, NO = NO, LESS = LESS, MORE = MORE, TILE = TILE, COLS = COLS }
+  local P = { PARTY = PARTY, SAVE = SAVE, CLOSE = CLOSE, YES = YES, NO = NO, LESS = LESS, MORE = MORE, TILE = TILE, COLS = SHEET.cols }
+  local shape = SHEET
   local g = { x = 0, y = 0, w = 1, h = 1, tw = 1, th = 1, rows = 1 }   -- (the tiles' room, for slotAt)
 
   local lay = {}
-  function P.layout(ww, wh, sx, sy, sw, sh)
+  function P.layout(ww, wh, sx, sy, sw, sh, full)
+    shape = full and WHOLE or SHEET
+    P.COLS = shape.cols
+    lay.full = full == true
+    if full then
+      lay.side, lay.x, lay.y, lay.w, lay.h = false, 0, 0, ww, wh
+      lay.gx, lay.gy, lay.gw, lay.gh = 0, 0, ww, wh
+      return lay
+    end
     local side = ww > wh * 0.95
     lay.side = side
     if side then
@@ -90,6 +105,11 @@ return function(K, env, deps)
       local d = reach * (1 - (i - 1) / n)
       if side then G.rectangle("fill", gx - d, 0, d, vp.height) else G.rectangle("fill", 0, gy - d, vp.width, d) end
     end
+  end
+
+  local function veil(G, vp)
+    G.setColor(0, 0, 0, 0.46)
+    G.rectangle("fill", 0, 0, vp.width, vp.height)
   end
 
   local cur
@@ -175,8 +195,7 @@ return function(K, env, deps)
   local function rim(l, gx, gy, gw, gh)
     local Lk = K.look and K.look()
     local P = Lk and Lk.PAPER[K.themeName()]
-    local c, own = Lk and Lk.frame3(P) or K.UI.accent, CALM[K.themeName()]
-    if own and own.rim then c = V.tone(c) end
+    local c = Lk and Lk.edge(Lk.frame3(P)) or K.UI.accent
     local x, y, w, h, bx, by, bw, bh
     if l.side then
       x, y, w, h = gx - RIM, gy - 6, RIM, gh + 12
@@ -205,6 +224,7 @@ return function(K, env, deps)
   end
 
   local function tiles(m, x0, w, y, h, dt, t)
+    local COLS, MOST_ROWS = shape.cols, shape.rows
     local n = m.nTiles
     local all = ceil(n / COLS)
     local rows = max(1, min(MOST_ROWS, all))
@@ -275,26 +295,27 @@ return function(K, env, deps)
     cur = m
     local dt = last and max(0, min(0.1, t - last)) or 0
     last = t
-    local off = 1 - (m.slide or 1)
+    local full = l.full
+    local off = full and 0 or 1 - (m.slide or 1)
     -- (its edge and grip off the screen with it)
     local past = (RIM + 5) * (P.sc or 4)
     local dx, dy = l.side and off * (l.gw + past) or 0, l.side and 0 or off * (l.gh + past)
-    shade(G, vp, l.side, l.gx + dx, l.gy + dy, m.slide or 1)
+    if not full then shade(G, vp, l.side, l.gx + dx, l.gy + dy, m.slide or 1) end
     VP.width, VP.height = vp.width, vp.height
     AREA[1], AREA[2], AREA[3], AREA[4] = l.x + dx, l.y + dy, l.w, l.h
-    local pw, ph = V.begin(G, VP, AREA, m, t, PAGE)
+    local pw, ph = V.begin(G, VP, AREA, m, t, full and LOWER or PAGE)
     local sc = K.sc
-    local lip = RIM * sc
+    local lip = full and 0 or RIM * sc
     V.setBounds(l.gx + dx - (l.side and lip or 0), l.gy + dy - (l.side and 0 or lip), l.gw + lip, l.gh + lip)
     -- (the ground: from the window's edge to its other, past the last safe row)
     local own = CALM[K.themeName()]
     page.c1, page.c2 = own and own.page[1] or m.c1, own and own.page[2] or m.c2
     V.ground(page, (l.gx + dx - K.ox) / sc, l.gw / sc, (l.gh + 2) / sc, ph, true, (l.gy + dy - K.oy) / sc)
-    rim(l, (l.gx + dx - K.ox) / sc, (l.gy + dy - K.oy) / sc, l.gw / sc, l.gh / sc)
+    if not full then rim(l, (l.gx + dx - K.ox) / sc, (l.gy + dy - K.oy) / sc, l.gw / sc, l.gh / sc) end
     local w = min(pw, CONTENT)
     local x0 = (pw - w) / 2
     local retro = K.retro()
-    local ink = K.pale() and not retro and DUSK or WHITE
+    local ink = P.ink()
     -- (Retro's head is a dark strip, its page a pale one)
     local pageInk = K.pale() and DUSK or ink
     -- the head: where you are, your money (or what the Safari Zone says)
@@ -322,7 +343,7 @@ return function(K, env, deps)
       P.sc = sc
       return
     end
-    local fh = 19
+    local fh = shape.foot
     local ky = top
     if m.party then
       local kh = min(48, (foot - top - fh) * 0.36)
@@ -338,14 +359,32 @@ return function(K, env, deps)
       V.button(m, SAVE, x0 + M, y, sw, fh, 7, BLUE, "glyph", "database", fh * 0.72, 0.9, 0.5, 0.5)
       V.word(m.save, x0 + M, y + fh / 2, 11, BLUE, "center", sw, sw * 0.62)
     end
+    -- (what can't be pressed now, darkened: a script's going on, or something of ours is up on the other screen)
+    if m.dim == "keys" then veil(G, vp) end
     V.flat()
-    V.button(m, CLOSE, x0 + w - M - cw, y, cw, fh, 7, GREY)
-    V.word(m.close, x0 + w - M - cw, y + fh / 2, 9, GREY, "center", cw, cw - 6)
+    local c = m.check and ROSE or GREY
+    V.button(m, CLOSE, x0 + w - M - cw, y, cw, fh, 7, c)
+    V.word(m.close, x0 + w - M - cw, y + fh / 2, 9, c, "center", cw, cw - 6)
+    if m.dim == "all" then veil(G, vp) end
     P.sc = sc
   end
 
+  -- (another page on the second screen, on the same ground, in units of its own)
+  function P.ground(G, vp, m, t, units)
+    VP.width, VP.height = vp.width, vp.height
+    AREA[1], AREA[2], AREA[3], AREA[4] = 0, 0, vp.width, vp.height
+    local pw, ph = V.begin(G, VP, AREA, m, t, units)
+    V.setBounds(0, 0, vp.width, vp.height)
+    local own = CALM[K.themeName()]
+    page.c1, page.c2 = own and own.page[1] or m.c1, own and own.page[2] or m.c2
+    V.ground(page, 0, pw, ph + 2 / K.sc, ph, true, 0)
+    return pw, ph
+  end
+  -- (words at its head: Retro's is a dark strip)
+  function P.ink() return K.pale() and not K.retro() and DUSK or WHITE end
   function P.unit(x, y) return (x - K.ox) / (P.sc or 1), (y - K.oy) / (P.sc or 1) end
   function P.slotAt(x, y, n)
+    local COLS = shape.cols
     local c = max(0, min(COLS - 1, floor((x - g.x + GAP / 2) / (g.tw + GAP))))
     local r = max(0, min((g.all or 1) - 1, floor((y - g.y + GAP / 2) / (g.th + GAP) + (g.top or 0))))
     return max(1, min(n, r * COLS + c + 1))

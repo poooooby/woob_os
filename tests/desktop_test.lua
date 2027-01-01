@@ -844,7 +844,7 @@ do
     for _, r in ipairs(inv.pcRows(ms)) do if r.id == tmId then pcName = r.name end end
     T.eq(pcName, name, "and the PC's side")
     stor.items[#stor.items] = nil
-    T.eq(Mt.nameOf(POTION), ItemsData.info(POTION).name, "anything else: its own name")
+    T.eq(Mt.nameOf(POTION), "Potion", "anything else: its own name, in a name's case")
   else
     T.check(false, "a TM in the game's items")
   end
@@ -1001,6 +1001,32 @@ do
     Kt.text(f .. " " .. f .. " " .. f, 0, 0, 5, Kt.UI.ink, "left", 10)
   end)
   T.check(ok, "texts with signs draw: one line, centred, wrapped")
+end
+-- (what's chosen: a key dark enough for its white words in every theme ; held, its words keep their own ink)
+do
+  local Kt = X._test.kit
+  local was = Kt.themeName()
+  local function lum(c)
+    local function l(v) v = v / 255 return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+    return 0.2126 * l(c[1]) + 0.7152 * l(c[2]) + 0.0722 * l(c[3])
+  end
+  local hues = { Kt.UI.accent, { 255, 149, 0 }, { 255, 204, 0 }, { 52, 199, 89 }, { 240, 240, 240 }, { 30, 30, 40 } }
+  for _, theme in ipairs(Kt.THEME_LIST) do
+    Kt.setTheme(theme)
+    local ok = true
+    for _, c in ipairs(hues) do ok = ok and 1.05 / (lum(Kt.deep(Kt.accented(c))) + 0.05) >= 3.35 end
+    T.check(ok, theme .. ": white reads on a chosen row's key, whatever its colour")
+    local b = Kt.R(0, 0, 40, 10)
+    T.check(Kt.chosen(b, 3, hues[2], true) == Kt.WHITE and Kt.chosen(b, 3, hues[2], false) == nil
+      and Kt.chosen(b, 3, nil, true, "cell") == Kt.WHITE and Kt.chosen(b, 3, nil, false, "card") == nil, theme .. ": chosen and held")
+    -- (and the money beside it, in the words' face, which takes a colour as it is)
+    local keep, got = Kt.look, nil
+    Kt.look = function() return { width = function() return 10 end, word = function(...) got = select(10, ...) return true end } end
+    D.purse(1200, 0, 0, 5, { 28, 28, 30 })
+    Kt.look = keep
+    T.check(got and (Kt.pale() and lum(got) < 0.2 or not Kt.pale() and lum(got) > 0.5), theme .. ": the money in an ink that shows")
+  end
+  Kt.setTheme(was)
 end
 -- (headless the cart's font isn't there, and the engine's glyph draw tries loading it again on
 -- every call: a stand-in for the Pokédollar sign while measuring; the probe measures the real one)
@@ -4426,7 +4452,7 @@ do
     local other = Rs.make({ items = { POTION }, session = s })
     Items.info, Map.currentDef = info0, def0
     T.check(en and other and en.theme and other.theme == en.theme, "a translated Potion's floor keeps its look")
-    T.check(other and other.tabs()[1].rows[1].name == "ZTRANK", "its name is the translation's")
+    T.check(other and other.tabs()[1].rows[1].name == "Ztrank", "its name is the translation's")
   end
   local closedN = 0
   s.money = 5000
@@ -4651,24 +4677,35 @@ do
   local lang0 = I.code()
   T.check(Tf.letters("ja"):find("\227\129", 1, true) ~= nil and Tf.letters("fr"):find("\195\169", 1, true) ~= nil
           and not Tf.letters("en"):find("\227", 1, true), "a language's letters: kana for Japanese, é for French")
-  -- (a stand-in for the fonts' own glyphs: only DotGothic16 has kana)
-  Tf.coverWith(function(face, need) return face.id == "dotgothic" or not need:find("[\227-\233]") end)
+  -- (a stand-in for the fonts' own glyphs: only Galmuri11 and DotGothic16 have kana)
+  Tf.coverWith(function(face, need) return face.id == "galmuri" or face.id == "dotgothic" or not need:find("[\227-\233]") end)
   Tf.forget()
   E.setLanguage("ja")
-  T.eq(table.concat(Tf.choices(), ","), "inter,dotgothic", "Japanese: Inter and DotGothic16 offered")
+  T.eq(table.concat(Tf.choices(), ","), "inter,galmuri,dotgothic", "Japanese: Inter, Galmuri11 and DotGothic16 offered")
   E.setLanguage("en")
   T.eq(#Tf.choices(), 6, "English: all six offered")
   local asked, nf0 = {}, G.newFont
   G.newFont = function(a, ...) asked[#asked + 1] = type(a) == "string" and a:match("[^/]+$") or "-" return nf0(a, ...) end
-  E.setSetting("typeface", "pixelify")
+  E.setSetting("typeface", "galmuri")
   Kt.width("a size no other check uses either", 41.3)
+  Kt.bold("and bold at it", 0, 0, 41.3, Kt.WHITE)
   G.newFont = nf0
-  T.check(Tf.id() == "pixelify" and asked[1] == "PixelifySans-Regular.ttf", "Pixelify Sans chosen: its fonts on the kit ("
+  T.check(Tf.id() == "galmuri" and asked[1] == "Galmuri11-Regular.ttf", "Galmuri11 chosen: its fonts on the kit ("
           .. tostring(asked[1]) .. ")")
+  T.eq(asked[2], "Galmuri11-SemiBold.ttf", "  and its bold's")
+  local behind = 0
+  local font = { setFallbacks = function(_, ...) behind = select("#", ...) end }
+  Tf.fallback(font, 43, false, false)
+  T.eq(behind, 2, "behind the regular: Inter and Plain Pixel")
+  Tf.fallback(font, 43, false, true)
+  T.eq(behind, 3, "behind the bold: the regular too, for kanji and Hangul")
+  T.check(Tf.money(), "it has a Pokédollar sign of its own")
   E.setLanguage("ja")
-  T.eq(Tf.id(), "inter", "Japanese, which it can't write: Inter while it's chosen")
+  T.eq(Tf.id(), "galmuri", "Japanese: Galmuri11 writes it")
+  E.setSetting("typeface", "nunito")
+  T.eq(Tf.id(), "inter", "Japanese, which Nunito can't write: Inter while it's chosen")
   E.setLanguage("en")
-  T.eq(Tf.id(), "pixelify", "back to English: Pixelify Sans again")
+  T.eq(Tf.id(), "nunito", "back to English: Nunito again")
   E.setSetting("typeface", "inter")
   T.eq(Tf.id(), "inter", "Inter again")
   -- (none chosen: Rubik, the face in use from the start; Inter in a language it can't write)
@@ -4681,29 +4718,79 @@ do
   -- (a Retro theme brings its pixel face once, and leaving gives the face back -- unless the player chose one)
   E.setSetting("theme", "light")
   E.setSetting("theme", "retro")
-  T.check(Set.get("typeface") == "pixelify" and Tf.id() == "pixelify", "into Retro with none chosen: Pixelify Sans")
+  T.check(Set.get("typeface") == "galmuri" and Tf.id() == "galmuri", "into Retro with none chosen: Galmuri11")
   E.setSetting("theme", "light")
   T.check(Set.get("typeface") == "rubik" and Tf.id() == "rubik", "out of Retro: Rubik again")
   E.setSetting("typeface", "inter")
   E.setSetting("theme", "retro")
-  T.check(Set.get("typeface") == "pixelify" and Tf.id() == "pixelify", "into Retro with Inter: Pixelify Sans")
+  T.check(Set.get("typeface") == "galmuri" and Tf.id() == "galmuri", "into Retro with Inter: Galmuri11")
   E.setSetting("theme", "retroDark")
-  T.eq(Tf.id(), "pixelify", "Retro to Retro Dark: the same face")
+  T.eq(Tf.id(), "galmuri", "Retro to Retro Dark: the same face")
   E.setSetting("theme", "dark")
   T.check(Set.get("typeface") == "inter" and Tf.id() == "inter", "out of Retro: Inter again")
   E.setSetting("typeface", "nunito")
   E.setSetting("theme", "retro")
   T.eq(Tf.id(), "nunito", "into Retro with a face chosen: it stays")
-  E.setSetting("typeface", "pixelify")
+  E.setSetting("typeface", "galmuri")
   E.setSetting("theme", "light")
-  T.eq(Tf.id(), "pixelify", "out of Retro with a pixel face the player chose: it stays")
+  T.eq(Tf.id(), "galmuri", "out of Retro with a pixel face the player chose: it stays")
   E.setSetting("typeface", "inter")
   E.setLanguage("ja")
   E.setSetting("theme", "retro")
-  T.check(Set.get("typeface") == "dotgothic" and Tf.id() == "dotgothic", "into Retro in Japanese: DotGothic16")
+  T.check(Set.get("typeface") == "galmuri" and Tf.id() == "galmuri", "into Retro in Japanese: Galmuri11 too")
+  E.setSetting("theme", "light")
+  T.eq(Tf.id(), "inter", "and Inter again")
+  -- (a language file with letters Galmuri11's file leaves out)
+  Tf.coverWith(function(face) return face.id == "dotgothic" end)
+  Tf.forget()
+  E.setSetting("theme", "retro")
+  T.check(Set.get("typeface") == "dotgothic" and Tf.id() == "dotgothic", "into Retro where Galmuri11 lacks a letter: DotGothic16")
   E.setSetting("theme", "light")
   T.eq(Tf.id(), "inter", "and Inter again")
   E.setLanguage(lang0)
+end
+
+-- ------- a saved Pixelify Sans is Galmuri11 from the start, however it came to be chosen; the way out of Retro works
+do
+  local make = dofile("mods/woob_os/src/typefaces.lua")
+  local function start(saved)
+    local Tf = make({
+      setting = function(key, default) if saved[key] == nil then return default end return saved[key] end,
+      save = function(key, v) saved[key] = v end, code = function() return "en" end, raw = function() return {} end,
+    })
+    Tf.coverWith(function() return true end)
+    Tf.forget()
+    Tf.refresh()
+    return Tf
+  end
+  for _, back in ipairs({ "rubik", "inter" }) do
+    local s = { theme = "retro", typeface = "pixelify", typefaceAuto = "pixelify", typefaceBack = back, typefaceStyle = "retro" }
+    local Tf = start(s)
+    T.check(Tf.id() == "galmuri" and s.typeface == "galmuri", "saved with a Retro theme: Galmuri11, in the settings too")
+    Tf.themeChanged("retro")
+    T.eq(Tf.id(), "galmuri", "  still, once the theme is applied")
+    Tf.themeChanged(false)
+    T.check(Tf.id() == back and s.typeface == back and s.typefaceAuto == "", "  out of Retro: " .. back .. " again")
+    Tf.themeChanged("retro")
+    T.check(Tf.id() == "galmuri" and s.typefaceBack == back, "  and into it: Galmuri11")
+  end
+  local s = { typeface = "pixelify", typefaceStyle = "retro", typefaceAuto = "" }
+  local Tf = start(s)
+  T.check(Tf.id() == "galmuri" and s.typeface == "galmuri", "chosen by hand: Galmuri11, in the settings too")
+  Tf.themeChanged("retro")
+  Tf.themeChanged(false)
+  T.check(Tf.id() == "galmuri" and s.typeface == "galmuri", "  out of Retro: it stays")
+  s = { typeface = "pixelify" }
+  Tf = start(s)
+  Tf.themeChanged(false)
+  T.check(Tf.id() == "galmuri" and s.typefaceAuto == nil, "chosen by hand in Light: Galmuri11")
+  s = { typeface = "nunito", typefaceAuto = "pixelify", typefaceBack = "rubik", typefaceStyle = "retro" }
+  Tf = start(s)
+  Tf.themeChanged("retro")
+  Tf.themeChanged(false)
+  T.eq(Tf.id(), "nunito", "another face chosen since, in Retro: it stays")
+  s = { typeface = "no such face" }
+  T.check(start(s).id() == "rubik" and s.typeface == "no such face", "an id nobody knows: Rubik, the setting left alone")
 end
 
 -- ------- the atlas (assets/ui_atlas.png, made by tools/build_atlas.py): its map and the picture agree

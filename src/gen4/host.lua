@@ -47,6 +47,9 @@ return function(mod, deps)
     local ok, both = pcall(C.dual, g.options)
     return not ok or both == true
   end
+  -- (the game's own fades over its lower screen, in that screen's 256 x 192)
+  function H.fading(g) return (g.fade or g.shade or g.motion and g.motion.opacity) and true or false end
+  function H.drawFade(_, g) if g.hud and g.hud.fade then g.hud:fade(g, true) end end
   function H.gameId()
     local cur = H.game()
     local v = type(cur) == "table" and tostring(cur.version or "") or ""

@@ -13,7 +13,7 @@
 --   Kb.put(kb, text, page, key, clock) -> false where it has no such key: what another keyboard for the same name shows, on this one
 --   Kb.nav(kb, dx, dy)                (the D-pad over the keys)
 --   Kb.len(kb) -> letters typed ; Kb.keys(kb) -> the page's key count
---   Kb.height(w) -> the sheet's height ; Kb.draw(kb, x, y, w, clock, hit, okWord) (hit + k: a key's tap)
+--   Kb.height(w, keyH) -> the sheet's height (keyH, kb.keyH: its keys' own, where there's more room) ; Kb.draw(kb, x, y, w, clock, hit, okWord) (hit + k: a key's tap)
 
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 
@@ -192,13 +192,13 @@ return function(K, T)
   end
 
   -- (the sheet: the field over four rows of keys)
-  local function sizes()
+  local function sizes(keyH)
     local g = K.textScale() - 1
     -- (a phone's keys: as tall as they are wide, near enough)
-    return K.tall() and max(13, 9 + g * 3) or 9 + g * 3, 1.8, 12 + g * 3
+    return keyH or K.tall() and max(13, 9 + g * 3) or 9 + g * 3, 1.8, 12 + g * 3
   end
-  function Kb.height(w)
-    local kh, gap, fh = sizes()
+  function Kb.height(w, keyH)
+    local kh, gap, fh = sizes(keyH)
     return 3 + fh + 3 + 4 * kh + 3 * gap + 3
   end
 
@@ -234,8 +234,8 @@ return function(K, T)
   -- the sheet at x, y, w wide (the field, then the keys) -> its height
   function Kb.draw(kb, x, y, w, clock, hit, okWord, place)
     local G = K.graphics()
-    local kh, gap, fh = sizes()
-    local h = Kb.height(w)
+    local kh, gap, fh = sizes(kb.keyH)
+    local h = Kb.height(w, kb.keyH)
     local sb = K.R(x, y, w, h)
     K.glass(sb, 6, 0.95)
     K.addHit(sb, "win", 0)

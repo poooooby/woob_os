@@ -442,15 +442,7 @@ return function(ctx, env)
     -- (the chosen row's highlight, gliding from row to row)
     if mv.selY == nil then mv.selY = st.cursor else mv.selY = K.approach(mv.selY, st.cursor, dt, 24) end
     local hb = K.R(x + 1, y + (mv.selY - 1 - top) * rowH + 0.5, w - 2, rowH - 1)
-    if focused and K.plate(hb, 3, UI.accent) then
-    elseif focused then
-      K.col(UI.accent)
-      K.box("fill", hb, 3)
-    elseif not K.wash(hb, 3) then
-      K.col(WHITE, 0.7)
-      K.box("fill", hb, 3)
-      K.ring(hb, 3, WHITE, 0.9, 0.3)
-    end
+    K.chosen(hb, 3, UI.accent, focused)
     local since = clock - mv.listAt
     local first = floor(top) + 1
     for i = first, min(#st.rows, first + st.visible) do

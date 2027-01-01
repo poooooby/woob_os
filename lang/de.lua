@@ -192,6 +192,7 @@ return {
     ["settings.opt.gearMenus"] = "Kanto-Gear-Kampfmenüs",
     ["settings.opt.touchBattle"] = "Touch-Kampf",
     ["settings.opt.touchStart"] = "Touch-START-Menü",
+    ["settings.opt.secondScreen"] = "Unterer Bildschirm",
     ["settings.opt.dialogueBoxes"] = "Dialogfenster",
     ["settings.opt.battleUi"] = "Kampfanzeige",
     ["settings.opt.battleNumbers"] = "Schadenszahlen",

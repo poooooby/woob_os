@@ -145,7 +145,7 @@ return function(mod)
                titleShaders = loadSibling(mod, "src/title_shaders.lua"), titlePort = loadSibling(mod, "src/title_gen3.lua"),
                newGame = loadSibling(mod, "src/newgame.lua"), newGameView = loadSibling(mod, "src/apps/newgame_view.lua"), newGamePort = loadSibling(mod, "src/newgame_gen3.lua"),
                savePad = loadSibling(mod, "src/savepad.lua"), saveView = loadSibling(mod, "src/apps/savepad_view.lua"),
-               dialogue = loadSibling(mod, "src/dialogue.lua"), dialogueView = loadSibling(mod, "src/apps/dialogue_view.lua"),
+               dialogue = loadSibling(mod, "src/dialogue.lua"), dialogueView = loadSibling(mod, "src/apps/dialogue_view.lua"), counter = loadSibling(mod, "src/apps/counter_view.lua"), goods = loadSibling(mod, "src/goods.lua"),
                dialogueLooks = loadSibling(mod, "src/dialogue_looks.lua"), dialogueWho = loadSibling(mod, "src/dialogue_who.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua"), grounds = loadSibling(mod, "src/ground_shaders.lua"), look = loadSibling(mod, "src/look.lua"),
                battleUi = loadSibling(mod, "src/battleui.lua"), battleUiView = loadSibling(mod, "src/apps/battleui_view.lua"),
                battleUiShaders = loadSibling(mod, "src/battleui_shaders.lua"),
@@ -496,7 +496,7 @@ return function(mod)
   local function itemName(id)
     local I = engine("src.core.game3.items_data")
     local ok, name = pcall(I and I.displayName or error, id)
-    return ok and name and tostring(name) or tostring(id)
+    return ok and name and (T and T.titled or tostring)(name) or tostring(id)
   end
   local Wall = makeWall and makeWall({
     gameId = gameId,
@@ -517,8 +517,8 @@ return function(mod)
     haptic = function(kind) if SC.hp then SC.hp.play(kind) end end,
     itemIcon = itemIcon, monIcon = monIcon,
     prewarm = function(names, priority) if Sh then Sh.prewarm(names, priority) end end,
-    inv = makeInv and makeInv(engine, { titled = T and T.titled }), mb = makeMb and makeMb(engine), bx = makeBx and makeBx(engine, { titled = T and T.titled, placeWord = T and T.place }),
-    mart = makeMart and makeMart(engine, { save = mod.save }),
+    inv = makeInv and makeInv(engine, { titled = T and T.titled, told = T and T.told }), mb = makeMb and makeMb(engine, { T = T }), bx = makeBx and makeBx(engine, { titled = T and T.titled, told = T and T.told, placeWord = T and T.place }),
+    mart = makeMart and makeMart(engine, { save = mod.save, told = T and T.told }),
     monIconOf = monIconOf, monPic = monPic, forgetMon = forgetMon, log = warn, boxWall = boxWall, boxWallCount = boxWallCount, itemName = itemName,
     T = T, wall = Wall, gameId = gameId, wallpaper = wallpaper,
     language = function() return T and T.code() or "en" end,
@@ -608,6 +608,7 @@ return function(mod)
   -- R-Bay's market: this save's seed (its playthrough), the device's clock, WoobleDex's species
   if makeAuction then
     env.auction = makeAuction(engine, {
+      titled = T and T.titled,
       save = mod.save,
       now = os.time,
       seed = function(s)
@@ -696,6 +697,7 @@ return function(mod)
   -- the GTS: strangers' Pokémon (R-Bay's species and tiers), the deposit kept in the save
   if makeGts and env.auction and env.bx then
     env.gts = makeGts(engine, {
+      titled = T and T.titled,
       save = mod.save,
       now = os.time,
       seed = function(s) return env.auction and env.auction.seedOf and env.auction.seedOf(s) or 1 end,
@@ -1211,7 +1213,7 @@ return function(mod)
                                     image = function(path) return mod.assets:image(path) end })
   end
   if makeCondition and env.bx then env.condition = makeCondition(engine, { bx = env.bx, titled = T and T.titled }) end
-  if makeHall then env.hall = makeHall(engine) end
+  if makeHall then env.hall = makeHall(engine, { T = T }) end
   if makeOak then env.oak = makeOak(engine) end
   -- the Pokédex: the model (WoobleDex's Pokémon, forms and Gigantamax when it's on), the picture
   -- (Emerald's own front animation, else a breathing still) and the cry
@@ -1445,7 +1447,7 @@ return function(mod)
       end,
     }
   end
-  if makeDecorate then env.decorate = makeDecorate(engine) end
+  if makeDecorate then env.decorate = makeDecorate(engine, { told = T and T.told }) end
   if makeRibbons and env.condition and env.phone then
     env.ribbons = makeRibbons(engine, { family = env.phone.family, available = env.condition.available })
   end
@@ -1570,6 +1572,7 @@ return function(mod)
       return info.hour, info.minute
     end,
     -- the game's Pokédollar sign: glyph 0xB7 of the cart's own font, as tall as a px font
+    ownSign = Tf and Tf.money,
     currency = function(G, x, y, px, rgba)
       local Font = engine("src.ui.game3.frlg_font")
       if not (Font and Font.drawGlyph) then return nil end
@@ -1648,6 +1651,7 @@ return function(mod)
   env.glyph = Desktop.glyph
   -- (money in a window, with the game's sign: the Mart)
   env.amount = function(n, x, y, size, c, measure) return Desktop.amount(n, x, y, size, c, measure) end
+  env.purse = function(...) return Desktop.purse(...) end
   -- (an amount drawn at x, y -- x its right edge for align "right" / true, its middle for "center" -- or only
   -- measured with `measureOnly`; -> its width. The one way every window draws money)
   env.drawMoney = function(n, x, y, size, c, align, measureOnly)
@@ -1975,8 +1979,10 @@ return function(mod)
   if SC.dialogue and SC.dialogueView and SC.dialogueLooks and SC.dialogueShaders and SC.padWords then
     local okD, errD = pcall(function()
       local keys = SC.battleView(Kit, env, { words = SC.padWords, shaders = SC.battleShaders, log = SC.say })
-      SC.dlgView = SC.dialogueView(Kit, env, { words = SC.padWords, keys = keys, shaders = SC.dialogueShaders, log = SC.say })
-      SC.dlg = SC.dialogue(engine, { K = Kit, T = T, view = SC.dlgView, looks = SC.dialogueLooks, who = SC.dialogueWho, now = env.now,
+      SC.dlgView = SC.dialogueView(Kit, env, { words = SC.padWords, keys = keys, shaders = SC.dialogueShaders, counter = SC.counter, log = SC.say })
+      local goods = SC.goods and SC.goods(engine, { T = T, nameOf = env.inv and env.inv.nameOf,
+        inBag = function(id) return env.mart and env.mart.inBag(env.session and env.session(), id) or 0 end }) or nil
+      SC.dlg = SC.dialogue(engine, { K = Kit, T = T, goods = goods, view = SC.dlgView, looks = SC.dialogueLooks, who = SC.dialogueWho, now = env.now,
         haptic = env.haptic, omni = SC.omniOn, log = SC.say, has = Tf and Tf.has,
         on = function() return SC.tree.on("dialogueBoxes", false) end,
         tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end })
@@ -2382,7 +2388,7 @@ return function(mod)
     end
     -- (the options as a tree, without what this game hasn't got -- and, Kanto Gear on, the touch panel's)
     pcall(function()
-      SC.tree.define(mod, loadSibling(mod, "options.lua"), { pokegear = true, touchBattle = not env.touchBattle(),
+      SC.tree.define(mod, loadSibling(mod, "options.lua"), { pokegear = true, secondScreen = true, touchBattle = not env.touchBattle(),
         fieldCalls = not (env.phone and env.phone.family and env.phone.family() == "emerald") })
       SC.tree.keepNo(ev and ev.game, mod.id or "woob_os", Settings, env.setOption)
     end)

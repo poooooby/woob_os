@@ -22,6 +22,7 @@
 
 return function(engine, deps)
   local Bg = {}
+  local titled, told = deps.T and deps.T.titled or tostring, deps.T and deps.T.told or tostring
   local T, Inv = deps.T, deps.inv
   local function log(fmt, ...) if deps.log then pcall(deps.log, fmt, ...) end end
   local function call(f, ...)
@@ -98,9 +99,9 @@ return function(engine, deps)
       if id ~= 0 and (tonumber(qty[k]) or 0) > 0 then
         local info = call(Im.info, id)
         local pocket = call(Im.pocketOf, id) or "ITEMS"
-        local name = tostring(info and info.name or call(Im.displayName, id) or id)
+        local name = titled(info and info.name or call(Im.displayName, id) or id)
         rows[#rows + 1] = { id = id, qty = tonumber(qty[k]), slot = k, pocket = pocket, name = name, showQty = true,
-          desc = ((info and info.description) or ""):gsub("\\n", " "):gsub("\\p", " "):gsub("\n", " ") }
+          desc = told(info and info.description or "") }
       end
     end
     return rows

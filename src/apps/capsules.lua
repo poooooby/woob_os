@@ -571,9 +571,9 @@ return function(ctx, env)
       K.rise(e, 5)
       local b = K.R(cx, cy, cw, ch)
       local on = st.at == n
-      if not K.cell(b, 3.5, on) then
-        K.glass(b, 3.5, on and 0.85 or 0.42)
-      end
+      local here = on and st.mode ~= "pane"
+      if not here and not K.cell(b, 3.5, false) then K.glass(b, 3.5, 0.42) end
+      if on then K.chosen(b, 3.5, C.accent, here, "cell") end
       local r = min(cw, ch) / 2 - 2.4
       capsule(cx + cw / 2, cy + ch / 2, r, n, st.other == n and 0.55 or 1, clock)
       local f = facts(n)
@@ -581,7 +581,6 @@ return function(ctx, env)
         local s = min(cw, ch) * 0.52
         icon(f.mon, cx + cw - s * 0.92, cy + ch - s * 0.98, s, on and floor(clock * 4) % 2 or 0)
       end
-      if on then K.ring(b, 3.5, C.accent, (st.mode == "pane" and 0.4 or 0.75) + 0.25 * sin(clock * 5), 1) end
       K.settle(e)
       if st.mode ~= "wear" then K.addHit(b, "win", A.CAP + n) end
     end
@@ -609,7 +608,7 @@ return function(ctx, env)
     for i = 1, #list do
       local b = K.R(x + (i - 1) % 2 * (w + 2) / 2, y + top + floor((i - 1) / 2) * (ch + 2), (w - 2) / 2, ch)
       local on = st.who == i
-      if not K.cell(b, 3, on) then K.glass(b, 3, on and 0.85 or 0.45) end
+      if on then K.chosen(b, 3, C.accent, true) elseif not K.cell(b, 3, false) then K.glass(b, 3, 0.45) end
       local mon = list[i]
       local ok = not mon.capsule and not mon.egg
       local f = K.getFade()
@@ -619,9 +618,8 @@ return function(ctx, env)
       icon(mon, b[1] + 0.5, b[2] + (ch - s) / 2 - 0.5, s, on and floor(clock * 4) % 2 or 0)
       local name = info and info.name or ""
       local ns = K.fit(name, 4.2, b[3] - s - 2.5)
-      K.bold(name, b[1] + s + 1, b[2] + (ch - ns * 1.2) / 2, ns, C.ink)
+      K.bold(name, b[1] + s + 1, b[2] + (ch - ns * 1.2) / 2, ns, on and C.white or C.ink)
       K.setFade(f)
-      if on then K.ring(b, 3, C.accent, 0.75 + 0.25 * sin(clock * 5), 1) end
       K.addHit(b, "win", A.WHO + i)
     end
   end
@@ -691,7 +689,7 @@ return function(ctx, env)
       if not kind then break end
       local b = K.R(x + (i - 1) % cols * cw + 0.6, gy + floor((i - 1) / cols) * ch + 0.6, cw - 1.2, ch - 1.2)
       local on = st.side == "case" and st.kind == at and not st.hold
-      if not K.cell(b, 2.6, on) then K.glass(b, 2.6, on and 0.85 or 0.42) end
+      if on then K.chosen(b, 2.6, C.accent, true, "cell") elseif not K.cell(b, 2.6, false) then K.glass(b, 2.6, 0.42) end
       local left = Cp.owned(session(), kind)
       local s = min(b[4] - 1, b[3] * 0.55)
       K.themeHold(true)
@@ -699,8 +697,7 @@ return function(ctx, env)
       G.circle("fill", K.X(b[1] + 1 + s / 2), K.Y(b[2] + b[4] / 2), s / 2 * 0.94 * K.sc)
       K.themeHold(false)
       seal(kind, b[1] + 1 + s / 2, b[2] + b[4] / 2, s / 34, left > 0 and 1 or 0.3)
-      K.bold(num(left), b[1] + s + 1.4, b[2] + (b[4] - 4.6) / 2, K.fit(num(left), 3.8, b[3] - s - 2), left > 0 and C.ink or C.soft)
-      if on then K.ring(b, 2.6, C.accent, 0.75 + 0.25 * sin(clock * 5), 1) end
+      K.bold(num(left), b[1] + s + 1.4, b[2] + (b[4] - 4.6) / 2, K.fit(num(left), 3.8, b[3] - s - 2), on and C.white or left > 0 and C.ink or C.soft)
       K.addHit(b, "win", A.KIND + at)
     end
   end

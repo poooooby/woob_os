@@ -14,6 +14,8 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/apps/appstore.lua` | The App Store window: the removable apps, GET / OPEN, an app's page |
 | `src/desktop.lua` | The desktop: monitor, boot, menu bar, home grid with pages, dock, W menu, sheets, buttons / touch / mouse |
 | `src/shell.lua` | The PC menu takeover, the UI stack layer, the `render.hud` / `input.pointer` / `input.wheel` / `script.command` hooks, the touch pad hide |
+| `src/goods.lua` | What the cart's sellers outside a Mart have: each list's goods by its number, for the dialogue's counter |
+| `src/apps/counter_view.lua` | The dialogue's counter: a list of goods with pictures, prices, a description, what the player has |
 | `src/inventory.lua` | The item model: PC and Bag rows, withdraw / deposit / toss / sort (the PC's list; a Bag pocket's slots, as the game's own Bag moves them, except the pockets the game keeps sorted) through the engine's `Storage` and `Bag` |
 | `src/mailbox.lua` | The mail model: inbox and held rows, to Bag / give / take on the engine's mail pool |
 | `src/apps/items.lua` | The Items window: Bag \| PC commander |
@@ -2627,8 +2629,55 @@ the id and word the party menu uses; none for an egg or a fainted one.
   (`PHASE`, bank 40); an answer waits for its question and counts once (`sent`). `deps.note`: who's ringing, the
   contest's or the Safari Zone's Balls. Both screens shown: the game's own. Test `tests/gen4_startpad_test.lua`; drivers
   scratchpad `hg_start.lua`, `hg_start2.lua`.
+- **On a second screen of the player's own** (HeartGold / SoulSilver, Black / White): "The second screen" below.
 - **Checks:** `tests/startpad_test.lua [game]`; in the game, scratchpad `start_driver.lua` (NaviPlay as the third
   party; `PADCHECK=1` with `POKEPORT_TOUCH=1` for the touch pad -- NaviPlay hides the pad itself while its panel shows).
+
+### The second screen (the option `secondScreen`, "Lower Screen", on by default)
+
+HeartGold / SoulSilver and Black / White on a handheld with a second display of its own. The engine finds that display by itself
+(`src/core/ds/Companion.lua`), sends it the game's lower screen and gives touches back; the window has the upper one alone.
+`src/ds/lower.lua` (Lw, `X._test.lower`) puts pages of ours in that picture's place.
+
+- **When** (`Lw.on`): the option, `Companion.apart()` (the display has taken a picture) and `H.both(g)`. The engine closes
+  the display by itself when a mod wraps `render.compose / letterbox / output / zones`, as Kanto Gear does, so neither is
+  asked for by name. Both screens in one window (a phone, a computer) are the game's own.
+- **The picture**: `Companion.draw / update` are wrapped once per process (`Companion.__woobOsLower`, put to rest at
+  `session.ending`). The engine makes its canvas on the first draw at 512 x 384; `love.graphics.newCanvas` is stood in for
+  during that call alone, so it's 768 x 576 (`Lw.W`, `Lw.H`) and words are sharp. The engine keeps it: the game's own picture
+  is scaled to it whenever no page of ours is up, the option turned off included.
+- **How often**: the engine reads the canvas back for every picture it sends. A page is drawn 12 times a second while still
+  (`SLOW`), 30 while it says `busy()` or the game fades, and at once when its `mark()` changes; a draw left out sends nothing.
+- **A page** (`deps.pages`, the first whose `up()` is true): `{ id, up, draw(G, vp, t), busy, mark, pointer, tick, fades }`.
+  `vp.whole`: all of the picture is the page's, no safe area. One that returns false leaves the game's picture for that
+  frame; one that throws leaves it for good, logged once.
+- **Touches** come through the shell's `input.pointer` with the id `Lw.ID` ("companion"). The event's place is the one the
+  lower screen would have in the window, which a mod can't work out on Black / White (the engine's `Preferences` is a Gen 4
+  module, refused there): the place on the picture is noted from `SecondScreen.pollTouch`, stood in for during
+  `Companion.update` alone. While a window or a scene of ours is up on the other screen touches are swallowed.
+- **START on HeartGold / SoulSilver** is there whether the game's menu is open or not. Not open (`SM.idle`), `src/gen4/startpad.lua` reads
+  `game.lowerMenu`, and a key is a tap on the game's lower screen where that button is (`FieldMenu.touchLower`): what may be
+  pressed when, and a step finished first, is the game's. Another mod's entry has no button there and waits for the step
+  itself (`later`). CLOSE is the A button then, with the game's word for it (`SM.word`). While somebody speaks the keys are
+  dimmed but that one (`SM.dim` "keys") and every tap is the game's, which reads on. `Fm.what()` is nil, and the game's own
+  lower screen shown, in battles, contests, the Safari Zone, the Union Room, for questions and lists, and with the Dowsing
+  Machine. It doesn't ask for `touchStart`.
+- **START on Black / White** (`src/gen5/startpad.lua`, `deps.low`) is there while the game's menu is open; closed, that screen
+  is the game's (the C-Gear, or the panel it has before that), whose own tap opens the menu. `at()`'s fourth value: only to be
+  seen, as it fades into a page (`g.cover.view == "menu"`) or waits under a window of ours (`SM.dim` "all"), no button or tap
+  heard. Closed, the game's menu would slide off that screen for three frames: `menu.closeAt` is held back while it's drawn
+  (`on.look`). The ring only when a button opened it (`fingered()`: the engine lends the game a mouse while a finger is down
+  there). Coming back from a page its keys don't rise again (`Sp.onShow`, shown within `FRESH`).
+- **The fades** are the game's (`fades = true` on a page): `H.fading(g)`, `H.drawFade(G, g)` over 256 x 192, drawn over ours.
+- **The keyboard** (`src/ds/namepad.lua` Np, `X._test.namePad`) is the same page over a board per family, which is the game's
+  naming screen (`Nb.screen() -> screen, id, leaving`): `src/gen4/nameboard.lua` (`game.namingScreen`, shared with the New Game
+  screens) and `src/gen5/nameboard.lua` (`g.naming`, one object for every name: `pages`, made anew for each, is its id). Letters
+  are written into the game's own screen as they're typed, and OK is that screen's OK pressed. The buttons: `Naming.action`
+  (Gen 4) or `Game5.press` (Gen 5) wrapped, `__woobOsNamePad` on each.
+- **Checks**: `tests/gen4_lower_test.lua [heartgold|soulsilver]` and `tests/gen5_lower_test.lua [black|white]`, over the engine's
+  own Companion with a stand-in display. In the game: scratchpad `lw_run.sh <game> <tag> <w> <h>` with `DUAL=false` and `DRV=lw_drive.lua | lw2_drive.lua | lw3_drive.lua`
+  (`PART=`); `lw_lib.lua` stands in for the display, `REAL=1` opens the engine's second window; Black / White: `bw_all.sh <game> <tag> "<mod ids>"` with `DRV=bw_low.lua | bw_more.lua |
+  bw_who.lua`. Not seen on a real handheld.
 
 ## The modern menus
 
@@ -3124,22 +3173,46 @@ both `(size)` and `(file, size, ...)`; desktop_test checks the files and what th
 text: the game's dialogue, battle text and the engine's menus are the engine's (no font hook for mods).
 
 The other typefaces (Settings > Display > Typeface, setting `typeface`; `src/typefaces.lua` Tf, made in both mains
-before the kit): Pixelify Sans, DotGothic16 (kana and kanji: the Japanese one), Nunito, Rubik, Lexend, each in
+before the kit): Galmuri11 (the Retro themes'), DotGothic16, both with kana and kanji, Nunito, Rubik, Lexend, each in
 `assets/fonts/<dir>/` with its `OFL.txt`. `tools/build_fonts.py <dir>` makes them from Google Fonts' copies
-(github.com/google/fonts `ofl/<family>/`; needs `fonttools`, kept out of the system Python: a venv): LÖVE loads a
-variable font's default weight only, so each is cut to Regular 400 and SemiBold 600 (DotGothic16 has one weight: its
-bold is drawn twice a hair apart). Offered only with every letter the language's words use (`Tf.letters(code)`: the
+(github.com/google/fonts `ofl/<family>/`; Galmuri11 from its own release; needs `fonttools`, kept out of the system
+Python: a venv): LÖVE loads a variable font's default weight only, so each is cut to Regular 400 and SemiBold 600
+(DotGothic16 has one weight: its bold is drawn twice a hair apart; Galmuri11: below). Offered only with every letter the language's words use (`Tf.letters(code)`: the
 words' letters and digits, accented Latin, Greek, Cyrillic, kana, CJK, Hangul; not signs), asked of the face's
 rasterizer once per face and language (`love.font.newRasterizer(...):hasGlyphs`); Inter always (Plain Pixel writes
 its kana). A saved face the language lacks is Inter until it's back (`Tf.refresh`, on a language change, the setting,
 and once a second; `K.resetFaces` makes the kit's fonts again). What a face lacks (no arrows in any of them) comes from
-Inter of the same weight, then Plain Pixel (`Tf.fallback`). Their metrics differ from Inter's (ascent 0.92-1.16 em
+Inter of the same weight, then Plain Pixel (`Tf.fallback`). Their metrics differ from Inter's (ascent 0.94-1.16 em
 against 0.97, line height 1.19-1.45 against 1.21): `deps.metrics()` -> the kit lifts text by the ascent's difference
 (`lift`; `liftMid` where it's centred on the line height: the type badges, the plates) and sets each font's line
-height to Inter's (`setLineHeight`), so wrapped lines step the same. The row's chip shows short names (Pixelify,
-DotGothic). desktop_test checks the files, the offer by language (a stand-in for the glyphs), the kit's fonts from
+height to Inter's (`setLineHeight`), so wrapped lines step the same. The row's chip shows short names (DotGothic).
+A saved id that stands for another face (`MEANS` in typefaces.lua: `pixelify` is `galmuri`) is replaced in the settings
+when Tf is made, in `typeface`, `typefaceAuto` and `typefaceBack`: Settings reads the setting itself, and the way out of
+Retro compares the first two. desktop_test checks the files, the offer by language (a stand-in for the glyphs), the kit's fonts from
 the chosen face and Inter in a language it lacks; in-game, scratchpad `faces_driver.lua` (the settings file changes:
 put back from the run's backup).
+
+Galmuri11 (https://github.com/quiple/galmuri, OFL, no reserved name) is there for its digits: in Pixelify Sans 2 and 8, 6
+and 8, 5 and S were nearly the same picture, and players misread prices and HP. Measured as LÖVE draws them at 12 to 56
+px (the share of two glyphs' pixels that differ, the best of small shifts), 2/8, 2/Z, 5/S, 3/E, 6/8, S/2 and G/6 are 29 %
+apart or more in both weights, against 4 to 41 %; 8/B, which no number needs, 13 to 44 % against 2 to 12 %. `galmuri()` in
+`tools/build_fonts.py` makes its two files:
+
+- **The em is 14 dots, not 12,** with Inter's ascent and line height (0.97 and 1.21): its capitals are 11 dots tall, 0.92
+  of its own em, and would fill a row. So it's as wide as Rubik and its capitals stand on Inter's baseline, and neither the
+  kit nor code that centres a text by `getHeight()` needs to know. A dot is a whole number of pixels at 14, 28, 42 px;
+  between them FreeType's hinting evens the strokes out.
+- **Strokes a quarter of a dot thicker:** at 1080p a dot is two pixels, and grey captions came out thinner than in the
+  other faces. Not Hangul and kanji, which have a single dot between their strokes.
+- **SemiBold** is the same drawing, its upright strokes half a dot thicker again, each letter half a dot wider. Not
+  Galmuri11's own Bold: 6/8, 8/B and G/6 are 3 to 12 % apart there, and it lacks kana and the French ligature. Drawing the
+  Regular twice made small letters touch (the type badges).
+- **The ellipsis** is on the baseline: the source has it at mid height, as Japanese does.
+- **Letters:** Latin to Vietnamese, Greek, Cyrillic, kana, signs and arrows, JIS level 1's kanji and KS X 1001's Hangul,
+  1.56 MB; the SemiBold without kanji and Hangul, 0.21 MB: `part` in `FACES` puts the Regular behind it. Level 2's kanji
+  come from Plain Pixel; a language file that uses them gets DotGothic16 in the Retro themes.
+
+`Galmuri11-Bold.ttf` beside them is the battle panel's (`tools/build_battle_fonts.py`).
 
 ### The atlas: the types, badges, pockets, the Poké Ball, stars, signs and chips
 
@@ -3600,7 +3673,22 @@ answers to the game's box, whose font a translation can bring. A line too long t
 `lang_driver.lua`.
 
 **Taps** set the game's own cursor and press A. Left to the game: battles, the Day Care's list, the Battle Frontier's
-exchange counters.
+exchange counters (Emerald's scrolling lists 3 to 6, 9 and 10: `SCROLLS` has the others).
+
+**Lists.** Up to `KEYS` (4) answers without a price are keys; more, or any with a price, are rows on the counter
+(`src/apps/counter_view.lua`, `deps.counter` of the view: Gen 3 only, the others keep keys and boxes).
+- `priced` splits "FRESH WATER ₽200" in name and price (`M.tails`); rows that don't all have one but the way out are no
+  goods and are joined again. Its thousands are grouped. `M.dear` marks what the player can't pay.
+- `src/goods.lua`: `Gs.of(game, list, id, rows)` says what each row is, for the picture, the words and the number in the
+  Bag. A list is known by its number, how many rows it has and their prices, never by its words: another mod's list, or a
+  cart's list a mod changed, has no goods and is plain rows.
+- The list scrolls on its own (`M.scroll`), starting where the game's stands, and the game's cursor follows the choice, so
+  the rows past the game's window can be reached. A drag moves it after `SLOP`, the arrows by a page less a row, and turning the
+  phone keeps the chosen row in view. A first touch on goods chooses, the next takes; the way out goes at once.
+- The cross presses B (`Dg.tap("b")`) and is there only when the game takes a B (`M.leave`).
+- On its side: a card beside the rows, 7 at most. Upright: 5 rows at the right edge with the words under them, never the
+  whole width (the owner: the place has to stay in view). The money, coins or powder box sits on its top edge
+  (`Cv.purse`, `M.purse`); a second one stands over it upright.
 
 **HeartGold / SoulSilver** (`src/gen4/dialogue.lua`, the same page, looks and scenes):
 
@@ -3999,6 +4087,27 @@ outlined lettering, a dark tab board; Retro's on a grid of pixels.
 - Paper that is paper (Mail's letter) and a gold that must stay one (Condition's sheen) are drawn under `K.themeHold`.
 - The Casino's lobby, Cage and Prize Vault keep their terminal look; only their buttons are the shared keys.
 
+**What's chosen** (the owner picked this of three looks): `K.chosen(b, rad, c, here, kind)` draws it everywhere; never a
+ring or a tint of a window's own.
+- `here`: the cursor is on it. A filled key in c (nil: the screen's colour), darkened by `K.deep` until white reads on it
+  (3.4 to 1). It answers white, the ink of everything on the row: the price, the number, the time left too.
+- Not `here`: still chosen, while a menu over it or another pane is used. A tint with a bar at both ends (a menu often
+  covers the left one); it answers nil, the words keep their ink.
+- `kind`: nil a row, `"cell"` on a picture (a white line round it), `"card"`, `"night"` a row on a dark pane in any theme.
+- A key that glides from row to row: a row's words turn white when it has come half way (`abs(mv.curY - i) < 0.5`).
+- `K.selection` is the same, for a menu's rows; `K.focusRing` stays for buttons, which are keys already. The Casino and
+  the slots keep their own.
+
+**Frames, names and money** (the same in every theme):
+- `Lk.edge(c)`: the colour of a frame round a message, a menu or the START menu: the theme's metal in HeartGold and
+  SoulSilver, else c. `Lk.edge(c, true)` for a key with white words on it, darker in HeartGold.
+- A name from the cart goes through `T.titled`, a Pokémon's through `T.called(name, own)` (a nickname is left as typed), a
+  description through `T.told` (one line, its shouted names in a name's case). Commands on keys and what people say are
+  as they are written.
+- Money: the sign is the typeface's own ₽ (`Tf.money()`; the cart's glyph for the faces without one). What the player has
+  is in the display face (`D.purse`, `env.purse`), a price in a row in the reading face, both in the colour of the words
+  on that surface.
+
 ### The DS games' themes (2026-12-31)
 
 HeartGold / SoulSilver and Unova White / Black (`theme` `heartGold` 5, `soulSilver` 6, `black` 7, `white` 8; offered in
@@ -4105,12 +4214,12 @@ Retro and Retro Dark (`theme` `retro` / `retroDark`, the kit's themes 3 and 4) a
   goes down on the plate where it fell and lifted off. desktop_test: both themes draw, an item each way under
   0.3 KB a frame, the queue empties; in-game, scratchpad `padlift_driver.lua`.
 - **The typeface:** `Tf.themeChanged(retro)` (src/typefaces.lua), called where the theme is applied: into a
-  retro theme with Inter it saves Pixelify Sans (DotGothic16 where the language lacks it) and keeps the id as
+  retro theme with Rubik or Inter it saves Galmuri11 (DotGothic16 where the language lacks it) and keeps the id as
   `typefaceAuto`; out of one, Inter again only if the face is still that one. Nothing on its first call (the
   game loading) or while a face is forced (`Tf.force`, the showcase's `SHOWCASE_FACE`).
 - **Checks:** desktop_test (the row's five steps, the mapping, both holds, the typeface's coupling),
   pokedex_test (a window's garbage in both); the showcase with `SHOWCASE_THEME=retro | retroDark` and
-  `SHOWCASE_FACE=pixelify`; other drivers through the scratchpad's `themed.lua` (`themed_run.sh <game> <theme>
+  `SHOWCASE_FACE=galmuri`; other drivers through the scratchpad's `themed.lua` (`themed_run.sh <game> <theme>
   <face> <driver>...`), contact sheets by `sheet.py`.
 
 The Pokémon Center's window (`pokecenter_view` `sky`): the device's hour (as the stalls) read when it opens;

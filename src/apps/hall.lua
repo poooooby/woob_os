@@ -137,7 +137,7 @@ return function(ctx, env)
   local G, bodyNow = nil, nil
   local posText = K.textCache(function(k) return tostring(k % 1000) .. " / " .. tostring(floor(k / 1000)) end)
   -- the motion's numbers
-  local mv = { team = nil, teamAt = 0, dir = 0, pickM = nil, pickAt = 0, openAt = nil, gx = nil, gy = nil, gw = nil,
+  local mv = { team = nil, teamAt = 0, dir = 0, pickM = nil, pickAt = 0, openAt = nil,
                lastT = nil, coloured = false, r = 0.6, g = 0.6, b = 0.6, r2 = 0.6, g2 = 0.6, b2 = 0.6 }
   W.motion = mv
 
@@ -346,22 +346,12 @@ return function(ctx, env)
     end
   end
 
-  -- ------- the team's six on glass: rising in one after another as it's shown, the highlight gliding
+  -- ------- the team's six on glass: rising in one after another as it's shown
   local function cards(x, y, w, h, clock, dt)
     local t = current()
     local cw, ch = (w - GAP * 2) / 3, (h - GAP) / 2
     local since = clock - mv.teamAt
     local p = st.pick
-    local hx, hy = x + (p - 1) % 3 * (cw + GAP), y + floor((p - 1) / 3) * (ch + GAP)
-    if mv.gx == nil or mv.gw ~= cw then
-      mv.gx, mv.gy, mv.gw = hx, hy, cw
-    else
-      mv.gx, mv.gy = K.approach(mv.gx, hx, dt, 26), K.approach(mv.gy, hy, dt, 26)
-    end
-    -- (the chosen one's pane: brighter glass under it, gliding)
-    local hb = K.R(mv.gx, mv.gy, cw, ch)
-    K.col(C.white, 0.5)
-    K.box("fill", hb, 3.5)
     local hopT = clock - mv.pickAt
     local hop = (hopT >= 0 and hopT < 0.36) and sin(hopT / 0.36 * pi) * 2 or 0
     for i = 1, 6 do
@@ -372,7 +362,9 @@ return function(ctx, env)
       local b = K.R(cx, cy, cw, ch)
       if m then
         local on = i == p
-        if not K.cell(b, 3.5, on) then
+        if on then
+          K.chosen(b, 3.5, C.gold, true, "cell")
+        elseif not K.cell(b, 3.5, false) then
           K.col(C.white, 0.34)
           K.box("fill", b, 3.5)
           K.ring(b, 3.5, C.white, 0.75, 0.3)
@@ -389,10 +381,10 @@ return function(ctx, env)
         if m.shiny then star(cx + cw - 3.2, cy + 3.2, 1.8, C.gold) end
         local fs = K.fit(m.nickname, 3.8, cw - 3)
         if small then
-          K.text(m.nickname, cx, cy + ch - fs * 1.2 - 0.8, fs, C.ink, "center", cw)
+          K.text(m.nickname, cx, cy + ch - fs * 1.2 - 0.8, fs, on and C.white or C.ink, "center", cw)
         else
-          K.bold(m.nickname, cx, cy + ch - 9.4 - gw * 0.6 - up, fs, C.ink, "center", cw)
-          K.text(m.levelText, cx, cy + ch - 4.9 - gw * 0.12 - up, K.tall() and 3.6 or 3, C.soft, "center", cw)
+          K.bold(m.nickname, cx, cy + ch - 9.4 - gw * 0.6 - up, fs, on and C.white or C.ink, "center", cw)
+          K.text(m.levelText, cx, cy + ch - 4.9 - gw * 0.12 - up, K.tall() and 3.6 or 3, on and C.white or C.soft, "center", cw)
         end
         K.addHit(b, "win", CARD + i)
       else
@@ -402,8 +394,6 @@ return function(ctx, env)
       end
       K.settle(e)
     end
-    -- (its ring over the cards)
-    K.ring(K.R(mv.gx, mv.gy, cw, ch), 3.5, C.gold, 0.7 + 0.3 * sin(clock * 5), 0.8)
   end
 
   -- ------- the whole window

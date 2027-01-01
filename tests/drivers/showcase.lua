@@ -13,7 +13,7 @@
 -- banner's own scene). SHOWCASE_BARE=1: no caption over the screenshots.
 -- SHOWCASE_THEME=dark | oled | heartGold | soulSilver | white | black | retro | retroDark: every scene in that theme (the kit's alone; Settings untouched).
 -- SHOWCASE_ONLY=<words, comma-separated>: only the scenes whose title has one of them (Summary,Settings).
--- SHOWCASE_FACE=<typeface id> (pixelify, dotgothic, ...): every scene in that typeface (nothing saved either).
+-- SHOWCASE_FACE=<typeface id> (galmuri, dotgothic, ...): every scene in that typeface (nothing saved either).
 -- SHOWCASE_TEXT=<percent> (with SHOWCASE_AUTO): each scene's text audited at 100% and at that size (the kit's
 -- K.audit), what's new at that size logged ("TEXT" lines: texts running over each other or out of their
 -- clip), the screenshot taken at it; Settings' text size put back after.
@@ -326,7 +326,7 @@ local function body(game, log, auto)
       for i, L in ipairs(st.rows or {}) do
         if n < 2 and L.key ~= st.hotKey and i ~= st.cursor then
           n = n + 1
-          L.sp, L.name = nat(n == 1 and 29 or 32), Poke.name(nat(n == 1 and 29 or 32))
+          L.sp, L.name = nat(n == 1 and 29 or 32), (Poke.name(nat(n == 1 and 29 or 32)):gsub("NIDORAN", "Nidoran"))
         end
       end
     end),

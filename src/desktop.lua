@@ -1173,7 +1173,8 @@ return function(deps)
     return clockKey and clockText(clockKey) or nil
   end
 
-  -- the game's Pokédollar sign (its width in units) at x, y for a `size` font
+  -- the Pokédollar sign (its width in units) at x, y for a `size` font: the face's own, the game's in a face without one
+  local MONEY = "₽"
   local rgbaOf = setmetatable({}, { __mode = "k" })
   local function rgba(c, a)
     local byA = rgbaOf[c]
@@ -1194,7 +1195,7 @@ return function(deps)
     -- (as big as the digits beside it at the text size, grown round its line's middle as they are)
     local ts = K.textScale()
     local px = size * ts * sc
-    if deps.currency then
+    if deps.currency and not (deps.ownSign and deps.ownSign()) then
       local ok, got
       if measure then
         ok, got = pcall(deps.currencyWidth, px)
@@ -1205,8 +1206,8 @@ return function(deps)
       end
       if ok and tonumber(got) then return tonumber(got) / sc end
     end
-    if not measure then K.text("$", x, y, size, c) end
-    return K.width("$", size)
+    if not measure then K.text(MONEY, x, y, size, c) end
+    return K.width(MONEY, size)
   end
   -- an amount of money for the windows: the sign then the digits (units), its left at x -> its
   -- width (measure: only the width)
@@ -1218,6 +1219,22 @@ return function(deps)
       K.text(digits, x + sw, y, size, c)
     end
     return sw + K.width(digits, size)
+  end
+  -- what the player has to spend, its middle at cy: the display face (the START menu's, the field's boxes'), from x or
+  -- with its right end there -> its width (measure: only the width)
+  local purseText = K.textCache(function(n) return MONEY .. amountText(n) end)
+  function D.purse(n, x, cy, size, c, right, measure)
+    n = max(0, floor(tonumber(n) or 0))
+    local lk = K.look and K.look()
+    local s = lk and purseText(n)
+    local w = s and lk.width(s, size) or D.amount(n, 0, 0, size, c, true)
+    if measure then return w end
+    x = right and x - w or x
+    -- (the words' face takes a colour as it is: a dark ink made light here in the dark themes)
+    if not (s and lk.word(s, x, cy, size, nil, nil, nil, nil, 1, K.toneInk and K.toneInk(c) or c)) then
+      D.amount(n, x, cy - size * 0.6, size, c)
+    end
+    return w
   end
 
   -- (the radar glyph's corners, once)
@@ -2341,13 +2358,11 @@ return function(deps)
         end
       end
       r.moneyShown = shown
-      local digits = amountText(max(0, floor(shown + 0.5)))
-      local dw = K.width(digits, 5)
-      local sw2 = sign(0, 0, 5, C.ink, true)
-      if x - dw - sw2 > mb[1] + 40 then
-        K.text(digits, x - dw, ty, 5, C.ink)
-        sign(x - dw - sw2, ty, 5, C.ink)
-        x = x - dw - sw2 - 6
+      local n = max(0, floor(shown + 0.5))
+      local dw = D.purse(n, 0, 0, 5, C.ink, false, true)
+      if x - dw > mb[1] + 40 then
+        D.purse(n, x - dw, ty + 3, 5, C.ink)
+        x = x - dw - 6
       end
     end
     -- (an app open: its name there, as a Mac does)
@@ -2708,7 +2723,8 @@ return function(deps)
       if i == r.menuCursor then K.selection(row, true, 2.5) end
       -- (at a bigger text size, kept inside the menu)
       local ms = K.textScale() > 1 and K.fit(label, 5, row[3] - 6) or 5
-      K.text(label, row[1] + 4, row[2] + 2.4 + (row[4] - 10) / 2 + (5 - ms) * 0.5, ms, i == r.menuCursor and WHITE or C.ink)
+      local put = i == r.menuCursor and K.bold or K.text
+      put(label, row[1] + 4, row[2] + 2.4 + (row[4] - 10) / 2 + (5 - ms) * 0.5, ms, i == r.menuCursor and WHITE or C.ink)
       K.addHit(row, "menuRow", i)
     end
   end

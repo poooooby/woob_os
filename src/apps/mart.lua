@@ -419,7 +419,7 @@ return function(ctx, env)
   local MART, MART_DEEP = { 56, 136, 250 }, { 22, 74, 196 }
   local AWN_WHITE = { 250, 252, 255 }
   local WHITE, INK, SOFT, FAINT = { 255, 255, 255 }, { 28, 28, 30 }, { 112, 112, 120 }, { 160, 160, 170 }
-  local GOLD, GOLD_FOOT, GOLD_INK = { 255, 222, 128 }, { 196, 146, 44 }, { 178, 122, 10 }
+  local GOLD, GOLD_FOOT = { 255, 222, 128 }, { 196, 146, 44 }
   local RED, RED_DEEP = { 255, 72, 84 }, { 196, 30, 52 }
   local GREEN, GREEN_DEEP = { 60, 206, 120 }, { 18, 150, 86 }
   local TILL_TOP, TILL_FOOT, LCD, LCD_INK = { 70, 84, 120 }, { 34, 42, 70 }, { 20, 52, 40 }, { 120, 255, 170 }
@@ -776,7 +776,7 @@ return function(ctx, env)
     if abs(target - st.shownM) < 1 then st.shownM = target end
     local flash = now() - st.flash < FLASH
     local size = K.fit("0000000", 4.6, w - h - 3)
-    money(floor(st.shownM + 0.5), x + w - h / 2, y + (h - size * 1.15) / 2, size, flash and RED or GOLD_INK, true)
+    env.purse(floor(st.shownM + 0.5), x + w - h / 2, y + h / 2, size, flash and RED or INK, true)
     st.moneyX, st.moneyY = cx, cy
   end
 
@@ -838,11 +838,7 @@ return function(ctx, env)
       local f0 = K.getFade()
       K.setFade(f0 * max(0, e))
       local hb = K.R(x + 1.5, y + (mv.hl - 1 - top) * rowH + 0.4, w - 3, rowH - 0.8)
-      K.col(tc, focused and (0.2 + 0.05 * sin(clock * 4)) or 0.1)
-      K.box("fill", hb, 3)
-      K.ring(hb, 3, tc, focused and 0.85 or 0.35, 0.45)
-      K.col(tc)
-      K.box("fill", K.R(hb[1] + 0.7, hb[2] + 2, 0.9, hb[4] - 4), 0.45)
+      K.chosen(hb, 3, tc, focused)
       K.setFade(f0)
     end
     for i = first, last do
@@ -850,6 +846,8 @@ return function(ctx, env)
       local ry = y + (i - 1 - top) * rowH
       local rb = K.R(x + 1.5, ry + 0.4, w - 3, rowH - 0.8)
       local on = i == st.cursor
+      -- (white on the key, once it has come to the row ; fainter for what can't be had)
+      local key = on and focused and abs((mv.hl or i) - i) < 0.5
       local gone = soldOut(r)
       local off = locked(r) or gone or (sell and not r.price)
       -- (rising in: an offset and a fade, no transform -- a push makes garbage in some stand-ins)
@@ -858,7 +856,7 @@ return function(ctx, env)
       K.setFade(f0 * e)
       ry = ry + (1 - e) * 4
       if i > first and not on and i - 1 ~= st.cursor then K.hairline(x + wx, ry, w - 3 - wx) end
-      K.col(tc, off and 0.1 or (on and 0.3 or 0.18))
+      if key then K.col(WHITE, 0.3) else K.col(tc, off and 0.1 or (on and 0.3 or 0.18)) end
       G.circle("fill", K.X(x + 4 + ic / 2), K.Y(ry + rowH / 2), (ic / 2 + 0.1) * K.sc)
       goodsIcon(r.id, r.decor, x + 4, ry + 1, ic, (off and 0.45 or 1) * K.getFade())
       local rw = 0
@@ -866,32 +864,32 @@ return function(ctx, env)
         local bt = badgeText(r.badges)
         rw = K.width(bt, 3.8) + 7
         local lb = K.R(x + w - 4 - rw, ry + 2.3 + dm, rw, 5.4)
-        K.col(SHADE, 0.06)
+        K.col(key and WHITE or SHADE, key and 0.18 or 0.06)
         K.box("fill", lb, 2.7)
-        padlock(lb[1] + 1.4, lb[2] + 0.8, 3.6, SOFT)
-        K.text(bt, lb[1] + 5, lb[2] + 1, 3.8, SOFT)
+        padlock(lb[1] + 1.4, lb[2] + 0.8, 3.6, key and WHITE or SOFT)
+        K.text(bt, lb[1] + 5, lb[2] + 1, 3.8, key and WHITE or SOFT)
       elseif gone then
         -- (none left: a grey chip where the price was)
         local word = T("mart.sold")
         rw = K.width(word, 3.6) + 5
         local lb = K.R(x + w - 4 - rw, ry + 2.3 + dm, rw, 5.4)
-        K.col(SHADE, 0.08)
+        K.col(key and WHITE or SHADE, key and 0.18 or 0.08)
         K.box("fill", lb, 2.7)
-        K.bold(word, lb[1], lb[2] + 1.1, 3.6, SOFT, "center", rw)
+        K.bold(word, lb[1], lb[2] + 1.1, 3.6, key and WHITE or SOFT, "center", rw)
       elseif r.price then
-        rw = money(r.price, x + w - 4, ry + 2.7 + dm, 4.3, off and FAINT or GOLD_INK, true)
+        rw = money(r.price, x + w - 4, ry + 2.7 + dm, 4.3, key and WHITE or off and FAINT or INK, true)
       end
       if sell then
         local qt = qtyText(r.qty)
         local qw = K.width(qt, 3.8)
-        K.text(qt, x + w - 7 - rw - qw, ry + 3 + dm, 3.8, SOFT)
+        K.text(qt, x + w - 7 - rw - qw, ry + 3 + dm, 3.8, key and WHITE or SOFT)
         rw = rw + qw + 3
       end
       local nx = x + wx
       if isNew(r) then nx = nx + newTag(nx, ry + 2.9 + dm) + 1.5 end
       local ns = K.fit(r.name, 4.5, x + w - 6 - rw - nx)
       if on and focused then
-        K.bold(r.name, nx, ry + 2.7 + dm + (4.5 - ns) * 0.5, ns, off and FAINT or INK)
+        K.bold(r.name, nx, ry + 2.7 + dm + (4.5 - ns) * 0.5, ns, key and WHITE or off and FAINT or INK, nil, nil, key and off and 0.75 or 1)
       else
         K.text(r.name, nx, ry + 2.7 + dm + (4.5 - ns) * 0.5, ns, off and FAINT or INK)
       end
@@ -962,7 +960,7 @@ return function(ctx, env)
     if stepping and st.keys then K.focusRing(sb, bh / 2) end
     local sh = now() - st.shakeAt
     local dx = sh < 0.4 and sin(sh * 55) * 1.3 * (1 - sh / 0.4) or 0
-    money(total, x + w + dx, y + 2.4 + (bh - 10) / 2 - (tall and 0.5 or 0), tall and 6 or 5.2, short and RED or GOLD_INK, true)
+    money(total, x + w + dx, y + 2.4 + (bh - 10) / 2 - (tall and 0.5 or 0), tall and 6 or 5.2, short and RED or INK, true)
   end
 
   -- the button: lit and breathing when it can be done, clear glass when it can't

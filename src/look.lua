@@ -13,6 +13,9 @@
 --   Lk.word(s, x, cy, size, shade, align, box, max, a, ink)   the display face -> false: the caller writes it
 --   Lk.tab(s, x, y, w, h, size, on, c)   a tab's words ; Lk.frame(G) once a frame
 --   Lk.PAPER[theme]               the paper: its top, its foot, a plain frame
+--   Lk.edge(c, key)               the frame of what's drawn over the field (a message's box, its list, the START menu's
+--                                 edge): HeartGold's gold, SoulSilver's steel, c in the other themes ;
+--                                 key: a key in that colour, dark enough for white words
 --   Lk.send(s, k, plate)          a DS theme's shapes' numbers to a shader of S.box's (k: how strong the gloss)
 --
 -- GARBAGE: a draw makes no tables; the colours sent are written into kept ones.
@@ -31,6 +34,7 @@ local PAPER = {
   black = { { 36, 40, 51 }, { 19, 21, 29 }, { 112, 124, 150 } },
   white = { { 255, 255, 255 }, { 230, 234, 242 }, { 58, 64, 82 } },
 }
+local EDGE, KEY = { heartGold = { 202, 150, 50 }, soulSilver = { 104, 130, 184 } }, { heartGold = { 168, 122, 36 } }
 -- (small panes -- a grid's cells, chips -- keep a thinner frame: the big ones lead)
 local BIG, SMALL = 1.15, 0.6
 -- (the display face's least size, device pixels)
@@ -56,6 +60,7 @@ return function(K, deps)
     return sh
   end
   function Lk.on() return shader() ~= false end
+  function Lk.edge(c, key) return key and KEY[K.themeName()] or EDGE[K.themeName()] or c end
 
   function Lk.send(s, k, plate, waist)
     local form = K.shape()

@@ -10,6 +10,10 @@
 --   Sp.wrap()                    the game's menu, once per process (game.ready)
 --   Sp.frame(G, vp, t) -> true   while it's drawn (the shell: render.hud, nothing else of ours open)
 --   Sp.pointer(ev) -> true | nil ; Sp.isUp() ; Sp.state() (tests, drivers)
+--   A second screen of the player's (src/ds/lower.lua): vp.whole, the keys all over it, there whether the game's menu is
+--   open or not ; the menu then says low (it's that screen's), idle (not open: CLOSE is the A button), word (what that
+--   does: TALK, CHECK), dim ("keys": a script's going on ; "all") ; Sp.busy() -> something moves ; Sp.opened() -> the
+--   game's menu just opened by a button: the ring shown
 --
 -- It decides nothing. The rows are the game's `StartMenu.ENTRIES`, as the engine's ui.start_menu.items hook left them --
 -- so every other mod's row is there, whoever added it and whenever -- and a key sets the game's cursor and confirms in
@@ -55,7 +59,7 @@ local PULL = 26              -- (units the sheet is pulled down to put it away)
 return function(engine, deps)
   local Sp = { STYLE = STYLE }
   local K, T, P = deps.K, deps.T, deps.view
-  local PARTY, SAVE, CLOSE, YES, NO, TILE, COLS = P.PARTY, P.SAVE, P.CLOSE, P.YES, P.NO, P.TILE, P.COLS
+  local PARTY, SAVE, CLOSE, YES, NO, TILE, COLS = P.PARTY, P.SAVE, P.CLOSE, P.YES, P.NO, P.TILE
   local function call(f, ...)
     if type(f) ~= "function" then return nil end
     local ok, a, b, c, d = pcall(f, ...)
@@ -74,6 +78,7 @@ return function(engine, deps)
               top = 0, enter = 1, step = 0, c1 = { 60, 132, 255 }, c2 = { 30, 190, 170 } }
   local party, saveAt, exitAt, closes = nil, nil, nil, true   -- (the game's rows with a place of their own)
   local madeOf, madeN = nil, 0
+  local closeSaid = nil                                      -- (what stands for CLOSE on a second screen)
   local openAt, shutAt, shownAt, factsAt = -10, -10, -10, -10
   local wasUp, failed = false, false
   local press, todo = nil, nil
@@ -194,7 +199,7 @@ return function(engine, deps)
     if not saveAt then M.save = nil end
     M.party = party and { label = shout(T("party.title")) } or nil
     M.close, M.ask, M.yes, M.no = shout(T("start.close")), T("start.ask"), shout(T("touch.yes")), shout(T("touch.no"))
-    madeOf, madeN = list, #list
+    madeOf, madeN, closeSaid = list, #list, nil
   end
   local function facts(SM, t)
     if t - factsAt < 1 then return end
@@ -237,7 +242,7 @@ return function(engine, deps)
     -- (the row the ring's on kept in the room)
     if sel <= TILE then return end
     local rows, all = P.grid()
-    local r = floor((sel - TILE - 1) / COLS)
+    local r = floor((sel - TILE - 1) / P.COLS)
     if r < scroll then scroll = r elseif r + 1 > scroll + rows then scroll = r + 1 - rows end
     scroll = max(0, min(scroll, max(0, all - rows)))
   end
@@ -306,7 +311,7 @@ return function(engine, deps)
   end
 
   local function nav(dir)
-    local sel, n = M.sel, M.nTiles
+    local sel, n, COLS = M.sel, M.nTiles, P.COLS
     if M.scene == "quit" then
       if dir == "left" then M.sel = YES elseif dir == "right" then M.sel = NO
       else M.sel = sel == YES and NO or YES end
@@ -363,7 +368,10 @@ return function(engine, deps)
   end
   function Sp.onShow(own, ...)
     local r = own(...)
-    openAt, factsAt, wasUp = now(), -10, false
+    local t = now()
+    -- (on a second screen it stood there all along, behind the page it's back from: its keys don't rise again)
+    local stood = t - shownAt < FRESH
+    openAt, factsAt, wasUp = stood and t - OPEN - ENTER or t, -10, stood
     madeOf, rowWas, selWas = nil, nil, nil
     M.held, M.hx, M.hy, press, todo = nil, nil, nil, nil, nil
     return r
@@ -461,17 +469,17 @@ return function(engine, deps)
     if sizeW and (sizeW ~= ww or sizeH ~= wh) then P.flush() end
     sizeW, sizeH = ww, wh
     local sx, sy, sw, sh = 0, 0, ww, wh
-    if deps.safe then
+    if deps.safe and not vp.whole then
       local a, b, c, d = call(deps.safe)
       -- (within the game's own part: the rest of the window may be Kanto Gear's)
       if a and b and c and d then c, d = math.min(c, ww - a), math.min(d, wh - b) end
       if a and b and c and d and c > ww * 0.5 and d > wh * 0.5 then sx, sy, sw, sh = a, b, c, d end
     end
-    lay = P.layout(ww, wh, sx, sy, sw, sh)
+    lay = P.layout(ww, wh, sx, sy, sw, sh, vp.whole)
     M.top = K.approach and K.approach(M.top, scroll, 1 / 60, press and press.scrolls and 60 or 16) or scroll
     M.step = floor(t * 3) % 2
     local since = (t - openAt) % SWEEP_EVERY
-    M.sweep = since < SWEEP and since / SWEEP or nil
+    M.sweep = since < SWEEP and not (vp.whole and menu().idle) and since / SWEEP or nil
     P.draw(G, vp, lay, M, t)
     return true
   end
@@ -482,7 +490,7 @@ return function(engine, deps)
       if wasUp then wasUp, shutAt = false, t end
       local SM = menu()
       local gone = (t - shutAt) / SHUT
-      if gone < 1 and lay and not failed and SM and not SM.open and stackTop() == nil then
+      if gone < 1 and lay and not lay.full and not failed and SM and not SM.open and stackTop() == nil then
         M.slide = 1 - gone * gone
         M.held, M.pressId = nil, nil
         return draw(G, vp, t)
@@ -497,6 +505,15 @@ return function(engine, deps)
       rowWas, selWas = SM.cursor, M.sel
     end
     facts(SM, t)
+    local word = vp.whole and SM.word or false
+    if closeSaid ~= word then
+      closeSaid = word
+      M.close = shout(word or T("start.close"))
+    end
+    local still = vp.whole and SM.idle == true
+    -- (put away with a button: no ring on keys no button reaches)
+    if still and not M.check then M.focus = false end
+    M.check, M.dim = still, vp.whole and SM.dim or nil
     local scene = SM._confirmExit and "quit" or "menu"
     if scene ~= M.scene then
       M.scene = scene
@@ -590,7 +607,7 @@ return function(engine, deps)
         local r = scroll + (scroll > p.from and 0.2 or -0.2)
         scroll = r > most - 0.32 and most or max(0, floor(r + 0.5))
       end
-      if M.scene == "menu" and p.axis == "y" and dy > PULL and not onList and not (lay and lay.side) then
+      if M.scene == "menu" and p.axis == "y" and dy > PULL and not onList and not (lay and (lay.side or lay.full)) then
         press = nil
         todo = CLOSE
       elseif M.scene == "menu" and p.axis == "x" and lay and lay.side and dx > PULL and dx > abs(dy) then
@@ -616,6 +633,10 @@ return function(engine, deps)
     return true
   end
 
+  function Sp.busy()
+    return press ~= nil or M.held ~= nil or M.enter < 1 or M.sweep ~= nil or abs(M.top - scroll) > 0.01
+  end
+  function Sp.opened() M.focus = true end
   function Sp.flush() P.flush() end
   function Sp.state()
     return { up = Sp.isUp(), m = M, press = press, lay = lay, party = party, save = saveAt, exit = exitAt, closes = closes,

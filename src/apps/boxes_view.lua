@@ -214,15 +214,15 @@ return function(K, env, T, Bx, st, A)
     if portrait then K.glass(K.R(g.partyX, g.partyY, g.slotW * Bx.PARTY - 1, g.slotH - 1), 4)
     else K.glass(K.R(g.partyX, g.partyY, g.partyW, g.slotH * Bx.PARTY - 1), 4) end
     -- (the cursor's highlight gliding along the party)
-    if st.area == "party" and not st.usePtr then
+    -- (touched: marked while its menu is up)
+    local held = st.sheet ~= nil and st.sheet.kind == "actions"
+    if st.area == "party" and (held or not st.usePtr) then
       local tx = portrait and g.partyX + (st.pi - 1) * g.slotW or g.partyX
       local ty = portrait and g.partyY or g.partyY + (st.pi - 1) * g.slotH
       if mv.px == nil then mv.px, mv.py = tx, ty end
       mv.px, mv.py = approach(mv.px, tx, mv.dt, 26), approach(mv.py, ty, mv.dt, 26)
       local hb = portrait and K.R(mv.px, mv.py, g.slotW - 1, g.slotH - 1) or K.R(mv.px, mv.py, g.partyW, g.slotH - 1)
-      K.col(C.white, 0.7)
-      K.box("fill", hb, 2.5)
-      K.ring(hb, 2.5, color, 0.6 + 0.4 * K.pulse(), 0.9)
+      K.chosen(hb, 2.5, color, not held, "cell")
     else
       mv.px = nil
     end
@@ -329,14 +329,13 @@ return function(K, env, T, Bx, st, A)
     local mons = Bx.boxMons(s, st.box) or {}
     local is = cell * 1.3
     -- (the cursor's highlight: a pane of glass gliding from cell to cell, under the Pokémon)
-    if st.area == "box" and not st.usePtr then
+    local held = st.sheet ~= nil and st.sheet.kind == "actions"
+    if st.area == "box" and (held or not st.usePtr) then
       local tx, ty = gx + (st.bi - 1) % Bx.COLS * cell, gy + floor((st.bi - 1) / Bx.COLS) * cell
       if mv.gx == nil then mv.gx, mv.gy = tx, ty end
       mv.gx, mv.gy = approach(mv.gx, tx, mv.dt, 28), approach(mv.gy, ty, mv.dt, 28)
       local hb = K.R(mv.gx + 0.4, mv.gy + 0.4, cell - 0.8, cell - 0.8)
-      K.col(C.white, 0.42)
-      K.box("fill", hb, 2)
-      K.ring(hb, 2, color, 0.6 + 0.4 * K.pulse(), 0.9)
+      K.chosen(hb, 2, color, not held, "cell")
     else
       mv.gx = nil
     end
@@ -721,7 +720,8 @@ return function(K, env, T, Bx, st, A)
       if danger and k > 1 and i - 1 ~= sh.cursor then K.hairline(rb[1] + 2, rb[2] - 0.1, rb[3] - 4) end
       local ink = on and K.WHITE or (danger and C.bad or C.ink)
       local right = sh.kind == "jump" and 18 or 0
-      K.text(label, rb[1] + 4, rb[2] + 2.4 + (LH - 10) / 2, K.fit(label, 4.8, rb[3] - 8 - right), ink)
+      local put = on and K.bold or K.text
+      put(label, rb[1] + 4, rb[2] + 2.4 + (LH - 10) / 2, K.fit(label, 4.8, (rb[3] - 8 - right) * (on and 0.94 or 1)), ink)
       if sh.kind == "jump" then
         K.text(countText(Bx.count(s, i)), rb[1] + rb[3] - 22, rb[2] + 2.6 + (LH - 10) / 2, 4.2, on and K.WHITE or C.soft, "right", 18)
       end

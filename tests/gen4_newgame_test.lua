@@ -74,7 +74,7 @@ local born
 game.newGame = function(_, sprite, name) born = { sprite, name } end
 local tapped, env = {}, { on = true }
 local K = { upper = string.upper, rescissor = function() end }
-local port = load("src/gen4/newgame.lua")(H, Gd, { K = K, T = T })
+local port = load("src/gen4/newgame.lua")(H, Gd, { K = K, T = T, board = load("src/gen4/nameboard.lua")(H, Gd) })
 local at
 local view = setmetatable({ ID = { NEXT = 31, BACK = 32, UP = 33, DOWN = 34, ALL = 40, KEY = 100 }, tall = function() return false end,
   hitAt = function() return at end }, { __index = function() return function() end end })

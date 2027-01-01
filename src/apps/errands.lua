@@ -292,6 +292,7 @@ return function(ctx, env)
   local NARROW = 170          -- narrower than this (units): the jobs across the top, the team over the list
   local C = {
     ink = { 28, 28, 30 }, soft = { 112, 112, 120 }, faint = { 160, 160, 170 }, white = { 255, 255, 255 },
+    black = { 0, 0, 0 },
     track = { 118, 118, 128, 0.16 }, grey = { 118, 118, 128, 0.16 }, accent = { 10, 132, 255 },
     green = { 52, 199, 89 }, greenTop = { 96, 222, 128 }, greenFoot = { 28, 156, 68 }, greenInk = { 24, 140, 60 },
     redTop = { 255, 112, 100 }, redFoot = { 214, 44, 40 }, gold = { 206, 140, 8 }, warn = { 230, 60, 50 },
@@ -398,10 +399,10 @@ return function(ctx, env)
   end
   -- (a: the whole chip's)
   -- (as much taller as the text size makes its words, its words kept in its middle)
-  local function chip(text, x, y, size, ink, a)
+  local function chip(text, x, y, size, ink, a, filled)
     local w = K.width(text, size) + 4
     local g = (K.textScale() - 1) * size
-    K.col(C.track, a)
+    if filled then K.col(C.black, 0.28) else K.col(C.track, a) end
     K.box("fill", K.R(x, y, w, size + 2.4 + g), (size + 2.4 + g) / 2)
     K.text(text, x + 2, y + 1.2 + g / 2, size, ink or C.soft, nil, nil, a)
     return w
@@ -462,12 +463,6 @@ return function(ctx, env)
     G.translate(-K.X(cx), -K.Y(cy))
   end
   local function popOut(s) if s ~= 1 then K.graphics().pop() end end
-  -- the chosen one's highlight, in the backdrop's colour
-  local function glide(b, rad)
-    K.col(TINT, 0.2)
-    K.box("fill", b, rad)
-    K.ring(b, rad, TINT, 0.85, 0.55)
-  end
 
   -- ------- Jobs | Out: the thumb sliding; the count of teams back on Out
   local function drawTabs(x, y, w, clock)
@@ -490,22 +485,25 @@ return function(ctx, env)
     local job = Er.job(p.job)
     local a = p.taken and 0.5 or 1
     local on = i == st.job
+    -- (white once the key has come to it)
+    local key = on and abs(mv.jobY - i) < 0.5
+    local soft = key and C.white or C.soft
     local bob = on and sin(clock * 2.2) * 0.6 or 0
     if wide then
       local ts = min(13, b[4] - 6)
       tile(job, b[1] + 3, b[2] + (b[4] - ts) / 2 - bob, ts, a)
       local name = T("errands.job." .. job.id)
       local nx = b[1] + ts + 6
-      K.bold(name, nx, b[2] + b[4] / 2 - 5.4, K.fit(name, 4.4, b[1] + b[3] - nx - 3), C.ink, nil, nil, a)
-      local cw = chip(hoursText(p.hours), nx, b[2] + b[4] / 2 + 0.6, 3.2, on and C.ink or C.soft, a)
+      K.bold(name, nx, b[2] + b[4] / 2 - 5.4, K.fit(name, 4.4, b[1] + b[3] - nx - 3), key and C.white or C.ink, nil, nil, a)
+      local cw = chip(hoursText(p.hours), nx, b[2] + b[4] / 2 + 0.6, 3.2, soft, a, key)
       if p.taken then
-        K.text(T("errands.taken"), nx + cw + 2, b[2] + b[4] / 2 + 1.8 + (K.textScale() - 1) * 1.6, 3.2, C.soft)
+        K.text(T("errands.taken"), nx + cw + 2, b[2] + b[4] / 2 + 1.8 + (K.textScale() - 1) * 1.6, 3.2, soft)
       end
     else
       local ts = min(12, b[4] - 9)
       tile(job, b[1] + (b[3] - ts) / 2, b[2] + 2 - bob, ts, a)
       local word = p.taken and T("errands.taken") or hoursText(p.hours)
-      K.text(word, b[1], b[2] + b[4] - 5.6, K.fit(word, 3.2, b[3] - 2), on and C.ink or C.soft, "center", b[3], a)
+      K.text(word, b[1], b[2] + b[4] - 5.6, K.fit(word, 3.2, b[3] - 2), soft, "center", b[3], a)
     end
     K.addHit(b, "win", JOB + i)
   end
@@ -613,8 +611,9 @@ return function(ctx, env)
     end
     local e0 = K.stagger(since, 1, 0.05, 0.3)
     K.rise(e0, 0)
-    if list then glide(K.R(x, y + (mv.jobY - 1) * (ch + GAP), lw, ch), 5)
-    else glide(K.R(x + (mv.jobY - 1) * (cw + GAP), y, cw, ch), 5) end
+    -- (the key, in the job's own colour like its card beside it)
+    K.chosen(list and K.R(x, y + (mv.jobY - 1) * (ch + GAP), lw, ch) or K.R(x + (mv.jobY - 1) * (cw + GAP), y, cw, ch), 5,
+      board[st.job] and Er.job(board[st.job].job).color or C.accent, true)
     K.settle(e0)
     for i = 1, n do
       local e = K.stagger(since, i - 1, 0.05, 0.3)
@@ -700,9 +699,7 @@ return function(ctx, env)
       if mv.curY == nil then mv.curY = st.cursor end
       mv.curY = K.approach(mv.curY, st.cursor, mv.dt, 24)
       local hb = K.R(x + 1.5, top + (mv.curY - 1 - mv.top) * rh + 0.4, w - 3, rh - 0.8)
-      K.col(C.accent, 0.12)
-      K.box("fill", hb, 3)
-      K.ring(hb, 3, C.accent, 0.85, 0.5)
+      K.chosen(hb, 3, C.accent, true)
     end
     -- (the rows rising in, from the side the box turned to)
     local first = floor(mv.top) + 1
@@ -714,16 +711,19 @@ return function(ctx, env)
       K.rise(e, mv.boxDir == 0 and 3 or 0, mv.boxDir * 8)
       local rb = K.R(x + 1.5, ry + 0.4, w - 3, rh - 0.8)
       local at = chosen(r.addr)
-      if at then
+      -- (white once the key has come to it)
+      local key = i == st.cursor and abs(mv.curY - i) < 0.5
+      if at and not key then
         K.col(TINT, 0.24)
         K.box("fill", rb, 3)
       end
       if env.monIconOf then
         pcall(env.monIconOf, r.mon, x + 3, ry + 0.5 + dr, 11, floor(clock * 3) % 2, (r.ok and 1 or 0.4) * K.getFade())
       end
-      K.text(r.name, x + 15, ry + (r.why and 1.2 + dr * 0.5 or 3.4 + dr), K.fit(r.name, 4.4, w - 44), r.ok and C.ink or C.faint)
-      if r.why then K.text(r.why, x + 15, ry + 6.6 + dr * 1.5, K.fit(r.why, 3.1, w - 40), C.warn) end
-      K.text(levelText(r.level), right - 18, ry + 3.4 + dr, 3.6, C.soft, "right", 18)
+      local put = key and K.bold or K.text
+      put(r.name, x + 15, ry + (r.why and 1.2 + dr * 0.5 or 3.4 + dr), K.fit(r.name, 4.4, w - 44), key and C.white or r.ok and C.ink or C.faint)
+      if r.why then K.text(r.why, x + 15, ry + 6.6 + dr * 1.5, K.fit(r.why, 3.1, w - 40), key and C.white or C.warn) end
+      K.text(levelText(r.level), right - 18, ry + 3.4 + dr, 3.6, key and C.white or C.soft, "right", 18)
       if r.fit then star(right - 22, ry + rh / 2, 1.6 + 0.3 * sin(clock * 5 + i)) end
       if at then
         -- (its place on the team)

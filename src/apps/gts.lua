@@ -897,9 +897,7 @@ return function(ctx, env)
   -- a list's highlight gliding to row `at` (rows `rh` tall from `top`, scrolled `scroll`)
   local function highlight(x, top, w, rh, y, rad)
     local hb = K.R(x, top + (y - 1) * rh + 0.4, w, rh - 0.8)
-    K.col(C.accent, 0.13)
-    K.box("fill", hb, rad)
-    K.ring(hb, rad, C.accent, 0.85, 0.5)
+    K.chosen(hb, rad, C.accent, true)
   end
 
   -- the picker's list: the box's name with its arrows on top (not when answering a listing)
@@ -960,17 +958,20 @@ return function(ctx, env)
       local f0 = K.getFade()
       K.setFade(f0 * e)
       local a = r.ok and 1 or 0.45
+      -- (white once the key has come to it)
+      local key = i == st.cursor and abs(mv.curY - i) < 0.5
       -- (its icon on a soft disc of its type's colour)
-      K.col(TYPE[r.t1] or C.slate, 0.24 * a)
+      if key then K.col(C.white, 0.3 * a) else K.col(TYPE[r.t1] or C.slate, 0.24 * a) end
       G.circle("fill", K.X(x + 8.5 + dx), K.Y(ry + dm + 6), 4.8 * K.sc)
       if env.monIconOf then pcall(env.monIconOf, r.mon, x + 3 + dx, ry + dm + 0.5, 11, i == st.cursor and frame or 0, a * f0 * e) end
       local ns = K.fit(r.name, 4.6, w - 40)
-      K.text(r.name, x + 15 + dx, ry + dm + ((r.why or r.where) and 1.2 - gx * 1.5 or 3.4), ns, r.ok and C.ink or C.faint)
-      K.text(levelText(r.level), x + w - 4 - 20 + dx, ry + dm + 3.4, 4, C.soft, "right", 20)
+      local put = key and K.bold or K.text
+      put(r.name, x + 15 + dx, ry + dm + ((r.why or r.where) and 1.2 - gx * 1.5 or 3.4), ns, key and C.white or r.ok and C.ink or C.faint)
+      K.text(levelText(r.level), x + w - 4 - 20 + dx, ry + dm + 3.4, 4, key and C.white or C.soft, "right", 20)
       -- (why it can't go: at the size it has at 100%, so a long reason takes no more lines than it did)
-      if r.why then K.text(r.why, x + 15 + dx, ry + dm + 6.6, 3.2 / (1 + gx), C.red, "left", w - 40) end
+      if r.why then K.text(r.why, x + 15 + dx, ry + dm + 6.6, 3.2 / (1 + gx), key and C.white or C.red, "left", w - 40) end
       -- (answering a listing: where it is, the party or its box)
-      if r.where and not r.why then K.text(r.where, x + 15 + dx, ry + dm + 6.6, K.fit(r.where, rowH > ROW_H and 3.2 or 3.2 / (1 + gx), w - 40), C.soft) end
+      if r.where and not r.why then K.text(r.where, x + 15 + dx, ry + dm + 6.6, K.fit(r.where, rowH > ROW_H and 3.2 or 3.2 / (1 + gx), w - 40), key and C.white or C.soft) end
       if r.shiny then sparkle(x + 13.5 + dx, ry + dm + 2.2, 1.4, C.gold, 0.9) end
       K.setFade(f0)
       K.addHit(K.R(x + 1.5, ry0 + 0.4, w - 3, rowH - 0.8), "win", ROW + i, clip)
@@ -1099,7 +1100,8 @@ return function(ctx, env)
       local f0 = K.getFade()
       K.setFade(f0 * e)
       local rb = K.R(x + 1.5, ry + 0.4, w - 3, st.lrowH - 0.8)
-      if L.canDo then
+      local key = i == st.lcursor and abs(mv.lcurY - i) < 0.5
+      if L.canDo and not key then
         K.col(C.green, 0.1 + 0.06 * sin(clock * 3 + i))
         K.box("fill", rb, 2.5)
       end
@@ -1119,7 +1121,7 @@ return function(ctx, env)
       -- (one you have already, in the party or a box: a Poké Ball after its name)
       local mine = env.owned ~= nil and env.owned.has(L.sp)
       local ns = K.fit(L.offerName, 4.6, half - 16 - (mine and 4.6 or 0))
-      K.bold(L.offerName, x + 15, ry + 1.6, ns, C.ink, nil, nil, a)
+      K.bold(L.offerName, x + 15, ry + 1.6, ns, key and C.white or C.ink, nil, nil, a)
       if mine then K.haveMark(x + 15 + K.boldWidth(L.offerName, ns) + 3.2, ry + 4.4, 1.6, a) end
       -- (the tier, level and Shiny stop short of the arrows: back towards 100% if they must)
       local tier, lv = T(TIER_KEY[L.tier] or TIER_KEY.common), levelText(L.level)
@@ -1132,22 +1134,22 @@ return function(ctx, env)
         if grows > room then k = max(1 / (1 + gx), room / grows) end
       end
       local pw = chip(tier, x + 15, ry + 7.2 + dg, 3.2 * k, tc, a)
-      K.text(lv, x + 17 + pw, ry + 7.2 + dg, 3.6 * k, C.soft, nil, nil, a)
+      K.text(lv, x + 17 + pw, ry + 7.2 + dg, 3.6 * k, key and C.white or C.soft, nil, nil, a)
       if star then sparkle(x + 20 + pw + K.width(lv, 3.6 * k), ry + 9.2 + dg, 1.8, C.gold, 0.9 * a)
       elseif L.shiny then shinyBadge(x + 15 + pw + 3 + K.width(lv, 3.6 * k), ry + 7.2 + dg, 3.2 * k, clock, a) end
-      K.text(L.whoText, x + 15, ry + 11.6 + dg * 2, 3.2, C.faint, nil, nil, a)
+      K.text(L.whoText, x + 15, ry + 11.6 + dg * 2, 3.2, key and C.white or C.faint, nil, nil, a)
       -- (the swap arrows, then what they want)
       local mx = x + 5 + half
-      K.chevron(mx - 0.5, ry + 5 + dm, 3.4, C.accent, 1, a)
-      K.chevron(mx + 1.5, ry + 9 + dm, 3.4, C.accent, -1, a)
+      K.chevron(mx - 0.5, ry + 5 + dm, 3.4, key and C.white or C.accent, 1, a)
+      K.chevron(mx + 1.5, ry + 9 + dm, 3.4, key and C.white or C.accent, -1, a)
       local ax = mx + 5
-      K.text(T("gts.wants"), ax, ry + 0.8, 3.2, C.faint, nil, nil, a)
+      K.text(T("gts.wants"), ax, ry + 0.8, 3.2, key and C.white or C.faint, nil, nil, a)
       K.col(TYPE[L.a1] or C.slate, 0.24 * a)
       G.circle("fill", K.X(ax + 4.5), K.Y(ry + 9 + dm), 4.4 * K.sc)
       if env.monIcon then pcall(env.monIcon, L.ask, ax, ry + 4.5 + dm, 9, 0, 1, 1, 1, ia) end
       local ans = K.fit(L.askName, 4.2, x + w - ax - 14)
-      K.text(L.askName, ax + 11, ry + 5 + dg, ans, C.ink, nil, nil, a)
-      K.text(rangeText(L.levels), ax + 11, ry + 10.2 + dg * 2, 3.4, C.soft, nil, nil, a)
+      K.text(L.askName, ax + 11, ry + 5 + dg, ans, key and C.white or C.ink, nil, nil, a)
+      K.text(rangeText(L.levels), ax + 11, ry + 10.2 + dg * 2, 3.4, key and C.white or C.soft, nil, nil, a)
       if L.done then
         local t = T("gts.done")
         chip(t, x + w - 4 - chipW(t, 3.2), ry + 1.4, 3.2, C.faint)
@@ -1421,7 +1423,9 @@ return function(ctx, env)
         local ry = top + (i - 1 - mv.stop) * rowH
         local rb = K.R(sx + 2, ry + 0.4, sw - 4, rowH - 0.8)
         if env.monIcon then pcall(env.monIcon, sp, sx + 4, ry + dm + 0.5, 11, 0, 1, 1, 1, K.getFade()) end
-        K.text(Gx.name(sp), sx + 17, ry + dm + 3.2, 4.6, i == st.scursor and C.accent or C.ink)
+        local key = i == st.scursor and abs(mv.scurY - i) < 0.5
+        local put = key and K.bold or K.text
+        put(Gx.name(sp), sx + 17, ry + dm + 3.2, 4.6, key and C.white or C.ink)
         K.addHit(rb, "win", SHEET_ROW + i, clip)
       end
       if #st.species == 0 then K.text(T("gts.noneSeen"), sx, top + 20, 4, C.faint, "center", sw) end

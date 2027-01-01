@@ -1,7 +1,7 @@
 -- The Hall of Fame app's model: the teams the game recorded (session.hallOfFameTeams, oldest first, up
 -- to 50), newest first, numbered as the game's own PC numbers them. Read only.
 --
---   Hl = Hall(engine)
+--   Hl = Hall(engine, deps)   deps: T (src/i18n.lua: names in a name's case)
 --   Hl.teams(s) -> { { number, members = { { species, level, nickname, name, sameName (no nickname),
 --                      gender ("M" | "F" | nil), trainerId, egg, picMon } } } }
 --   Hl.count(s) ; Hl.cry(member) ; Hl.stop()
@@ -10,8 +10,10 @@ local max = math.max
 local STAT_ENTERED = 10    -- GAME_STAT_ENTERED_HOF
 local SPECIES_EGG = 412
 
-return function(engine)
+return function(engine, deps)
   local Hl = {}
+  local T = deps and deps.T
+  local titled, called = T and T.titled or tostring, T and T.called or tostring
   local function Pokemon() return engine("src.core.game3.pokemon") end
 
   function Hl.count(s)
@@ -33,8 +35,8 @@ return function(engine)
       if okG and (g == "M" or g == "F") then gender = g end
     end
     return {
-      species = sp, level = tonumber(rec.level) or 0, nickname = nick,
-      name = species, gender = gender, egg = egg, sameName = egg or nick:upper() == species:upper(),
+      species = sp, level = tonumber(rec.level) or 0, nickname = called(nick, species),
+      name = titled(species), gender = gender, egg = egg, sameName = egg or nick:upper() == species:upper(),
       trainerId = (tonumber(rec.trainerId) or 0) % 65536,
       -- (its picture: shiny by its own numbers, as it was when it got here)
       picMon = { species = sp, level = rec.level, personality = p, otId = tonumber(rec.trainerId) or 0,

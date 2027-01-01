@@ -612,7 +612,7 @@ return function(engine, deps)
     if n == nil then
       local Pk = P()
       local ok, got = pcall(Pk and Pk.name or error, sp)
-      n = ok and got and tostring(got) or "?"
+      n = ok and got and (deps and deps.titled or tostring)(got) or "?"
       names[sp] = n
     end
     return n

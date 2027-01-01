@@ -2,17 +2,24 @@
 -- src/core/game4/FieldMenu.lua, and field/Saving.lua over it) in the shape src/startpad.lua and src/savepad.lua drive on
 -- the Game Boy Advance games, so the sheet, its order, its touches and its save page are the same ones.
 --
---   Fm = StartGen4(H, Gd, deps)   deps: T, log, wanted() -> the option (nothing drawn under the game's menu otherwise)
+--   Fm = StartGen4(H, Gd, deps)   deps: T, log, wanted() -> the option (nothing drawn under the game's menu otherwise) ;
+--     low() -> ours are on the player's second screen (src/ds/lower.lua) | nil
 --   Fm.engine(name)   what those two ask the engine for: the menu, the save screen, the stack
 --   Fm.wrap(Sp, Sv)   the game's menu, once per process (game.ready)
+--   Fm.what() -> "menu" | "save" | nil, idle   what there is to draw ; idle: the game's menu isn't open
+--   Fm.tick()         an idle key's press carried out, in the game's step
 --   Fm.note()         what stands in the money's place: who's ringing, the contest's or the Safari Zone's Balls
 --   Fm.state()        (tests, drivers)
 --
 -- It decides nothing: a row puts the game's cursor on its button and presses A in the game's own menu. What that menu
 -- keeps beside its buttons -- the Running Shoes' switch, the two registered items, other mods' entries (the game shows
 -- those under OPTIONS) -- are rows here too, so nothing is out of a finger's reach.
--- Both screens shown: the lower one has the game's menu all the time, and it's left alone. Kanto Gear shows that menu on
--- its own screen: it's drawn there as the game draws it, and its cursor and the sheet's ring are the same one.
+-- Both screens shown in the window: the lower one has the game's menu all the time, and it's left alone. On a second
+-- screen of the player's own, ours stands there instead, open or not: not open ("idle"), a key is a tap on the game's
+-- lower screen where its button is, so what may be pressed when, and a step finished first, is the game's. Its contests,
+-- the Safari Zone, the Union Room, a question or a list there: the game's own lower screen.
+-- Kanto Gear shows that menu on its own screen: it's drawn there as the game draws it, and its cursor and the sheet's
+-- ring are the same one.
 
 local DEX, PARTY, BAG, GEAR, CARD, SAVE, OPTIONS, EXIT, RETIRE = 1, 2, 3, 4, 5, 6, 7, 8, 9
 local ID = { [DEX] = "pokedex", [PARTY] = "pokemon", [BAG] = "bag", [GEAR] = "pokegear", [CARD] = "trainer", [SAVE] = "save",
@@ -40,13 +47,33 @@ return function(H, Gd, deps)
   local saving, answer, sent = nil, nil, nil            -- (sent: the question already answered, till the next)
 
   local function Menu() return H.engine("src.core.game4.FieldMenu") end
-  -- the game's menu and what of it is up: "menu", "save", or nil
+  -- (the menu the game keeps on its lower screen while none is open)
+  local function idle(g)
+    if g.list or g.choice or g.unlock or g.dowsing or g.unionUi then return nil end
+    if g.prompt and not (g.pages and g.pages[1]) and not call(g.isPrinting, g) then return nil end
+    if call(H.engine("src.core.game4.field.Choices").shown, g) then return nil end
+    local m = g.lowerMenu
+    if type(m) ~= "table" or getmetatable(m) ~= Menu() or m.lower ~= g.player then return nil end
+    return m
+  end
+  -- the game's menu and what of it is up: "menu", "save", or nil ; with it, whether it's the lower screen's own, not open
   local function at()
     local g = H.game()
-    if type(g) ~= "table" or H.both(g) or g.title or g.battle or g.pc or g.namingScreen or g.fieldPanel then return nil end
+    if type(g) ~= "table" or g.title or g.battle or g.pc or g.namingScreen or g.fieldPanel then return nil end
+    local low = H.both(g)
+    if low and not (deps.low and deps.low()) then return nil end
     local m = g.menu
-    if type(m) ~= "table" or getmetatable(m) ~= Menu() or m.panel or m.recomp then return nil end
+    if low and m == nil then
+      m = idle(g)
+      if not m or m.contest or m.places then return nil end
+      return "menu", m, g, true
+    end
+    if type(m) ~= "table" or getmetatable(m) ~= Menu() or m.panel or m.recomp or low and (m.contest or m.places) then return nil end
     return m.saving and "save" or "menu", m, g
+  end
+  function Fm.what()
+    local what, _, _, still = at()
+    return what, still == true
   end
 
   -- ------- the rows
@@ -102,6 +129,7 @@ return function(H, Gd, deps)
   -- the game's cursor on the button ours is on, and ours on the one touched on Kanto Gear
   local theirs, mine = nil, nil
   local function pair(m)
+    if m.lower then return end
     if m.cursor ~= theirs then
       for i, e in ipairs(SM.ENTRIES) do if e.place == m.cursor then SM.cursor = i end end
     elseif SM.cursor ~= mine then
@@ -110,14 +138,34 @@ return function(H, Gd, deps)
     end
     theirs, mine = m.cursor, SM.cursor
   end
+  -- (the lower screen's menu stays the same one while the registered items and the shoes come and go)
+  local listed = { nil, nil, nil, nil }
+  local function changed(g)
+    local p = g.player
+    local items = p.bag and call(H.engine("src.core.game4.field.Registered").list, p) or nil
+    local a, b, c = items and items[1] or false, items and items[2] or false, p.shoes and true or false
+    local d = c and call(H.engine("src.core.game4.field.Travel").riding, p) and true or false
+    if listed[1] == a and listed[2] == b and listed[3] == c and listed[4] == d then return false end
+    listed[1], listed[2], listed[3], listed[4] = a, b, c, d
+    return true
+  end
   local function sync()
-    local what, m, g = at()
+    local what, m, g, still = at()
     SM.open, SV.open = what ~= nil, what == "save"
+    SM.idle = still == true
     if not what then return end
-    if builtFor ~= m or builtIcons ~= m.icons then
+    local both = H.both(g)
+    SM.word = still and m.confirm or nil
+    -- (something of ours up on the other screen: nothing here is pressed)
+    SM.dim = both and (H.top() and "all" or still and m.dim and "keys") or nil
+    local new = builtFor ~= m or builtIcons ~= m.icons
+    if both and changed(g) then new = true end
+    if new then
+      local opened = both and not still and builtFor ~= m
       builtFor, builtIcons = m, m.icons
       SM.ENTRIES = rows(m, g)
       SM.cursor, theirs, running = 1, nil, g.player.run
+      if opened and impl.start then impl.start.opened() end
     end
     pair(m)
     shoes(g.player.run)
@@ -125,8 +173,8 @@ return function(H, Gd, deps)
     if what == "save" and saving ~= m.saving then SV.show(m, g) end
   end
   local function top()
-    local what = at()
-    if H.top() then return OTHER end
+    local what, _, g0 = at()
+    if H.top() and not (what and H.both(g0)) then return OTHER end
     if what then return what == "save" and SAVING or START end
     local g = H.game()
     if g and (g.menu or g.pc or g.battle or g.title or g.namingScreen) then return OTHER end
@@ -154,10 +202,45 @@ return function(H, Gd, deps)
     g.effect = had
     if not ok then error(err, 0) end
   end
+  -- ------- not open, on the lower screen: a tap on the game's own, where that button is
+  local through, later = false, nil                     -- (later: another mod's entry, the step finished first)
+  local WAIT = 1                                        -- (seconds it waits for that)
+  local function clock() return deps.now and deps.now() or 0 end
+  local function tap(g, x, y, mute)
+    local had = rawget(g, "effect")
+    if mute then g.effect = function() end end
+    through = true
+    local ok, err = pcall(Menu().touchLower, g, x, y)
+    through = false
+    if mute then g.effect = had end
+    if not ok then error(err, 0) end
+  end
+  local function free(g) return not (g.fade or g.unlock or g.dialog or g.events and g.events.thread) end
+  local function still(e, g)
+    if e.place then return tap(g, (e.place <= 4 and 24 or 104) + 20, 42 + (e.place - 1) % 4 * 40, true)
+    elseif e.shoes then return tap(g, 210, 110)
+    elseif e.item then return tap(g, 229, e.item == 1 and 24 or 62)
+    elseif e.extra and free(g) then
+      later = { e = e.extra, till = clock() + WAIT }
+      g.route = nil
+    end
+  end
+  function Fm.tick()
+    local what, _, g, idling = at()
+    if not idling then later = nil return end
+    SM.update()
+    if later and (not free(g) or clock() > later.till) then later = nil end
+    if later and not g.motion then
+      local e = later.e
+      later = nil
+      return e.onSelect(g)
+    end
+  end
   function SM.confirm()
-    local what, m, g = at()
+    local what, m, g, idling = at()
     local e = what == "menu" and SM.ENTRIES[SM.cursor] or nil
     if not e then return end
+    if idling then return still(e, g) end
     if e.place then
       m.cursor = e.place
       return press(m, g, "z")
@@ -175,7 +258,8 @@ return function(H, Gd, deps)
     end
   end
   function SM.cancel()
-    local what, m, g = at()
+    local what, m, g, idling = at()
+    if idling then return tap(g, 210, 166) end
     if what == "menu" then return press(m, g, "x") end
   end
   function SM.show() end
@@ -275,7 +359,7 @@ return function(H, Gd, deps)
   end
   function on.action(inner, m, g, key)
     local what, up = at()
-    if what == nil or up ~= m then return inner(m, g, key) end
+    if through or what == nil or up ~= m then return inner(m, g, key) end
     if key == "return" or key == "space" then key = "z" elseif key == "backspace" then key = "x" end
     if what == "save" and impl.save.isUp() then
       if key == "z" then return SV.confirm()

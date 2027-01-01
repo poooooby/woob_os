@@ -192,6 +192,7 @@ return {
     ["settings.opt.gearMenus"] = "Kanto Gear せんとうメニュー",
     ["settings.opt.touchBattle"] = "タッチバトル",
     ["settings.opt.touchStart"] = "タッチSTARTメニュー",
+    ["settings.opt.secondScreen"] = "したの がめん",
     ["settings.opt.dialogueBoxes"] = "メッセージウィンドウ",
     ["settings.opt.battleUi"] = "バトルがめん",
     ["settings.opt.battleNumbers"] = "ダメージの すうじ",

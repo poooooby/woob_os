@@ -31,6 +31,9 @@
 --       "cant_hold" | "no_item" | "needed" ; the words are lang/*.lua's "reason.box.<reason>"
 
 return function(engine, deps)
+  -- (a name the game keeps in capitals, as the Pokédex writes it: "Route 101", "Bold")
+  local titled = deps and deps.titled or tostring
+  local told = deps and deps.told or function(s) return tostring(s or "") end
   deps = deps or {}
   local Bx = { SLOTS = 30, COLS = 6, ROWS = 5, PARTY = 6 }
   local floor, max = math.floor, math.max
@@ -419,6 +422,8 @@ return function(engine, deps)
     got.egg = egg
     got.name = tostring(call(P and P.displayMonName, mon) or mon.nickname or mon.name or "?")
     got.species = speciesOf(mon)
+    -- (not nicknamed: the species' name, as the Pokédex writes it)
+    if got.name == tostring(call(P and P.name, got.species)) then got.name = titled(got.name) end
     got.level = tonumber(mon.level) or 1
     got.levelText = T and T.f("boxes.level", got.level) or ("Lv. " .. got.level)
     got.hp, got.maxHp = tonumber(mon.hp) or 0, tonumber(mon.maxHp) or 0
@@ -430,7 +435,7 @@ return function(engine, deps)
       local g = call(SD and SD.gender, mon)
       got.gender = (g == "M" or g == "F") and g or nil
       local _, nature = call(SD and SD.nature, mon)
-      got.nature = nature and tostring(nature) or nil
+      got.nature = nature and titled(nature) or nil
       local types = call(P and P.types, got.species)
       local Types = engine("src.core.game3.battle.types")
       if type(types) == "table" then
@@ -447,7 +452,7 @@ return function(engine, deps)
       local ability = tonumber(mon.ability or mon.abilityId)
       if not ability then ability = call(P and P.abilityId, got.species, mon.personality) end
       got.ability = ability and call(P and P.abilityName, ability) or nil
-      if got.ability then got.ability = tostring(got.ability) end
+      if got.ability then got.ability = titled(got.ability) end
       got.hidden = got.ability and Bx.hiddenAbility and call(Bx.hiddenAbility, mon) == true or nil
       -- (Dynamax: WoobleDex's, kept on the Pokémon; Max Raids' dens hand out the levels and factors -- shown only with
       -- Galar Rising on, as the summary's row)
@@ -459,14 +464,14 @@ return function(engine, deps)
       for slot = 1, 4 do
         local id = call(P and P.moveIdAt, mon, slot)
         id = tonumber(id)
-        if id and id ~= 0 then got.moves[#got.moves + 1] = tostring(call(P and P.moveName, id) or "?") end
+        if id and id ~= 0 then got.moves[#got.moves + 1] = titled(call(P and P.moveName, id) or "?") end
       end
     end
     local item = tonumber(mon.heldItem or mon.item)
     if item and item ~= 0 then
       local I = itemsData()
       got.item = item
-      got.itemName = tostring(call(I and I.displayName, item) or ("#" .. item))
+      got.itemName = titled(call(I and I.displayName, item) or ("#" .. item))
     end
     infos[mon] = got
     return got
@@ -509,9 +514,6 @@ return function(engine, deps)
     forget0(mon)
     if mon then sums[mon] = nil end
   end
-  -- (a name the game keeps in capitals, as the Pokédex writes it: "Route 101", "Bold")
-  local titled = deps.titled or tostring
-  Bx.titled = titled
   local function word(T, key, ...)
     if not T then return key end
     if select("#", ...) > 0 then return T.f(key, ...) end
@@ -550,7 +552,7 @@ return function(engine, deps)
     return { category = tonumber(c.category) or 0,
              appeal = e and e.appeal ~= 0xFF and floor((tonumber(e.appeal) or 0) / 10) or 0,
              jam = e and e.jam ~= 0xFF and floor((tonumber(e.jam) or 0) / 10) or 0,
-             desc = tostring(desc or "") }
+             desc = told(desc) }
   end
   -- the egg's words: how soon it hatches (by its cycles left)
   local function eggWords(T, mon)
@@ -583,7 +585,7 @@ return function(engine, deps)
       pp = pp, maxPp = maxPp,
       ppText = ("%d/%d"):format(pp, maxPp), powerText = power > 1 and tostring(power) or "—",
       accText = acc > 0 and (tostring(acc) .. "%") or "—", physical = call(Types and Types.isPhysical, t) == true,
-      status = power == 0, desc = tostring(call(SD and SD.moveDescription, id, name) or ""):gsub("%s+", " "),
+      status = power == 0, desc = told(call(SD and SD.moveDescription, id, name)),
       contest = contestOf(id),
     }
     if rec.contest then rec.contest.categoryName = word(T, CONTEST[rec.contest.category] or CONTEST[0]) end
@@ -622,8 +624,6 @@ return function(engine, deps)
     setmetatable(got, WEAKMON)
     local spName = call(P and P.name, sp)
     got.speciesName = titled(spName or info.name)
-    -- (not nicknamed: the species' name, as the Pokédex writes it)
-    if spName and tostring(spName) == info.name then got.name = got.speciesName end
     local nat = tonumber(call(P and P.national, sp)) or 0
     got.dexText = nat > 0 and ("No. %03d"):format(nat) or "No. ---"
     local rows = got.info
@@ -661,7 +661,7 @@ return function(engine, deps)
     if not ability then ability = tonumber(call(P and P.abilityId, sp, mon.personality)) end
     got.abilityName = titled(info.ability or "")
     got.abilityHidden = info.hidden
-    got.abilityDesc = ability and tostring(call(SD and SD.abilityDescription, ability, got.abilityName) or "") or ""
+    got.abilityDesc = ability and told(call(SD and SD.abilityDescription, ability, got.abilityName)) or ""
     row(word(T, "sum.item"), info.itemName or word(T, "boxes.noItem"))
     local ball = tonumber(mon.pokeball or mon.ball)
     if ball and ball > 0 then

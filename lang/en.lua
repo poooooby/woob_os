@@ -203,6 +203,7 @@ return {
     ["settings.opt.gearMenus"] = "Kanto Gear Battle Menus",
     ["settings.opt.touchBattle"] = "Touch Battle",
     ["settings.opt.touchStart"] = "Touch START Menu",
+    ["settings.opt.secondScreen"] = "Lower Screen",
     ["settings.opt.dialogueBoxes"] = "Dialogue Boxes",
     ["settings.opt.battleUi"] = "Battle UI",
     ["settings.opt.battleNumbers"] = "Hit Numbers",

@@ -18,12 +18,14 @@
 --   * only from the field's own pass over the picture (UiPass.drawUi). A scene drawing the box itself (an egg, an
 --     evolution), braille, a battle, a fade by wipe, text this can't read: the game's own box.
 
-local max, min, floor = math.max, math.min, math.floor
+local max, min, floor, abs = math.max, math.min, math.floor, math.abs
 local ENTER, LEAVE, RISE = 0.26, 0.12, 0.30
 local AWAY = 0.30              -- (seconds gone after which it comes in afresh: between two boxes of one talk it stays)
 local FRESH = 0.5
 local DOWN, HOLD, UP = 0.05, 0.08, 0.10
 local MOST = 7                 -- (answers shown at once in a list; more scroll)
+local KEYS = 4                 -- (answers with keys of their own; more, or with prices, are rows)
+local SLOP = 9                 -- (a finger this far along a list moves it, pixels at 360 across)
 local PASSES = 3               -- (the game's draws since our last frame: more, and ours isn't running)
 local NEAR = 9                 -- (cells: who's near enough to be the one talking)
 
@@ -36,6 +38,11 @@ local INKS = {
 -- glyphs told by their number: the PkMn tiles, "Lv", small letters, the Pokéblock's word
 local GLYPH = { [0x34] = "Lv", [0x2C] = "er", [0x84] = "e", [0xA0] = "re", [0x77] = " ", [0x55] = "PO", [0x56] = "Ké",
                 [0x57] = "BL", [0x58] = "OC", [0x59] = "K" }
+-- words that stay in capitals in an answer: the conditions' marks, the Battle Points
+local MARKS = { SLP = true, PSN = true, PAR = true, BRN = true, FRZ = true, BP = true, OK = true }
+-- Emerald's scrolling lists that are words alone (the Battle Frontier's counters and tutors have pictures beside theirs)
+local SCROLLS = { [1] = true, [2] = true, [7] = true, [8] = true, [11] = true, [12] = true }
+local POWDER = 7
 -- each cart's list that asks Yes or No (its number, whatever it's written as)
 local YES_NO = { firered = 0, leafgreen = 0, emerald = 94 }
 -- the game's shared scripts that tell what the player got (nobody's words)
@@ -60,7 +67,7 @@ local function smallLetter(ch)
 end
 
 return function(engine, deps)
-  local Dg = { INKS = INKS, tap = deps.tap, has = deps.has }
+  local Dg = { INKS = INKS, tap = deps.tap, has = deps.has, goods = deps.goods }
   local K, T, V, L = deps.K, deps.T, deps.view, deps.looks
   local function call(f, ...)
     if type(f) ~= "function" then return nil end
@@ -493,15 +500,61 @@ return function(engine, deps)
     if not RT then return false end
     return s == call(RT.plain, key) or IR ~= nil and s == call(IR.toPlain, call(RT.ir, key), {})
   end
+  -- (a name's case for an answer written in the game's capitals ; its machines' numbers, floors and marks as they are)
+  local function cased(s)
+    if s:find("%l") or not T.titled then return s end
+    return (s:gsub("%S+", function(w) return MARKS[w:match("%a+") or ""] and w or T.titled(w) end))
+  end
+  -- ("FRESH WATER ₽200" -> "FRESH WATER", "₽200" ; "ABRA 180 COINS" -> "ABRA", "180 COINS")
+  local function priced(s)
+    local name, tail = s:match("^(.*%S)%s+(₽%s*%d[%d.,]*)$")
+    if not name then name, tail = s:match("^(.*%S)%s+(%d[%d.,]*%s+[^%d]+)$") end
+    return name, tail
+  end
+  M.tails, M.dear, M.scroll = {}, {}, 0
+  local sellRows = {}
+  local scrollTo, scrollSel, scrollN, scrollAt, most, cash = 0, nil, 0, 0, MOST, false
+  local function listMenu()
+    local N = engine("src.core.game3.scripting.natives_listmenu")
+    return N and N.Menu
+  end
   local function readAnswers(options, gen, count)
     if options == askOf and gen == askGen then return askOk end
     askOf, askGen, askOk = options, gen, true
+    local tails, all = false, true
+    local Lm = gen == "list" and listMenu() or nil
+    -- (Emerald's Berry Powder man: a price right after each name, the gap between them a control the words lose)
+    local glued = Lm and Lm.kind == POWDER and call(engine("src.core.GameVersion").get) == "emerald"
     for i = 1, count do
       local o = options[i]
-      if type(o) == "table" then o = tostring(o.text or "") .. "  " .. tostring(o.tail or "") end
+      local tail
+      if type(o) == "table" then
+        tail = o.tail and o.tail ~= "" and flat(o.tail, " (M)") or nil
+        o = o.text
+      end
       local s = flat(o, " (M)")
       if not s then askOk = false end
-      M.choices[i] = s or ""
+      s = s or ""
+      if not tail then
+        local name, rest = priced(s)
+        if glued and not name then name, rest = s:match("^(.-%D)(%d[%d.,]*)$") end
+        if name then s, tail = name, rest end
+      end
+      M.choices[i], M.tails[i] = s, tail
+      tails = tails or tail ~= nil
+      -- (a price on every row but the way out, or it's no list of goods: "LV. 50")
+      if i < count and not tail then all = false end
+      local r = sellRows[i]
+      if not r then r = {} sellRows[i] = r end
+      r.price = tail and tonumber((tail:gsub("[^%d]", ""))) or nil
+      if tail then cash = tail:find("₽", 1, true) ~= nil end
+    end
+    for i = #sellRows, count + 1, -1 do sellRows[i] = nil end
+    if tails and not all then
+      for i = 1, count do
+        if M.tails[i] then M.choices[i], M.tails[i] = M.choices[i] .. " " .. M.tails[i], nil end
+      end
+      tails = false
     end
     -- (FireRed / LeafGreen ask some Yes / No as a list: the same cart words, the same two buttons)
     -- by the list's number ; else (another mod's list) by its words, the cart's or the translated ones
@@ -510,12 +563,24 @@ return function(engine, deps)
     local row = count == 2 and vm and vm.ctx and call(vm.isRunning, vm) and lastRow(vm, "multichoice")
     local id = row and tonumber(row.listId or row[3])
     askYes = id ~= nil and id == YES_NO[call(engine("src.core.GameVersion").get) or ""] or count == 2 and isWord(options[1], "gText_Yes") and isWord(options[2], "gText_No")
+    local Mn = gen == "list" and listMenu() or nil
+    local cart = call(engine("src.core.GameVersion").get) or ""
+    M.goods = deps.goods and not askYes and deps.goods.of(cart, Mn ~= nil, Mn and Mn.kind or id, sellRows) or nil
+    if not askYes then
+      for i = 1, count do M.choices[i] = M.goods and M.goods[i] and M.goods[i].name or cased(M.choices[i]) end
+      -- (a price's thousands grouped, as the money beside it)
+      for i = 1, count do
+        local tail = M.tails[i]
+        if tail then
+          if T.commas and not tail:find("%d[.,]%d") then tail = tail:gsub("%d+", T.commas) end
+          M.tails[i] = cased(tail)
+        end
+      end
+    end
+    M.rows = not askYes and (tails or count > KEYS) and V.most ~= nil
+    M.scroll, scrollTo, scrollSel = 0, 0, nil
     press = nil
     return askOk
-  end
-  local function listMenu()
-    local N = engine("src.core.game3.scripting.natives_listmenu")
-    return N and N.Menu
   end
 
   -- ------- the game's draws, stood in for (Dg.wrap)
@@ -543,8 +608,11 @@ return function(engine, deps)
     return true
   end
   local function takeList(Mn)
-    -- (the Battle Frontier's exchange counters have pictures and words of their own beside the list)
-    if not (ours() and Mn.open and Mn.labels and (tonumber(Mn.kind) or 99) <= 6) then return false end
+    local kind = tonumber(Mn.kind) or 99
+    if call(engine("src.core.GameVersion").get) == "emerald" then
+      if not SCROLLS[kind] then return false end
+    elseif kind > 6 then return false end
+    if not (ours() and Mn.open and Mn.labels) then return false end
     if not readAnswers(Mn.labels, "list", #Mn.labels) then return false end
     listed = true
     return true
@@ -607,6 +675,19 @@ return function(engine, deps)
   end
 
   -- ------- the frame
+  -- an answer under the game's own cursor, its list moved along if it must be ; go: then its own A
+  local function pick(id, go)
+    local C, Mn = mod("choice"), listMenu()
+    if asked and C.active and C.options == askOf and id <= #C.options then C.cursor = id
+    elseif listed and Mn and Mn.open and Mn.labels == askOf and id <= #Mn.labels then
+      local n, top = tonumber(Mn.maxShowed) or 1, tonumber(Mn.scroll) or 0
+      top = max(id - n, min(top, id - 1))
+      Mn.scroll, Mn.row = top, id - top
+    else return end
+    if go then return Dg.tap("a") end
+    local A, SE = engine("src.core.game3.audio"), engine("src.core.game3.se_ids")
+    if A and SE then call(A.playSe, SE.SE_SELECT) end
+  end
   local function pressK(t)
     M.pressId, M.pressK = nil, 0
     local p = press
@@ -620,29 +701,59 @@ return function(engine, deps)
     elseif t < stay + UP then M.pressId, M.pressK = p.id, 1 - (t - stay) / UP end
     if p.act and t >= p.at + DOWN then
       p.act = nil
-      -- (the game's own cursor, then its own A)
       if p.id == "box" then Dg.tap("a")
-      elseif p.gen == askGen then
-        local C, Mn = mod("choice"), listMenu()
-        if asked and C.active and C.options == askOf and p.id <= #C.options then
-          C.cursor = p.id
-          Dg.tap("a")
-        elseif listed and Mn and Mn.open and Mn.labels == askOf then
-          local row = p.id - (tonumber(Mn.scroll) or 0)
-          if row >= 1 and row <= (tonumber(Mn.maxShowed) or 1) then
-            Mn.row = row
-            Dg.tap("a")
-          end
-        end
+      elseif p.gen ~= askGen then p.act = nil
+      elseif p.id == "close" then Dg.tap("b")
+      elseif type(p.id) == "number" then
+        -- (goods: the first touch shows what it is, the next one takes it)
+        pick(p.id, not (M.goods and M.goods[p.id] and p.id ~= M.sel))
       end
     end
     if t >= stay + UP then press = nil end
+  end
+  local function setScroll(t)
+    local n = min(M.nChoices, most)
+    local last = M.nChoices - n
+    local fresh = scrollSel == nil
+    -- (as the game has it, at first)
+    if fresh then scrollTo = M.base end
+    -- (the phone turned: fewer rows, or more)
+    if M.sel ~= scrollSel or n ~= scrollN then
+      scrollSel, scrollN = M.sel, n
+      scrollTo = max(0, min(last, max(M.sel - n, min(floor(scrollTo + 0.5), M.sel - 1))))
+    end
+    local p = press
+    if p and p.drag and not p.out then
+      M.scroll = max(0, min(last, p.from - (p.y - p.y0) / max(1, V.pitch())))
+      scrollTo = M.scroll
+    else
+      scrollTo = max(0, min(last, floor(scrollTo + 0.5)))
+      local d = scrollTo - M.scroll
+      if fresh or abs(d) < 0.02 then M.scroll = scrollTo
+      else M.scroll = max(scrollTo - 1, min(scrollTo + 1, M.scroll + d * min(1, max(0, t - scrollAt) * 16))) end
+    end
+    scrollAt = t
+    M.base, M.nShow = floor(M.scroll + 0.5), n
+  end
+  -- (a price over what there is, in the same money)
+  local function setDear()
+    M.purse = nil
+    local have
+    for i = 1, M.nInfos do
+      local k = M.infos[i]
+      if k.cash == cash and k.num then M.purse, have = i, k.num end
+    end
+    for i = 1, M.nChoices do
+      local r = sellRows[i]
+      M.dear[i] = have ~= nil and r ~= nil and r.price ~= nil and r.price > have
+    end
   end
   local function setAnswers(t)
     if asked then
       local C = mod("choice")
       local n = #C.options
       M.nChoices, M.sel, M.cols, M.yesno = n, C.cursor, C.cols or 1, C.kind == "yesno" or askYes
+      M.leave = not C.ignoreBPress
       M.nShow = M.cols > 1 and n or min(n, MOST)
       if M.cols > 1 then M.base = 0
       else M.base = max(0, min(n - M.nShow, max(M.sel - M.nShow, min(M.base, M.sel - 1)))) end
@@ -650,12 +761,14 @@ return function(engine, deps)
       local Mn = listMenu()
       M.nChoices, M.cols, M.yesno = #Mn.labels, 1, false
       M.base, M.nShow = tonumber(Mn.scroll) or 0, min(#Mn.labels, tonumber(Mn.maxShowed) or 1)
-      M.sel = M.base + (tonumber(Mn.row) or 1)
+      M.sel, M.leave = M.base + (tonumber(Mn.row) or 1), true
     else
       M.nChoices, M.nShow, M.base = 0, 0, 0
       askOf = nil
       askAt = t
     end
+    if M.cols > 1 or M.yesno then M.rows = false end
+    if M.rows and M.nChoices > 0 then setScroll(t) end
     M.rise = max(0, min(1, (t - askAt) / RISE))
   end
   local function setInfos()
@@ -668,6 +781,7 @@ return function(engine, deps)
         if k.of ~= v or k.lang ~= (T.code and T.code()) then
           k.of, k.lang = v, T.code and T.code()
           k.value, k.label = v ~= nil and e[3](v) or "", T(e[4])
+          k.num, k.cash = tonumber(v), i == 1
         end
         n = n + 1
         M.infos[n] = k
@@ -699,15 +813,17 @@ return function(engine, deps)
       return false
     end
     if not up and t - goneAt > AWAY then openAt = t end
-    up, shownAt, out.vp = true, t, vp.width
+    up, shownAt, out.vp, out.vh = true, t, vp.width, vp.height
     if said then
       local Msg = mod("message")
       M.text = text
       M.shown = Msg._waiting and text.n + 1 or max(0, (tonumber(Msg._revealed) or 0) - text.skip)
       M.arrow = arrow(Msg)
     else M.text, M.arrow = nil, false end
+    most = V.most and V.most(vp) or MOST
     setAnswers(t)
     setInfos()
+    if M.rows then setDear() end
     pressK(t)
     local F = mod("fade")
     M.fade = 1 - max(0, min(1, (F and tonumber(F.t) or 0) / 16))
@@ -744,15 +860,24 @@ return function(engine, deps)
       if press and not press.out then return true end
       -- (a question up: the words under it take no press)
       if id == "box" and M.nChoices > 0 then return true end
-      press = { ptr = ev.id, id = id, gen = askGen, at = now(), inside = true }
-      if id ~= "box" and deps.haptic then deps.haptic("select") end
+      press = { ptr = ev.id, id = id, gen = askGen, at = now(), inside = true, y0 = y, y = y }
+      if id ~= "box" and id ~= "panel" and deps.haptic then deps.haptic("select") end
       return true
     end
     local p = press
     if not p or p.out or p.ptr ~= ev.id then return nil end
-    if ev.phase == "moved" then p.inside = V.hitAt(x, y) == p.id
+    if ev.phase == "moved" then
+      p.y = y
+      if M.rows and not p.drag and (type(p.id) == "number" or p.id == "panel") and M.nChoices > most
+        and abs(y - p.y0) > SLOP * min(out.vp or 360, out.vh or 360) / 360 then
+        p.drag, p.y0, p.from = true, y, M.scroll
+      end
+      p.inside = not p.drag and V.hitAt(x, y) == p.id
     elseif ev.phase == "released" then
-      if Dg.isUp() and V.hitAt(x, y) == p.id then p.out, p.act = now(), true else press = nil end
+      if p.drag or p.id == "panel" then press = nil
+      elseif p.id == "up" or p.id == "down" then
+        scrollTo, press = scrollTo + (p.id == "up" and -1 or 1) * max(1, most - 1), nil
+      elseif Dg.isUp() and V.hitAt(x, y) == p.id then p.out, p.act = now(), true else press = nil end
     elseif ev.phase == "cancelled" then press = nil end
     return true
   end

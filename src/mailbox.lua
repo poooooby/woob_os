@@ -3,7 +3,7 @@
 -- { words[9], playerName, trainerId, species (mail species), itemId (121..132; 0 = empty) }.
 -- Rows are made here when something changes (never per frame).
 --
---   Mb = mailbox(engine)
+--   Mb = mailbox(engine, deps)   deps: T (src/i18n.lua: names in a name's case)
 --   Mb.inbox(s) -> rows (the PC's mail, first to last) ; Mb.held(s) -> rows (the party's)
 --       row = { rec, slot (pool index), mon, monName, title, from, lines, preview, species, design }
 --   Mb.toBag(s, row) ; Mb.give(s, row, mon) ; Mb.take(s, row)
@@ -11,8 +11,10 @@
 --       lang/*.lua's "reason.mail.<reason>")
 --   Mb.party(s) -> { { mon, name, species, item (its name or nil), held = bool }, ... }
 
-return function(engine)
+return function(engine, deps)
   local Mb = {}
+  local T = deps and deps.T
+  local titled, called = T and T.titled or tostring, T and T.called or tostring
   local PARTY, COUNT = 6, 16
 
   local function Mail() return engine("src.core.game3.mail") end
@@ -20,14 +22,14 @@ return function(engine)
   local function itemName(id)
     local ItemsData = engine("src.core.game3.items_data")
     local ok, name = pcall(ItemsData.displayName, id)
-    return ok and name or "Mail"
+    return ok and name and titled(name) or "Mail"
   end
   local function monName(mon)
     local P = engine("src.core.game3.pokemon")
+    local okS, own = pcall(P.name, mon.species or mon.speciesId)
     local ok, name = pcall(P.displayMonName, mon)
-    if ok and type(name) == "string" and name ~= "" then return name end
-    ok, name = pcall(P.name, mon.species or mon.speciesId)
-    return ok and name or "?"
+    if ok and type(name) == "string" and name ~= "" then return called(name, okS and own or nil) end
+    return okS and own and titled(own) or "?"
   end
   local function speciesOf(mon) return tonumber(mon and (mon.species or mon.speciesId)) or 0 end
 

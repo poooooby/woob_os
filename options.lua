@@ -183,6 +183,14 @@ return {
     description = "FireRed, LeafGreen, Ruby, Sapphire, Emerald, HeartGold and SoulSilver: the START menu as big keys in Touch Battle's look, at the foot of an upright screen or down the side of a wide one. Everything on it is the game's own menu, other mods' entries too, and SAVE is a page of it. Hold a key to put it elsewhere (SELECT with buttons). Not while OmniUI draws the menu.",
   },
   {
+    key = "secondScreen",
+    label = "- Lower Screen",
+    type = "toggle",
+    default = true,
+    visible_if = { key = "modernUi", equals = true },
+    description = "HeartGold, SoulSilver, Black and White on a handheld with two built-in screens: the START menu, SAVE and the keyboard in WoobOS's look on the lower one. HeartGold and SoulSilver have the menu there all the time, Black and White while it's open, the C-Gear otherwise. Only while the game has that screen to itself: with Kanto Gear nothing changes.",
+  },
+  {
     key = "dialogueBoxes",
     label = "- Dialogue",
     type = "toggle",

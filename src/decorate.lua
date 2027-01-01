@@ -12,7 +12,8 @@
 --   Dc.picture(decor) -> image | nil   the decoration, painted once
 --   Dc.reset()   (a new game: its pictures go)
 
-return function(engine)
+return function(engine, deps)
+  local told = deps and deps.told or function(s) return tostring(s or "") end
   local Dc = {}
   local function inv() return engine("src.core.game3.rse.decoration_inventory") end
   local function core() return engine("src.core.game3.rse.decoration") end
@@ -45,7 +46,7 @@ return function(engine)
         if info then
           row.items[#row.items + 1] = {
             decor = list[i], cat = cat, index = i, name = pretty(info.name),
-            desc = tostring(info.description or ""):gsub("%s*\n%s*", " "),
+            desc = told(info.description),
             where = inBase[i] and "base" or (inRoom[i] and "room" or "pc"),
           }
         end

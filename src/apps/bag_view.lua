@@ -316,13 +316,8 @@ return function(K, env, T, A, partyView)
     local yy = y + 1.5 - mv.top
     local selY = yy + (B.cur - 1) * rh
     mv.selY = mv.selY and approach(mv.selY, selY, dt, 22) or selY
-    if n > 0 and not B.moving then
-      -- (the chosen row as the summary's move to forget: a pale fill, an accent edge)
-      local hb = K.R(x + 2 + slide, mv.selY, w - 4, rh)
-      K.col(C.accent, 0.14)
-      K.box("fill", hb, 3)
-      K.ring(hb, 3, C.accent, 0.9, 0.6)
-    end
+    local lit = nil
+    if n > 0 and not B.moving then lit = K.chosen(K.R(x + 2 + slide, mv.selY, w - 4, rh), 3, C.accent, B.view ~= "menu") end
     for k = 1, n do
       local ry = yy + (k - 1) * rh
       if ry + rh >= y and ry <= y + h then
@@ -334,7 +329,9 @@ return function(K, env, T, A, partyView)
           K.col(C.move, 0.9)
           K.box("fill", K.R(rx, ry, w - 4, rh), 3)
         end
-        local ink = moved and C.white or C.ink
+        -- (its words white once the key has come to it)
+        local key = on and lit ~= nil and abs(mv.selY - ry) < rh * 0.5
+        local ink = (moved or key) and C.white or C.ink
         local isz = min(rh - 1.6, 11)
         itemArt(r, B.pockets[B.pi], rx + 1.5 + (rh - 1.6 - isz) / 2, ry + (rh - isz) / 2, isz, 1)
         local qw = r.qtyText and K.width(r.qtyText, qs) + 2 or 0
@@ -344,11 +341,12 @@ return function(K, env, T, A, partyView)
           cwid = chanceChip(r, x + w - 5 - qw - 1.5, ry + rh / 2, 3.6, e) + 2.5
         end
         local nx = rx + rh + 2
-        local fs = K.fit(r.name, ns, w - (nx - x) - qw - cwid - 6)
-        K.text(r.name, nx, ry + (rh - fs * 1.2) / 2, fs, ink, nil, nil, e)
+        local fs = K.fit(r.name, ns, (w - (nx - x) - qw - cwid - 6) * (on and 0.94 or 1))
+        if on then K.bold(r.name, nx, ry + (rh - fs * 1.2) / 2, fs, ink, nil, nil, e)
+        else K.text(r.name, nx, ry + (rh - fs * 1.2) / 2, fs, ink, nil, nil, e) end
         if r.qtyText then K.text(r.qtyText, rx, ry + (rh - qs * 1.2) / 2, qs, ink, "right", w - 7, e) end
         if r.registered then
-          K.col(moved and C.white or C.reg, 0.9)
+          K.col((moved or key) and C.white or C.reg, 0.9)
           G.circle("fill", K.X(nx - 1.2), K.Y(ry + rh / 2), 0.9 * K.sc)
         end
         K.addHit(K.R(x + 1, ry, w - 2, rh), "win", A.ROW + k, inner)
@@ -361,7 +359,7 @@ return function(K, env, T, A, partyView)
   end
 
   -- an item's menu by its row
-  local function drawMenu(B, clock, body, rowY, lx)
+  local function drawMenu(B, clock, body, rowY, lx, rowH)
     local mm = B.menu
     if mm ~= mv.menu then mv.menu, mv.menuAt = mm, clock end
     K.dim(body, 0.14)
@@ -373,6 +371,12 @@ return function(K, env, T, A, partyView)
     local mh = #rows * rh + 3
     local mx = max(body[1] + M, lx - mw - 2)
     local my = max(body[2] + TOP_H, min(rowY - mh / 2 + 4, body[2] + body[4] - mh - M))
+    if lx - mw - 2 < body[1] + M then
+      -- (no room beside the list: under its row, or over it, the row itself in sight)
+      mx = body[1] + body[3] - M - mw - 4
+      my = rowY + rowH + 1
+      if my + mh > body[2] + body[4] - M then my = max(body[2] + TOP_H, rowY - mh - 1) end
+    end
     if mm.sort then
       -- (START's: from the Sort button, else the top's right)
       mx = max(body[1] + M, (mv.sortR or (body[1] + body[3] - M)) - mw)
@@ -392,7 +396,8 @@ return function(K, env, T, A, partyView)
       local rb = K.R(mx + 1.5, my + 1.5 + (k - 1) * rh, mw - 3, rh)
       local on = k == mm.sel
       if on then K.selection(rb, true, 3) end
-      K.text(rows[k].text, rb[1] + 4, rb[2] + (rh - size * 1.2) / 2, K.fit(rows[k].text, size, mw - 10), on and C.white or C.ink)
+      local put = on and K.bold or K.text
+      put(rows[k].text, rb[1] + 4, rb[2] + (rh - size * 1.2) / 2, K.fit(rows[k].text, size, mw - 10), on and C.white or C.ink)
       K.addHit(rb, "win", A.MENU + k)
     end
     K.setFade(f0)
@@ -591,7 +596,7 @@ return function(K, env, T, A, partyView)
     end
     K.settle(e)
     if B.view == "menu" and B.menu then
-      drawMenu(B, clock, body, (mv.selY or top) , listX + 6)
+      drawMenu(B, clock, body, (mv.selY or top), listX + 6, rh)
     else
       mv.menu = nil
     end

@@ -191,6 +191,7 @@ return {
     ["settings.opt.gearMenus"] = "Menús de combate de Kanto Gear",
     ["settings.opt.touchBattle"] = "Combate táctil",
     ["settings.opt.touchStart"] = "Menú START táctil",
+    ["settings.opt.secondScreen"] = "Pantalla inferior",
     ["settings.opt.dialogueBoxes"] = "Cuadros de diálogo",
     ["settings.opt.battleUi"] = "Interfaz de combate",
     ["settings.opt.battleNumbers"] = "Números de daño",

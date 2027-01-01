@@ -181,9 +181,15 @@ return function(K, env, T, A, sumView)
   local function lineH(size) return K.lineH(size) * 1.25 end
 
   -- a bar filling to k (0..1) of w
-  local function bar(x, y, w, h, k, c, a)
-    K.col(C.track, a)
-    K.box("fill", K.R(x, y, w, h), h / 2)
+  -- (on a card filled in its type's colour, a dark bed a little wider than the bar: green shows on a Grass type's)
+  local function bar(x, y, w, h, k, c, a, filled)
+    if filled then
+      K.col(C.black, 0.36)
+      K.box("fill", K.R(x - 0.45, y - 0.45, w + 0.9, h + 0.9), h / 2 + 0.45)
+    else
+      K.col(C.track, a)
+      K.box("fill", K.R(x, y, w, h), h / 2)
+    end
     k = k < 0 and 0 or (k > 1 and 1 or k)
     if k > 0 then
       K.col(c, a)
@@ -366,6 +372,8 @@ return function(K, env, T, A, sumView)
         if b[3] > b[4] * 2 then K.slash(b, 0.16, 0.7) end
       else
         look.cell(b, rad, false)
+        -- (its menu is open over it)
+        if mv.held then K.chosen(K.R(b[1] + 0.9, b[2] + 0.9, b[3] - 1.8, b[4] - 1.8), rad - 1, c, false, "card") end
       end
       if card and card.statusId == 7 then
         K.col(C.faint, sel and 0.16 or 0.12)
@@ -425,7 +433,7 @@ return function(K, env, T, A, sumView)
     end
     local nw = K.width(hpText(card.maxHp * 1000 + card.maxHp), size * 0.9) + 1
     local bw = max(6, x + w - bx - nw - 2)
-    bar(bx, y + size * 0.3, bw, size * 0.5, k, hpColour(k))
+    bar(bx, y + size * 0.3, bw, size * 0.5, k, hpColour(k), nil, ink == C.white)
     K.text(hpText(floor(hp + 0.5) * 1000 + card.maxHp), x + w - nw, y - 0.2, size * 0.9, ink, "right", nw, 0.9)
     -- (the way to the next level, a thin blue line under the HP)
     if card.expK then bar(bx, y + size * 0.3 + size * 0.5 + 0.8, bw, max(0.8, size * 0.22), card.expK, EXP_C, 0.95) end
@@ -676,7 +684,7 @@ return function(K, env, T, A, sumView)
       else
         local hp = hpOf(P, i, card, clock, dt)
         local k = hp / card.maxHp
-        bar(tx, yy, rw, bar1, k, hpColour(k))
+        bar(tx, yy, rw, bar1, k, hpColour(k), nil, sel)
         if card.expK then bar(tx, yy + bar1 + 0.8, rw, 1, card.expK, EXP_C, 0.95) end
         yy = yy + bar1 + 2.8 + gap
         local lx = tx
@@ -724,7 +732,8 @@ return function(K, env, T, A, sumView)
       mv.rw, mv.rh = approach(mv.rw, gw, dt, 22), approach(mv.rh, gh, dt, 22)
     end
     -- (a card in the hand carries its own)
-    if not P.cards[i] or P.confirmFocus or P.drag or P.glide then return end
+    -- (in the look the card itself is the key)
+    if not P.cards[i] or P.confirmFocus or P.drag or P.glide or K.look() then return end
     K.ring(K.R(mv.rx - 0.9, mv.ry - 0.9, mv.rw + 1.8, mv.rh + 1.8), (i == 1 and not P.narrow) and 6.9 or 5.9,
       C.accent, e, 1)
   end
@@ -826,7 +835,8 @@ return function(K, env, T, A, sumView)
       local on = k == mm.sel
       if on then K.selection(rb, true, 3) end
       local r = rows[k]
-      K.text(r.text, rb[1] + 4, rb[2] + (rh - size * 1.2) / 2, K.fit(r.text, size, mw - 10),
+      local put = on and K.bold or K.text
+      put(r.text, rb[1] + 4, rb[2] + (rh - size * 1.2) / 2, K.fit(r.text, size, mw - 10),
         on and C.white or (r.fm and C.accent or C.ink))
       K.addHit(rb, "win", A.MENU + k)
     end
@@ -993,6 +1003,8 @@ return function(K, env, T, A, sumView)
         -- (a partner's faded while it isn't the one chosen)
         local f0 = K.getFade()
         if c.ally and not sel then K.setFade(f0 * 0.6) end
+        mv.held = sel and P.view == "menu" and P.menu ~= nil and K.look() ~= nil
+        if mv.held then sel = false end
         if P.tall then tallCard(P, i, c, cx, cy, GW[i], GH[i], clock, dt, sel, mark)
         elseif P.narrow or i > 1 then rowCard(P, i, c, cx, cy, GW[i], GH[i], clock, dt, sel, mark)
         else bigCard(P, i, c, GX[i], GY[i], GW[i], GH[i], clock, dt, sel, mark) end

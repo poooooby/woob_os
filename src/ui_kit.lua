@@ -27,7 +27,7 @@
 --   K.toast(state, clock, area, badColor, goodColor) ; K.repeater(start, every) -> fn(input, key, held)
 --   the windows' look (macOS / iOS): K.UI (the system colours: label, secondary, tertiary, separator,
 --   grouped, card, sidebar, fill, accent, red, green, ...) ; K.bold(text args) ; K.hairline(x, y, w) /
---   K.vline(x, y, h) ; K.chevron(cx, cy, s, c, dir) ; K.card(b, rad) ; K.selection(b, focused, rad, c) ;
+--   K.vline(x, y, h) ; K.chevron(cx, cy, s, c, dir) ; K.card(b, rad) ; K.selection(b, focused, rad, c) ; K.chosen(b, rad, c, here, kind) -> ink | nil ;
 --   K.focusRing(b, rad, a) ; K.button(b, label, "accent" | "danger" | "gray" | "tinted", focused, size) ;
 --   K.segmented(x, y, w, h, sel, kind, arg1, words1, arg2, words2 [, arg3, words3]) ; K.dim(b) ;
 --   K.sheet(b, rad) ; K.scrollbar(x, y, h, top, visible, total)
@@ -2507,11 +2507,52 @@ return function(deps)
     return true, px + pw + 7
   end
   -- a list row's highlight: the accent while its list has the focus, grey when it doesn't
-  function K.selection(b, focused, rad, c)
-    if focused and K.plate(b, rad or 2.5, c or UI.accent) then return end
-    col(focused and (c or UI.accent) or UI.fillOn)
-    box("fill", b, rad or 2.5)
-    if focused then shine(b) end
+  function K.selection(b, focused, rad, c) return K.chosen(b, rad or 2.5, c, focused) end
+  -- K.deep(c) -> c, dark enough for white words on it (3.4 to 1 ; kept per colour)
+  local deepOf = setmetatable({}, { __mode = "k" })
+  local function linear(v)
+    v = v / 255
+    return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4
+  end
+  function K.deep(c)
+    local got = deepOf[c]
+    if got and got[4] == c[1] and got[5] == c[2] and got[6] == c[3] then return got end
+    got = got or {}
+    got[1], got[2], got[3], got[4], got[5], got[6] = c[1], c[2], c[3], c[1], c[2], c[3]
+    for _ = 1, 60 do
+      if 1.05 / (0.2126 * linear(got[1]) + 0.7152 * linear(got[2]) + 0.0722 * linear(got[3]) + 0.05) >= 3.4 then break end
+      got[1], got[2], got[3] = got[1] * 0.97, got[2] * 0.97, got[3] * 0.97
+    end
+    deepOf[c] = got
+    return got
+  end
+  -- what's chosen, the same on every screen. K.chosen(b, rad, c, here, kind) -> the ink of everything on it (nil: its
+  -- own). here: the cursor is on it, a filled key in c (nil: the screen's colour) with white words ; else it's still
+  -- chosen while a menu over it or another pane is used: tinted, a bar at both ends. kind: nil a row ; "cell" one that
+  -- stands on a picture (a white line round it) ; "card" ; "night" a row on a dark pane in any theme
+  function K.chosen(b, rad, c, here, kind)
+    c = c or UI.accent
+    if here then
+      c = K.deep(K.accented(c))
+      if not (MV.look and K.look() and K.look().plate(b, rad, c)) then
+        col(c)
+        box("fill", b, rad)
+        shine(b)
+      end
+      if kind == "cell" then ring(b, rad, WHITE, 1, 0.8) end
+      return WHITE
+    end
+    col(c, (darkN or kind == "night") and 0.36 or kind and 0.3 or 0.2)
+    box("fill", b, rad)
+    if kind == "cell" then
+      ring(b, rad, WHITE, 0.95, 0.6)
+      return nil
+    end
+    local top = min(2, b[4] * 0.2)
+    col(c, 1)
+    box("fill", R(b[1] + 0.5, b[2] + top, 1, b[4] - top * 2), 0.5)
+    box("fill", R(b[1] + b[3] - 1.5, b[2] + top, 1, b[4] - top * 2), 0.5)
+    return nil
   end
   -- the keyboard-focus ring macOS draws round a control
   function K.focusRing(b, rad, a)
@@ -3000,7 +3041,7 @@ return function(deps)
     S[3][1], S[3][2], S[3][3] = r2, g2, b2
     s:send("rect", S[1])
     s:send("unit", sc)
-    s:send("res", G.getDPIScale and G.getDPIScale() or 1)
+    s:send("res", not exact and G.getDPIScale and G.getDPIScale() or 1)
     s:send("t", (clock or 0) % 3600)
     s:send("c1", S[2])
     if cx then

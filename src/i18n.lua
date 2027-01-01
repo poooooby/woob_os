@@ -10,9 +10,11 @@
 --   T.languages() -> { { code, name } }, English first ; T.set(code) -> true | false ; T.code()
 --   T.has(key) (English has it)
 --   T.titled(name) -> a name in the game's capitals in a name's case (the one way every model does it)
+--   T.called(name, own) -> what a Pokémon is called: the species' own name (`own`) titled, a nickname as it was given
 --   T.place(name) -> a place's name, titled, in a translation mod's words where one has it (the engine's catalogue
 --       of strings, keyed by the game's English: T.strings() -> src.core.Strings, set by main.lua)
 --   T.unshout(text) -> a sentence's shouted names alone in a name's case
+--   T.told(text) -> what the game tells of a thing (an item, a move): on one line, unshouted
 --   T.commas(n) -> a whole number with its thousands grouped, "1,234,567"
 
 -- (a word of a name: an abbreviation -- HP, PP, TM, HM -- or one with a digit -- TM24, HM01 -- kept as it is)
@@ -124,7 +126,14 @@ return function(deps)
 
   function T.has(key) return en.strings[key] ~= nil end
   T.titled = titled
+  function T.called(name, own)
+    name = tostring(name or "")
+    return own ~= nil and name == tostring(own) and titled(name) or name
+  end
   T.unshout = unshout
+  function T.told(text)
+    return unshout((tostring(text or ""):gsub("\\[nlp]", " "):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")))
+  end
   function T.place(name)
     name = tostring(name or "")
     local S = T.strings and T.strings()

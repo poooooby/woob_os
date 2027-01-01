@@ -208,7 +208,7 @@ the Unova pair Lexend, if you haven't picked a typeface of your own; leaving the
 Retro and Retro Dark dress every screen after the GBA games' own menus, with flat panels, hard frames and striped
 backgrounds. In them the PC is a retro-futuristic console
 with accent stripes, vents and status lights, WoobPad has a matching body, and items cross the pad by lift: up
-through a hatch in the deck, or down it. Choosing a Retro theme switches the typeface to Pixelify Sans (DotGothic16 in Japanese) if
+through a hatch in the deck, or down it. Choosing a Retro theme switches the typeface to the pixel font Galmuri11 if
 you haven't picked one of your own, and leaving it switches back; a typeface you picked yourself is kept.
 
 In the glass themes each screen takes a colour of its own: the Pokémon's type on its summary, the pocket's in
@@ -224,6 +224,6 @@ in one colour of your choice: red, orange, yellow, green, blue, indigo, violet, 
 theme of colours along both strips as one band: Rainbow, Pastel, Spring, Summer, Fall, Winter, Aurora, Ocean,
 Sunset, Neon, Fire or Poké Ball. The band flows faster while an item crosses the pad.
 
-The typefaces are Rubik (the one in use until you pick another), Inter, Pixelify Sans and DotGothic16 (pixel
-fonts), Nunito and Lexend. The list shows only the ones that can write your language: in Japanese, that's Inter
-and DotGothic16. A typeface changes WoobOS's own screens, not the game's text.
+The typefaces are Rubik (the one in use until you pick another), Inter, Galmuri11 and DotGothic16 (pixel
+fonts), Nunito and Lexend. The list shows only the ones that can write your language: in Japanese, that's Inter,
+Galmuri11 and DotGothic16. A typeface changes WoobOS's own screens, not the game's text.

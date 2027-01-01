@@ -70,8 +70,11 @@ backup of your save, and please report what you find.
   picture, with the Pokémon in sight while you choose; whom to aim at in a double battle, and the Safari Zone's own. With
   both screens shown, and in link battles, recordings and the catching lesson, the game's own.
 - **Touch START** (an option, off by default): the START menu as big keys, with the Running Shoes' switch, your registered
-  items and other mods' entries among them, and SAVE on the same sheet. With both screens shown the lower one keeps the
-  game's own menu.
+  items and other mods' entries among them, and SAVE on the same sheet. With both screens shown in one window the lower
+  one keeps the game's own menu.
+- **Lower Screen**: on a handheld with two built-in screens, the lower one has the START menu as big keys all the time,
+  the word on the pink one saying what A does (CHECK, TALK, NEXT), SAVE on a page of its own, and WoobOS's keyboard when
+  there's a name to type. In battles and for questions it's the game's own, and with Kanto Gear it's Kanto Gear's.
 - **Title Menu**: Continue with your trainer, party, Badges, money and place, New Game,
   Mystery Gift, Exit and changing the save slot. A new game's opening too: the topics, Professor Oak and Marill, boy or
   girl, and your name on WoobOS's keyboard. With both screens shown the opening is the game's own, and so is the menu for
@@ -121,7 +124,10 @@ In beta too, and early: expect gaps, and keep a backup of your save.
 - **Title Menu**: Continue with your trainer, party and Badges on it, New Game, Mystery Gift and
   Battle Competition; then Professor Juniper's introduction, with WoobOS's keyboard for your name.
 - **Touch START** (off unless you turn it on): the field menu as big keys, with the Ready list, WoobPad and your party on
-  them, and SAVE on a page of its own. On one screen; with both screens shown the menu is the game's own.
+  them, and SAVE on a page of its own. On one screen; with both screens shown in one window the menu is the game's own.
+- **Lower Screen**: on a handheld with two built-in screens, the lower one has the START menu as big keys while it's open,
+  SAVE on a page of its own, and WoobOS's keyboard when there's a name to type. Otherwise it's the C-Gear: tap it, or press
+  START, for the menu. In battles and for questions it's the game's own, and with Kanto Gear it's Kanto Gear's.
 - **The 3D map** of Unova, made of the game's own land, buildings and light, by the season and the time of day: Castelia's
   towers, the bridges, the Village Bridge's houses, and Black City or White Forest as yours has grown. It's an app on the
   PC and WoobPad, and opens for the Town Map and for Fly. **Classic** (START) shows the game's own.

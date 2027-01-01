@@ -1017,6 +1017,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   env.appIcon = function(app, x, y, size, a) Desktop.appIcon(app, x, y, size, nil, a) end
   env.glyph = Desktop.glyph
   env.amount = function(n, x, y, size, c, measure) return Desktop.amount(n, x, y, size, c, measure) end
+  env.purse = function(...) return Desktop.purse(...) end
   -- (an amount drawn at x, y -- x its right edge for align "right" / true, its middle for "center" -- or only
   -- measured with `measureOnly`; -> its width. The one way every window draws money)
   env.drawMoney = function(n, x, y, size, c, align, measureOnly)
@@ -1499,7 +1500,7 @@ return function(mod, loadSibling, optionsRow, fontData)
   mod.events:on("game.ready", function(ev)
     -- (the touch battle panel is the GBA games': its options out of the list here)
     pcall(SC.tree.define, mod, loadSibling(mod, "options.lua"),
-      { touchBattle = true, touchStart = true, dialogueBoxes = true, fieldCalls = true })
+      { touchBattle = true, touchStart = true, secondScreen = true, dialogueBoxes = true, fieldCalls = true })
     if ev and ev.game then Host.bind(ev.game) end
     pcall(SC.tree.keepNo, ev and ev.game, mod.id or "woob_os", Settings, env.setOption)
     local ok, err = pcall(Sh.ready)

@@ -3,6 +3,37 @@
 All notable changes to this mod are documented here, in
 [keep a changelog](https://keepachangelog.com/en/1.1.0/) format.
 
+## [Unreleased]
+
+### Added
+- **HeartGold, SoulSilver, Black and White on a handheld with two built-in screens:** the lower one is WoobOS's. The START
+  menu is there as big keys, with SAVE on a page of it, and names are typed on WoobOS's keyboard. By touch or with the
+  buttons. HeartGold and SoulSilver have the menu there all the time, as their own is; on Black and White the C-Gear stays,
+  and a tap on it or START opens the menu. An option, Lower Screen, on by default. Battles, questions, contests and the
+  Safari Zone keep the game's own lower screen, and with Kanto Gear nothing changes.
+- **Dialogue: trades tell you what you're getting.** The Berry Powder man, the Game Corner's prizes and coins, the
+  vending machines and the other people who sell or swap without a shop now show each thing's picture, its price, what it
+  does and how many are in your Bag, with what you have to spend above the list. Prices you can't pay are faded. FireRed,
+  LeafGreen, Ruby, Sapphire and Emerald. On a phone held upright the list keeps to the right, so the place stays in view.
+- **Dialogue: long lists by touch.** Drag the list or tap its arrows, and leave with the cross. A touch on something for
+  sale shows what it is, a second one takes it. With the touch pad off, the last rows and Exit couldn't be reached.
+
+### Changed
+- **One look for what's chosen:** the row you're on is a filled key with white words on every screen: the Bag, Party, Boxes,
+  Items, Mart, Mail, R-Bay, GTS, Phone, Pokédex, Settings and the rest. With a menu open over it, or on the other side of
+  the screen, it stays marked, paler, with a bar at both ends.
+- **The Bag on a phone held upright:** an item's menu opens under its row, no longer on top of it. In the Boxes the Pokémon
+  you touched is marked while its menu is open.
+- **Names in normal spelling:** items, moves, abilities, natures, Pokémon and their descriptions are written "Hyper
+  Potion", not "HYPER POTION", on Ruby, Sapphire, Emerald, FireRed and LeafGreen too. Nicknames stay as you typed them.
+- **One look for money in every theme:** the same Pokédollar sign everywhere, and prices in the colour of the words
+  beside them.
+- **HeartGold and SoulSilver themes:** the dialogue boxes, their answers and lists have the gold or steel frame of the
+  rest of the theme.
+- **Retro themes: numbers are easy to read.** Their pixel font is now Galmuri11. In the old one, Pixelify Sans, a 2 looked
+  like an 8, an E like a 3 and a 5 like an S. If you were using Pixelify Sans, you have Galmuri11 now. It writes Japanese
+  too, and has a Pokédollar sign of its own.
+
 ## [2.0.4] - 2027-01-01
 
 ### Changed

@@ -138,7 +138,8 @@ return function(engine, deps)
 
   -- ------- the kept part: the player's bids and results (in the save)
 
-  local loose
+  local loose, named = nil, nil
+  local titled = deps.titled or tostring
   local function data()
     local store = Au.store
     local d = store and store:get("auction") or loose
@@ -148,6 +149,13 @@ return function(engine, deps)
     end
     d.bids = d.bids or {}
     d.results = d.results or {}
+    -- (names kept in the game's capitals: in a name's case from here on)
+    if d ~= named then
+      named = d
+      for _, of in ipairs({ d.results, d.bids }) do
+        for _, r in pairs(of) do if type(r) == "table" and type(r.name) == "string" then r.name = titled(r.name) end end
+      end
+    end
     d.unread = tonumber(d.unread) or 0
     return d
   end
@@ -201,7 +209,7 @@ return function(engine, deps)
     if not P then return out, minLv end
     local function add(tier, sp, name)
       local pool = out[tier]
-      pool[#pool + 1] = { sp = sp, name = name }
+      pool[#pool + 1] = { sp = sp, name = titled(name) }
     end
     local function tierOf(nat, from, into)
       if LEGENDARY[nat] then return "legendary" end

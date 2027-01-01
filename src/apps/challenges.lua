@@ -122,6 +122,7 @@ return function(ctx, env)
   local WEEK = 7 * 86400
   local C = {
     ink = { 28, 28, 30 }, soft = { 112, 112, 120 }, faint = { 160, 160, 170 }, white = { 255, 255, 255 },
+    black = { 0, 0, 0 },
     track = { 118, 118, 128, 0.16 }, accent = { 10, 132, 255 }, green = { 52, 199, 89 },
     gold = { 255, 204, 64 }, goldDeep = { 230, 142, 24 }, goldInk = { 168, 104, 0 }, amber = { 255, 160, 40 },
     claimInk = { 70, 40, 0 }, chest = { 176, 104, 52 }, chestDark = { 110, 58, 28 }, violet = { 150, 120, 190 },
@@ -207,8 +208,8 @@ return function(ctx, env)
     end
   end
   -- a reward, centred on cy: money, or an item and how many -> its width
-  local function reward(r, x, cy, right, a)
-    if r.money then return money(r.money, x, cy - 4 * 0.6, 4, C.goldInk, right) end
+  local function reward(r, x, cy, right, a, ink)
+    if r.money then return money(r.money, x, cy - 4 * 0.6, 4, ink or C.goldInk, right) end
     local tw = K.width(timesText(r.n), 3.6)
     local w = 10 + tw
     local x0 = right and x - w or x
@@ -218,7 +219,7 @@ return function(ctx, env)
       pcall(env.itemIcon, r.item, x0 + 0.5, cy - 4, 8, (a or 1) * K.getFade())
       K.rescissor()
     end
-    K.text(timesText(r.n), x0 + 10, cy - 3.6 * 0.6, 3.6, C.soft, nil, nil, a)
+    K.text(timesText(r.n), x0 + 10, cy - 3.6 * 0.6, 3.6, ink or C.soft, nil, nil, a)
     return w
   end
   -- the bonus: a chest, centred on (cx, cy) closed; open and glowing once it's ready, the lid lifting
@@ -298,12 +299,14 @@ return function(ctx, env)
       K.col(look[2], 0.24 + 0.12 * sin(clock * 3 + i))
       K.box("fill", K.R(x - 1, y - 1, w + 2, h + 2), 5.5)
     end
-    K.glass(K.R(x, y, w, h), 4.5, e.claimed and 0.32 or 0.5)
+    local key = st.keys and st.cursor == i
+    local soft = key and C.white or C.soft
+    if key then K.chosen(K.R(x, y, w, h), 4.5, look[2], true) else K.glass(K.R(x, y, w, h), 4.5, e.claimed and 0.32 or 0.5) end
     -- (the badge: a disc in the kind's colour, its picture)
     local r = min(8, h * 0.3)
     local bx = x + 4 + r
     K.glow(bx, cy, r * 1.6, r * 1.6, look[2], 0.16 * a)
-    K.col(look[2], a)
+    if key then K.col(C.black, 0.24) else K.col(look[2], a) end
     G.circle("fill", K.X(bx), K.Y(cy), r * K.sc)
     K.col(C.white, 0.28 * a)
     G.circle("fill", K.X(bx - r * 0.25), K.Y(cy - r * 0.3), r * 0.45 * K.sc)
@@ -313,17 +316,17 @@ return function(ctx, env)
     local rw = 24
     local tw = right - rw - tx - 2
     local tall = K.tall()
-    K.text(text, tx, y + h * (tall and 0.2 or 0.16), K.fit(text, tall and 4.8 or 4.2, tw), C.ink, nil, nil, a)
+    K.text(text, tx, y + h * (tall and 0.2 or 0.16), K.fit(text, tall and 4.8 or 4.2, tw), key and C.white or C.ink, nil, nil, a)
     mv.bar[i] = K.approach(mv.bar[i], p / max(1, e.goal), mv.dt, 5)
     local count = countText(p * 100000 + e.goal)
     local cw = K.width(count, 3.2)
     local bw = tw - max(16, cw + 3)
     local by = y + h * 0.64
-    K.col(C.track, a)
+    if key then K.col(C.black, 0.36) else K.col(C.track, a) end
     K.box("fill", K.R(tx, by, bw, 1.8), 0.9)
     if mv.bar[i] > 0.005 then
       local fw = bw * mv.bar[i]
-      K.col(done and C.green or look[2], a)
+      K.col(key and C.white or done and C.green or look[2], a)
       K.box("fill", K.R(tx, by, max(1.8, fw), 1.8), 0.9)
       local sh = (clock * 0.6 + i * 0.17) % 1.4
       if sh < 1 then
@@ -331,7 +334,7 @@ return function(ctx, env)
         K.box("fill", K.R(tx + fw * sh, by, min(4, fw * (1 - sh)), 1.8), 0.9)
       end
     end
-    K.text(count, tx + tw - cw, by + 0.9 - 3.2 * 0.6, 3.2, C.soft, nil, nil, a)
+    K.text(count, tx + tw - cw, by + 0.9 - 3.2 * 0.6, 3.2, soft, nil, nil, a)
     -- (the reward, Claim, or the tick popping in)
     if e.claimed then
       check(right - 4, cy, 3.4 * K.outBack(pt / 0.4), C.green)
@@ -341,7 +344,7 @@ return function(ctx, env)
       claimButton(cb, 4.2, st.keys and st.cursor == i, clock)
       K.addHit(cb, "win", CLAIM + i, clip)
     else
-      reward(e.reward, right, cy, true)
+      reward(e.reward, right, cy, true, nil, key and C.white)
     end
     popOut(pop)
   end
@@ -464,9 +467,9 @@ return function(ctx, env)
     drawBonus(K.R(x + 2, y + 18.5 + g * STRIP_G, w - 4, h - 20.5 - g * STRIP_G), true, clock)
   end
 
-  -- the highlight gliding to the chosen goal (or the bonus), in its colour
+  -- the highlight gliding to the bonus, in its colour (a goal's own card is filled)
   local function drawGlide()
-    if not st.keys then
+    if not st.keys or st.cursor <= #Ch.list(session()) then
       mv.hx = nil
       return
     end

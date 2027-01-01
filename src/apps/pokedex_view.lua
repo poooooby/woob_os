@@ -409,21 +409,14 @@ return function(K, env, T, st, A, KINDS)
       if r > st.gridTop + st.visRows - 1 then st.gridTop = r - st.visRows + 1 end
     end
     st.gridTop = max(0, min(max(0, rows - st.visRows), st.gridTop))
-    if mv.curR == nil or mv.curCols ~= cols then
-      mv.top = st.gridTop
+    if mv.curCols ~= cols then
+      mv.top, mv.curCols = st.gridTop, cols
     else
       mv.top = approach(mv.top, st.gridTop, dt, 20)
     end
     local top = mv.top
     local area = K.R(x - 1.5, gy - 1.5, w + 3, gh + 1.5)
     K.scissor(area)
-    -- (the chosen cell's highlight: it glides from one to the next, over the cells)
-    local sr, sc = floor((st.sel - 1) / cols), (st.sel - 1) % cols
-    if mv.curR == nil or mv.curCols ~= cols then
-      mv.curR, mv.curC, mv.curCols = sr, sc, cols
-    else
-      mv.curR, mv.curC = approach(mv.curR, sr, dt, 26), approach(mv.curC, sc, dt, 26)
-    end
     local first = floor(top)
     local frame = floor(clock * 3) % 2
     local since = clock - mv.gridAt
@@ -441,20 +434,22 @@ return function(K, env, T, st, A, KINDS)
         rise(ein, 6)
         local cb = K.R(cx, cy, cw, ch)
         local chosen = i == st.sel
-        -- (each a pane of glass: clear while unseen, frosted once seen, brightest when chosen)
-        if not (e.seen and K.cell(cb, 3, false)) then
+        local key = chosen and st.focus == "grid"
+        -- (each a pane of glass: clear while unseen, frosted once seen ; the chosen one a key)
+        if not key and not (e.seen and K.cell(cb, 3, false)) then
           K.col(C.white, e.seen and (chosen and 0.8 or 0.42) or 0.16)
           K.box("fill", cb, 3)
           K.ring(cb, 3, C.white, e.seen and 0.75 or 0.4, 0.3)
         end
+        if chosen then K.chosen(cb, 3, C.accent, key, "cell") end
         local is = min(cw - 4, ch - 11)
         local ix, iy = cx + (cw - is) / 2, cy + 5.5 + (ch - 11 - is) / 2
         if e.seen and e.t1 and TYPE[e.t1] then
           -- (the type's soft spot behind the icon)
-          K.col(TYPE[e.t1], chosen and 0.3 or 0.16)
+          if key then K.col(C.white, 0.28) else K.col(TYPE[e.t1], chosen and 0.3 or 0.16) end
           G.circle("fill", K.X(ix + is / 2), K.Y(iy + is * 0.55), is * 0.42 * K.sc)
         end
-        K.text(e.numText, cx + 2, cy + 1.5, 3.2, chosen and C.accent or C.soft)
+        K.text(e.numText, cx + 2, cy + 1.5, 3.2, key and C.white or chosen and C.accent or C.soft)
         if e.caught then ballMark(cx + cw - 3.2, cy + 3.4, 1.7) end
         if env.monIcon then
           if e.seen then
@@ -466,19 +461,13 @@ return function(K, env, T, st, A, KINDS)
         local name = e.seen and e.name or "???"
         local fs = K.fit(name, 3.4, cw - 2)
         if chosen and e.seen then
-          K.bold(name, cx + 1, cy + ch - 5, fs, C.ink, "center", cw - 2)
+          K.bold(name, cx + 1, cy + ch - 5, fs, key and C.white or C.ink, "center", cw - 2)
         else
-          K.text(name, cx + 1, cy + ch - 5, fs, e.seen and C.ink or C.faint, "center", cw - 2)
+          K.text(name, cx + 1, cy + ch - 5, fs, key and C.white or e.seen and C.ink or C.faint, "center", cw - 2)
         end
         settle(ein)
         K.addHit(cb, "win", A.CELL + i, area)
       end
-    end
-    if n > 0 then
-      local hb = K.R(x + mv.curC * (cw + GAP) - 0.6, gy + (mv.curR - top) * (ch + GAP) - 0.6, cw + 1.2, ch + 1.2)
-      K.col(C.accent, 0.1)
-      K.box("fill", hb, 3.5)
-      K.ring(hb, 3.5, C.accent, st.focus == "grid" and 1 or 0.45, 0.8)
     end
     K.scissor(bodyNow)
     K.scrollbar(x + w + 1.4, gy, gh, min(top, max(0, rows - st.visRows)), st.visRows, rows)
@@ -926,14 +915,12 @@ return function(K, env, T, st, A, KINDS)
       rise(ein, 3)
       local tile = K.R(tx + 1, ty, tw - 2, th - 2)
       local shown = i == st.formAt
-      if not K.cell(tile, 3, shown) then
-        K.col(C.white, (shown and 0.78 or 0.32) * K.getFade())
+      local key = i == st.formSel and st.focus == "detail" and st.tabId == "forms"
+      if not key and not K.cell(tile, 3, false) then
+        K.col(C.white, 0.32 * K.getFade())
         K.box("fill", tile, 3)
-        if shown then K.ring(tile, 3, C.white, 0.9, 0.4) end
       end
-      if i == st.formSel and st.focus == "detail" and st.tabId == "forms" then
-        K.ring(tile, 3, C.accent, 1, 0.8)
-      end
+      if key or shown then K.chosen(tile, 3, C.accent, key, "cell") end
       K.addHit(tile, "win", A.FORM + i, pageArea)
       local ps = 16
       local px, py = tx + (tw - ps) / 2, ty + 1.5
@@ -944,7 +931,7 @@ return function(K, env, T, st, A, KINDS)
         env.monIcon(f.sp, px, py, ps, 0, 0.12, 0.12, 0.16, 0.55 * K.getFade())
       end
       local name = f.seen and f.name or "???"
-      K.text(name, tx + 1, ty + ps + 2.5, K.fit(name, 3.3, tw - 4), f.seen and C.ink or C.soft, "center", tw - 2)
+      K.text(name, tx + 1, ty + ps + 2.5, K.fit(name, 3.3, tw - 4), key and C.white or f.seen and C.ink or C.soft, "center", tw - 2)
       if f.caught then ballMark(tx + tw / 2, ty + ps + 9.6, 1.7) end
       settle(ein)
     end
@@ -1216,7 +1203,7 @@ return function(K, env, T, st, A, KINDS)
     mv.b2 = approach(mv.b2, (t2[3] + (255 - t2[3]) * k2) / 255, dt, rate)
     if st.mi ~= mv.mi then
       if mv.mi ~= nil then mv.gridAt = clock end
-      mv.mi, mv.curR = st.mi, nil
+      mv.mi, mv.curCols = st.mi, nil
     end
     if st.entry ~= mv.entry then
       mv.entry, mv.pageAt, mv.listAt, mv.page = st.entry, clock, clock, st.detailTop

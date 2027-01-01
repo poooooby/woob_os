@@ -294,7 +294,7 @@ do
   frame(10)
   T.check(m.nShow == 7 and V.at(1) and V.at(8) == nil, "a long list: seven of it")
   for _ = 1, 8 do Choice.move(1, 0) end
-  frame(1)
+  frame(30)
   T.check(m.sel == 9 and V.at(9) and V.at(1) == nil, "it follows the cursor")
   tap(5)
   T.check(Choice.cursor == 5 and #taps == 1, "a tap picks the one it's on")
@@ -313,11 +313,112 @@ if List.Menu and List.LAYOUTS then
   Msg.closeStay()
   List.Menu.showItems(1, labels, { maxShowed = 7, count = 12, left = 1, top = 1, height = 12 }, 3, 1, noop)
   T.check(frame(10) and own.win == 0, "a scrolling list: ours")
-  T.check(m.base == 3 and m.nShow == 7 and m.sel == 5 and m.choices[2] == "B  50", "where the game has it")
+  T.check(m.base == 3 and m.nShow == 7 and m.sel == 5 and m.choices[2] == "B 50", "where the game has it")
   tap(8)
   T.check(List.Menu.row == 5 and #taps == 1, "a tap on one")
   List.Menu.close()
   Stack.clear()
+end
+-- (what the cart's sellers have: names in their own case, prices apart, each thing's words)
+do
+  local frlg = GAME == "firered" or GAME == "leafgreen"
+  local Multi = require("src.core.game3.scripting.multichoice")
+  local Space = require("src.core.game3.scripting.space")
+  local goods = Dg.goods
+  T.check(goods ~= nil, "the goods are there to ask")
+  local function rowsOf(id)
+    local opts = Multi.resolve(id, 3)
+    return opts
+  end
+  -- (every list of the table is that cart's: the number, the prices, the things)
+  local lists = goods and goods.CARTS[GAME]
+  for _, id in ipairs(frlg and { 13, 14, 26, 30, 41 } or { 42, 47, 48, 55, 72 }) do
+    local opts = rowsOf(id)
+    local rows = {}
+    for i, s in ipairs(opts) do
+      local n = tostring(type(s) == "table" and s.text or s):match("%s[^%d%s]*(%d[%d,]*)")
+      rows[i] = { price = n and tonumber((n:gsub(",", ""))) or nil }
+    end
+    local got = goods.of(GAME, false, id, rows)
+    T.check(got and #got == #opts - 1, "list " .. id .. ": its goods")
+    for i, g in ipairs(got or {}) do
+      local label = tostring(type(opts[i]) == "table" and opts[i].text or opts[i]):upper():gsub("[^%u%d]", "")
+      local own = tostring(g.name):upper():gsub("[^%u%d]", ""):gsub("^(TM%d%d).*", "%1")
+      -- (the glass furniture is called something else on the list)
+      T.check(label:sub(1, #own) == own or (g.decor == 13 or g.decor == 6), "list " .. id .. ", " .. label .. ": " .. tostring(g.name))
+      T.check(not tostring(g.name):find("%u%u%u%u"), tostring(g.name) .. ": in a name's case")
+      T.check(g.species or #g.desc > 8, tostring(g.name) .. ": what it does")
+      T.check(g.item == nil or type(g.own) == "string", tostring(g.name) .. ": how many in the Bag")
+    end
+    rows[1].price = 7
+    T.check(id == 47 or id == 72 or goods.of(GAME, false, id, rows) == nil, "list " .. id .. " with another price: no goods")
+  end
+  T.check(goods.of(GAME, false, 9999, { {}, {} }) == nil, "another list: none")
+  local kind = frlg and 5 or GAME == "emerald" and 7 or nil
+  local labels
+  if frlg then labels = List.labelsFor(5)
+  elseif kind then labels = require("src.core.game3.scripting.natives_field_rse").scrollMultichoiceLabels and require("src.core.game3.scripting.natives_field_rse").scrollMultichoiceLabels(7) end
+  if kind and labels then
+    taps = {}
+    say("Which would you like?", { stay = true })
+    List.Menu.showItems(kind, labels, { maxShowed = 6, count = 12, left = 15, top = 1, height = 12 }, 0, 0, noop)
+    T.check(frame(10) and own.win == 0, "the Berry Powder man's list: ours")
+    local seen = {}
+    for i = 1, m.nChoices do seen[i] = m.choices[i] .. "=" .. tostring(m.tails[i]) end
+    T.check(m.rows and m.goods and #m.goods == 11, "his goods, on rows (" .. table.concat(seen, ", ") .. ")")
+    T.eq(m.choices[1]:gsub(" ", ""), "Energypowder", "the first")
+    T.eq(m.tails[1], "50", "its price apart")
+    T.eq(m.choices[12], "Exit", "the way out")
+    T.check(m.leave and V.at("close"), "a key to leave by")
+    tap(3)
+    T.check(List.Menu.selection() == 2 and #taps == 0, "a touch shows what it is first")
+    frame(4)
+    tap(3)
+    T.check(#taps == 1 and taps[1] == "a", "the next one takes it")
+    -- (a finger along the list)
+    taps = {}
+    local x, y = V.at(4)
+    ptr("pressed", x, y)
+    frame(2)
+    for i = 1, 12 do ptr("moved", x, y - i * 12) frame(1) end
+    T.check(m.scroll > 0.5 and m.sel == 3, "it goes along with the finger, the chosen one stays (" .. tostring(m.scroll) .. ")")
+    ptr("released", x, y - 144)
+    frame(30)
+    T.check(#taps == 0 and m.scroll == math.floor(m.scroll), "let go: nothing taken, on a whole row")
+    frame(1)
+    for _ = 1, 3 do if V.at("down") then tap("down") frame(30) end end
+    T.check(V.at(12) ~= nil and V.at("down") == nil, "the arrow takes it to its end")
+    tap(12)
+    T.check(List.Menu.selection() == 11 and taps[1] == "a", "Exit at once, past the rows the game shows")
+    taps = {}
+    tap("close")
+    T.check(#taps == 1 and taps[1] == "b", "the cross: the game's own B")
+    for _, size in ipairs({ vpNow, TALL }) do
+      vpNow = size
+      frame(30)
+      T.check(V.at("close") and V.at(12) or V.at(1), "both ways round")
+    end
+    List.Menu.close()
+    Stack.clear()
+    vpNow = VP
+  end
+  if GAME == "emerald" then
+    List.Menu.showItems(4, { "A", "B" }, { maxShowed = 2, count = 2, left = 1, top = 1, height = 4 }, 0, 0, noop)
+    frame(3)
+    T.check(own.win > 0, "the Battle Frontier's prizes: the game's own list and pictures")
+    List.Menu.close()
+    Stack.clear()
+  end
+  -- (no B: no cross)
+  Choice.multi({ "SLP", "PSN", "PAR", "BRN", "FRZ", "EXIT" }, 0, noop, { ignoreBPress = true })
+  frame(10)
+  T.check(m.rows and m.choices[1] == "SLP" and m.choices[6] == "Exit" and V.at("close") == nil, "marks in capitals, words not ; held: no cross")
+  Choice.reset()
+  -- (a price's thousands as the money beside it ; one the game grouped already as it is)
+  Choice.multi({ "50 COINS  ₽1000", "500 COINS  ₽10000", "SODA  ₽1,300", "CANCEL" }, 0, noop)
+  frame(10)
+  T.eq(tostring(m.tails[1]) .. " " .. tostring(m.tails[2]) .. " " .. tostring(m.tails[3]), "₽1,000 ₽10,000 ₽1,300", "prices grouped")
+  Choice.reset()
 end
 -- (the box itself: A)
 taps = {}

@@ -3,8 +3,10 @@
 -- src/startpad.lua and src/savepad.lua drive on the Game Boy Advance games, so the sheet, its order, its touches and its
 -- save page are the same ones.
 --
---   Fm = StartGen5(H, Gd, deps)   deps: T, log, now(), wanted() -> the option
+--   Fm = StartGen5(H, Gd, deps)   deps: T, log, now(), wanted() -> the option ; low() -> ours are on the player's second
+--     screen (src/ds/lower.lua) | nil
 --   Fm.engine(name)   what those two ask the engine for: the menu, the save screen, the stack
+--   Fm.what() -> "menu" | "save" | nil   what there is to draw
 --   Fm.wrap(Sp, Sv)   the game's press, update, menu and drawing, once per process (game.ready)
 --   Fm.place()        where the player is ; Fm.state() (tests, drivers)
 --
@@ -12,7 +14,9 @@
 -- there) and other mods' entries (the game shows those under OPTIONS) are rows here too.
 -- The game draws its menu from its mode, so the picture is drawn with one it has no menu for: put in after
 -- DSRender.begin, the game's own back at DSHost.hud, before anything else looks (as src/gen5/dialogue.lua's).
--- Both screens shown: the lower one has the game's menu, and it's left alone.
+-- Both screens shown in the window: the lower one has the game's menu, and it's left alone. On a second screen of the
+-- player's own, ours stands there instead while the menu is open, and as it fades into a page or waits under a window of
+-- ours ; not open, that screen is the game's (the C-Gear), and a tap on it opens the menu as the game has it.
 
 local floor = math.floor
 -- (Menu.lua's buttons, by the number each has in its list: ours, the game's action)
@@ -42,13 +46,21 @@ return function(H, Gd, deps)
   local START, SAVING, OTHER = { id = "start" }, { id = "save" }, { id = "other" }
   local built, asking, answer, wrote, saidAt = false, false, nil, false, nil
 
-  -- the game's menu and what of it is up: "menu", "save", or nil
+  -- the game's menu and what of it is up: "menu", "save", or nil ; with it, whether it's only to be seen (second screen)
   local function at()
     local g = H.game()
-    if type(g) ~= "table" or g.background ~= "field" or g.dualScreen or g.cover or g.stage or g.global or not g.menu or g.menu.recomp then return nil end
+    if type(g) ~= "table" or g.background ~= "field" or g.stage or g.global or not g.menu or g.menu.recomp then return nil end
+    local both = H.both(g)
+    if both and not (deps.low and deps.low()) then return nil end
+    if g.cover then
+      if both and g.cover.view == "menu" and not g.saveWindow then return "menu", g.menu, g, true end
+      return nil
+    end
     if g.saveWindow then return (g.mode == "confirm" or g.mode == "saving" or g.mode == "dialogue") and "save" or nil, g.menu, g end
+    if both then return g.mode == "menu" and "menu" or nil, g.menu, g, g.script ~= nil end
     return g.mode == "menu" and not g.script and "menu" or nil, g.menu, g
   end
+  function Fm.what() return (at()) end
 
   -- ------- the rows
   local function rows(m, g)
@@ -82,11 +94,13 @@ return function(H, Gd, deps)
       for i, e in ipairs(SM.ENTRIES) do if e.action == m.choice then SM.cursor = i end end
     end
     SM._session.party = g.player.party
+    -- (a window of ours up on the other screen: nothing here is pressed)
+    SM.dim = H.both(g) and H.top() and "all" or nil
     if what == "save" and not asking then SV.show(g) end
   end
   local function top()
-    local what = at()
-    if H.top() then return OTHER end
+    local what, _, up = at()
+    if H.top() and not (what and H.both(up)) then return OTHER end
     if what then return what == "save" and SAVING or START end
     local g = H.game()
     if g and (g.background ~= "field" or g.mode ~= "field" and g.mode ~= "fade") then return OTHER end
@@ -117,8 +131,8 @@ return function(H, Gd, deps)
     if not ok then error(err, 0) end
   end
   function SM.confirm()
-    local what, m, g = at()
-    local e = what == "menu" and SM.ENTRIES[SM.cursor] or nil
+    local what, m, g, still = at()
+    local e = what == "menu" and not still and SM.ENTRIES[SM.cursor] or nil
     if not e then return end
     if e.extra then
       if not e.extra.keepOpen then press(g, "b") end
@@ -130,8 +144,8 @@ return function(H, Gd, deps)
     return press(g, "a")
   end
   function SM.cancel()
-    local what, _, g = at()
-    if what == "menu" then return press(g, "b") end
+    local what, _, g, still = at()
+    if what == "menu" and not still then return press(g, "b") end
   end
   function SM.show() end
   function SM.move() end
@@ -213,10 +227,14 @@ return function(H, Gd, deps)
 
   -- ------- the engine's, stood in for (once per process; a mod loaded again takes the last one's place)
   local on, held = {}, { g = nil }
+  local function fingered()
+    local C = H.engine("src.core.ds.Companion")
+    return C ~= nil and C.mouse ~= nil and call(C.mouse) ~= (love and love.mouse)
+  end
   local mine = false           -- (the menu going was ours: neither its last ticks nor its fade are the game's to draw)
   function on.press(inner, g, key, ...)
-    local what, _, up = at()
-    if up ~= g or not what then return inner(g, key, ...) end
+    local what, _, up, still = at()
+    if up ~= g or not what or still then return inner(g, key, ...) end
     if what == "save" and impl.save.isUp() then
       if key == "a" then SV.confirm()
       elseif key == "b" or key == "start" then SV.cancel()
@@ -234,8 +252,8 @@ return function(H, Gd, deps)
   end
   function on.update(inner, g, ...)
     inner(g, ...)
-    local what, _, up = at()
-    if up ~= g then return end
+    local what, _, up, still = at()
+    if up ~= g or still then return end
     if what == "menu" then SM.update() elseif what == "save" then
       sync()
       if impl.save.isUp() then SV.update() end
@@ -244,11 +262,15 @@ return function(H, Gd, deps)
   function on.begin(inner, m, ...)
     inner(m, ...)
     local g = H.game()
-    if not (g and g.menu == m and g.mode == "menu") or g.dualScreen or not deps.wanted() then return end
+    if not (g and g.menu == m and g.mode == "menu") or not deps.wanted() then return end
+    local both = H.both(g)
+    if both and not (deps.low and deps.low()) then return end
     keys.left, keys.right, keys.select = nil, nil, nil
     built = false
     sync()
     SM.show()
+    -- (opened with a button, not by a finger on that screen: the ring)
+    if both and not fingered() and impl.start then impl.start.opened() end
   end
   local function back()
     local g = held.g
@@ -262,7 +284,15 @@ return function(H, Gd, deps)
   function on.look(inner, g, ...)
     back()
     inner(g, ...)
-    if g ~= H.game() or g.dualScreen or g.background ~= "field" or not g.menu then return end
+    if g ~= H.game() or g.background ~= "field" or not g.menu then return end
+    if H.both(g) then
+      -- (ours on the second screen: the game's isn't seen sliding off it after)
+      if g.menu.closeAt and deps.low and deps.low() then
+        held.mode, held.window, held.cover = g.mode, nil, nil
+        held.g, held.closeAt, g.menu.closeAt = g, g.menu.closeAt, nil
+      end
+      return
+    end
     local what = at()
     if what then
       sync()

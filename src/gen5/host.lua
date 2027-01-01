@@ -9,6 +9,7 @@
 --   H.begun(s)   Juniper's first Poke Balls given: until then the game won't save with a Poke Ball in the Bag, or with
 --                anybody in the party before the gift box
 --   H.startRows(list, row)   WoobPad from the field menu: SELECT, its button at the foot, and a row in OPTIONS
+--   H.both(g)   the player has both screens up ; H.fading(g), H.drawFade(G, g)   the game's fades, over 256 x 192
 
 return function(mod, deps)
   local H = deps.base(mod, deps)
@@ -31,6 +32,17 @@ return function(mod, deps)
       and not (g.credits or g.cruise or g.musical or g.castleDemo or g.cannonFlight or g.global or g.unionUi or g.encounter)
   end
   function H.begun(s) return type(s) == "table" and (tonumber(s.stage) or 0) >= 5 end
+  function H.both(g) return g.dualScreen == true end
+  function H.fading(g) return (g.cover or g.reveal or g.blackHold) and true or false end
+  function H.drawFade(G, g)
+    local Sc = engine("src.core.game5.Scenes")
+    if not (Sc and Sc.brightness) then return end
+    local white, a = Sc.brightness(g)
+    if not a or a <= 0 then return end
+    local c = white and 1 or 0
+    G.setColor(c, c, c, a)
+    G.rectangle("fill", 0, 0, 256, 192)
+  end
   function H.gameId()
     local g = H.game()
     return g and g.version == "white" and "white" or "black"

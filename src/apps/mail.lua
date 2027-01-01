@@ -334,9 +334,7 @@ return function(ctx, env)
       if mv.glide == nil then mv.glide = st.cursor end
       mv.glide = approach(mv.glide, st.cursor, dt, 24)
       local hb = K.R(x + 1.5, y + (mv.glide - 1 - top) * ROW_H + 0.4, w - 3, ROW_H - 0.8)
-      K.col(C.white, focused and 0.88 or 0.45)
-      K.box("fill", hb, 2.5)
-      if focused then K.ring(hb, 2.5, K.dark(tintOf(list[st.cursor]), 0.1), 0.55 + 0.35 * K.pulse(), 0.6) end
+      K.chosen(hb, 2.5, UI.accent, focused)
     end
     local first = floor(top) + 1
     local since = clock - mv.at
@@ -350,7 +348,12 @@ return function(ctx, env)
       if i < n and not on and i + 1 ~= st.cursor then K.hairline(x + 9 + ox, ry + ROW_H - 0.1 + oy, w - 11) end
       local tc = tintOf(row)
       local dy = ry + g * 2 + oy
-      if on then K.glow(x + 5 + ox, dy + 5, 3.2, 3.2, tc, 0.35) end
+      -- (white once the key has come to it ; a white line round its design's dot)
+      local key = on and focused and mv.glide - i < 0.5 and i - mv.glide < 0.5
+      if key then
+        K.col(C.white)
+        G.circle("fill", K.X(x + 5 + ox), K.Y(dy + 5), 2.5 * K.sc)
+      elseif on then K.glow(x + 5 + ox, dy + 5, 3.2, 3.2, tc, 0.35) end
       K.col(tc)
       G.circle("fill", K.X(x + 5 + ox), K.Y(dy + 5), (on and 1.9 or 1.6) * K.sc)
       local ts = K.fit(row.title, 4, w * 0.42)
@@ -358,11 +361,11 @@ return function(ctx, env)
       local fw = w * 0.5
       if g > 0 then fw = min(fw, w - 13 - K.width(row.title, ts) - 2) end
       local fs = K.fit(row.from, 4.8, fw)
-      K.bold(row.from, x + 9 + ox, dy + 2.2 + (4.8 - fs) * 0.5, fs, C.ink)
-      K.text(row.title, x + w * 0.5 + ox, dy + 2.6, ts, C.soft, "right", w * 0.5 - 4)
+      K.bold(row.from, x + 9 + ox, dy + 2.2 + (4.8 - fs) * 0.5, fs, key and C.white or C.ink)
+      K.text(row.title, x + w * 0.5 + ox, dy + 2.6, ts, key and C.white or C.soft, "right", w * 0.5 - 4)
       local line = st.folder == "held" and row.monName or row.preview
       local ps = K.fit(line, 4.2, w - 14)
-      K.text(line, x + 9 + ox, dy + 8.2 + g * 3.5, ps, C.soft)
+      K.text(line, x + 9 + ox, dy + 8.2 + g * 3.5, ps, key and C.white or C.soft)
       unfade()
       K.addHit(K.R(x + 1.5, ry + 0.4, w - 3, ROW_H - 0.8), "win", i, clip)
     end
@@ -494,11 +497,7 @@ return function(ctx, env)
     local cp = st.party[st.partyCursor]
     if cp then
       local hb = K.R(mv.monX, mv.monY, cw, chh - 2)
-      if not K.cell(hb, 3, not cp.held) then
-        K.col(C.white, 0.92)
-        K.box("fill", hb, 3.5)
-      end
-      K.ring(hb, 3.5, cp.held and C.faint or UI.accent, 0.55 + 0.35 * K.pulse(), 0.6)
+      K.chosen(hb, 3, cp.held and C.faint or UI.accent, true)
     end
     for i = 1, #st.party do
       local p = st.party[i]
@@ -512,9 +511,10 @@ return function(ctx, env)
       if tall then ty, sy = py + chh / 2 - 7.5, py + chh / 2 end
       icon(p.species, px + 0.5, py + (chh - 2 - 14) / 2 - 1 + d, 14)
       local ns = K.fit(p.name, 4.8, cw - 18)
-      K.bold(p.name, px + 16, ty + d, ns, C.ink)
+      local lit = i == st.partyCursor
+      K.bold(p.name, px + 16, ty + d, ns, lit and C.white or C.ink)
       local sub = p.item or T("mail.noItem")
-      K.text(sub, px + 16, sy + d, K.fit(sub, 4, cw - 18), C.soft)
+      K.text(sub, px + 16, sy + d, K.fit(sub, 4, cw - 18), lit and C.white or C.soft)
       unfade()
     end
     unfade()

@@ -232,7 +232,7 @@ return function(ctx, env)
     local pulse = max(0, 1 - (now() - st.flash) / 0.6)
     local size = K.fit("000,000,000", 8 + d, w - 10) * (1 + 0.08 * pulse)
     -- (bigger text: a little lower, clear of the label over it)
-    money(floor(st.shown + 0.5), x + 5, y + h - 11 - d * 1.6 + (K.textScale() - 1) * 2.5, size, WHITE)
+    env.purse(floor(st.shown + 0.5), x + 5, y + h - 11 - d * 1.6 + (K.textScale() - 1) * 2.5 + size * 0.6, size, WHITE)
     st.cardX, st.cardY = x + w * 0.5, y + h * 0.5
   end
 
@@ -257,7 +257,7 @@ return function(ctx, env)
       G.circle("fill", K.X(cx), K.Y(cy), (r - 1.4) * K.sc)
     end
     K.text(T("bank.wallet"), x + 16, y + 2.4 + d * 0.5, 3.4, SOFT)
-    money(m, x + 16, y + 7 + d * 1.4, 4.8, INK)
+    env.purse(m, x + 16, y + 9.9 + d * 1.4, 4.8, INK)
     st.walletX, st.walletY = cx, cy
   end
 

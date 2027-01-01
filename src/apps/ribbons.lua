@@ -270,14 +270,7 @@ return function(ctx, env)
     -- (the chosen row's highlight, gliding from row to row)
     if mv.selY == nil then mv.selY = st.cursor else mv.selY = K.approach(mv.selY, st.cursor, dt, 24) end
     local hb = K.R(x + 1.2, y + 1 + (mv.selY - 1 - top) * rowH + 0.4, w - 2.4, rowH - 0.8)
-    if focused then
-      K.col(C.accent)
-      K.box("fill", hb, 3)
-    else
-      K.col(C.white, 0.75)
-      K.box("fill", hb, 3)
-      K.ring(hb, 3, C.white, 0.9, 0.3)
-    end
+    K.chosen(hb, 3, C.accent, focused)
     local since = clock - mv.openAt
     local first = floor(top) + 1
     for i = first, min(#st.rows, first + st.visible) do
@@ -405,9 +398,7 @@ return function(ctx, env)
         mv.gx, mv.gy = K.approach(mv.gx, hx, dt, 26), K.approach(mv.gy, hy, dt, 26)
       end
       local hb = K.R(mv.gx + 0.3, mv.gy + 0.3, cs - 0.6, cs - 0.6)
-      K.col(C.white, st.focus == "grid" and 0.8 or 0.5)
-      K.box("fill", hb, 2)
-      K.ring(hb, 2, st.focus == "grid" and C.accent or C.white, st.focus == "grid" and 0.6 + 0.4 * K.pulse() or 0.8, 0.6)
+      K.chosen(hb, 2, C.accent, st.focus == "grid", "cell")
     end
     if r.giftRow < r.rows and r.giftRow > 0 then
       K.hairline(x + 4, gy + r.giftRow * cs + 0.4, w - 8, C.white, 0.8)

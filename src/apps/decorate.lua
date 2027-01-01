@@ -398,7 +398,6 @@ return function(ctx, env)
       local words = T("decor.none")
       local e = stagger(since, 0, 0, 0.3)
       K.text(words, x, y + h / 2 - 3 + (1 - e) * 4, K.fit(words, 4.8, w - 6), C.soft, "center", w, e)
-      mv.gx = nil
       return
     end
     local cols = max(2, floor((w + GAP) / (CELL_MIN + GAP)))
@@ -421,9 +420,6 @@ return function(ctx, env)
     -- took their taps)
     local area = K.R(x - 1, y - 1, w + 2, h + 2)
     K.scissor(area)
-    local tx, ty = (st.pick - 1) % cols * step, floor((st.pick - 1) / cols) * step
-    if mv.gx == nil then mv.gx, mv.gy = tx, ty end
-    mv.gx, mv.gy = approach(mv.gx, tx, dt, 26), approach(mv.gy, ty, dt, 26)
     local hopT = clock - mv.itemAt
     local hop = (hopT >= 0 and hopT < 0.34) and sin(hopT / 0.34 * pi) * 1.6 or 0
     local firstRow = floor(top / step)
@@ -441,6 +437,7 @@ return function(ctx, env)
         K.col(C.white, on and 0.8 or 0.42)
         K.box("fill", b, 3)
         K.ring(b, 3, C.white, 0.75, 0.3)
+        if on then K.chosen(b, 3, K.dark(catColour(st.cat), 0.1), st.focus == "grid", "cell") end
         local item = r.items[i]
         picture(item.decor, cx + cs / 2 + ox, cy + cs / 2 + oy - (on and hop or 0), cs - 5)
         if item.where ~= "pc" then
@@ -453,11 +450,6 @@ return function(ctx, env)
         K.addHit(K.R(cx, cy, cs, cs), "win", CELL + i, area)
       end
     end
-    local hb = K.R(x + mv.gx - 0.6, y + mv.gy - top - 0.6, cs + 1.2, cs + 1.2)
-    local c = K.dark(catColour(st.cat), 0.1)
-    K.col(c, 0.1)
-    K.box("fill", hb, 3.5)
-    K.ring(hb, 3.5, c, st.focus == "grid" and (0.75 + 0.25 * K.pulse()) or 0.45, 0.8)
     K.scissor(bodyNow)
     K.scrollbar(x + w + 1.6, y, h, top, h, full)
   end
@@ -614,7 +606,7 @@ return function(ctx, env)
         local n = #st.list.cats
         local d = st.cat - mv.cat
         if abs(d) > n / 2 then d = -d end
-        mv.catAt, mv.catDir, mv.gx, mv.top = clock, d > 0 and 1 or -1, nil, nil
+        mv.catAt, mv.catDir, mv.top = clock, d > 0 and 1 or -1, nil
       end
       mv.cat = st.cat
     end

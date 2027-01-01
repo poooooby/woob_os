@@ -2,7 +2,7 @@
 -- engine's introduction (src/core/game4/field/Intro.lua) -- the topics, their pages, Prof. Oak's speech, boy or girl, the
 -- name. Read, never stepped: only the name is typed on our keyboard, over the game's naming screen, which is told it.
 --
---   port = NewGameGen4(H, Gd, deps)   deps: K, T
+--   port = NewGameGen4(H, Gd, deps)   deps: K, T, board (src/gen4/nameboard.lua)
 --   port.wrap(Ng)
 
 local floor, max, min = math.floor, math.max, math.min
@@ -20,7 +20,7 @@ local PATH, TALL = "a/1/2/0", 122
 return function(H, Gd, deps)
   local port = { prof = "ng.oak", backKey = "start" }
   local K = deps.K
-  local call = Gd.call
+  local call, Nb = Gd.call, deps.board
   local function scene()
     local g = H.game()
     local t = type(g) == "table" and g.title
@@ -106,20 +106,6 @@ return function(H, Gd, deps)
     end
     return seed
   end
-  -- (the letters its font has)
-  local only
-  local function letters()
-    if only then return only end
-    local Font = H.engine("src.core.game4.Font")
-    if not (Font and Font.knows) then return nil end
-    only = setmetatable({ [" "] = true }, { __index = function(t, ch)
-      local ok = type(ch) == "string" and call(Font.knows, ch) and true or false
-      rawset(t, ch, ok)
-      return ok
-    end })
-    return only
-  end
-
   local guideFor
   local function page(s, t, g, R)
     local ids = GUIDES[s.guide] or GUIDES[1]
@@ -172,7 +158,7 @@ return function(H, Gd, deps)
     if mode == "oak" and s.id == NAME and type(screen) == "table" then
       R.who, R.female = "player", female
       if not screen.done then
-        R.naming, R.max, R.seed, R.only = true, tonumber(screen.max) or 7, seedFor(screen, g, female), letters()
+        R.naming, R.max, R.seed, R.only = true, tonumber(screen.max) or 7, seedFor(screen, g, female), Nb.letters()
       end
       return
     end
@@ -235,12 +221,7 @@ return function(H, Gd, deps)
   end
 
   -- ------- the game's own keyboard, as Kanto Gear shows it on its screen
-  local PAGES, PAGE = { "upper", "lower", "marks" }, { upper = 1, lower = 2, marks = 3 }
-  -- (the row of buttons over the letters: which one each of its thirteen places is, and where each stands)
-  local HOME = { 1, 1, 2, 2, 3, 3, false, false, 4, 4, 4, 5, 5 }
-  local BUTTON = { "ABC", "SHIFT", "MARKS", "DEL", "OK" }
-  local PLACE = { ABC = 1, MARKS = 5, DEL = 9, OK = 12 }
-  local keyOf, keySpot, keyGrid, asked = nil, nil, nil, nil
+  local asked = nil
   function port.typed()
     local s = naming()
     if not s then return nil end
@@ -250,54 +231,11 @@ return function(H, Gd, deps)
       local accept, mine = s.onAccept, seed
       s.onAccept = function(name) return accept(table.concat(s.name):find("%S") and name or mine ~= "" and mine or name) end
     end
-    local page, row, col = s.page, s.row, s.col
-    local spot, grid = page * 1000 + row * 20 + col, s.grids and s.grids[page]
-    if spot ~= keySpot or grid ~= keyGrid then
-      keySpot, keyGrid = spot, grid
-      if row == 0 then
-        keyOf = BUTTON[HOME[col] or 0]
-        if keyOf == "ABC" and page ~= 3 then keyOf = "SHIFT" end
-      else
-        keyOf = grid and grid[row] and grid[row][col]
-        if keyOf == " " then keyOf = "SPACE" end
-      end
-    end
-    return table.concat(s.name), PAGES[page], keyOf, spot
-  end
-  -- (a space: the emptiest row has them all)
-  local function cell(grid, ch)
-    for i = #grid, 1, -1 do for j = 1, #grid[i] do if grid[i][j] == ch then return i, j end end end
+    return Nb.typed(s)
   end
   function port.type(text, page, key)
     local s = naming()
-    if not s then return false end
-    if table.concat(s.name) ~= text then
-      for i = #s.name, 1, -1 do s.name[i] = nil end
-      for ch in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do s.name[#s.name + 1] = ch end
-    end
-    s.touch, s.flash = false, nil
-    local to = PAGE[page] or s.page
-    local place = key == "SHIFT" and (to == 1 and 3 or 1) or PLACE[key]
-    if place then
-      s.page, s.row, s.col = to, 0, place
-      return true
-    end
-    if not (s.grids and s.grids[to]) then
-      s.page = to
-      return false
-    end
-    -- (the numbers are under its letters)
-    for p = 0, 3 do
-      local at = p == 0 and to or p
-      local i, j
-      if s.grids[at] then i, j = cell(s.grids[at], key == "SPACE" and " " or key) end
-      if i then
-        s.page, s.row, s.col = at, i, j
-        return true
-      end
-    end
-    s.page = to
-    return true
+    return s ~= nil and Nb.type(s, text, page, key)
   end
 
   -- ------- the people

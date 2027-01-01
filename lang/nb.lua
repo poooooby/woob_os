@@ -199,6 +199,7 @@ return {
     ["settings.opt.gearMenus"] = "Kanto Gear-kampmenyer",
     ["settings.opt.touchBattle"] = "Berøringskamp",
     ["settings.opt.touchStart"] = "START-meny med berøring",
+    ["settings.opt.secondScreen"] = "Nedre skjerm",
     ["settings.opt.dialogueBoxes"] = "Dialogbokser",
     ["settings.opt.battleUi"] = "Kampskjerm",
     ["settings.opt.battleNumbers"] = "Skadetall",

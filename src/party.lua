@@ -147,6 +147,7 @@ return function(engine, deps)
     local c = { mon = mon, egg = egg }
     c.sp = p and tonumber(call(p.speciesOf, mon)) or tonumber(mon and (mon.species or mon.speciesId)) or 0
     c.name = tostring(p and call(p.displayMonName, mon) or (mon and mon.nickname) or "?")
+    if Tw and Tw.called and p then c.name = Tw.called(c.name, call(p.name, c.sp)) end
     c.level = tonumber(mon and mon.level) or 1
     c.levelText = egg and "" or (Tw and Tw.f and Tw.f("boxes.level", c.level) or ("Lv. " .. c.level))
     c.maxHp = max(1, tonumber(mon and (mon.maxHp or mon.maxhp)) or 1)
@@ -187,7 +188,7 @@ return function(engine, deps)
     c.mail = isMail(c.item)
     if c.item then
       local I = Items()
-      c.itemName = tostring(I and call(I.displayName, c.item) or "")
+      c.itemName = titledName(I and call(I.displayName, c.item)) or ""
       c.itemTitle = titledName(c.itemName)
     end
     return c

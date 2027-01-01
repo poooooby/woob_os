@@ -85,11 +85,11 @@ local MAP_TOGGLES = {
 -- the PC, WoobPad, then Modern UI with its own under it while it's on, Modern Menus' under that; made when the window
 -- opens. `deep`: how deep a row stands)
 local FEATURES = {}
-for k in ("desktop woobpad modernUi titleMenu battleUi battleNumbers touchBattle touchMatchup lastBall touchStart dialogueBoxes realShops pokecenter "
+for k in ("desktop woobpad modernUi titleMenu battleUi battleNumbers touchBattle touchMatchup lastBall touchStart secondScreen dialogueBoxes realShops pokecenter "
   .. "pokegear fieldCalls modernMenus pokedex menuBag menuParty menuSummary menuTrainerCard menuBattle gearMenus "
   .. "menuEvolution menuCatch menuOptions menuMods"):gmatch("%S+") do
   local n = #FEATURES
-  local r = { key = k, label = "settings.opt." .. k, opt = true, deep = n < 3 and 0 or n < 16 and 1 or 2 }
+  local r = { key = k, label = "settings.opt." .. k, opt = true, deep = n < 3 and 0 or n < 17 and 1 or 2 }
   r.under = r.deep > 0
   -- (off unless turned on)
   if k == "touchBattle" or k == "touchStart" or k == "dialogueBoxes" or k == "battleUi" then r.default = false end
@@ -209,7 +209,8 @@ return function(ctx, env)
     if key == "pokegear" then return ctx and ctx.family == "gen2" end
     if key == "fieldCalls" then return env.phone and env.phone.family and env.phone.family() == "emerald" end
     if key == "gearMenus" then return env.gearBound and env.gearBound() end
-    if key == "touchBattle" or key == "touchStart" or key == "dialogueBoxes" or key == "battleUi" or key == "titleMenu" or key == "lastBall" then
+    if key == "touchBattle" or key == "touchStart" or key == "dialogueBoxes" or key == "battleUi" or key == "titleMenu" or key == "lastBall"
+      or key == "secondScreen" then
       return env[key] and env[key]()
     end
     if key == "battleNumbers" then return has("battleUi") and env.option ~= nil and env.option("battleUi", false) == true end
@@ -670,9 +671,10 @@ return function(ctx, env)
   local function rowHighlight(x, y, w, rh, at)
     if mv.focusK < 0.01 then return end
     local hb = K.R(x + 1, y + (at - 1) * rh + 0.5, w - 2, rh - 1)
-    K.col(UI.accent, 0.13 * mv.focusK)
-    K.box("fill", hb, 3)
-    K.ring(hb, 3, UI.accent, 0.9 * mv.focusK, 0.6)
+    local f0 = K.getFade()
+    K.setFade(f0 * mv.focusK)
+    K.chosen(hb, 3, UI.accent, true)
+    K.setFade(f0)
   end
   -- (the gliding row follows `target`; on another section it starts there)
   local function glide(target, dt)
@@ -732,15 +734,7 @@ return function(ctx, env)
     mv.sideY = approach(mv.sideY, st.section, dt, 22)
     local sideFocus = st.focus == "side"
     local hb = K.R(x + 2.5, y0 + (mv.sideY - 1) * step, w - 5, rh)
-    if sideFocus and K.plate(hb, 3, UI.accent) then
-    elseif sideFocus then
-      K.col(UI.accent, 0.92)
-      K.box("fill", hb, 3.5)
-    elseif not K.wash(hb, 3.5) then
-      K.col(C.white, 0.72)
-      K.box("fill", hb, 3.5)
-      K.ring(hb, 3.5, C.white, 0.9, 0.35)
-    end
+    K.chosen(hb, 3, UI.accent, sideFocus)
     local since = clock - mv.openAt
     local ts = rh - 4
     for i, sec in ipairs(SECTIONS) do
@@ -811,14 +805,15 @@ return function(ctx, env)
       if i > 1 and not (focused and (i == st.langCursor or i - 1 == st.langCursor)) then
         K.hairline(rb[1] + 5, rb[2], rb[3] - 5)
       end
-      if l.code == code then K.bold(l.name, rb[1] + 5, rb[2] + 2.6 + (LANG_H - 11) / 2, 5, on and UI.accent or UI.label)
-      else K.text(l.name, rb[1] + 5, rb[2] + 2.6 + (LANG_H - 11) / 2, 5, on and UI.accent or UI.label) end
+      local key = on and mv.focusK > 0.5 and abs(mv.rowY - i) < 0.5
+      if on or l.code == code then K.bold(l.name, rb[1] + 5, rb[2] + 2.6 + (LANG_H - 11) / 2, 5, key and C.white or UI.label)
+      else K.text(l.name, rb[1] + 5, rb[2] + 2.6 + (LANG_H - 11) / 2, 5, UI.label) end
       if l.code == code then
         -- (the check pops onto the language just chosen)
         local t = clock - mv.langAt
         local s = t < 0.36 and outBack(t / 0.36) or 1
         local cs = 5 * s
-        check(rb[1] + rb[3] - 7.5 - cs / 2, rb[2] + LANG_H / 2 - cs / 2, cs, UI.accent)
+        check(rb[1] + rb[3] - 7.5 - cs / 2, rb[2] + LANG_H / 2 - cs / 2, cs, key and C.white or UI.accent)
       end
       settle(e)
       if live then K.addHit(rb, "win", LANG + i, clip) end
@@ -981,7 +976,10 @@ return function(ctx, env)
     local cw = t.choices and capsuleW(t, rb[3], vp) or 0
     t.rw = rb[3]
     local ls = K.fit(label, 5, rb[1] + rb[3] - lx - (t.choices and cw + 5 or 21))
-    K.text(label, lx, rb[2] + 3.4 + dy + (5 - ls) * 0.5, ls, on and UI.accent or (t.under and UI.secondary or UI.label))
+    local key = on and mv.focusK > 0.5 and abs(mv.rowY - i) < 0.5
+    if on then ls = min(ls, ls * (rb[1] + rb[3] - lx - (t.choices and cw + 5 or 21)) / max(1, K.boldWidth(label, ls))) end
+    local put = on and K.bold or K.text
+    put(label, lx, rb[2] + 3.4 + dy + (5 - ls) * 0.5, ls, key and C.white or (t.under and not on and UI.secondary or UI.label))
     if t.choices then
       local v = choiceOf(t)
       if t.shown == nil then t.shown, t.at = v, -10

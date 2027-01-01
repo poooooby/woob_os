@@ -37,6 +37,8 @@ local C = {
   heroTop = { 78, 18, 28 }, flameOut = { 255, 140, 30 }, flameIn = { 255, 230, 120 },
   shinyInk = { 74, 48, 0 }, blue = { 70, 150, 255 }, pink = { 255, 92, 170 }, cyan = { 80, 220, 230 },
 }
+-- (outbid, on the red key)
+local OUTBID = { 112, 10, 20 }
 local CONFETTI = { C.gold, C.red, C.blue, C.pink, C.cyan, C.green, C.white, C.flameOut }
 local TIER_C = {
   common = { 128, 128, 140 }, uncommon = { 52, 178, 92 }, rare = { 44, 124, 232 }, prized = { 152, 84, 224 },
@@ -830,13 +832,15 @@ return function(ctx, env)
     local k = pillsK(tier, lv, L.shiny, stand, w - 21 - K.width(lt, 3.8))
     local px = x + 15
     px = px + pill(tier, px, ry + 7.3 + d2, 3.4 * k, tc) + 2
-    K.text(lv, px, ry + 7.4 + d2, 3.8 * k, C.soft)
+    -- (on the key everything in white)
+    local key = i == mv.key
+    K.text(lv, px, ry + 7.4 + d2, 3.8 * k, key and C.text or C.soft)
     px = px + K.width(lv, 3.8 * k) + 2
     if L.shiny then px = px + shinyBadge(px, ry + 7.3 + d2, 3.4 * k, clock) + 2 end
     if stand then
-      pill(stand, px, ry + 7.3 + d2, 3.4 * k, lead and C.green or C.red, lead and 1 or (0.6 + 0.4 * abs(sin(clock * 4))))
+      pill(stand, px, ry + 7.3 + d2, 3.4 * k, lead and C.green or key and OUTBID or C.red, lead and 1 or (0.6 + 0.4 * abs(sin(clock * 4))))
     end
-    K.text(lt, x + w - 4 - 30, ry + 7.4 + d2, 3.8, urgent and C.red or C.soft, "right", 30, urgent and
+    K.text(lt, x + w - 4 - 30, ry + 7.4 + d2, 3.8, key and C.text or urgent and C.red or C.soft, "right", 30, urgent and
       (0.55 + 0.45 * abs(sin(clock * 5))) or 1)
     if not on then
       K.col(C.line)
@@ -860,8 +864,10 @@ return function(ctx, env)
     local C0 = st.rows[st.cursor]
     if C0 then
       mv.rowY = glide(mv.rowY, (st.cursor - 1 - st.top) * st.rowH, st.top, mv.rowTop)
-      local tc = TIER_C[C0.tier]
-      lit(K.R(x + 1.5, y + 1.4 + mv.rowY, w - 3, st.rowH - 0.8), 2.5, tc, focused and 0.24 or 0.14, focused and 0.8 or 0.4)
+      K.chosen(K.R(x + 1.5, y + 1.4 + mv.rowY, w - 3, st.rowH - 0.8), 2.5, C.red, focused, "night")
+      mv.key = focused and st.cursor or nil
+    else
+      mv.key = nil
     end
     mv.rowTop = st.top
     local first = floor(st.top) + 1
@@ -1061,7 +1067,7 @@ return function(ctx, env)
     end
     if st.mineRows[st.mineCursor] then
       mv.mineY = glide(mv.mineY, (st.mineCursor - 1 - st.mineTop) * st.rowH, st.mineTop, mv.mineTop)
-      lit(K.R(x + 1.5, y + 1.4 + mv.mineY, w - 3, st.rowH - 0.8), 2.5, C.red, 0.2, 0.45)
+      K.chosen(K.R(x + 1.5, y + 1.4 + mv.mineY, w - 3, st.rowH - 0.8), 2.5, C.red, true, "night")
     end
     mv.mineTop = st.mineTop
     local first = floor(st.mineTop) + 1
@@ -1097,17 +1103,19 @@ return function(ctx, env)
       local k = pillsK(tier, lv, r.shiny, nil, w - 21 - rw)
       local px = x + 15
       px = px + pill(tier, px, ry + 7.3 + d2, 3.4 * k, TIER_C[r.tier] or TIER_C.common) + 2
-      K.text(lv, px, ry + 7.4 + d2, 3.8 * k, C.soft)
+      -- (on the key everything in white)
+      local key = i == st.mineCursor
+      K.text(lv, px, ry + 7.4 + d2, 3.8 * k, key and C.text or C.soft)
       if r.shiny then shinyBadge(px + K.width(lv, 3.8 * k) + 2, ry + 7.3 + d2, 3.4 * k, clock) end
       if running then
         local tag = T(L and (lead and "auction.winning" or "auction.outbid") or "auction.ended")
-        K.text(tag, x + w - 4 - 40, ry + 1.8 + d1, 4.2, L and (lead and C.green or C.red) or C.soft, "right", 40)
-        K.text(lt, x + w - 4 - 30, ry + 7.4 + d2, 3.8, C.soft, "right", 30)
+        K.text(tag, x + w - 4 - 40, ry + 1.8 + d1, 4.2, key and C.text or L and (lead and C.green or C.red) or C.soft, "right", 40)
+        K.text(lt, x + w - 4 - 30, ry + 7.4 + d2, 3.8, key and C.text or C.soft, "right", 30)
       else
         K.bold(T(r.won and "auction.won" or "auction.lost"), x + w - 4 - 40, ry + 1.8 + d1, 4.2,
-          r.won and C.gold or C.soft, "right", 40)
-        K.text(note, x + w - 4 - nw, ry + 7.5 + d2, 3.6, C.faint)
-        if r.won then money(r.price or 0, x + w - 6 - nw, ry + 7.5 + d2, 3.6, C.soft, true) end
+          key and C.text or r.won and C.gold or C.soft, "right", 40)
+        K.text(note, x + w - 4 - nw, ry + 7.5 + d2, 3.6, key and C.text or C.faint)
+        if r.won then money(r.price or 0, x + w - 6 - nw, ry + 7.5 + d2, 3.6, key and C.text or C.soft, true) end
       end
       if i ~= st.mineCursor then
         K.col(C.line)
@@ -1329,7 +1337,7 @@ return function(ctx, env)
       K.text(numText(unread), bx - 3, by - 1.6, 3.2, C.white, "center", 6)
     end
     local s = session()
-    money(env.money(s), x + w - 1, y + 2.4 + d, 5, C.text, true)
+    env.purse(env.money(s), x + w - 1, y + 5.4 + d, 5, C.text, true)
   end
 
   function W.draw(body, clock, portrait)

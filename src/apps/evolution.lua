@@ -283,7 +283,7 @@ return function(ctx, env)
   local numT = K.textCache(function(n) return tostring(n) end)
   local plusT = K.textCache(function(n) return (n >= 0 and "+" or "") .. tostring(n) end)
   local levelWord = T.f and T.f("boxes.level", job.level) or ("Lv. " .. tostring(job.level))
-  local cardName = tostring(job.toName or "")
+  local cardName = (T and T.titled or tostring)(job.toName or "")
   local function cardH(n) return 13 + (n or nStats()) * (8 + (K.textScale() - 1) * 3) + 4 end
   -- the stats card: the new one's name and level, each stat from before to after, counting up, the gain
   local function statsCard(x, y, w, clock, k)
@@ -336,7 +336,7 @@ return function(ctx, env)
     return T.has and T.has(k) and T(k) or ""
   end
   local w1, w2 = typeWord(t1), t2 and typeWord(t2) or nil
-  local newName = tostring(job.toName or "")
+  local newName = (T and T.titled or tostring)(job.toName or "")
   local function chip(id, name, x, y, h)
     local bw = K.typeBadge(name, TYPE[id] or TYPE[0], x, y, h)
     if bw then return bw end

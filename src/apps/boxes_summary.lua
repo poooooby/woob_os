@@ -632,9 +632,7 @@ return function(K, env, T, st, A, TABS)
       if mv.movePrev == nil then mv.moveY = sel end
       mv.moveY, mv.movePrev = approach(mv.moveY, sel, dt, 22), sel
       local hb = K.R(x - 0.5, yy + (mv.moveY - 1) * rh - 0.6, w + 1, rh - 0.4)
-      K.col(C.accent, 0.12)
-      K.box("fill", hb, 2.5)
-      K.ring(hb, 2.5, C.accent, 0.9, 0.6)
+      K.chosen(hb, 2.5, C.accent, true)
     else
       mv.movePrev = nil
     end
@@ -643,6 +641,8 @@ return function(K, env, T, st, A, TABS)
       local ry = yy + (i - 1) * rh
       local ein = rowIn(clock, i)
       rise(ein, 3)
+      -- (white once the key has come to it)
+      local key = sel == i and abs(mv.moveY - i) < 0.5
       local nx = x
       if i > #moves then
         -- (the new one: a line above it, its tag)
@@ -661,15 +661,15 @@ return function(K, env, T, st, A, TABS)
         K.ring(sb, 2.5, C.swap, 0.9, 0.7)
       end
       local pw = pill(m.typeId, m.typeName, nx + 1.5, ry + 1.8 + o * 0.7, big and 6.6 or 5.4, 3.1) + (nx - x)
-      K.bold(m.name, x + 3.5 + pw, ry + 1.5 + o, K.fit(m.name, 4, w - pw - (big and 40 or 30)), C.ink)
+      K.bold(m.name, x + 3.5 + pw, ry + 1.5 + o, K.fit(m.name, 4, w - pw - (big and 40 or 30)), key and C.white or C.ink)
       if not m.status then
         K.col(m.physical and C.phys or C.spec)
         G.circle("fill", K.X(x + w - (big and 32 or 26)), K.Y(ry + 4.3 + o), 1.1 * K.sc)
       end
-      K.text(word("sum.pp"), x + w - (big and 29 or 23), ry + 2.1 + o, 3, C.soft)
-      K.text(m.ppText, x + w - pr, ry + 1.6 + o * 0.8, 3.6, ppColour(m), "right", pr - 1.5)
+      K.text(word("sum.pp"), x + w - (big and 29 or 23), ry + 2.1 + o, 3, key and C.white or C.soft)
+      K.text(m.ppText, x + w - pr, ry + 1.6 + o * 0.8, 3.6, key and C.white or ppColour(m), "right", pr - 1.5)
       local pc = ppColour(m)
-      bar(x + w - pr, ry + 6.5 + o * 1.5, pr - 1.5, 1, m.maxPp > 0 and m.pp / m.maxPp or 0, pc == C.ink and C.exp or pc)
+      bar(x + w - pr, ry + 6.5 + o * 1.5, pr - 1.5, 1, m.maxPp > 0 and m.pp / m.maxPp or 0, key and C.white or pc == C.ink and C.exp or pc)
       K.addHit(K.R(x, ry, w, rh), "win", A.SUM_MOVE + i, pageArea)
       settle(ein)
     end

@@ -276,8 +276,7 @@ by the Goldman Project Authors ([licence](assets/fonts/goldman/OFL.txt)); [M PLU
 M+ Project Authors ([licence](assets/fonts/mplus/OFL.txt)); [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P)
 by the Press Start 2P Project Authors ([licence](assets/fonts/pressstart/OFL.txt));
 [x8y12pxDenkiChip](https://github.com/hicchicc/x8y12pxDenkiChip) by hicchicc
-([licence](assets/fonts/denkichip/OFL.txt)); [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans)
-by the Pixelify Sans Project Authors ([licence](assets/fonts/pixelify/OFL.txt));
+([licence](assets/fonts/denkichip/OFL.txt));
 [DotGothic16](https://github.com/fontworks-fonts/DotGothic16) by Fontworks and the DotGothic16 Project Authors
 ([licence](assets/fonts/dotgothic16/OFL.txt)); [Nunito](https://github.com/googlefonts/nunito) by the Nunito Project
 Authors ([licence](assets/fonts/nunito/OFL.txt)); [Rubik](https://github.com/googlefonts/rubik) by the Rubik Project

@@ -475,7 +475,7 @@ return function(ctx, env)
 
   -- a pane's rows inside its glass (x, y, w, h: the list's room): the highlight gliding under them,
   -- the rows rising in one after another (sliding from `dir`), parted by hairlines from the name on
-  local function drawList(p, name, x, y, w, h, focused, ringC, clock, dt)
+  local function drawList(p, name, x, y, w, h, focused, clock, dt)
     local base = name == "bag" and BAG or 0
     local clip = K.R(x, y, w, h)
     K.scissor(clip)
@@ -487,11 +487,7 @@ return function(ctx, env)
       if p.glide == nil then p.glide = p.cursor end
       p.glide = approach(p.glide, p.cursor, dt, 24)
       local hb = K.R(x + 1.5, y + (p.glide - 1 - top) * rowH + 0.4, w - 3, rowH - 0.8)
-      if not K.wash(hb, 2.5, focused and 0.16 or 0.08) then
-        K.col(C.white, focused and 0.88 or 0.45)
-        K.box("fill", hb, 2.5)
-      end
-      if focused then K.ring(hb, 2.5, ringC, 0.55 + 0.35 * K.pulse(), 0.6) end
+      K.chosen(hb, 2.5, C.accent, focused)
     end
     local first = floor(top) + 1
     local last = min(n, first + st.visible + 1)
@@ -512,9 +508,11 @@ return function(ctx, env)
       local qw = row.showQty and 14 or 0
       local ns = K.fit(row.name, 4.6, w - 3 - wx - qw)
       local ty = ry + 2.6 + dm + (4.6 - ns) * 0.5 + oy
-      if on then K.bold(row.name, x + wx + ox, ty, ns, C.ink) else K.text(row.name, x + wx + ox, ty, ns, C.ink) end
+      -- (white once the key has come to it)
+      local key = on and focused and abs(p.glide - i) < 0.5
+      if on then K.bold(row.name, x + wx + ox, ty, ns, key and C.white or C.ink) else K.text(row.name, x + wx + ox, ty, ns, C.ink) end
       if row.showQty then
-        K.text(qtyText(row.qty), x + w - 17 + ox, ry + 2.6 + dm + oy, 4.4, on and C.ink or C.soft, "right", 13)
+        K.text(qtyText(row.qty), x + w - 17 + ox, ry + 2.6 + dm + oy, 4.4, key and C.white or on and C.ink or C.soft, "right", 13)
       end
       unfade()
       K.addHit(K.R(x, ry, w, rowH), "win", base + i, clip)
@@ -529,14 +527,14 @@ return function(ctx, env)
   end
 
   -- a pane: its glass (clearer when it hasn't the focus), its head, its rows
-  local function drawPane(name, x, y, w, h, focused, glassA, ringC, clock, dt)
+  local function drawPane(name, x, y, w, h, focused, glassA, clock, dt)
     K.glass(K.R(x, y, w, h), 4, glassA)
     drawHead(name, x, y, w, dt)
     local top = y + headH + 0.5
     local p = st[name]
     st.visible = max(1, floor((y + h - 1 - top) / rowH))
     clampPane(p)
-    drawList(p, name, x, top, w, y + h - 1 - top, focused, ringC, clock, dt)
+    drawList(p, name, x, top, w, y + h - 1 - top, focused, clock, dt)
   end
 
   -- the chosen item's card: its icon popping up on a tile of its pocket's colour, its name, how many,
@@ -733,16 +731,15 @@ return function(ctx, env)
       end
       local name = st.focus
       local top = y + 4 + segH
-      drawPane(name, x + M, top, w - M * 2, footY - GAP - top, true, 0.6, K.dark(name == "bag" and bagC or pcC, 0.15),
-        clock, dt)
+      drawPane(name, x + M, top, w - M * 2, footY - GAP - top, true, 0.6, clock, dt)
     else
       mv.focus = st.focus
       local pw = (w - M * 3) / 2
       st.bag.x1, st.bag.x2 = K.X(x), K.X(x + M + pw + M / 2)
       st.pc.x1, st.pc.x2 = K.X(x + M + pw + M / 2), K.X(x + w)
       local ph = footY - GAP - (y + M)
-      drawPane("bag", x + M, y + M, pw, ph, st.focus == "bag", 0.4 + 0.22 * mv.fk, K.dark(bagC, 0.15), clock, dt)
-      drawPane("pc", x + M * 2 + pw, y + M, pw, ph, st.focus == "pc", 0.62 - 0.22 * mv.fk, K.dark(pcC, 0.15), clock, dt)
+      drawPane("bag", x + M, y + M, pw, ph, st.focus == "bag", 0.4 + 0.22 * mv.fk, clock, dt)
+      drawPane("pc", x + M * 2 + pw, y + M, pw, ph, st.focus == "pc", 0.62 - 0.22 * mv.fk, clock, dt)
     end
     K.scissor(body)
     drawFoot(x + M, footY, w - M * 2, footH, clock)

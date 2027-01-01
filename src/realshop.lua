@@ -25,6 +25,7 @@
 --   Rs.make(opts) -> the shop's model (src/shop.lua) or nil
 
 return function(engine, deps)
+  local told = deps and deps.T and deps.T.told or function(s) return tostring(s or "") end
   local Rs = {}
   local makeShop = deps.makeShop
   local Th = deps.themes
@@ -153,7 +154,7 @@ return function(engine, deps)
           if half then p = math.floor(p / 2) end
           local okP, pocket = pcall(ItemsData.pocketOf, id)
           local okDs, desc = pcall(ItemsData.description, id)
-          desc = okDs and type(desc) == "string" and desc or tostring(info.description or "")
+          desc = told(okDs and type(desc) == "string" and desc or info.description)
           desc = desc:gsub("\\n", " "):gsub("\\p", " "):gsub("\n", " ")
           -- (a TM / HM with its move, as the Bag and the sell list name it)
           local name = deps.base and deps.base.nameOf and deps.base.nameOf(id, info) or info.name or tostring(id)

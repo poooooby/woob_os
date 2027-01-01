@@ -10,19 +10,20 @@
 --   Tf.FACES ; Tf.byId[id] ; Tf.names[id] -> its name as Settings shows it (short) ; Tf.id() -> the face in use ;
 --   Tf.choices() -> the ids offered for the language (kept per language: a draw may call it) ; Tf.covers(id, code) ;
 --   Tf.fontFile(bold) -> its file's path (nil: no bold of its own) ; Tf.letters(code) ; Tf.forget() (tests)
---   Tf.metrics() -> ascent, height (em) ; Tf.fallback(font, px, exact, bold) ; Tf.refresh() -> true when the face in
+--   Tf.money() -> has the face in use a Pokédollar sign of its own ; Tf.metrics() -> ascent, height (em) ; Tf.fallback(font, px, exact, bold) ; Tf.refresh() -> true when the face in
 --   use changed (the kit's fonts made again then) ; Tf.coverWith(fn) (tests: fn(face, letters) -> bool)
 
 return function(deps)
   local Tf = {}
-  -- (ascent and height in em, as LÖVE measures them: the kit lifts a face's text and steps its lines to Inter's)
+  -- (ascent and height in em, as LÖVE measures them: the kit lifts a face's text and steps its lines to Inter's.
+  -- `part`: its bold leaves out letters its regular has -- Galmuri11's the kanji and Hangul -- and gives way to that first)
   local FACES = {
     { id = "inter", name = "Inter", dir = "inter", regular = "Inter-Regular.ttf", bold = "Inter-SemiBold.ttf",
       asc = 0.97, h = 1.21 },
-    { id = "pixelify", name = "Pixelify Sans", short = "Pixelify", dir = "pixelify", regular = "PixelifySans-Regular.ttf",
-      bold = "PixelifySans-SemiBold.ttf", asc = 0.92, h = 1.2 },
+    { id = "galmuri", name = "Galmuri11", dir = "galmuri", regular = "Galmuri11-Regular.ttf",
+      bold = "Galmuri11-SemiBold.ttf", part = true, asc = 0.97, h = 1.21 },
     { id = "dotgothic", name = "DotGothic16", short = "DotGothic", dir = "dotgothic16", regular = "DotGothic16-Regular.ttf",
-      asc = 1.16, h = 1.45 },
+      asc = 1.16, h = 1.45, money = false },
     { id = "nunito", name = "Nunito", dir = "nunito", regular = "Nunito-Regular.ttf", bold = "Nunito-SemiBold.ttf",
       asc = 1.02, h = 1.36 },
     { id = "rubik", name = "Rubik", dir = "rubik", regular = "Rubik-Regular.ttf", bold = "Rubik-SemiBold.ttf",
@@ -34,6 +35,15 @@ return function(deps)
   local byId, names = {}, {}
   for _, f in ipairs(FACES) do byId[f.id], names[f.id] = f, f.short or f.name end
   Tf.byId, Tf.names = byId, names
+  -- (a saved id that means another face: the one it means is saved in its place, in the theme's own notes too, so
+  -- that leaving a Retro theme still gives the player's face back)
+  local MEANS = { pixelify = "galmuri" }
+  if deps.setting and deps.save then
+    for _, key in ipairs({ "typeface", "typefaceAuto", "typefaceBack" }) do
+      local id = MEANS[deps.setting(key, "")]
+      if id then deps.save(key, id) end
+    end
+  end
   -- (BASE: Inter, the face with every language behind it, the one a face lacking the language's letters gives way
   -- to; DEFAULT: the face in use while none was chosen -- Rubik, rounder, nearer the newer games' own)
   local BASE = "inter"
@@ -153,10 +163,11 @@ return function(deps)
   -- the theme's say: a style comes in a face of its own -- the Retro themes a pixel one, HeartGold / SoulSilver's the
   -- round Nunito, Black / White's Lexend. Tf.themeChanged(style) (K.style()), whenever the theme is applied,
   -- -> true when the face in use changed. Nothing on the first call (the game loading) or while a face is forced.
-  -- Into a styled theme with Rubik (none chosen) or Inter: its face (Retro: DotGothic16 where the language lacks Pixelify)
+  -- Into a styled theme with Rubik (none chosen) or Inter: its face (Retro: Galmuri11, which writes every language here;
+  -- DotGothic16 where a language file brings kanji Galmuri11's file leaves out)
   -- is saved, kept as `typefaceAuto`, the face it replaced as `typefaceBack`; out of one: that face again only if
   -- the face is still the one this set (a pixel face the player chose stays).
-  local STYLE_FACE = { retro = { "pixelify", "dotgothic" }, johto = { "nunito" }, unova = { "lexend" } }
+  local STYLE_FACE = { retro = { "galmuri", "dotgothic" }, johto = { "nunito" }, unova = { "lexend" } }
   local function faceOf(style)
     for _, id in ipairs(STYLE_FACE[style] or {}) do if Tf.covers(id) then return id end end
     return nil
@@ -213,12 +224,14 @@ return function(deps)
     return Tf.refresh()
   end
   function Tf.fontFile(bold) return fileOf(byId[current], bold) end
+  function Tf.money() return byId[current].money ~= false end
   function Tf.metrics()
     local f = byId[current]
     return f.asc, f.h
   end
 
-  -- ------- what a face lacks: Inter (of the same weight), then the engine's Plain Pixel (kana for Inter)
+  -- ------- what a face lacks: its own regular (a bold in part), Inter (of the same weight), then the engine's Plain
+  -- Pixel (kana for Inter)
   local made, missing = {}, {}
   -- (a font file's bytes, read once and shared by every size made from it: a path read the whole face from disk for
   -- each size, and each font kept its own copy -- Plain Pixel alone is 1.7 MB)
@@ -257,7 +270,9 @@ return function(deps)
     local size = math.max(6, math.floor(px + 0.5))
     local plain = fontAt(PLAIN, size, exact)
     local inter = current ~= BASE and fontAt(fileOf(byId[BASE], bold and true or false), size, exact) or nil
-    if inter and plain then pcall(font.setFallbacks, font, inter, plain)
+    local own = bold and byId[current].part and fontAt(fileOf(byId[current], false), size, exact) or nil
+    if own and inter and plain then pcall(font.setFallbacks, font, own, inter, plain)
+    elseif inter and plain then pcall(font.setFallbacks, font, inter, plain)
     elseif inter or plain then pcall(font.setFallbacks, font, inter or plain) end
   end
 

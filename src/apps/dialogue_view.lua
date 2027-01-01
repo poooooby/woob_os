@@ -3,15 +3,18 @@
 -- a trainer a scene of their own at its right side (src/dialogue_looks.lua).
 --
 --   V = view(K, env, deps)   deps: words (src/battle_words.lua's Wd) ; keys (an instance of the battle panel's view: its
---                            buttons) ; shaders (src/dialogue_shaders.lua) ; log(fmt, ...)
+--                            buttons) ; shaders (src/dialogue_shaders.lua) ; counter (src/apps/counter_view.lua: lists
+--                            on rows, else on keys) ; log(fmt, ...)
 --   V.draw(G, vp, area, m, t)   vp the window with the game's picture in it ; area the room over the touch pad | nil
 --   V.room(vp, area) -> units the words have across ; V.SIZE, V.STEP (their size, a line's height, before the text size)
---   V.hitAt(x, y) -> an answer's number | "box" | nil ; V.flush()
+--   V.most(vp) -> a list's rows shown at once ; V.pitch() -> one's height, pixels
+--   V.hitAt(x, y) -> an answer's number | "box" | a list's "panel", "close", "up", "down" | nil ; V.flush()
 --
 -- m: text (src/dialogue.lua's page, `book` every page of what's said: lines[i] = { n, runs[j] = { n, cum[k], ink } }), shown (how many letters) ; name ;
 --    look ; sign ; arrow ; enter 0..1 ; since (the scene's clock's start)
 --    high, foot, wide: a box of its own height, this far off the picture's foot, this wide (a battle's)
 --    choices[1..nChoices] (nShow of them from base + 1), sel, cols, pressId, pressK, rise 0..1 ; infos[1..nInfos] { label, value }
+--    rows: as rows (src/apps/counter_view.lua: tails, dear, goods, leave, scroll)
 
 local floor, ceil, max, min, sin, abs = math.floor, math.ceil, math.max, math.min, math.sin, math.abs
 local WHITE, DARK = { 255, 255, 255 }, { 34, 38, 52 }
@@ -54,6 +57,12 @@ return function(K, env, deps)
   -- (a shader leaves out what a scene never reads)
   local function send(s, name, v) if s:hasUniform(name) then s:send(name, v) end end
   local function tone(to, c) to[1], to[2], to[3] = c[1] / 255, c[2] / 255, c[3] / 255 return to end
+
+  -- (the theme's frame: START's edge has the same ; key: a chosen key's, under white words)
+  local function frame(key)
+    local Lk = K.look and K.look()
+    return Lk and Lk.edge and Lk.edge(BLUE, key) or BLUE
+  end
 
   -- a box: x, y, w, h units ; top, foot its paper, edge its frame's colour ; bw the frame's width (0: a plate) ;
   -- skew ; look (its scene) ; a clear
@@ -207,7 +216,7 @@ return function(K, env, deps)
   end
 
   local function plate(name, x, y, look, maxW, a)
-    local edge = look and look.edge or BLUE
+    local edge = look and look.edge or frame()
     local h, size = 13, 7.6
     local tw = min(Wd.width(name, size), maxW - 34)
     local lean = K.retro() and 0 or 0.34
@@ -245,7 +254,6 @@ return function(K, env, deps)
     end
     K.themeHold(false)
   end
-  local MANY = BLUE
   local km = { sel = 0, focus = true, pressId = nil, pressK = 0, enter = 1 }
   local function answers(m, right, foot, room, tall, vp, area, t, plateEnd)
     local n, base, cols = m.nShow or m.nChoices, m.base or 0, max(1, m.cols or 1)
@@ -272,7 +280,7 @@ return function(K, env, deps)
     for i = 1, n do
       local x = x0 + ((i - 1) % cols) * (bw + 5)
       local y = y0 + floor((i - 1) / cols) * (bh + gap)
-      local c = two and GO[i] or i + base == m.sel and MANY or GREY
+      local c = two and GO[i] or i + base == m.sel and frame(true) or GREY
       keys.button(km, i + base, x, y, bw, bh, min(6, bh / 2), c)
       keys.word(m.choices[i + base], x, y + bh / 2, size, c, "center", bw, bw - 8)
     end
@@ -282,7 +290,17 @@ return function(K, env, deps)
     if base + n < m.nChoices then more(x0 + bw / 2, foot - gap + LIP + 3.5, 1, t) end
   end
 
-  local function info(m, x, y, a)
+  local Cv
+  local function info(m, x, y, a, tall, but)
+    if Cv then
+      for i = 1, m.nInfos do
+        if i ~= but then
+          Cv.purse(m.infos[i], x, y, nil, tall and 15 or 12.5, tall and 7.4 or 6.4, a)
+          y = y + (tall and 21 or 18)
+        end
+      end
+      return
+    end
     for i = 1, m.nInfos do
       local v = m.infos[i]
       local size = 7
@@ -290,7 +308,7 @@ return function(K, env, deps)
       local h = v.label and 22 or 15
       local P = PAPER[K.themeName()] or PAPER.light
       local dark = not K.pale()
-      box(x, y, w, h, 5, P[1], P[2], BLUE, 1.7, 0, nil, a)
+      box(x, y, w, h, 5, P[1], P[2], frame(), 1.7, 0, nil, a)
       K.themeHold(true)
       if v.label then K.text(v.label, x + 8, y + 3.6, 5, dark and WHITE or DARK, nil, nil, 0.72 * a) end
       K.themeHold(false)
@@ -298,6 +316,13 @@ return function(K, env, deps)
       y = y + h + 7
     end
   end
+
+  local F = {}
+  Cv = deps.counter and deps.counter(K, env, { V = V, words = Wd, keys = keys, box = box, more = more, frame = frame,
+    PAPER = PAPER, DARK = DARK, LIP = LIP, RAD = RAD }) or nil
+  V.counter = Cv
+  function V.most(vp) return Cv and Cv.most(vp.height > vp.width * 1.2) or 7 end
+  function V.pitch() return Cv and Cv.pitch or 1 end
 
   function V.draw(G, vp, area, m, t)
     clock = t
@@ -329,7 +354,7 @@ return function(K, env, deps)
       local ma = clear and m.text.over and a * 0.26 or a
       top = bottom - bh
       local P = PAPER[name] or PAPER.light
-      local edge = look and look.edge or m.sign and GREY or BLUE
+      local edge = look and look.edge or m.sign and GREY or frame()
       if not retro then
         K.themeHold(true)
         K.shadow(K.R(x, top + 2.4, bw, bh), RAD, 2, 0.26 * a)
@@ -370,10 +395,16 @@ return function(K, env, deps)
       if m.name then plateEnd = x + 7 + plate(m.name, x + 7, top - 8.4, look, bw - 20, a) + (retro and 0 or 12) end
       boxHit[1], boxHit[2], boxHit[3], boxHit[4] = K.X(x), K.Y(top), bw * sc, (bh + LIP) * sc
     end
-    if m.nInfos > 0 then
-      local gy = tall and (area and area[2] or 0) / sc + 8 or (tonumber(vp.gameY) or 0) / sc + 6
-      info(m, x, gy, a)
+    local gy = tall and (area and area[2] or 0) / sc + 8 or (tonumber(vp.gameY) or 0) / sc + 6
+    if Cv and m.rows and m.nChoices > 0 then
+      F.x, F.bw, F.room, F.tall, F.a, F.t, F.gy = x, bw, room, tall, a, t, gy
+      F.foot = top + (m.text and 0 or 6)
+      if not tall then info(m, x, gy, a, tall, m.purse) end
+      Cv.draw(m, F)
+      G.setColor(1, 1, 1, 1)
+      return
     end
+    if m.nInfos > 0 then info(m, x, gy, a, tall) end
     if m.nChoices > 0 then answers(m, x + bw - 1, top - (m.text and 5 or 0), room, tall, vp, area, t, plateEnd) end
     G.setColor(1, 1, 1, 1)
   end

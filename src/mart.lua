@@ -41,6 +41,7 @@ local STOCK = {
 }
 
 return function(engine, deps)
+  local told = deps and deps.told or tostring
   deps = deps or {}
   local Mt = { MAX_QTY = MAX_QTY, PREMIER = PREMIER, store = deps.save }
 
@@ -61,7 +62,7 @@ return function(engine, deps)
     return ok and info or nil
   end
   local function descOf(info)
-    return ((info and info.description) or ""):gsub("\\n", " "):gsub("\\p", " "):gsub("\n", " ")
+    return told(info and info.description or "")
   end
 
   function Mt.nameOf(id, info)
@@ -92,7 +93,7 @@ return function(engine, deps)
         local info = infoOf(e[1])
         local price = Mt.price(e[1])
         if info and price then
-          rows[#rows + 1] = { id = e[1], badges = e[2], price = price, name = info.name or tostring(e[1]),
+          rows[#rows + 1] = { id = e[1], badges = e[2], price = price, name = Mt.nameOf(e[1], info),
                               desc = descOf(info) }
         end
       end

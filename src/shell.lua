@@ -1554,6 +1554,8 @@ return function(mod, deps)
       local panel = i == 1 and deps.battlePad or i == 2 and deps.startPad or i == 3 and deps.savePad
         or i == 4 and deps.titleMenu or i == 5 and deps.newGame or nil
       local up = false
+      -- (START and SAVE are on the player's second screen: src/ds/lower.lua draws them there)
+      if (i == 2 or i == 3) and deps.lower and deps.lower.on() then panel = nil end
       if panel and G and type(viewport) == "table" and not h then
         local d0 = Gs.depth(G)
         G.push("all")
@@ -1686,20 +1688,25 @@ return function(mod, deps)
       Nt.pullTo(0)
       Nt.letGo()
     end
-    if sceneTop() then return Ts.pointer(ev) end
+    -- (a finger on the player's second screen: a page of ours there, else the game's ; nothing while a window of ours is up
+    -- on the other one)
+    local low = deps.lower and deps.lower.on()
+    local there = low and type(ev) == "table" and ev.id == deps.lower.ID
+    if sceneTop() then return there or Ts.pointer(ev) end
     local h = host()
     -- (a game screen over ours: its taps aren't for the one waiting under it)
     if h and gameAbove then return false end
-    if h then return h.pointer(ev) end
+    if h then return there or h.pointer(ev) end
+    if there then return deps.lower.pointer(ev) end
     if deps.battlePad then
       local used = deps.battlePad.pointer(ev)
       if used ~= nil then return used end
     end
-    if deps.startPad then
+    if deps.startPad and not low then
       local used = deps.startPad.pointer(ev)
       if used ~= nil then return used end
     end
-    if deps.savePad then
+    if deps.savePad and not low then
       local used = deps.savePad.pointer(ev)
       if used ~= nil then return used end
     end

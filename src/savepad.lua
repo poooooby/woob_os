@@ -228,13 +228,13 @@ return function(engine, deps)
     if sizeW and (sizeW ~= ww or sizeH ~= wh) then P.flush() end
     sizeW, sizeH = ww, wh
     local sx, sy, sw, sh = 0, 0, ww, wh
-    if deps.safe then
+    if deps.safe and not vp.whole then
       local a, b, c, d = call(deps.safe)
       -- (within the game's own part: the rest of the window may be Kanto Gear's)
       if a and b and c and d then c, d = math.min(c, ww - a), math.min(d, wh - b) end
       if a and b and c and d and c > ww * 0.5 and d > wh * 0.5 then sx, sy, sw, sh = a, b, c, d end
     end
-    lay = P.layout(ww, wh, sx, sy, sw, sh)
+    lay = P.layout(ww, wh, sx, sy, sw, sh, vp.whole)
     M.step = math.floor(t * 3) % 2
     P.draw(G, vp, lay, M, t)
     return true
@@ -246,7 +246,7 @@ return function(engine, deps)
       if wasUp then wasUp, writing, shutAt = false, false, t end
       local SM = menu()
       local gone = (t - shutAt) / SHUT
-      if gone < 1 and lay and not failed and SM and not SM.open and top() == nil then
+      if gone < 1 and lay and not lay.full and not failed and SM and not SM.open and top() == nil then
         M.slide, M.pressId = 1 - gone * gone, nil
         return draw(G, vp, t)
       end
@@ -311,7 +311,7 @@ return function(engine, deps)
     elseif ev.phase == "released" then
       local dx, dy = ux - p.ux, uy - p.uy
       -- (the way the menu goes, not a finger that drifted)
-      local away = p.moved and (lay and lay.side and dx > PULL and dx > math.abs(dy) or not (lay and lay.side) and dy > PULL and dy > math.abs(dx))
+      local away = p.moved and not (lay and lay.full) and (lay and lay.side and dx > PULL and dx > math.abs(dy) or not (lay and lay.side) and dy > PULL and dy > math.abs(dx))
       if p.id and P.hitAt(x, y) == p.id then p.out, p.act = t, true
       else
         press = nil
@@ -324,6 +324,7 @@ return function(engine, deps)
     return true
   end
 
+  function Sv.busy() return press ~= nil or M.enter < 1 or writing or page.kind == "saving" or page.auto == true end
   function Sv.flush() P.flush() end
   function Sv.state() return { up = Sv.isUp(), m = M, page = page, writing = writing, lay = lay, failed = failed } end
   return Sv
