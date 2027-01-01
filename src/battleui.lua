@@ -7,7 +7,8 @@
 --     the option ; omni() -> OmniUI draws the battle ; now() ; tap(btn) ; haptic(kind) ; log(fmt, ...) ;
 --     uiMap() -> where WoobleView put the game's picture | nil ; claim(on) its Battle Text Box stands down ; drop() ->
 --     rows it lowers the player's boxes ; hud() -> WoobleDex's battleHud | nil ; dynamax(battler) -> shown, gmax (Galar
---     Rising's) ; pad (src/battlepad.lua | nil) ; eff() -> "detailed" | "limited" | "off"
+--     Rising's) ; pad (src/battlepad.lua | nil) ; eff() -> "detailed" | "limited" | "off" ;
+--     back() -> the word for a Back key, nil while there's a B to press (src/touchkeep.lua)
 --   Bu.wrap()                 once per process (game.ready)
 --   Bu.frame(G, vp) -> true   while it draws (the shell: render.hud, nothing else of ours open)
 --   Bu.on(name, ev)           the engine's battle events ; Bu.pointer(ev) ; Bu.isUp() ; Bu.state() (tests, drivers)
@@ -22,6 +23,7 @@
 local max, min, floor = math.max, math.min, math.floor
 local PASSES = 3
 local BALL = 14                   -- (the last Ball's key, as the touch panel numbers it)
+local BACK_KEY = 9                -- (B's, for who has only the screen)
 local FRESH = 0.5
 local HEAL, LEVEL, ENTER = 0.85, 1.1, 0.30
 local LOST = 4               -- (seconds a hit shown at the flash waits for the game's bar)
@@ -428,7 +430,11 @@ return function(engine, deps)
           for i = 1, 6 do team[i] = deps.pad.status(list and list[i]) or false end
         end
         askText = question(Ui, Ui._st, false)
+        -- (a double battle's second Pokemon: back to the first one's turn)
+        local b = Ui._st
+        ask.back = Ui._active == 2 and b and b.double and not (b.absent and b.absent[0]) and not b.multi and deps.back and deps.back() or nil
       else
+        ask.back = deps.back and deps.back() or nil
         ask.sel, ask.from = Ui._swap and Ui._swap.cursor + 1 or Ui._moveIndex or 1, Ui._swap and Ui._moveIndex or nil
       end
       Ui._mode = TOKEN
@@ -812,6 +818,7 @@ return function(engine, deps)
         if asked and Ch.active and Ch.options == p.list and p.id <= #Ch.options then Ch.cursor = p.id deps.tap("a") end
       elseif p.kind == panel then
         if p.id == BALL then deps.ball.press()
+        elseif p.id == BACK_KEY then deps.tap("b")
         elseif p.kind == "command" then Ui._menuIndex = p.id deps.tap("a")
         elseif Ui._mode == "moves" then
           if Ui._swap then Ui._swap.cursor = p.id - 1 else Ui._moveIndex = p.id end

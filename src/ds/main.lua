@@ -618,6 +618,7 @@ return function(mod, loadSibling, fontData)
         covered = function(b) return SC.menus ~= nil and SC.menus.covers(b) end,
         away = function() return SC.gear ~= nil and Sh ~= nil and Sh.gearOpen("battle") end,
         weigh = function(b, kind, foe) return SC.bt and SC.bt.weigh and SC.bt.weigh(b, kind, foe) or nil end,
+        back = function() return SC.keep and SC.keep.back(true) end,
         on = function() return SC.tree.on("battleUi", false) end,
         numbers = function() return option("battleNumbers", true) ~= false end,
         -- (WoobleDex's Type Hints off says no to ours as well)

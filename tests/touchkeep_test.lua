@@ -171,4 +171,25 @@ set(true)
 press("pressed", 500, 900)
 T.check(not Tk.showing(), "the option on: never")
 
+-- ------- a Back key of ours: only where there's no B to press
+do
+  local vis0, shown0, sys0, joy0 = TC.visible, TC.shown, love.system, love.joystick
+  local pads, there, bShown = 0, true, true
+  TC.visible, TC.shown = function() return there end, function(_, name) return name ~= "b" or bShown end
+  love.joystick = { getJoystickCount = function() return pads end }
+  T.eq(Tk.back(), nil, "the pad's B on the screen: none needed")
+  T.eq(Tk.back(true), "BACK", "a DS game's battle, played by tapping: one all the same")
+  bShown = false
+  T.eq(Tk.back(), "BACK", "its B put away, the picture under it: one")
+  there, bShown = false, true
+  T.eq(Tk.back(), "BACK", "the pad off: one")
+  Hk.set("keys")
+  T.eq(Tk.back(), nil, "a keyboard in use: none")
+  love.system = { getOS = function() return "Android" end }
+  T.eq(Tk.back(), "BACK", "on a phone its Back gesture is no keyboard: still one")
+  pads = 1
+  T.check(Tk.back() == nil and Tk.back(true) == nil, "a controller there: none")
+  TC.visible, TC.shown, love.system, love.joystick = vis0, shown0, sys0, joy0
+end
+
 T.finish("woob_os touch pad kept (" .. GAME .. ")")

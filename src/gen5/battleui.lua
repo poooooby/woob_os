@@ -12,6 +12,7 @@
 local max, min, floor = math.max, math.min, math.floor
 local PASSES = 24                 -- (asked twice a frame: so many with none of our frames, and it's the game's again)
 local BALL = 14
+local BACK_KEY = 9
 local GIMMICK, NEXT = 11, 12   -- (the power-up's keys, as the touch panel numbers them)
 local FRESH = 0.5
 local HEAL, LEVEL, ENTER = 0.85, 1.1, 0.30
@@ -603,13 +604,14 @@ return function(H, Gd, deps)
         local p = b.p.party[i]
         pips[i] = p and not p.egg and (p.hp <= 0 and "out" or p.status and "hurt" or "ok") or false
       end
-      ask.party = pips
+      ask.party, ask.back = pips, nil
     elseif b.mode == "moves" or b.mode == "target" then
       if b.mode == "moves" then picked, b.showCursor = b.cursor, true end
       panel, ask.sel = "moves", picked
       if b.mode == "moves" then readPower(b) end
       readMoves(b)
       if b.mode == "moves" then readExtras(b) end
+      ask.back = deps.back and deps.back() or nil
     elseif b.mode == "ask" and b.picks then
       asking = true
       for i = 1, 2 do M.choices[i] = b.picks[i] and b.picks[i].label or "" end
@@ -792,8 +794,8 @@ return function(H, Gd, deps)
           if did and deps.se then deps.se(p.id == NEXT and "ui.option" or "ui.toggle") end
         end
       elseif p.menu == b.mode and b.script then
-        -- (the move again, while it's aimed: it's put back)
-        if b.mode == "target" then choose(b, "b")
+        -- (Back ; the move again, while it's aimed: it's put back)
+        if p.id == BACK_KEY or b.mode == "target" then choose(b, "b")
         else
           b.cursor = p.id
           choose(b, "a")

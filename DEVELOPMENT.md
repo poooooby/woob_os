@@ -3653,6 +3653,12 @@ scene out: on Crystal with it there our no goes only to `drawEnemyHud` / `drawPl
 - **The owner's other mods.** Drawing none of the game's boxes means theirs aren't drawn on them either, so their data is
   read: WoobleDex `exports.battleHud` (`types`, `mark`, `chips`, `zPower`), Galar Rising `exports.dynamaxShown`,
   WoobleView `claimBattleText` / `boxDrop`. Each is optional. OmniUI on: ours stands down.
+- **The Back key** (id 9, `ask.back` its word, `backKey` in the view): left of the moves and, on Gen 3, of a double
+  battle's second commands. `deps.back()` is `Tk.back` (`src/touchkeep.lua`): nil with a controller or, off a phone, a
+  keyboard (a phone's Back gesture counts as a key, so there only a controller does). Gen 1 to 3 also leave it out while the
+  engine's pad shows its B; the DS games pass `always`. The engine puts its whole pad away where one button would touch a
+  DS game's picture (`TouchControls:shown`), which a camera cutout is enough for: no B on the screen then, the pad
+  `visible` all the same. It presses the game's own B, so Mimic's list on Gen 1, which B doesn't leave, has none.
 - Tests: `tests/battleui_test.lua`.
 
 **The Game Boy games** (`src/gb/battleui.lua`, the same page, effects and dialogue view):

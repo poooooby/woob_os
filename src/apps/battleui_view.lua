@@ -42,7 +42,7 @@ local TYPE = { [0] = { 144, 148, 120 }, { 200, 62, 44 }, { 110, 140, 226 }, { 16
 local FOE, MINE, LOW, GOLD, BLUE = { 104, 116, 142 }, { 30, 116, 255 }, { 226, 40, 54 }, { 232, 172, 30 }, { 60, 168, 255 }
 -- (the power-up beside the moves ; its keys' numbers as the touch panel's)
 local GIM = { mega = { 222, 44, 142 }, z = { 250, 176, 0 }, ultra = { 112, 88, 250 }, tera = { 70, 190, 220 }, dynamax = { 226, 18, 84 } }
-local GIMMICK, NEXT = 11, 12
+local BACK, GIMMICK, NEXT = 9, 11, 12
 local CAP_R, CAP_L = { { "R", "" } }, { { "L", "" } }
 local MALE, FEMALE = { 40, 120, 240 }, { 240, 74, 130 }
 local BARS = { { { 104, 236, 120 }, { 22, 170, 84 } }, { { 255, 222, 92 }, { 240, 150, 16 } }, { { 255, 120, 104 }, { 222, 30, 48 } } }
@@ -624,6 +624,14 @@ return function(K, env, deps)
       if caps and clear > 0.9 then cap(CAP_L, x + w * 0.68, y + h + 1.6 + (nh - 8) / 2) end
     end
   end
+  -- the way back, at the keys' left (m.back its word, nil: none ; x its left): played by touch with no B on the screen
+  local BACK_ROOM = 25
+  local function backKey(m, L, kh, x, f)
+    local y, w, h = L.y + 3.8, BACK_ROOM - 1.6, kh * 2 + 3
+    curve(1, 1)
+    keys.button(km, BACK, x, y, w, h, 4.8, FOE, "back", nil, 11 * f, 0.5, 0.36, 0.95)
+    keys.word(m.back, x, y + h * 0.70, 5.8 * f, FOE, "center", w, w - 4)
+  end
   -- (m.ball: the last Ball's key at the commands' right ; the question's box that much narrower, its words with it)
   V.BALL_ROOM = 20
   function V.menu(m, t)
@@ -641,7 +649,8 @@ return function(K, env, deps)
       if gw > 0 and aw > 0 then aw = aw - V.BALL_ROOM end
       local bx = aw > 0 and aw + 4.5 or 2
       local bw = L.w - 2 - bx
-      local kw = (bw - 10.5 - gw) / 2
+      local back = m.back and BACK_ROOM or 0
+      local kw = (bw - 10.5 - gw - back) / 2
       local f = min(kh / 15, kw / 60, 1.35)
       if aw > 0 then
         D.box(2, L.y, aw, L.h, 7.5, P[1], P[2], MINE, 2, 0, nil, a)
@@ -653,6 +662,7 @@ return function(K, env, deps)
       end
       D.box(bx, L.y, bw, L.h, 7.5, NIGHT[1], NIGHT[2], frameC, 2, 0, nil, a)
       board(bx, bw, L.h)
+      if back > 0 then backKey(m, L, kh, bx + 4.5, min(1 + (kh / 15 - 1) * 0.6, 1.3)) end
       if gw > 0 then
         curve(1, 1)
         keys.throwKey(km, m.ball, bx + bw - gw - 2.8, L.y + 3.8, gw - 1.6, kh * 2 + 3, 4.8, min(1.3, 1 + (kh / 15 - 1) * 0.6))
@@ -664,7 +674,7 @@ return function(K, env, deps)
           local o2 = not m.safari and m.order and m.order[i] or i
           local c, k = wake(i, m.dead and m.dead[i] and FOE or CMD[o2], i == m.sel, dt)
           local g = grow(k)
-          local x, y = bx + 4.5 + (i - 1) % 2 * (kw + 1.6) - g, L.y + 3.8 + floor((i - 1) / 2) * (kh + 3) - g
+          local x, y = bx + 4.5 + back + (i - 1) % 2 * (kw + 1.6) - g, L.y + 3.8 + floor((i - 1) / 2) * (kh + 3) - g
           local w, h = kw + g * 2, kh + g * 2
           local pic = m.pics and m.pics[i] or (m.safari and SAFARI or ART)[o2]
           curve(i > 2 and 2 or 1, 2)
@@ -688,7 +698,9 @@ return function(K, env, deps)
       -- (a triple battle's step to the middle, a rotation battle's two behind: a column of their own)
       local side = (m.nExtras or 0) > 0 and 38 or 0
       local gw = m.gim and m.gim.kind and 40 or 0
-      local kw = (L.w - 14.8 - side - gw) / 2
+      local back = m.back and BACK_ROOM or 0
+      local kw = (L.w - 14.8 - side - gw - back) / 2
+      if back > 0 then backKey(m, L, kh, 6.6, min(1 + (kh / 15 - 1) * 0.6, 1.3)) end
       if gw > 0 then gimKey(m, L, kh, gw, min(1 + (kh / 15 - 1) * 0.6, 1.3), a) end
       local f = min(1 + (kh / 15 - 1) * 0.6, 1.3)
       for j = 1, m.nExtras or 0 do
@@ -711,7 +723,7 @@ return function(K, env, deps)
           local v = m.moves[i]
           local c, k = wake(i, (v.none or v.off) and FOE or TYPE[v.type] or TYPE[0], i == m.sel, dt)
           local g = grow(k)
-          local x, y = 6.6 + (i - 1) % 2 * (kw + 1.6) - g, L.y + 3.8 + floor((i - 1) / 2) * (kh + 3) - g
+          local x, y = 6.6 + back + (i - 1) % 2 * (kw + 1.6) - g, L.y + 3.8 + floor((i - 1) / 2) * (kh + 3) - g
           local w, h = kw + g * 2, kh + g * 2
           local drawn = not v.none and v.type ~= 9 and v.type <= 18
           curve(i > 2 and 2 or 1, 2)

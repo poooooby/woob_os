@@ -3,6 +3,14 @@
 All notable changes to this mod are documented here, in
 [keep a changelog](https://keepachangelog.com/en/1.1.0/) format.
 
+## [Unreleased]
+
+### Fixed
+- **A Back key in landscape battles.** With Battle UI on and the phone on its side, there was no way back from the moves
+  by touch in HeartGold, SoulSilver, Black and White: only the upright touch panel had a Back key. Now it's beside the
+  moves too, and while choosing a target.
+- The other games show the same key when there's no B on the screen, as with the Touch Pad turned off.
+
 ## [2.0.1] - 2026-12-31
 
 ### Fixed

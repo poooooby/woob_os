@@ -5,6 +5,7 @@
 --     haptic(kind) ; log(fmt, ...) ; uiMap() -> where WoobleView put the game's picture | nil ; eff() -> "detailed" |
 --     "limited" | "off" ; mult(moveType, defTypes, b) -> 4 .. 0 ; save (mod.save: the species met)
 --   Bu.wrap() ; Bu.frame(G, vp) -> true while it draws ; Bu.on(name, ev) ; Bu.pointer(ev) ; Bu.isUp() ; Bu.state()
+--   deps.back() -> the word for a Back key, nil while there's a B to press (src/touchkeep.lua)
 --   deps.scene() -> a mod with a battle scene of its own is there (Papermon's Battle Scenes: Crystal)
 --   Bu.grid(next, battle)   the battle.move_grid_navigation hook: the moves are two by two on ours, so are the directions
 --
@@ -17,6 +18,7 @@
 local max, min, floor = math.max, math.min, math.floor
 local PASSES = 24                 -- (asked a few times a frame: so many with none of our frames, and it's the game's again)
 local BALL = 14                   -- (the last Ball's key, as the touch panel numbers it)
+local BACK_KEY = 9                -- (B's, for who has only the screen)
 local FRESH = 0.5
 local HEAL, LEVEL, ENTER = 0.85, 1.1, 0.30
 local LOST = 5                    -- (seconds a hit shown at the flash waits for the game's bar)
@@ -651,6 +653,8 @@ return function(H, Gd, deps)
       owner, panel, field, ask.sel, ask.from, ask.pics = learn, "moves", "index", learn.index or 1, nil, nil
       readMoves(b, learn.mon.moves, learn.mon, "forget")
     end
+    -- (Mimic's list is the one B doesn't leave)
+    ask.back = panel == "moves" and field ~= "mimicIndex" and deps.back and deps.back() or nil
     M.nChoices, M.nShow, M.yesno = n, n, n > 0
     if gen == 1 and top ~= b and getmetatable(top) == statClass() then statsOf = top.mon
     elseif gen == 2 and ph == "stats-box" then statsOf = b.statsBoxMon end
@@ -893,6 +897,8 @@ return function(H, Gd, deps)
       if p.id == "box" then deps.tap("a")
       elseif p.id == BALL then
         if field and deps.ball then deps.ball.press() end
+      elseif p.id == BACK_KEY then
+        if p.field and p.field == field and p.who == (asker or owner or b) then deps.tap("b") end
       elseif p.field and p.field == field and p.who == (asker or owner or b) then
         p.who[field] = p.id
         deps.tap("a")

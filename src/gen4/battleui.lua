@@ -4,7 +4,7 @@
 --   Bu = BattleUi(H, Gd, deps)   H the host (src/gen4/host.lua) ; deps: K, T, view (V) ; on() ; now() ; se(part) ;
 --     haptic(kind) ; log(fmt, ...) ; eff() -> "detailed" | "limited" | "off" ; numbers() ; save (mod.save: the species met) ;
 --     text(bank, id) -> the cart's words ; covered(battle) -> a window of ours stands for the panel that's up ; away() -> it's on
---     the Kanto Gear's screen
+--     the Kanto Gear's screen ; back() -> the word for a Back key, nil with a controller or a keyboard (src/touchkeep.lua)
 --     pad() -> the touch panel (src/gen4/battlepad.lua) | nil: what it asks isn't asked here too
 --   Bu.peek(battle) what the game asks, for that panel, the option on or not ; Bu.follow(battle | nil) the species met
 --   Bu.wrap() ; Bu.hide(what, next, battle) the hooks battle.status_hud_visible ("hud") / battle.bottom_ui_visible ("text")
@@ -19,6 +19,7 @@
 local max, min, floor = math.max, math.min, math.floor
 local PASSES = 24                 -- (asked twice a frame: so many with none of our frames, and it's the game's again)
 local BALL = 14
+local BACK_KEY = 9
 local GIMMICK, NEXT = 11, 12   -- (the power-up's keys, as the touch panel numbers them)
 local FRESH = 0.5
 local HEAL, LEVEL, ENTER = 0.85, 1.1, 0.30
@@ -611,6 +612,7 @@ return function(H, Gd, deps)
     end
     M.nChoices = asking and 2 or 0
     M.nShow, M.yesno = M.nChoices, asking
+    ask.back = panel == "moves" and deps.back and deps.back() or nil
   end
 
   -- ------- the game's asking, answered for it
@@ -784,8 +786,8 @@ return function(H, Gd, deps)
           if did and deps.se then deps.se(p.id == NEXT and "ui.option" or "ui.toggle") end
         end
       elseif p.menu == b.menu and b.phase == "choose" then
-        -- (the move again, while it's aimed: it's put back)
-        if b.menu == "target" then choose(b, "x")
+        -- (Back ; the move again, while it's aimed: it's put back)
+        if p.id == BACK_KEY or b.menu == "target" then choose(b, "x")
         else
           b.cursor = b.menu == "command" and MAP[p.id] or p.id
           choose(b, "z")

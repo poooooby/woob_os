@@ -157,6 +157,10 @@ return function(K, env, deps)
           G.polygon("fill", x + c * n * 0.17, y + s * n * 0.17, x - s * n * 0.16 - c * n * 0.05, y + c * n * 0.16 - s * n * 0.05,
             x + s * n * 0.16 - c * n * 0.05, y - c * n * 0.16 - s * n * 0.05)
         end
+      elseif kind == "back" then
+        -- (an arrow to the left)
+        G.polygon("fill", n * 0.06, n / 2, n * 0.50, n * 0.12, n * 0.50, n * 0.88)
+        G.rectangle("fill", n * 0.46, n * 0.36, n * 0.46, n * 0.28, n * 0.05)
       elseif kind == "run" then
         for i = 0, 2 do
           local x, w, h = n * (0.02 + i * 0.29), n * 0.17, n * 0.36

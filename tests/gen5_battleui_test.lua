@@ -117,10 +117,11 @@ local Power = load("src/ds/power.lua")({ now = function() return clock end, othe
     moveName = function(i) if dex.on and dex.names[i] then return dex.names[i][1], dex.names[i][2] end end,
     host = function(fn) dex.host = fn return true end, scene = function() return dex.cut == true end, skip = function() return false end },
   battleHud = { api = 1, mark = function(mon) return dex.marks[mon] end, types = function(mon) return dex.types[mon] end } } } end })
-local gone = false
+local gone, backWord = false, nil
 local on, cover, tapped, sounds = { on = true, eff = "detailed" }, false, {}, {}
 local Bu = load("src/gen5/battleui.lua")(H, Gd, { K = K, T = T, view = V, now = function() return clock end, weigh = Bt.weigh,
   on = function() return on.on end, eff = function() return on.eff end, numbers = function() return true end,
+  back = function() return backWord end,
   se = function(s) tapped[#tapped + 1] = s end, covered = function() return cover end, away = function() return gone end, power = Power, log = function(...) print(string.format(...)) end })
 -- (its pictures: only who asked for the upper screen's)
 local View, Controls = require("src.core.game5.battle.View"), require("src.core.game5.battle.Controls")
@@ -348,6 +349,14 @@ end
 dex.cut = true under = 1
 check("a cut-in: a tap isn't ours", Bu.pointer({ phase = "pressed", id = 1, x = 1, y = 1 }) == nil)
 dex.cut, dex.kind, dex.names = false, nil, {} draw()
+check("a B to press: no Back key", drew.menu.kind == "moves" and drew.menu.back == nil)
+backWord = "BACK" draw()
+check("only the screen: one beside the moves", drew.menu.back == "BACK")
+tapped = {}
+check("a tap on it: the commands again", tap(9) == true and b.mode == "commands" and drew.menu.kind == "command", b.mode)
+check("none there, in our sound", drew.menu.back == nil and #tapped == 1 and tapped[1] == "ui.back", table.concat(tapped, " "))
+backWord = nil
+check("the moves again", tap(1) == true and b.mode == "moves", b.mode)
 b:press("b") draw() check("back to the commands", b.mode == "commands" and drew.menu.kind == "command")
 check("a tap: Fight", tap(1) == true and b.mode == "moves", b.mode)
 
@@ -417,6 +426,9 @@ check("whom a move is for", b.mode == "target" and drew.menu and drew.menu.kind 
 local function aims() local s = "" for i = 0, 5 do if drew["box" .. i] and drew["box" .. i].aim then s = s .. i end end return s end
 local one = aims() check("one of them", #one == 1, one)
 b:press("left") b:press("left") draw() local two = aims() b:press("right") draw() check("the other", aims() ~= two or two ~= one, one .. two .. aims())
+backWord = "BACK" draw() check("aiming by touch: a Back key too", b.mode == "target" and drew.menu.back == "BACK", b.mode)
+check("a tap on it: the commands, as the game's own B has it", tap(9) == true and b.mode == "commands", b.mode)
+backWord = nil b:advance(1) draw() b:press("a") draw() check("aimed again", b.mode == "target", b.mode)
 under = nil draw() local r = Bu.state().boxes[3].rect
 check("a tap on its box", Bu.pointer({ phase = "pressed", id = 2, x = r[1] + 5, y = r[2] + 5 }) == true)
 local foe3 = Bu.state().boxes[3].mon

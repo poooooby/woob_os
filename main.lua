@@ -1996,6 +1996,7 @@ return function(mod)
       SC.bu = SC.battleUi(engine, { seeing = function() return Sh ~= nil and Sh.seeing() end, K = Kit, T = T, view = SC.buView, dlg = SC.dlg, now = env.now, haptic = env.haptic,
         omni = SC.omniOn, log = SC.say, pad = SC.pad, ball = SC.ball,
         scene = function() return SC.other("papermon_battles") ~= false end,
+        back = function() return SC.keep and SC.keep.back() end,
         on = function() return SC.tree.on("battleUi", false) end,
         eff = SC.moveHints, numbers = SC.numbers,
         tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end,

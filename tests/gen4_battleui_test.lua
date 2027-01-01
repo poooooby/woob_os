@@ -87,10 +87,11 @@ local Power = load("src/ds/power.lua")({ now = function() return clock end, othe
     moveName = function(i) if dex.on and dex.names[i] then return dex.names[i][1], dex.names[i][2] end end,
     host = function(fn) dex.host = fn return true end, scene = function() return dex.cut == true end, skip = function() return false end },
   battleHud = { api = 1, mark = function(mon) return dex.marks[mon] end, types = function(mon) return dex.types[mon] end } } } end })
-local gone = false
+local gone, backWord = false, nil
 local on, cover, tapped = { on = true, eff = "detailed" }, false, {}
 local Bu = load("src/gen4/battleui.lua")(H, Gd, { K = K, T = T, view = V, now = function() return clock end, text = Gd.text,
   on = function() return on.on end, eff = function() return on.eff end, numbers = function() return true end,
+  back = function() return backWord end,
   se = function(s) tapped[#tapped + 1] = s end, covered = function() return cover end, away = function() return gone end, power = Power, log = function(...) print(string.format(...)) end })
 check("wrapped", Bu.wrap() == true)
 local Battle = require("src.core.game4.battle.Battle")
@@ -224,6 +225,14 @@ end
 dex.cut = true under = 1
 check("a cut-in: a tap isn't ours", Bu.pointer({ phase = "pressed", id = 1, x = 1, y = 1 }) == nil)
 dex.cut, dex.kind, dex.names = false, nil, {} draw(b)
+check("a B to press: no Back key", drew.menu.kind == "moves" and drew.menu.back == nil)
+backWord = "BACK" draw(b)
+check("only the screen: one beside the moves", drew.menu.back == "BACK")
+tapped = {}
+check("a tap on it: the commands again", tap(9, b) == true and b.menu == "command" and drew.menu.kind == "command", b.menu)
+check("none there, in our sound", drew.menu.back == nil and #tapped == 1 and tapped[1] == "ui.back", table.concat(tapped, " "))
+backWord = nil
+b:keypressed("z") draw(b) check("the moves again", b.menu == "moves" and drew.menu.kind == "moves")
 b:keypressed("x") draw(b) check("back to the commands", b.menu == "command" and drew.menu.kind == "command")
 tapped = {}
 b:keypressed("down") draw(b) check("down: POKeMON", b.cursor == 4 and drew.menu.sel == 3)
@@ -363,6 +372,9 @@ if id then
   check("whom a move is for", d.menu == "target" and (drew.box1.aim or drew.box3.aim) and not drew.box0.aim, d.menu)
   local at = d.cursor d:keypressed(at == 4 and "right" or "left") draw(d) check("the other one", d.cursor ~= at and (drew.box1.aim ~= drew.box3.aim))
   d:keypressed("down") d:keypressed("down") check("never on CANCEL there", d.cursor ~= 5)
+  backWord = "BACK" draw(d) check("aiming by touch: a Back key too", drew.menu.back == "BACK")
+  check("a tap on it: the move put back", tap(9, d) == true and d.menu == "moves", d.menu)
+  backWord = nil d:keypressed("z") draw(d) check("aimed again", d.menu == "target", d.menu)
   under = nil local r = Bu.state().boxes[3].rect
   check("a tap on its box", Bu.pointer({ phase = "pressed", id = 2, x = r[1] + 5, y = r[2] + 5 }) == true)
   Bu.pointer({ phase = "released", id = 2, x = r[1] + 5, y = r[2] + 5 }) clock = clock + 0.1 draw(d)

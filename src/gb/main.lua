@@ -1189,6 +1189,7 @@ return function(mod, loadSibling, optionsRow, fontData)
       SC.buView = SC.battleUiView(Kit, env, { words = words, keys = keys(), dialogue = talk, shaders = SC.battleUiShaders, log = say })
       SC.buWords = words
       SC.bu = SC.battleUi(Host, Gd, { ball = SC.ball, K = Kit, T = T, view = SC.buView, now = env.now, haptic = env.haptic, log = say, save = mod.save,
+        back = function() return SC.keep and SC.keep.back() end,
         on = function() return SC.tree.on("battleUi", false) end,
         -- (WoobleDex's Type Hints off says no to ours as well)
         eff = function()

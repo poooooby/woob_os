@@ -6,6 +6,9 @@
 --     is up ; over: one of our screens was drawn this frame, whose taps are to be kept)
 --   Tk.pointer(ev, can, game) -> true when the key took it
 --   Tk.showing()
+--   Tk.back(always) -> the word for a Back key of ours, nil while there's a B to press: a controller's, a keyboard's, the
+--     touch pad's own (off, or put away where the game's picture needs its place: none on the screen) ; `always`: beside
+--     the touch pad's too (the DS games, whose battles are played by tapping)
 -- deps: engine(name), kit, T, setting() (the option as the player left it), touchOnly(), se(name), now(), log
 
 local STAY, FADE = 5, 0.3
@@ -51,6 +54,30 @@ return function(deps)
   end
 
   function Tk.showing() return at ~= nil end
+
+  -- (a phone's own Back gesture counts as a key pressed: there only a controller says there's more than the screen)
+  local function bare()
+    local ok, os0 = pcall(love and love.system and love.system.getOS or error)
+    if not (ok and (os0 == "Android" or os0 == "iOS")) then return deps.touchOnly() == true end
+    local okJ, n = pcall(love.joystick and love.joystick.getJoystickCount or error)
+    return not (okJ and type(n) == "number" and n > 0)
+  end
+  local word, wordOf = "", nil
+  function Tk.back(always)
+    if not bare() then return nil end
+    local TC = not always and deps.engine("src.core.TouchControls")
+    if TC and TC.visible then
+      local ok, there = pcall(TC.visible, TC)
+      if ok and there and TC.shown then ok, there = pcall(TC.shown, TC, "b") end
+      if ok and there then return nil end
+    end
+    local code = T.code and T.code() or "en"
+    if wordOf ~= code then
+      local s = T("hint.back")
+      wordOf, word = code, K.upper and K.upper(s) or s:upper()
+    end
+    return word
+  end
 
   function Tk.frame(G, vp, can, over)
     if not at then return end

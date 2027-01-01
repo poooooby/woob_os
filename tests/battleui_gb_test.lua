@@ -198,6 +198,25 @@ T.check(s.ask.moves[1].eff == 0.5 and s.ask.moves[2].eff == 2 and s.ask.moves[4]
 T.check(Bu.grid(function() return "own" end, b) == true and Bu.grid(function() return "own" end, {}) == "own", "two by two for this battle alone")
 tap(2)
 T.eq(b.moveIndex, 2, "a tap on a move: the game's cursor there")
+do
+  local deps = Bu.state().deps
+  local back0, tap0, sent = deps.back, deps.tap, {}
+  deps.tap = function(btn) sent[#sent + 1] = btn end
+  local word
+  deps.back = function() return word end
+  b.phase = GEN == 2 and "moves" or "moveSelect"
+  draws(20)
+  T.check(Bu.state().ask.back == nil and V.at(9) == nil, "a B to press: no Back key")
+  word = "BACK"
+  draws(3)
+  T.check(V.at(9) ~= nil and V.at(9) < V.at(1), "only the screen: one left of the moves")
+  tap(9)
+  T.check(#sent == 1 and sent[1] == "b" and b.moveIndex == 2, "a tap on it: the game's own B")
+  b.phase = "menu"
+  draws(20)
+  T.check(Bu.state().ask.back == nil, "none beside the commands")
+  deps.back, deps.tap = back0, tap0
+end
 
 -- ------- a hit, a cure, a level up
 local function setHp(m, id, v)

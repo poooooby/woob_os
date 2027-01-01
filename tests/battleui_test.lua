@@ -283,6 +283,23 @@ T.check(s.panel == "moves" and s.ask.n == 4 and s.ask.moves[1].name == "Ember" a
 T.eq(Ui._mode, "moves", "the moves' mode given back")
 tap(2)
 T.eq(Ui._moveIndex, 2, "a tap on a move: the game's cursor there")
+do
+  local deps = Bu.state().deps
+  local back0, tap0, sent = deps.back, deps.tap, {}
+  deps.tap = function(btn) sent[#sent + 1] = btn end
+  local word
+  deps.back = function() return word end
+  frames(3)
+  T.check(Bu.state().ask.back == nil and V.at(9) == nil, "a B to press: no Back key")
+  word = "BACK"
+  frames(3)
+  local bx, _ = V.at(9)
+  local mx = V.at(1)
+  T.check(bx ~= nil and mx ~= nil and bx < mx, "only the screen: one left of the moves")
+  tap(9)
+  T.check(#sent == 1 and sent[1] == "b" and Ui._moveIndex == 2, "a tap on it: the game's own B")
+  deps.back, deps.tap = back0, tap0
+end
 
 -- ------- a question: the scene dimmed behind it, clear again after
 do
