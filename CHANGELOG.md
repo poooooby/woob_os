@@ -3,7 +3,7 @@
 All notable changes to this mod are documented here, in
 [keep a changelog](https://keepachangelog.com/en/1.1.0/) format.
 
-## [Unreleased]
+## [2.0.3] - 2027-01-01
 
 ### Changed
 - **Title Menu is on by default**, on every game: the menu after the title screen, and a new game's opening with it. Until
