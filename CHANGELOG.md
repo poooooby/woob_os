@@ -3,7 +3,7 @@
 All notable changes to this mod are documented here, in
 [keep a changelog](https://keepachangelog.com/en/1.1.0/) format.
 
-## [Unreleased]
+## [2.0.1] - 2026-12-31
 
 ### Fixed
 - **iPhone: the map is the right way up.** In the Map app, the Town Map and the Fly map the land was upside down under
