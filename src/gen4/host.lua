@@ -14,6 +14,8 @@
 --   H.begun(s)   the Pokedex given (Elm's script takes whoever is first in the party for the starter chosen: nobody of
 --                ours may be there before) ; H.lent()   the Bug-Catching Contest, the Safari Zone, the Union Room
 --   H.startRows(list, row)   WoobPad in the Pokegear's place (the Pokegear is an app on it), else among OPTIONS' rows
+--   H.both(g)   the player has both screens up. g.dualScreen alone says so too while Kanto Gear draws the lower one on its own
+--               screen, or hands the game a button for it
 
 return function(mod, deps)
   local H = deps.base(mod, deps)
@@ -37,6 +39,13 @@ return function(mod, deps)
     local Sa, Un = engine("src.core.game4.safari.Menu"), engine("src.core.game4.field.UnionRoom")
     local ok, l = pcall(Sa and Sa.layout or error, s)
     return ok and l ~= nil or Un ~= nil and Un.map ~= nil and s.map == Un.map
+  end
+  function H.both(g)
+    if not g.dualScreen then return false end
+    local C = engine("src.core.ds.Companion")
+    if not (C and C.dual and type(g.options) == "table") then return true end
+    local ok, both = pcall(C.dual, g.options)
+    return not ok or both == true
   end
   function H.gameId()
     local cur = H.game()

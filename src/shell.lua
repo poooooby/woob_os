@@ -1655,6 +1655,8 @@ return function(mod, deps)
   local function padWanted()
     if sceneTop() or battleUp then return false end
     local h = host()
+    -- (Battle UI's keys waiting for a tap: it would lie over them)
+    if not h and deps.battleUi and deps.battleUi.menuUp() then return false end
     return not h or gameAbove or needsButtons(h)
   end
   Sh.padWanted = padWanted

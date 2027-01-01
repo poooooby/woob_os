@@ -422,13 +422,24 @@ check("two against two: four boxes", drew.box0 and drew.box1 and drew.box2 and d
 check("no Bag in a facility", drew.menu.dead[2] == true)
 b:advance(1) draw() check("the same on both: shown", drew.menu.moves[2].eff == 4, drew.menu.moves[2].eff)
 b:press("a") draw()
-check("whom a move is for", b.mode == "target" and drew.menu and drew.menu.kind == "moves", b.mode)
+check("whom a move is for, its own page", b.mode == "target" and drew.menu and drew.menu.kind == "target" and drew.menu.cols == 2, b.mode)
+local four = drew.menu.targets
+check("as they stand", four[1].on and four[2].on and four[1].foe and not four[3].on and four[3].n and four[4].n and four[1].mon ~= four[2].mon)
 local function aims() local s = "" for i = 0, 5 do if drew["box" .. i] and drew["box" .. i].aim then s = s .. i end end return s end
 local one = aims() check("one of them", #one == 1, one)
 b:press("left") b:press("left") draw() local two = aims() b:press("right") draw() check("the other", aims() ~= two or two ~= one, one .. two .. aims())
 backWord = "BACK" draw() check("aiming by touch: a Back key too", b.mode == "target" and drew.menu.back == "BACK", b.mode)
 check("a tap on it: the commands, as the game's own B has it", tap(9) == true and b.mode == "commands", b.mode)
-backWord = nil b:advance(1) draw() b:press("a") draw() check("aimed again", b.mode == "target", b.mode)
+backWord = nil b:advance(1) draw() b.cursor = 1 draw() tap(2)
+check("a move tapped: how well that one does", b.mode == "target" and drew.menu.targets[1].k == 4 and drew.menu.targets[1].word == "4×", b.mode .. " " .. tostring(drew.menu and drew.menu.targets[1].k))
+do
+  local at = drew.menu.sel == 1 and 2 or 1
+  local mon = drew.menu.targets[at].mon
+  b:press(at == 1 and "left" or "right") draw()
+  check("the buttons go where they point", drew.menu.sel == at and b.picks[b.cursor] == mon, drew.menu.sel)
+  tap(3) check("itself: nothing", b.mode == "target", b.mode)
+end
+b:press("b") draw() b:advance(1) draw() b:press("a") draw() check("aimed again", b.mode == "target", b.mode)
 under = nil draw() local r = Bu.state().boxes[3].rect
 check("a tap on its box", Bu.pointer({ phase = "pressed", id = 2, x = r[1] + 5, y = r[2] + 5 }) == true)
 local foe3 = Bu.state().boxes[3].mon
@@ -448,6 +459,12 @@ b:advance(1) draw() check("Shift beside the moves", drew.menu.nExtras == 1 and d
 b:press("right") b:press("right") check("right, right: on it", b.cursor == 5, b.cursor) b:press("left") check("and back", b.cursor == 2, b.cursor)
 b.cursor = 5 b:press("a") draw() check("a step: the next one's turn", b.mode == "commands" and b.hero == b.allies[2], b.mode)
 b:advance(1) draw() check("the middle one can't", drew.menu.nExtras == 0)
+b:press("a") draw()
+do
+  local there = 0 for i = 1, 6 do if drew.menu.targets[i].n then there = there + 1 end end
+  check("three a side: six places", b.mode == "target" and drew.menu.kind == "target" and drew.menu.cols == 3 and there == 6, b.mode .. " " .. there)
+end
+b:press("b") draw()
 
 begin("trainer", { facilityTrainer = some(3), format = 3 }) to() draw()
 check("a rotation battle: six, those behind dimmed", drew.box2 and not drew.box2.dim and drew.box0.dim and drew.box4.dim, b.mode)

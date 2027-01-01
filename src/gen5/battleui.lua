@@ -457,8 +457,9 @@ return function(H, Gd, deps)
 
   -- ------- the commands, the moves
   local ask = { sel = 1, labels = { "", "", "", "" }, ask = {}, askSize = 8.4, moves = {}, n = 0, party = nil, dead = {}, extras = { "", "" }, nExtras = 0,
-                gim = { n = 0 }, gimWord = "", gimLines = {} }
+                gim = { n = 0 }, gimWord = "", gimLines = {}, targets = {}, cols = 2 }
   for i = 1, 4 do ask.moves[i] = { name = "", pp = "", type = 0 } end
+  for i = 1, 6 do ask.targets[i] = {} end
   local pips = {}
   local LABEL = { "touch.fight", "touch.bag", "touch.pokemon", "touch.run" }
   local labelKey = {}
@@ -518,8 +519,7 @@ return function(H, Gd, deps)
   local sig = {}
   local function readMoves(b)
     local eff, code, mon = setting("eff") or "off", T.code and T.code() or "en", b.hero
-    local one = b.mode == "target" and not b.whole and b.picks and b.picks[b.cursor] or nil
-    local same = sig.mon == mon and sig.eff == eff and sig.code == code and sig.one == one and sig.n == #mon.moves
+    local same = sig.mon == mon and sig.eff == eff and sig.code == code and sig.n == #mon.moves
     for i = 1, 3 do
       local foe = b.enemies and b.enemies[i] or not b.enemies and i == 1 and b.foe or nil
       if sig[i + 10] ~= foe then same = false end
@@ -540,7 +540,7 @@ return function(H, Gd, deps)
     end
     -- (what stops a move is told when they come up)
     if same and sig.turn == b.turn and b.elapsed > 0.05 then return end
-    sig.mon, sig.eff, sig.code, sig.one, sig.n, sig.turn = mon, eff, code, one, #mon.moves, b.turn
+    sig.mon, sig.eff, sig.code, sig.n, sig.turn = mon, eff, code, #mon.moves, b.turn
     ask.n = min(4, #mon.moves)
     for i = 1, ask.n do
       local mv, v = mon.moves[i], ask.moves[i]
@@ -553,8 +553,7 @@ return function(H, Gd, deps)
       if eff ~= "off" then
         -- (over all it may reach: only when it does the same on each)
         local first = true
-        if one then v.eff = not b.used[one] and against(b, move, one, eff, v.over) or nil
-        elseif not b.enemies then v.eff = against(b, move, b.foe, eff, v.over)
+        if not b.enemies then v.eff = against(b, move, b.foe, eff, v.over)
         else
           for _, foe in ipairs(part("Formation").targets(b, mon, move)) do
             if not b.used[foe] then
@@ -566,6 +565,41 @@ return function(H, Gd, deps)
         v.effWord = eff == "detailed" and EFFWORD[v.eff] or nil
       end
     end
+  end
+  -- whom a move is for, everyone who's there as they stand, theirs above (a rotation battle's: the one in front alone):
+  -- made anew with each move aimed, and a few times a second
+  local aimOf, aimAt = nil, -10
+  local function readAims(b)
+    local t = now()
+    if aimOf ~= b.picks or t - aimAt >= 0.2 or t < aimAt then
+      aimOf, aimAt = b.picks, t
+      local F, eff, cols = part("Formation"), setting("eff") or "off", b.format == 2 and 3 or 2
+      local mv = b.hero.moves[picked]
+      local move = mv and b:move(mv.id)
+      ask.cols, ask.whole = cols, b.whole and true or false
+      for i = 1, 6 do
+        local v = ask.targets[i]
+        v.n, v.sp, v.mon, v.on, v.k, v.word, v.pick, v.foe = nil, nil, nil, false, nil, nil, nil, i <= cols
+      end
+      local function put(mon, pick)
+        local x, y = F.panel(b, mon)
+        local v = ask.targets[(y - 1) * cols + x]
+        if not v or x > cols then return end
+        v.n, v.sp, v.mon = b:label(mon), mon.id, mon
+        if pick then
+          v.on, v.pick = true, b.whole and 1 or pick
+          v.k = eff ~= "off" and v.foe and move and not b.used[mon] and against(b, move, mon, eff, ask.moves[picked].over) or nil
+          v.word = eff == "detailed" and EFFWORD[v.k] or nil
+        end
+      end
+      if b.format ~= 3 then
+        for _, mon in ipairs(b.enemies or {}) do if mon.hp > 0 then put(mon) end end
+        for _, mon in ipairs(b.allies or {}) do if mon.hp > 0 then put(mon) end end
+      end
+      for i, mon in ipairs(b.picks) do put(mon, i) end
+    end
+    ask.sel = 1
+    for i = 1, ask.cols * 2 do if ask.targets[i].pick == b.cursor then ask.sel = i break end end
   end
   -- (a triple battle's step to the middle ; a rotation battle's two behind, by name)
   local function readExtras(b)
@@ -605,12 +639,17 @@ return function(H, Gd, deps)
         pips[i] = p and not p.egg and (p.hp <= 0 and "out" or p.status and "hurt" or "ok") or false
       end
       ask.party, ask.back = pips, nil
-    elseif b.mode == "moves" or b.mode == "target" then
-      if b.mode == "moves" then picked, b.showCursor = b.cursor, true end
+    elseif b.mode == "moves" then
+      picked, b.showCursor = b.cursor, true
       panel, ask.sel = "moves", picked
-      if b.mode == "moves" then readPower(b) end
+      readPower(b)
       readMoves(b)
-      if b.mode == "moves" then readExtras(b) end
+      readExtras(b)
+      ask.back = deps.back and deps.back() or nil
+    elseif b.mode == "target" and b.picks then
+      panel = "target"
+      readMoves(b)
+      readAims(b)
       ask.back = deps.back and deps.back() or nil
     elseif b.mode == "ask" and b.picks then
       asking = true
@@ -646,6 +685,8 @@ return function(H, Gd, deps)
   end
   -- (its cursor goes about its own buttons: about ours instead)
   function impl.key(o, b, key, ...)
+    -- (a move tapped is aimed in this same step: which one it was)
+    if b.mode == "moves" and b.cursor <= 4 then picked = b.cursor end
     local touch = pad()
     if touch and touch.key(b, key) then return end
     if not (Bu.isUp() and b == battleOf and panel ~= nil and b.script and ASKS[b.mode]) then return o(b, key, ...) end
@@ -772,16 +813,6 @@ return function(H, Gd, deps)
     if p.act and t >= p.at + DOWN then
       p.act = nil
       if p.id == "box" then choose(b, "a")
-      elseif type(p.id) == "string" then
-        -- (a Pokemon's box while a move is aimed)
-        local mon = boxes[tonumber(p.id:match("%d+"))].mon
-        for i = 1, b.mode == "target" and b.picks and #b.picks or 0 do
-          if b.picks[i] == mon then
-            b.cursor = b.whole and 1 or i
-            choose(b, "a")
-            break
-          end
-        end
       elseif p.id == BALL then
         if p.menu == b.mode and deps.ball then deps.ball.press() end
       elseif p.id == GIMMICK or p.id == NEXT then
@@ -794,8 +825,14 @@ return function(H, Gd, deps)
           if did and deps.se then deps.se(p.id == NEXT and "ui.option" or "ui.toggle") end
         end
       elseif p.menu == b.mode and b.script then
-        -- (Back ; the move again, while it's aimed: it's put back)
-        if p.id == BACK_KEY or b.mode == "target" then choose(b, "b")
+        if p.id == BACK_KEY then choose(b, "b")
+        elseif b.mode == "target" then
+          -- (a key, or the Pokemon's own box)
+          local v = ask.targets[p.id]
+          if v and v.pick then
+            b.cursor = v.pick
+            choose(b, "a")
+          end
         else
           b.cursor = p.id
           choose(b, "a")
@@ -888,7 +925,7 @@ return function(H, Gd, deps)
         m.shyAt = t
         m.vis = max(0, min(1, (m.vis or 1) + (m.shy and -d or d)))
         m.a = (m.foe and past or 1) * clear * m.vis * (m.dim and 0.6 or 1)
-        m.aim = panel == "moves" and aimed(b, id) or false
+        m.aim = panel == "target" and aimed(b, id) or false
         if m.leftAt then V.forget(m) end
         if m.a > 0 then V.box(m, t) end
         m.up = true
@@ -972,7 +1009,7 @@ return function(H, Gd, deps)
     for i = 1, LAST, 2 do if boxes[i].mon then metNow[tostring(boxes[i].mon.id)] = true end end
     return got
   end
-  local PEEK = { ask = ask, against = against }
+  local PEEK = { ask = ask }
   function Bu.peek(b)
     -- (what this frame drew stays as it was: a key is answered by it)
     local p, a, n, s, y = panel, asking, M.nChoices, M.nShow, M.yesno
@@ -1016,7 +1053,10 @@ return function(H, Gd, deps)
       if b.mode == "target" then
         for id = 0, LAST do
           local r = boxes[id].rect
-          if on[id] and x >= r[1] and y >= r[2] and x < r[1] + r[3] and y < r[2] + r[4] then return "mon" .. id end
+          if on[id] and x >= r[1] and y >= r[2] and x < r[1] + r[3] and y < r[2] + r[4] then
+            for i = 1, 6 do if ask.targets[i].mon == boxes[id].mon then return i end end
+            return 0
+          end
         end
       end
       return V.hitAt(x, y)

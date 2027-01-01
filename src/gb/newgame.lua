@@ -272,6 +272,55 @@ return function(H, deps)
     end
   end
 
+  -- ------- the game's own keyboard, as Kanto Gear shows it on its screen
+  port.taps = true
+  local CASE = { ["lower case"] = true, ["UPPER CASE"] = true, ["lower"] = true, ["UPPER"] = true }
+  local function naming()
+    local _, _, top = find()
+    return top and Name and getmetatable(top) == Name and top or nil
+  end
+  -- (Gold / Silver / Crystal count from 0, and under the letters have three keys: the other case, DEL, END)
+  function port.typed()
+    local s = naming()
+    if not s then return nil end
+    local page = s.lower and "lower" or "upper"
+    if two then
+      local rows, key = s:rows(), nil
+      if s.row >= #rows then key = s.col < 3 and "SHIFT" or s.col < 6 and "DEL" or "OK"
+      else key = rows[s.row + 1][s.col + 1] end
+      return s.text, page, key == " " and "SPACE" or key, (s.lower and 1000 or 0) + s.row * 20 + s.col
+    end
+    local key = (s:grid()[s.row] or {})[s.col]
+    key = key == "ED" and "OK" or key == " " and "SPACE" or CASE[key] and "SHIFT" or key
+    return table.concat(s.glyphs), page, key, (s.lower and 1000 or 0) + s.row * 20 + s.col
+  end
+  function port.type(text, page, key)
+    local s = naming()
+    if not s then return false end
+    if page ~= "marks" then s.lower = page == "lower" end
+    if two then s.text = text
+    elseif table.concat(s.glyphs) ~= text then
+      local g = {}
+      for ch in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do g[#g + 1] = ch end
+      s.glyphs = g
+    end
+    local rows = two and s:rows() or s:grid()
+    if two and (key == "SHIFT" or key == "DEL" or key == "OK") then
+      s.row, s.col = #rows, key == "SHIFT" and 0 or key == "DEL" and 3 or 6
+      return true
+    end
+    local ch = key == "SPACE" and " " or key == "OK" and "ED" or key
+    for i, row in ipairs(rows) do
+      for j = 1, #row do
+        if row[j] == ch or key == "SHIFT" and CASE[row[j]] then
+          s.row, s.col = two and i - 1 or i, two and j - 1 or j
+          return true
+        end
+      end
+    end
+    return true
+  end
+
   -- ------- the people, each painted once in colour, the paper round them cleared
   local painted = setmetatable({}, { __mode = "k" })
   -- (the four greys -> `cols`, by hand: the game's palette shader has its fade in it while a picture comes on)
@@ -386,7 +435,11 @@ return function(H, deps)
       if not Ng.typing() then return false end
       local _, _, top = find()
       if top ~= self then return false end
-      return pcall(Ng.keys, self.game and self.game.input)
+      local ok, theirs = pcall(Ng.keys, self.game and self.game.input)
+      if not (ok and theirs) then return ok end
+      -- (a key ours hasn't is the game's to type ; its two-letter tiles are left out)
+      local _, _, key = port.typed()
+      return type(key) ~= "string" or key:find("^<") ~= nil
     end
     return true
   end

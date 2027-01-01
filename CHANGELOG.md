@@ -3,6 +3,32 @@
 All notable changes to this mod are documented here, in
 [keep a changelog](https://keepachangelog.com/en/1.1.0/) format.
 
+## [2.0.4] - 2027-01-01
+
+### Changed
+- **Dialogue and Prof. Oak's speech:** when the text moves on, the line that stays slides up the box.
+- HeartGold and SoulSilver, with Kanto Gear: the touch START menu shows on both screens, with the same button chosen on
+  each.
+
+### Fixed
+- **Double battles on a phone held on its side:** with Battle UI on, choosing a move brings up whom it's for, as it does
+  upright. FireRed, LeafGreen, Ruby, Sapphire and Emerald kept showing the moves and took no taps there. Tap a name or
+  the Pokémon's own box. HeartGold, SoulSilver, Black and White have the same page, with three a side in a triple battle.
+- HeartGold and SoulSilver, with Battle UI or Touch Battle on: a tap on the scenery no longer picks a command, a move or
+  a target.
+- "Show Touch Pad" no longer comes up over Battle UI's keys.
+- **HeartGold and SoulSilver: a line is no longer typed twice.** When the text moved on, the second line went up and was
+  typed out again from its first letter. It did so in Prof. Oak's speech, and in the field with Dialogue on.
+- **HeartGold and SoulSilver: your mom has a box with her name.** Her words looked like a message from the game. Mr.
+  Pokémon has his too, and Prof. Elm, Prof. Oak, Lyra, Ethan, Eusine, Steven, Lance and your rival keep theirs all through
+  a scene. Kurt's granddaughter is no longer called Kurt.
+- **Naming your character with Kanto Gear:** its keyboard and WoobOS's are one. The letters, the page and the chosen key
+  are the same on both screens, whichever one you type on.
+- **START with Kanto Gear on HeartGold and SoulSilver:** the buttons move the menu on both screens, and a touch on the
+  lower one opens what you touched.
+- With Kanto Gear in the same window as the game, the touch START menu, its SAVE page, the title menu and a new game's
+  opening no longer end up behind it.
+
 ## [2.0.3] - 2027-01-01
 
 ### Changed

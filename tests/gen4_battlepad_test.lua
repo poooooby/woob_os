@@ -212,7 +212,10 @@ if id then
   d:_choose() step(30)
   check("theirs are in Balls too, HP by START", m.foes ~= nil and m.aux == "HP")
   d.moves = d.ally.moves
-  tap(1) tap(1)
+  tap(1)
+  local cur = d.cursor for _, at in ipairs({ { 60, 60 }, { 380, 60 }, { 60, 240 }, { 380, 240 } }) do d:mousepressed(at[1], at[2], 1) end step()
+  check("a tap on the picture picks no move", d.menu == "moves" and d.cursor == cur, d.menu)
+  tap(1)
   check("whom", d.menu == "target" and scene() == "target" and m.targets[1].on and m.targets[2].on and m.targets[1].foe, d.menu)
   check("they stand as in the battle", m.targets[2].n == Gd.monName(d.foes[1]) and m.targets[1].n == Gd.monName(d.foes[2]))
   local at = m.sel d:keypressed(at % 2 == 1 and "right" or "left") step() check("the other one", m.sel ~= at and m.sel <= 2)

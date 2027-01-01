@@ -2197,7 +2197,8 @@ there leaves the game's own screen. Engine modules are `src.core.game5.*` only (
   ours draws `View.draw(..., 1)`, the whole field. Boxes 0 / 2 / 4 are ours and 1 / 3 / 5 theirs, in the rows
   `Gauge.row` gives; a rotation battle's back ones are dimmed. With three a side they're `m.trio`: 78 x 18, the paper at
   42% and what it wears at 62% (`SEEN` / `WORN` in the view), as the games' own boxes barely cover the Pokémon under them;
-  the one aimed at (`m.aim`) has its paper whole. A box's size is `V.sizeOf(m)`, never `V.SIZE` by hand. The Shift / turn keys are the cursor's 5 and 6
+  the one aimed at (`m.aim`) has its paper whole. Whom a move is for has its own page (`readAims`, "The battle UI" below); a
+  tapped move is aimed within the same press, so `impl.key` keeps which one it was (`picked`) first. A box's size is `V.sizeOf(m)`, never `V.SIZE` by hand. The Shift / turn keys are the cursor's 5 and 6
   (`ask.extras`, drawn by `V.menu`), a command that can't be had is `ask.dead`. `Formation.prompt` builds its words anew
   each time (0.7 KB a frame), so it's kept for half a second. The cart's small PkMn is two letters: ours is `K.PKMN`.
   Two screens shown, a link battle, a Battle Video and the lesson stay the game's.
@@ -2540,6 +2541,16 @@ while they're up.
   doesn't change as it types), what's asked. The view has its own stage motion. Names are typed on `src/keyboard.lua`:
   the game's naming screen is wrapped only to be kept quiet, then told the name (`Naming.close`, `accept`, `confirm`);
   `kb.only` greys the letters a Game Boy game doesn't have.
+- **Kanto Gear's keyboard** is the game's own naming screen shown on its screen, so the two are kept as one
+  (`follow` / `agree` in newgame.lua, only while `deps.gear()`): `port.typed()` reads the game's letters, page, key and
+  cursor, `port.type()` sets them, `Kb.put` / `Kb.key` are the same for ours. Whichever changed since they last agreed is
+  followed by the other. On Gen 1 to 3 a touch there comes as the cursor put on a key and a button already let go
+  (`tapped`, `port.taps`): SELECT is then the other case and START is OK. A key ours doesn't have is left to the game
+  (`Ng.keys` returns true); Red / Blue / Yellow's two-letter tiles are refused. HeartGold / SoulSilver make a page's
+  letters as it's drawn: `port.type` answers false until then and is asked again. An error stops the following, not the
+  keyboard.
+- **The room** is the safe area cut to the game's own part of the window (`vp.width`, `vp.height`): with Kanto Gear in
+  the same window the rest is its. The START sheet, SAVE and the title menu do the same.
 - **Red / Blue / Yellow's people** are four greys, painted in colours of our own by hand (`sheet` / `cutOut`): the
   game's palette shader carries its fade while a picture is coming on.
 - **HeartGold / SoulSilver** (`src/gen4/title.lua`): `Title.update` / `Title.action` stood in for once a process
@@ -2578,6 +2589,10 @@ the id and word the party menu uses; none for an egg or a fainted one.
   carried out from `update`), never from the touch. So link rooms, the Safari Zone, the Pyramid, SAVE and every mod's
   `onSelect` are as they were. Emerald's PokéNav lesson (`_tutorial`: its script waits on a row by its place) and
   OmniUI's overlay keep the game's menu.
+- **One cursor:** `follow` keeps the ring and the game's cursor on the same row, whichever moved. Kanto Gear shows the
+  game's list, and a row touched there is its cursor put on it and A. HeartGold / SoulSilver do it between `SM.cursor` and
+  the field menu's `cursor` too (`pair`), and SAVE's No is the game's `prompt.no`; the game draws its own menu for the
+  Gear's screen (`on.draw`, while `g.dualScreen` is lent).
 - **The rows** are `StartMenu.ENTRIES` after `ui.start_menu.items`, so another mod's is there whenever it was added.
   POKéMON, SAVE and an EXIT that only closes (Ruby / Sapphire) have places of their own; an EXIT that asks to leave
   (`exitConfirms`) is the TITLE SCREEN key. `STYLE` has the known ids' colours and pictures; any other row gets a
@@ -2949,7 +2964,9 @@ game asks it swaps its field for the lower screen; `Bp.shows` (inside the battle
 battle `menu = "field"` and `asking = true` for the length of the draw, so the field, boxes and question stay, and what
 the game says about a refused move takes the question's place. Buttons keep the numbers FIGHT, BAG, POKéMON, RUN and are
 turned into the game's cursor (`CURSOR`), targets as they stand (`PLACE`); `send` presses the game's own `z` / `x` with its
-menu sound left out. With Battle UI on too, its boxes and words stay and its buttons go. Tests
+menu sound left out. With Battle UI on too, its boxes and words stay and its buttons go. The game's lower screen isn't
+drawn but still takes taps (`Battle.mousepressed`, the whole window as its size): the battle UI's `impl.tap` stops them while
+our menu or the panel is up, and its keys press the game's own. Tests
 `tests/gen4_battlepad_test.lua`; checked in-game by touch: wild, double, Safari.
 
 **The pad's ghost.** WoobleView lays the battle out above the engine's touch pad while that's there, else down to the
@@ -3598,7 +3615,16 @@ exchange counters.
   `player.rivalName`. Nobody named: the person talked to, by their trainer's class (`CLASS`) or sprite (`SPRITE`), or the
   one they were named as earlier in the same script (`talk`; only one name so far, the same map's words, not a line that
   begins with a name put in: "X received ..."). The numbers were found by walking every map's scripts in the cart.
-- Left to the game: both screens shown (the answers are buttons below), its menus' own words, a letter no font has.
+  The cart leaves some people out: Mom and Mr. Pokémon are never named, others only on a scene's first line.
+  `src/gen4/dialogue_who.lua` has them: `PEOPLE` by the message's bank (everything in it is theirs) and `SAID` by bank and
+  number, found by walking the scripts.
+- **A line carried over.** The cart's pages repeat the last line of the one before as their first. `Gd.rolls(text, font)`
+  (`src/gen4/data.lua`) says which pages do, and from which byte the page is new: `textTime` starts there, so the line is
+  there already and only what's new is typed. The New Game speech does the same on `Intro.shown` (`goOn`). Both views slide
+  the line up (`ROLL`, 0.15 s), on every game.
+- Left to the game: both screens shown (the answers are buttons below), its menus' own words, a letter no font has. Ask
+  `H.both(g)` (`src/gen4/host.lua`), never `g.dualScreen`: Kanto Gear sets that one for the length of each call it makes
+  into the game (its `withLower`), and ours would stand aside for the very press it hands on.
 - 0.22 KB a frame while it types. Tests: `tests/gen4_dialogue_test.lua`.
 
 ### The battle UI (the option `battleUi`, off by default)
@@ -3667,6 +3693,14 @@ scene out: on Crystal with it there our no goes only to `drawEnemyHud` / `drawPl
   engine's pad shows its B; the DS games pass `always`. The engine puts its whole pad away where one button would touch a
   DS game's picture (`TouchControls:shown`), which a camera cutout is enough for: no B on the screen then, the pad
   `visible` all the same. It presses the game's own B, so Mimic's list on Gen 1, which B doesn't leave, has none.
+- **Whom a move is for**: a page of its own (`m.kind == "target"`, `aims` in the view), one reader per engine for it and the
+  upright panel. `m.targets[1..cols * 2]`, the foes' row first, as they stand: `{ n, sp, on, foe, k, word }` (`on`: may be
+  picked; `k` / `word`: how well the move does) plus `id` (Gen 3), `place` / `box` (Gen 4) or `pick` / `mon` (Gen 5);
+  `m.cols` 3 in a triple battle; `m.whole`: a move for all of them, every key it reaches lit. Gen 3's is `Bp.aims` in
+  battlepad.lua (`Bp.SPOT`: key to battler), and `Ui.handleInput` is wrapped so the directions go as the keys stand
+  (`Bp.aimTo`). A tap on a Pokémon's box picks it too (`m.rect`, the box's place in the window); a key or a box of one that
+  can't be picked does nothing.
+- **Our keys and the engine's pad**: `Sh.padWanted` is no while `Bu.menuUp()`, so "Show Touch Pad" stays off them.
 - Tests: `tests/battleui_test.lua`.
 
 **The Game Boy games** (`src/gb/battleui.lua`, the same page, effects and dialogue view):

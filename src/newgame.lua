@@ -4,9 +4,10 @@
 -- game's side of it is a port: src/newgame_gen3.lua, src/gb/newgame.lua.
 --
 --   Ng = NewGame(deps)   deps: K, T, view, port, keyboard (src/keyboard.lua's Kb), tap(btn), on(), omni(), now,
---                        haptic(kind), se(name), safe(), isDown(btn), log(fmt, ...)
+--                        haptic(kind), se(name), safe(), isDown(btn), gear() -> Kanto Gear's on, log(fmt, ...)
 --   Ng.frame(G, vp) -> true while the page is up ; Ng.veil(G, vp) ; Ng.pointer(ev) -> true | nil ; Ng.isUp() ; Ng.state()
---   Ng.typing() -> the keyboard's up (the port hands it the buttons) ; Ng.keys(input): a step of them
+--   Ng.typing() -> the keyboard's up (the port hands it the buttons) ; Ng.keys(input): a step of them -> true: this one is
+--     for the game's own keyboard
 --
 -- The port:
 --   at() -> true while it's on ; read(R): what's showing now, into R (cleared of nothing: every field set each time)
@@ -21,6 +22,10 @@
 --     hour, minute, phase "hour" | "minute" | nil, value ; page, pages ; rows[i] = { btn, text } ; back
 --            (backKey: the button that is, "b" unless it says)
 --   pick(i) -> the cursor's on it and listening: A does it ; move(d) ; turn(d) the clock's ; name(s) the typed one
+--   typed() -> the game's own keyboard: its letters, its page ("upper" | "lower" | "marks"), the key its cursor is on (as
+--     Kb.key), a number for where that is ; type(text, page, key): these on it, without a sound (false: not yet). Kanto
+--     Gear shows it on its screen, to be touched there, so the two are one: whichever changed is followed by the other
+--   taps: a touch on Kanto Gear's comes as its cursor put there and a button (SELECT its page key, START its OK)
 --   draw(who, female, cx, foot, h, alpha, k, shade)   a person, their feet at foot, about h units tall (k: scaled more ;
 --     shade 0..1: in the dark)
 --
@@ -52,6 +57,7 @@ return function(deps)
   local press, pend, veilAt, white = nil, nil, nil, false
   local menuWas, itemsWas = nil, {}
   local kb, held = nil, {}
+  local their, our, odd = { on = false }, {}, false     -- (the two keyboards as they last agreed ; its cursor on a key ours hasn't)
 
   local function there()
     if failed or not deps.on() or (deps.omni and deps.omni()) then return false end
@@ -91,18 +97,50 @@ return function(deps)
       haptic("tick")
     elseif res then se("ui.deny") end
   end
+  local function agree(t, touched)
+    local text, page, key, spot = port.typed()
+    if text == nil then their.on = false return end
+    if their.on and (touched or text ~= their.text or spot ~= their.spot) then
+      odd = not Kb.put(kb, text, page, key, t) and key ~= nil
+    elseif not their.on or kb.text ~= our.text or kb.page ~= our.page or kb.cur ~= our.cur then
+      odd = false
+      their.on = port.type(kb.text, kb.page, Kb.key(kb)) ~= false
+      if not their.on then return end
+      text, page, key, spot = port.typed()
+    else return end
+    their.on, their.text, their.spot = true, text, spot
+    our.text, our.page, our.cur = kb.text, kb.page, kb.cur
+  end
+  local function follow(t, touched)
+    if not (kb and port.typed and deps.gear and deps.gear()) then return end
+    local ok, err = pcall(agree, t, touched)
+    if not ok then
+      port.typed = nil
+      if deps.log then deps.log("the game's own keyboard goes its own way: %s", tostring(err)) end
+    end
+  end
+  -- (pressed and already let go: no finger's or pad's, a touch handed on by Kanto Gear)
+  local function tapped(input, k)
+    return port.taps and deps.gear and deps.gear() and input:wasPressed(k) and input.isDown ~= nil and call(input.isDown, input, k) == false
+  end
   function Ng.keys(input)
     if not (kb and input and input.wasPressed) then return end
     local t = now()
     local function hit(k) return input:wasPressed(k) end
+    follow(t, tapped(input, "a"))
+    if odd and hit("a") then return true end
     if hit("left") then Kb.nav(kb, -1, 0) se("ui.move")
     elseif hit("right") then Kb.nav(kb, 1, 0) se("ui.move")
     elseif hit("up") then Kb.nav(kb, 0, -1) se("ui.move")
     elseif hit("down") then Kb.nav(kb, 0, 1) se("ui.move")
     elseif hit("a") then typed(Kb.type(kb, kb.cur, t))
     elseif hit("b") then typed(Kb.back(kb, t))
-    elseif hit("select") then Kb.toggle(kb) se("ui.key")
-    elseif hit("start") then Kb.toOk(kb) se("ui.move") end
+    elseif hit("select") then Kb.toggle(kb, tapped(input, "select")) se("ui.key")
+    elseif hit("start") then
+      Kb.toOk(kb)
+      if tapped(input, "start") then typed("ok") else se("ui.move") end
+    end
+    follow(t)
   end
 
   -- ------- a press, carried out
@@ -169,6 +207,8 @@ return function(deps)
     local sx, sy, sw, sh = 0, 0, ww, wh
     if deps.safe then
       local a, b, c, d = call(deps.safe)
+      -- (within the game's own part: the rest of the window may be Kanto Gear's)
+      if a and b and c and d then c, d = math.min(c, ww - a), math.min(d, wh - b) end
       if a and b and c and d and c > ww * 0.5 and d > wh * 0.5 then sx, sy, sw, sh = a, b, c, d end
     end
     P.draw(G, vp, sx, sy, sw, sh, M, t)
@@ -204,7 +244,9 @@ return function(deps)
         kb = Kb.new("", R.max or 7)
         kb.only = R.only
         M.kb, M.kbAt = kb, t
+        their.on, odd = false, false
       end
+      follow(t)
     elseif kb then kb, M.kb = nil, nil end
     if R.menu ~= menuWas then menuWas, M.menuAt = R.menu, t end
     for i = 1, R.nItems do

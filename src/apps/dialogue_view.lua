@@ -19,6 +19,7 @@ local BLUE, GREY, GREEN, RED = { 30, 116, 255 }, { 104, 114, 138 }, { 20, 186, 9
 local SIZE, STEP = 8.4, 12
 local PADX, PADY, LIP, RAD = 11, 8, 2.4, 7.5
 local FOOT = 4
+local ROLL = 0.15              -- (seconds the words take a line up)
 -- (still scenes are held at one moment, a good one)
 local HELD = 11.3
 -- the paper, by theme: its top and its foot
@@ -159,11 +160,36 @@ return function(K, env, deps)
     end
     return tx.size
   end
-  local function words(m, x, y, step, ink, a, SIZE, dark)
-    local left = m.shown
-    for i = 1, #m.text.lines do
+  -- a page that begins, whole, with the line the last one ended with: the words move up to it, those over it out at the
+  -- top -> the page they were on, how much of the way is left ; nil: nothing's moving
+  local was, wasAt, old, oldAt = nil, -1, nil, -1
+  local function same(p, q)
+    if p == q then return p.n > 0 end
+    if p.n == 0 or p.n ~= q.n or #p.runs ~= #q.runs then return false end
+    for i = 1, #p.runs do
+      local a, b = p.runs[i], q.runs[i]
+      if a.cum[a.n] ~= b.cum[b.n] then return false end
+    end
+    return true
+  end
+  local function rolling(tx, shown, t)
+    if tx ~= was then
+      local n = was and t >= wasAt and t - wasAt < 0.25 and #was.lines or 0
+      local first = tx.lines[1]
+      old = nil
+      if n > 1 and first and shown >= first.n and same(was.lines[n], first) then old, oldAt = was, t end
+      was = tx
+    end
+    wasAt = t
+    if not old then return nil end
+    local k = (t - oldAt) / ROLL
+    if k < 0 or k >= 1 then old = nil return nil end
+    return old, 1 - K.outCubic(k)
+  end
+  local function words(tx, left, last, x, y, step, ink, a, SIZE, dark)
+    for i = 1, last do
       if left <= 0 then return end
-      local ln = m.text.lines[i]
+      local ln = tx.lines[i]
       local px, yy = x, y + (i - 1) * step
       for j = 1, #ln.runs do
         local r = ln.runs[j]
@@ -323,7 +349,16 @@ return function(K, env, deps)
           K.sprite("type" .. look.mark, mx, my + float, s, 0, WHITE, ma)
         end
       end
-      words(m, x + PADX, top + PADY + more / 2 + (step - SIZE) / 2 - 1.6, step, inkOf(look, dark), a, SIZE, dark or look and look.top)
+      local ty, ink, deep = top + PADY + more / 2 + (step - SIZE) / 2 - 1.6, inkOf(look, dark), dark or look and look.top
+      local before, rest = rolling(m.text, m.shown, t)
+      if before then
+        local up = (#before.lines - 1) * step
+        ty = ty + up * rest
+        K.clip(K.R(x, top + 2.6, bw, bh - 5.2))
+        words(before, 1e6, #before.lines - 1, x + PADX, ty - up, step, ink, a * rest, SIZE, deep)
+      end
+      words(m.text, m.shown, #m.text.lines, x + PADX, ty, step, ink, a, SIZE, deep)
+      if before then K.unclip() end
       if m.arrow and m.nChoices == 0 then
         local ax, ay = x + bw - 10, top + bh - 7.4 + sin(t * 6) * 0.9
         K.col(dark and WHITE or DARK, 0.9 * a)

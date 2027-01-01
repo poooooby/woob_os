@@ -49,6 +49,8 @@ local DIR = { w = "up", a = "left", s = "down", d = "right", up = "up", down = "
 local BACK = { x = true, escape = true, backspace = true }
 -- a target's place: whose side, which slot
 local SEAT = { { 1, 1 }, { 2, 1 }, { 1, 2 }, { 2, 2 } }
+-- whom to aim at, a key each, theirs above, as they stand: its place ; its box ; a place's key
+local PLACE, BOX, KEY = { 4, 2, 1, 3 }, { 3, 1, 0, 2 }, { 3, 2, 4, 1 }
 local WHOLE = { [1] = true, [2] = true, [3] = true, [5] = true, [7] = true }
 
 return function(H, Gd, deps)
@@ -427,8 +429,8 @@ return function(H, Gd, deps)
   end
 
   -- ------- the commands, the moves
-  local ask = { sel = 1, labels = { "", "", "", "" }, ask = {}, askSize = 8.4, moves = {}, n = 0, party = nil, gim = { n = 0 }, gimWord = "", gimLines = {} }
-  for i = 1, 4 do ask.moves[i] = { name = "", pp = "", type = 0 } end
+  local ask = { sel = 1, labels = { "", "", "", "" }, ask = {}, askSize = 8.4, moves = {}, n = 0, party = nil, gim = { n = 0 }, gimWord = "", gimLines = {}, targets = {} }
+  for i = 1, 4 do ask.moves[i], ask.targets[i] = { name = "", pp = "", type = 0 }, { place = PLACE[i], box = BOX[i], foe = i <= 2 } end
   local pips, pipsAt, pipsOf = {}, nil, nil
   local function label(id) return Gd.clean(deps.text(197, id) or "") end
   local labelKey = {}
@@ -501,11 +503,9 @@ return function(H, Gd, deps)
   local sig = {}
   local function readMoves(b)
     local eff, code = setting("eff") or "off", T.code and T.code() or "en"
-    local place = b.menu == "target" and b.cursor or 0
     local one, two = b.foe, nil
     if b.double then
       one, two = monAt(b, 2), monAt(b, 4)
-      if place == 2 then two = nil elseif place == 4 then one, two = two, nil end
       if not one then one, two = two, nil end
     end
     local same = sig.moves == b.moves and sig.ally == b.ally and sig.eff == eff and sig.code == code and sig.one == one and sig.two == two
@@ -541,6 +541,26 @@ return function(H, Gd, deps)
         if two and against(b, mv, two, eff, v.over) ~= v.eff then v.eff = nil end
         v.effWord = eff == "detailed" and EFFWORD[v.eff] or nil
       end
+    end
+  end
+
+  -- whom a move is for: made anew with each one aimed, and a few times a second
+  local can, aimOf, aimBy, aimAt = {}, nil, nil, -10
+  local function readAims(b)
+    local t, mv = now(), b.pendingMove
+    ask.sel, ask.whole = KEY[b.cursor] or 1, WHOLE[b.aiming] == true
+    if aimOf == mv and aimBy == b.ally and t - aimAt < 0.2 and t >= aimAt then return end
+    aimOf, aimBy, aimAt = mv, b.ally, t
+    local eff = setting("eff") or "off"
+    for i = 1, 4 do can[i] = false end
+    for _, place in ipairs(part("Targets").choices(b)) do can[place] = true end
+    for i = 1, 4 do
+      local v = ask.targets[i]
+      local mon = monAt(b, v.place)
+      v.on = can[v.place]
+      v.n, v.sp = mon and Gd.monName(mon) or nil, mon and mon.species or nil
+      v.k = eff ~= "off" and v.on and v.foe and mv and against(b, mv, mon, eff, (ask.moves[b.lastMove or 1] or mv).over) or nil
+      v.word = eff == "detailed" and EFFWORD[v.k] or nil
     end
   end
 
@@ -604,15 +624,19 @@ return function(H, Gd, deps)
           for i = n + 1, 6 do pips[i] = false end
           ask.party = pips
         end
-      elseif b.menu == "moves" or b.menu == "target" then
-        panel, ask.sel = "moves", b.menu == "moves" and b.cursor or b.lastMove or 1
-        if b.menu == "moves" then readPower(b) end
+      elseif b.menu == "moves" then
+        panel, ask.sel = "moves", b.cursor
+        readPower(b)
         readMoves(b)
+      elseif b.menu == "target" then
+        panel = "target"
+        readMoves(b)
+        readAims(b)
       end
     end
     M.nChoices = asking and 2 or 0
     M.nShow, M.yesno = M.nChoices, asking
-    ask.back = panel == "moves" and deps.back and deps.back() or nil
+    ask.back = (panel == "moves" or panel == "target") and deps.back and deps.back() or nil
   end
 
   -- ------- the game's asking, answered for it
@@ -672,6 +696,12 @@ return function(H, Gd, deps)
     if asked and not moved and deps.se and not (touch and touch.pressing()) then deps.se(BACK[key] and "ui.back" or dir and "ui.move" or "ui.confirm") end
     return r
   end
+  -- (its lower screen isn't there to be tapped: a tap beside our keys chooses nothing)
+  function impl.tap(o, b, ...)
+    local touch = pad()
+    if b.phase == "choose" and not b.panel and not b.anim and (touch and touch.menuUp() or not touch and b == battleOf and Bu.menuUp() and ours(b)) then return end
+    return o(b, ...)
+  end
   function impl.view(o, b, ...)
     local touch = pad()
     if touch and not b.panel then return touch.shows(o, b, ...) end
@@ -699,6 +729,7 @@ return function(H, Gd, deps)
         cls[name] = function(...) return slot.impl[method](inner, ...) end
       end
       around(B, "keypressed", "key")
+      if B.mousepressed then around(B, "mousepressed", "tap") end
       if B.update then around(B, "update", "step") end
       around(L, "draw", "stats")
       around(G, "draw", "balls")
@@ -763,17 +794,6 @@ return function(H, Gd, deps)
     if p.act and t >= p.at + DOWN then
       p.act = nil
       if p.id == "box" then choose(b, "z")
-      elseif type(p.id) == "string" then
-        -- (a Pokemon's box while a move is aimed)
-        local at = tonumber(p.id:match("%d+"))
-        local want = at % 2 == 1 and (at == 1 and 2 or 4) or at == 0 and 1 or 3
-        for _, c in ipairs(b.menu == "target" and part("Targets").choices(b) or {}) do
-          if c == want then
-            b.cursor, b.column = want, (want == 4 or want == 1) and 1 or 2
-            choose(b, "z")
-            break
-          end
-        end
       elseif p.id == BALL then
         if p.menu == b.menu and deps.ball then deps.ball.press() end
       elseif p.id == GIMMICK or p.id == NEXT then
@@ -786,8 +806,14 @@ return function(H, Gd, deps)
           if did and deps.se then deps.se(p.id == NEXT and "ui.option" or "ui.toggle") end
         end
       elseif p.menu == b.menu and b.phase == "choose" then
-        -- (Back ; the move again, while it's aimed: it's put back)
-        if p.id == BACK_KEY or b.menu == "target" then choose(b, "x")
+        if p.id == BACK_KEY then choose(b, "x")
+        elseif b.menu == "target" then
+          -- (a key, or the Pokemon's own box)
+          local v = ask.targets[p.id]
+          if v and v.on then
+            b.cursor, b.column = v.place, p.id % 2 == 1 and 1 or 2
+            choose(b, "z")
+          end
         else
           b.cursor = b.menu == "command" and MAP[p.id] or p.id
           choose(b, "z")
@@ -868,7 +894,7 @@ return function(H, Gd, deps)
         K.place(G, place.x, place.y, s * kb, t)
         ageBox(m, t)
         m.a = m.foe and clear * past or clear
-        m.aim = panel == "moves" and aimed(b, id) or false
+        m.aim = panel == "target" and aimed(b, id) or false
         if m.leftAt then V.forget(m) end
         V.box(m, t)
         m.up = m.balls == nil
@@ -951,7 +977,7 @@ return function(H, Gd, deps)
     for i = 1, 3, 2 do if boxes[i].mon then metNow[tostring(boxes[i].mon.species)] = true end end
     return got
   end
-  local PEEK = { ask = ask, against = against }
+  local PEEK = { ask = ask }
   function Bu.peek(b)
     -- (what this frame drew stays as it was: a key is answered by it)
     local p, a, n, s, y = panel, asking, M.nChoices, M.nShow, M.yesno
@@ -993,9 +1019,10 @@ return function(H, Gd, deps)
       if not (b and Bu.isUp() and panel) then return nil end
       if panel == "text" then return D.hitAt(x, y) end
       if b.menu == "target" then
-        for id = 0, 3 do
+        for i = 1, 4 do
+          local id = BOX[i]
           local r = boxes[id].rect
-          if on[id] and x >= r[1] and y >= r[2] and x < r[1] + r[3] and y < r[2] + r[4] then return "mon" .. id end
+          if on[id] and x >= r[1] and y >= r[2] and x < r[1] + r[3] and y < r[2] + r[4] then return i end
         end
       end
       return V.hitAt(x, y)

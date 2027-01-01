@@ -714,7 +714,7 @@ return function(mod, loadSibling, fontData)
       SC.dlgView = SC.dialogueView(Kit, env, { words = words, shaders = SC.dialogueShaders, log = warn,
         keys = SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = warn }) })
       SC.dlg = G4.dialogue(Host, env.gd, { K = Kit, T = T, view = SC.dlgView, looks = SC.dialogueLooks, now = env.now,
-        haptic = env.haptic, log = warn, has = Tf and Tf.has,
+        haptic = env.haptic, log = warn, has = Tf and Tf.has, people = gen == 4 and part("src/gen4/dialogue_who.lua") or nil,
         on = function() return SC.tree.on("dialogueBoxes", false) end,
         tap = function(btn) if Host.game() then mod.input:tap(Host.game(), btn) end end })
     end)
@@ -811,6 +811,7 @@ return function(mod, loadSibling, fontData)
         port = SC.ngPort, keyboard = env.keyboard })
       SC.ng = SC.newGame({ K = Kit, T = T, view = SC.ngView, port = SC.ngPort, keyboard = env.keyboard, now = env.now, haptic = env.haptic,
         on = function() return SC.tree.on("titleMenu", true) end, se = env.se, safe = SC.safe, log = warn,
+        gear = function() return SC.gear ~= nil and SC.gear.on() end,
         tap = function(btn) if Host.game() then mod.input:tap(Host.game(), btn) end end,
         isDown = function(btn)
           local In = Host.engine("src.core.Input")

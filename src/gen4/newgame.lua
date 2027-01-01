@@ -24,7 +24,7 @@ return function(H, Gd, deps)
   local function scene()
     local g = H.game()
     local t = type(g) == "table" and g.title
-    if type(t) ~= "table" or not MODES[t.mode] or type(t.intro) ~= "table" or g.dualScreen then return nil end
+    if type(t) ~= "table" or not MODES[t.mode] or type(t.intro) ~= "table" or H.both(g) then return nil end
     return t.intro, t, g
   end
   function port.game() return H.gameId() end
@@ -61,6 +61,22 @@ return function(H, Gd, deps)
     end
     for i = 1, cutN do R.lines[i] = cutLines[i] end
     R.nLines = cutN
+  end
+  -- (a page that begins with the line the last one ended with: that line is there already, and the game, which would type
+  -- it again, goes on from its end)
+  local rollsOf, rolls = nil, nil
+  local function goOn(s, g)
+    local pages, i = s.pages, s.page or 1
+    if i < 2 or type(pages) ~= "table" or s.line ~= pages[i] then return end
+    if rollsOf ~= pages then
+      local n
+      rollsOf = pages
+      rolls, n = call(Gd.rolls, message(s, g, s.id), g.hud and g.hud.font)
+      if n ~= #pages then rolls = nil end
+    end
+    if not (rolls and rolls[i]) then return end
+    local at = min(#s.line, (s.line:find("\n", 1, true) or #s.line))
+    if (tonumber(s.shown) or 0) < at then s.shown = at end
   end
   local whole = {}
   local function all(R, id, text)
@@ -169,6 +185,7 @@ return function(H, Gd, deps)
       end
       if s.id == AFTER then R.mon = ticks(t, g) < 8 end
       if line then
+        goOn(s, g)
         book(R, s.pages, table.concat(s.pages or {}, "\n"))
         R.arrow = call(s.isPrinting, s) == false and ((s.waits or (s.page or 1) < #(s.pages or {})) and true or false)
       end
@@ -205,12 +222,82 @@ return function(H, Gd, deps)
     t.index = max(1, min(t.mode == "tutorial" and 3 or 2, (t.index or 1) + d))
   end
   function port.turn() end
-  function port.name(name)
+  local function naming()
     local _, _, g = scene()
-    local screen = g and g.namingScreen
-    if type(screen) ~= "table" or screen.done or type(screen.onAccept) ~= "function" then return end
+    local s = g and g.namingScreen
+    return type(s) == "table" and type(s.name) == "table" and not s.done and s or nil
+  end
+  function port.name(name)
+    local screen = naming()
+    if not screen or type(screen.onAccept) ~= "function" then return end
     screen.done = true
     screen.onAccept(name)
+  end
+
+  -- ------- the game's own keyboard, as Kanto Gear shows it on its screen
+  local PAGES, PAGE = { "upper", "lower", "marks" }, { upper = 1, lower = 2, marks = 3 }
+  -- (the row of buttons over the letters: which one each of its thirteen places is, and where each stands)
+  local HOME = { 1, 1, 2, 2, 3, 3, false, false, 4, 4, 4, 5, 5 }
+  local BUTTON = { "ABC", "SHIFT", "MARKS", "DEL", "OK" }
+  local PLACE = { ABC = 1, MARKS = 5, DEL = 9, OK = 12 }
+  local keyOf, keySpot, keyGrid, asked = nil, nil, nil, nil
+  function port.typed()
+    local s = naming()
+    if not s then return nil end
+    -- (its OK with nothing typed: the name ours shows, not one of the game's at random)
+    if asked ~= s and seedOf == s and type(s.onAccept) == "function" then
+      asked = s
+      local accept, mine = s.onAccept, seed
+      s.onAccept = function(name) return accept(table.concat(s.name):find("%S") and name or mine ~= "" and mine or name) end
+    end
+    local page, row, col = s.page, s.row, s.col
+    local spot, grid = page * 1000 + row * 20 + col, s.grids and s.grids[page]
+    if spot ~= keySpot or grid ~= keyGrid then
+      keySpot, keyGrid = spot, grid
+      if row == 0 then
+        keyOf = BUTTON[HOME[col] or 0]
+        if keyOf == "ABC" and page ~= 3 then keyOf = "SHIFT" end
+      else
+        keyOf = grid and grid[row] and grid[row][col]
+        if keyOf == " " then keyOf = "SPACE" end
+      end
+    end
+    return table.concat(s.name), PAGES[page], keyOf, spot
+  end
+  -- (a space: the emptiest row has them all)
+  local function cell(grid, ch)
+    for i = #grid, 1, -1 do for j = 1, #grid[i] do if grid[i][j] == ch then return i, j end end end
+  end
+  function port.type(text, page, key)
+    local s = naming()
+    if not s then return false end
+    if table.concat(s.name) ~= text then
+      for i = #s.name, 1, -1 do s.name[i] = nil end
+      for ch in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do s.name[#s.name + 1] = ch end
+    end
+    s.touch, s.flash = false, nil
+    local to = PAGE[page] or s.page
+    local place = key == "SHIFT" and (to == 1 and 3 or 1) or PLACE[key]
+    if place then
+      s.page, s.row, s.col = to, 0, place
+      return true
+    end
+    if not (s.grids and s.grids[to]) then
+      s.page = to
+      return false
+    end
+    -- (the numbers are under its letters)
+    for p = 0, 3 do
+      local at = p == 0 and to or p
+      local i, j
+      if s.grids[at] then i, j = cell(s.grids[at], key == "SPACE" and " " or key) end
+      if i then
+        s.page, s.row, s.col = at, i, j
+        return true
+      end
+    end
+    s.page = to
+    return true
   end
 
   -- ------- the people
@@ -259,7 +346,10 @@ return function(H, Gd, deps)
       local _, _, g = scene()
       if not g or g.namingScreen ~= screen or not Ng.typing() then return false end
       Q.key = KEY[key]
-      if Q.key then pcall(Ng.keys, Q) end
+      if Q.key then
+        local ok, theirs = pcall(Ng.keys, Q)
+        if ok and theirs then return false end
+      end
       return true
     end
     function slot.title(t, key)

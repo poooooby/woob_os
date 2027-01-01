@@ -86,7 +86,8 @@ g.hud, g.effect = hud, function() end
 game = g
 H = setmetatable({ game = function() return g end }, { __index = H })
 local Dg = load("src/gen4/dialogue.lua")(H, Gd, { K = { PKMN = "<PKMN>" }, T = T, view = V, looks = load("src/dialogue_looks.lua"), now = function() return clock end,
-  on = function() return on end, has = function() return fonts end, tap = function(b) taps[#taps + 1] = b end, log = function() end })
+  on = function() return on end, has = function() return fonts end, tap = function(b) taps[#taps + 1] = b end, log = function() end,
+  people = load("src/gen4/dialogue_who.lua") })
 check("wrapped", Dg.wrap() == true and Dg.wrap() == true)
 local function draw(dt)
   clock = clock + (dt or 1 / 60)
@@ -111,6 +112,20 @@ g:advance("z") g:advance("z") draw() draw() check("gone: it fades", g.dialog == 
 g:say("₧₦ caf\195\169 ㊚") g.textTime = 1e9 draw() check("signs", words(m.text) == "<PKMN> café ♂", words(m.text))
 fonts = false g:say("ぬ") draw() check("a letter no font of ours has: the game's box", m == nil and wrote.message) fonts = true
 g.dialog = nil
+
+-- ------- a page that goes on from the last one's line (the cart's \f): that line moves up whole, it isn't typed again
+g:say("The first line\nthe second line\fand a third one.") g.textTime = 1e9 draw()
+check("two lines", words(m.text) == "The first line/the second line", words(m.text))
+g:advance("z") draw()
+check("the next: the line above it is out already", words(m.text) == "the second line/and a third one." and m.shown == #"the second line\n" and g.textTime >= #"the second line", m.shown)
+g.textTime = g.textTime + 4 draw() check("and it's typed on from there", m.shown == #"the second line\nand ", m.shown)
+g:advance("z") draw() check("A: all of it", m.shown == m.text.n + 1)
+g.dialog = nil
+g:say("One page\nof two lines.\rAnother\npage.") g.textTime = 1e9 draw() g:advance("z") draw()
+check("a page of its own is typed from its start", words(m.text) == "Another/page." and m.shown == 0, m.shown)
+g.dialog = nil
+local pages, count = Gd.rolls("The first line\nthe second line\fand a third one.\rA new page.", g.hud.font)
+check("which pages those are", count == 3 and not pages[1] and pages[2] == true and not pages[3], count)
 
 -- ------- whose words
 local function script(actor, bank, index, slots)
@@ -141,6 +156,30 @@ g.events.thread = {} script(a, 497, 0) local named = m.name
 local later for i = 0, 60 do local s = Dg._.original(497, i) if s and not s:match("^[^:\n%?!]+:%s") and s:sub(1, 1) ~= "{" then later = i break end end
 if later then script(a, 497, later) check("and goes on as them", m.name == named and look() == "g_flying", later) end
 g.events.thread = nil
+-- those the cart never names there: by the message
+g.events.thread = nil script(nil, 545, 0, { "Tester" }) check("Mom, in the scene that starts it all", look() == nil and m.name == "Mom" and not m.sign, tostring(m.name))
+script({ sprite = 365 }, 545, 20) check("and talked to", m.name == "Mom", tostring(m.name))
+script({ sprite = 365 }, 545, 8, { "Tester" }) check("but not what's only told", m.name == nil, tostring(m.name))
+g.events.thread = nil script(nil, 377, 0, { "Tester" }) check("Mr. Pok\195\169mon", m.name == "Mr. Pok\195\169mon", tostring(m.name))
+g.events.thread = nil script(nil, 373, 2) check("the friend, by the name the save has", m.name == "Lyra", tostring(m.name))
+g.events.thread = nil script(nil, 550, 14) check("the rival", look() == "rival" and m.name == "Silver", tostring(m.name))
+g.events.thread = nil script({ sprite = 233 }, 571, 3) local kurt = m.name
+script({ sprite = 233 }, 571, 15) check("Kurt's granddaughter isn't Kurt", kurt == "Kurt" and m.name == nil, tostring(m.name))
+cart.words = { [40] = { [41] = "Maman : Salut !" } } g.events.thread = nil script(nil, 545, 0, { "Tester" }) check("a translation's name for her", m.name == "Maman", tostring(m.name)) cart.words = cartWords
+g.events.thread = nil
+local Who, wrong, unnamed = load("src/gen4/dialogue_who.lua"), {}, {}
+for bank, list in pairs(Who.SAID) do for i, key in pairs(list) do
+  local s = Dg._.original(bank, i)
+  if type(s) ~= "string" or not s:find("%S") or Dg._.speaker({ bank = bank, index = i, slots = {} }, p) then wrong[#wrong + 1] = bank .. ":" .. i end
+  if key and not Who.PEOPLE[key] then wrong[#wrong + 1] = tostring(key) end
+end end
+check("every message in the table is there, and names nobody itself", #wrong == 0, table.concat(wrong, " "))
+for key, who in pairs(Who.PEOPLE) do
+  local l, name = Dg._.person(key, p)
+  if not name or who.at and not Dg._.NAME[name] or (who.look ~= nil) ~= (l ~= nil) then unnamed[#unnamed + 1] = key .. "=" .. tostring(name) end
+end
+check("every one of them has a name and the look the table says", #unnamed == 0, table.concat(unnamed, " "))
+
 -- a trainer's own words, from the trainers' text
 g.events = { thread = {}, actor = { sprite = 317, trainer = 1 }, id = 3000, data = { background = {} } }
 local Tr, id = require("src.core.game4.battle.Trainer"), nil

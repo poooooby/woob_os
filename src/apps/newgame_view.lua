@@ -17,6 +17,7 @@ local PAGE = { portraitAspect = 0.9, portraitWidth = 150, portraitHeight = 236, 
 local ID = { NEXT = 31, BACK = 32, UP = 33, DOWN = 34, ALL = 40, KEY = 100 }
 local WHO = { "prof", "rival", "boy", "girl" }
 local SIZE, STEP = 9, 13
+local ROLL = 0.15                  -- (seconds the words take a line up)
 
 return function(K, env, deps)
   local V, Wd, Tk, port, Kb = deps.V, deps.words, deps.talk, deps.port, deps.keyboard
@@ -194,6 +195,21 @@ return function(K, env, deps)
     end
     return fitSize
   end
+  -- a page that begins, whole, with the line the last one ended with: the words move up to it -> how many lines go out at
+  -- the top (old[1..n]), how much of the way is left ; nil: nothing's moving
+  local was, nWas, wasAt, old, nOld, oldAt = {}, 0, -1, {}, 0, -1
+  local function rolling(r, t)
+    local first = r.lines[1]
+    if nWas > 1 and t >= wasAt and t - wasAt < 0.25 and first == was[nWas] and first ~= was[1] then
+      nOld, oldAt = nWas - 1, t
+      for i = 1, nOld do old[i] = was[i] end
+    end
+    nWas, wasAt = r.nLines, t
+    for i = 1, nWas do was[i] = r.lines[i] end
+    local k = (t - oldAt) / ROLL
+    if nOld < 1 or k < 0 or k >= 1 then nOld = 0 return nil end
+    return nOld, 1 - K.outCubic(k)
+  end
   local scene = { scene = "rays", c1 = nil, c2 = nil, edge = nil, live = true }
   local function says(m, look, x, y, w, h, a, t)
     local r = m.r
@@ -210,8 +226,16 @@ return function(K, env, deps)
     local step = STEP * (1 + (K.textScale() - 1) * 0.9)
     local n = max(2, r.nLines)
     local y0 = y + (h - n * step) / 2 + (step - size) / 2 + 0.2
+    local ink = light() and DARK or WHITE
+    local out, rest = rolling(r, t)
     K.themeHold(true)
-    for i = 1, r.nLines do K.text(r.lines[i], x + 12, y0 + (i - 1) * step, size, light() and DARK or WHITE, nil, nil, a) end
+    if out then
+      y0 = y0 + out * step * rest
+      K.clip(K.R(x, y + 2.6, w, h - 5.2))
+      for i = 1, out do K.text(old[i], x + 12, y0 + (i - 1 - out) * step, size, ink, nil, nil, a * rest) end
+    end
+    for i = 1, r.nLines do K.text(r.lines[i], x + 12, y0 + (i - 1) * step, size, ink, nil, nil, a) end
+    if out then K.unclip() end
     if r.arrow and r.nItems == 0 then
       local G = love.graphics
       local ax, ay = x + w - 11, y + h - 7.6 + sin(t * 6) * 0.9

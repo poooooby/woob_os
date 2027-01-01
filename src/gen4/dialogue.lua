@@ -3,7 +3,7 @@
 -- a look of their own. The same page as Gen 3's (src/apps/dialogue_view.lua, src/dialogue_looks.lua, the scenes).
 --
 --   Dg = Dialogue(H, Gd, deps)   deps: K, T, view, looks ; on() -> the option ; has(ch) -> our fonts have that letter ;
---     now() ; tap(btn) (a real press, for the next step) ; haptic(kind) ; log(fmt, ...)
+--     now() ; tap(btn) (a real press, for the next step) ; haptic(kind) ; log(fmt, ...) ; people (src/gen4/dialogue_who.lua)
 --   Dg.wrap()                once per process (game.ready)
 --   Dg.frame(G, vp, area) -> true while one's up (the shell: render.hud, nothing else of ours open)
 --   Dg.pointer(ev) -> true | nil ; Dg.isUp() ; Dg.forget() ; Dg.state() (tests, drivers)
@@ -14,7 +14,8 @@
 --   * The game's own box is left out only while our frame runs (`passes`) and every one so far went well.
 --   * With both screens shown the answers are buttons on the lower one: the game's own.
 --   * Whose words they are: by the message's bank and number in the cart (`Script.message` notes them), whose own text
---     names its speaker, whatever a translation shows; else by the person talked to (their trainer, their sprite).
+--     names its speaker, whatever a translation shows; else by that address (`people`: Mom's never say it's her), else by
+--     the person talked to (their trainer, their sprite).
 
 local max, min, floor = math.max, math.min, math.floor
 local ENTER, LEAVE, RISE = 0.26, 0.12, 0.30
@@ -102,7 +103,7 @@ return function(H, Gd, deps)
     return type(list) ~= "table" or #list == 0
   end
   local function ours(g)
-    if failed or passes > PASSES or not on() or g.dualScreen or g.choice or g.menu or g.title or g.pc or g.battle or g.namingScreen then return false end
+    if failed or passes > PASSES or not on() or H.both(g) or g.choice or g.menu or g.title or g.pc or g.battle or g.namingScreen then return false end
     local m = g.motion
     if g.shade and g.shade.cover or m and (m.shutter and m.shutter > 0 or m.wipe) then return false end
     return clearOf(g)
@@ -181,8 +182,8 @@ return function(H, Gd, deps)
   local function noted(text)
     for i = 1, #notes do if notes[i].text == text then return notes[i] end end
   end
-  -- the cart's own text, whatever a translation has put over it
-  local raw, rawOf = nil, nil
+  -- the cart's own text, whatever a translation has put over it ; the text as it's shown
+  local raw, rawOf, asShown = nil, nil, nil
   local SLOTS = setmetatable({}, { __index = function(_, k) return "{" .. tostring(k) .. "}" end })
   local LAY = { plain = true }
   local function original(bank, index)
@@ -190,9 +191,9 @@ return function(H, Gd, deps)
     if not (cart and D) then return nil end
     if rawOf ~= cart then
       rawOf = cart
-      raw = call(D.new, { member = function(_, ...) return cart:member(...) end })
+      raw, asShown = call(D.new, { member = function(_, ...) return cart:member(...) end }), call(D.new, cart)
     end
-    return raw and call(D.message, raw, bank, index, SLOTS, LAY)
+    return raw and call(D.message, raw, bank, index, SLOTS, LAY), asShown and call(D.message, asShown, bank, index, SLOTS, LAY)
   end
   -- -> a look's key | "name" (somebody else) | nil (nobody's named) ; whether it begins with somebody's name put in it
   local function speaker(note, p)
@@ -227,6 +228,24 @@ return function(H, Gd, deps)
     for _, b in ipairs(ev.data.background or {}) do if b.id == ev.id and b.kind ~= 2 then return true end end
     return false
   end
+  -- somebody the cart doesn't name there -> their look, their name as the rest of the game has it
+  local people = deps.people or { PEOPLE = {}, SAID = {} }
+  local called = {}
+  local function person(key, p)
+    local who = people.PEOPLE[key]
+    local name
+    if who.player then name = flat(p[who.player])
+    elseif who.word then name = T(who.word)
+    else
+      local _, s = original(who.at[1], who.at[2])
+      if called[key] == nil or called[key].from ~= s then
+        local list = s and letters(s:match("^[^\r\n\f]*"))
+        called[key] = { from = s, name = list and spoken(list) or false }
+      end
+      name = called[key].name
+    end
+    return L.of(who.look), name and name ~= "" and name or nil
+  end
   local talk = {}              -- (who was named last by the person being talked to: the cart names them once)
   local whoLook, whoName, whoBy, signed = nil, nil, nil, false
   local function whose(text, g)
@@ -238,6 +257,10 @@ return function(H, Gd, deps)
     local slotted
     if note then whoBy, slotted = speaker(note, p) end
     if whoBy then whoLook = L.of(whoBy) return note end
+    local key
+    if note and people.SAID[note.bank] then key = people.SAID[note.bank][note.index] end
+    if key then whoLook, whoName = person(key, p) end
+    if key ~= nil then return note end
     if not ev.thread then return note end
     signed = isSign(ev)
     if signed or slotted or type(actor) ~= "table" then return note end
@@ -257,12 +280,25 @@ return function(H, Gd, deps)
     if g.pages ~= pagesOf then
       pagesOf, book, unread = g.pages, {}, false
       local note = whose(said, g)
+      local rolls, nRolls = nil, 0
+      if type(said) == "string" and g.hud then rolls, nRolls = call(Gd.rolls, said, g.hud.font) end
       for i = 0, #g.pages do
-        local list = letters(i == 0 and g.dialog or g.pages[i])
+        local text = i == 0 and g.dialog or g.pages[i]
+        local list = letters(text)
         if not list then unread = true break end
         local name, skip
         if i == 0 and whoBy then name, skip = spoken(list) end
+        -- (the line the last page ended with, moved up: `from`, the game's count once it's out)
+        local from
+        if i > 0 and rolls and rolls[nRolls - #g.pages + i] and (i == 1 and g.dialog or g.pages[i - 1]):match("[^\n]*$") == text:match("^[^\n]*") then
+          for k = 1, list.n do
+            from = list[k].at
+            if list[k].nl then break end
+          end
+          if #book[i].lines == 1 then skip = book[i].skip end
+        end
         local tx = lay(list, skip or 0)
+        tx.from = from
         tx.book = book
         book[i + 1] = tx
         if name then
@@ -335,6 +371,8 @@ return function(H, Gd, deps)
     elseif g.dialog and g.pages then
       text = readBook(g)
       if not text then return false end
+      -- (the game would type that line again: it goes on from its end)
+      if text.from and (g.textTime or 0) < text.from then g.textTime = text.from end
       shown = g.textTime or 0
       if not g:isPrinting() then
         if g.prompt and not g.pages[1] then
@@ -578,10 +616,10 @@ return function(H, Gd, deps)
   end
 
   function Dg.forget()
-    ofTrainer, notes, noteAt, whole, nWhole, talk = {}, {}, 0, {}, 0, {}
+    ofTrainer, notes, noteAt, whole, nWhole, talk, called = {}, {}, 0, {}, 0, {}, {}
     pagesOf, askOf, raw, rawOf = nil, nil, nil, nil
   end
   function Dg.state() return { m = M, up = Dg.isUp(), failed = failed, press = press, passes = passes, by = whoBy, said = S } end
-  Dg._ = { letters = letters, spoken = spoken, speaker = speaker, original = original, CLASS = CLASS, SPRITE = SPRITE, NAME = NAME }
+  Dg._ = { letters = letters, spoken = spoken, speaker = speaker, original = original, person = person, CLASS = CLASS, SPRITE = SPRITE, NAME = NAME }
   return Dg
 end

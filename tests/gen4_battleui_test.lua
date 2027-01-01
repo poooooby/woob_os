@@ -370,11 +370,22 @@ if id then
   check("a run of the battle before is forgotten", drew.box1.mon == d.foes[1])
   d.moves = d.ally.moves d.menu, d.cursor = "moves", 1 d:keypressed("z") draw(d)
   check("whom a move is for", d.menu == "target" and (drew.box1.aim or drew.box3.aim) and not drew.box0.aim, d.menu)
+  local four = drew.menu and drew.menu.targets or {}
+  check("its own page", drew.menu and drew.menu.kind == "target" and four[1].on and four[2].on and not four[3].on, drew.menu and drew.menu.kind)
+  check("as they stand", four[2].n == Gd.monName(d.foes[1]) and four[1].n == Gd.monName(d.foes[2]) and four[1].foe and not four[4].foe)
+  check("its key lit is its box", drew.menu.sel == (drew.box3.aim and 1 or 2), drew.menu.sel)
   local at = d.cursor d:keypressed(at == 4 and "right" or "left") draw(d) check("the other one", d.cursor ~= at and (drew.box1.aim ~= drew.box3.aim))
   d:keypressed("down") d:keypressed("down") check("never on CANCEL there", d.cursor ~= 5)
   backWord = "BACK" draw(d) check("aiming by touch: a Back key too", drew.menu.back == "BACK")
   check("a tap on it: the move put back", tap(9, d) == true and d.menu == "moves", d.menu)
-  backWord = nil d:keypressed("z") draw(d) check("aimed again", d.menu == "target", d.menu)
+  backWord = nil
+  -- (the game's own lower screen, out of sight: no tap beside ours reaches it)
+  local cur = d.cursor for _, at in ipairs({ { 60, 60 }, { 380, 60 }, { 60, 240 }, { 380, 240 } }) do d:mousepressed(at[1], at[2], 1) end
+  check("a tap on the scene picks no move", d.menu == "moves" and d.cursor == cur, d.menu)
+  d:keypressed("z") draw(d) check("aimed again", d.menu == "target", d.menu)
+  for _, at in ipairs({ { 60, 60 }, { 380, 60 }, { 60, 240 }, { 380, 240 } }) do d:mousepressed(at[1], at[2], 1) end
+  check("nor whom it's for", d.menu == "target", d.menu)
+  tap(3, d) check("itself: nothing", d.menu == "target" and d.commandSlot ~= 2, d.menu)
   under = nil local r = Bu.state().boxes[3].rect
   check("a tap on its box", Bu.pointer({ phase = "pressed", id = 2, x = r[1] + 5, y = r[2] + 5 }) == true)
   Bu.pointer({ phase = "released", id = 2, x = r[1] + 5, y = r[2] + 5 }) clock = clock + 0.1 draw(d)

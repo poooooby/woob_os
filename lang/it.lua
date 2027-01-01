@@ -3036,6 +3036,7 @@ return {
     ["touch.tap"] = "Tocca per continuare",
     ["dialogue.powder"] = "Polvere di Bacche",
     ["dialogue.floor"] = "Piano",
+    ["dialogue.mrPokemon"] = "Mr. Pokémon",
     ["dialogue.savings"] = "Risparmi",
     ["start.pokedex"] = "Pokédex",
     ["start.bag"] = "Borsa",

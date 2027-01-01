@@ -234,6 +234,63 @@ local typed = kb.text
 n:update(1 / 60)
 down = {}
 T.eq(named, typed, "OK: the game's told")
+-- (Kanto Gear shows the game's own keyboard on its screen: one keyboard, two pictures of it)
+do
+  -- (what one of its functions keeps, by name)
+  local function kept(f, name)
+    for i = 1, 60 do
+      local k, v = debug.getupvalue(f, i)
+      if not k then return nil end
+      if k == name then return v end
+    end
+  end
+  local deps, port, Kb = kept(Ng.keys, "deps") or kept(kept(Ng.keys, "follow"), "deps"), kept(Ng.keys, "port") or kept(kept(Ng.keys, "follow"), "port"), kept(Ng.keys, "Kb")
+  local gear = deps.gear
+  deps.gear = function() return true end
+  if stack.states[#stack.states] == n then stack.states[#stack.states] = nil end
+  named = nil
+  local s = push(Name.new(game, { type = "player", presets = GEN == 1 and { "RED" } or nil, maxLen = 7, onDone = function(x) named = x end }))
+  s.whiteout, s.choosing = nil, nil
+  frames(Ng, 40)
+  local k = Ng.state().kb
+  local function both(what)
+    local text, page, key = port.typed()
+    T.eq(text .. " " .. page .. " " .. tostring(key), k.text .. " " .. k.page .. " " .. tostring(Kb.key(k)), what)
+  end
+  both("with Kanto Gear: the letters, the page and the key on both")
+  down.right = true s:update(1 / 60) down = {}
+  both("a step on ours is one on the game's")
+  -- (a touch there: the game's cursor on the key and a button, let go before it's read)
+  local function put(ch)
+    local rows = GEN == 2 and s:rows() or s:grid()
+    for i, row in ipairs(rows) do for j = 1, #row do if row[j] == ch then s.row, s.col = GEN == 2 and i - 1 or i, GEN == 2 and j - 1 or j return true end end end
+  end
+  local function press(btn) down[btn] = true s:update(1 / 60) down = {} frames(Ng, 1) end
+  theirs = 0
+  T.check(put("M"), "an M")
+  press("a")
+  T.eq(k.text, "M", "a letter touched there is typed")
+  both("on both")
+  -- (a name's first letter typed: on to the small ones)
+  T.eq(k.page, "lower", "small letters after the first")
+  press("select")
+  T.eq(k.page, "upper", "its page key: the other case")
+  both("on both of them")
+  press("select")
+  T.eq(k.page, "lower", "and back, never the marks it hasn't")
+  press("select")
+  T.eq(theirs, 0, "the game's own gets no buttons")
+  if GEN == 1 and put("<PK>") then
+    press("a")
+    T.check(k.text == "M" and theirs == 0, "a two-letter tile: left out")
+  end
+  put("B")
+  press("a")
+  T.eq(k.text, "MB", "and on")
+  press("start")
+  T.eq(named, "MB", "its OK takes the name")
+  deps.gear = gear
+end
 
 -- (into the world)
 stack.states = { sp }

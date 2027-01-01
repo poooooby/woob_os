@@ -3051,6 +3051,7 @@ return {
     ["touch.tap"] = "Tap to continue",
     ["dialogue.powder"] = "Berry Powder",
     ["dialogue.floor"] = "Floor",
+    ["dialogue.mrPokemon"] = "Mr. Pokémon",
     ["dialogue.savings"] = "Savings",
     ["start.pokedex"] = "Pokédex",
     ["start.bag"] = "Bag",

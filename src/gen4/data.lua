@@ -67,6 +67,29 @@ return function(H, own)
     return (d:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%$", "₽"))
   end
   Gd.clean = clean
+  -- a message broken into pages as the game does (Game4.say, Intro.lua: two lines, 216 across) -> [i] = true: page i
+  -- begins with the line the one before ended with, moved up ; how many pages
+  function Gd.rolls(text, font)
+    local out, n, lines, up = {}, 0, 0, false
+    for line, stop in (tostring(text):gsub("[\r\n\f]+$", "") .. "\r"):gmatch("([^\r\n\f]*)([\r\n\f])") do
+      for _ = 1, #font:wrap(line, 216) do
+        if lines == 2 then
+          n = n + 1
+          out[n], lines, up = up, 0, false
+        end
+        lines = lines + 1
+      end
+      if stop ~= "\n" then
+        if lines > 0 then
+          n = n + 1
+          out[n] = up
+        end
+        up = stop == "\f" and lines > 0
+        lines = up and 1 or 0
+      end
+    end
+    return out, n
+  end
   local titled, titler = {}, tostring
   function Gd.setTitler(fn) titler, titled = fn or tostring, {} end
   function Gd.title(text)

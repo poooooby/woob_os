@@ -2082,7 +2082,7 @@ return function(mod)
       SC.ngView = SC.newGameView(Kit, env, { V = keys, words = SC.padWords, looks = SC.titleShaders.LOOKS, title = SC.ttView, talk = talk,
         port = SC.ngPort, keyboard = env.keyboard })
       SC.ng = SC.newGame({ K = Kit, T = T, view = SC.ngView, port = SC.ngPort, keyboard = env.keyboard, now = env.now, haptic = env.haptic,
-        omni = SC.omniOn, on = function() return SC.tree.on("titleMenu", true) end,
+        omni = SC.omniOn, gear = SC.kantoGear, on = function() return SC.tree.on("titleMenu", true) end,
         tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end,
         isDown = function(btn) local g = Sh.game() return g and g.input and g.input:isDown(btn) end,
         se = function(name) Sh.se(name) end, safe = SC.padDeps and SC.padDeps.safe, log = SC.say })

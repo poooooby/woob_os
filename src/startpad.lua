@@ -19,6 +19,9 @@
 -- The game's own menu instead: Emerald's PokéNav lesson (its script waits on a row by its place), OmniUI, or ours
 -- failing.
 --
+-- The ring and the game's cursor go together: Kanto Gear shows the game's on its screen, and a row touched there is that
+-- cursor put on it and A.
+--
 -- Held (or SELECT on it), a key is picked up and put elsewhere: the order is the player's, kept as the rows' ids
 -- (src/settings.lua "startOrder"). A row it doesn't name stands after the one it follows in the game's list.
 
@@ -74,6 +77,7 @@ return function(engine, deps)
   local openAt, shutAt, shownAt, factsAt = -10, -10, -10, -10
   local wasUp, failed = false, false
   local press, todo = nil, nil
+  local rowWas, selWas = nil, nil                            -- (the game's cursor and the ring as they last agreed)
   local scroll = 0   -- (rows; between two while a finger drags them)
   local lay = nil
 
@@ -238,6 +242,19 @@ return function(engine, deps)
     scroll = max(0, min(scroll, max(0, all - rows)))
   end
 
+  local function follow(SM)
+    if M.scene ~= "menu" or M.held or madeOf ~= SM.ENTRIES then return end
+    if rowWas and SM.cursor ~= rowWas then
+      M.sel = SM.cursor == exitAt and CLOSE or ring(SM)
+      show(M.sel)
+    elseif M.sel ~= selWas then
+      local id = M.sel
+      local at = id == PARTY and party or id == SAVE and saveAt or id == CLOSE and exitAt or id > TILE and M.tiles[id - TILE] and M.tiles[id - TILE].at
+      if at then SM.cursor = at end
+    end
+    rowWas, selWas = SM.cursor, M.sel
+  end
+
   -- ------- moving a key
   local function indexOf(t) for i = 1, M.nTiles do if M.tiles[i] == t then return i end end end
   local function moveTo(t, j)
@@ -347,20 +364,23 @@ return function(engine, deps)
   function Sp.onShow(own, ...)
     local r = own(...)
     openAt, factsAt, wasUp = now(), -10, false
-    madeOf = nil
+    madeOf, rowWas, selWas = nil, nil, nil
     M.held, M.hx, M.hy, press, todo = nil, nil, nil, nil, nil
     return r
   end
   function Sp.onMove(own, delta, ...)
     if not Sp.isUp() then return own(delta, ...) end
     M.focus = true
+    follow(menu())
     if nav((tonumber(delta) or 0) < 0 and "up" or "down") then se("ui.move") haptic("tick") end
+    follow(menu())
   end
   function Sp.onConfirm(own, ...)
     if not Sp.isUp() then return own(...) end
     inner.confirm = own
     if M.held then return put() end
     if not M.focus and M.scene == "menu" then M.focus = true end
+    follow(menu())
     return choose(M.sel)
   end
   function Sp.onCancel(own, ...)
@@ -377,6 +397,7 @@ return function(engine, deps)
       end
       local SM = menu()
       local input = SM and SM._game and SM._game.input
+      if SM then follow(SM) end
       if input and input.wasPressed and Sp.isUp() then
         for _, dir in ipairs({ "left", "right" }) do
           if call(input.wasPressed, input, dir) then
@@ -389,6 +410,7 @@ return function(engine, deps)
           elseif M.sel > TILE and M.nTiles > 1 then pick(M.sel - TILE, false)
           else se("ui.deny") end
         end
+        follow(SM)
       end
     end
     return own(...)
@@ -441,6 +463,8 @@ return function(engine, deps)
     local sx, sy, sw, sh = 0, 0, ww, wh
     if deps.safe then
       local a, b, c, d = call(deps.safe)
+      -- (within the game's own part: the rest of the window may be Kanto Gear's)
+      if a and b and c and d then c, d = math.min(c, ww - a), math.min(d, wh - b) end
       if a and b and c and d and c > ww * 0.5 and d > wh * 0.5 then sx, sy, sw, sh = a, b, c, d end
     end
     lay = P.layout(ww, wh, sx, sy, sw, sh)
@@ -470,6 +494,7 @@ return function(engine, deps)
       build(SM)
       scroll, M.top = 0, 0
       M.sel = ring(SM)
+      rowWas, selWas = SM.cursor, M.sel
     end
     facts(SM, t)
     local scene = SM._confirmExit and "quit" or "menu"

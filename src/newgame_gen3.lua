@@ -311,6 +311,59 @@ return function(engine, deps)
     if N then call(N.close, name) end
   end
 
+  -- ------- the game's own keyboard, as Kanto Gear shows it on its screen
+  port.taps = true
+  -- (FireRed / LeafGreen's letters, where the game doesn't hand its pages out)
+  local function letters(...)
+    local rows = { ... }
+    for i, s in ipairs(rows) do
+      local row = {}
+      for ch in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do row[#row + 1] = ch end
+      rows[i] = row
+    end
+    return rows
+  end
+  local OWN = { letters("ABCDEF .", "GHIJKL ,", "MNOPQRS", "TUVWXYZ"), letters("abcdef .", "ghijkl ,", "mnopqrs", "tuvwxyz"),
+                letters("01234", "56789", "!?\226\153\130\226\153\128/-", "\226\128\166\226\128\156\226\128\157\226\128\152'") }
+  local PAGES, PAGE = { "upper", "lower", "marks" }, { upper = 1, lower = 2, marks = 3 }
+  local NEXT = { upper = "SHIFT", lower = "MARKS", marks = "ABC" }
+  local function rowsOf(st, i) return st.pages and st.pages[i] and st.pages[i].rows or OWN[i] end
+  function port.typed()
+    local st = naming()
+    if not st or st.finished or st.pcPages then return nil end
+    local page, row = PAGES[st.page], rowsOf(st, st.page)[st.row]
+    local side = st.col > #row
+    local key = side and (st.btn == 1 and NEXT[page] or st.btn == 2 and "DEL" or "OK") or row[st.col]
+    return st.name, page, key == " " and "SPACE" or key, st.page * 1000 + st.row * 100 + (side and 50 + st.btn or st.col)
+  end
+  function port.type(text, page, key)
+    local st = naming()
+    if not st or st.finished or st.pcPages then return false end
+    local to = PAGE[page]
+    st.name, st.swapT, st.swapTo = text, nil, nil
+    local btn = key == "DEL" and 2 or key == "OK" and 3 or (key == "SHIFT" or key == "MARKS" or key == "ABC") and 1
+    if btn then
+      st.page, st.btn, st.row = to, btn, btn == 3 and 4 or btn
+      st.col = #rowsOf(st, to)[st.row] + 1
+      return true
+    end
+    local ch = key == "SPACE" and " " or key == "\226\128\153" and not (st.pages and st.pages[3]) and "'" or key
+    for p = 0, 3 do
+      local at = p == 0 and to or p
+      for i, row in ipairs(rowsOf(st, at)) do
+        for j = 1, #row do
+          if row[j] == ch then
+            st.page, st.row, st.col = at, i, j
+            return true
+          end
+        end
+      end
+    end
+    st.page = to
+    st.col = min(st.col, #rowsOf(st, to)[st.row])
+    return true
+  end
+
   -- ------- the people
   local quads = setmetatable({}, { __mode = "k" })
   function port.draw(who, female, cx, foot, h, alpha, k, shade)
@@ -356,7 +409,8 @@ return function(engine, deps)
     end
     slot0.impl = function(input)
       if not scene() or not Ng.typing() then return false end
-      return pcall(Ng.keys, input)
+      local ok, theirs = pcall(Ng.keys, input)
+      return ok and not theirs
     end
     return true
   end

@@ -1,5 +1,5 @@
 -- A battle's own screen in WoobOS's look (the option `battleUi`, off by default; under Modern Menus): the HP boxes, what
--- the battle says, its commands, moves, Yes / No and a level's stats, in the player's theme; the boxes wear what the
+-- the battle says, its commands, moves, whom a move is for, Yes / No and a level's stats, in the player's theme; the boxes wear what the
 -- Pokémon has (a burn, a freeze, low HP, a Mega Evolution, Dynamax ...) and take each hit by its type. Drawn by
 -- src/apps/battleui_view.lua. FireRed, LeafGreen, Ruby, Sapphire, Emerald.
 --
@@ -302,8 +302,8 @@ return function(engine, deps)
   end
 
   -- ------- the commands, the moves
-  local ask = { sel = 1, labels = { "", "", "", "" }, ask = {}, askSize = 8.4, moves = {}, n = 0, kind = nil }
-  for i = 1, 4 do ask.moves[i] = { name = "", pp = "", type = 0 } end
+  local ask = { sel = 1, labels = { "", "", "", "" }, ask = {}, askSize = 8.4, moves = {}, n = 0, kind = nil, targets = {} }
+  for i = 1, 4 do ask.moves[i], ask.targets[i] = { name = "", pp = "", type = 0 }, {} end
   local askText, askLang = nil, nil
   local team = {}
   local function active(Ui, st)
@@ -331,23 +331,21 @@ return function(engine, deps)
     if not mon then ask.n = 0 return end
     local eff, code, same = deps.eff and deps.eff() or "off", T.code and T.code() or "en", nil
     local foe = st.enemy
-    local target = Ui._mode ~= TOKEN and Ui._mode or held
-    local tid = target == "target" and Ui._target and Ui._target.cursor or -1
-    same = sig.mon == mon and sig.eff == eff and sig.code == code and sig.foe == (foe and foe.mon) and sig.foeSp == (foe and foe.species) and sig.tid == tid
+    same = sig.mon == mon and sig.eff == eff and sig.code == code and sig.foe == (foe and foe.mon) and sig.foeSp == (foe and foe.species)
     for i = 1, 4 do
       local mv, pp = mon.moves and mon.moves[i] or false, mon.pp and mon.pp[i] or false
       if sig[i] ~= mv or sig[i + 4] ~= pp then same = false end
       sig[i], sig[i + 4] = mv, pp
     end
     if same then return end
-    sig.mon, sig.eff, sig.code, sig.foe, sig.foeSp, sig.tid = mon, eff, code, foe and foe.mon, foe and foe.species, tid
+    sig.mon, sig.eff, sig.code, sig.foe, sig.foeSp = mon, eff, code, foe and foe.mon, foe and foe.species
     local Moves, State = engine("src.core.game3.battle.moves"), engine("src.core.game3.battle.state")
-    -- (the one aimed at, or the only one there)
+    -- (the only one there, or both)
     local one, two = foe, nil
     if st.double then
       one = nil
       for id = 1, 3, 2 do
-        if call(State.isAlive, st, id) and (tid < 0 or tid % 2 == 0 or tid == id) then
+        if call(State.isAlive, st, id) then
           if one then two = State.battler(st, id) else one = State.battler(st, id) end
         end
       end
@@ -374,6 +372,17 @@ return function(engine, deps)
         ask.n = i
       end
     end
+  end
+
+  -- whom a move is for: made anew with each one aimed, and a few times a second
+  local aimOf, aimAt = nil, -10
+  local function readAims(Ui, st)
+    local t = now()
+    if aimOf == Ui._target and t - aimAt < 0.2 and t >= aimAt then return end
+    aimOf, aimAt = Ui._target, t
+    deps.pad.aims(Ui, st, active(Ui, st), ask.targets)
+    local full = deps.eff and deps.eff() == "detailed"
+    for i = 1, 4 do ask.targets[i].word = full and EFFWORD[ask.targets[i].k] or nil end
   end
 
   -- ------- what's said: its page, read once
@@ -415,8 +424,8 @@ return function(engine, deps)
     if Msg and Msg.open and Msg._frame ~= "battle" then return false end
     panel = "text"
     local m = Ui._mode
-    if m == "menu" or m == "moves" or m == "target" then
-      panel, held = m == "menu" and "command" or "moves", m
+    if m == "menu" or m == "moves" or m == "target" and Ui._target then
+      panel, held = m == "menu" and "command" or m, m
       ask.target = m == "target" and Ui._target and not Ui._target.hidden and Ui._target.cursor or nil
       if panel == "command" then
         local words = deps.pad and deps.pad.words(Ui._st.safari) or ask.labels
@@ -433,6 +442,9 @@ return function(engine, deps)
         -- (a double battle's second Pokemon: back to the first one's turn)
         local b = Ui._st
         ask.back = Ui._active == 2 and b and b.double and not (b.absent and b.absent[0]) and not b.multi and deps.back and deps.back() or nil
+      elseif panel == "target" then
+        ask.back, ask.sel = deps.back and deps.back() or nil, deps.pad.SPOT_OF[Ui._target.cursor] or 1
+        readAims(Ui, Ui._st)
       else
         ask.back = deps.back and deps.back() or nil
         ask.sel, ask.from = Ui._swap and Ui._swap.cursor + 1 or Ui._moveIndex or 1, Ui._swap and Ui._moveIndex or nil
@@ -590,9 +602,22 @@ return function(engine, deps)
   end
   -- (called right after the menus: the menu's mode given back)
   function impl.dim(o, ...)
-    if held == "moves" or held == "target" then guard(readMoves, ui(), ui()._st) end
+    if held == "moves" then guard(readMoves, ui(), ui()._st) end
     putBack()
     return o(...)
+  end
+  -- (whom a move is for: a direction goes where it points among our keys)
+  function impl.input(o, input, ...)
+    local Ui = ui()
+    if panel == "target" and Ui._mode == "target" and Ui._target and input and input.wasPressed and Bu.isUp() and not deps.pad.isUp()
+      and not (input:wasPressed("a") or input:wasPressed("b")) then
+      local dir = deps.pad.dirOf(input)
+      if dir then
+        deps.pad.aimTo(Ui, ask.targets, dir)
+        return true
+      end
+    end
+    return o(input, ...)
   end
   function impl.message(o, ...)
     if panel and guard(takeMessage, message()) then return end
@@ -642,6 +667,7 @@ return function(engine, deps)
       around(Ui, "draw", "uiDraw")
       around(Ui, "drawMenuFrames", "frames")
       around(Ui, "voiceoverDim", "dim")
+      around(Ui, "handleInput", "input")
       around(H, "draw", "box")
       around(Chrome, "drawPanel", "panel")
       around(Chrome, "drawPartyBar", "bar")
@@ -710,6 +736,10 @@ return function(engine, deps)
     local oy = max(m.y + 10 < place.split and place.topY or place.y, m.foe and (MARKS * k - m.y) * s or -1e6)
     if m.slim and m.foe == (m.id >= 2) then oy = oy + (m.foe and PAIR + MARKS * SLIM or -PAIR) * (boxK - 1) * s end
     K.place(G, place.x + ax * (1 - k) * s, oy + ay * (1 - k) * s, s * k, t)
+    -- (where it is on the window: a move's target is picked by a tap on it)
+    local r = m.rect or { 0, 0, 0, 0 }
+    m.rect = r
+    r[1], r[2], r[3], r[4] = K.X(m.x), K.Y(m.y), z[1] * s * k, z[2] * s * k
   end
 
   local function ageBox(m, t)
@@ -820,6 +850,13 @@ return function(engine, deps)
         if p.id == BALL then deps.ball.press()
         elseif p.id == BACK_KEY then deps.tap("b")
         elseif p.kind == "command" then Ui._menuIndex = p.id deps.tap("a")
+        elseif p.kind == "target" then
+          -- (a key, or the Pokemon's own box)
+          local v = Ui._mode == "target" and Ui._target and ask.targets[p.id]
+          if v and v.on then
+            Ui._target.cursor = v.id
+            deps.tap("a")
+          end
         elseif Ui._mode == "moves" then
           if Ui._swap then Ui._swap.cursor = p.id - 1 else Ui._moveIndex = p.id end
           deps.tap("a")
@@ -897,7 +934,7 @@ return function(engine, deps)
         any = true
         ontoBox(G, m, t)
         ageBox(m, t)
-        m.a, m.aim = m.foe and clear * past or clear, panel == "moves" and ask.target == id
+        m.a, m.aim = m.foe and clear * past or clear, panel == "target" and ask.target == id
         V.box(m, t)
         m.up = m.balls == nil
       elseif m and m.up then
@@ -1021,6 +1058,11 @@ return function(engine, deps)
     local function at()
       if not (Bu.isUp() and panel) then return nil end
       if panel == "text" or M.nChoices > 0 then return D.hitAt(x, y) end
+      for i = 1, panel == "target" and 4 or 0 do
+        local v = ask.targets[i]
+        local r = v.on and boxes[v.id] and boxes[v.id].up and boxes[v.id].rect
+        if r and x >= r[1] and y >= r[2] and x < r[1] + r[3] and y < r[2] + r[4] then return i end
+      end
       return V.hitAt(x, y)
     end
     if ev.phase == "pressed" then

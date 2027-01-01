@@ -19,7 +19,6 @@ local NAV = { { left = 2, right = 3, down = 4 }, { up = 1, right = 4 }, { up = 1
 -- our commands (FIGHT, BAG, POKéMON, RUN) as the game's cursor numbers them ; whom to aim at, theirs above, as they stand
 local CURSOR, COMMAND = { 1, 2, 4, 3 }, { 1, 2, 4, 3 }
 local PLACE, BUTTON = { 4, 2, 1, 3 }, { 3, 2, 4, 1 }
-local SEAT = { { 1, 1 }, { 2, 1 }, { 1, 2 }, { 2, 2 } }
 local DIR = { w = "up", a = "left", s = "down", d = "right", up = "up", down = "down", left = "left", right = "right" }
 local MIN_ROOM = 0.30
 local RISE, ENTER, SWEEP, SWEEP_EVERY = 0.42, 0.34, 1.15, 7
@@ -35,13 +34,13 @@ return function(H, Gd, deps)
   local function shout(s) return K.upper and K.upper(s) or s:upper() end
 
   local st, scene, press = nil, nil, nil
-  local upAt, shownAt, sceneAt, ballsAt, aimAt = -10, -10, -10, -10, -10
+  local upAt, shownAt, sceneAt, ballsAt = -10, -10, -10, -10
   local focus, failed, pressing, afterWords = false, false, false, false
   local sizeW, sizeH = nil, nil
   local AREA = { 0, 0, 1, 1 }
-  local foes, can = {}, {}
+  local foes = {}
   local M = { scene = "wait", sel = 1, focus = false, c1 = { 120, 124, 140 }, c2 = { 120, 124, 140 }, mine = {}, labels = nil,
-              moves = { {}, {}, {}, {} }, nMoves = 0, targets = { {}, {}, {}, {} }, choices = nil, nChoices = 0, effWords = {},
+              moves = { {}, {}, {}, {} }, nMoves = 0, targets = {}, choices = nil, nChoices = 0, effWords = {},
               back = "", tap = "", skip = "", gim = { n = 0 }, gimWord = "", balls = true, canBack = false }
 
   -- WoobleDex's cut-in is drawn over the whole window after everything of ours: the panel is drawn once more over it then,
@@ -65,6 +64,7 @@ return function(H, Gd, deps)
   function Bp.isUp() return st ~= nil and now() - shownAt < FRESH end
   function Bp.keepsPad() return false end
   function Bp.pressing() return pressing end
+  function Bp.menuUp() return Bp.isUp() and scene ~= nil and scene ~= "wait" end
 
   -- the battle it may be up for, or nil
   local function wanted()
@@ -112,12 +112,6 @@ return function(H, Gd, deps)
     M.foes = foes[1] and foes or nil
     M.balls = not b.safari
   end
-  local function monAt(b, place)
-    local s = SEAT[place]
-    local list = s[1] == 1 and b.allies or b.foes
-    local mon = list and list[s[2]]
-    return mon and (tonumber(mon.hp) or 0) > 0 and mon or nil
-  end
   -- what's asked, on our buttons
   local function read(b, got)
     local ask = got.ask
@@ -134,21 +128,7 @@ return function(H, Gd, deps)
       if v.t ~= from.type then v.t, v.tn = from.type, shout(tostring(T("type." .. from.type) or "")) end
       v.n, v.empty, v.k, v.none = from.name, from.off or v.dry, from.eff, from.name == "" or nil
     end
-    if b.menu == "target" and now() - aimAt > 0.2 then
-      aimAt = now()
-      for i = 1, 4 do can[i] = false end
-      local Tg = H.engine("src.core.game4.battle.Targets")
-      for _, place in ipairs(Tg and call(Tg.choices, b) or {}) do can[place] = true end
-      local mv = b.pendingMove
-      for i = 1, 4 do
-        local place, v = PLACE[i], M.targets[i]
-        local mon = monAt(b, place)
-        v.foe, v.on = i <= 2, can[place]
-        v.n = mon and Gd.monName(mon) or nil
-        v.sp = mon and mon.species or nil
-        v.k = v.on and v.foe and mv and got.against(b, mv, mon, M.eff, (ask.moves[ask.sel] or mv).over) or nil
-      end
-    end
+    M.targets = ask.targets
     M.choices, M.nChoices = got.choices, got.nChoices
     if ask.gim then M.gim, M.gimWord, M.gimShort = ask.gim, ask.gimWord, ask.gimLines[2] and ask.gimLines[1] or nil end
   end
@@ -268,9 +248,9 @@ return function(H, Gd, deps)
     if sizeW and (sizeW ~= vp.width or sizeH ~= vp.height) and V.flush then V.flush() end
     sizeW, sizeH = vp.width, vp.height
     local got = deps.read(b)
-    local s = got.asking and "choice" or got.panel == "command" and "command" or got.panel == "moves" and b.menu or "wait"
+    local s = got.asking and "choice" or got.panel ~= nil and got.panel ~= "text" and got.panel or "wait"
     if b.anim then s = "wait" end
-    if s ~= scene then afterWords, scene, sceneAt, aimAt = scene == "wait", s, t, -10 end
+    if s ~= scene then afterWords, scene, sceneAt = scene == "wait", s, t end
     if t - ballsAt > 0.5 or t < ballsAt then ballsAt = t balls(b) end
     read(b, got)
     M.scene, M.focus, M.sel = s, focus, selOf(b)

@@ -68,6 +68,7 @@ Ui.draw = function()
   if status then
     H.draw("enemy", st.enemy, {})
     H.draw("player", st.player, {})
+    for id = 2, st.double and 3 or 1 do H.draw(id, st.battlers[id], {}) end
   end
   Chrome.drawPanel(Ui._mode == "menu" and "command" or Ui._mode == "moves" and "moves" or "none")
   own.seen = Ui._mode
@@ -299,6 +300,54 @@ do
   tap(9)
   T.check(#sent == 1 and sent[1] == "b" and Ui._moveIndex == 2, "a tap on it: the game's own B")
   deps.back, deps.tap = back0, tap0
+end
+
+-- ------- a double battle: whom a move is for, by touch and by the buttons
+do
+  local deps, moved, o = Bu.state().deps, {}, run.loader.modOptions.woob_os
+  local back0, tap0, match0, team0, sent = deps.back, deps.tap, o.touchMatchup, st.playerParty, {}
+  deps.tap = function(btn) sent[#sent + 1] = btn end
+  deps.back = function() return "BACK" end
+  o.touchMatchup = "detailed"
+  st.double = true
+  st.battlers[2], st.battlers[3] = battler(2, st.playerParty[2], 13), battler(3, mon(278, 9), 11)
+  st.battlers[3].type2 = 2
+  local was = Ui._moveIndex
+  Ui._moveIndex, Ui._mode, Ui._target = 1, "target", { battler = 0, slot = 1, cursor = 1, cb = false, blinkCounter = 8 }
+  frames(20)
+  local s = Bu.state()
+  local t = s.ask.targets
+  T.check(s.panel == "target" and s.ask.kind == "target" and Ui._mode == "target", "a move to aim: its own page (" .. tostring(s.panel) .. ")")
+  T.check(t[1].id == 3 and t[2].id == 1 and t[3].id == 0 and t[4].id == 2 and t[2].n == "Seedot" and t[4].n == "Pikachu", "the four, as they stand")
+  T.check(t[1].on and t[2].on and t[4].on and not t[3].on, "not itself ; its partner")
+  T.check(t[1].k == 0.5 and t[2].k == 2 and t[2].word == "2×" and t[4].k == nil, "Ember on each: 0.5, 2")
+  T.check(s.ask.sel == 2 and s.boxes[1].aim and not s.boxes[3].aim, "the game's first pick, its key and its box")
+  T.check(V.at(1) and V.at(2) and V.at(4) and not V.at(3) and V.at(9), "a key each, none for itself, Back")
+  T.check(X.shell.padWanted() == false, "no Show Touch Pad over them")
+  local function step(k) return Ui.handleInput({ wasPressed = function(_, b) return b == k end, isDown = function() return false end }) end
+  step("left") frames(1)
+  T.check(Ui._target.cursor == 3 and Bu.state().ask.sel == 1, "Left: the foe at the left")
+  step("left") T.eq(Ui._target.cursor, 3, "Left again: nobody there")
+  step("down") T.eq(Ui._target.cursor, 2, "Down, itself out: the partner")
+  step("up") T.eq(Ui._target.cursor, 1, "Up: the foe over it")
+  tap(1)
+  T.check(Ui._target.cursor == 3 and sent[#sent] == "a" and #sent == 1, "a tap on the other foe's key: aimed at it, and A")
+  local r = Bu.state().boxes[1].rect
+  Bu.pointer({ phase = "pressed", id = 1, x = r[1] + r[3] / 2, y = r[2] + r[4] / 2 }) frames(3)
+  Bu.pointer({ phase = "released", id = 1, x = r[1] + r[3] / 2, y = r[2] + r[4] / 2 }) frames(14)
+  T.check(Ui._target.cursor == 1 and #sent == 2 and sent[2] == "a", "a tap on a foe's box: the same")
+  r = Bu.state().boxes[0].rect
+  T.check(Bu.pointer({ phase = "pressed", id = 1, x = r[1] + r[3] / 2, y = r[2] + r[4] / 2 }) == nil, "on its own: nothing")
+  tap(9)
+  T.check(#sent == 3 and sent[3] == "b", "Back: the game's own B")
+  Ui._target.slot, Ui._target.cursor = 1, 3
+  step("b") frames(2)
+  T.check(Ui._mode == "moves" and Ui._target == nil and Bu.state().panel == "moves", "and the moves are back")
+  st.double, st.battlers[2], st.battlers[3] = nil, nil, nil
+  deps.back, deps.tap, o.touchMatchup, Ui._moveIndex = back0, tap0, match0, was
+  Ui._mode = "none" frames(40)
+  T.check(X.shell.padWanted() == true, "no menu: the way back to the touch pad may come up")
+  Ui._mode = "moves" frames(20)
 end
 
 -- ------- a question: the scene dimmed behind it, clear again after

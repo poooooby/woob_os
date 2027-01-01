@@ -81,7 +81,7 @@ local view = setmetatable({ ID = { NEXT = 31, BACK = 32, UP = 33, DOWN = 34, ALL
 local Kb = load("src/keyboard.lua")(setmetatable({}, { __index = function() return function() end end }), T)
 local Ng = load("src/newgame.lua")({ K = K, T = T, view = view, port = port, keyboard = Kb, now = function() return clock end,
   on = function() return env.on end, haptic = function() end, se = function() end, log = function(...) print("log", string.format(...)) end,
-  tap = function(btn) tapped[#tapped + 1] = btn end, isDown = function() return false end })
+  tap = function(btn) tapped[#tapped + 1] = btn end, isDown = function() return false end, gear = function() return env.gear == true end })
 check("wrapped", port.wrap(Ng) == true)
 check("once", port.wrap(Ng) == true)
 
@@ -139,18 +139,32 @@ check("Prof. Oak", t.mode == "oak" and R.who == "prof" and R.nLines >= 1)
 
 -- ------- the speech
 local sawBall, sawMon, sawArrow, grew = false, false, false, false
+local moved, again, lastOf, lastPage = 0, 0, nil, nil
 for _ = 1, 6000 do
   if t.mode ~= "oak" then break end
   local before = R.nLines > 0 and #R.lines[R.nLines] or 0
   step()
   sawBall, sawMon, sawArrow = sawBall or R.ball, sawMon or (R.mon and port.species() == 183), sawArrow or R.arrow
   if R.nLines > 0 and before > 0 and #R.lines[R.nLines] > before then grew = true end
+  -- (a page that begins with the last one's last line: the whole of it from its first frame)
+  local s = t.intro
+  local page = tostring(s.id) .. ":" .. tostring(s.page)
+  if page ~= lastPage then
+    local up = lastOf and (s.page or 1) > 1 and s.pages and (s.pages[s.page - 1] or ""):match("[^\n]*$") or nil
+    if up and up ~= "" and tostring(s.pages[s.page]):match("^[^\n]*") == up then
+      moved = moved + 1
+      if R.lines[1] ~= lastOf then again = again + 1 end
+    end
+    lastPage = page
+  end
+  if R.nLines == 2 then lastOf = R.lines[2] end
   if R.arrow then step("z") end
 end
 check("a Poke Ball, then Marill", sawBall and sawMon)
 check("typed as the game types it", grew)
 check("an arrow when it waits", sawArrow)
 check("every line whole", R.nBook >= 1)
+check("a line moved up stays as it was, never typed again", moved >= 2 and again == 0, moved .. " moved, " .. again .. " typed again")
 step()
 check("boy or girl", t.mode == "trainer" and R.menu == "gender" and R.both and R.items[1] == T("ng.boy"), t.mode)
 step("down")
@@ -171,6 +185,62 @@ step("z") step("right") step("z")
 check("the game's own screen hears nothing", #screen.name == 0)
 local typed = Ng.state().kb.text
 check("typed on ours", #typed == 2, typed)
+-- (Kanto Gear shows the game's own keyboard on its screen: one keyboard, two pictures of it)
+do
+  local function both()
+    local text, page, key = port.typed()
+    local k = Ng.state().kb
+    return text == k.text and page == k.page and key == Kb.key(k), ("%s/%s %s/%s %s/%s"):format(text, k.text, page, k.page, tostring(key), tostring(Kb.key(k)))
+  end
+  local k = Ng.state().kb
+  env.gear = true
+  step()
+  check("nothing of it drawn yet: ours goes on alone", port.typed() == typed and Ng.typing() and not Ng.state().failed, Ng.state().failed)
+  -- (each page's letters are made as it's drawn)
+  local function kept(f, what)
+    for i = 1, 60 do
+      local name, v = debug.getupvalue(f, i)
+      if not name then return nil end
+      if name == what then return v end
+    end
+  end
+  local board = kept(kept(assert(loadfile("src/core/game4/field/Naming.lua"))().action, "press"), "board")
+  for page = 1, 3 do board(screen, page) end
+  step()
+  check("with Kanto Gear: the letters, the page and the key on both", both())
+  step("right")
+  check("a step on ours is one on the game's", both())
+  -- (the whole second screen is lent for the length of a touch: dualScreen says so, the options don't)
+  local function gear(f) game.dualScreen = true f() game.dualScreen = false step() end
+  game.options = { dualScreen = false, screensPicked = true }
+  check("lent for a touch isn't both screens up", (function() game.dualScreen = true local b = H.both(game) game.dualScreen = false return b end)() == false)
+  local row, col = nil, nil
+  for i, r in ipairs(screen.grids[1]) do for j, ch in ipairs(r) do if ch == "M" then row, col = i, j end end end
+  gear(function() screen.page, screen.row, screen.col = 1, row, col screen:action("z") end)
+  check("a letter touched there is typed on both", k.text == typed .. "M" and both(), k.text)
+  gear(function() screen.row, screen.col = 0, 3 screen:action("z") end)
+  check("its page key turns both", k.page == "lower" and both(), k.page)
+  gear(function() screen.row, screen.col = 0, 9 screen:action("z") end)
+  check("its DEL takes one from both", k.text == typed and both(), k.text)
+  check("ours is still the one up", Ng.typing() and not Ng.state().failed, Ng.state().failed)
+  -- (a mark the game has and ours hasn't: the game's own to type)
+  local has = {}
+  for _, page in ipairs({ "upper", "lower", "marks" }) do Kb.put(k, k.text, page, nil, clock) for i = 1, 60 do k.cur = i local c = Kb.key(k) if c then has[c] = true end end end
+  k.cur = 1
+  step()
+  local pg, r3, c3
+  for g3 = 1, 3 do for i, r in ipairs(screen.grids[g3] or {}) do for j, ch in ipairs(r) do
+    if not pg and ch ~= " " and ch ~= "" and not has[ch] then pg, r3, c3 = g3, i, j end
+  end end end
+  if pg then
+    local ch = screen.grids[pg][r3][c3]
+    gear(function() screen.page, screen.row, screen.col = pg, r3, c3 screen:action("z") end)
+    check("a mark ours hasn't is typed there and shown here", k.text == typed .. ch and table.concat(screen.name) == k.text, k.text)
+    gear(function() screen.row, screen.col = 0, 9 screen:action("z") end)
+  end
+  check("as it was", k.text == typed and both(), k.text)
+  env.gear = false
+end
 step("escape") step("z") run(0.1)
 check("told the name", t.intro.name == typed and game.namingScreen == nil, t.intro.name)
 check("is it right?", t.mode == "confirmName" and R.menu == "yesno" and R.lines[1]:find(typed, 1, true) ~= nil, R.lines[1])
@@ -189,7 +259,11 @@ game.title, t.mode = t, "tutorial"
 env.on = false
 run(0.7)
 check("off", Ng.isUp() == false)
-env.on, game.dualScreen = true, true
+env.on, game.dualScreen, game.options = true, true, { dualScreen = true }
 check("both screens: the game's own", port.at() == false)
+game.options = nil
+check("nothing to ask: taken for both", H.both(game) == true)
+game.dualScreen = false
+check("one screen", H.both(game) == false)
 print(bad == 0 and ("gen4_newgame_test: %d checks passed"):format(n) or ("gen4_newgame_test: FAILURES %d of %d (checks passed: %d)"):format(bad, n, n - bad))
 if bad > 0 then os.exit(1) end

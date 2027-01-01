@@ -260,6 +260,51 @@ down = { a = true }
 Naming.handleInput(input)
 down = {}
 T.eq(named, "ONE", "nothing typed: the game's own suggestion")
+-- (Kanto Gear shows the game's own keyboard on its screen: one keyboard, two pictures of it)
+do
+  -- (what one of its functions keeps, by name)
+  local function kept(f, name)
+    for i = 1, 60 do
+      local k, v = debug.getupvalue(f, i)
+      if not k then return nil end
+      if k == name then return v end
+    end
+  end
+  local deps, port, Kb = kept(Ng.keys, "deps") or kept(kept(Ng.keys, "follow"), "deps"), kept(Ng.keys, "port") or kept(kept(Ng.keys, "follow"), "port"), kept(Ng.keys, "Kb")
+  local gear = deps.gear
+  deps.gear = function() return true end
+  named = nil
+  framesOf(Ng, 5)
+  s.naming, Naming._state = { stage = "input", rival = false }, { maxLen = 7, seed = "ONE", name = "", page = 1, row = 1, col = 1, btn = 1 }
+  framesOf(Ng, 40)
+  local st, k = Naming._state, Ng.state().kb
+  local function both(what)
+    local text, page, key = port.typed()
+    T.eq(text .. " " .. page .. " " .. tostring(key), k.text .. " " .. k.page .. " " .. tostring(Kb.key(k)), what)
+  end
+  both("with Kanto Gear: the letters, the page and the key on both")
+  down.right = true Naming.handleInput(input) down = {}
+  both("a step on ours is one on the game's")
+  local function press(btn) down[btn] = true Naming.handleInput(input) down = {} framesOf(Ng, 1) end
+  theirs = 0
+  st.page, st.row, st.col = 1, 1, 3
+  press("a")
+  T.eq(k.text, "C", "a letter touched there is typed")
+  both("on both")
+  T.eq(k.page, "lower", "small letters after the first")
+  press("select")
+  T.eq(k.page, "upper", "its page key: the other case")
+  both("on both of them")
+  st.row, st.col, st.btn = 2, 99, 2
+  press("a")
+  T.eq(k.text, "", "its BACK takes one from both")
+  st.page, st.row, st.col = 1, 1, 1
+  press("a")
+  T.eq(theirs, 0, "the game's own gets no buttons")
+  press("start")
+  T.eq(named, "A", "its OK takes the name")
+  deps.gear = gear
+end
 
 if not RSE then
   s.section, s.win, s.currentPage = "controls", {}, 1

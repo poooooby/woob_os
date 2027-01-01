@@ -230,6 +230,8 @@ return function(engine, deps)
     local sx, sy, sw, sh = 0, 0, ww, wh
     if deps.safe then
       local a, b, c, d = call(deps.safe)
+      -- (within the game's own part: the rest of the window may be Kanto Gear's)
+      if a and b and c and d then c, d = math.min(c, ww - a), math.min(d, wh - b) end
       if a and b and c and d and c > ww * 0.5 and d > wh * 0.5 then sx, sy, sw, sh = a, b, c, d end
     end
     lay = P.layout(ww, wh, sx, sy, sw, sh)

@@ -7,7 +7,10 @@
 --   Kb = Keyboard(K, T)
 --   kb = Kb.new(text, max)            -> { text, max, page = "upper" | "lower" | "marks", cur, typedK, typedAt }
 --   Kb.type(kb, k, clock)             -> "ok" | "typed" | "deleted" | "page" | "full" | "empty" (k: a key's index)
---   Kb.back(kb, clock) -> "deleted" | "empty" ; Kb.toggle(kb) (SELECT: the next page) ; Kb.toOk(kb) (START)
+--   Kb.back(kb, clock) -> "deleted" | "empty" ; Kb.toggle(kb, letters) (SELECT: the next page ; letters: the other case
+--                                     only) ; Kb.toOk(kb) (START)
+--   Kb.key(kb) -> the key the ring's on: a letter, or SHIFT DEL MARKS ABC SPACE OK
+--   Kb.put(kb, text, page, key, clock) -> false where it has no such key: what another keyboard for the same name shows, on this one
 --   Kb.nav(kb, dx, dy)                (the D-pad over the keys)
 --   Kb.len(kb) -> letters typed ; Kb.keys(kb) -> the page's key count
 --   Kb.height(w) -> the sheet's height ; Kb.draw(kb, x, y, w, clock, hit, okWord) (hit + k: a key's tap)
@@ -43,12 +46,12 @@ local SPECIAL = { SHIFT = true, DEL = true, MARKS = true, ABC = true, SPACE = tr
 -- (each page's keys laid out once: x0 / w in key widths of a ten-key row, its row)
 local LAYOUT = {}
 for name, rows in pairs(ROWS) do
-  local L = { keys = {}, row = {}, x0 = {}, w = {}, first = {}, count = {} }
+  local L = { keys = {}, row = {}, x0 = {}, w = {}, first = {}, count = {}, at = {} }
   for r, keys in ipairs(rows) do
     L.first[r], L.count[r] = #L.keys + 1, #keys
     for c, key in ipairs(keys) do
       local k = #L.keys + 1
-      L.keys[k], L.row[k] = key, r
+      L.keys[k], L.row[k], L.at[key] = key, r, k
       if r == 1 then L.x0[k], L.w[k] = c - 1, 1
       elseif r == 2 then L.x0[k], L.w[k] = c - 0.5, 1
       elseif r == 3 then
@@ -65,6 +68,9 @@ for name, rows in pairs(ROWS) do
   end
   LAYOUT[name] = L
 end
+-- (the page a letter or a mark is on)
+local PAGE_OF = {}
+for name, L in pairs(LAYOUT) do for _, key in ipairs(L.keys) do if not SPECIAL[key] then PAGE_OF[key] = name end end end
 
 local C = {
   ink = { 28, 28, 30 }, soft = { 112, 112, 120 }, faint = { 160, 160, 170 }, white = { 255, 255, 255 },
@@ -115,8 +121,23 @@ return function(K, T)
     if kb.text == "" and kb.page == "lower" then setPage(kb, "upper") end
     return "deleted"
   end
-  function Kb.toggle(kb)
-    setPage(kb, kb.page == "upper" and "lower" or (kb.page == "lower" and "marks" or "upper"))
+  function Kb.toggle(kb, letters)
+    setPage(kb, kb.page == "upper" and "lower" or (kb.page == "lower" and not letters and "marks" or "upper"))
+  end
+  function Kb.key(kb) return LAYOUT[kb.page].keys[kb.cur] end
+  function Kb.put(kb, text, page, key, clock)
+    local was = #kb.text
+    kb.text = text
+    local to = key and PAGE_OF[key] or page
+    if to and to ~= kb.page and LAYOUT[to] then setPage(kb, to) end
+    local at = LAYOUT[kb.page].at
+    -- (the key that changes the page is another one on each)
+    local k = key and (at[key] or (key == "SHIFT" or key == "MARKS") and at.ABC or key == "ABC" and at.SHIFT)
+    if k then kb.cur = k end
+    if #text ~= was then
+      kb.typedK, kb.typedAt = #text > was and k or #text < was and at.DEL or nil, clock or 0
+    end
+    return k ~= nil and k ~= false
   end
   function Kb.toOk(kb)
     local L = LAYOUT[kb.page]

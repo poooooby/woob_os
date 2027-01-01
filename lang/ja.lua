@@ -3037,6 +3037,7 @@ return {
     ["touch.tap"] = "タップで つづける",
     ["dialogue.powder"] = "きのみのこな",
     ["dialogue.floor"] = "かい",
+    ["dialogue.mrPokemon"] = "ポケモンじいさん",
     ["dialogue.savings"] = "ちょきん",
     ["start.pokedex"] = "ずかん",
     ["start.bag"] = "バッグ",

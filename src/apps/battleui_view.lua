@@ -1,5 +1,5 @@
 -- A battle's screen drawn (what's in it: src/battleui.lua): the HP boxes, their words and marks, what they wear
--- (src/battleui_shaders.lua), the commands, the moves, a level's stats. What's said and its answers are the dialogue
+-- (src/battleui_shaders.lua), the commands, the moves, whom a move is for, a level's stats. What's said and its answers are the dialogue
 -- boxes' own drawing (src/apps/dialogue_view.lua).
 --
 --   V = view(K, env, deps)   deps: words (Wd) ; keys (an instance of the battle panel's view: its buttons) ;
@@ -574,7 +574,7 @@ return function(K, env, deps)
     return d
   end
   -- each key's colour and size between asleep and lit, eased
-  local lit, tint, litAt, frameC = { 0, 0, 0, 0 }, { {}, {}, {}, {} }, 0, { 46, 112, 246 }
+  local lit, tint, litAt, frameC = { 0, 0, 0, 0, 0, 0 }, { {}, {}, {}, {}, {}, {} }, 0, { 46, 112, 246 }
   local function wake(i, c, on, dt)
     lit[i] = lit[i] + ((on and 1 or 0) - lit[i]) * min(1, dt * 16)
     local k, d, to = lit[i], deep(c), tint[i]
@@ -631,6 +631,53 @@ return function(K, env, deps)
     curve(1, 1)
     keys.button(km, BACK, x, y, w, h, 4.8, FOE, "back", nil, 11 * f, 0.5, 0.36, 0.95)
     keys.word(m.back, x, y + h * 0.70, 5.8 * f, FOE, "center", w, w - 4)
+  end
+  -- how well a move does, on a plate at ex, ey (word nil: an arrow)
+  local function effMark(eff, effWord, ex, ey, ew, eh, ea)
+    K.themeHold(true)
+    pill(WHITE, ex - 0.6, ey - 0.6, ew + 1.2, eh + 1.2, 2.2, ea)
+    pill(EFF[eff], ex, ey, ew, eh, 1.8, ea)
+    if effWord or eff == 0 then Wd.draw(effWord or "0×", ex, ey + eh / 2, ew < 17 and 3.6 or 4.1, EFF[eff], "center", ew, ew - 1, false, ea)
+    else
+      -- (Limited: better or worse, not by how much)
+      local s = eff > 1 and -1 or 1
+      K.col(WHITE, ea)
+      love.graphics.polygon("fill", K.X(ex + ew / 2 - 2.9), K.Y(ey + eh / 2 - 1.3 * s), K.X(ex + ew / 2 + 2.9), K.Y(ey + eh / 2 - 1.3 * s), K.X(ex + ew / 2), K.Y(ey + eh / 2 + 1.7 * s))
+    end
+    K.themeHold(false)
+  end
+  -- whom a move is for, as they stand: theirs over ours, one that can't be had asleep and no key, nobody there an empty
+  -- place (m.targets[1..cols * 2] { n, sp, on, foe, k (how well it does), word } ; m.cols 2 | 3 a side ; m.whole: it's for all of them at once)
+  local function aims(m, L, kh, t, dt, a)
+    D.box(2, L.y, L.w - 4, L.h, 7.5, NIGHT[1], NIGHT[2], frameC, 2, 0, nil, a)
+    board(2, L.w - 4, L.h)
+    local cols, back = m.cols or 2, m.back and BACK_ROOM or 0
+    local kw = (L.w - 13.2 - back - 1.6 * (cols - 1)) / cols
+    local f = min(1 + (kh / 15 - 1) * 0.6, 1.3)
+    if back > 0 then backKey(m, L, kh, 6.6, f) end
+    local last = cols * 2 + 1
+    for o = 1, last do
+      local i = o == last and m.sel or o
+      local v = m.targets[i]
+      if v and (o == last or i ~= m.sel) then
+        local on = v.on and (m.whole or i == m.sel) or false
+        local c, k = wake(i, not v.on and FOE or v.foe and LOW or MINE, on, dt)
+        local g = grow(k)
+        local x, y = 6.6 + back + (i - 1) % cols * (kw + 1.6) - g, L.y + 3.8 + floor((i - 1) / cols) * (kh + 3) - g
+        local w, h = kw + g * 2, kh + g * 2
+        if v.n then
+          local there = v.on and 1 or 0.5
+          curve(i > cols and 2 or 1, 2)
+          keys.button(km, v.on and i or nil, x, y, w, h, 4.8, c, "ball", nil, h * 1.1, 0.9, 0.56, 0.12 + 0.06 * k, m.whole and v.on and 1 or nil)
+          local drop, clear = keys.key()
+          local size = min(h + 3, 19 * f)
+          if env.monIcon and v.sp then env.monIcon(v.sp, x + 2.5, y + h / 2 - size * 0.56 + drop, size, 0, 1, 1, 1, there * clear * a) end
+          local mark = v.on and v.k and EFF[v.k] and (cols > 2 and 14 or 17) or 0
+          keys.word(v.n, x + size + 4, y + h / 2, (cols > 2 and 5.6 or 6.6) * f + 0.4 * k, c, nil, nil, w - size - 9 - (mark > 0 and mark + 3 or 0), false, there)
+          if mark > 0 then effMark(v.k, v.word, x + w - mark - 5, y + h / 2 - 2.7 + drop, mark, 5.4, a * clear) end
+        else pill(WELL, x, y, w, h, 4.8, 0.5 * a) end
+      end
+    end
   end
   -- (m.ball: the last Ball's key at the commands' right ; the question's box that much narrower, its words with it)
   V.BALL_ROOM = 20
@@ -692,6 +739,7 @@ return function(K, env, deps)
           end
         end
       end
+    elseif m.kind == "target" then aims(m, L, kh, t, dt, a)
     else
       D.box(2, L.y, L.w - 4, L.h, 7.5, NIGHT[1], NIGHT[2], frameC, 2, 0, nil, a)
       board(2, L.w - 4, L.h)
@@ -735,21 +783,10 @@ return function(K, env, deps)
             keys.word(v.pp, x + 19, y + h / 2 + 4.3 * f + apart, 4.3 * f, c, nil, nil, 44)
             if v.eff and EFF[v.eff] then
               local drop, clear = keys.key()
-              K.themeHold(true)
               -- (on a narrower key, others beside the moves: smaller and lower, clear of the name)
               local slight = kw < 84
               local ew, eh = slight and 14 or 17, slight and 4.6 or 5.4
-              local ex, ey, ea = x + w - ew - (slight and 4 or 6), y + h - eh - (slight and 1.2 or 2) + drop, a * clear
-              pill(WHITE, ex - 0.6, ey - 0.6, ew + 1.2, eh + 1.2, 2.2, ea)
-              pill(EFF[v.eff], ex, ey, ew, eh, 1.8, ea)
-              if v.effWord or v.eff == 0 then Wd.draw(v.effWord or "0×", ex, ey + eh / 2, slight and 3.6 or 4.1, EFF[v.eff], "center", ew, ew - 1, false, ea)
-              else
-                -- (Limited: better or worse, not by how much)
-                local s = v.eff > 1 and -1 or 1
-                K.col(WHITE, ea)
-                love.graphics.polygon("fill", K.X(ex + ew / 2 - 2.9), K.Y(ey + eh / 2 - 1.3 * s), K.X(ex + ew / 2 + 2.9), K.Y(ey + eh / 2 - 1.3 * s), K.X(ex + ew / 2), K.Y(ey + eh / 2 + 1.7 * s))
-              end
-              K.themeHold(false)
+              effMark(v.eff, v.effWord, x + w - ew - (slight and 4 or 6), y + h - eh - (slight and 1.2 or 2) + drop, ew, eh, a * clear)
             end
           end
         end

@@ -352,6 +352,26 @@ T.eq(m.sel, V.PARTY, "down, round to the top")
 step("b")
 T.check(not SM.open, "B: put away")
 
+-- ------- Kanto Gear shows the game's own list: its cursor and the ring are one
+open()
+local function rowOf(id) for i, e in ipairs(SM.ENTRIES) do if e.id == id then return i end end end
+m.sel = V.TILE + 1
+step()
+step("right")
+T.eq(SM.ENTRIES[SM.cursor].id, m.tiles[2].id, "a step of the ring: the game's cursor there")
+SM.cursor = rowOf("option")
+step()
+T.eq(m.tiles[m.sel - V.TILE] and m.tiles[m.sel - V.TILE].id, "option", "the game's cursor moved: the ring there")
+SM.cursor = rowOf("bag")
+step()
+T.eq(m.tiles[m.sel - V.TILE] and m.tiles[m.sel - V.TILE].id, "bag", "and on to another")
+SM.cursor = rowOf("save")
+step()
+T.eq(m.sel, V.SAVE, "on SAVE, a key of its own")
+SM.cursor = rowOf("bag")
+step("a")
+T.eq(did[#did], "bag", "put on a row and A at once, as a touch there is: that row")
+
 -- ------- the title screen's question
 open()
 tap(idOf("exit"))

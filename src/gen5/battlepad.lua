@@ -35,13 +35,13 @@ return function(H, Gd, deps)
   end
 
   local st, scene, press = nil, nil, nil
-  local upAt, shownAt, sceneAt, ballsAt, aimAt = -10, -10, -10, -10, -10
+  local upAt, shownAt, sceneAt, ballsAt = -10, -10, -10, -10
   local focus, failed, pressing, afterWords = false, false, false, false
   local sizeW, sizeH = nil, nil
   local AREA = { 0, 0, 1, 1 }
   local foes, lit = {}, { GREY, GREY }
   local M = { scene = "wait", sel = 1, focus = false, c1 = { 120, 124, 140 }, c2 = { 120, 124, 140 }, mine = {}, labels = nil,
-              moves = { {}, {}, {}, {} }, nMoves = 0, targets = { {}, {}, {}, {}, {}, {} }, cols = 2, choices = nil, nChoices = 0,
+              moves = { {}, {}, {}, {} }, nMoves = 0, targets = {}, cols = 2, choices = nil, nChoices = 0,
               effWords = {}, back = "", tap = "", skip = "", gim = { n = 0 }, gimWord = "", balls = true, canBack = false,
               extras = { "", "" }, nExtras = 0, dead = nil }
 
@@ -110,29 +110,6 @@ return function(H, Gd, deps)
     end
     M.foes = foes[1] and foes or nil
   end
-  -- everyone who's there, as they stand on the screen ; a rotation battle's only the one in front can be aimed at
-  local function aims(b, got)
-    local F = form()
-    M.cols = b.format == 2 and 3 or 2
-    for i = 1, 6 do local v = M.targets[i] v.n, v.sp, v.on, v.k, v.pick, v.foe = nil, nil, false, nil, nil, i <= M.cols end
-    local mv = b.hero.moves[got.ask.sel]
-    local move = mv and b:move(mv.id)
-    local function put(mon, pick)
-      local x, y = F.panel(b, mon)
-      local v = M.targets[(y - 1) * M.cols + x]
-      if not v or x > M.cols then return end
-      v.n, v.sp = b:label(mon), mon.id
-      if pick then
-        v.on, v.pick = true, b.whole and 1 or pick
-        v.k = v.foe and move and not b.used[mon] and got.against(b, move, mon, M.eff, got.ask.moves[got.ask.sel].over) or nil
-      end
-    end
-    if b.format ~= 3 then
-      for _, mon in ipairs(b.enemies or {}) do if mon.hp > 0 then put(mon) end end
-      for _, mon in ipairs(b.allies or {}) do if mon.hp > 0 then put(mon) end end
-    end
-    for i, mon in ipairs(b.picks) do put(mon, i) end
-  end
   -- what's asked, on our buttons
   local function read(b, got)
     local ask = got.ask
@@ -150,10 +127,7 @@ return function(H, Gd, deps)
       if v.t ~= from.type then v.t, v.tn = from.type, shout(tostring(T("type." .. from.type) or "")) end
       v.n, v.empty, v.k, v.none = from.name, from.off or v.dry, from.eff, from.name == "" or nil
     end
-    if b.mode == "target" and b.picks and now() - aimAt > 0.2 then
-      aimAt = now()
-      aims(b, got)
-    end
+    M.targets, M.cols = ask.targets, ask.cols
     M.choices, M.nChoices = got.choices, got.nChoices
     if ask.gim then M.gim, M.gimWord, M.gimShort = ask.gim, ask.gimWord, ask.gimLines[2] and ask.gimLines[1] or nil end
   end
@@ -268,7 +242,7 @@ return function(H, Gd, deps)
     sizeW, sizeH = vp.width, vp.height
     local got = deps.read(b)
     local s = ASKS[b.mode] or "wait"
-    if s ~= scene then afterWords, scene, sceneAt, aimAt = scene == "wait", s, t, -10 end
+    if s ~= scene then afterWords, scene, sceneAt = scene == "wait", s, t end
     if t - ballsAt > 0.5 or t < ballsAt then ballsAt = t balls(b) end
     read(b, got)
     M.scene, M.focus, M.sel = s, focus, selOf(b)

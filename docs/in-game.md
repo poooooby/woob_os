@@ -72,6 +72,8 @@ on:
   their own, over whatever condition it has. On HeartGold, SoulSilver, Black and White, what your Pokémon can do has a
   button right of its moves: tap it or press R, and L for the next one when there's more than one.
 
+In a double or triple battle, a move brings up whom it's for: tap a name, or the Pokémon's own box.
+
 The boxes grow and shrink with the window, and [UI Scale](options.md) makes them smaller or bigger, on a phone Phone UI
 Scale.
 

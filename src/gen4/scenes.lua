@@ -23,7 +23,7 @@ return function(H, Gd, deps)
   local function nothing() end
   local function on(kind)
     local g = H.game()
-    return g ~= nil and not g.dualScreen and deps.on(kind) == true and Sh.openScene ~= nil
+    return g ~= nil and not H.both(g) and deps.on(kind) == true and Sh.openScene ~= nil
   end
   -- (free for a scene of ours; one still on its way out ended now, before the next one's job)
   local function free()

@@ -68,7 +68,8 @@ local function noop() end
 local wanted = true
 local PV = { PARTY = 1, SAVE = 2, CLOSE = 3, YES = 4, NO = 5, LESS = 6, MORE = 7, TILE = 100, COLS = 3 }
 local finger, drawn = nil, 0
-function PV.layout() return { side = false } end
+local laid
+function PV.layout(...) laid = { ... } return { side = false } end
 function PV.draw() drawn = drawn + 1 end
 function PV.hitAt() return finger end
 function PV.inside() return finger ~= nil end
@@ -76,10 +77,11 @@ function PV.unit(x, y) return x, y end
 function PV.grid() return 3, 3, 30, 40 end
 function PV.slotAt() return 1 end
 function PV.flush() end
-local order
+local order, room
 local Fm = load("src/gen4/startpad.lua")(H, Gd, { T = T, wanted = function() return wanted end })
 local d = { K = {}, T = T, view = PV, now = function() return clock end, on = function() return wanted end, note = Fm.note,
             hp = function(mon) return Gd.hp(mon), Gd.maxHp(mon) end, egg = Gd.isEgg, order = function() return order end,
+            safe = function() if room then return 0, 0, room[1], room[2] end end,
             saveOrder = function(s) order = s end, log = function(...) print("warn", string.format(...)) end }
 local Sp, Sv = load("src/startpad.lua")(Fm.engine, d), load("src/savepad.lua")(Fm.engine, d)
 local Menu = require("src.core.game4.FieldMenu")
@@ -159,6 +161,35 @@ check("the title screen: the game asks", game.menu == nil and type(said) == "fun
 said(false)
 check("no: the menu again", game.menu ~= nil)
 
+-- Kanto Gear shows the game's menu on its screen: one cursor, whichever screen it's moved on
+do
+  game.options = { dualScreen = false, screensPicked = true }
+  open()
+  local m, sm = Sp.state().m, game.menu
+  local SM = Fm.engine("src.ui.game3.start_menu") or Fm.engine("start_menu")
+  local function place(id) for _, e in ipairs(SM.ENTRIES) do if e.id == id then return e.place end end end
+  local was = sm.cursor
+  key("up") key("up")
+  check("a step of the ring moves the game's cursor", sm.cursor ~= was and SM.ENTRIES[SM.cursor].place == sm.cursor, sm.cursor)
+  -- (a touch: the second screen lent for it, the cursor put on the row, then A)
+  game.dualScreen = true
+  sm.cursor = place("pokedex")
+  sm:action(game, "z")
+  game.dualScreen = false
+  step(3)
+  check("a row touched there is the one that opens", game.menu ~= nil and game.menu.panel ~= nil and sm.cursor == place("pokedex"), sm.cursor)
+  check("and the ring's on it", m.sel == (tileOf("pokedex")), m.sel)
+  game.menu.panel = nil step(40)
+  check("ours again, not the game's for having been lent a screen", Sp.isUp())
+  key("x")
+  -- (the two in one window: the phone's safe area is the whole of it, the game's part the top of it)
+  room = { VP.width, VP.height * 2 }
+  open()
+  check("laid out on the game's part of the window", laid[5] == VP.width and laid[6] == VP.height, laid[6])
+  room = nil
+  key("x")
+end
+
 -- the registered items, another mod's row
 require("src.core.game4.Profile").get(p, "registered")[1] = 450
 local modded, closed
@@ -214,7 +245,7 @@ tap(PV.SAVE)
 check("and on", till(function() return game.menu == nil end) and said == "disk")
 
 -- ------- the game's own
-game.dualScreen = true
+game.dualScreen, game.options = true, { dualScreen = true }
 game.menu = Menu.new(game) step(5)
 check("both screens shown: the game's own menu", not Sp.isUp() and not game.menu.overField)
 game.menu, game.dualScreen = nil, false

@@ -3044,6 +3044,7 @@ return {
     ["touch.tap"] = "Trykk for å fortsette",
     ["dialogue.powder"] = "Bærpulver",
     ["dialogue.floor"] = "Etasje",
+    ["dialogue.mrPokemon"] = "Mr. Pokémon",
     ["dialogue.savings"] = "Sparepenger",
     ["start.pokedex"] = "Pokédex",
     ["start.bag"] = "Veske",

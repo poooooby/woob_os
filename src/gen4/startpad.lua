@@ -11,7 +11,8 @@
 -- It decides nothing: a row puts the game's cursor on its button and presses A in the game's own menu. What that menu
 -- keeps beside its buttons -- the Running Shoes' switch, the two registered items, other mods' entries (the game shows
 -- those under OPTIONS) -- are rows here too, so nothing is out of a finger's reach.
--- Both screens shown: the lower one has the game's menu all the time, and it's left alone.
+-- Both screens shown: the lower one has the game's menu all the time, and it's left alone. Kanto Gear shows that menu on
+-- its own screen: it's drawn there as the game draws it, and its cursor and the sheet's ring are the same one.
 
 local DEX, PARTY, BAG, GEAR, CARD, SAVE, OPTIONS, EXIT, RETIRE = 1, 2, 3, 4, 5, 6, 7, 8, 9
 local ID = { [DEX] = "pokedex", [PARTY] = "pokemon", [BAG] = "bag", [GEAR] = "pokegear", [CARD] = "trainer", [SAVE] = "save",
@@ -42,7 +43,7 @@ return function(H, Gd, deps)
   -- the game's menu and what of it is up: "menu", "save", or nil
   local function at()
     local g = H.game()
-    if type(g) ~= "table" or g.dualScreen or g.title or g.battle or g.pc or g.namingScreen or g.fieldPanel then return nil end
+    if type(g) ~= "table" or H.both(g) or g.title or g.battle or g.pc or g.namingScreen or g.fieldPanel then return nil end
     local m = g.menu
     if type(m) ~= "table" or getmetatable(m) ~= Menu() or m.panel or m.recomp then return nil end
     return m.saving and "save" or "menu", m, g
@@ -83,6 +84,32 @@ return function(H, Gd, deps)
     return out
   end
 
+  -- (its word changed where it stands: the list, and where it's scrolled to, stay)
+  local running = nil
+  local function shoes(run)
+    if running == run then return end
+    running = run
+    for _, e in ipairs(SM.ENTRIES) do
+      if e.shoes then
+        e.label = T(run and "start.run_on" or "start.run_off")
+        local s = impl.start and impl.start.state()
+        for _, t in ipairs(s and s.m.tiles or {}) do
+          if t.id == "shoes" then t.label = deps.upper and deps.upper(e.label) or e.label:upper() end
+        end
+      end
+    end
+  end
+  -- the game's cursor on the button ours is on, and ours on the one touched on Kanto Gear
+  local theirs, mine = nil, nil
+  local function pair(m)
+    if m.cursor ~= theirs then
+      for i, e in ipairs(SM.ENTRIES) do if e.place == m.cursor then SM.cursor = i end end
+    elseif SM.cursor ~= mine then
+      local e = SM.ENTRIES[SM.cursor]
+      if e and e.place then m.cursor = e.place end
+    end
+    theirs, mine = m.cursor, SM.cursor
+  end
   local function sync()
     local what, m, g = at()
     SM.open, SV.open = what ~= nil, what == "save"
@@ -90,9 +117,10 @@ return function(H, Gd, deps)
     if builtFor ~= m or builtIcons ~= m.icons then
       builtFor, builtIcons = m, m.icons
       SM.ENTRIES = rows(m, g)
-      SM.cursor = 1
-      for i, e in ipairs(SM.ENTRIES) do if e.place == m.cursor then SM.cursor = i end end
+      SM.cursor, theirs, running = 1, nil, g.player.run
     end
+    pair(m)
+    shoes(g.player.run)
     SM._session.party = g.player.party
     if what == "save" and saving ~= m.saving then SV.show(m, g) end
   end
@@ -136,12 +164,7 @@ return function(H, Gd, deps)
     elseif e.shoes then
       g.player.run = not g.player.run
       H.sfx(SHOES)
-      -- (its word changed where it stands: the list, and where it's scrolled to, stay)
-      e.label = T(g.player.run and "start.run_on" or "start.run_off")
-      local s = impl.start and impl.start.state()
-      for _, t in ipairs(s and s.m.tiles or {}) do
-        if t.id == "shoes" then t.label = deps.upper and deps.upper(e.label) or e.label:upper() end
-      end
+      shoes(g.player.run)
     elseif e.item then
       g.menu = nil
       return H.engine("src.core.game4.field.Registered").use(g, e.item)
@@ -205,7 +228,7 @@ return function(H, Gd, deps)
         s:action("z")
         answer = nil
       end
-    end
+    elseif s and s.prompt and sent ~= SV._phase then s.prompt.no = SV.cursor == 2 end
     return own.update(m, dt)
   end
   function SV.draw()
@@ -241,7 +264,7 @@ return function(H, Gd, deps)
   function on.new(inner, g, ...)
     H.padRow = nil
     local m = inner(g, ...)
-    if not g.dualScreen and deps.wanted() then
+    if not H.both(g) and deps.wanted() then
       keys.left, keys.right, keys.select = nil, nil, nil
       builtFor = nil
       SM.show()
@@ -284,7 +307,7 @@ return function(H, Gd, deps)
   end
   function on.draw(inner, m, g)
     local what, up = at()
-    if what and up == m then return (what == "save" and SV or SM).draw() end
+    if what and up == m and not g.dualScreen then return (what == "save" and SV or SM).draw() end
     return inner(m, g)
   end
   function Fm.wrap(Sp, Sv)

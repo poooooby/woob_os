@@ -276,10 +276,41 @@ return function(engine, deps)
     return not same
   end
 
+  -- a double battle's four, as they stand (list[i], i as in SPOT): who may be aimed at, how well the move does on each
+  local function readAims(Ui, b, who, list)
+    local State, P = engine("src.core.game3.battle.state"), engine("src.core.game3.pokemon")
+    local Moves, mon, slot = engine("src.core.game3.battle.moves"), who and who.mon, Ui._target.slot
+    local mv = mon and mon.moves and mon.moves[slot]
+    local def = mv and Moves and call(Moves.get, mv)
+    -- (the user itself: only for a move that may pick it)
+    local own = def and floor((tonumber(def.target) or 0) / 2) % 2 == 1
+    for i = 1, 4 do
+      local id, v = SPOT[i], list[i]
+      local x = State and State.battler(b, id)
+      local here = x and x.mon and not call(State.isAbsent, b, id)
+      v.id, v.foe = id, id % 2 == 1
+      v.n = here and nameOf(x.mon) or nil
+      v.sp = here and P and call(P.speciesOf, x.mon) or nil
+      v.on = here and (id ~= Ui._target.battler or own) and true or false
+      v.k = v.on and v.foe and effect(b, who, slot, def, x) or nil
+    end
+  end
+  -- a direction among those four: the game's own cursor goes where it points
+  local function aimTo(Ui, list, dir)
+    local at = SPOT_OF[Ui._target.cursor] or 1
+    local to = (dir == "left" or dir == "right") and (at % 2 == 1 and at + 1 or at - 1) or (at <= 2 and at + 2 or at - 2)
+    local side = dir == "left" and at % 2 == 1 or dir == "right" and at % 2 == 0
+      or dir == "up" and at <= 2 or dir == "down" and at > 2
+    if not side and not list[to].on and (dir == "up" or dir == "down") then to = to % 2 == 1 and to + 1 or to - 1 end
+    if not side and list[to].on then
+      Ui._target.cursor, Ui._target.hidden, Ui._target.blinkCounter = SPOT[to], false, 8
+      deps.se("ui.move")
+    end
+  end
+
   -- the state drawn, made again when what's asked changes and twice a second (HP, PP, a status)
   local function read(Ui, b, t)
-    local State, P = engine("src.core.game3.battle.state"), engine("src.core.game3.pokemon")
-    local Moves = engine("src.core.game3.battle.moves")
+    local P = engine("src.core.game3.pokemon")
     local who = active(Ui, b)
     local mon = who and who.mon
     M.eff = deps.eff()
@@ -314,23 +345,7 @@ return function(engine, deps)
     end
     M.canBack = b.double and Ui._active == 2 and not (b.absent and b.absent[0]) and not b.multi or false
     if t - movesAt > FRESH then readMoves(Ui, b, who) end
-    if Ui._target then
-      local slot = Ui._target.slot
-      local mv = mon and mon.moves and mon.moves[slot]
-      local def = mv and Moves and call(Moves.get, mv)
-      -- (the user itself: only for a move that may pick it)
-      local own = def and floor((tonumber(def.target) or 0) / 2) % 2 == 1
-      for i = 1, 4 do
-        local id, v = SPOT[i], M.targets[i]
-        local x = State and State.battler(b, id)
-        local here = x and x.mon and not call(State.isAbsent, b, id)
-        v.id, v.foe = id, id % 2 == 1
-        v.n = here and nameOf(x.mon) or nil
-        v.sp = here and P and call(P.speciesOf, x.mon) or nil
-        v.on = here and (id ~= Ui._target.battler or own) and true or false
-        v.k = v.on and v.foe and effect(b, who, slot, def, x) or nil
-      end
-    end
+    if Ui._target then readAims(Ui, b, who, M.targets) end
   end
 
   -- ------- each frame
@@ -774,15 +789,7 @@ return function(engine, deps)
       end
       return feed(inner, input, nil, false, ...)
     elseif s == "target" then
-      local at = SPOT_OF[Ui._target.cursor] or 1
-      local to = (dir == "left" or dir == "right") and (at % 2 == 1 and at + 1 or at - 1) or (at <= 2 and at + 2 or at - 2)
-      local side = dir == "left" and at % 2 == 1 or dir == "right" and at % 2 == 0
-        or dir == "up" and at <= 2 or dir == "down" and at > 2
-      if not side and not M.targets[to].on and (dir == "up" or dir == "down") then to = to % 2 == 1 and to + 1 or to - 1 end
-      if not side and M.targets[to].on then
-        Ui._target.cursor, Ui._target.hidden, Ui._target.blinkCounter = SPOT[to], false, 8
-        deps.se("ui.move")
-      end
+      aimTo(Ui, M.targets, dir)
       return feed(inner, input, nil, false, ...)
     elseif s == "choice" and M.nChoices <= 2 and (dir == "left" or dir == "right") then
       return feed(inner, input, dir == "left" and "up" or "down", false, ...)
@@ -907,6 +914,6 @@ return function(engine, deps)
   -- (the gimmick's button is on the panel now: the other mods' own stands back)
   -- (under OmniUI theirs is in its console, and stays)
   function Bp.hosting() return Bp.isUp() and not omni and scene == "moves" and (M.gim.kind ~= nil or M.from ~= nil) end
-  Bp.effect, Bp.NAV, Bp.SPOT = effect, NAV, SPOT
+  Bp.effect, Bp.NAV, Bp.SPOT, Bp.SPOT_OF, Bp.aims, Bp.aimTo, Bp.dirOf = effect, NAV, SPOT, SPOT_OF, readAims, aimTo, dirOf
   return Bp
 end
