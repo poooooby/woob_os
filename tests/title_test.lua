@@ -303,6 +303,122 @@ for name, vp in pairs({ tall = TALL, wide = WIDE }) do
   T.check(k < 0.5, ("the title, %s: %.2f KB a frame"):format(name, k))
 end
 
+-- ------- the game's name or its logo, and the legend: never one over the other. A picture that fills its square
+-- (Ho-Oh's wings did, over "HeartGold Version"), the longest name there is, in every shape, with a save and without
+do
+  local E, Kt = X.env, X.kit
+  local draw0, measure0, dims0 = E.dexSprite.draw, E.dexSprite.measure, G.getDimensions
+  local box, sprite, name, font, mark
+  local LOGOS = { { image = {}, w = 228, h = 121 }, { image = {}, w = 146, h = 56 } }
+  E.dexSprite.draw = function(_, cx, cy, size) sprite = { cx + box.fx0 * size, cy + box.fy0 * size, cx + box.fx1 * size, cy + box.fy1 * size } end
+  E.dexSprite.measure = function() return box end
+  G.setFont = function(f) font = f end
+  G.print = function(s, x, y)
+    if s == Ti.state().m.title then name = { (x - Kt.ox) / Kt.sc, (y - Kt.oy) / Kt.sc, font:getWidth(s) / Kt.sc } end
+  end
+  G.printf = function(s, x, y, w)
+    local fw = font:getWidth(s)
+    if s == Ti.state().m.title then name = { (x + (w - fw) / 2 - Kt.ox) / Kt.sc, (y - Kt.oy) / Kt.sc, fw / Kt.sc } end
+  end
+  G.draw = function(image, x, y, _, k)
+    local l = Ti.state().m.logo
+    if l and image == l.image then mark = { (x - Kt.ox) / Kt.sc, (y - Kt.oy) / Kt.sc, l.w * k / Kt.sc, l.h * k / Kt.sc } end
+  end
+  local both = list
+  for _, shape in ipairs({ { 1024, 768 }, { 1280, 720 }, { 2400, 1080 }, { 2400, 1080, true }, { 1280, 720, true }, { 1080, 2400 },
+                           { 1080, 2000, true }, { 768, 1024 } }) do
+    Kt.setPhone(function() return shape[3] == true end)
+    G.getDimensions = function() return shape[1], shape[2] end
+    for _, saved in ipairs({ true, false }) do
+      for _, b in ipairs({ { fx0 = -0.5, fy0 = -0.5, fx1 = 0.5, fy1 = 0.5 }, { fx0 = -0.3, fy0 = -0.1, fx1 = 0.4, fy1 = 0.5 } }) do
+        list = saved and both or { both[2], both[3] }
+        box = b
+        toTitle()
+        framesOf(Ng, 2)
+        local vp = { width = shape[1], height = shape[2], gameX = 0, gameY = 0, gameWidth = shape[1], gameHeight = shape[2], scale = 3 }
+        framesOf(Ti, 90, vp)
+        local m = Ti.state().m
+        local what = ("%dx%d%s%s, a picture %s"):format(shape[1], shape[2], shape[3] and " (a phone)" or "", saved and "" or " without a save",
+          b.fy0 == -0.5 and "to its edges" or "low in its square")
+        m.title, m.logo, sprite, name, mark = "SoulSilver Version!", nil, nil, nil, nil
+        framesOf(Ti, 1, vp)
+        T.check(sprite and name and not mark, what .. ": the name in letters")
+        if sprite and name then
+          T.check(name[1] + name[3] <= sprite[1] or sprite[2] >= 22,
+            ("%s: the name ends at %.0f, the picture from %.0f, %.0f down"):format(what, name[1] + name[3], sprite[1], sprite[2]))
+          T.check(name[3] >= 50, ("%s: and still a title (%.0f units)"):format(what, name[3]))
+        end
+        for _, l in ipairs(LOGOS) do
+          m.logo, sprite, name, mark = l, nil, nil, nil
+          framesOf(Ti, 1, vp)
+          T.check(sprite and mark and not name, what .. ": the logo in its place")
+          if sprite and mark then
+            T.check(mark[1] + mark[3] <= sprite[1] + 0.5 or sprite[3] <= mark[1] + 0.5 or mark[2] + mark[4] <= sprite[2] + 0.5,
+              ("%s: the logo %.0f,%.0f %.0fx%.0f clear of the picture %.0f,%.0f to %.0f,%.0f"):format(what, mark[1], mark[2], mark[3], mark[4],
+                sprite[1], sprite[2], sprite[3], sprite[4]))
+            T.check(mark[3] >= 40 and mark[1] >= 0 and mark[2] >= 0, ("%s: big enough, on the page (%.0f units)"):format(what, mark[3]))
+          end
+        end
+        m.logo = nil
+      end
+    end
+  end
+  Kt.setPhone(function() return false end)
+  list = both
+  G.print, G.printf, G.setFont, G.draw = nil, nil, nil, nil
+  G.getDimensions = dims0
+  E.dexSprite.draw, E.dexSprite.measure = draw0, measure0
+  T.check(not Ti.state().failed, "and nothing failed")
+  toTitle()
+  framesOf(Ti, 2)
+end
+
+-- ------- the logo read from the game's picture (src/titlelogo.lua): put together, its flat sky taken out, cut to what's drawn
+do
+  local function data(w, h)
+    local d = { p = {} }
+    function d:getPixel(x, y) local q = self.p[y * w + x] if q then return q[1], q[2], q[3], q[4] end return 0, 0, 0, 0 end
+    function d:setPixel(x, y, r, g, b, a) self.p[y * w + x] = { r, g, b, a } end
+    function d:release() end
+    return d
+  end
+  -- (a picture: a colour for each dot, or none)
+  local function image(w, h, at) return { getDimensions = function() return w, h end, at = at, w = w, h = h } end
+  local target, made
+  G.newCanvas = function(w, h) local d = data(w, h) return { d = d, newImageData = function() return d end, release = noop } end
+  G.setCanvas = function(c) target = c and c.d or nil end
+  G.draw = function(img, x, y)
+    for v = 0, img.h - 1 do for u = 0, img.w - 1 do
+      local r, g, b = img.at(u, v)
+      if r then target:setPixel(x + u, y + v, r, g, b, 1) end
+    end end
+  end
+  G.newImage = function(d) made = d return { setFilter = noop, release = noop } end
+  love.image = { newImageData = data }
+  local Lg = X.titleLogo
+  T.check(Lg ~= nil, "the logo's reader")
+  -- (an "o" on a flat sky, its middle sky too)
+  local function ring(u, v) return not (u >= 30 and u < 50 and v >= 20 and v < 30) and u >= 10 and u < 70 and v >= 8 and v < 40 end
+  local sky = image(80, 56, function(u, v) if ring(u, v) then return 1, 0.5, 0 end return 0.4, 0.6, 1 end)
+  local l = Lg.get("a", function() return { { sky, 0, 0 } }, true end)
+  T.check(l and l.w == 62 and l.h == 34, "cut to what's drawn, a dot of room round it")
+  local _, _, _, a1 = made:getPixel(1, 1)
+  local r0, g0, _, a0 = made:getPixel(0, 0)
+  local _, _, _, a2 = made:getPixel(25, 16)
+  T.check(a1 == 1 and a0 == 0 and a2 == 0, "the sky gone, in its middle too")
+  T.check(r0 == 1 and g0 == 0.5, "the room round it in its edge's colour: no dark seam")
+  T.check(Lg.get("a", error) == l, "read once a game")
+  Lg.flush()
+  local half = image(40, 30, function() return 1, 1, 1 end)
+  l = Lg.get("b", function() return { { half, 0, 0 }, { half, 60, 20 } } end)
+  T.check(l and l.w == 102 and l.h == 52, "two parts, each in its place")
+  T.check(Lg.get("c", function() return { { image(80, 40, function() return 1, 1, 1 end), 0, 0 } } end) == nil, "a full block: no logo")
+  T.check(Lg.get("d", function() return { { nil, 0, 0 } } end) == nil and Lg.get("e", function() error("x") end) == nil
+    and Lg.get("f", function() return nil end) == nil, "nothing to read: the name in letters")
+  Lg.flush()
+  G.newCanvas, G.setCanvas, G.draw, G.newImage, love.image = nil, nil, nil, nil, nil
+end
+
 -- ------- broken, the game's own
 speech()
 framesOf(Ng, 5)

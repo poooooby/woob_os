@@ -6,7 +6,7 @@
 --                            (src/title_shaders.lua), tag (startpad_view's P.tag), log(fmt, ...)
 --   P.draw(G, vp, sx, sy, sw, sh, m, t)   the safe area, window units ; P.tall(vp) ; P.hitAt(x, y) ; P.at(id) ; P.flush()
 --
--- m: rows[i] { id, word }, n, has (the first is Continue), sel, focus, tall, lines ; card (src/title_gen3.lua's
+-- m: logo { image, w, h } (src/titlelogo.lua: the game's own, in place of `title`) ; rows[i] { id, word }, n, has (the first is Continue), sel, focus, tall, lines ; card (src/title_gen3.lua's
 --   port.card and stats[i] { label, value }) ; game, title ; scene "menu" | "ask" | "say" ; ask, yes, no, ok, words,
 --   done, askSel, askAt ; enter 0..1, white, dark 0..1, sweep, step, pressId, pressK, go { row }
 -- Ids: 1..n the rows ; 21 / 22 the question's yes / no ; 23 OK
@@ -92,23 +92,33 @@ return function(K, env, deps)
 
   -- the legend: its middle at cx, cy, `size` units across ; a glow under it, a hop when a row's chosen
   local legendOf, spOf
-  local function legend(look, cx, cy, size, m, t)
+  local WHOLE = { fx0 = -0.5, fy0 = -0.5, fx1 = 0.5, fy1 = 0.5 }
+  -- (who it is ; -> where its drawn pixels sit in its square, as fractions of it, nil with nobody to draw)
+  local function legendArt(look)
     if legendOf ~= look[6] then
       legendOf = look[6]
       local ok, sp = pcall(env.speciesOf or error, look[6])
       spOf = ok and sp or nil
       if spOf and env.dexSprite then pcall(env.dexSprite.start, spOf, false) end
     end
+    if not (spOf and env.dexSprite) then return nil end
+    local ok, b = pcall(env.dexSprite.measure or error, spOf)
+    return ok and b or WHOLE
+  end
+  -- (the size it's drawn at for a size asked: whole dots of the game's picture)
+  local function legendSize(size)
+    local u = 64 / K.sc
+    return max(1, floor(size / u + 0.35)) * u
+  end
+  -- (size: as legendSize has it, or `within`)
+  local function legend(cx, cy, size, m, t)
     if not (spOf and env.dexSprite) then return end
     local e = K.outCubic(m.enter * 1.25)
     if e <= 0 then return end
     local go = m.go and m.go.id == "pick" and (t - m.go.at) or nil
-    -- (at whole dots of the game's picture)
-    local u = 64 / K.sc
-    local n = max(1, floor(size / u + 0.35))
     local dx = (1 - e) * (m.tall and 0 or 46)
     local dy = (1 - e) * (m.tall and -20 or 0) + sin(t * 1.1) * 1.3
-    env.dexSprite.draw(spOf, cx + dx, cy + dy, n * u, t, go and m.go.at or nil, go and 1 + 0.10 * K.outCubic(go / 0.25) or 1, e)
+    env.dexSprite.draw(spOf, cx + dx, cy + dy, size, t, go and m.go.at or nil, go and 1 + 0.10 * K.outCubic(go / 0.25) or 1, e)
     K.rescissor()
   end
 
@@ -312,6 +322,37 @@ return function(K, env, deps)
     K.themeHold(false)
   end
 
+  -- the game's own logo: as big as fits a box w x h (whole dots when they're near), then drawn in it
+  local function logoSize(m, w, h)
+    local l = m.logo
+    local k = min(w / l.w, h / l.h) * K.sc
+    local whole = floor(k)
+    if whole >= 1 and k - whole < whole * 0.10 then k = whole end
+    return l.w * k / K.sc, l.h * k / K.sc
+  end
+  local DOTS = { 0, 0 }
+  local function logo(G, m, x, y, w)
+    local l = m.logo
+    local e = K.outCubic(min(1, m.enter * 1.6))
+    local k = w * K.sc / l.w
+    if made.LOGO == nil then
+      local ok, s = pcall(function() return G.newShader(S.LOGO) end)
+      if not ok then log("the logo's edges: %s", tostring(s)) end
+      made.LOGO = ok and type(s) == "userdata" and s or false
+    end
+    local s = made.LOGO
+    if s then
+      DOTS[1], DOTS[2] = l.w, l.h
+      s:send("texSize", DOTS)
+      s:send("k", k)
+      G.setShader(s)
+    end
+    G.setColor(1, 1, 1, e)
+    G.draw(l.image, floor(K.X(x - (m.tall and 0 or (1 - e) * 20)) + 0.5), floor(K.Y(y - (m.tall and (1 - e) * 10 or 0)) + 0.5), 0, k, k)
+    if s then G.setShader() end
+    G.setColor(1, 1, 1, 1)
+  end
+
   -- whose screen this is, small in the bottom right corner, under the keys ; M the page's margin
   local who = "WoobOS" .. (env.version and " v" .. env.version or "")
   local function mark(pw, ph, M, a)
@@ -366,7 +407,65 @@ return function(K, env, deps)
     end
   end
 
+  -- where the logo goes, and what makes room for it: over the card (wide, the legend standing on the keys), over the
+  -- legend or beside it (upright), beside it with no card -- never one over the other.
+  -- b: the legend's drawn pixels -> lx, ly, lw, its cx, cy, size, the card's y, w, h ; nil: no room, the name in letters
+  -- (`fine`: quarter steps, when it's to be as big as the room)
+  local function within(size, b, w, h, fine)
+    local u = 64 / K.sc
+    local d, s = legendSize(size), fine and u / 4 or u
+    while d > u + s * 0.5 and ((b.fx1 - b.fx0) * d > w or (b.fy1 - b.fy0) * d > h) do d = d - s end
+    return d
+  end
+  local function arrange(m, b, pw, ph, M, has, cx, cy, size, cardY, cardW, cardH, ky)
+    local midX, midY = (b.fx0 + b.fx1) / 2, (b.fy0 + b.fy1) / 2
+    local lx, ly, lw, lh, x0, x1, d
+    if m.tall and has then
+      local top = 7
+      lw, lh = logoSize(m, pw * 0.48, (cardY - top) * 0.94)
+      lx, ly = M - 2, top + (cardY - top - lh) / 2
+      x0, x1 = lx + lw + 2, pw - 3
+      local big, stand = size + 2 * 64 / K.sc, cardY - 1.5
+      d = within(big, b, x1 - x0, stand - top, true)
+      cx, cy = (x0 + x1) / 2 - midX * d, stand - b.fy1 * d
+      -- (a long phone: the logo over the legend instead, when that leaves the legend near as big)
+      local sw, sh = logoSize(m, pw * 0.72, (cardY - top) * 0.40)
+      local d2 = within(big, b, pw - 8, stand - (top + sh + 4), true)
+      if d2 >= d * 0.7 and sw >= pw * 0.42 then
+        d, lw, lh = d2, sw, sh
+        lx, ly = (pw - lw) / 2, top + max(0, (stand - top - lh - 4 - (b.fy1 - b.fy0) * d) * 0.45)
+        cx, cy = pw / 2 - midX * d, stand - b.fy1 * d
+      end
+    elseif m.tall then
+      lw, lh = logoSize(m, pw - M * 2 - 4, (ky - 8) * 0.34)
+      lx, ly = (pw - lw) / 2, 10
+      local top = ly + lh + 5
+      d = within(size, b, pw - 4, ky - 3 - top)
+      cx, cy = pw / 2 - midX * d, (top + ky - 3) / 2 - midY * d
+    elseif has then
+      d = size
+      local foot = ph - M
+      lx = M
+      lw, lh = logoSize(m, cardW - 2, min(46, foot - (ph < 150 and 92 or 102) - 7.5))
+      local left = cx + b.fx0 * d - 3
+      if lx + lw > left and cy + b.fy0 * d < 5 + lh then lw, lh = logoSize(m, left - lx, lh) end
+      if lh < 24 then return nil end
+      cardH = min(cardH, foot - lh - 7.5)
+      cardY = foot - cardH
+      ly = max(4, (cardY - lh) / 2 + 0.5)
+    else
+      d = size
+      lx = M + 2
+      lw, lh = logoSize(m, min(132, cx + b.fx0 * d - 5 - lx), ph * 0.48)
+      ly = ph * 0.45 - lh / 2
+    end
+    if lw < 40 then return nil end
+    return lx, ly, lw, cx, cy, d, cardY, cardW, cardH
+  end
+
   -- ------- the page
+  -- (the game's name ends here, its outline and the legend's bob counted)
+  local NAME_FOOT = 25.5
   local VP, AREA = { width = 0, height = 0 }, { 0, 0, 1, 1 }
   function P.draw(G, vp, sx, sy, sw, sh, m, t)
     local look = S.LOOKS[m.game] or S.LOOKS.emerald
@@ -402,7 +501,8 @@ return function(K, env, deps)
       kw = max(70, min(104, pw * 0.315))
       kx = pw - M - kw
       local foot = ph - M
-      kh = min(24, max(K.tap(17), 17), (ph * 0.66 - (others - 1) * gap) / max(1, others))
+      -- (four of them lower: the legend stands on them)
+      kh = min(24, max(K.tap(17), 17), (ph * (others > 3 and 0.57 or 0.66) - (others - 1) * gap) / max(1, others))
       if others <= 2 then kh = min(24, kh + 3) end
       cardW = pw - M * 3 - kw + 3
       cardH = min(ph - 34, 124)
@@ -413,9 +513,44 @@ return function(K, env, deps)
       if has then cx, cy = pw - M - kw * 0.5, max(size * 0.46, ky + 12 - size * 0.5)
       else cx, cy = kx + kw * 0.12, ph * 0.48 end
     end
+    -- (the game's name and the legend never one over the other: the name ends where the picture starts, beside the card ;
+    -- with no card, or upright, the picture starts under the name, a size smaller when it would go too low for it)
+    local nameW = pw - M * 2
+    local art = legendArt(look)
+    local lx, ly, lw
+    if art and has and not m.tall then
+      -- (the whole of it on the keys, between the card and the edge)
+      local left = M + cardW + 3
+      size = within(size + 64 / K.sc, art, pw - 4 - left, ky - 2 - 4.5, true)
+      cx = (left + pw - 4) / 2 - (art.fx0 + art.fx1) / 2 * size
+      cy = ky - 2 - art.fy1 * size
+    else size = legendSize(size) end
+    if m.logo then
+      local a, b, c, d, e, f, g, h, i = arrange(m, art or WHOLE, pw, ph, M, has, cx, cy, size, cardY, cardW, cardH, ky)
+      if a then lx, ly, lw, cx, cy, size, cardY, cardW, cardH = a, b, c, d, e, f, g, h, i end
+    end
+    if art and not lx then
+      local d = size
+      if has and not m.tall then
+        if cy + art.fy0 * d < NAME_FOOT then nameW = min(nameW, max(pw * 0.3, cx + art.fx0 * d - 4 - (M + 1))) end
+      elseif has then
+        -- (upright: standing on the card, under the name)
+        size = within(size + 64 / K.sc, art, pw - 8, cardY - 1.5 - NAME_FOOT, true)
+        cx, cy = pw / 2 - (art.fx0 + art.fx1) / 2 * size, cardY - 1.5 - art.fy1 * size
+      else
+        local foot = m.tall and ky + 12 or ph - 3
+        for _ = 1, 3 do
+          if NAME_FOOT + (art.fy1 - art.fy0) * d <= foot or d <= 64 / K.sc then break end
+          d = d - 64 / K.sc
+        end
+        size = d
+        cy = max(cy, NAME_FOOT - art.fy0 * d)
+      end
+    end
     backdrop(G, vp, look, K.X(cx), K.Y(cy), t)
-    legend(look, cx, cy, size, m, t)
-    if m.tall then head(m, 5, 13, pw - 10, min(17, pw * 0.105), "center") else head(m, M + 1, 14, pw - M * 2, 15) end
+    legend(cx, cy, size, m, t)
+    if lx then logo(G, m, lx, ly, lw)
+    elseif m.tall then head(m, 5, 13, pw - 10, min(17, pw * 0.105), "center") else head(m, M + 1, 14, nameW, 15) end
     if has then
       if m.tall then card(m, look, kx, cardY, kw, cardH, t) else card(m, look, M, cardY, cardW, cardH, t) end
     end

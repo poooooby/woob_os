@@ -37,7 +37,7 @@ return function(mod, loadSibling, fontData)
                hintKeys = part("src/hint_keys.lua"), haptics = part("src/haptics.lua"), sfx = part("src/sfx.lua"),
                battleWords = part("src/battle_words.lua"), battleShaders = part("src/battle_shaders.lua"),
                dialogueShaders = part("src/dialogue_shaders.lua"), grounds = part("src/ground_shaders.lua"), look = part("src/look.lua"),
-               titleShaders = part("src/title_shaders.lua"), titleMenu = part("src/titlemenu.lua"), titleView = part("src/apps/titlemenu_view.lua"),
+               titleShaders = part("src/title_shaders.lua"), titleMenu = part("src/titlemenu.lua"), titleLogo = part("src/titlelogo.lua"), titleView = part("src/apps/titlemenu_view.lua"),
                startPadView = part("src/apps/startpad_view.lua"), startPad = part("src/startpad.lua"),
                savePad = part("src/savepad.lua"), savePadView = part("src/apps/savepad_view.lua"), newGame = part("src/newgame.lua"), newGameView = part("src/apps/newgame_view.lua"),
                battleView = part("src/apps/battlepad_view.lua"), dialogueView = part("src/apps/dialogue_view.lua"), dialogueLooks = part("src/dialogue_looks.lua"),
@@ -722,6 +722,7 @@ return function(mod, loadSibling, fontData)
         art = function(save) return SC.card and SC.card.pictures and SC.card.pictures(save, 0) or nil end,
         tap = function(btn) if Host.game() then mod.input:tap(Host.game(), btn) end end })
       SC.tt = SC.titleMenu({ K = Kit, T = T, view = SC.ttView, port = SC.ttPort, now = env.now, haptic = env.haptic,
+        logo = SC.titleLogo and SC.titleLogo(Kit, { log = warn }) or nil,
         on = function() return SC.tree.on("titleMenu", false) end, se = env.se, log = warn,
         safe = SC.safe })
       env.titleBack = function(sx, sy, t)

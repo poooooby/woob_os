@@ -344,4 +344,28 @@ local LOOKS = {
   emerald = { "sky", { 8, 58, 66 }, { 38, 178, 122 }, { 222, 255, 206 }, { 8, 150, 92 }, 384 },
 }
 
-return { SCENES = SCENES, LOOKS = LOOKS, src = function(name) return HEAD .. SCENES[name] .. FOOT end }
+-- the game's own logo at any size: its dots kept square and even, an edge a window pixel wide between two of them
+-- (texSize the picture's, dots ; k window pixels to a dot)
+local LOGO = [[
+#ifdef GL_ES
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+#define WHP highp
+#else
+#define WHP mediump
+#endif
+#else
+#define WHP
+#endif
+#ifdef PIXEL
+uniform WHP vec2 texSize; uniform WHP float k;
+vec4 effect(vec4 c, Image tx, vec2 tc, vec2 sc) {
+  WHP vec2 p = tc * texSize;
+  WHP vec2 d = fract(p) - 0.5;
+  WHP float r = 0.5 - 0.5 / max(k, 1.0);
+  WHP vec2 q = (d - clamp(d, -r, r)) * max(k, 1.0) + 0.5;
+  return Texel(tx, (floor(p) + q) / texSize) * c;
+}
+#endif
+]]
+
+return { SCENES = SCENES, LOOKS = LOOKS, LOGO = LOGO, src = function(name) return HEAD .. SCENES[name] .. FOOT end }

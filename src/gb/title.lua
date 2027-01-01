@@ -40,6 +40,17 @@ return function(H, Gd, deps)
   local function items(s) return gen == 2 and s.list and s.list.items or s.items or {} end
 
   function port.game() return H.gameId() end
+  -- the title screen's own logo (src/titlelogo.lua): Gold / Silver's on its flat sky ; Red / Blue / Yellow's is four
+  -- greys with the version beside it, no picture of its own
+  function port.logo()
+    if gen ~= 2 then return nil end
+    local g = H.game()
+    local d = g and g.titleData
+    local Assets = engine("src.render.Assets")
+    local image = type(d) == "table" and d.image and Assets and call(Assets.image, d.image)
+    if not image then return nil end
+    return { { image, 0, 0 } }, d.layout ~= "crystal_title"
+  end
   function port.at()
     local s, top = find()
     if not s then return nil end

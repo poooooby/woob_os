@@ -22,6 +22,12 @@ return function(H, Gd, deps)
   end
 
   function port.game() return H.gameId() end
+  -- the title screen's own logo (src/titlelogo.lua): the picture the title before it drew, kept with the opening
+  function port.logo()
+    local g = menu()
+    local t = g and type(g.opening) == "table" and g.opening.title
+    if type(t) == "table" and t.logo then return { { t.logo, 0, 0 } } end
+  end
   function port.at()
     local g = H.game()
     if type(g) == "table" and (g.background == "mysterygift" or g.background == "competition") then return "other" end

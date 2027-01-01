@@ -258,6 +258,43 @@ press("a")
 T.eq(st.sheet, "logoff", "its third row: Log Off")
 press("b")
 
+-- (the DS themes' line across the chin stops short of the hints: it ran through their words on a 4:3 window)
+;(function()
+  local Kt, w0, h0, th0 = X._test.kit, VP.width, VP.height, X._test.kit.themeName()
+  local realLine, realPrint, lines, words = G.line, G.print, {}, {}
+  VP.width, VP.height = 1024, 768
+  for _, th in ipairs({ "white", "black" }) do
+    Kt.setTheme(th)
+    draw(3)
+    lines, words = {}, {}
+    G.line = function(...)
+      if select("#", ...) == 8 then lines[#lines + 1] = { ... } end
+      if realLine then return realLine(...) end
+    end
+    G.print = function(s, x, y, ...)
+      words[#words + 1] = { tostring(s), x, y, Kt.width(tostring(s), 5) * Kt.sc }
+      if realPrint then return realPrint(s, x, y, ...) end
+    end
+    draw(1)
+    G.line, G.print = realLine, realPrint
+    local crossed, near = nil, 0
+    for _, l in ipairs(lines) do
+      local x0, x1, y0, y1 = math.min(l[1], l[7]), math.max(l[1], l[7]), math.min(l[2], l[8]), math.max(l[2], l[8])
+      for _, w in ipairs(words) do
+        if w[3] < y1 + 2 * Kt.sc and w[3] + 7 * Kt.sc > y0 then
+          near = near + 1
+          if w[2] < x1 and w[2] + w[4] > x0 then crossed = w[1] end
+        end
+      end
+    end
+    T.check(#lines >= 1 and near >= 1, th .. ": a line on the chin, hints in its row (" .. #lines .. ", " .. near .. ")")
+    T.check(crossed == nil, th .. ": not through a hint (" .. tostring(crossed) .. ")")
+  end
+  VP.width, VP.height = w0, h0
+  Kt.setTheme(th0)
+  draw(2)
+end)()
+
 -- taps: the hit list of the last draw
 draw(2)
 local function hitOf(kind, arg)

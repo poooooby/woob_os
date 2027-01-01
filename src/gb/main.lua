@@ -87,7 +87,7 @@ return function(mod, loadSibling, optionsRow, fontData)
                battleWords = loadSibling(mod, "src/battle_words.lua"), battleShaders = loadSibling(mod, "src/battle_shaders.lua"),
                dialogueView = loadSibling(mod, "src/apps/dialogue_view.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua"), grounds = loadSibling(mod, "src/ground_shaders.lua"), look = loadSibling(mod, "src/look.lua"),
                -- (the title's menu)
-               titleMenu = loadSibling(mod, "src/titlemenu.lua"), titleView = loadSibling(mod, "src/apps/titlemenu_view.lua"),
+               titleMenu = loadSibling(mod, "src/titlemenu.lua"), titleLogo = loadSibling(mod, "src/titlelogo.lua"), titleView = loadSibling(mod, "src/apps/titlemenu_view.lua"),
                titleShaders = loadSibling(mod, "src/title_shaders.lua"), titlePort = loadSibling(mod, "src/gb/title.lua"),
                newGame = loadSibling(mod, "src/newgame.lua"), newGameView = loadSibling(mod, "src/apps/newgame_view.lua"), newGamePort = loadSibling(mod, "src/gb/newgame.lua"),
                startView = loadSibling(mod, "src/apps/startpad_view.lua") }
@@ -706,16 +706,19 @@ return function(mod, loadSibling, optionsRow, fontData)
       local g, Sound = Host.game(), engine("src.core.Sound")
       if g and g.data and Sound and Sound.playCry then pcall(Sound.playCry, g.data, sp) end
     end
-    local measured = {}
+    local measured, measuredPack = {}, {}
     env.dexSprite = {
       start = function() end, stop = function() end,
       -- (where the picture's drawn pixels sit in draw()'s size x size box round cx, cy, as fractions of
-      -- size: { fx0, fy0, fx1, fy1 }; read once per species (the Size tab's chart); nil without one)
+      -- size: { fx0, fy0, fx1, fy1 }; read once per species (the Size tab's chart), again when WoobleSpritePack's
+      -- picture comes in place of the game's or goes; nil without one)
       measure = function(sp)
         local m = measured[sp]
-        if m == nil then
+        local pic = Art and Art.pic(sp)
+        local packs = pic ~= nil and pic.ok == true
+        if m == nil or packs ~= (measuredPack[sp] == true) then
           m = false
-          local pic = Art and Art.pic(sp)
+          measuredPack[sp] = packs
           local Sz = env.sizeArt
           if pic and Sz then
             local u0, v0, u1, v1 = Sz.bounds(pic.image)
@@ -1229,6 +1232,7 @@ return function(mod, loadSibling, optionsRow, fontData)
         options = function() return SC.options ~= nil and SC.tree.menu("menuOptions") end,
         optionsOpen = function() return SC.gbOpt ~= nil and SC.gbOpt.isOpen() end, log = say })
       SC.tt = SC.titleMenu({ K = Kit, T = T, view = SC.ttView, port = SC.ttPort, now = env.now, haptic = env.haptic,
+        logo = SC.titleLogo and SC.titleLogo(Kit, { log = say }) or nil,
         on = function() return SC.tree.on("titleMenu", false) end,
         se = function(name) Sh.se(name) end,
         safe = function()

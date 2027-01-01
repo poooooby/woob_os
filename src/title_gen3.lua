@@ -32,6 +32,24 @@ return function(engine, deps)
   local function fading(b) return b.menuFade and call(b.menuFade.fadeActive, b.menuFade) == true end
 
   function port.game() return deps.gameId() end
+  -- the title screen's own logo (src/titlelogo.lua): FireRed / LeafGreen's the boot has loaded ; Ruby / Sapphire's and
+  -- Emerald's the name's two halves under it, where the title brings them to rest
+  function port.logo()
+    local b = boot()
+    if not b then return nil end
+    if b.titleLogo then return { { b.titleLogo, 0, 0 } } end
+    local Kit = engine("src.ui.game3.rse.scene_kit")
+    local m = Kit and call(Kit.manifest, "title")
+    if type(m) ~= "table" then return nil end
+    local function pic(t, key)
+      local r = type(t) == "table" and t[key]
+      return type(r) == "table" and r.png and call(Kit.image, r.png) or nil
+    end
+    local logo = pic(m.layers, "logo")
+    local left, right = pic(m.sprites, "version_banner_left"), pic(m.sprites, "version_banner_right")
+    if not (logo and left and right) then return nil end
+    return { { logo, 0, 0 }, { left, 37, 50 }, { right, 101, 50 } }
+  end
   function port.at()
     local b, m = boot()
     if not b or b.custom and not m then return nil end

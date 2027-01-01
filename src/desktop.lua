@@ -135,6 +135,7 @@ return function(deps)
     -- the pad: its aluminium edge, the black glass, the camera
     padTop = { 196, 200, 210 }, padFoot = { 132, 136, 148 }, padEdge = { 84, 88, 100 }, camera = { 30, 34, 52 },
     cameraLens = { 60, 80, 140 },
+    hintEnd = {},
     -- (the DS games' themes' own: `trim` a line of it across the chin and round WoobPad)
     shells = {
       heartGold = { shellTop = { 253, 249, 236 }, shellFoot = { 232, 216, 178 }, shellEdge = { 158, 114, 40 },
@@ -215,7 +216,8 @@ return function(deps)
   -- the hints in their row (the kit's K.hints): at a bigger text size, drawn only as big as lets all of
   -- them fit the row (never smaller than at 100%), so none drops off its end that 100% shows
   local function hintsWidth(list) return K.hintsWidth(list) end
-  local function drawHints(list, hb, keyInk, center, wordColor, keyFill)
+  -- (`side` 1 / 2: which half of the chin, its words' end kept for the trim: C.hintEnd)
+  local function drawHints(list, hb, keyInk, center, wordColor, keyFill, side)
     if not K.hintsShown() then return end
     local ts = K.textScale()
     if ts > 1 then
@@ -227,6 +229,7 @@ return function(deps)
         K.textAt(s)
       end
     end
+    if side then C.hintEnd[side] = list[1] and hb[1] + min(hb[3], hintsWidth(list)) or nil end
     K.hints(list, hb, keyInk, center, wordColor, keyFill)
     K.textAt(nil)
   end
@@ -2126,7 +2129,7 @@ return function(deps)
     for k, v in pairs(C.shells[name] or plain) do C[k] = v end
   end
   -- the DS games' trim across the chin, either side of the W: a ribbon on a curve ; a line that steps up, slanted marks
-  -- at its outer end
+  -- at its outer end ; never through the hints: beside them, or left out where they fill the row
   local function drawTrim(L)
     local shape = K.shape()
     if not (shape and C.trim) then return end
@@ -2139,14 +2142,19 @@ return function(deps)
     for s = -1, 1, 2 do
       local far = s < 0 and body[1] + 16 or L.power[1] - 8
       local near = mid + s * half
+      local last = L.hints2 and K.hintsShown() and C.hintEnd[s < 0 and 1 or 2]
+      if last and s < 0 then far = max(far, last + 4) elseif last then near = max(near, last + 4) end
       K.col(C.trim, 0.95)
-      if shape == "johto" then
+      if (far - near) * s < 14 then
+        -- (no room beside the words)
+      elseif shape == "johto" then
         local px, pt, pb
+        local k = min(1, (far - near) * s / 44)
         for i = 0, 18 do
           local u = i / 18
           local x = near + (far - near) * u
-          local c = y0 + h * (0.36 + 0.13 * math.sin(u * 5.2 + 0.4))
-          local t = h * 0.075 * math.sin(math.pi * min(1, 0.06 + u * 0.94)) + 0.12
+          local c = y0 + h * (0.36 + 0.13 * k * math.sin(u * 5.2 + 0.4))
+          local t = h * 0.075 * k * math.sin(math.pi * min(1, 0.06 + u * 0.94)) + 0.12
           local x1, t1, b1 = K.X(x), K.Y(c - t), K.Y(c + t)
           if px then G.polygon("fill", px, pt, x1, t1, x1, b1, px, pb) end
           px, pt, pb = x1, t1, b1
@@ -2156,7 +2164,7 @@ return function(deps)
         local m = near + (far - near) * 0.42
         G.setLineWidth(max(1, 0.5 * sc))
         G.line(K.X(near), K.Y(ya), K.X(m), K.Y(ya), K.X(m + s * (ya - yb)), K.Y(yb), K.X(far), K.Y(yb))
-        for i = 0, 2 do K.slant(K.R(far - (s < 0 and 0 or 9) + i * 3, yb + 1.8, 2.6, 2.4), 1.2) end
+        if (far - m) * s - (ya - yb) > 11 then for i = 0, 2 do K.slant(K.R(far - (s < 0 and 0 or 9) + i * 3, yb + 1.8, 2.6, 2.4), 1.2) end end
       end
     end
   end
@@ -3153,8 +3161,8 @@ return function(deps)
       drawHints(hints, L.hints, C.bar, true, C.ink, C.ink)
     else
       local halves = halvesOf(hints)
-      drawHints(halves[1], L.hints, C.bar, false, C.ink, C.ink)
-      drawHints(halves[2], L.hints2, C.bar, false, C.ink, C.ink)
+      drawHints(halves[1], L.hints, C.bar, false, C.ink, C.ink, 1)
+      drawHints(halves[2], L.hints2, C.bar, false, C.ink, C.ink, 2)
     end
     -- (the PC's way out: the black coming over it)
     if r.outAt then

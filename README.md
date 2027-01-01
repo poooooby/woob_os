@@ -55,8 +55,8 @@ in your way. Turn on Overworld GPS and a small arrow beside your trainer leads y
 
 Let a nurse heal your team and the healing machine's monitor flickers on beside the counter: each Pokémon
 appears as its ball lands, with a heartbeat of its own, and their health fills back up to the jingle. Talk to
-a shop clerk and the shop opens full screen, dressed for wherever you are. On FireRed, LeafGreen, Ruby, Sapphire and Emerald, the Bag, the Pokémon menu and each Pokémon's summary are redone in
-frosted glass too. An evolution plays full screen, the two Pokémon trading places as silhouettes in a swirl
+a shop clerk and the shop opens full screen, dressed for wherever you are. The Bag, the Pokémon menu and each
+Pokémon's summary are redone in frosted glass too, in and out of battle. An evolution plays full screen, the two Pokémon trading places as silhouettes in a swirl
 of sparkles until a flash of light shows the new one. A catch shows a page of its own, and you type its
 nickname on a phone-style keyboard. Your trainer card is a foil card in glass, coloured by your progress, that
 turns over to your badges and your records.
@@ -69,6 +69,21 @@ turns over to your badges and your records.
   <tr>
     <td align="center" width="50%"><img src="docs/screenshots/party.png" alt="The Pokémon menu"><br><sub>The Pokémon menu</sub></td>
     <td align="center" width="50%"><img src="docs/screenshots/summary.png" alt="A Pokémon's summary"><br><sub>A Pokémon's summary</sub></td>
+  </tr>
+</table>
+
+### ⚔️ Battles, dialogue and the title
+
+These wait for you to turn them on. **Battle UI** gives a battle health boxes, commands and moves of its own, with
+each move's match-up, status effects you can see at work, and hits that land on the box as hard as they do on the
+Pokémon. **Dialogue** dresses what people say, with Gym Leaders, the Elite Four, your rival and the villains each in
+a look of their own. **Title Menu** opens the game on your trainer, party and Badges. And on a phone, **Touch Battle**
+and **Touch START** put big buttons under your thumb.
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/battle.png" alt="A battle with Battle UI: the moves, each with its match-up"><br><sub>Battle UI</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/dialogue.png" alt="Roxanne speaking, in a box of stone"><br><sub>Dialogue: a Gym Leader</sub></td>
   </tr>
 </table>
 
@@ -108,6 +123,27 @@ the apps you don't use, and pull down from the top for your notifications.
   <tr>
     <td align="center" width="50%"><img src="docs/screenshots/phone.png" alt="Phone"><br><sub>Phone</sub></td>
     <td align="center" width="50%"><img src="docs/screenshots/radio.png" alt="The Radio"><br><sub>The Radio (Gold, Silver and Crystal)</sub></td>
+  </tr>
+</table>
+
+### 🌏 HeartGold, SoulSilver, Black and White
+
+The desktop, its apps, the menus and the battles are on the DS games too, in beta. The 3D map is built from each
+game's own land, from Johto's towns to Unova's skyline, and four themes are drawn after them: HeartGold, SoulSilver,
+Unova White and Unova Black, for any game you play.
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/desktop-heartgold.png" alt="The desktop in the HeartGold theme"><br><sub>HeartGold, in its theme</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/map-heartgold.png" alt="Ecruteak City on the 3D map"><br><sub>Ecruteak City on the 3D map</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/title.png" alt="HeartGold with the Title Menu, under Ho-Oh"><br><sub>HeartGold with the Title Menu</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/battle-heartgold.png" alt="A battle in HeartGold"><br><sub>A battle in HeartGold</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/desktop-white.png" alt="The desktop in the Unova White theme"><br><sub>White, in Unova White</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/battle-black.png" alt="A battle in Black"><br><sub>A battle in Black, in Unova Black</sub></td>
   </tr>
 </table>
 

@@ -115,6 +115,15 @@ tests/casino/dojo.lua
 tests/casino/slots.lua
 tools/build_pmd.py
 docs/screenshots/casino.png
+docs/screenshots/rapid-spin.png
+docs/screenshots/battle.png
+docs/screenshots/dialogue.png
+docs/screenshots/title.png
+docs/screenshots/battle-black.png
+docs/screenshots/battle-heartgold.png
+docs/screenshots/desktop-heartgold.png
+docs/screenshots/desktop-white.png
+docs/screenshots/map-heartgold.png
 docs/screenshots/bone-club.png
 docs/screenshots/flame-body-derby.png
 docs/screenshots/midnight-masquerade.png

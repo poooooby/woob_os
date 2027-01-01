@@ -141,7 +141,7 @@ return function(mod)
                battleWords = loadSibling(mod, "src/battle_words.lua"), battleGimmicks = loadSibling(mod, "src/battle_gimmicks.lua"),
                battleShaders = loadSibling(mod, "src/battle_shaders.lua"),
                startPad = loadSibling(mod, "src/startpad.lua"), startView = loadSibling(mod, "src/apps/startpad_view.lua"),
-               titleMenu = loadSibling(mod, "src/titlemenu.lua"), titleView = loadSibling(mod, "src/apps/titlemenu_view.lua"),
+               titleMenu = loadSibling(mod, "src/titlemenu.lua"), titleLogo = loadSibling(mod, "src/titlelogo.lua"), titleView = loadSibling(mod, "src/apps/titlemenu_view.lua"),
                titleShaders = loadSibling(mod, "src/title_shaders.lua"), titlePort = loadSibling(mod, "src/title_gen3.lua"),
                newGame = loadSibling(mod, "src/newgame.lua"), newGameView = loadSibling(mod, "src/apps/newgame_view.lua"), newGamePort = loadSibling(mod, "src/newgame_gen3.lua"),
                savePad = loadSibling(mod, "src/savepad.lua"), saveView = loadSibling(mod, "src/apps/savepad_view.lua"),
@@ -2031,7 +2031,9 @@ return function(mod)
         hp = pd.hp, egg = pd.egg, status = pd.status,
         options = function() return SC.options ~= nil and SC.tree.menu("menuOptions") end,
         art = function(female) return SC.tc and SC.tc.pictures(female) or nil end })
+      SC.logo = SC.titleLogo and SC.titleLogo(Kit, { log = SC.say }) or nil
       SC.tt = SC.titleMenu({ K = Kit, T = T, view = SC.ttView, port = SC.ttPort, now = env.now, haptic = env.haptic,
+        logo = SC.logo,
         omni = SC.omniOn, on = function() return SC.tree.on("titleMenu", false) end,
         se = function(name) Sh.se(name) end, safe = pd.safe, log = SC.say })
     end)
@@ -2518,7 +2520,7 @@ return function(mod)
     local makePick = loadSibling(mod, "src/pick.lua")
     mod.exports.boxes = makePick and makePick({ shell = function() return Sh end, apps = Apps, session = session, warn = warn })
   end
-  mod.exports._test = { touchKeep = SC.keep, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, startPad = SC.start, savePad = SC.save, titleMenu = SC.tt, titleView = SC.ttView, newGame = SC.ng, newGameView = SC.ngView, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
+  mod.exports._test = { titleLogo = SC.logo, touchKeep = SC.keep, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, startPad = SC.start, savePad = SC.save, titleMenu = SC.tt, titleView = SC.ttView, newGame = SC.ng, newGameView = SC.ngView, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
                         mart = env.mart, auction = env.auction, slots = env.slots, casino = env.casino, cage = env.cage, pcgames = env.pcgames, gts = env.gts,
                         bank = env.bank, journal = env.journal, challenges = env.challenges, errands = env.errands,
                         swarm = env.swarm, news = env.news, story = env.story, pokecenter = env.pokecenter, menus = env.menus, scenes = SC.scenes, sceneHost = SC.host, optionsScreen = SC.options, modsScreen = env.modsScreen, objectives = env.objectives,

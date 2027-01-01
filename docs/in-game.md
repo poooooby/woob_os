@@ -43,7 +43,8 @@ have an option of their own, below.
 ## 🎬 The title menu and a new game
 
 With the **Title Menu** option on, what follows the title screen fills the window on every game, over a moving scene of
-that game's own: Charizard in the flames, Kyogre in the rain, Suicune under the aurora.
+that game's own: Charizard in the flames, Kyogre in the rain, Suicune under the aurora, with the game's logo in the
+corner. On the Game Boy games the Pokémon is WoobleSpritePack's when you have it.
 
 - **Continue** is the big one, on a card that says whose save it is: your trainer, where they are, money, play time,
   Pokédex, badges and party. New Game asks first when there's a save.

@@ -2,7 +2,7 @@
 -- drawn as a page of ours over the whole window (src/apps/titlemenu_view.lua), on every game. This is its state; the
 -- game's side of it is a port: src/title_gen3.lua, src/gb/title.lua.
 --
---   Ti = TitleMenu(deps)   deps: K, T, view, port, on(), omni(), now, haptic(kind), se(name), safe(), log(fmt, ...)
+--   Ti = TitleMenu(deps)   deps: K, T, view, port, logo (src/titlelogo.lua), on(), omni(), now, haptic(kind), se(name), safe(), log(fmt, ...)
 --   Ti.frame(G, vp) -> true while the page is up ; Ti.veil(G, vp): the dark it leaves behind, over what came after
 --   Ti.under(G, vp): the page as it stands, under a screen of ours opened from it (its Options)
 --   Ti.pointer(ev) -> true | nil ; Ti.isUp() ; Ti.state()
@@ -13,6 +13,7 @@
 --     button to press ; "other" a screen of its own over the list ; nil no menu
 --   rows(list) -> n   list[i] = { id = "continue" | "new" | "gift" | "events" | "competition" | "option" | "exit" | "slot" |
 --                   "mod", label }
+--   logo() -> the title screen's own logo, in parts (src/titlelogo.lua) ; nil: the game's name in letters
 --   index() ; set(i) ; say() -> words, done ; card() -> who's save it is (below) ; slow: the game leaves at once, so
 --     the page goes dark first ; behind() -> its options are what's over it ; lightOption() -> those are our own window
 --
@@ -67,6 +68,7 @@ return function(deps)
     M.has = rows[1] ~= nil and M.n > 0 and rows[1].id == "continue"
     M.game = call(port.game)
     M.title = T("title.game." .. tostring(M.game))
+    M.logo = deps.logo and deps.logo.get(M.game, port.logo) or nil
     M.ask, M.yes, M.no, M.ok = T("title.ask_new"), shout(T("title.begin")), shout(T("button.cancel")), shout(T("button.ok"))
     M.card = nil
     local c = M.has and call(port.card) or nil
@@ -268,7 +270,7 @@ return function(deps)
       if was == nil and at == "other" then white = false end
       if was then
         was = nil
-        if at == "other" then Ti.back = true else Ti.back = nil P.rest() end
+        if at == "other" then Ti.back = true else Ti.back = nil P.rest() if deps.logo then M.logo = nil deps.logo.flush() end end
       elseif at == nil then Ti.back = nil end
       return false
     end

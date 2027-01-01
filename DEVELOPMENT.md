@@ -82,7 +82,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/menus.lua`, `src/apps/menus.lua`, `src/apps/summary_ctl.lua`, `src/apps/boxes_summary.lua` | The modern menus' takeover (Summary, Party, Bag) and their host window; the summary's controller and drawing, shared with Boxes |
 | `src/party.lua`, `src/apps/party.lua`, `src/apps/party_view.lua` | The Pokémon menu: its rules, its state and input, its drawing |
 | `src/bag_rules.lua`, `src/apps/bag.lua`, `src/apps/bag_view.lua` | The Bag: its rules (use, give, toss, sell, the catch chance), its pages, its drawing |
-| `src/titlemenu.lua`, `src/title_gen3.lua`, `src/gb/title.lua`, `src/apps/titlemenu_view.lua`, `src/title_shaders.lua` | The title menu: its state, the game's side of it per family, its drawing, each game's scene |
+| `src/titlemenu.lua`, `src/title_gen3.lua`, `src/gb/title.lua`, `src/apps/titlemenu_view.lua`, `src/title_shaders.lua`, `src/titlelogo.lua` | The title menu: its state, the game's side of it per family, its drawing, each game's scene, the game's own logo |
 | `src/newgame.lua`, `src/newgame_gen3.lua`, `src/gb/newgame.lua`, `src/apps/newgame_view.lua` | The New Game screens: the same, over the professor's speech |
 | `src/savepad.lua`, `src/apps/savepad_view.lua` | The touch save screen: the game's SAVE as a page of that sheet |
 | `src/startpad.lua`, `src/apps/startpad_view.lua` | The touch START menu: the game's rows as keys, their order, its presses; its drawing over an instance of the battle panel's buttons |
@@ -2541,6 +2541,15 @@ while they're up.
   the title's own Pokémon alone on the stage (`alone`, `title`, menu "topics"), a topic's paragraphs as a page's rows,
   Back = START (`port.backKey`), the people cut from their whole screens (`PEOPLE`), names over `Naming.action`. Both
   screens shown: the game's own. The cart's words stay the cart's; Boy / Girl are ours (it has pictures only).
+- **The logo** (`src/titlelogo.lua`): a port's `logo()` lends the pieces of its game's title picture (read from the
+  player's cart, never kept in the mod: `{ parts, flat }`), painted on one canvas, its plain sky taken out when `flat`,
+  cut to what's drawn and refused when nothing clear is left. Then the name in words stands in, as on Red / Blue /
+  Yellow, which have none. Drawn by the `LOGO` shader: whole dots with soft edges at any size. Let go with the menu.
+- **The page** is one layout for every wide window: the logo over the card at the top left, the legend whole on top of
+  the buttons at the right. Upright: the legend stands on the card, the logo over it or beside it. All of it is placed
+  by the picture's drawn pixels (`env.dexSprite.measure`), so nothing overlaps whichever mod's picture it is
+  (`within`, `arrange`); the test goes over eight window shapes. The Game Boy games ask WoobleSpritePack for the
+  legend first, then the cart.
 - Tests `tests/title_test.lua`, `tests/title_gb_test.lua`, `tests/gen4_title_test.lua`,
   `tests/gen4_newgame_test.lua`. In the engine, Gen 2 needs `POKEPORT_BOOT_CINEMA=1` to boot
   through its title under a driver.

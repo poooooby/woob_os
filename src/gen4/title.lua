@@ -26,6 +26,11 @@ return function(H, Gd, deps)
   local againAt = -10
 
   function port.game() return H.gameId() end
+  -- the title screen's own logo (src/titlelogo.lua): the picture the title before it drew
+  function port.logo()
+    local t = title()
+    if t and t.logo then return { { t.logo, 0, 0 } } end
+  end
   function port.at()
     local t = title()
     if not t then return nil end

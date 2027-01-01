@@ -107,7 +107,7 @@ them; and buttons made for a thumb.
   name on a plate, kept through a long scene's item and system messages. Tap an answer to pick it, or the box to go on. Battles have Battle UI.
 - **Title Menu** (every game; off unless you turn it on): the menu after the title screen, full screen over a moving
   scene of each game's own. Continue comes first, on a card with your trainer, where they are, money, play time, Pokédex,
-  badges and party; New Game asks before a save is started over. A new game's opening is made over with it: the professor
+  badges and party, under the game's own logo (Red, Blue and Yellow have their name in words); New Game asks before a save is started over. A new game's opening is made over with it: the professor
   on stage, a Pokémon out of its ball, the boy and the girl side by side, names typed on WoobOS's keyboard, Gold /
   Silver / Crystal's clock under a sky by the hour, FireRed / LeafGreen's pages on the controls and the world. By touch
   or controller, upright or wide, in every theme and language. Under Modern UI. OmniUI's title menu stays while it's on.
