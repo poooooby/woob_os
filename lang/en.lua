@@ -207,6 +207,7 @@ return {
     ["settings.opt.battleUi"] = "Battle UI",
     ["settings.opt.battleNumbers"] = "Hit Numbers",
     ["settings.opt.touchMatchup"] = "Type Effectiveness",
+    ["settings.opt.lastBall"] = "Last Ball",
     ["settings.opt.effDetailed"] = "Detailed",
     ["settings.opt.effLimited"] = "Limited",
     ["settings.opt.effOff"] = "Off",

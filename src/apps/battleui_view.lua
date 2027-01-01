@@ -624,6 +624,8 @@ return function(K, env, deps)
       if caps and clear > 0.9 then cap(CAP_L, x + w * 0.68, y + h + 1.6 + (nh - 8) / 2) end
     end
   end
+  -- (m.ball: the last Ball's key at the commands' right ; the question's box that much narrower, its words with it)
+  V.BALL_ROOM = 20
   function V.menu(m, t)
     local L = m.L or GBA
     local P = PAPER[K.themeName()] or PAPER.light
@@ -635,12 +637,14 @@ return function(K, env, deps)
     local retro = K.retro()
     local kh = (L.h - 12) / 2
     if m.kind == "command" then
-      local bx = L.ask > 0 and L.ask + 4.5 or 2
+      local aw, gw = L.ask, m.ball and 28.6 or 0
+      if gw > 0 and aw > 0 then aw = aw - V.BALL_ROOM end
+      local bx = aw > 0 and aw + 4.5 or 2
       local bw = L.w - 2 - bx
-      local kw = (bw - 10.5) / 2
+      local kw = (bw - 10.5 - gw) / 2
       local f = min(kh / 15, kw / 60, 1.35)
-      if L.ask > 0 then
-        D.box(2, L.y, L.ask, L.h, 7.5, P[1], P[2], MINE, 2, 0, nil, a)
+      if aw > 0 then
+        D.box(2, L.y, aw, L.h, 7.5, P[1], P[2], MINE, 2, 0, nil, a)
         K.themeHold(true)
         local n = #m.ask
         local step = m.askSize * 1.42
@@ -649,6 +653,10 @@ return function(K, env, deps)
       end
       D.box(bx, L.y, bw, L.h, 7.5, NIGHT[1], NIGHT[2], frameC, 2, 0, nil, a)
       board(bx, bw, L.h)
+      if gw > 0 then
+        curve(1, 1)
+        keys.throwKey(km, m.ball, bx + bw - gw - 2.8, L.y + 3.8, gw - 1.6, kh * 2 + 3, 4.8, min(1.3, 1 + (kh / 15 - 1) * 0.6))
+      end
       -- (the lit one last, over its neighbours)
       for o = 1, 5 do
         local i = o == 5 and m.sel or o

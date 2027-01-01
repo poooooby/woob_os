@@ -203,6 +203,7 @@ return {
     ["settings.opt.battleUi"] = "Kampskjerm",
     ["settings.opt.battleNumbers"] = "Skadetall",
     ["settings.opt.touchMatchup"] = "Typeeffektivitet",
+    ["settings.opt.lastBall"] = "Siste Ball",
     ["settings.opt.effDetailed"] = "Detaljert",
     ["settings.opt.effLimited"] = "Begrenset",
     ["settings.opt.effOff"] = "Av",

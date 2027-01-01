@@ -85,11 +85,11 @@ local MAP_TOGGLES = {
 -- the PC, WoobPad, then Modern UI with its own under it while it's on, Modern Menus' under that; made when the window
 -- opens. `deep`: how deep a row stands)
 local FEATURES = {}
-for k in ("desktop woobpad modernUi titleMenu battleUi battleNumbers touchBattle touchStart touchMatchup dialogueBoxes realShops pokecenter "
+for k in ("desktop woobpad modernUi titleMenu battleUi battleNumbers touchBattle touchMatchup lastBall touchStart dialogueBoxes realShops pokecenter "
   .. "pokegear fieldCalls modernMenus pokedex menuBag menuParty menuSummary menuTrainerCard menuBattle gearMenus "
   .. "menuEvolution menuCatch menuOptions menuMods"):gmatch("%S+") do
   local n = #FEATURES
-  local r = { key = k, label = "settings.opt." .. k, opt = true, deep = n < 3 and 0 or n < 15 and 1 or 2 }
+  local r = { key = k, label = "settings.opt." .. k, opt = true, deep = n < 3 and 0 or n < 16 and 1 or 2 }
   r.under = r.deep > 0
   -- (off unless turned on)
   if k == "touchBattle" or k == "touchStart" or k == "dialogueBoxes" or k == "battleUi" or k == "titleMenu" then r.default = false end
@@ -209,7 +209,7 @@ return function(ctx, env)
     if key == "pokegear" then return ctx and ctx.family == "gen2" end
     if key == "fieldCalls" then return env.phone and env.phone.family and env.phone.family() == "emerald" end
     if key == "gearMenus" then return env.gearBound and env.gearBound() end
-    if key == "touchBattle" or key == "touchStart" or key == "dialogueBoxes" or key == "battleUi" or key == "titleMenu" then
+    if key == "touchBattle" or key == "touchStart" or key == "dialogueBoxes" or key == "battleUi" or key == "titleMenu" or key == "lastBall" then
       return env[key] and env[key]()
     end
     if key == "battleNumbers" then return has("battleUi") and env.option ~= nil and env.option("battleUi", false) == true end

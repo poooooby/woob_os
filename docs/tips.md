@@ -16,6 +16,8 @@
   before. In the Bag, the same swipe goes from pocket to pocket.
 - **START by touch:** turn on Touch START (OPTIONS > WOOBOS, under Modern UI, or Settings > Features). Hold a
   key to put it where you like it; swipe down or tap the field to close. SAVE asks on the same menu.
+- **Another Ball, quickly:** in a wild battle, SELECT on the commands (or the teal button beside them) throws the
+  last Ball you threw again. Never the Master Ball.
 - **Battles by touch:** hold the phone upright and turn on Touch Battle (OPTIONS > WOOBOS, under Modern UI, or
   Settings > Features) for big battle buttons under the picture.
 - **Playing by touch:** hold - or + in the Mart and R-Bay to count faster, and tap the number for the most

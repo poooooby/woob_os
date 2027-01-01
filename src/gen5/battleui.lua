@@ -11,6 +11,7 @@
 
 local max, min, floor = math.max, math.min, math.floor
 local PASSES = 24                 -- (asked twice a frame: so many with none of our frames, and it's the game's again)
+local BALL = 14
 local GIMMICK, NEXT = 11, 12   -- (the power-up's keys, as the touch panel numbers them)
 local FRESH = 0.5
 local HEAL, LEVEL, ENTER = 0.85, 1.1, 0.30
@@ -467,9 +468,10 @@ return function(H, Gd, deps)
     for i = 1, 4 do ask.labels[i] = shout(T(i == 4 and b.canBack and "hint.back" or LABEL[i])) end
   end
   local askText, askKey, askIn = "", nil, nil
+  local askRoom = nil
   local function askLay(wide)
-    if askKey == askText and askIn == K.textScale() then return end
-    askKey, askIn = askText, K.textScale()
+    if askKey == askText and askIn == K.textScale() and askRoom == wide then return end
+    askKey, askIn, askRoom = askText, K.textScale(), wide
     local s, size = tostring(askText or ""):gsub("%s+", " "), 8.4
     for _ = 1, 6 do
       local n, line = 0, ""
@@ -722,6 +724,10 @@ return function(H, Gd, deps)
     place.bottom = place.y + ROWS * place.s
     if w >= h then place.bottom = max(place.bottom, h) end
   end
+  function Bu.placeOf(vp)
+    placeOf(vp)
+    return place
+  end
   local function ageBox(m, t)
     if m.hitAt then
       local u = max(0, t - m.hitAt) / m.hitNow.life
@@ -774,6 +780,8 @@ return function(H, Gd, deps)
             break
           end
         end
+      elseif p.id == BALL then
+        if p.menu == b.mode and deps.ball then deps.ball.press() end
       elseif p.id == GIMMICK or p.id == NEXT then
         if p.menu == "moves" and b.mode == "moves" and deps.power then
           local a = b.audio
@@ -915,7 +923,8 @@ return function(H, Gd, deps)
       else
         ask.L, ask.kind, ask.a, ask.enter = L, panel, all, max(0, min(1, (t - openAt) / ENTER))
         ask.pressId, ask.pressK = M.pressId, M.pressK
-        if panel == "command" then askLay(L.ask - 19) end
+        ask.ball = panel == "command" and deps.ball and deps.ball.offer() or nil
+        if panel == "command" then askLay(L.ask - 19 - (ask.ball and V.BALL_ROOM or 0)) end
         V.menu(ask, t)
       end
       local e = b.effect

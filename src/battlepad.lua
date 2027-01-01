@@ -35,7 +35,7 @@ local NAV = { [1] = { left = 2, right = 3, down = 4 }, [2] = { up = 1, right = 4
 local SPOT = { 3, 1, 0, 2 }
 local SPOT_OF = { [3] = 1, [1] = 2, [0] = 3, [2] = 4 }
 local DIRS = { "left", "right", "up", "down" }
-local BACK, ALL, GIMMICK, NEXT, AUX = 9, 10, 11, 12, 13
+local BACK, ALL, GIMMICK, NEXT, AUX, BALL = 9, 10, 11, 12, 13, 14
 local LIFT = 0.45            -- the panel kept over everything this long after a scene: the black lifting off the battle
 local MIN_ROOM = 0.30        -- the room under the picture it needs, of the window's width
 -- the room asked of WoobleView (`deps.reserve`), of the window's width: this share of the rows the picture (3:2) leaves
@@ -334,6 +334,17 @@ return function(engine, deps)
   end
 
   -- ------- each frame
+  -- (the renderer makes a table each time it's asked: kept until one of its measures changes, or half a second)
+  local rects = { at = -10 }
+  local function rectsOf(R, vp, t)
+    local up, uw, uh = call(R.uiScale, R), call(R.uiSize, R)
+    if rects.r == nil or rects.w ~= vp.width or rects.h ~= vp.height or rects.up ~= up or rects.uw ~= uw or rects.uh ~= uh
+      or rects.fill ~= R.uiFill or t < rects.at or t - rects.at >= 0.5 then
+      rects.w, rects.h, rects.up, rects.uw, rects.uh, rects.fill, rects.at = vp.width, vp.height, up, uw, uh, R.uiFill, t
+      rects.r = call(R.frameRects, R)
+    end
+    return rects.r
+  end
   local function footOf(vp, t)
     local map = deps.uiMap and deps.uiMap()
     if map and tonumber(map.y) and tonumber(map.sy) then
@@ -342,7 +353,7 @@ return function(engine, deps)
       foot, footAt = nil, -10
       -- (where the renderer puts it: the hud's own viewport is laid out for the touch pad on an upright screen)
       local R = engine("src.render.Renderer")
-      local r = R and R.frameRects and call(R.frameRects, R)
+      local r = R and R.frameRects and rectsOf(R, vp, t)
       if type(r) == "table" and tonumber(r.uoy) and tonumber(r.uvph) then return r.uoy + r.uvph end
       return (tonumber(vp.gameY) or 0) + (tonumber(vp.gameHeight) or 0)
     end
@@ -467,6 +478,10 @@ return function(engine, deps)
 
   -- (a press carried out: the game's cursor put on it and A, or B, at its menu's next input)
   local function act(id)
+    if id == BALL then
+      deps.ball.press(true)
+      return
+    end
     if id == ALL or id == AUX then
       deps.tap(id == ALL and "a" or "start")
       return
@@ -592,6 +607,7 @@ return function(engine, deps)
       end
     end
     M.hold = s == "moves" and (M.from and hintPut or canMove(Ui, b) and hintHold) or nil
+    M.ball = s == "command" and deps.ball and deps.ball.offer() or nil
     M.aux = s == "command" and (b.double and "HP" or auxWanted() and "START") or nil
     local Msg = engine("src.ui.game3.message")
     local Grow = engine("src.ui.game3.stat_growth")

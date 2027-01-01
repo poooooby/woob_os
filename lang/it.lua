@@ -195,6 +195,7 @@ return {
     ["settings.opt.battleUi"] = "Interfaccia di lotta",
     ["settings.opt.battleNumbers"] = "Numeri dei danni",
     ["settings.opt.touchMatchup"] = "Efficacia dei tipi",
+    ["settings.opt.lastBall"] = "Ultima Ball",
     ["settings.opt.effDetailed"] = "Dettagliata",
     ["settings.opt.effLimited"] = "Limitata",
     ["settings.opt.effOff"] = "No",

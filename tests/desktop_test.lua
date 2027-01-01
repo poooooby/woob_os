@@ -3746,7 +3746,7 @@ do
     -- (Emerald: Phone Calls too)
     local em = X._test.env.phone.family() == "emerald"
     local dn = em and 1 or 0
-    T.eq(list, "desktop,woobpad,modernUi,titleMenu,battleUi,touchBattle,touchStart,dialogueBoxes,realShops,pokecenter,"
+    T.eq(list, "desktop,woobpad,modernUi,titleMenu,battleUi,touchBattle,lastBall,touchStart,dialogueBoxes,realShops,pokecenter,"
       .. (em and "fieldCalls," or "") .. "modernMenus,pokedex,menuBag,menuParty,menuSummary,menuTrainerCard,menuBattle,"
       .. "gearMenus,menuEvolution,menuCatch,menuOptions,menuMods",
       "Features: the PC, WoobPad, Modern UI's own under it, Modern Menus' under that (no Pokégear on a GBA game)")
@@ -3768,14 +3768,14 @@ do
     flip("pokecenter")
     T.check(opts.pokecenter == false, "A: the Pokémon Center off")
     flip("modernMenus")
-    T.check(opts.modernMenus == false and #feat.toggles == 11 + dn, "A: Modern Menus off, its switches gone")
+    T.check(opts.modernMenus == false and #feat.toggles == 12 + dn, "A: Modern Menus off, its switches gone")
     local ok = pcall(draw, 2)
     T.check(ok and not D.state().winFailed, "Features draws")
     flip("modernUi")
     T.check(opts.modernUi == false and #feat.toggles == 3, "A: Modern UI off, all under it gone")
     T.check(pcall(draw, 2) and not D.state().winFailed, "Features draws")
     press("a")
-    T.check(opts.modernUi == true and #feat.toggles == 11 + dn, "A: on, back as they were: Modern Menus still off")
+    T.check(opts.modernUi == true and #feat.toggles == 12 + dn, "A: on, back as they were: Modern Menus still off")
     flip("modernMenus")
     T.check(opts.modernMenus == true and #feat.toggles == all, "A: on, its switches back")
     -- (Type Matchup under Touch Battle and Battle UI, while either's on; not where there's no panel to have)

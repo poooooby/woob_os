@@ -36,7 +36,9 @@ local NORMAL = { 164, 158, 152 }
 local PAGE = { portraitAspect = 99, portraitWidth = 180, portraitHeight = 86, height = 100, minWidth = 180, maxWidth = 180 }
 local CONTENT = 208          -- the widest the buttons get (a squarer screen)
 local LIP, TALL = 2.4, 118   -- the lip under a button ; from this height the panel is a tall one
-local BACK, ALL, GIMMICK, NEXT, AUX = 9, 10, 11, 12, 13
+local BACK, ALL, GIMMICK, NEXT, AUX, BALL = 9, 10, 11, 12, 13, 14
+local TEAL = { 0, 158, 150 }
+local CAP_SELECT = { { "SELECT", "" } }
 -- (each gimmick's colour; Terastallization's its type's)
 local GIM = { mega = { 222, 44, 142 }, z = { 250, 176, 0 }, ultra = { 112, 88, 250 }, dynamax = { 226, 18, 84 },
               tera = { 40, 190, 200 } }
@@ -50,7 +52,7 @@ local LIMITED = { [4] = "up", [2] = "up", [0.5] = "down", [0.25] = "down", [0] =
 local LIMITED_AS = { up = 2, down = 0.5, none = 0 }
 
 return function(K, env, deps)
-  local V = { EFF = EFF, LIMITED = LIMITED, BACK = BACK, ALL = ALL, GIMMICK = GIMMICK, NEXT = NEXT, AUX = AUX }
+  local V = { EFF = EFF, LIMITED = LIMITED, BACK = BACK, ALL = ALL, GIMMICK = GIMMICK, NEXT = NEXT, AUX = AUX, BALL = BALL }
   local Wd = deps.words
   local hits, nHits = {}, 0
   local bounds = { 0, 0, 0, 0 }
@@ -454,12 +456,50 @@ return function(K, env, deps)
   local cur               -- (the state being drawn: for the getters below, made once)
   local ORDER = { 2, 3, 4 }
   local function smallLabel(i) return cur.labels[ORDER[i]] end
+  -- the last Ball again (src/lastball.lua): its picture, how many are left, the chance it has ; grey while it can't be
+  -- thrown. Standing, the words under the picture ; lying, beside it ; f: the words' size. SELECT on it where the
+  -- buttons' names are shown
+  function V.throwKey(m, o, x, y, w, h, rad, f)
+    local c = o.off and GREY or TEAL
+    button(m, BALL, x, y, w, h, rad, c)
+    local cap = K.hintsShown()
+    local lying = w > h * 1.12
+    local top = cap and 3.4 * f or 0
+    local size = lying and 8.4 * f or min(w * 0.42, (h - top) * 0.33)
+    local s = lying and min(w * 0.46, (h - top) * 0.80) or min(w * 0.74, (h - top) * (o.oddsText and 0.54 or 0.64))
+    local px, py, cx, cw
+    if lying then px, py, cx, cw = x + w * 0.27 - s / 2, y + top + (h - top - s) / 2, x + w * 0.52, w * 0.44
+    else px, py, cx, cw = x + (w - s) / 2, y + top + (cap and -0.4 or 1.2) * f, x, w end
+    if env.itemIcon then env.itemIcon(o.id, px, py + keyDrop, s, keyE * (o.off and 0.5 or 1)) end
+    if lying then
+      local cy = y + top + (h - top) / 2
+      word(o.text, cx, o.oddsText and cy - size * 0.52 or cy, size, c, "center", cw, cw)
+      if o.oddsText then word(o.oddsText, cx, cy + size * 0.58, size * 0.84, c, "center", cw, cw, false, 0.86) end
+    else
+      local low = y + h - 1.6 * f
+      if o.oddsText then
+        word(o.oddsText, cx, low - size * 0.40, size * 0.80, c, "center", cw, cw - 3, false, 0.86)
+        low = low - size * 0.72
+      end
+      word(o.text, cx, low - size * 0.46, size, c, "center", cw, cw - 3)
+    end
+    if cap and keyE > 0.9 then
+      K.themeHold(true)
+      local wide = K.hintsWidth(CAP_SELECT)
+      K.hints(CAP_SELECT, K.R(x + w / 2 - wide / 2 + 1, y - 3.6 + keyDrop, wide + 4, 8), NIGHT)
+      K.themeHold(false)
+    end
+  end
+
   local function command(m, x0, w, ph, tall)
     local top, h = frame(ph, tall)
     local retro = K.retro()
     local fh, gap = h * 0.54, tall and 8 or 6
     local fw = w - 24
     local safari = m.sp == nil
+    -- (the last Ball at FIGHT's right, as wide as the key under it)
+    local ball = not safari and m.ball or nil
+    if ball then fw = (w - 28) / 3 * 2 + 2 end
     bow(0, WAVE, x0, w)
     button(m, 1, x0 + 12, top, fw, fh, 9, RED, "ball", nil, fh * 1.5, 0.79, 0.52, retro and 0.2 or 0.13)
     word(m.labels[1], x0 + (safari and 12 or 14), top + fh / 2, tall and 27 or 22, RED, "center",
@@ -468,6 +508,10 @@ return function(K, env, deps)
       mon(m.sp, x0 + 12 + fw * 0.79, top + fh / 2 + keyDrop - (retro and 1.5 or 0), fw * 0.34, fh * 0.76)
     end
     local y, bh, bw = top + fh + gap, h - fh - gap, (w - 28) / 3
+    if ball then
+      bow(0, WAVE, x0, w)
+      V.throwKey(m, ball, x0 + 8 + 2 * (bw + 6), top, bw - 4, fh, 9, tall and 1.35 or 1.15)
+    end
     local size = Wd.fit(tall and 11.5 or 10.4, bw - 5, smallLabel, 3)
     local aa = retro and 0.34 or 0.3
     for i = 1, 3 do

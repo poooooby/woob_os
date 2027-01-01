@@ -80,6 +80,9 @@ Pokémon. **Dialogue** dresses what people say, with Gym Leaders, the Elite Four
 a look of their own. **Title Menu** opens the game on your trainer, party and Badges. And on a phone, **Touch Battle**
 and **Touch START** put big buttons under your thumb.
 
+One small thing is there from the start: in a wild battle, SELECT, or a tap on the Ball beside the commands, throws
+your **Last Ball** again, with its chance to catch on the button.
+
 <table>
   <tr>
     <td align="center" width="50%"><img src="docs/screenshots/battle.png" alt="A battle with Battle UI: the moves, each with its match-up"><br><sub>Battle UI</sub></td>

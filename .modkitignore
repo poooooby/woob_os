@@ -26,6 +26,7 @@ tests/optscreen_test.lua
 tests/touchkeep_test.lua
 tests/run_all.lua
 tests/sfx_test.lua
+tests/lastball_test.lua
 tests/call_test.lua
 tests/api3_test.lua
 tests/world_test.lua

@@ -16,6 +16,7 @@
 
 local max, min, floor = math.max, math.min, math.floor
 local PASSES = 24                 -- (asked a few times a frame: so many with none of our frames, and it's the game's again)
+local BALL = 14                   -- (the last Ball's key, as the touch panel numbers it)
 local FRESH = 0.5
 local HEAL, LEVEL, ENTER = 0.85, 1.1, 0.30
 local LOST = 5                    -- (seconds a hit shown at the flash waits for the game's bar)
@@ -495,9 +496,10 @@ return function(H, Gd, deps)
     askText = w("What will") .. " " .. tostring(who or "") .. w(" do?")
   end
   local askKey, askIn = nil, nil
+  local askRoom = nil
   local function askLay(wide)
-    if askKey == askText and askIn == K.textScale() then return end
-    askKey, askIn = askText, K.textScale()
+    if askKey == askText and askIn == K.textScale() and askRoom == wide then return end
+    askKey, askIn, askRoom = askText, K.textScale(), wide
     local s, size = tostring(askText or ""):gsub("%s+", " "), 8.4
     for _ = 1, 6 do
       local n, line = 0, ""
@@ -833,6 +835,10 @@ return function(H, Gd, deps)
     end
   end
 
+  function Bu.placeOf(b, vp)
+    placeOf(b, vp)
+    return place
+  end
   local function ageBox(m, t)
     if m.hitAt then
       local u = max(0, t - m.hitAt) / m.hitNow.life -- (stamped after the frame read its clock)
@@ -885,6 +891,8 @@ return function(H, Gd, deps)
       p.act = nil
       -- (the game's own cursor, then its own A)
       if p.id == "box" then deps.tap("a")
+      elseif p.id == BALL then
+        if field and deps.ball then deps.ball.press() end
       elseif p.field and p.field == field and p.who == (asker or owner or b) then
         p.who[field] = p.id
         deps.tap("a")
@@ -1028,7 +1036,8 @@ return function(H, Gd, deps)
         M.nChoices = 0
         ask.L, ask.kind, ask.a, ask.enter = L, panel, clear, max(0, min(1, (t - openAt) / ENTER))
         ask.pressId, ask.pressK = M.pressId, M.pressK
-        if panel == "command" and L.ask > 0 then askLay(L.ask - 19) end
+        ask.ball = panel == "command" and deps.ball and deps.ball.offer() or nil
+        if panel == "command" and L.ask > 0 then askLay(L.ask - 19 - (ask.ball and V.BALL_ROOM or 0)) end
         V.menu(ask, t)
       end
       if statsOf and readStats(statsOf) then

@@ -377,6 +377,41 @@ game.battle = s s.safari.boxAt = -5 s:_choose() draw(s)
 check("the Safari Zone's box and keys", drew.box0 and drew.box0.balls and drew.menu and drew.menu.safari and drew.menu.labels[1] == "BALL" and drew.menu.labels[3] == "MUD", drew.menu and table.concat(drew.menu.labels, "|"))
 s:keypressed("down") check("down: MUD", s.cursor == 4)
 
+-- ------- the last Ball (src/lastball.lua, its rules in lastball_test.lua): what this engine's battle answers
+do
+  local I = require("src.core.game4.Inventory")
+  local kept = {}
+  local Lb = load("src/lastball.lua")(load("src/gen4/lastball.lua")(H, Gd, { place = Bu.placeOf }), { on = yes, now = function() return clock end,
+    save = { get = function(_, k) return kept[k] end, set = function(_, k, v2) kept[k] = v2 end }, log = function(...) print(string.format(...)) end })
+  check("SELECT wrapped", Lb.wrap() == true)
+  for _, k in ipairs({ 1, 2, 3, 4 }) do local had = I.count(p, k) if had > 0 then I.remove(p, k, had) end end
+  I.add(p, 1, 1) I.add(p, 3, 2) I.add(p, 4, 12)
+  local function later() clock = clock + 1 return Lb.offer() end
+  check("none in the Safari Zone", later() == nil)
+  local w = Battle.new(cart, p, 74, 12, none)
+  w.game, w.audio, w.hud, w.animated = game, game.audio, game.hud, true
+  game.battle = w w:_choose() w.anim, w.transition = nil, nil
+  local of = later()
+  check("a wild battle's commands: a Ball of the Bag's, no Master Ball", of ~= nil and of.id ~= Gd.key(1) and I.count(p, Gd.num(of.id)) == of.count and of.odds ~= nil, of and of.id)
+  Lb.thrown({ ball = "POKE_BALL" }) Lb.thrown({ ball = 4 })
+  check("the last one thrown after that", later().id == Gd.key(4) and Lb.offer().count == 12, Lb.offer().id)
+  Lb.thrown({ ball = 1 }) check("a Master Ball isn't remembered", later().id == Gd.key(4))
+  w.menu = "field" check("the question's page too", later() ~= nil)
+  w.menu = "moves" check("none on the moves", later() == nil) w.menu = "command"
+  local was = w.contest w.contest = {} check("none in the Bug-Catching Contest", later() == nil) w.contest = was
+  was = w.trainer w.trainer = {} check("none against a trainer", later() == nil) w.trainer = was
+  local _, _, _, top = load("src/gen4/lastball.lua")(H, Gd, { place = function() return { x = 0, y = 0, s = 1 } end }).spot(VP)
+  w.menu = "field"
+  local _, _, _, low = load("src/gen4/lastball.lua")(H, Gd, { place = function() return { x = 0, y = 0, s = 1 } end }).spot(VP)
+  check("each page its own spot, inside the picture", top ~= low and top[2] < 40 and low[2] > 140 and top[1] + top[3] <= 256 and low[2] + low[4] <= 192)
+  w.menu = "command" later()
+  w:keypressed("select")
+  check("SELECT: thrown", w.phase ~= "choose" or w.anim ~= nil, w.phase)
+  check("one fewer", I.count(p, 4) == 11, I.count(p, 4))
+  check("nothing failed", not Lb.state().failed)
+  game.battle = s s.anim = nil
+end
+
 -- ------- one mistake of ours: the game's own for good
 V.box = function() error("oops") end
 local real = print print = none draw(s) print = real

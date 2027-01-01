@@ -167,6 +167,14 @@ return {
     description = "How well each move does, on Touch Battle's and Battle UI's move buttons. Detailed: the number (4×, 2×, 1×, 0.5×, 0.25×, 0×), always. Limited: Super effective, Not very effective or No effect, once you've met the species in an earlier battle or caught it. By the types alone. WoobleDex's Type Hints turned off leaves them out too.",
   },
   {
+    key = "lastBall",
+    label = "- Last Ball",
+    type = "toggle",
+    default = true,
+    visible_if = { key = "modernUi", equals = true },
+    description = "In a wild battle, SELECT on the commands throws the last Ball you threw again, with no trip to the Bag; its button beside them does the same by touch, and shows how many are left and the chance to catch. None thrown yet, or none left: the first in the Bag. Never the Master Ball.",
+  },
+  {
     key = "touchStart",
     label = "- Touch START",
     type = "toggle",

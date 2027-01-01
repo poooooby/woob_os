@@ -196,6 +196,7 @@ return {
     ["settings.opt.battleUi"] = "バトルがめん",
     ["settings.opt.battleNumbers"] = "ダメージの すうじ",
     ["settings.opt.touchMatchup"] = "タイプの あいしょう",
+    ["settings.opt.lastBall"] = "さいごの ボール",
     ["settings.opt.effDetailed"] = "くわしく",
     ["settings.opt.effLimited"] = "ひかえめ",
     ["settings.opt.effOff"] = "オフ",

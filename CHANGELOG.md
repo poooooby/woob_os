@@ -92,6 +92,11 @@ them; and buttons made for a thumb.
   console.
 - **Type Matchup**, under it: how well each move does, on its button. Detailed (4×, 2×, 1×, 0.5×, 0.25×, 0×), Limited
   (Super effective, Not very effective, No effect, for species you've battled before or caught) or Off.
+- **Last Ball** (every game): in a wild battle, SELECT on the commands throws the last Ball you threw again, without
+  opening the Bag. A button beside the commands does the same by touch, and shows how many you have and the chance to
+  catch. Before you've thrown one, or when you're out of them, it's the first in the Bag; never the Master Ball. By the
+  game's own menu, in Battle UI and on Touch Battle's panel. Under Modern UI in WoobOS's options and in Settings >
+  Features.
 - **Touch START Menu** (FireRed, LeafGreen, Ruby, Sapphire, Emerald; off unless you turn it on): START as big keys in
   Touch Battle's look, at the foot of an upright screen where your thumbs are, or down the side of a wide one. PARTY
   carries your Pokémon with their HP and any condition (poisoned, asleep and so on); everything else on the game's menu has a key, other mods' entries too. Hold a key to

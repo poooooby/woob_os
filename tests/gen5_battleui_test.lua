@@ -443,6 +443,33 @@ b:advance(1) draw() check("the two behind, by name", drew.menu.nExtras == 2 and 
 local front, name = b.allies[1], drew.menu.extras[1] b.cursor = 5 b:press("a") draw()
 check("turned: that one in front, its own moves", b.mode == "moves" and b.allies[1] ~= front and b:label(b.allies[1]) == name, b.mode)
 
+-- ------- the last Ball (src/lastball.lua, its rules in lastball_test.lua): what this engine's battle answers
+do
+  local I = require("src.core.game5.Inventory")
+  local kept, port = {}, load("src/gen5/lastball.lua")(H, Gd, { place = Bu.placeOf })
+  local heard = {}
+  local Lb = load("src/lastball.lua")(port, { on = yes, now = function() return clock end, se = function(s) heard[#heard + 1] = s end,
+    save = { get = function(_, k) return kept[k] end, set = function(_, k, v2) kept[k] = v2 end }, log = function(...) print(string.format(...)) end })
+  check("SELECT wrapped", Lb.wrap() == true)
+  local function later() clock = clock + 1 return Lb.offer() end
+  check("none against a trainer", later() == nil)
+  p.inventory = {} p.balls = 12 I.add(p, 1, 1) I.add(p, 3, 2)
+  begin("wild", { species = 74, level = 12 }) to()
+  local of = later()
+  check("a wild battle's commands: a Ball of the Bag's, no Master Ball", b.mode == "commands" and of ~= nil and of.id ~= Gd.key(1) and of.count > 0 and of.odds ~= nil, of and of.id)
+  Lb.thrown({ ball = 4 })
+  check("the last one thrown after that", later().id == Gd.key(4) and Lb.offer().count == port.count(b, Gd.key(4)), Lb.offer().id)
+  Lb.thrown({ ball = 1 }) check("a Master Ball isn't remembered", later().id == Gd.key(4))
+  b:advance(1) check("none on the moves", b.mode == "moves" and later() == nil, b.mode) b:press("b")
+  check("back: there", b.mode == "commands" and later() ~= nil, b.mode)
+  local had = port.count(b, Gd.key(4))
+  b:press("select")
+  check("SELECT: thrown, no Bag left open", b.mode ~= "bag" and b.mode ~= "commands", b.mode)
+  to()
+  check("one fewer", port.count(b, Gd.key(4)) == had - 1, port.count(b, Gd.key(4)))
+  check("nothing failed", not Lb.state().failed)
+end
+
 -- ------- one mistake of ours: the game's own for good
 V.box = function() error("oops") end
 local real = print print = none draw() print = real

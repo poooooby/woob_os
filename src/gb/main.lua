@@ -83,6 +83,8 @@ return function(mod, loadSibling, optionsRow, fontData)
                bagCtl = loadSibling(mod, "src/apps/bag.lua"), bagView = loadSibling(mod, "src/apps/bag_view.lua"),
                -- (a battle's boxes, words and menus: the GBA games' view over a model of its own)
                battleUi = loadSibling(mod, "src/gb/battleui.lua"), battleUiView = loadSibling(mod, "src/apps/battleui_view.lua"),
+               lastBall = loadSibling(mod, "src/lastball.lua"), lastPort = loadSibling(mod, "src/gb/lastball.lua"),
+               lastView = loadSibling(mod, "src/apps/lastball_view.lua"),
                battleUiShaders = loadSibling(mod, "src/battleui_shaders.lua"), battleView = loadSibling(mod, "src/apps/battlepad_view.lua"),
                battleWords = loadSibling(mod, "src/battle_words.lua"), battleShaders = loadSibling(mod, "src/battle_shaders.lua"),
                dialogueView = loadSibling(mod, "src/apps/dialogue_view.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua"), grounds = loadSibling(mod, "src/ground_shaders.lua"), look = loadSibling(mod, "src/look.lua"),
@@ -1172,6 +1174,8 @@ return function(mod, loadSibling, optionsRow, fontData)
     end)
     if not okL then mod.log:warn("the plain look: %s", tostring(errL)) end
   end
+  SC.ball = { offer = function() return SC.lb and SC.lb.offer() or nil end,
+              press = function(sounded) if SC.lb then return SC.lb.press(sounded) end end }
   if SC.battleUi and SC.battleUiView and SC.battleUiShaders and SC.battleView and SC.battleWords and SC.battleShaders and SC.dialogueView
     and SC.dialogueShaders and env.K and Gd and T then
     local okU, errU = pcall(function()
@@ -1183,7 +1187,8 @@ return function(mod, loadSibling, optionsRow, fontData)
       local function keys() return SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = say }) end
       local talk = SC.dialogueView(Kit, env, { words = words, keys = keys(), shaders = SC.dialogueShaders, log = say })
       SC.buView = SC.battleUiView(Kit, env, { words = words, keys = keys(), dialogue = talk, shaders = SC.battleUiShaders, log = say })
-      SC.bu = SC.battleUi(Host, Gd, { K = Kit, T = T, view = SC.buView, now = env.now, haptic = env.haptic, log = say, save = mod.save,
+      SC.buWords = words
+      SC.bu = SC.battleUi(Host, Gd, { ball = SC.ball, K = Kit, T = T, view = SC.buView, now = env.now, haptic = env.haptic, log = say, save = mod.save,
         on = function() return SC.tree.on("battleUi", false) end,
         -- (WoobleDex's Type Hints off says no to ours as well)
         eff = function()
@@ -1212,6 +1217,25 @@ return function(mod, loadSibling, optionsRow, fontData)
     end
   end
   env.battleUi = function() return SC.bu ~= nil end
+  -- the last Ball again, in a wild battle (src/lastball.lua; the option "lastBall", under Modern UI)
+  if SC.lastBall and SC.lastPort and SC.bu then
+    local okL, errL = pcall(function()
+      local keys = SC.battleView(Kit, env, { words = SC.buWords, shaders = SC.battleShaders, log = function(fmt, ...) mod.log:warn(fmt, ...) end })
+      SC.lbView = SC.lastView and SC.lastView(Kit, { keys = keys }) or nil
+      SC.lb = SC.lastBall(SC.lastPort(Host, Gd, { place = SC.bu.placeOf,
+        tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end }), { view = SC.lbView,
+        now = env.now, save = mod.save, haptic = env.haptic, log = function(fmt, ...) mod.log:warn(fmt, ...) end, stand = env.omniOn, lent = nil,
+        se = function(name) Sh.se(name) end,
+        on = function() return SC.tree.on("lastBall", true) end,
+        busy = function() return SC.bu.isUp() end })
+      mod.events:on("battle.ball_thrown", function(ev) SC.lb.thrown(ev) end)
+    end)
+    if not okL then
+      SC.lb = nil
+      mod.log:warn("no last Ball button: %s", tostring(errL))
+    end
+  end
+  env.lastBall = function() return SC.lb ~= nil end
   -- the title menu (src/titlemenu.lua over src/gb/title.lua; the option "titleMenu", under Modern UI)
   if SC.titleMenu and SC.titleView and SC.titleShaders and SC.titlePort and SC.lookWords and SC.battleView and Gd and T then
     local okM, errM = pcall(function()
@@ -1278,7 +1302,7 @@ return function(mod, loadSibling, optionsRow, fontData)
       now = function() return love and love.timer and love.timer.getTime() or 0 end,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end })
   end
-  Sh = makeShell(mod, { touchKeep = SC.keep, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch, battleUi = SC.bu, titleMenu = SC.tt, newGame = SC.ng,
+  Sh = makeShell(mod, { touchKeep = SC.keep, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch, battleUi = SC.bu, lastBall = SC.lb, titleMenu = SC.tt, newGame = SC.ng,
                         notify = Nt, tick = tick, session = session, townmap = TownMap, host = Host, frame = frame,
                         scenes = SC.host, gearPanel = SC.gear and SC.gear.panel or nil,
                         fieldDraw = function(G, vp, free, t)
@@ -1495,6 +1519,7 @@ return function(mod, loadSibling, optionsRow, fontData)
       pcall(SC.bs.wrap)
     end
     if SC.bu then
+      if SC.lb then pcall(SC.lb.wrap) end
       local okB, gotB = pcall(SC.bu.wrap)
       if not (okB and gotB) then mod.log:warn("the game keeps its own battle boxes: %s", tostring(gotB)) end
     end
@@ -1618,7 +1643,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     local makePick = loadSibling(mod, "src/pick.lua")
     mod.exports.boxes = makePick and makePick({ shell = function() return Sh end, apps = Apps, session = session, warn = warn })
   end
-  mod.exports._test = { gear = SC.gear and SC.gear.gear, gearPanel = SC.gear and SC.gear.panel, gearSetup = SC.gear, titleMenu = SC.tt, titleView = SC.ttView, newGame = SC.ng, newGameView = SC.ngView, townmap = TownMap, battleUi = SC.bu, battleUiView = SC.buView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, env = env, i18n = T, gd = Gd, art = Art,
+  mod.exports._test = { gear = SC.gear and SC.gear.gear, gearPanel = SC.gear and SC.gear.panel, gearSetup = SC.gear, titleMenu = SC.tt, titleView = SC.ttView, newGame = SC.ng, newGameView = SC.ngView, townmap = TownMap, battleUi = SC.bu, lastBall = SC.lb, battleUiView = SC.buView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, env = env, i18n = T, gd = Gd, art = Art,
                         marks = env.marks, gps = Gps,
                         bx = env.bx, inv = env.inv, mb = env.mb, hall = env.hall, oak = env.oak, port = Port, play = Play,
                         mart = env.mart, bank = env.bank, auction = env.auction, slots = env.slots, casino = env.casino, cage = env.cage, gts = env.gts,

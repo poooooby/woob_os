@@ -21,6 +21,7 @@
 
 local max, min, floor = math.max, math.min, math.floor
 local PASSES = 3
+local BALL = 14                   -- (the last Ball's key, as the touch panel numbers it)
 local FRESH = 0.5
 local HEAL, LEVEL, ENTER = 0.85, 1.1, 0.30
 local LOST = 4               -- (seconds a hit shown at the flash waits for the game's bar)
@@ -652,6 +653,21 @@ return function(engine, deps)
   local W = { width = 1e6, height = 1e6, gameX = 0, gameY = 0, gameWidth = 240, gameHeight = 160, scale = 1 }
   -- where the game's 240 x 160 is on the window: the left, the top (of the boxes above `split`, too), a row's size
   local place = { x = 0, y = 0, topY = 0, split = -1, s = 1 }
+  -- (the renderer makes a table each time it's asked: kept until one of its measures changes, or half a second)
+  local rects = { at = -10 }
+  local function rectsOf(R, vp, t)
+    local up, uw, uh = call(R.uiScale, R), call(R.uiSize, R)
+    if rects.r == nil or rects.w ~= vp.width or rects.h ~= vp.height or rects.up ~= up or rects.uw ~= uw or rects.uh ~= uh
+      or rects.fill ~= R.uiFill or t < rects.at or t - rects.at >= 0.5 then
+      rects.w, rects.h, rects.up, rects.uw, rects.uh, rects.fill, rects.at = vp.width, vp.height, up, uw, uh, R.uiFill, t
+      rects.r = call(R.frameRects, R)
+    end
+    return rects.r
+  end
+  function Bu.rects(vp)
+    local R = engine("src.render.Renderer")
+    return R and R.frameRects and rectsOf(R, vp, now()) or nil
+  end
   local function placeOf(vp)
     local map = deps.uiMap and deps.uiMap()
     if map and tonumber(map.x) and tonumber(map.sx) then
@@ -664,11 +680,14 @@ return function(engine, deps)
     end
     place.bare = true
     place.winBottom = nil
-    local R = engine("src.render.Renderer")
-    local r = R and R.frameRects and call(R.frameRects, R)
+    local r = Bu.rects(vp)
     if type(r) == "table" and tonumber(r.uox) and tonumber(r.uoy) and tonumber(r.Ux) then place.x, place.y, place.s = r.uox, r.uoy, r.Ux
     else place.x, place.y, place.s = tonumber(vp.gameX) or 0, tonumber(vp.gameY) or 0, tonumber(vp.scale) or 1 end
     place.topY, place.split = place.y, -1
+  end
+  function Bu.placeOf(vp)
+    placeOf(vp)
+    return place
   end
   local function onto(G, y, t)
     K.place(G, place.x, y < place.split and place.topY or place.y, place.s, t)
@@ -737,17 +756,19 @@ return function(engine, deps)
 
   -- what's asked, in as many lines as it takes beside the commands
   local askKey = nil
+  local askRoom = nil
   local function askLay()
     local key = askText
-    if askKey == key and askLang == K.textScale() then return end
-    askKey, askLang = key, K.textScale()
+    local room = 84 - (ask.ball and V.BALL_ROOM or 0)
+    if askKey == key and askLang == K.textScale() and askRoom == room then return end
+    askKey, askLang, askRoom = key, K.textScale(), room
     local s = tostring(flat(key or "") or ""):gsub("%s+", " ")
     local size = 8.4
     for _ = 1, 6 do
       local n, line = 0, ""
       for w in s:gmatch("%S+") do
         local more = line == "" and w or line .. " " .. w
-        if line ~= "" and K.width(more, size) > 84 then
+        if line ~= "" and K.width(more, size) > room then
           n = n + 1
           ask.ask[n], line = line, w
         else line = more end
@@ -757,7 +778,7 @@ return function(engine, deps)
       for i = #ask.ask, n + 1, -1 do ask.ask[i] = nil end
       local wide = 0
       for i = 1, n do wide = max(wide, K.width(ask.ask[i], size)) end
-      if n <= (size > 7 and 2 or 3) and wide <= 85 then break end
+      if n <= (size > 7 and 2 or 3) and wide <= room + 1 then break end
       size = size - 0.7
     end
     ask.askSize = size
@@ -790,7 +811,8 @@ return function(engine, deps)
       elseif p.kind == "choice" then
         if asked and Ch.active and Ch.options == p.list and p.id <= #Ch.options then Ch.cursor = p.id deps.tap("a") end
       elseif p.kind == panel then
-        if p.kind == "command" then Ui._menuIndex = p.id deps.tap("a")
+        if p.id == BALL then deps.ball.press()
+        elseif p.kind == "command" then Ui._menuIndex = p.id deps.tap("a")
         elseif Ui._mode == "moves" then
           if Ui._swap then Ui._swap.cursor = p.id - 1 else Ui._moveIndex = p.id end
           deps.tap("a")
@@ -923,6 +945,7 @@ return function(engine, deps)
       elseif clear > 0 then
         ask.kind, ask.a, ask.enter = panel, clear, max(0, min(1, (t - openAt) / ENTER))
         ask.pressId, ask.pressK = M.pressId, M.pressK
+        ask.ball = panel == "command" and deps.ball and deps.ball.offer() or nil
         if panel == "command" then askLay() end
         V.menu(ask, t)
       end

@@ -2,7 +2,8 @@
 --
 -- No source file reads or sets a global of its own: a local used before its line (or one an edit took away) is a nil
 -- global, and only fails once that very line runs -- a battle's power-up key, a sheet nobody opened. Read from each
--- file's bytecode, so nothing has to run.
+-- file's bytecode, so nothing has to run. And no view or kit gives one name twice: the later takes the earlier's place
+-- without a word (the last Ball's key took the caught mark's drawing once).
 package.path = "./?.lua;./?/init.lua;" .. package.path
 local T = require("tests.modkit")
 local util, bit = require("jit.util"), require("bit")
@@ -64,5 +65,16 @@ for _, path in ipairs(files) do
   local short = path:gsub("\\", "/"):gsub("^.*/woob_os/", ""):gsub("^.*/wooble_os/", "")
   local found = f and globals(f, {}) or { tostring(err) }
   T.check(#found == 0, short .. ": no global of its own" .. (#found > 0 and " (" .. table.concat(found, ", ") .. ")" or ""))
+end
+for _, path in ipairs(files) do
+  local short = path:gsub("\\", "/"):gsub("^.*/woob_os/", ""):gsub("^.*/wooble_os/", "")
+  local f, had, twice = io.open(path, "rb"), {}, {}
+  for line in f and f:lines() or function() end do
+    local name = line:match("^  function ([VK]%.[%w_]+)%(") or line:match("^  ([VK]%.[%w_]+) = [%a_][%w_]*%s*$")
+    if name and had[name] then twice[#twice + 1] = name end
+    if name then had[name] = true end
+  end
+  if f then f:close() end
+  if next(had) then T.check(#twice == 0, short .. ": each name once" .. (#twice > 0 and " (" .. table.concat(twice, ", ") .. ")" or "")) end
 end
 T.finish("woob_os globals")

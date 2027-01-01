@@ -88,6 +88,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/startpad.lua`, `src/apps/startpad_view.lua` | The touch START menu: the game's rows as keys, their order, its presses; its drawing over an instance of the battle panel's buttons |
 | `src/battle_sounds.lua` | A battle's menus with our own sounds, while they're drawn by us |
 | `src/battlepad.lua`, `src/gen4/battlepad.lua`, `src/battle_gimmicks.lua`, `src/apps/battlepad_view.lua`, `src/battle_words.lua`, `src/battle_shaders.lua` | The touch battle panel: when it's up and its presses in the game's menu, its drawing, its lettering, its shaders |
+| `src/lastball.lua`, `src/lastball_gen3.lua`, `src/gb/lastball.lua`, `src/gen4/lastball.lua`, `src/gen5/lastball.lua`, `src/apps/lastball_view.lua` | The last Ball again: its rules, each engine's throw, its button by the game's own menu |
 | `src/scenes.lua`, `src/evolve.lua`, `src/caught.lua`, `src/keyboard.lua`, `src/apps/evolution.lua`, `src/apps/caught.lua`, `src/apps/scene_fx.lua` | The staged scenes: an evolution, a first catch's page, the nickname keyboard; their windows and shared effects |
 | `src/trainercard.lua`, `src/apps/trainercard.lua` | The trainer card's takeover and its window (tiers, pages, the turn; the trainer's picture trimmed to its drawn pixels once, `Tc._trimmed`, through a canvas at `dpiscale = 1`: Android is always high-density, and a canvas whose pixels are read back, or that keeps pixel art, must say so (desktop_test lists the few that don't), its scale floored only when that loses under 15%, `Tc.fill`) |
 | `src/options_row.lua`, `src/options_screen.lua`, `src/mods_screen.lua`, `src/controls_screen.lua`, `src/apps/options.lua` | OPTIONS > WOOBOS, the OPTIONS / MODS / CONTROLS screens over the engine's own, drawn by one window |
@@ -3001,6 +3002,37 @@ HeartGold / SoulSilver's lower screen.
 - **Tests:** `tests/touchbattle_test.lua` (every Gen 3 game). Drivers in the scratchpad: `touchreal_driver.lua` (a wild
   battle by taps), `touchgim_driver.lua` (Z-Power, Terastallization, Mega Evolution, a move held), `touchreal2_driver.lua` (a trainer, a double battle, the Safari Zone; `TB_THEME`, `TB_LANG`, `TB_EFF`,
   `TB_DPI`), `TM_W` / `TM_H` the window; Android's shaders with `LOVE_GRAPHICS_USE_OPENGLES=1`.
+
+### The last Ball (the option `lastBall`, on by default)
+
+`src/lastball.lua` (Lb, `X._test.lastBall`) has the rules and no engine: which Ball is offered (the last thrown, by the
+event `battle.ball_thrown`, kept in mod.save "lastball"; else the port's `first`), the Master Ball left out of both, the
+offer read again twice a second (one kept table), SELECT, a tap's press, and a failure of ours = the game's own for good. Each
+engine has a port (the shape is at the file's top):
+
+| Engine | The battle | The throw | SELECT, at |
+|---|---|---|---|
+| GBA (`src/lastball_gen3.lua`) | `battle/ui` at "menu", wild, one foe up, no Safari / ghost / tutorial / link | `Ui.openBattleBag` with `bag_menu.show` stood in for, then its own `onBattleUse(id)` ; a full party and boxes get the game's words first | `Ui.handleInput` |
+| Red / Blue / Yellow (`src/gb/lastball.lua`) | `BattleState` on top of the stack at "menu", `kind == "wild"` | the game's `BagMenu` made off the stack, that Ball's row chosen | `BattleState.update` |
+| Gold / Silver / Crystal (same file) | the same, no contest / tutorial | `useItem(id)` from "submenu" | `BattleState.update` |
+| HeartGold / SoulSilver (`src/gen4/lastball.lua`) | phase "choose", its page "field" or "command" | `b:useItem(n)` | `Battle.keypressed` |
+| Black / White (`src/gen5/lastball.lua`) | the battle's coroutine at "commands" | the Bag chosen, then the Ball (`advance` twice) ; `Items.refused` shows the key grey | `Battle.press` |
+
+Nothing else is ours: what the Ball costs, its shakes, the words, a page for the catch. SELECT works wherever the offer
+stands, drawn or not (Kanto Gear has the commands: its screen has no key). Not while OmniUI has the battle, nor with a
+party that isn't the player's (`Sh.lent`).
+
+**The key** is one drawing, `V.throwKey` in `src/apps/battlepad_view.lua`, standing (picture over words) or lying (beside them) by its
+shape, with SELECT's cap while the hints are shown. Three places: right of a narrower FIGHT on the touch panel, a third
+column of Battle UI's command board (the question's box gives up `askRoom`), and by the game's own menu
+(`src/apps/lastball_view.lua`, its own instance of the view) in `AREA`, the game's pixels: picked from pictures of each menu so that no
+word, Pokémon or box is under it. HeartGold's two pages and both screens of Black / White have a spot each.
+
+**Measures cost.** `Renderer:frameRects` makes a table of 1.5 KB: asked each frame it was all of a GBA battle's garbage with Battle
+UI or Touch Battle on. `rectsOf` in both keeps it until the scale or the window changes, half a second at most.
+
+Tests: `tests/lastball_test.lua` (the rules, no cart); each engine's answers in the battle UI's four suites. In-game drivers:
+scratchpad `lbs.sh "tag game driver SIZES ENV=.."` with `lb3_driver.lua`, `lbgb_driver.lua`, `lb4_driver.lua`, `lb5_driver.lua`.
 
 ### A battle's menus on the Kanto Gear's screen (the option `gearMenus`), and the catch chance
 

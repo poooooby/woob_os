@@ -148,7 +148,9 @@ return function(mod)
                dialogue = loadSibling(mod, "src/dialogue.lua"), dialogueView = loadSibling(mod, "src/apps/dialogue_view.lua"),
                dialogueLooks = loadSibling(mod, "src/dialogue_looks.lua"), dialogueWho = loadSibling(mod, "src/dialogue_who.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua"), grounds = loadSibling(mod, "src/ground_shaders.lua"), look = loadSibling(mod, "src/look.lua"),
                battleUi = loadSibling(mod, "src/battleui.lua"), battleUiView = loadSibling(mod, "src/apps/battleui_view.lua"),
-               battleUiShaders = loadSibling(mod, "src/battleui_shaders.lua") }
+               battleUiShaders = loadSibling(mod, "src/battleui_shaders.lua"),
+               lastBall = loadSibling(mod, "src/lastball.lua"), lastPort = loadSibling(mod, "src/lastball_gen3.lua"),
+               lastView = loadSibling(mod, "src/apps/lastball_view.lua") }
   local Arrange = loadSibling(mod, "src/arrange.lua")
   local makeMart, martWindow = loadSibling(mod, "src/mart.lua"), loadSibling(mod, "src/apps/mart.lua")
   -- the real shops: every shop counter opens the Mart full screen (src/realshop.lua; src/shop.lua the
@@ -1850,6 +1852,8 @@ return function(mod)
     end)
     if not okL then mod.log:warn("the plain look: %s", tostring(errL)) end
   end
+  SC.ball = { offer = function() return SC.lb and SC.lb.offer() or nil end,
+              press = function(sounded) if SC.lb then return SC.lb.press(sounded) end end }
   if SC.battlePad and SC.battleView and SC.battleWords and SC.battleShaders and T then
     local okB, errB = pcall(function()
       local say = function(fmt, ...) mod.log:warn(fmt, ...) end
@@ -1859,7 +1863,7 @@ return function(mod)
         fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
       local view = SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = say })
       SC.padView, SC.padWords = view, words
-      SC.pad = SC.battlePad(engine, { K = Kit, T = T, view = view, now = env.now, typeName = env.typeName,
+      SC.pad = SC.battlePad(engine, { ball = SC.ball, K = Kit, T = T, view = view, now = env.now, typeName = env.typeName,
         on = function() return SC.tree.on("touchBattle", false) end,
         eff = SC.moveHints,
         -- (OmniUI's overlay on: it keeps the battle's bar away for its own console, which takes no touches)
@@ -1990,7 +1994,7 @@ return function(mod)
       local talk = SC.dialogueView(Kit, env, { words = SC.padWords, keys = keys(), shaders = SC.dialogueShaders, log = SC.say })
       SC.buView = SC.battleUiView(Kit, env, { words = SC.padWords, keys = keys(), dialogue = talk, shaders = SC.battleUiShaders, log = SC.say })
       SC.bu = SC.battleUi(engine, { seeing = function() return Sh ~= nil and Sh.seeing() end, K = Kit, T = T, view = SC.buView, dlg = SC.dlg, now = env.now, haptic = env.haptic,
-        omni = SC.omniOn, log = SC.say, pad = SC.pad,
+        omni = SC.omniOn, log = SC.say, pad = SC.pad, ball = SC.ball,
         scene = function() return SC.other("papermon_battles") ~= false end,
         on = function() return SC.tree.on("battleUi", false) end,
         eff = SC.moveHints, numbers = SC.numbers,
@@ -2009,6 +2013,26 @@ return function(mod)
     end
   end
   env.battleUi = function() return SC.bu ~= nil end
+  -- the last Ball again, in a wild battle (src/lastball.lua; the option "lastBall", under Modern UI)
+  if SC.lastBall and SC.lastPort and SC.bu then
+    local okL, errL = pcall(function()
+      local keys = SC.battleView(Kit, env, { words = SC.padWords, shaders = SC.battleShaders, log = SC.say })
+      SC.lbView = SC.lastView and SC.lastView(Kit, { keys = keys }) or nil
+      SC.lb = SC.lastBall(SC.lastPort(engine, { session = function() return session() end,
+        tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end, place = SC.bu.placeOf,
+        chance = function(c, id) return env.bagRules and env.bagRules.catchChance(c, id) or nil end }), { view = SC.lbView,
+        now = env.now, save = mod.save, haptic = env.haptic, log = SC.say, stand = SC.omniOn, lent = function() return Sh ~= nil and Sh.lent() end,
+        se = function(name, alt) Sh.se(name, alt) end,
+        on = function() return SC.tree.on("lastBall", true) end,
+        busy = function() return SC.bu.isUp() or SC.pad ~= nil and SC.pad.isUp() end })
+      mod.events:on("battle.ball_thrown", function(ev) SC.lb.thrown(ev) end)
+    end)
+    if not okL then
+      SC.lb = nil
+      mod.log:warn("no last Ball button: %s", tostring(errL))
+    end
+  end
+  env.lastBall = function() return SC.lb ~= nil end
   -- the title menu (src/titlemenu.lua; the option "titleMenu", under Modern UI): Continue, New Game and the rest over
   -- the game's own
   if SC.titleMenu and SC.titleView and SC.titleShaders and SC.titlePort and SC.padWords and T then
@@ -2075,7 +2099,7 @@ return function(mod)
   Sh = makeShell(mod, { lent = function(s)
     local f = type(s) == "table" and s.frontier
     return type(f) == "table" and (tonumber(f.challengeStatus) or 0) ~= 0
-  end, touchKeep = SC.keep, sfx = SC.ui, battlePad = SC.pad, startPad = SC.start, savePad = SC.save, titleMenu = SC.tt, newGame = SC.ng, dialogue = SC.dlg, battleUi = SC.bu, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
+  end, touchKeep = SC.keep, sfx = SC.ui, battlePad = SC.pad, lastBall = SC.lb, startPad = SC.start, savePad = SC.save, titleMenu = SC.tt, newGame = SC.ng, dialogue = SC.dlg, battleUi = SC.bu, require = require, log = mod.log, desktop = Desktop, apps = Apps, watch = Watch,
                         gearPanel = GearPanel,
                         notify = Nt, tick = tick, frame = frame, session = session,
                         townmap = TownMap, scenes = SC.host, map3d = env.map3d, pokenav = Pokenav,
@@ -2347,6 +2371,7 @@ return function(mod)
       pcall(SC.bs.wrap)
     end
     if SC.bu then
+      if SC.lb then pcall(SC.lb.wrap) end
       local okU, errU = pcall(SC.bu.wrap)
       if not okU then mod.log:warn("the battle's boxes keep their own look: %s", tostring(errU)) end
     end
@@ -2520,7 +2545,7 @@ return function(mod)
     local makePick = loadSibling(mod, "src/pick.lua")
     mod.exports.boxes = makePick and makePick({ shell = function() return Sh end, apps = Apps, session = session, warn = warn })
   end
-  mod.exports._test = { titleLogo = SC.logo, touchKeep = SC.keep, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, startPad = SC.start, savePad = SC.save, titleMenu = SC.tt, titleView = SC.ttView, newGame = SC.ng, newGameView = SC.ngView, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
+  mod.exports._test = { lastBall = SC.lb, titleLogo = SC.logo, touchKeep = SC.keep, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, startPad = SC.start, savePad = SC.save, titleMenu = SC.tt, titleView = SC.ttView, newGame = SC.ng, newGameView = SC.ngView, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
                         mart = env.mart, auction = env.auction, slots = env.slots, casino = env.casino, cage = env.cage, pcgames = env.pcgames, gts = env.gts,
                         bank = env.bank, journal = env.journal, challenges = env.challenges, errands = env.errands,
                         swarm = env.swarm, news = env.news, story = env.story, pokecenter = env.pokecenter, menus = env.menus, scenes = SC.scenes, sceneHost = SC.host, optionsScreen = SC.options, modsScreen = env.modsScreen, objectives = env.objectives,

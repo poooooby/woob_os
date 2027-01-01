@@ -89,6 +89,12 @@ In a wild battle, each Poké Ball shows its chance to catch the Pokémon in fron
 game's own way: its HP and status, and each Ball's own rules (a Net Ball on a Water or Bug type, a Timer Ball
 as the turns go by, and so on).
 
+And there's a shortcut for the one you threw last. In a wild battle, press SELECT on the commands, or tap the
+teal button beside them, and the **Last Ball** goes again without a trip to the Bag. The button shows how many
+you have left and the chance to catch. If you haven't thrown one yet, or you've run out, it's the first Ball in
+your Bag. The Master Ball is never thrown this way, so it's safe. It works on every game, with the game's own
+battle menu, with Battle UI and with Touch Battle.
+
 On a phone held upright, the **Touch Battle** option puts a battle's commands in the space under the picture as big
 buttons: Fight with your Pokémon on it, the Bag, Pokémon and Run, then your moves in their types' colours with their
 PP. In a double battle, tap the Pokémon to aim at. Questions get Yes and No, a Safari battle its own commands, and a

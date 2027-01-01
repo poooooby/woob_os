@@ -10,7 +10,7 @@
 -- The game's own: both screens shown, a window that isn't upright, the lesson, a link battle, a Battle Video, its Bag and party.
 
 local max, min, floor = math.max, math.min, math.floor
-local BACK, ALL, GIMMICK, NEXT = 9, 10, 11, 12
+local BACK, ALL, GIMMICK, NEXT, BALL = 9, 10, 11, 12, 14
 local GREY = { 120, 124, 140 }
 local ASKS = { commands = "command", moves = "moves", target = "target", ask = "choice" }
 -- FIGHT above, the Bag, RUN and the Pokemon under it
@@ -183,6 +183,12 @@ return function(H, Gd, deps)
   end
   local function send(b, key) return quiet(b, b.press, b, key) end
   local function act(b, id)
+    if id == BALL then
+      pressing = true
+      pcall(deps.ball.press, true)
+      pressing = false
+      return
+    end
     if id == ALL and deps.power and deps.power.skip() then return end
     if id == GIMMICK or id == NEXT then
       if deps.power then quiet(b, id == GIMMICK and deps.power.press or deps.power.cycle) end
@@ -266,6 +272,7 @@ return function(H, Gd, deps)
     if t - ballsAt > 0.5 or t < ballsAt then ballsAt = t balls(b) end
     read(b, got)
     M.scene, M.focus, M.sel = s, focus, selOf(b)
+    M.ball = s == "command" and deps.ball and deps.ball.offer() or nil
     M.cut = s == "wait" and overOff ~= nil and (t - cutAt < 0.1 or deps.power.scene())
     M.waiting = M.cut or s == "wait" and got.waits or false
     local h = b.hero

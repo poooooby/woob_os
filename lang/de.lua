@@ -196,6 +196,7 @@ return {
     ["settings.opt.battleUi"] = "Kampfanzeige",
     ["settings.opt.battleNumbers"] = "Schadenszahlen",
     ["settings.opt.touchMatchup"] = "Typeneffektivität",
+    ["settings.opt.lastBall"] = "Letzter Ball",
     ["settings.opt.effDetailed"] = "Ausführlich",
     ["settings.opt.effLimited"] = "Begrenzt",
     ["settings.opt.effOff"] = "Aus",

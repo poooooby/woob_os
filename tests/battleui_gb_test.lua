@@ -320,6 +320,41 @@ do
   draws(2)
 end
 
+-- ------- the last Ball (src/lastball.lua, its rules in lastball_test.lua): what this engine's battle answers
+do
+  local Lb = X.lastBall
+  local inv0, order0 = save.inventory, save.bagOrder
+  save.inventory, save.bagOrder = { MASTER_BALL = 1, GREAT_BALL = 2, POKE_BALL = 12, POTION = 1 }, { "POTION", "MASTER_BALL", "GREAT_BALL", "POKE_BALL" }
+  b.phase, b.menuIndex = "menu", 1
+  local function later() clock = clock + 1 return Lb.offer() end
+  T.check(Lb ~= nil and not Lb.state().failed, "the last Ball: it's there")
+  local of = later()
+  T.check(of ~= nil and of.id == "GREAT_BALL" and of.count == 2 and of.odds ~= nil, "a wild battle's commands: the first Ball in the Bag, no Master Ball (" .. tostring(of and of.id) .. ", " .. tostring(of and of.oddsText) .. ")")
+  draws(3)
+  T.check(Bu.state().ask.ball == of, "its key among our commands")
+  run.loader.events:emit("battle.ball_thrown", { ball = "POKE_BALL" })
+  T.check(later().id == "POKE_BALL", "the last one thrown after that")
+  run.loader.events:emit("battle.ball_thrown", { ball = "MASTER_BALL" })
+  T.check(later().id == "POKE_BALL", "a Master Ball isn't remembered")
+  for _, k in ipairs(GEN == 1 and { "safari", "demo", "ghost" } or { "contest", "tutorial", "link" }) do
+    local was = b[k] b[k] = true T.check(later() == nil, "none: " .. k) b[k] = was
+  end
+  if GEN == 1 then b.kind = "trainer" T.check(later() == nil, "none against a trainer") b.kind = "wild"
+  else b.battle.wild = false T.check(later() == nil, "none against a trainer") b.battle.wild = true end
+  b.phase = "moves" T.check(later() == nil, "none on the moves") b.phase = "menu"
+  o.lastBall = false T.check(later() == nil, "off: none") o.lastBall = nil
+  T.check(later() ~= nil, "on: there")
+  local depth = #stack.states
+  down.select = true
+  b:update(1 / 60)
+  down.select = nil
+  T.check(b.phase ~= "menu" and #stack.states == depth, "SELECT: thrown, no Bag opened (" .. tostring(b.phase) .. ")")
+  for _ = 1, 30 do b:update(1 / 60) end
+  T.check((save.inventory.POKE_BALL or 0) == 11, "one fewer (" .. tostring(save.inventory.POKE_BALL) .. ")")
+  T.check(not Lb.state().failed, "nothing failed")
+  save.inventory, save.bagOrder = inv0, order0
+end
+
 -- ------- the garbage, then a failure of ours
 b.phase = "menu"
 draws(250)

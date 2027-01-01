@@ -13,7 +13,7 @@
 -- The game's own: both screens shown, a window that isn't upright, a lesson, a link battle, its Bag and Pokemon panels.
 
 local max, min = math.max, math.min
-local BACK, ALL, GIMMICK, NEXT, AUX = 9, 10, 11, 12, 13
+local BACK, ALL, GIMMICK, NEXT, AUX, BALL = 9, 10, 11, 12, 13, 14
 local GREY = { 120, 124, 140 }
 local NAV = { { left = 2, right = 3, down = 4 }, { up = 1, right = 4 }, { up = 1, left = 4 }, { up = 1, left = 2, right = 3 } }
 -- our commands (FIGHT, BAG, POKéMON, RUN) as the game's cursor numbers them ; whom to aim at, theirs above, as they stand
@@ -177,6 +177,12 @@ return function(H, Gd, deps)
   end
   local function send(b, key) return quiet(b, b.keypressed, b, key) end
   local function act(b, id)
+    if id == BALL then
+      pressing = true
+      pcall(deps.ball.press, true)
+      pressing = false
+      return
+    end
     if id == ALL and deps.power and deps.power.skip() then return end
     if id == GIMMICK or id == NEXT then
       if deps.power then quiet(b, id == GIMMICK and deps.power.press or deps.power.cycle) end
@@ -268,6 +274,7 @@ return function(H, Gd, deps)
     if t - ballsAt > 0.5 or t < ballsAt then ballsAt = t balls(b) end
     read(b, got)
     M.scene, M.focus, M.sel = s, focus, selOf(b)
+    M.ball = s == "command" and deps.ball and deps.ball.offer() or nil
     M.aux = s == "command" and b.double and "HP" or nil
     M.cut = s == "wait" and overOff ~= nil and (t - cutAt < 0.1 or deps.power.scene())
     M.waiting = M.cut or s == "wait" and got.waits or false

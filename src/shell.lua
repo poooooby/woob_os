@@ -1588,6 +1588,19 @@ return function(mod, deps)
       ghostPad(false)
       if not h then pad(false) end
     end
+    -- (a wild battle's own menu, neither panel of ours on it: the last Ball's button beside it, src/lastball.lua)
+    if not h and deps.lastBall and G and type(viewport) == "table" then
+      local d0 = Gs.depth(G)
+      G.push("all")
+      G.origin()
+      G.setScissor()
+      G.setShader()
+      G.setBlendMode("alpha")
+      local okL, errL = pcall(deps.lastBall.frame, G, viewport)
+      if not okL then deps.lastBall.lost(errL) end
+      Gs.unwind(d0 and d0 + 1, G)
+      G.pop()
+    end
     -- (over the field, nothing of ours open: the GPS's arrow, the WoobPad option or not)
     if not h and deps.fieldDraw and G and type(viewport) == "table" then
       local d0 = Gs.depth(G)
@@ -1698,6 +1711,7 @@ return function(mod, deps)
     end
     if deps.calls and deps.calls.isOpen() then return deps.calls.pointer(ev) end
     if deps.battleUi and deps.battleUi.pointer(ev) then return true end
+    if deps.lastBall and deps.lastBall.pointer(ev) then return true end
     if deps.dialogue then
       local used = deps.dialogue.pointer(ev)
       if used ~= nil then return used end

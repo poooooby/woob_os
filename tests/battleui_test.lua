@@ -531,6 +531,55 @@ end
   T.check(foeBox.a > 0.95, "the ball there: back")
   ball.x, ball.visible, ball.side = x, vis, side
 end
+-- ------- the last Ball (src/lastball.lua, its rules in lastball_test.lua): what this engine's battle answers
+do
+  local Lb, mo = X.lastBall, run.loader.modOptions.woob_os
+  local Bag, Sp = require("src.core.game3.bag"), require("src.core.Input")
+  local bag0, session0, mode0, party0, wild0 = Bag.new(), Ui._session, Ui._mode, st.playerParty, st.wild
+  Bag.add(bag0, 1, 1) Bag.add(bag0, 3, 2) Bag.add(bag0, 4, 12)
+  local session = { bag = bag0, party = st.playerParty, boxes = {}, vars = {}, flags = {} }
+  Ui._session, Ui._mode, Ui._active = session, "menu", 0
+  local function later() clock = clock + 1 return Lb.offer() end
+  T.check(Lb ~= nil and not Lb.state().failed, "the last Ball: it's there")
+  local o = later()
+  T.check(o ~= nil and o.id == 3 and o.count == 2, "a wild battle's commands: the first Ball in the Bag, no Master Ball (" .. tostring(o and o.id) .. ")")
+  frames(4)
+  T.check(Bu.state().ask.ball == o, "its key among our commands")
+  -- (a foe caught before has the caught mark, a Safari one the Balls left: both small Balls, drawn by the key's own view)
+  for _, k in ipairs({ "caught", "balls" }) do
+    local m, was = Bu.state().boxes[1], Bu.state().boxes[1][k]
+    m[k] = k == "balls" and 30 or true
+    local fine, err = pcall(V.box, m, clock)
+    m[k] = was
+    T.check(fine, "a box with its Ball (" .. k .. "): drawn (" .. tostring(err) .. ")")
+  end
+  local pressed = { wasPressed = function(_, k) return k == "select" end, isDown = function() return false end }
+  T.check(Ui.handleInput(pressed) == true, "SELECT is ours")
+  local c = Ui._pendingCommand
+  T.check(c and c.kind == "bag" and c.itemId == 3 and Ui._mode == "none", "as the game's own Bag answers (" .. tostring(c and c.itemId) .. ")")
+  T.check(rawget(require("src.ui.game3.bag_menu"), "show") ~= nil and Bag.get(bag0, 3) == 2, "the Bag's screen as it was, the Ball the game's to take")
+  Ui._pendingCommand, Ui._mode = nil, "menu"
+  run.loader.events:emit("battle.ball_thrown", { ball = "ITEM_POKE_BALL", ballId = 4 })
+  o = later()
+  T.check(o and o.id == 4 and o.count == 12, "the last one thrown after that (" .. tostring(o and o.id) .. ")")
+  run.loader.events:emit("battle.ball_thrown", { ball = "ITEM_MASTER_BALL", ballId = 1 })
+  T.check(later().id == 4, "a Master Ball isn't remembered")
+  for _, k in ipairs({ "safari", "ghostBattle", "oldManTutorial", "pokedude", "link" }) do
+    st[k] = true T.check(later() == nil, "none: " .. k) st[k] = nil
+  end
+  st.wild = false T.check(later() == nil, "none against a trainer") st.wild = wild0
+  Ui._mode = "moves" T.check(later() == nil, "none on the moves") Ui._mode = "menu"
+  st.double, st.battlers[3] = true, battler(3, mon(273, 9), 12)
+  T.check(later() == nil, "none with two foes up")
+  st.battlers[3].mon.hp = 0
+  T.check(later() ~= nil, "one of them down: there")
+  st.double, st.battlers[3] = nil, nil
+  mo.lastBall = false T.check(later() == nil and Ui.handleInput(pressed) ~= nil and Ui._pendingCommand == nil, "off: none, and SELECT the game's") mo.lastBall = nil
+  T.check(not Lb.state().failed, "nothing failed")
+  Ui._session, Ui._mode, Ui._pendingCommand = session0, mode0, nil
+  clock = clock + 1
+end
+
 local box0 = V.box
 V.box = function() error("on purpose") end
 frames(1)
