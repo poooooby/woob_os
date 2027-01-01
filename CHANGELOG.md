@@ -3,7 +3,7 @@
 All notable changes to this mod are documented here, in
 [keep a changelog](https://keepachangelog.com/en/1.1.0/) format.
 
-## [Unreleased]
+## [2.0.2] - 2026-12-31
 
 ### Fixed
 - **A Back key in landscape battles.** With Battle UI on and the phone on its side, there was no way back from the moves
