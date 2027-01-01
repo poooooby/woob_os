@@ -3,6 +3,14 @@
 All notable changes to this mod are documented here, in
 [keep a changelog](https://keepachangelog.com/en/1.1.0/) format.
 
+## [Unreleased]
+
+### Fixed
+- **iPhone: the map is the right way up.** In the Map app, the Town Map and the Fly map the land was upside down under
+  its pins, so a town's name stood over the wrong place. In HeartGold, SoulSilver, Black and White the flat map was too.
+- iPhone: a portrait from a sprite mod no longer goes blank in the Phone or in the professor's window after the screen
+  turns.
+
 ## [2.0.0] - 2026-12-31
 
 A new look for every screen, battles, dialogue and the title included; the DS games, in beta; four themes after

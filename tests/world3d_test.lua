@@ -521,4 +521,30 @@ do
   T.eq(both.sevii123, solo.sevii123, "and the island's as its own")
 end
 
+-- what the map's own projection draws into a canvas: north at the top whichever LOVE it is (11's canvases have their
+-- rows the other way, 12's, the iPhone app's, don't)
+do
+  local saved = love.getVersion
+  local G3 = setmetatable({ newCanvas = function() return {} end, getCanvas = function() end },
+    { __index = function() return function() end end })
+  for _, v in ipairs({ { 11, -1 }, { 12, 1 } }) do
+    love.getVersion = function() return v[1], 0, 0 end
+    local R = assert(loadfile(MOD .. "/src/map3d/render.lua"))()({})
+    local rect = { x = 0, y = 0, w = 200, h = 100 }
+    R.camera({ x = 3, y = 0, z = 4, dist = 10, pitch = 0.9, yaw = 0.3 }, rect)
+    local same, turned = true, true
+    for i = 1, 16 do
+      if i % 4 == 2 then turned = turned and R.vpf[i] == v[2] * R.vp[i] else same = same and R.vpf[i] == R.vp[i] end
+    end
+    T.check(same and turned, "LOVE " .. v[1] .. ": the 3D map's rows go into its canvas the right way up")
+    local got
+    R.flatCamera(3, 4, 5, rect)
+    local drawn = R.drawPicture(G3, { native = { ready = function() return true end, good = function() return true end,
+      draw = function(_, vp) got = vp end } }, rect)
+    local north = got and got[10] * (4 - 5) + got[14]
+    T.check(drawn and north and math.abs(north - v[2]) < 1e-9, "LOVE " .. v[1] .. ": a flat map's north is at the top")
+  end
+  love.getVersion = saved
+end
+
 T.finish("woob_os world3d (" .. GAME .. ")")

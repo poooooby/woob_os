@@ -128,8 +128,8 @@ return function(engine, deps)
     local ok, p = pcall(TrainerPic and TrainerPic.front or error, pic)
     got = ok and type(p) == "table" and p.image or false
     -- (a sprite mod's may be a canvas, which a window changing size wipes; its owner paints it again when it's
-    -- asked for: so asked for each time, not kept)
-    if got and got.typeOf and got:typeOf("Canvas") then return got end
+    -- asked for: so asked for each time, not kept. LÖVE 12 tells a canvas by isCanvas, 11 by its type)
+    if got and (got.isCanvas and got:isCanvas() or got.typeOf and got:typeOf("Canvas")) then return got end
     pics[pic] = got
     return got or nil
   end

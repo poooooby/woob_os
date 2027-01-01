@@ -251,6 +251,13 @@ do
   TP.front = function() asked = asked + 1 return { image = { typeOf = function() return false end } } end
   local one = Ph.picture(78)
   T.check(one ~= nil and Ph.picture(78) == one and asked == 3, "an image: kept")
+  -- (LÖVE 12, the iPhone app's: one type for both, told apart by isCanvas)
+  local function texture(is) return { typeOf = function(_, t) return t == "Texture" end, isCanvas = function() return is end } end
+  local canvas12, image12 = texture(true), texture(false)
+  TP.front = function() asked = asked + 1 return { image = canvas12 } end
+  T.check(Ph.picture(79) == canvas12 and Ph.picture(79) == canvas12 and asked == 5, "LÖVE 12, a canvas: asked for each time")
+  TP.front = function() asked = asked + 1 return { image = image12 } end
+  T.check(Ph.picture(80) == image12 and Ph.picture(80) == image12 and asked == 6, "LÖVE 12, an image: kept")
   TP.front = front
 end
 

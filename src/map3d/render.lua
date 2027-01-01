@@ -384,14 +384,19 @@ return function(deps)
 
   -- ------- the camera: a kept view-projection (column-major, for the shader) and its use
 
+  -- a canvas's rows run the other way in LÖVE 11, so what our own projection draws into one goes in upside down; in
+  -- LÖVE 12 (the iPhone app's) they don't, and it goes in as it is
+  local major = love and love.getVersion and love.getVersion() or 11
+  local FLIP = major >= 12 and 1 or -1
+
   local VP = {}
   for i = 1, 16 do VP[i] = 0 end
-  local VPF = {}          -- the same, upside down (a canvas's rows run the other way)
+  local VPF = {}          -- the same, as a canvas takes it (FLIP)
   for i = 1, 16 do VPF[i] = 0 end
   local view = { x = 0, y = 0, w = 1, h = 1 }
   local EYE = { 0, 0, 0 }
   local nearNow = NEAR
-  R.vp = VP
+  R.vp, R.vpf = VP, VPF
 
   R.FOV = FOV
   function R.camera(cam, rect)
@@ -428,7 +433,7 @@ return function(deps)
     VP[9], VP[10], VP[11], VP[12] = px * sz, py * uz, -a * fz, fz
     VP[13], VP[14], VP[15], VP[16] = px * tx, py * ty, a * tz + b, -tz
     for i = 1, 16 do VPF[i] = VP[i] end
-    VPF[2], VPF[6], VPF[10], VPF[14] = -VP[2], -VP[6], -VP[10], -VP[14]
+    VPF[2], VPF[6], VPF[10], VPF[14] = FLIP * VP[2], FLIP * VP[6], FLIP * VP[10], FLIP * VP[14]
     view.x, view.y, view.w, view.h = rect.x, rect.y, rect.w, rect.h
     EYE[1], EYE[2], EYE[3] = ex, ey, ez
   end
@@ -2308,8 +2313,8 @@ return function(deps)
     if not c then return false end
     for i = 1, 16 do VPN[i] = VPF[i] end
     VPN[6], VPN[7] = 0, -0.02
-    -- (into a canvas: its rows run the other way, or the land comes out south up under its pins)
-    VPN[2], VPN[10], VPN[14] = -VPN[2], -VPN[10], -VPN[14]
+    -- (into a canvas, or the land comes out south up under its pins)
+    VPN[2], VPN[10], VPN[14] = FLIP * VPN[2], FLIP * VPN[10], FLIP * VPN[14]
     local outer = G.getCanvas and G.getCanvas() or nil
     G.push("all")
     G.origin()

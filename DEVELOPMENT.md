@@ -1540,8 +1540,10 @@ the voxel diorama mod in the engine's checkout either (another author's).
 - **The drawing** (`src/map3d/render.lua`): meshes of our own (`FORMAT`: position, normal, colour
   and a flag: 1 the sea, waved in the shader; 2 a window, lit at night; 3 a cloud, its anchor in the
   normal, drifting, faded near the eye; 4 unlit) into a canvas `{ c, depth = true }` (msaa 4 when it
-  can), drawn into the window's rect. The view-projection is kept in a table (sent `"column"`; a
-  canvas's rows run upside down: `VPF`); `project` places the overlays with the same maths. Night
+  can), drawn into the window's rect. The view-projection is kept in a table (sent `"column"`). `VPF` is the
+  one a canvas takes: turned upside down in LÖVE 11, whose canvases have their rows the other way, and as it
+  is in LÖVE 12 (the iPhone app's), by `love.getVersion`; the DS lands (`native.draw`) are given the same.
+  `project` places the overlays with the same maths. Night
   and dusk come from the device's clock (`env.map3d.clock`, once a second). With no shader or mesh
   (headless), the land is drawn as flat polygons through the same camera.
 - **The towns** (`src/map3d/towns.lua`, `Tw.build(region)` -> vertices for one mesh): the
