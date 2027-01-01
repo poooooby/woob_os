@@ -107,14 +107,15 @@ local function toTitle()
 end
 local function at() return RSE and menu.cursor or game.boot.menuIndex end
 toTitle()
-T.check(not framesOf(Ti, 3, nil, true), "off unless turned on")
+o.titleMenu = false
+T.check(not framesOf(Ti, 3, nil, true), "turned off: not up")
 down.a = true
 framesOf(Ti, 1, nil, true)
 down.a = true
 Boot.update(game.boot, input, 0)
 T.eq(got, "a", "off: the game hears its own buttons")
-o.titleMenu = true
-T.check(framesOf(Ti, 60, nil, true) and Ti.isUp(), "on: up")
+o.titleMenu = nil
+T.check(framesOf(Ti, 60, nil, true) and Ti.isUp(), "on unless turned off: up")
 T.eq(Ti.state().m.n .. Ti.state().m.rows[1].id .. Ti.state().m.rows[2].id, "3continuenew", "the game's own rows")
 for i = 1, 3 do
   local x, y = TV.at(i)
@@ -193,8 +194,8 @@ local function speech()
 end
 speech()
 o.titleMenu = false
-T.check(not framesOf(Ng, 3), "the speech: off unless turned on")
-o.titleMenu = true
+T.check(not framesOf(Ng, 3), "the speech: turned off, not up")
+o.titleMenu = nil
 T.check(framesOf(Ng, 30) and Ng.isUp(), "on: up (" .. tostring(Ng.state().failed) .. ")")
 local R = Ng.state().r
 T.eq(R.who .. R.nLines .. R.lines[1] .. R.lines[2] .. tostring(R.arrow), "prof2Helloth" .. "true", "the professor, and what's printed so far")
@@ -425,4 +426,36 @@ framesOf(Ng, 5)
 if RSE then s.main, s.printer = { func = "x" }, { active = true, lines = 5, toks = {} } else s.printer = { pages = 5 } end
 T.check(not framesOf(Ng, 1) and Ng.state().failed, "a read that fails: the game's own speech")
 T.check(Ng.pointer({ phase = "pressed", id = 1, x = 5, y = 5 }) == nil and not Ng.typing(), "and its own touches")
+-- ------- on unless it's been turned down: the look's notice answered while the option was off kept no value for it
+do
+  local wrote = 0
+  game.mods, game.options = run.loader, game.options or {}
+  game.writeOptions = function() wrote = wrote + 1 end
+  local function start(seen, stored)
+    o.titleMenu = stored
+    X.settings.set("noticesSeen", seen)
+    run.loader.events:emit("game.ready", { game = game })
+    return tostring(o.titleMenu) .. "|" .. tostring(X.env.option("titleMenu"))
+  end
+  T.eq(start("", nil), "nil|true", "nothing said yet: on, and nothing stored")
+  T.eq(start("modernMenus-1", nil), "nil|true", "an earlier notice's answer isn't about it")
+  T.eq(wrote, 0, "the options are left alone")
+  T.eq(start("modernMenus-1,newLook-1", nil), "false|false", "turned down: off")
+  T.check(wrote > 0, "and kept")
+  T.check(game.save == nil and game.options.modOptions.woob_os.titleMenu == false, "in the options the game saves, no save loaded yet")
+  T.eq(start("newLook-1", true), "true|true", "turned on by hand: on")
+  X.env.setOption("titleMenu", true)
+  T.check(game.options.modOptions.woob_os.titleMenu == true, "a switch in Settings, at the title: kept too")
+  local real = require("src.mods.ManagerState").new
+  local asked
+  require("src.mods.ManagerState").new = function(g) asked = g return real(g) end
+  pcall(X.env.optionsScreen.modPage, "woob_os", game)
+  require("src.mods.ManagerState").new = real
+  T.check(asked and asked.save and asked.save.options == game.options, "and OPTIONS' pages there hold the same ones")
+  T.eq(start("newLook-1,titleMenu-1", nil), "nil|true", "answered with it on: on")
+  local No = X.env.notice
+  X.settings.set("noticesSeen", "modernMenus-1")
+  No.answer(No.NOTICES[#No.NOTICES], nil, game)
+  T.eq(start(X.settings.get("noticesSeen"), nil), "nil|true", "Not now leaves it on")
+end
 T.finish("woob_os title menu and New Game (" .. GAME .. ")")

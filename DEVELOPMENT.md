@@ -2517,12 +2517,19 @@ The mod option `realShops`; with it off, or anything failing, the game's own scr
 
 ## The title menu and the New Game screens
 
-Option `titleMenu` (off; under Modern UI), every game; both stand aside for OmniUI. Each is a state module
+Option `titleMenu` (on; under Modern UI), every game; both stand aside for OmniUI (Gen 1 to 3, where it draws; not while
+its `overlay` is off). Each is a state module
 (`src/titlemenu.lua` Ti, `src/newgame.lua` Ng), a port per family that reads the game and presses its buttons
 (`src/title_gen3.lua` / `src/gb/title.lua`, `src/newgame_gen3.lua` / `src/gb/newgame.lua`) and one view. The port's
 shape is in each state module's header. Drawn from the shell's `render.hud` like the other panels; the pointer is theirs
 while they're up.
 
+- **Turned down stays off.** The look's notice (src/notice.lua) stores only the options it changes, so a no given while
+  the option's default was off left nothing behind. `Ot.keepNo` (src/options_tree.lua), at game.ready, before the title is
+  up, finds it -- "newLook-1" among `noticesSeen` without "titleMenu-1", and nothing stored -- and stores the no. The
+  notice's answers put both marks.
+- **Options at the title.** Gen 3 has no `game.save` until a save is loaded: a ManagerState made there is given
+  `{ save = { options = game.options } }`, as the engine's MODS screen does, or what it sets is never written.
 - **They decide nothing.** The game's list, speech, clock and names run untouched underneath: a press sets the game's own
   cursor and is handed on as that game's A or B. A failure (`state().failed`, logged) leaves the game's own screen for
   good; so does a screen over the speech that isn't known (another mod's).
@@ -2705,7 +2712,7 @@ our own, in phases (the plan: the Summary, then the Party, then the Bag); the mo
 
 - **The update's notice** (`src/notice.lua` No, `env.notice`; the page `src/apps/notice.lua`, app "notice", never on the
   grid; every game): `No.NOTICES` (each an `id`, `was` the one it takes the place of, its `features`, its words' keys).
-  Both mains' `frame` call `No.step(game)` (cheap: done once answered or none pending); free in the field `No.WAIT`
+  Every main's `frame` calls `No.step(game)` (cheap: done once answered or none pending); free in the field `No.WAIT`
   (1.5 s) -> the newest unseen opens through `Sh.openFull("notice", ..., { fade, chrome = false, notice })`
   (`ctx.notice`; the window asks `ctx.seeField(true)` on its first draw). Now `newLook-1`: a row with a switch for each
   option of the look this game has (`deps.has`; the touch ones where it's played by touch alone), all on to begin with,
@@ -2720,8 +2727,9 @@ our own, in phases (the plan: the Summary, then the Party, then the Bag); the mo
   face, nothing saved, `applyTextSize` standing off while `No.trial` -- and the answer sets the mod option and Settings'
   `theme`), so that page (`INST`'s times) is only shown: any press goes past it, and it closes from `W.input`, never in its
   own draw. All of it on already (`No.asks` false): the note alone. The strip asks not to run other UI mods with WoobOS,
-  in red while `env.omniOn()`; no mod is named (the owner). A later update's notice: a new entry (new id) and its words.
-  Test: `tests/menus_test.lua` (the end); driver scratchpad `nl_driver.lua` through `tt.sh` (`OFFONE=1`, `BYTOUCH=1`,
+  in red while `env.omniOn()`; no mod is named (the owner). On the DS games the options are set through `deps.set`
+  (`env.setOption`: their game's own table doesn't hold them) and a preview's Pokémon is read by `env.spOf`. A later update's notice: a new entry (new id) and its words.
+  Tests: `tests/menus_test.lua` (the end), `tests/ds_notice_test.lua`; driver scratchpad `nl_driver.lua` through `tt.sh` (`OFFONE=1`, `BYTOUCH=1`,
   `LANGC`).
 - **The welcome** (`r.hello`, made in `D.open` by `hello(ctx)`: `boot.welcome` with the player's name): from `D.BOOT.HELLO`
   on, in the bar's place, and whole on the way out of a skip. WoobPad has numbers of its own and no bar, only on the

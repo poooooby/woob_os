@@ -42,8 +42,8 @@ have an option of their own, below.
 
 ## 🎬 The title menu and a new game
 
-With the **Title Menu** option on, what follows the title screen fills the window on every game, over a moving scene of
-that game's own: Charizard in the flames, Kyogre in the rain, Suicune under the aurora, with the game's logo in the
+What follows the title screen fills the window on every game, over a moving scene of that game's own: Charizard in
+the flames, Kyogre in the rain, Suicune under the aurora, with the game's logo in the
 corner. On the Game Boy games the Pokémon is WoobleSpritePack's when you have it.
 
 - **Continue** is the big one, on a card that says whose save it is: your trainer, where they are, money, play time,
@@ -52,7 +52,8 @@ corner. On the Game Boy games the Pokémon is WoobleSpritePack's when you have i
   side to pick from, your name (and your rival's) typed on WoobOS's keyboard, and Gold, Silver and Crystal's clock under
   a sky that follows the hour you set. FireRed and LeafGreen's pages on the controls are there too.
 
-Tap anything, or use the buttons as ever. It's off until you turn it on.
+Tap anything, or use the buttons as ever. For the game's own title menu and opening, turn off the **Title Menu** option.
+With OmniUI on, OmniUI's stay.
 
 ## ⚔️ In battle
 

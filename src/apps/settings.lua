@@ -92,7 +92,7 @@ for k in ("desktop woobpad modernUi titleMenu battleUi battleNumbers touchBattle
   local r = { key = k, label = "settings.opt." .. k, opt = true, deep = n < 3 and 0 or n < 16 and 1 or 2 }
   r.under = r.deep > 0
   -- (off unless turned on)
-  if k == "touchBattle" or k == "touchStart" or k == "dialogueBoxes" or k == "battleUi" or k == "titleMenu" then r.default = false end
+  if k == "touchBattle" or k == "touchStart" or k == "dialogueBoxes" or k == "battleUi" then r.default = false end
   if k == "touchMatchup" then
     r.choices, r.default = { "detailed", "limited", "off" }, "limited"
     r.words = { detailed = "settings.opt.effDetailed", limited = "settings.opt.effLimited", off = "settings.opt.effOff" }

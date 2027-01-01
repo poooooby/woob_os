@@ -7,7 +7,8 @@
 --   Pv.rest()                              the sprite put away
 --
 -- env: monIconOf, dexSprite, bx.info, icon ; titleBack(sx, sy, clock) (the title's moving backdrop over the window, cut
--- to the scissor) ; titleLook() -> the game's { scene, c1, c2, c3, key, legend } ; speciesOf(nat)
+-- to the scissor) ; titleLook() -> the game's { scene, c1, c2, c3, key, legend } ; speciesOf(nat) ; spOf(mon) -> its
+-- species, where the game doesn't keep it as mon.species
 
 local floor, max, min, sin, pi = math.floor, math.max, math.min, math.sin, math.pi
 local WHITE, INK, DARK = { 255, 255, 255 }, { 34, 32, 52 }, { 14, 16, 28 }
@@ -192,7 +193,8 @@ return function(K, env)
     local lead = party[1]
     local p = since % 4.2
     local hit = p > 1 and p < 1.4 and sin((p - 1) / 0.4 * pi) or 0
-    if lead and lead.species then big(lead.species, x + w * 0.73 + hit * 3 * sin(p * 60), y + h * 0.37, h * 0.66, clock) end
+    local sp = lead and (env.spOf and not lead.standIn and env.spOf(lead) or lead.species)
+    if sp then big(sp, x + w * 0.73 + hit * 3 * sin(p * 60), y + h * 0.37, h * 0.66, clock) end
     -- its box
     local f = info(lead)
     local k = p < 1 and 1 or p < 1.35 and 1 - (p - 1) / 0.35 * 0.62 or p < 3.2 and 0.38 or p < 3.8 and 0.38 + (p - 3.2) / 0.6 * 0.62 or 1

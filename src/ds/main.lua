@@ -33,7 +33,8 @@ return function(mod, loadSibling, fontData)
   -- (the 3D map: the shared window and drawing over this game's own land, src/gen4/map3d.lua / map3d_land.lua)
   local MAP = { scene = part("src/map3d/scene.lua"), render = part("src/map3d/render.lua"), marks = part("src/marks.lua"),
                 model = own("map3d"), land = own("map3d_land"), wilds = part("src/map3d/wilds.lua") }
-  local SC = { controlsScreen = part("src/controls_screen.lua"), touchKeep = part("src/touchkeep.lua"),
+  local SC = { notice = part("src/notice.lua"), noticeWindow = part("src/apps/notice.lua"),
+               controlsScreen = part("src/controls_screen.lua"), touchKeep = part("src/touchkeep.lua"),
                hintKeys = part("src/hint_keys.lua"), haptics = part("src/haptics.lua"), sfx = part("src/sfx.lua"),
                battleWords = part("src/battle_words.lua"), battleShaders = part("src/battle_shaders.lua"),
                dialogueShaders = part("src/dialogue_shaders.lua"), grounds = part("src/ground_shaders.lua"), look = part("src/look.lua"),
@@ -206,10 +207,10 @@ return function(mod, loadSibling, fontData)
       if key == "typeface" and Tf and Tf.refresh() then Kit.resetFaces() end
     end,
     -- (the Settings app's rows that are the mod's own options: read as the game reads them, set as OPTIONS and
-    -- MODS set them -- the engine's ManagerState, kept in the engine's options.lua, mod.options_changed sent)
+    -- MODS set them -- the engine's ManagerState, kept in the engine's options.lua, mod.options_changed sent ; on: the game, where none has been drawn yet)
     option = function(key, default) return option(key, default) end,
-    setOption = function(key, v)
-      local MS, game = engine("src.mods.ManagerState"), Sh and Sh.game and Sh.game()
+    setOption = function(key, v, on)
+      local MS, game = engine("src.mods.ManagerState"), on or Sh and Sh.game and Sh.game()
       if not (MS and MS.new and game) then return false end
       -- (its game's save holds the options; a DS game's `save` is a function, the options the host's to say)
       local as = setmetatable({ save = { options = Host.options() }, writeOptions = function() return game:writeOptions() end },
@@ -452,6 +453,11 @@ return function(mod, loadSibling, fontData)
     return l and l[5] or nil
   end }) or nil
   deskDeps.bootLook = env.boot
+  do
+    local previews = part("src/apps/look_previews.lua")
+    env.spOf = env.gd and env.gd.spOf or nil
+    env.lookPreviews = previews and previews(Kit, env) or nil
+  end
   Desktop = makeDesktop(deskDeps)
   Watch = makeDesktop(setmetatable({ device = "pad" }, { __index = deskDeps }))
   local hostDeps = { kit = Kit, T = T, env = env, scene = MAP.scene, se = env.se, log = function(fmt, ...) mod.log:warn(fmt, ...) end }
@@ -501,8 +507,8 @@ return function(mod, loadSibling, fontData)
     Kit.setScale(option("uiScale", "normal"), option("phoneScale", "normal"))
     local pct = Settings and Settings.textSize(option("textSize", 100)) or tonumber(option("textSize", 100)) or 100
     Kit.setTextScale(pct / 100)
-    -- (the theme, the same way: Light, Dark or OLED)
-    do
+    -- (the theme, the same way: Light, Dark or OLED ; not over one being tried on the new look's page)
+    if not (env.notice and env.notice.trial) then
       Kit.setTheme(Settings and Settings.theme(option("theme", "light")) or option("theme", "light"))
       if Tf and Tf.themeChanged(Kit.style()) then Kit.resetFaces() end
     end
@@ -538,7 +544,8 @@ return function(mod, loadSibling, fontData)
   end
   -- (the window's mode set again empties every canvas: pictures kept in one made again)
   local gfx = {}
-  local function frame()
+  local function frame(game)
+    if env.notice then env.notice.step(game) end
     local gr, FR = love and love.graphics, engine("src.core.FaithfulRes")
     if gr and gr.getDimensions then
       local serial, w, h = FR and FR.modeSerial or 0, gr.getDimensions()
@@ -748,7 +755,7 @@ return function(mod, loadSibling, fontData)
         tap = function(btn) if Host.game() then mod.input:tap(Host.game(), btn) end end })
       SC.tt = SC.titleMenu({ K = Kit, T = T, view = SC.ttView, port = SC.ttPort, now = env.now, haptic = env.haptic,
         logo = SC.titleLogo and SC.titleLogo(Kit, { log = warn }) or nil,
-        on = function() return SC.tree.on("titleMenu", false) end, se = env.se, log = warn,
+        on = function() return SC.tree.on("titleMenu", true) end, se = env.se, log = warn,
         safe = SC.safe })
       env.titleBack = function(sx, sy, t)
         SC.backVp = SC.backVp or {}
@@ -803,7 +810,7 @@ return function(mod, loadSibling, fontData)
       SC.ngView = SC.newGameView(Kit, env, { V = keys, words = SC.ttWords, looks = SC.titleShaders.LOOKS, title = SC.ttView, talk = talk,
         port = SC.ngPort, keyboard = env.keyboard })
       SC.ng = SC.newGame({ K = Kit, T = T, view = SC.ngView, port = SC.ngPort, keyboard = env.keyboard, now = env.now, haptic = env.haptic,
-        on = function() return SC.tree.on("titleMenu", false) end, se = env.se, safe = SC.safe, log = warn,
+        on = function() return SC.tree.on("titleMenu", true) end, se = env.se, safe = SC.safe, log = warn,
         tap = function(btn) if Host.game() then mod.input:tap(Host.game(), btn) end end,
         isDown = function(btn)
           local In = Host.engine("src.core.Input")
@@ -936,6 +943,22 @@ return function(mod, loadSibling, fontData)
       SC.more.tick()
     end
   end
+  -- an update's notice (src/notice.lua): the first time free in the field, the newest one not yet seen
+  if SC.notice and SC.noticeWindow then
+    Apps.register({ id = "notice", labelKey = "notice.title", label = "Notice", glyph = "pokeball",
+                    color = { 10, 132, 255 }, order = 99, pad = false, available = function() return false end,
+                    window = function(ctx, e) return SC.noticeWindow(ctx, e) end })
+    local function has(key)
+      if key == "touchBattle" then return env.touchBattle() end
+      return (key == "modernMenus" and SC.menus or key == "battleUi" and SC.bu or key == "titleMenu" and SC.tt
+        or key == "dialogueBoxes" and SC.dlg or key == "touchStart" and SC.start) ~= nil
+    end
+    env.notice = SC.notice(engine, { Sh = Sh, Settings = Settings, modId = mod.id or "woob_os", session = session,
+      kit = Kit, faces = Tf, setSetting = env.setSetting, set = env.setOption, has = has,
+      modern = function() return option("modernUi", true) ~= false end,
+      option = function(key) return option(key, key == "modernMenus" or key == "titleMenu") == true end,
+      touch = function() return env.hintKeys ~= nil and env.hintKeys.touchOnly() == true end, log = warn })
+  end
   Host.install()
   local okI, errI = pcall(Sh.install)
   if not okI then mod.log:warn("the desktop's hooks failed: %s", tostring(errI)) end
@@ -946,6 +969,7 @@ return function(mod, loadSibling, fontData)
   mod.events:on("game.ready", function(ev)
     pcall(SC.tree.define, mod, part("options.lua"), leave)
     if ev and ev.game then Host.bind(ev.game) end
+    pcall(SC.tree.keepNo, ev and ev.game, mod.id or "woob_os", Settings, env.setOption)
     if SC.menus then
       local okM, errM = pcall(SC.menus.install)
       if not okM then mod.log:warn("the game keeps its own menus: %s", tostring(errM)) end

@@ -551,11 +551,15 @@ return function(mod)
       if key == "typeface" and Tf and Tf.refresh() then Kit.resetFaces() end
     end,
     -- (the Settings app's rows that are the mod's own options: read as the game reads them, set as OPTIONS and
-    -- MODS set them -- the engine's ManagerState, kept in the engine's options.lua, mod.options_changed sent)
+    -- MODS set them -- the engine's ManagerState, kept in the engine's options.lua, mod.options_changed sent ; on: the game, where none has been drawn yet)
     option = function(key, default) return option(key, default) end,
-    setOption = function(key, v)
-      local MS, game = engine("src.mods.ManagerState"), Sh and Sh.game and Sh.game()
+    setOption = function(key, v, on)
+      local MS, game = engine("src.mods.ManagerState"), on or Sh and Sh.game and Sh.game()
       if not (MS and MS.new and game) then return false end
+      -- (the title, no save loaded: the options are the game's own, as the engine's MODS screen has it)
+      if not (game.save and game.save.options) and type(game.options) == "table" then
+        game = setmetatable({ save = { options = game.options } }, { __index = game })
+      end
       local ok, err = pcall(function() MS.new(game):setOption(mod.id or "woob_os", key, v) end)
       if not ok then mod.log:warn("the option %s couldn't be set: %s", tostring(key), tostring(err)) end
       if ok and key == "buttonHints" then SC.hintMode = v end
@@ -2059,7 +2063,7 @@ return function(mod)
       SC.logo = SC.titleLogo and SC.titleLogo(Kit, { log = SC.say }) or nil
       SC.tt = SC.titleMenu({ K = Kit, T = T, view = SC.ttView, port = SC.ttPort, now = env.now, haptic = env.haptic,
         logo = SC.logo,
-        omni = SC.omniOn, on = function() return SC.tree.on("titleMenu", false) end,
+        omni = SC.omniOn, on = function() return SC.tree.on("titleMenu", true) end,
         se = function(name) Sh.se(name) end, safe = pd.safe, log = SC.say })
     end)
     if not okM then
@@ -2078,7 +2082,7 @@ return function(mod)
       SC.ngView = SC.newGameView(Kit, env, { V = keys, words = SC.padWords, looks = SC.titleShaders.LOOKS, title = SC.ttView, talk = talk,
         port = SC.ngPort, keyboard = env.keyboard })
       SC.ng = SC.newGame({ K = Kit, T = T, view = SC.ngView, port = SC.ngPort, keyboard = env.keyboard, now = env.now, haptic = env.haptic,
-        omni = SC.omniOn, on = function() return SC.tree.on("titleMenu", false) end,
+        omni = SC.omniOn, on = function() return SC.tree.on("titleMenu", true) end,
         tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end,
         isDown = function(btn) local g = Sh.game() return g and g.input and g.input:isDown(btn) end,
         se = function(name) Sh.se(name) end, safe = SC.padDeps and SC.padDeps.safe, log = SC.say })
@@ -2208,7 +2212,7 @@ return function(mod)
     env.notice = makeNotice(engine, { Sh = Sh, Settings = Settings, modId = mod.id or "woob_os", session = session,
       kit = Kit, faces = Tf, setSetting = env.setSetting,
       modern = function() return option("modernUi", true) ~= false end,
-      option = function(key) return option(key, key == "modernMenus") == true end,
+      option = function(key) return option(key, key == "modernMenus" or key == "titleMenu") == true end,
       has = function(key) return HAS[key] ~= nil and HAS[key] ~= false end,
       touch = function() return env.hintKeys ~= nil and env.hintKeys.touchOnly() == true end,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end })
@@ -2291,7 +2295,7 @@ return function(mod)
       end,
       -- (from the title: only while its menu is ours)
       fromTitle = function(game)
-        return SC.tt ~= nil and type(game) == "table" and game.phase == "boot" and SC.tree.on("titleMenu", false) and not SC.tt.state().failed
+        return SC.tt ~= nil and type(game) == "table" and game.phase == "boot" and SC.tree.on("titleMenu", true) and not SC.tt.state().failed
       end })
     env.optionsScreen = SC.options
     if type(optionsRow) == "table" then
@@ -2341,7 +2345,7 @@ return function(mod)
     })
     env.trainerCard = SC.tc
   end
-  mod.events:on("game.ready", function()
+  mod.events:on("game.ready", function(ev)
     SC.allLoaded, SC.others = true, nil
     if SC.pad then
       local okB, errB = pcall(SC.pad.wrap)
@@ -2380,6 +2384,7 @@ return function(mod)
     pcall(function()
       SC.tree.define(mod, loadSibling(mod, "options.lua"), { pokegear = true, touchBattle = not env.touchBattle(),
         fieldCalls = not (env.phone and env.phone.family and env.phone.family() == "emerald") })
+      SC.tree.keepNo(ev and ev.game, mod.id or "woob_os", Settings, env.setOption)
     end)
     if SC.tc then
       local okT, errT = pcall(SC.tc.wrap)

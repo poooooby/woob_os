@@ -14,9 +14,11 @@
 --
 --   No = notice(engine, deps)   deps: Sh ; Settings ; modId ; session() ; modern() ; option(key) -> on? ;
 --                               kit ; faces (src/typefaces.lua) ; setSetting(key, v) ;
+--                               set(key, value, game) (the DS games: how an option is set there) ;
 --                               has(key) -> has this game got it ; touch() -> played by touch alone ; log(fmt, ...)
---   No.NOTICES = { { id, was, features = { { key, icon, color, touch } }, titleKey, ... } }
---                               was: the notice it takes the place of
+--   No.NOTICES = { { id, was, mark, features = { { key, icon, color, touch } }, titleKey, ... } }
+--                               was: the notice it takes the place of ; mark: kept among the seen ids with its own (the
+--                               Title Menu was on as it was asked about: src/options_tree.lua, keepNo)
 --   No.pending() -> the newest unseen notice, or nil
 --   No.features(n) -> those this game has, in order ; No.asks(n) -> one of them is off: there's something to ask
 --   No.theme() -> the theme in force ; No.try(name | nil) (nil: the real one back) ; No.trial: the one being tried
@@ -28,7 +30,7 @@ return function(engine, deps)
   local Settings = deps.Settings
 
   No.NOTICES = {
-    { id = "newLook-1", was = "modernMenus-1", titleKey = "notice.look.title",
+    { id = "newLook-1", was = "modernMenus-1", mark = "titleMenu-1", titleKey = "notice.look.title",
       onKey = "notice.look.on", offKey = "notice.look.off", afterKey = "notice.look.after",
       features = {
         { key = "theme", color = { 88, 86, 214 }, themes = { "light", "dark", "oled", "heartGold", "soulSilver", "white", "black", "retro", "retroDark" },
@@ -72,8 +74,9 @@ return function(engine, deps)
     Settings.set("noticesSeen", v == "" and id or (v .. "," .. id))
   end
 
-  -- (the mod option, as the mod list's screen sets it)
+  -- (the mod option, as the mod list's screen sets it ; set: env.setOption, where the game isn't what holds the options)
   local function setOption(game, key, value)
+    if deps.set then return game ~= nil and deps.set(key, value, game) == true end
     local MS = engine("src.mods.ManagerState")
     if not (MS and MS.new and game) then return false end
     local ok, err = pcall(function() MS.new(game):setOption(deps.modId, key, value) end)
@@ -108,7 +111,11 @@ return function(engine, deps)
     if name and K.styleOf(name) ~= K.styleOf(real) then want = K.styleOf(name) or false end
     if Tf and Tf.try and Tf.try(want) then K.resetFaces() end
   end
-  function No.tell(n) if n then markSeen(n.id) end end
+  local function answered(n)
+    markSeen(n.id)
+    if n.mark then markSeen(n.mark) end
+  end
+  function No.tell(n) if n then answered(n) end end
 
   -- what the player chose: picks[key] true / false (the theme: its name) for each of No.features(n) (nil: none of it, "not now"). Only what
   -- differs from how it is gets set; the notice is seen first -> how many were set. All of it on: the other games' too.
@@ -119,7 +126,7 @@ return function(engine, deps)
     game = game or No.game
     No.try(nil)
     local before = n.was and No.seen(n.was)
-    markSeen(n.id)
+    answered(n)
     if not picks then
       if not before then setOption(game, "modernMenus", false) end
       return 0

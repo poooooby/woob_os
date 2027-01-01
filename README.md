@@ -74,11 +74,13 @@ turns over to your badges and your records.
 
 ### ⚔️ Battles, dialogue and the title
 
+**Title Menu** opens the game on your trainer, party and Badges, over a moving scene of each game's own, and a new
+game's opening is made over to match. It's on from the start.
+
 These wait for you to turn them on. **Battle UI** gives a battle health boxes, commands and moves of its own, with
 each move's match-up, status effects you can see at work, and hits that land on the box as hard as they do on the
 Pokémon. **Dialogue** dresses what people say, with Gym Leaders, the Elite Four, your rival and the villains each in
-a look of their own. **Title Menu** opens the game on your trainer, party and Badges. And on a phone, **Touch Battle**
-and **Touch START** put big buttons under your thumb.
+a look of their own. And on a phone, **Touch Battle** and **Touch START** put big buttons under your thumb.
 
 One small thing is there from the start: in a wild battle, SELECT, or a tap on the Ball beside the commands, throws
 your **Last Ball** again, with its chance to catch on the button.

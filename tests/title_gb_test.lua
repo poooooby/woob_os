@@ -74,6 +74,12 @@ local X = run.loader.exports.woob_os._test
 -- (an update's notice stays out of the way)
 if X and X.env.notice then X.env.notice.WAIT = math.huge end
 X.settings.cache = { read = function() return nil end, write = noop }
+X.settings.set("noticesSeen", "")
+-- (OmniUI beside it, its own screens switched off but where a check below turns them on)
+run.loader.mods.omni_ui = { enabled = true, id = "omni_ui", manifest = { id = "omni_ui", version = "1.0.0" } }
+run.loader.exports.omni_ui = {}
+run.loader.modOptions.omni_ui = { overlay = false }
+local omni = run.loader.modOptions.omni_ui
 local Ti, TV, Ng, NV = X.titleMenu, X.titleView, X.newGame, X.newGameView
 T.check(Ti and TV and Ng and NV, "they're there")
 local tapped = {}
@@ -93,7 +99,7 @@ run.loader.events:emit("game.ready", { game = game })
 local opts = run.loader.modOptions
 opts.woob_os = opts.woob_os or {}
 local o = opts.woob_os
-o.modernUi, o.titleMenu = true, true
+o.modernUi = true
 stack.states = {}
 run.loader.hooks:call("render.hud", noop, game, { width = 0, height = 0, gameX = 0, gameY = 0, gameWidth = 0, gameHeight = 0, scale = 1 })
 if GEN == 2 then for k, n in pairs({ gen2MenuGfx = "menu_gfx", gen2Diploma = "diploma" }) do data[k] = assert(loadfile(GAME .. "/data/generated/" .. n .. ".lua"))() end end
@@ -128,6 +134,10 @@ if GEN == 2 then
   local step = function() m:update(1 / 60) end
   T.check(frames(Ti, 60, nil, step) and Ti.isUp(), "the list: up (" .. tostring(Ti.state().failed) .. ")")
   T.eq(Ti.state().m.rows[1].id .. Ti.state().m.rows[2].id, "continuenew", "its own rows")
+  omni.overlay = nil
+  T.check(not frames(Ti, 2) and not Ti.isUp(), "OmniUI's screens on: its title menu stays")
+  omni.overlay = false
+  T.check(frames(Ti, 60, nil, step) and Ti.isUp(), "and ours with them off")
   tap(Ti, TV, 2, 20, step)
   T.check(Ti.state().m.scene == "ask" and not went, "New Game over a save: asked")
   tap(Ti, TV, TV.NO, 20, step)
@@ -147,8 +157,11 @@ local sp = push(setmetatable({ game = game, oakPic = oak, playerPic = me, player
   demoPic = GEN == 1 and mon or nil, rivalPic = GEN == 1 and rival or nil, demoSpecies = GEN == 2 and "WOOPER" or "NIDORINO", pic = oak, steps = { { who = "rival" } }, step = 0, texts = {} }, Speech))
 local box = push(setmetatable({ isTextBox = true, pages = { { "HELLO THERE", "IT'S <PK><MN>" } }, pageIndex = 1, shownSource = { 1, 2 }, charIndex = 4 }, Box))
 o.titleMenu = false
-T.check(not frames(Ng, 2), "off unless turned on")
-o.titleMenu = true
+T.check(not frames(Ng, 2), "turned off: not up")
+o.titleMenu = nil
+omni.overlay = nil
+T.check(not frames(Ng, 2), "OmniUI's screens on: not up")
+omni.overlay = false
 T.check(frames(Ng, 30) and Ng.isUp(), "the speech: up (" .. tostring(Ng.state().failed) .. ")")
 local R = Ng.state().r
 T.eq(R.who .. "|" .. R.lines[1] .. "|" .. R.lines[2] .. "|" .. tostring(R.arrow), "prof|HELLO THERE|IT'S|false", "Prof. Oak, typed as far as it's got")
@@ -243,5 +256,28 @@ for name, vp in pairs({ tall = TALL, wide = WIDE }) do
     collectgarbage("restart")
   end
   T.check(best < 0.5, ("%s: %.2f KB a frame"):format(name, best))
+end
+-- ------- on unless it's been turned down: the look's notice answered while the option was off kept no value for it
+do
+  local wrote = 0
+  game.mods, game.options = run.loader, game.options or {}
+  game.writeOptions = function() wrote = wrote + 1 end
+  local function start(seen, stored)
+    o.titleMenu = stored
+    X.settings.set("noticesSeen", seen)
+    run.loader.events:emit("game.ready", { game = game })
+    return tostring(o.titleMenu) .. "|" .. tostring(X.env.option("titleMenu"))
+  end
+  T.eq(start("", nil), "nil|true", "nothing said yet: on, and nothing stored")
+  T.eq(start("modernMenus-1", nil), "nil|true", "an earlier notice's answer isn't about it")
+  T.eq(wrote, 0, "the options are left alone")
+  T.eq(start("modernMenus-1,newLook-1", nil), "false|false", "turned down: off")
+  T.check(wrote > 0, "and kept")
+  T.eq(start("newLook-1", true), "true|true", "turned on by hand: on")
+  T.eq(start("newLook-1,titleMenu-1", nil), "nil|true", "answered with it on: on")
+  local No = X.env.notice
+  X.settings.set("noticesSeen", "modernMenus-1")
+  No.answer(No.NOTICES[#No.NOTICES], nil, game)
+  T.eq(start(X.settings.get("noticesSeen"), nil), "nil|true", "Not now leaves it on")
 end
 T.finish("woob_os title menu and New Game (" .. GAME .. ")")

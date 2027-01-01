@@ -72,7 +72,7 @@ backup of your save, and please report what you find.
 - **Touch START** (an option, off by default): the START menu as big keys, with the Running Shoes' switch, your registered
   items and other mods' entries among them, and SAVE on the same sheet. With both screens shown the lower one keeps the
   game's own menu.
-- **Title Menu** (an option, off by default): Continue with your trainer, party, Badges, money and place, New Game,
+- **Title Menu**: Continue with your trainer, party, Badges, money and place, New Game,
   Mystery Gift, Exit and changing the save slot. A new game's opening too: the topics, Professor Oak and Marill, boy or
   girl, and your name on WoobOS's keyboard. With both screens shown the opening is the game's own, and so is the menu for
   a save the game can't open.
@@ -118,7 +118,7 @@ In beta too, and early: expect gaps, and keep a backup of your save.
   shown they're the game's own.
 - **Dialogue Boxes** (off unless you turn it on): what people say, signs, questions and lists of answers in WoobOS's look,
   with a box of their own for the Gym Leaders, the Elite Four, the Champion, Cheren and Bianca, N and Team Plasma.
-- **Title Menu** (off unless you turn it on): Continue with your trainer, party and Badges on it, New Game, Mystery Gift and
+- **Title Menu**: Continue with your trainer, party and Badges on it, New Game, Mystery Gift and
   Battle Competition; then Professor Juniper's introduction, with WoobOS's keyboard for your name.
 - **Touch START** (off unless you turn it on): the field menu as big keys, with the Ready list, WoobPad and your party on
   them, and SAVE on a page of its own. On one screen; with both screens shown the menu is the game's own.

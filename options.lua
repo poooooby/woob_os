@@ -129,7 +129,7 @@ return {
     key = "titleMenu",
     label = "- Title Menu",
     type = "toggle",
-    default = false,
+    default = true,
     visible_if = { key = "modernUi", equals = true },
     description = "The menu after the title screen, full screen and moving, each game with a look of its own: Continue with your trainer, party, badges, money and where you are, New Game, and the rest; then a new game's opening too: the professor, boy or girl, your name, the clock. By touch or controller. Not while OmniUI is on.",
   },

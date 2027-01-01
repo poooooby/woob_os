@@ -5,6 +5,7 @@
 --   Ot.on(key, default) -> bool             one of Modern UI's, with Modern UI on
 --   Ot.menu(key) -> bool                    one of Modern Menus', with both on
 --   Ot.define(mod, rows, leave)             the rows given to the engine, those named in leave (a set) left out
+--   Ot.keepNo(game, id, Settings, set)      a Title Menu turned down stays off (at game.ready, once the rows are given)
 --
 -- An option's visible_if (options.lua) names its parent alone, and the engine's own options screen looks no further:
 -- with Modern UI off it would hide Modern Menus (and Battle UI) and leave its switches standing. So while Modern UI is off they name
@@ -43,6 +44,18 @@ return function(option)
       end)
     end
     return keep
+  end
+
+  -- Title Menu is on unless it's turned off. The look's notice (src/notice.lua) stores only the options it changes: one
+  -- answered (TOLD) without MARK beside it was answered while Title Menu was off, so nothing stored for it means no, and
+  -- that no is stored. set(key, value, game): env.setOption
+  local TOLD, MARK = ",newLook-1,", ",titleMenu-1,"
+  function Ot.keepNo(game, id, Settings, set)
+    local seen = "," .. tostring(Settings and Settings.get("noticesSeen", "") or "") .. ","
+    if not seen:find(TOLD, 1, true) or seen:find(MARK, 1, true) then return false end
+    local all = type(game) == "table" and type(game.mods) == "table" and game.mods.modOptions or nil
+    if type(all) ~= "table" or type(all[id]) == "table" and all[id].titleMenu ~= nil then return false end
+    return set("titleMenu", false, game) == true
   end
   return Ot
 end

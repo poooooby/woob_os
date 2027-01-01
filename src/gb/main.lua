@@ -239,10 +239,10 @@ return function(mod, loadSibling, optionsRow, fontData)
       if key == "typeface" and Tf and Tf.refresh() then Kit.resetFaces() end
     end,
     -- (the Settings app's rows that are the mod's own options: read as the game reads them, set as OPTIONS and
-    -- MODS set them -- the engine's ManagerState, kept in the engine's options.lua, mod.options_changed sent)
+    -- MODS set them -- the engine's ManagerState, kept in the engine's options.lua, mod.options_changed sent ; on: the game, where none has been drawn yet)
     option = function(key, default) return option(key, default) end,
-    setOption = function(key, v)
-      local MS, game = engine("src.mods.ManagerState"), Sh and Sh.game and Sh.game()
+    setOption = function(key, v, on)
+      local MS, game = engine("src.mods.ManagerState"), on or Sh and Sh.game and Sh.game()
       if not (MS and MS.new and game) then return false end
       local ok, err = pcall(function() MS.new(game):setOption(mod.id or "woob_os", key, v) end)
       if not ok then mod.log:warn("the option %s couldn't be set: %s", tostring(key), tostring(err)) end
@@ -1258,7 +1258,7 @@ return function(mod, loadSibling, optionsRow, fontData)
         optionsOpen = function() return SC.gbOpt ~= nil and SC.gbOpt.isOpen() end, log = say })
       SC.tt = SC.titleMenu({ K = Kit, T = T, view = SC.ttView, port = SC.ttPort, now = env.now, haptic = env.haptic,
         logo = SC.titleLogo and SC.titleLogo(Kit, { log = say }) or nil,
-        on = function() return SC.tree.on("titleMenu", false) end,
+        omni = env.omniOn, on = function() return SC.tree.on("titleMenu", true) end,
         se = function(name) Sh.se(name) end,
         safe = function()
           local SA = engine("src.core.SafeArea")
@@ -1281,7 +1281,7 @@ return function(mod, loadSibling, optionsRow, fontData)
       SC.ngView = SC.newGameView(Kit, env, { V = keys, words = SC.lookWords, looks = SC.titleShaders.LOOKS, title = SC.ttView, talk = talk,
         port = SC.ngPort, keyboard = env.keyboard })
       SC.ng = SC.newGame({ K = Kit, T = T, view = SC.ngView, port = SC.ngPort, keyboard = env.keyboard, now = env.now, haptic = env.haptic,
-        on = function() return SC.tree.on("titleMenu", false) end,
+        omni = env.omniOn, on = function() return SC.tree.on("titleMenu", true) end,
         tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end,
         isDown = function(btn) local g = Sh.game() return g and g.input and g.input:isDown(btn) end,
         se = function(name) Sh.se(name) end,
@@ -1357,7 +1357,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     env.optionsScreen = SC.options
     SC.gbOpt = SC.gbOptions(Host, SC.options, { Sh = Sh, on = optOn,
       -- (the title screen's: only while its menu is ours)
-      fromTitle = function() return SC.tt ~= nil and SC.ttPort.at() ~= nil and SC.tree.on("titleMenu", false) and not SC.tt.state().failed end,
+      fromTitle = function() return SC.tt ~= nil and SC.ttPort.at() ~= nil and SC.tree.on("titleMenu", true) and not SC.tt.state().failed end,
       screens = mod.content and mod.content.screens,
                                                 log = function(fmt, ...) mod.log:warn(fmt, ...) end })
     local okO, errO = pcall(SC.gbOpt.install)
@@ -1500,6 +1500,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     pcall(SC.tree.define, mod, loadSibling(mod, "options.lua"),
       { touchBattle = true, touchStart = true, dialogueBoxes = true, fieldCalls = true })
     if ev and ev.game then Host.bind(ev.game) end
+    pcall(SC.tree.keepNo, ev and ev.game, mod.id or "woob_os", Settings, env.setOption)
     local ok, err = pcall(Sh.ready)
     if not ok then mod.log:warn("the PC keeps its own menu: %s", tostring(err)) end
     SC.allLoaded = true
@@ -1624,7 +1625,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     env.notice = SC.notice(engine, { Sh = Sh, Settings = Settings, modId = mod.id or "woob_os", session = session,
       kit = Kit, faces = Tf, setSetting = env.setSetting,
       modern = function() return option("modernUi", true) ~= false end,
-      option = function(key) return option(key, key == "modernMenus") == true end,
+      option = function(key) return option(key, key == "modernMenus" or key == "titleMenu") == true end,
       has = function(key) return HAS[key] ~= nil and HAS[key] ~= false end,
       touch = function() return env.hintKeys ~= nil and env.hintKeys.touchOnly() == true end,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end })

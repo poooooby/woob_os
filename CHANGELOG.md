@@ -3,6 +3,20 @@
 All notable changes to this mod are documented here, in
 [keep a changelog](https://keepachangelog.com/en/1.1.0/) format.
 
+## [Unreleased]
+
+### Changed
+- **Title Menu is on by default**, on every game: the menu after the title screen, and a new game's opening with it. Until
+  now it was first offered once you were out in the field, past both. If you've turned it off, or turned it down when
+  WoobOS asked about the new look, it stays off. The switch is under Modern UI in WoobOS's options.
+
+### Fixed
+- **HeartGold, SoulSilver, Black and White: Build Your WoobOS**, the page that asks which parts of the new look you'd
+  like, comes up there too, the first time you're out in the field. It asks once for the whole install: an answer given
+  in any game counts for all of them.
+- Red, Blue, Yellow, Gold, Silver and Crystal: with OmniUI on, its title menu and opening stay, as on the other games.
+- Ruby, Sapphire and Emerald: a mod's option changed in the title menu's Options is kept after you close the game.
+
 ## [2.0.2] - 2026-12-31
 
 ### Fixed

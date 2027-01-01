@@ -1756,7 +1756,7 @@ do
   T.check(Wn.page == "after" and set[1] == "woob_os:modernMenus:false", "Not now: the game's own menus kept (" .. tostring(set[1]) .. ")")
   T.check(#set == 1, "and nothing else touched")
   T.check(K.themeName() == name0 and No.trial == nil and Settings.get("theme") == kept0, "the theme tried is gone")
-  T.check(No.seen("newLook-1") and No.pending() == nil, "seen the moment it's answered")
+  T.check(No.seen("newLook-1") and No.seen("titleMenu-1") and No.pending() == nil, "seen the moment it's answered")
   K.setTextScale(1.3)
   T.check(pcall(pframe, 10), "the note at 130%")
   K.setTextScale(1)
@@ -1778,16 +1778,16 @@ do
   local function got(k) for _, v in ipairs(set) do if v == "woob_os:" .. k .. ":true" then return true end end return false end
   local ALL = { modernMenus = true, battleUi = true, dialogueBoxes = true, titleMenu = true, touchBattle = true, touchStart = true }
   No.answer(n, ALL, game)
-  T.check(got("battleUi") and got("dialogueBoxes") and got("titleMenu") and #set == 3, "all of it: those that were off (" .. #set .. ")")
+  T.check(got("battleUi") and got("dialogueBoxes") and not got("titleMenu") and #set == 2, "all of it: those that were off (" .. #set .. ")")
   set = {}
-  No.answer(n, { titleMenu = true }, game)
-  T.check(got("titleMenu") and #set == 2 and (set[1] == "woob_os:modernMenus:false" or set[2] == "woob_os:modernMenus:false"),
-    "one of them: it alone, and Modern Menus off as chosen (" .. table.concat(set, " ") .. ")")
+  No.answer(n, { battleUi = true }, game)
+  T.check(got("battleUi") and #set == 3 and table.concat(set, " "):find("modernMenus:false", 1, true) and table.concat(set, " "):find("titleMenu:false", 1, true),
+    "one of them: it alone, and Modern Menus and Title Menu off as chosen (" .. table.concat(set, " ") .. ")")
   T.check(#No.features(n) == 5 and No.asks(n), "four tiles, something to ask")
   Hk.touchOnly = function() return true end
   set = {}
   No.answer(n, ALL, game)
-  T.check(got("touchBattle") and got("touchStart") and #set == 5, "by touch: the touch ones too")
+  T.check(got("touchBattle") and got("touchStart") and #set == 4, "by touch: the touch ones too")
   set = {}
   No.answer(n, { theme = "oled", modernMenus = true, battleUi = X._test.env.option("battleUi", false) == true }, game)
   T.check(set[1] == "woob_os:theme:oled" and Settings.get("theme") == "oled" and K.themeName() == "oled", "a theme chosen: the option and Settings")

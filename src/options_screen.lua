@@ -58,6 +58,10 @@ return function(engine, deps)
   local function managerState(game)
     local MS = engine("src.mods.ManagerState")
     if not (MS and game) then return nil end
+    -- (the title, no save loaded: the options are the game's own, as the engine's MODS screen has it)
+    if not (game.save and game.save.options) and type(game.options) == "table" then
+      game = setmetatable({ save = { options = game.options } }, { __index = game })
+    end
     local ms = call(MS.new, game)
     if ms then call(ms.refresh, ms) end
     return ms
