@@ -3,7 +3,7 @@
 cashier -- cut from PMD SpriteCollab (https://github.com/PMDCollab/SpriteCollab,
 CC BY-NC 4.0; the Mystery Dungeon games' own sprites there are Chunsoft's).
 
-    python tools/build_pmd.py [path to a SpriteCollab checkout]     (default: ../SpriteCollab)
+    python tools/build_pmd.py [path to a SpriteCollab checkout]     (default: ../../SpriteCollab)
 
 For every Pokémon in FIGHTERS / RACERS / HOSTS / GUESTS it takes one row of a few animations (facing right,
 the window flips it for the other side; a host or guest faces the player where it stands), trims each row to what's drawn, stacks them into assets/pmd/<id>.png and writes
@@ -20,7 +20,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(ROOT), "SpriteCollab")
+SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.dirname(ROOT)), "SpriteCollab")
 
 # the fighters (National Dex numbers), then the racers (Rapidash and Ponyta, and their shiny coats)
 FIGHTERS = [
