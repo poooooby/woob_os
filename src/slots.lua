@@ -71,6 +71,7 @@
 --   deps.port (the Game Boy games: src/gb/port.lua -- the wallet, the Bag, the Pokémon) with deps.prizes (their
 --   prize corner: { kind = "item", id = "NUGGET", cost } | { kind = "mon", dex, cost })
 --   deps.moveNum(name) -> a move's number the game's constants don't have (WoobleDex's newer moves: "NIGHT_SLASH")
+--   deps.origin (src/origin.lua: where a prize Pokémon is from, on Gen 3)
 --   deps.battleBond() -> WoobleDex's exports.abilities.giveBattleBond, or nil (no Ash-Greninja without it)
 
 local floor, max, min = math.floor, math.max, math.min
@@ -163,17 +164,19 @@ local SPECIALS = {
               leafgreen = { "FLAG_ENABLE_SHIP_BIRTH_ISLAND", "FLAG_RECEIVED_AURORA_TICKET" } } } },
   { key = "oldSeaMap", cost = 250, ticket = { item = "ITEM_OLD_SEA_MAP", where = { all = LILYCOVE },
     flags = { emerald = { "FLAG_ENABLE_SHIP_FARAWAY_ISLAND", "FLAG_RECEIVED_OLD_SEA_MAP" } } } },
-  { key = "auraMew", cost = 400, dex = 151, ot = "Aura", id = 20078, level = 10, moves = { "POUND", "TRANSFORM" } },
-  { key = "mystryMew", cost = 400, dex = 151, ot = "MYSTRY", id = 6930, level = 10, moves = { "POUND", "TRANSFORM" } },
-  { key = "spaceDeoxys", cost = 500, dex = 386, ot = "SPACE C", id = 10, level = 70,
+  { key = "auraMew", cost = 400, dex = 151, ot = "Aura", id = 20078, level = 10, fateful = true, moves = { "POUND", "TRANSFORM" } },
+  -- (seeds: its cartridges gave out a few hundred Mew, over and over; these are eight of them, src/origin.lua)
+  { key = "mystryMew", cost = 400, dex = 151, ot = "MYSTRY", id = 6930, level = 10, fateful = true, moves = { "POUND", "TRANSFORM" },
+    seeds = { 0x0095EBBA, 0x077B5585, 0x0F0A2FE1, 0x1C565650, 0x246CFF43, 0x2BE27122, 0x344660BE, 0x369F3CC8 } },
+  { key = "spaceDeoxys", cost = 500, dex = 386, ot = "SPACE C", id = 10, level = 70, fateful = true,
     moves = { "COSMIC_POWER", "RECOVER", "PSYCHO_BOOST", "HYPER_BEAM" } },
-  { key = "doelDeoxys", cost = 500, dex = 386, ot = "DOEL", id = 28606, level = 70,
+  { key = "doelDeoxys", cost = 500, dex = 386, ot = "DOEL", id = 28606, level = 70, fateful = true,
     moves = { "COSMIC_POWER", "RECOVER", "PSYCHO_BOOST", "HYPER_BEAM" } },
   -- Ash-Greninja, as the Sun / Moon Special Demo gave it (2016): OT Ash, ID 131017 (a newer game's six digits: the
   -- trainer ID 65481 with secret ID 1), Lv. 36, male, Battle Bond, a Poké Ball, any nature, IVs not fixed. Only with
   -- WoobleDex (Greninja, its newer moves, Battle Bond: `battleBond`)
   { key = "ashGreninja", cost = 600, dex = 658, ot = "Ash", id = 65481, sid = 1, shownId = "131017", level = 36,
-    gender = "M", battleBond = true, moves = { "WATER_SHURIKEN", "AERIAL_ACE", "DOUBLE_TEAM", "NIGHT_SLASH" } },
+    fateful = true, gender = "M", battleBond = true, moves = { "WATER_SHURIKEN", "AERIAL_ACE", "DOUBLE_TEAM", "NIGHT_SLASH" } },
 }
 -- the 10th Anniversary ("10 ANIV", ID 00010, level 70) Pokémon, each with its own moves and item
 local function aniv(dex, item, a, b, c, d)
@@ -1141,15 +1144,18 @@ return function(engine, deps)
   function Sl.limitedCount() return limited and #limited or 0 end
 
   -- an event Pokémon as the event gave it: made on a scratch session with the event's trainer, then
-  -- its moves, item, met in a fateful encounter; never shiny; its gender when the event's was fixed
+  -- its moves, item, met in a fateful encounter; never shiny; its gender when the event's was fixed; its
+  -- personality, IVs and the trainer's gender as the event's came (one of the cartridge's 386: src/origin.lua)
   local function eventMon(e, sp)
     local Party, P = engine("src.core.game3.party"), engine("src.core.game3.pokemon")
     if not (Party and P) then return nil end
     local mon
+    local evPid, evIvs, evGender
+    if deps.origin and e.dex <= 386 then evPid, evIvs, evGender = deps.origin.event(e, roll(2147483646)) end
     for _ = 1, 32 do
       local scratch = { party = {}, name = e.ot, trainerId = e.id, secretId = e.sid or 0,
                         dex = { seen = {}, owned = {}, caught = {} }, gender = 0 }
-      local pid = (roll(65536) - 1) * 65536 + (roll(65536) - 1)
+      local pid = evPid or (roll(65536) - 1) * 65536 + (roll(65536) - 1)
       local okG, gender = pcall(P.gender, sp, pid)
       if not e.gender or (okG and gender == e.gender) then
         local ok, given, _, m = pcall(Party.giveMon, scratch, sp, e.level, nil, { fixedPersonality = pid })
@@ -1160,7 +1166,8 @@ return function(engine, deps)
       end
     end
     if not mon then return nil end
-    mon.ot, mon.otName, mon.otId, mon.otSecretId, mon.otGender = e.ot, e.ot, e.id, e.sid or 0, 0
+    mon.ot, mon.otName, mon.otId, mon.otSecretId, mon.otGender = e.ot, e.ot, e.id, e.sid or 0, evGender or 0
+    if evIvs then mon.ivs = evIvs end
     for i, mv in ipairs(e.moves or {}) do
       local num = moveNum(mv)
       if not num then return nil end
@@ -1170,7 +1177,8 @@ return function(engine, deps)
       local item = C("items", "ITEM_" .. e.item)
       if item then mon.item, mon.heldItem = item, item end
     end
-    mon.metLocation, mon.metLevel, mon.language, mon.modernFatefulEncounter = 0xFF, e.level, 2, true
+    mon.metLocation, mon.metLevel, mon.language, mon.modernFatefulEncounter = 0xFF, e.level, 2, e.fateful or false
+    if evPid then mon.metGame = 2 end  -- (Ruby: the games' events were made there)
     -- (Battle Bond: WoobleDex's, its hidden ability for good; without it, no Ash-Greninja)
     if e.battleBond then
       local give = battleBond()
@@ -1247,8 +1255,19 @@ return function(engine, deps)
       where = "bag"
     else
       local Party = engine("src.core.game3.party")
-      local ok, code = pcall(Party and Party.giveMonToPlayer or error, s, p.id, Sl.level(s))
+      local level, Or = Sl.level(s), deps.origin
+      local P = engine("src.core.game3.pokemon")
+      local okS, sid = pcall(P and P.playerSecretId or error, s)
+      local pid = Or and Or.personality(p.id, nil, s.trainerId, okS and sid, false) or nil
+      local ok, code, mon
+      if pid and Party and Party.giveMon then
+        local _
+        ok, _, code, mon = pcall(Party.giveMon, s, p.id, level, nil, { toPC = true, fixedPersonality = pid })
+      else
+        ok, code, mon = pcall(Party and Party.giveMonToPlayer or error, s, p.id, level)
+      end
       if not ok or code == nil or code == 2 then return false, "no_room" end
+      if Or then Or.stamp(mon, nil, true) end
       where = code == 0 and "party" or "pc"
     end
     d.tickets = d.tickets - p.cost

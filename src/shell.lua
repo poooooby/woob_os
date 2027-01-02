@@ -643,7 +643,6 @@ return function(mod, deps)
   -- away goes back to what was under it (the START menu, or the field)
   function Sh.openWatch(s, opts)
     if not Wt or Wt.isOpen() or D.isOpen() then return false end
-    if Sh.enabled and not Sh.enabled() then return false end
     if deps.padOn and not deps.padOn() then return false end
     s = s or (deps.session and deps.session())
     if Sh.lent(s) then return false end
@@ -1628,9 +1627,9 @@ return function(mod, deps)
       Gs.unwind(d0 and d0 + 1, G)
       G.pop()
     end
-    -- (the WoobPad option off, or the Desktop's: no banner over the field -- its tap would open WoobPad; the PC's
-    -- desktop still shows them)
-    if not h and ((deps.padOn and not deps.padOn()) or (Sh.enabled and not Sh.enabled())) then return end
+    -- (the WoobPad option off: no banner over the field -- its tap would open WoobPad; the PC's desktop still
+    -- shows them)
+    if not h and deps.padOn and not deps.padOn() then return end
     if not (G and type(viewport) == "table" and (h or Nt)) then return end
     local d0 = Gs.depth(G)
     G.push("all")
@@ -1727,7 +1726,7 @@ return function(mod, deps)
     end
     -- (a finger on the banner: up, it follows and may go; let go where it was, WoobPad opens on its app. Not
     -- with the WoobPad option off: no banner then, the tap the game's)
-    if Nt and type(ev) == "table" and not (deps.padOn and not deps.padOn()) and not (Sh.enabled and not Sh.enabled()) then
+    if Nt and type(ev) == "table" and not (deps.padOn and not deps.padOn()) then
       local x, y = tonumber(ev.x) or 0, tonumber(ev.y) or 0
       local fp = fieldSw.press
       if ev.phase == "pressed" and not fp and Nt.onField(x, y) and Nt.grab() then
@@ -1755,11 +1754,10 @@ return function(mod, deps)
     end
     return nil
   end
-  -- the START menu's rows with the pad's where the PokéNav's is or would be, under BAG (the Desktop
+  -- the START menu's rows with the pad's where the PokéNav's is or would be, under BAG (the WoobPad
   -- option and the Settings choice on)
   function Sh.startRows(list)
     if not (Wt and type(list) == "table" and #list > 0) then return list end
-    if Sh.enabled and not Sh.enabled() then return list end
     -- (the WoobPad option off: the game's own rows, its PokéNav / Pokégear among them)
     if deps.padOn and not deps.padOn() then return list end
     if deps.watchRow and not deps.watchRow() then return list end

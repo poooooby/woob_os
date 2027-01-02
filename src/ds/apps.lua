@@ -229,7 +229,8 @@ return function(d)
   env.swarm = M4.swarm and Play and M4.swarm(noEngine, {
     now = os.time, session = session, seed = seed, routes = Play.routes, day = day, badges = badges,
     mapKey = Play.mapKey, idOf = Gd.speciesId,
-    on = function() return option("desktop", true) ~= false and (not Settings or Settings.get("swarms", true) ~= false) end,
+    -- (somewhere for its news to go: the PC's desktop or WoobPad)
+    on = function() return (option("desktop", true) ~= false or option("woobpad", true) ~= false) and (not Settings or Settings.get("swarms", true) ~= false) end,
   }) or nil
   env.journal = M4.journal and M4.journal(noEngine, {
     save = save, now = os.time, session = session, badges = badges, port = Port,

@@ -71,6 +71,7 @@ return function(ctx, env, makeView, makeSummary, opts)
   local function now() return env.now and env.now() or 0 end
   local cur
   local function pressed(k) return cur:wasPressed(k) end
+  if Bx.syncBoxes then pcall(Bx.syncBoxes, session()) end
 
   local st = {
     mode = SELECT, area = "box", pi = 1, bi = 1, box = Bx.current(session()),

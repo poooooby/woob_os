@@ -131,7 +131,7 @@ return function(mod)
                battleSounds = loadSibling(mod, "src/battle_sounds.lua"),
                controlsScreen = loadSibling(mod, "src/controls_screen.lua"),
                touchKeep = loadSibling(mod, "src/touchkeep.lua"), hintKeys = loadSibling(mod, "src/hint_keys.lua"), haptics = loadSibling(mod, "src/haptics.lua"),
-               sfx = loadSibling(mod, "src/sfx.lua"), fieldCall = loadSibling(mod, "src/fieldcall.lua"),
+               origin = loadSibling(mod, "src/origin.lua"), sfx = loadSibling(mod, "src/sfx.lua"), fieldCall = loadSibling(mod, "src/fieldcall.lua"),
                objectives = loadSibling(mod, "src/map3d/objectives.lua"),
                objectivesView = loadSibling(mod, "src/map3d/objectives_view.lua"),
                shopKind = loadSibling(mod, "src/map3d/shop_kind.lua"),
@@ -607,8 +607,9 @@ return function(mod)
   end
   -- R-Bay's market: this save's seed (its playthrough), the device's clock, WoobleDex's species
   if makeAuction then
+    SC.origin = SC.origin and SC.origin(engine) or nil
     env.auction = makeAuction(engine, {
-      titled = T and T.titled,
+      titled = T and T.titled, origin = SC.origin,
       save = mod.save,
       now = os.time,
       seed = function(s)
@@ -630,7 +631,7 @@ return function(mod)
   -- Rocket Slots: its tickets kept in the save; a Pokémon prize's level from the badges
   if makeSlots then
     env.slots = makeSlots(engine, {
-      save = mod.save, T = T, gameId = gameId,
+      save = mod.save, T = T, gameId = gameId, origin = SC.origin,
       badges = function(s) return env.mart and env.mart.badges(s) or 0 end,
       -- (the limited prizes: the playthrough's seed, the local day, the game's own ids and flags)
       seed = function(s) return env.auction and env.auction.seedOf and env.auction.seedOf(s) or 1 end,
@@ -702,7 +703,7 @@ return function(mod)
       now = os.time,
       seed = function(s) return env.auction and env.auction.seedOf and env.auction.seedOf(s) or 1 end,
       pools = env.auction.pools, tierOf = env.auction.tierOf, minLevel = env.auction.minLevel,
-      frlg = frlg, bx = env.bx, notify = notify, shinyPersonality = env.auction.shinyPersonality,
+      frlg = frlg, bx = env.bx, notify = notify, origin = SC.origin, shinyPersonality = env.auction.shinyPersonality,
     })
   end
   -- the Casino's Cage: R-Chips for cash, valuables and pawned Pokémon (src/cage.lua; a pawn's worth is R-Bay's)
@@ -770,8 +771,8 @@ return function(mod)
         local P = engine("src.core.game3.pokemon")
         return P and P.keyName and P.keyName(sp) or tostring(sp)
       end,
-      -- (the Desktop off: no swarm either -- the News that tells of it is one of its apps)
-      on = function() return option("desktop", true) ~= false and (not Settings or Settings.get("swarms", true) ~= false) end,
+      -- (the Desktop and WoobPad both off: no swarm either -- the News that tells of it is one of their apps)
+      on = function() return env.screenOn() and (not Settings or Settings.get("swarms", true) ~= false) end,
     })
   end
   if makeJournal then
@@ -1231,6 +1232,8 @@ return function(mod)
   env.dexOption = function() return SC.tree.menu("pokedex") end
   -- (the WoobPad option: off, no START row, and the game's own PokéNav)
   env.padOption = function() return option("woobpad", true) ~= false end
+  -- (somewhere for its news and calls to go: the PC's desktop or WoobPad)
+  env.screenOn = function() return option("desktop", true) ~= false or env.padOption() end
   -- (WoobleSpawns, modern_spawns: the wild Pokémon it places, for the Where tab; its species by id, a
   -- slot's id from the content registry, read once and again after the species pack is (on Gen 3 an id is made
   -- from the name, which a translation mod changes); a map's group and number from its encounter record)
@@ -1793,8 +1796,7 @@ return function(mod)
       return Sh and Sh.openFull(appId, s, onClose, state, { grow = true }) or false
     end,
     enabled = function()
-      return option("desktop", true) ~= false and env.padOption()
-        and (not Settings or Settings.get("pokenavApps", true) ~= false)
+      return env.padOption() and (not Settings or Settings.get("pokenavApps", true) ~= false)
     end,
     log = function(fmt, ...) mod.log:warn(fmt, ...) end,
   }) or nil
@@ -1809,7 +1811,7 @@ return function(mod)
   if SC.fieldCall and env.phone and Kit then
     SC.calls = SC.fieldCall({
       K = Kit, T = T, engine = engine, now = env.now, se = env.se, phone = env.phone, glyph = Desktop.glyph,
-      on = function() return option("desktop", true) ~= false and SC.tree.on("fieldCalls", true) end,
+      on = function() return env.screenOn() and SC.tree.on("fieldCalls", true) end,
       area = function(vp) return Sh and Sh.touchArea and Sh.touchArea(vp) or nil end,
       log = function(fmt, ...) mod.log:warn(fmt, ...) end,
     })
@@ -2558,7 +2560,7 @@ return function(mod)
     mod.exports.boxes = makePick and makePick({ shell = function() return Sh end, apps = Apps, session = session, warn = warn })
   end
   mod.exports._test = { lastBall = SC.lb, titleLogo = SC.logo, touchKeep = SC.keep, battleUi = SC.bu, battleUiView = SC.buView, dialogue = SC.dlg, dialogueView = SC.dlgView, startPad = SC.start, savePad = SC.save, titleMenu = SC.tt, titleView = SC.ttView, newGame = SC.ng, newGameView = SC.ngView, startView = SC.startPadView, battlePad = SC.pad, battleView = SC.padView, post = notify, desktop = Desktop, shell = Sh, apps = Apps, kit = Kit, typefaces = Tf, inv = env.inv, mb = env.mb, bx = env.bx,
-                        mart = env.mart, auction = env.auction, slots = env.slots, casino = env.casino, cage = env.cage, pcgames = env.pcgames, gts = env.gts,
+                        mart = env.mart, auction = env.auction, origin = SC.origin, slots = env.slots, casino = env.casino, cage = env.cage, pcgames = env.pcgames, gts = env.gts,
                         bank = env.bank, journal = env.journal, challenges = env.challenges, errands = env.errands,
                         swarm = env.swarm, news = env.news, story = env.story, pokecenter = env.pokecenter, menus = env.menus, scenes = SC.scenes, sceneHost = SC.host, optionsScreen = SC.options, modsScreen = env.modsScreen, objectives = env.objectives,
                         env = env, i18n = T, settings = Settings, wall = Wall, arrange = Arrange,

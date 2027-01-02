@@ -12,8 +12,8 @@
 --   Nt.APPS: the apps that tell the player things, in Settings' order ; Nt.SETTING[app]: its switch's key
 --       (on unless turned off; off: nothing from it at all, no banner and nothing in the list)
 --   Nt.push(kind, data, quiet) kind "outbid" | "won" | "lost" | "soon" | "gts" | "gps" (the
---       waypoint reached) ...; data { name, sp, key,
---       where }; quiet: into the list only (the app the player is looking at said so itself)
+--       waypoint reached) | "keepBank" | "keepGts" | "keepErrand" (once a save: a cartridge save, .sav, leaves what's
+--       in there behind; a longer look than the others') ...; data { name, sp, key, where }; quiet: into the list only (the app the player is looking at said so itself)
 --   Nt.list() -> the records, newest first: { kind, app, title, text, sp, at, state }
 --   Nt.unread() / Nt.seen() ; Nt.remove(rec) (swiped away: gone from the list) ; Nt.clear() (all of them)
 --   Nt.step(clock, canShow) -> the banner showing and how far in (0..1) or nil: banners wait their
@@ -33,21 +33,25 @@ local KEEP, WAITING = 20, 3
 -- a banner: sliding in, held, sliding out (seconds); one left waiting longer than STALE drops to
 -- the list only
 local IN, HOLD, OUT, STALE = 0.3, 4, 0.35, 600
+-- (a word of warning stays longer: it's a line to read)
+local LONG = { keepBank = 8, keepGts = 8, keepErrand = 8 }
 -- swiped up: past FLICK units it goes, sliding AWAY units more over AWAY_T seconds; short of it, back over BACK_T
 local FLICK, AWAY, AWAY_T, BACK_T = 6, 30, 0.2, 0.22
 local APP = { outbid = "auction", won = "auction", lost = "auction", soon = "auction", gts = "gts",
               bank = "bank", challenge = "challenges", errand = "errands", swarm = "news", story = "news", gps = "map",
-              cageSoon = "slots", cageGone = "slots" }
+              cageSoon = "slots", cageGone = "slots", keepBank = "bank", keepGts = "gts", keepErrand = "errands" }
 local SOUND = { outbid = "SE_FAILURE", won = "SE_SUCCESS", lost = "SE_SELECT", soon = "SE_SELECT", gts = "SE_PC_LOGIN",
                 bank = "SE_M_PAY_DAY", challenge = "SE_SUCCESS",
                 errand = "SE_BALL_TRAY_BALL", swarm = "SE_PIN", story = "SE_PIN", gps = "SE_SUCCESS",
-                cageSoon = "SE_SELECT", cageGone = "SE_FAILURE" }
+                cageSoon = "SE_SELECT", cageGone = "SE_FAILURE",
+                keepBank = "SE_SELECT", keepGts = "SE_SELECT", keepErrand = "SE_SELECT" }
 -- (our own sounds: src/sfx.lua; the game's above with the option off)
 local UI = { outbid = "ui.outbid", lost = "ui.lost" }
 local TEXT = { outbid = "notify.outbid", won = "notify.won", lost = "notify.lost", soon = "notify.soon", gts = "notify.gts",
                bank = "notify.bank", challenge = "notify.challenge",
                errand = "notify.errand", swarm = "notify.swarm", story = "notify.story", gps = "notify.gps",
-               cageSoon = "notify.cageSoon", cageGone = "notify.cageGone" }
+               cageSoon = "notify.cageSoon", cageGone = "notify.cageGone",
+               keepBank = "notify.keepBank", keepGts = "notify.keepGts", keepErrand = "notify.keepErrand" }
 local TITLE = { auction = "app.auction", gts = "app.gts", bank = "app.bank",
                 challenges = "app.challenges", errands = "app.errands", news = "app.news", map = "app.map", slots = "app.slots" }
 -- each app's own switch (Settings > Notifications), and the order Settings lists them in
@@ -185,7 +189,7 @@ return function(deps)
   function Nt.step(clock, canShow)
     sw.clock = clock
     if showing then
-      local age = clock - showT
+      local age, hold = clock - showT, LONG[showing.kind] or HOLD
       -- (swiped away: gone once it's out of sight; held: its time stands still, fully in)
       if sw.awayAt and clock - sw.awayAt >= AWAY_T then
         showing = nil
@@ -197,13 +201,13 @@ return function(deps)
       end
       if not showing then
         -- (it went)
-      elseif age >= IN + HOLD + OUT or age < 0 then
+      elseif age >= IN + hold + OUT or age < 0 then
         showing = nil
         swReset()
       elseif not canShow then
         -- (the field gone under it -- the START menu, a summary, the Bag, a message: the banner waits at
         -- the front of the queue and comes back when the field's free again; one already leaving just goes)
-        if age < IN + HOLD and not sw.awayAt then
+        if age < IN + hold and not sw.awayAt then
           for i = nQueue, 1, -1 do queue[i + 1] = queue[i] end
           queue[1] = showing
           nQueue = nQueue + 1
@@ -212,7 +216,7 @@ return function(deps)
         swReset()
         return nil
       else
-        local k = age < IN and age / IN or (age > IN + HOLD and 1 - (age - IN - HOLD) / OUT or 1)
+        local k = age < IN and age / IN or (age > IN + hold and 1 - (age - IN - hold) / OUT or 1)
         return showing, k * k * (3 - 2 * k)
       end
     end

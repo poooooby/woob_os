@@ -12,7 +12,8 @@
 --   Gx = gts(engine, deps)  deps: save (mod.save), now() -> epoch seconds, rng(n) -> 1..n,
 --                           seed(s), pools() / tierOf(sp) / minLevel(sp) (R-Bay's), frlg() -> bool,
 --                           bx (src/boxes.lua), notify(kind, { name, sp, who }) ("gts": a
---                           deposit traded), shinyPersonality(tid, sid, lo, k) (R-Bay's) ;
+--                           deposit traded), shinyPersonality(tid, sid, lo, k) (R-Bay's), origin (src/origin.lua:
+--                           where a stranger's Pokémon is from, on Gen 3) ;
 --                           port (the Game Boy games: src/gb/port.lua -- their Pokémon, the trades)
 --   Gx.REGIONS, Gx.LEVELS (request ranges)
 --   Gx.canSend(s, addr) -> true | false, reason        addr: Bx.addr(...)
@@ -63,6 +64,7 @@ end
 return function(engine, deps)
   deps = deps or {}
   -- (a stranger's Pokémon is shiny one time in SHINY: Wonder Trade, a deposit's answer, a listing)
+  local Or = deps.origin
   local Gx = { REGIONS = REGIONS, LEVELS = LEVELS, STRANGERS = STRANGERS, store = deps.save,
                now = deps.now or os.time, rng = deps.rng, SHINY = 10 }
 
@@ -215,7 +217,16 @@ return function(engine, deps)
     local scratch = { party = {}, name = who[1], trainerId = tid, secretId = sid,
                       dex = { seen = {}, owned = {}, caught = {} }, gender = who[3] }
     local opts = nil
-    if shiny and deps.shinyPersonality then
+    -- (its origin: the personality that goes with it; an event's was never shiny)
+    local seed, pid
+    if Or then
+      shiny = shiny and Or.canShine(sp)
+      if Or.fixed(sp) then seed = Or.draw(sp, roll(2147483646), 1, tid, sid, shiny) end
+      pid = Or.personality(sp, seed, tid, sid, shiny)
+    end
+    if pid then
+      opts = { fixedPersonality = pid }
+    elseif shiny and deps.shinyPersonality then
       opts = { fixedPersonality = deps.shinyPersonality(tid, sid, roll(65536) - 1, roll(8) - 1) }
     end
     local ok, given, _, mon = pcall(Party.giveMon, scratch, sp, level, nil, opts)
@@ -223,6 +234,11 @@ return function(engine, deps)
     mon.ot, mon.otName, mon.otId, mon.otSecretId, mon.otGender = who[1], who[1], tid, sid, who[3]
     mon.metLocation = 0xFE
     mon.language = 2
+    if Or then
+      -- (Ruby and Sapphire gave out only some trainer IDs; Emerald any)
+      if mon.metGame == 1 or mon.metGame == 2 then mon.metGame = 3 end
+      Or.stamp(mon, seed, true)
+    end
     if roll(4) == 1 then
       local item = HELD[roll(#HELD)]
       local I = engine("src.core.game3.items_data")
@@ -356,6 +372,11 @@ return function(engine, deps)
     elseif fair == 1 then matchAt = now + 3600 + roll(10800)
     elseif fair == 2 then matchAt = roll(10) <= 3 and (now + roll(21600)) or false end
     d.deposit = { mon = mon, species = species, levels = levels, at = now, matchAt = matchAt }
+    -- (the first time: a cartridge save, .sav, has no place for it)
+    if not d.told and deps.notify then
+      d.told = true
+      pcall(deps.notify, "keepGts", {})
+    end
     save(d)
     return true
   end
@@ -501,7 +522,7 @@ return function(engine, deps)
     if L.level <= 10 and droll(3) > 1 then L.levels = 1 end
     -- (the dice rolled either way; Red / Blue / Yellow have no Shinies)
     local sh = droll(Gx.SHINY) == 1
-    L.shiny = sh and not (Port and not Port.shinyOk) or false
+    L.shiny = sh and not (Port and not Port.shinyOk) and not (Or and not Or.canShine(L.sp)) or false
     return L
   end
   local function known(list)

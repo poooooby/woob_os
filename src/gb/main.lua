@@ -648,7 +648,7 @@ return function(mod, loadSibling, optionsRow, fontData)
       now = os.time, session = session, seed = seed, routes = Play.routes,
       day = function(t) return env.journal and env.journal.day(t) or math.floor(t / 86400) end,
       badges = badges,
-      on = function() return option("desktop", true) ~= false and (not Settings or Settings.get("swarms", true) ~= false) end,
+      on = function() return env.screenOn() and (not Settings or Settings.get("swarms", true) ~= false) end,
     }) or nil
     env.journal = makeJournal and makeJournal(noEngine, {
       save = mod.save, now = os.time, session = session, badges = badges, port = Port,
@@ -690,6 +690,8 @@ return function(mod, loadSibling, optionsRow, fontData)
   env.dexOption = function() return SC.tree.menu("pokedex") end
   -- (the WoobPad option: off, no START row, and the game's own Pokégear from START)
   env.padOption = function() return option("woobpad", true) ~= false end
+  -- (somewhere for its news to go: the PC's desktop or WoobPad)
+  env.screenOn = function() return option("desktop", true) ~= false or env.padOption() end
   if Gd and makeDex then
     -- (WoobleSpawns, modern_spawns: the wild Pokémon it places, for the Where tab)
     local spawnArea = makeSpawnArea and makeSpawnArea({

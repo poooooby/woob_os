@@ -19,7 +19,7 @@ whichever place you changed last is the one that counts.
 | 24-Hour Clock | On / Off | Off | The clock as 15:30 instead of 3:30 PM, on the PC and WoobPad. |
 | Menu Sounds | On / Off | On | WoobOS's own sounds in its menus and apps, as loud as the game's SFX VOL. Off, they use the game's. Also in Settings > Gameplay. |
 | Haptics | On / Off | On | A light rumble on a controller, or a phone's own vibration, for what matters in WoobOS's screens: something put down, opened or switched, the next Pokémon, Pocket or page, something that can't be done, a win. As strong as the game's VIBRATION setting, and off with it. |
-| Desktop | On / Off | On | Off: every PC opens the game's own menu, and WoobPad, the 3D Town Map, the Pokédex, the field's banners, WoobOS's phone calls and the daily swarm are off too. |
+| Desktop | On / Off | On | Off: every PC opens the game's own menu, and the 3D Town Map and the Pokédex are off too. WoobPad stays, by its own switch; with both off, WoobOS's phone calls and the daily swarm are off as well. |
 | Boot Screen | On / Off | On | The W boot screen before the desktop, with a welcome by name; WoobPad has a short one the first time it's taken out after loading a save. |
 | WoobPad | On / Off | On | Off: no WoobPad and no notification banners over the field (the PC still shows them), and the START menu's PokéNav (Ruby, Sapphire, Emerald) and Pokégear (Gold, Silver, Crystal) are the game's own. |
 | Map Objectives | Enabled / Spoilers / Off | Enabled | A small window on the 3D map with the place's story moments, Gyms, key items, people and shops, ticked once done. Enabled keeps story moments still ahead as ???; Spoilers names them. |

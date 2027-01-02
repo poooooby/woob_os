@@ -777,6 +777,7 @@ local lv = mon1.level
 P = open({ session = s, bag = s.bag, item = RARE_CANDY, mode = "use" })
 pframe(1, "a")
 T.eq(mon1.level, lv + 1, "a Rare Candy: a level")
+T.eq(mon1.exp, require("src.core.game3.battle.experience").expForLevel(mon1, lv + 1), "and that level's EXP")
 local sawStats = false
 for _ = 1, 200 do
   local Pp = party()

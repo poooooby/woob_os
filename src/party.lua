@@ -832,6 +832,9 @@ return function(engine, deps)
       tostring(call(p.displayMonName, mon) or "") })
     if not enigma then
       mon.level = lvl + 1
+      -- (its EXP up to that level's: a cartridge save keeps a boxed Pokémon's EXP alone, and the level is read off it)
+      local Exp = engine("src.core.game3.battle.experience")
+      mon.exp = tonumber(call(Exp and Exp.expForLevel, mon, mon.level)) or mon.exp
       call(p.applyStats, mon)
     end
     local new = statsOf(mon)

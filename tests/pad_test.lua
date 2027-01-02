@@ -187,6 +187,19 @@ do
   local off = Runtime.call("ui.start_menu.items", vanilla, {}, startList(true))
   T.check(not ids(off):find("woob_watch", 1, true), "Settings: the row off")
   Settings.set("watchRow", true)
+  -- (the Desktop option off alone: the PC is the game's own, WoobPad and its news stay; both off: neither)
+  do
+    local env, was = X._test.env, run.loader.modOptions.woob_os
+    run.loader.modOptions.woob_os = { desktop = false }
+    local alone = Runtime.call("ui.start_menu.items", vanilla, {}, startList(true))
+    T.check(ids(alone):find("woob_watch", 1, true) ~= nil, "Desktop off: WoobPad's row stays (" .. ids(alone) .. ")")
+    T.check(not Sh.enabled() and env.screenOn(), "the PC the game's own, news and calls still on")
+    local Pn = X._test.pokenav
+    T.check(Pn == nil or Pn.enabled(), "the PokéNav's screens too")
+    run.loader.modOptions.woob_os = { desktop = false, woobpad = false }
+    T.check(not env.screenOn(), "both off: no news, no calls")
+    run.loader.modOptions.woob_os = was
+  end
   -- (the mod's WoobPad option off: no row, the PokéNav's row the game's, no pad, the PokéNav's screens the
   -- game's, and Settings without WoobPad's and the PokéNav's sections)
   do
@@ -223,19 +236,21 @@ do
     env.padOption = was
     Sh.frame({ phase = "field" }, { width = 480, height = 320, gameX = 0, gameY = 0, gameWidth = 480, gameHeight = 320, scale = 2 })
     T.eq(drawn, 1, "back on: the field's banner again")
-    -- (the Desktop option off: no banner over the field either -- its tap would open a WoobPad that's off -- and
-    -- no swarm -- AUDIT_TODO M9)
+    -- (the Desktop option off alone: the banner stays, its tap opens WoobPad, and the swarm with it; WoobPad off as
+    -- well: neither)
     local en0 = Sh.enabled
     Sh.enabled = function() return false end
     drawn = 0
     Sh.frame({ phase = "field" }, { width = 480, height = 320, gameX = 0, gameY = 0, gameWidth = 480, gameHeight = 320, scale = 2 })
-    T.eq(drawn, 0, "Desktop off: no banner over the field")
+    T.eq(drawn, 1, "Desktop off: the field's banner stays")
     Sh.enabled = en0
     local L = run.loader
     L.modOptions = L.modOptions or {}
     local mo0 = L.modOptions.woob_os
     L.modOptions.woob_os = { desktop = false }
-    T.check(env.swarm == nil or not env.swarm.on(), "Desktop off: no swarm")
+    T.check(env.swarm == nil or env.swarm.on(), "Desktop off: the swarm stays")
+    L.modOptions.woob_os = { desktop = false, woobpad = false }
+    T.check(env.swarm == nil or not env.swarm.on(), "WoobPad off as well: no swarm")
     L.modOptions.woob_os = mo0
     T.check(env.swarm == nil or env.swarm.on(), "  on again: the swarm back")
     Nt.drawField = was0
@@ -842,7 +857,12 @@ T.eq(Nt.waiting(), 0, "Settings: notifications off, no banner")
 T.eq(Nt.list()[1].text ~= nil and Nt.list()[1].kind, "outbid", "it's still in the list")
 Settings.set("notifications", true)
 -- a banner while the pad is open: over its screen, a tap opens that app
-Sh.openWatch(s)
+do
+  local was = run.loader.modOptions.woob_os
+  run.loader.modOptions.woob_os = { desktop = false }
+  T.check(Sh.openWatch(s) and Wt.isOpen(), "the Desktop option off: WoobPad opens")
+  run.loader.modOptions.woob_os = was
+end
 st = Wt.state()
 Wt.input(input({}, {}))
 draw(2)

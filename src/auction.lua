@@ -17,13 +17,15 @@
 --                               dex() -> WoobleDex's exports or nil, badges(s) -> 0..8,
 --                               notify(kind, { name, sp, key, where, minutes }, quiet): "outbid"
 --                               (the money back), "soon" (soon() seconds left, 10 min if none),
---                               "won", "lost"
+--                               "won", "lost" ;
+--                               origin (src/origin.lua: where a lot is from, on Gen 3 -- its least level and, for a kind
+--                               that isn't bred, its IVs: L.roll, kept in the bid)
 --   Au.listings(s, now) -> the twelve running auctions, soonest to end first, each refreshed (at
 --       most once a second): { key, tier, sp, name, level, ivs = { hp, atk, def, spa, spd, spe },
 --       ivSum, perfect, start, finish, price, nbids, leader (0: the player; i: bidders[i]; nil),
 --       mine (the player's bid or nil), histN, histWho, histAmt, bidders = { { name, max, at } } }
 --   Au.step(price) -> the least raise          Au.minBid(L) -> the least the player may bid now
---   Au.pools() -> { tier = { { sp, name } } } ; Au.tierOf(sp) ; Au.minLevel(sp) (an evolution's level)
+--   Au.pools() -> { tier = { { sp, name } } } ; Au.tierOf(sp) ; Au.minLevel(sp) (an evolution's level, a legend's)
 --   Au.bid(s, L, max, now) -> true | false, reason ("too_low" | "money" | "ended")
 --   Au.settle(s, now, wait) -> won, lost, lastSpecies   (ended auctions the player bid on; wait: a win stays where it is
 --                           for now, the game busy with the party -- a script, a battle, a contest)
@@ -115,6 +117,8 @@ local function frac(st) return nextRand(st) / M end
 -- bidders and keener; the game's own test (the OT's IDs and the personality's halves, xor'd, under
 -- 8) met by the personality the winner's Pokémon is made with
 local SHINY, SHINY_VALUE, SHINY_BIDDERS = 10, 2.5, 2
+-- how many draws of all six IVs at once come to the best of 1, 2, 3 rolls of each
+local DRAWS = { 1, 8, 48 }
 local function xor16(a, b)
   local r, v = 0, 1
   for _ = 1, 16 do
@@ -132,6 +136,7 @@ end
 
 return function(engine, deps)
   deps = deps or {}
+  local Or = deps.origin
   local Au = { SLOTS = SLOTS, DURATION = DUR, TURN = OFF, TIERS = TIERS, IV_KEYS = IV_KEYS, step = step,
                SHINY = SHINY, shinyPersonality = shinyPersonality,
                CAP = CAP, store = deps.save, now = deps.now or os.time }
@@ -220,7 +225,7 @@ return function(engine, deps)
       return "uncommon"
     end
     -- (the cart's own: which come from another, and at what level)
-    local pre, into = {}, {}
+    local pre, into, raised = {}, {}, {}
     local LEVELED = { [4] = true, [8] = true, [9] = true, [10] = true, [11] = true, [12] = true, [13] = true, [14] = true }
     for nat = 1, 386 do
       local ok, sp = pcall(P.speciesFromNational, nat)
@@ -233,6 +238,8 @@ return function(engine, deps)
             into[sp] = true
             local method, param = tonumber(e.method or e[1]), tonumber(e.param or e[2])
             if method and LEVELED[method] and param then minLv[target] = max(minLv[target] or 0, param) end
+            -- (friendship, Beauty: as it gains a level)
+            raised[target] = method ~= nil and (method <= 3 or method == 15)
           end
         end
       end
@@ -258,7 +265,7 @@ return function(engine, deps)
     -- (a chain's last step at least as high as the one before it)
     for _ = 1, 2 do
       for sp, from in pairs(pre) do
-        if minLv[from] then minLv[sp] = max(minLv[sp] or 0, minLv[from]) end
+        if minLv[from] then minLv[sp] = max(minLv[sp] or 0, minLv[from] + (raised[sp] and 1 or 0)) end
       end
     end
     -- WoobleDex's species (#387 on), its legends and myths flagged by it
@@ -281,6 +288,15 @@ return function(engine, deps)
           end
           local tier = (r.legendary and "legendary") or (r.mythical and "mythical") or tierOf(nat, from, goes)
           add(tier, sp, tostring(r.name or sp))
+        end
+      end
+    end
+    -- (and where the kind's origin has it: Mewtwo at Lv. 70)
+    if Or then
+      for _, pool in pairs(out) do
+        for _, e in ipairs(pool) do
+          local lv = Or.level(e.sp)
+          if lv > 0 then minLv[e.sp] = max(minLv[e.sp] or 0, lv) end
         end
       end
     end
@@ -369,6 +385,13 @@ return function(engine, deps)
 
   local rng = { x = 1 }
   local shinyDice = { x = 1 }
+  -- the player's IDs, as the one delivered has them
+  local function idsOf(s)
+    local P = Pokemon()
+    local tid = tonumber(s and (s.trainerId or s.id or s.playerId)) or 12345
+    local ok, sid = pcall(P and P.playerSecretId or error, s)
+    return tid % 65536, (ok and tonumber(sid) or floor(tid / 65536)) % 65536
+  end
   local function generate(s, k, n, badges)
     local seed = seedOf(s)
     rng.x = (seed * 7919 + k * 104729 + n * 15485863) % M
@@ -390,12 +413,27 @@ return function(engine, deps)
     local def = TIER[tier]
     L.tier, L.sp, L.name = tier, pick.sp, pick.name
     L.level = min(100, max(randInt(rng, def.lv[1], def.lv[2]) + 3 * (badges or 0), minLevel and minLevel[pick.sp] or 0))
+    -- (shiny: from the seed and the slot alone, not the dice: one in SHINY, worth far more)
+    shinyDice.x = (seed * 69621 + k * 40692 + n * 48271 + 12345) % M
+    if shinyDice.x == 0 then shinyDice.x = 1 end
+    for _ = 1, 3 do nextRand(shinyDice) end
+    L.shiny = (nextRand(shinyDice) % SHINY) == 0 and not (Port and not Port.shinyOk)
+      and not (Or and not Or.canShine(pick.sp))
     -- the IVs (the higher tiers keep the best of more rolls)
     local ivs, sum, perfect = {}, 0, 0
     for _, key in ipairs(IV_KEYS) do
       local v = 0
       for _ = 1, def.rolls do v = max(v, randInt(rng, 0, 31)) end
       ivs[key] = v
+    end
+    -- (a kind whose IVs go with its personality: the best of as many as make up for it)
+    if Or and Or.fixed(pick.sp) then
+      local tid, sid = idsOf(s)
+      L.roll = Or.draw(pick.sp, nextRand(shinyDice), L.shiny and 3 or DRAWS[def.rolls], tid, sid, L.shiny)
+      if L.roll then Or.ivs(pick.sp, L.roll, ivs) end
+    end
+    for _, key in ipairs(IV_KEYS) do
+      local v = ivs[key]
       sum = sum + v
       if v == 31 then perfect = perfect + 1 end
     end
@@ -403,11 +441,6 @@ return function(engine, deps)
     local q = sum / 186
     -- the market value: the tier's, better IVs worth more
     local V = (def.v[1] + frac(rng) * (def.v[2] - def.v[1])) * (0.6 + 0.8 * q * q) * (1 + 0.08 * perfect)
-    -- (shiny: from the seed and the slot alone, not the dice: one in SHINY, worth far more)
-    shinyDice.x = (seed * 69621 + k * 40692 + n * 48271 + 12345) % M
-    if shinyDice.x == 0 then shinyDice.x = 1 end
-    for _ = 1, 3 do nextRand(shinyDice) end
-    L.shiny = (nextRand(shinyDice) % SHINY) == 0 and not (Port and not Port.shinyOk)
     if L.shiny then
       V = V * SHINY_VALUE
       L.picMon = { species = pick.sp, isShiny = true }
@@ -613,7 +646,7 @@ return function(engine, deps)
       local ivs = {}
       for _, key in ipairs(IV_KEYS) do ivs[key] = L.ivs[key] end
       mine = { k = L.k, n = L.n, key = L.key, sp = L.sp, name = L.name, level = L.level, tier = L.tier,
-               ivs = ivs, finish = L.finish, steps = {}, shiny = L.shiny or nil }
+               ivs = ivs, finish = L.finish, steps = {}, shiny = L.shiny or nil, roll = L.roll }
       d.bids[L.key] = mine
     end
     mine.max, mine.held = amount, amount
@@ -644,13 +677,14 @@ return function(engine, deps)
     local Party = engine("src.core.game3.party")
     if not (Party and Party.giveMonToPlayer) then return nil end
     local ok, code, mon
-    if b.shiny and Party.giveMon then
-      -- (the shiny one listed: a personality shiny for the player as its OT)
-      local P = Pokemon()
-      local tid = tonumber(s.trainerId or s.id or s.playerId) or 12345
-      local okS, sid = pcall(P and P.playerSecretId or error, s)
+    -- (the personality its origin has; a shiny one listed: shiny for the player as its OT)
+    local tid, sid = idsOf(s)
+    local pid = Or and Or.personality(b.sp, b.roll, tid, sid, b.shiny) or nil
+    if not pid and b.shiny then
       local R = love and love.math and love.math.random or math.random
-      local pid = shinyPersonality(tid, okS and tonumber(sid) or floor(tid / 65536), R(0, 65535), R(0, 7))
+      pid = shinyPersonality(tid, sid, R(0, 65535), R(0, 7))
+    end
+    if pid and Party.giveMon then
       local okG, _, c, m = pcall(Party.giveMon, s, b.sp, b.level, nil, { toPC = true, fixedPersonality = pid })
       ok, code, mon = okG, c, m
     else
@@ -666,6 +700,7 @@ return function(engine, deps)
       pcall(P.applyStats, mon, s)
       mon.hp = mon.maxHp or mon.hp
     end
+    if Or then Or.stamp(mon, b.roll) end
     return code == 0 and "party" or "pc"
   end
 

@@ -255,10 +255,32 @@ return function(engine, deps)
     return nil
   end
 
+  -- a Pokémon's EXP up to its level's least, when it's short of it (a Rare Candy from the game's own menu raises the
+  -- level alone): a cartridge save keeps a boxed one's EXP, not its level, so it would come back a level lower
+  function Bx.syncExp(mon)
+    if type(mon) ~= "table" or mon.isEgg or mon.egg == true then return end
+    local Exp = engine("src.core.game3.battle.experience")
+    local level, exp = tonumber(mon.level), tonumber(mon.exp)
+    if not (level and Exp and Exp.expForLevel) then return end
+    local ok, least = pcall(Exp.expForLevel, mon, level)
+    least = ok and tonumber(least)
+    if least and (exp == nil or exp < least) then mon.exp = least end
+  end
+
+  -- the same for everyone in the boxes (as the Boxes open: src/apps/boxes.lua)
+  function Bx.syncBoxes(s)
+    local St = Storage()
+    local stor = s and St and St.ensure and St.ensure(s)
+    for _, box in pairs(stor and stor.boxes or {}) do
+      for _, mon in pairs(type(box) == "table" and box.mons or {}) do Bx.syncExp(mon) end
+    end
+  end
+
   function Bx.place(s, held, target)
     local ok, why = Bx.fits(s, held, target)
     if not ok then return false, why end
     local St = Storage()
+    if target.loc == "box" then for i = 1, held.n do Bx.syncExp(held.mons[i]) end end
     if held.n == 1 then
       local mon, origin = held.mons[1], held.origins[1]
       local slot = target.slot
@@ -310,6 +332,7 @@ return function(engine, deps)
         local bi, si
         if stor then bi, si = St.findOpenSlot(stor) end
         if bi then
+          Bx.syncExp(mon)
           stor.boxes[bi].mons[si] = mon
           held.mons[i] = nil
         elseif #Bx.party(s) < Bx.PARTY then

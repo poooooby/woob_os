@@ -129,8 +129,10 @@ if Bk then
   T.eq(s.money, 999999, "the wallet fills to the game's cap")
   T.eq(Bk.balance(), 4001, "the rest goes into the bank")
   T.eq(gained, 5000, "and all of it counts as gained")
-  T.check(Nt.list()[1] and Nt.list()[1].kind == "bank" and Nt.list()[1].text:find("4,001", 1, true),
-    "a notification says how much (" .. tostring(Nt.list()[1] and Nt.list()[1].text) .. ")")
+  -- (the first money in the Bank: what a .sav leaves behind is said after it)
+  T.check(Nt.list()[1] and Nt.list()[1].kind == "keepBank", "the first money in: a .sav won't have it")
+  T.check(Nt.list()[2] and Nt.list()[2].kind == "bank" and Nt.list()[2].text:find("4,001", 1, true),
+    "a notification says how much (" .. tostring(Nt.list()[2] and Nt.list()[2].text) .. ")")
   Prize.apply(s, 100)
   T.check(Bk.log()[1].kind == "over" and Bk.log()[1].amount == 4101 and #Bk.log() == 1,
     "overflow moments apart: one line, added up")

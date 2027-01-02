@@ -72,7 +72,7 @@ return {
     label = "Desktop",
     type = "toggle",
     default = true,
-    description = "The PC opens the WoobOS desktop. Off: the game's own PC menu, and WoobPad, the 3D Town Map, the Pokédex, field banners, WoobOS's phone calls and the daily swarm are off too.",
+    description = "The PC opens the WoobOS desktop. Off: the game's own PC menu, and the 3D Town Map and the Pokédex are off too. WoobPad has its own switch below; with both off, WoobOS's phone calls and the daily swarm are off as well.",
   },
   {
     key = "boot",

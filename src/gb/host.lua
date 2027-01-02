@@ -589,7 +589,7 @@ return function(mod, deps)
   --   the START menu's (no fly / townMap): WoobPad, which has the Map, Phone and Radio (onClose() closes the
   --     START menu's item; the START row is WoobPad's already, so this is rare); with the WoobPad option off
   --     (deps.padOn), the game's own
-  -- With the option off, without the desktop, or anything failing: the game's own Pokégear
+  -- With the option off, the maps without the desktop, or anything failing: the game's own Pokégear
   local function gearBuiltin(game, opts)
     local M = engine("src.ui.gen2.Pokegear")
     return M.new(game, opts)
@@ -620,7 +620,9 @@ return function(mod, deps)
     if not (reg and reg.register) then return false end
     reg:register("Gen2Pokegear", { new = function(game, opts)
       opts = opts or {}
-      local wanted = Sh and (not deps.enabled or deps.enabled()) and (not deps.gearOn or deps.gearOn())
+      -- (its Fly map and the walls' go with the Desktop; the START menu's is WoobPad, by its own option)
+      local map = opts.fly or opts.townMap
+      local wanted = Sh and (not map or not deps.enabled or deps.enabled()) and (not deps.gearOn or deps.gearOn())
       if not wanted then return gearBuiltin(game, opts) end
       if not (opts.fly or opts.townMap) and (deps.padOn and not deps.padOn() or H.lent()) then return gearBuiltin(game, opts) end
       local c = H.noId({ update = gearCarrierUpdate, draw = stateDraw, isOpaque = true, game = game,

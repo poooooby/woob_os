@@ -205,7 +205,8 @@ Black and White, 0.4.35 or later is best.
 
 It's safe to add to a save you're already playing, and to turn off again later. WoobOS keeps only its own
 things in your save (R-Bay bids, a GTS deposit, teams out on errands, the Bank, this week's challenges),
-and they wait for it while it's off.
+and they wait for it while it's off. A cartridge save (.sav) has no place for them: before you export one, withdraw
+your Bank money, take back a Pokémon on the GTS and call back teams on errands.
 
 ## ⚙️ Options
 

@@ -1271,12 +1271,12 @@ do
   tnow = Ll.finish
   as.money = 999999
   T.check(Au.bid(as, Lp, 999000, tnow), "(a bid nobody beats)")
-  local give = Party.giveMonToPlayer
-  Party.giveMonToPlayer = function() return 2 end
+  local give = Party.giveMon
+  Party.giveMon = function() return false, 2 end
   won = Au.settle(as, Lp.finish)
   local waiting = fakeSave.data.auction.bids[Lp.key]
   T.check(won == 0 and waiting and waiting.won == true, "no room anywhere: the win waits")
-  Party.giveMonToPlayer = give
+  Party.giveMon = give
   as.party = {}
   won = Au.settle(as, Lp.finish + 10)
   T.check(won == 1 and as.party[1] and fakeSave.data.auction.bids[Lp.key] == nil, "then it arrives")
@@ -1700,11 +1700,11 @@ ss.party = {}
 ok, why = Sl.redeem(ss, mon)
 T.check(ok and why == "party" and ss.party[1] and ss.party[1].level == Sl.level(ss), "a Pokémon to the party, at its level")
 do
-  local give = Party.giveMonToPlayer
-  Party.giveMonToPlayer = function() return 2 end
+  local give = Party.giveMon
+  Party.giveMon = function() return false, 2 end
   local before = Sl.tickets()
   ok, why = Sl.redeem(ss, mon)
-  Party.giveMonToPlayer = give
+  Party.giveMon = give
   T.check(not ok and why == "no_room" and Sl.tickets() == before, "no room for it: refused, the tickets kept")
 end
 -- the limited prizes: four that change with the day (the same all day), a ticket setting what the game's
@@ -2323,10 +2323,10 @@ local gs = newSession()
 gs.trainerId, gs.secretId, gs.name = 4321, 8765, "WOS"
 gs.dex = { seen = {}, owned = {}, caught = {} }
 Party.giveMon(gs, spOf(16), 10)
--- a stranger's Pokémon: theirs, met in a trade
+-- a stranger's Pokémon: theirs, with an origin (src/origin.lua)
 do
   local recv = Gx.make(gs, spOf(63), 20, Gx.STRANGERS[1], 0x0ABC1234)
-  T.check(recv and recv.otName == "Yuki" and recv.metLocation == 0xFE and (recv.maxHp or 0) > 0, "a stranger's Abra: their OT, met in a trade")
+  T.check(recv and recv.otName == "Yuki" and recv.metLevel == 0 and recv.metLocation ~= 0xFE and (recv.maxHp or 0) > 0, "a stranger's Abra: their OT, hatched by them")
   T.check(PokeG.isTradedMon(recv, gs), "the game counts it as traded (more EXP; obedience by badges)")
 end
 -- what may go

@@ -24,6 +24,13 @@ All notable changes to this mod are documented here, in
   the screen, it stays marked, paler, with a bar at both ends.
 - **The Bag on a phone held upright:** an item's menu opens under its row, no longer on top of it. In the Boxes the Pokémon
   you touched is marked while its menu is open.
+- **WoobPad stays when the Desktop option is off.** That option is for the PC only now, with the 3D Town Map and the
+  Pokédex; WoobPad, its banners, WoobOS's phone calls and the daily swarm go by WoobPad's own option. If you play with the
+  Desktop off and WoobPad on, you'll see WoobPad again.
+- **Legendary Pokémon on R-Bay and the GTS come at the level they're met at:** Mewtwo, Lugia, Ho-Oh, Kyogre, Groudon and
+  Rayquaza from Lv. 70, and the others from theirs. Raikou, Entei, Suicune and Celebi are the 10th Anniversary's (Lv. 70), Mew
+  is Aura's and Jirachi WISHMKR's, with that trainer's name and ID, so those obey by your Badges. Ruby, Sapphire, Emerald,
+  FireRed and LeafGreen.
 - **Names in normal spelling:** items, moves, abilities, natures, Pokémon and their descriptions are written "Hyper
   Potion", not "HYPER POTION", on Ruby, Sapphire, Emerald, FireRed and LeafGreen too. Nicknames stay as you typed them.
 - **A Pokémon's name on its big card** is in the lettering of the titles and the battle buttons, outlined in the card's own
@@ -37,6 +44,15 @@ All notable changes to this mod are documented here, in
   too, and has a Pokédollar sign of its own.
 
 ### Fixed
+- **Pokémon from WoobOS hold up in a cartridge save.** Everyone from R-Bay, the Casino's prizes and the GTS was refused by
+  PKHeX after exporting a .sav: met at a level and a place where there are none. Now each has a real origin, hatched, met
+  or an event's, legendary, mythical and shiny ones included. New ones only: those you have stay as they are. Ruby,
+  Sapphire, Emerald, FireRed and LeafGreen.
+- **A level from a Rare Candy no longer gets lost in the Boxes.** Using one in WoobOS's Party or Bag didn't raise the
+  Pokémon's EXP, so in a box, or in an exported .sav, it was a level lower. Those in your Boxes are put right when you open
+  them.
+- **A .sav leaves WoobOS's own things behind, and now it says so.** The first time you use the Bank, leave a Pokémon on the
+  GTS or send a team on errands, a notification tells you to take them back before you export a cartridge save.
 - **HeartGold and SoulSilver: Pokémon from newer games have their own small icon.** With WoobleDex and WoobleSpritePack, a
   Sprigatito showed a Bulbasaur in the START menu, the Party, the Boxes and the other lists.
 - **HeartGold and SoulSilver: the START menu and the title screen name the right place.** In New Bark Town they said

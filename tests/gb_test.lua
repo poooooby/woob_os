@@ -277,6 +277,15 @@ if GEN == 2 then
   -- (the START menu's row: WoobPad in the Pokégear's place)
   local rows = { { id = "pokedex" }, { id = "pokemon" }, { id = "pack" }, { id = "pokegear" }, { id = "status" },
                  { id = "save" } }
+  do
+    local was = run.loader.modOptions.woob_os
+    run.loader.modOptions.woob_os = { desktop = false }
+    local alone = Sh.startRows({ { id = "pokedex" }, { id = "pokemon" }, { id = "pack" }, { id = "pokegear" }, { id = "save" } })
+    T.check(alone[4].woobOs and not Sh.enabled() and X._test.env.screenOn(), "the Desktop option off: WoobPad's row stays")
+    local map = Screens.build(game, "Gen2Pokegear", { save = save, fly = { { spawn = "SPAWN_NEW_BARK" } }, onClose = noop })
+    T.check(type(map) == "table" and map.cancel == nil, "  Fly's map the game's own")
+    run.loader.modOptions.woob_os = was
+  end
   rows = Sh.startRows(rows)
   T.check(rows[4] and rows[4].woobOs and rows[4].onSelect ~= nil and rows[4].value == nil and #rows == 6,
           "START: WoobPad in the POKéGEAR row's place")
