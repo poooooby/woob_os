@@ -157,6 +157,7 @@ tests/gen4_scenes_test.lua
 tests/gen4_gps_test.lua
 tests/gen4_objectives_test.lua
 tests/gen4_pokecenter_test.lua
+tests/gen4_art_test.lua
 tests/gen4_startpad_test.lua
 tests/gen4_lower_test.lua
 tests/gen5_lower_test.lua

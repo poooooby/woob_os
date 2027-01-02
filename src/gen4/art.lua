@@ -2,7 +2,7 @@
 -- (a sprite mod's picture is what the engine hands back for one it replaces). The interface is src/gb/art.lua's.
 --
 --   Art = art(host, Gd, K)
---   Art.icon(sp, mon) -> { image, w = 32, h = 32, quads (two, 0 and 1) } | nil ; Art.pic(sp, mon) -> { image, w, h, box, x0 .. } | nil
+--   Art.icon(sp, mon) -> { image, w, h (32 each, or a mod's own), quads (two, 0 and 1) } | nil ; Art.pic(sp, mon) -> { image, w, h, box, x0 .. } | nil
 --   Art.livePic(sp, mon, seconds) -> image, dx, dy, sx, sy : its battle animation at that moment, then still
 --   Art.drawIcon(sp, x, y, size, frame, r, g, b, a, mon) ; Art.drawPic(sp, x, y, size, a, mon)   (units, through the kit)
 --   Art.drawItem(id, x, y, size, a) -> true when drawn ; Art.forget()
@@ -28,8 +28,13 @@ return function(H, Gd, K)
     local got = icons[key]
     if got ~= nil then return got or nil end
     got = false
-    local M = engine("src.core.game4.Mail")
-    local member, palette = Gd.call(M and M.icon, cart, { species = sp, form = form, egg = egg or nil })
+    -- (an icon a mod has for it comes first: the cart has none for an added species, only its stand-in's)
+    local DA, M = engine("src.mods.DSArt"), engine("src.core.game4.Mail")
+    local _, sheet = Gd.call(DA and DA.iconSheet, sp, egg and mon or nil)
+    local own = type(sheet) == "table" and sheet.image and sheet or nil
+    if own then got = { image = own.image, w = own.w, h = own.h, quads = { [0] = own[0], own[1] } } end
+    local member, palette
+    if not own then member, palette = Gd.call(M and M.icon, cart, { species = sp, form = form, egg = egg or nil }) end
     if member then
       local img = Gd.call(U.tiles, cart, "a/0/2/0", member, 0, 4, 8, { palette = palette or 0 })
       if img then
@@ -44,9 +49,9 @@ return function(H, Gd, K)
   function Art.drawIcon(sp, x, y, size, frame, r, g, b, a, mon)
     local ic = Art.icon(sp, mon)
     if not ic then return false end
-    local G, k = K.graphics(), size * K.sc / 32
+    local G, k = K.graphics(), size * K.sc
     G.setColor(r or 1, g or 1, b or 1, a or K.getFade())
-    G.draw(ic.image, ic.quads[(frame or 0) % 2], K.X(x), K.Y(y), 0, k, k)
+    G.draw(ic.image, ic.quads[(frame or 0) % 2], K.X(x), K.Y(y), 0, k / ic.w, k / ic.h)
     return true
   end
 

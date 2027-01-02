@@ -36,6 +36,12 @@ All notable changes to this mod are documented here, in
   like an 8, an E like a 3 and a 5 like an S. If you were using Pixelify Sans, you have Galmuri11 now. It writes Japanese
   too, and has a Pokédollar sign of its own.
 
+### Fixed
+- **HeartGold and SoulSilver: Pokémon from newer games have their own small icon.** With WoobleDex and WoobleSpritePack, a
+  Sprigatito showed a Bulbasaur in the START menu, the Party, the Boxes and the other lists.
+- **HeartGold and SoulSilver: the START menu and the title screen name the right place.** In New Bark Town they said
+  Fullmoon Island.
+
 ## [2.0.4] - 2027-01-01
 
 ### Changed

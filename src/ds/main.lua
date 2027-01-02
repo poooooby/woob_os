@@ -751,7 +751,7 @@ return function(mod, loadSibling, fontData)
       local sheet = SC.startPadView and SC.startPadView(Kit, env, { V = keys, words = words })
       SC.ttView = SC.titleView(Kit, env, { words = words, shaders = SC.titleShaders, log = warn, V = keys, tag = sheet and sheet.tag })
       SC.ttPort = G4.title(Host, env.gd, { now = env.now, log = warn,
-        place = function(map) return env.bx and env.bx.placeName and env.bx.placeName(map) or nil end,
+        place = function(map) return Play and Play.place and Play.place(map) or nil end,
         status = SC.condition,
         art = function(save) return SC.card and SC.card.pictures and SC.card.pictures(save, 0) or nil end,
         tap = function(btn) if Host.game() then mod.input:tap(Host.game(), btn) end end })
@@ -791,7 +791,7 @@ return function(mod, loadSibling, fontData)
         glyphs = function(name) return Icons ~= nil and Icons.has(name) end,
         order = function() return Settings and Settings.get("startOrder", nil) or nil end,
         saveOrder = function(text) if Settings then Settings.set("startOrder", text) end end,
-        place = Fm.place or function() return env.bx and env.bx.placeName and env.bx.placeName(player().map) or nil end,
+        place = Fm.place or function() local p = player() return p and Play and Play.place and Play.place(p.map) or nil end,
         money = function()
           local n = math.floor(tonumber(player().money) or 0)
           return "₽" .. (T.commas and T.commas(n) or tostring(n))
