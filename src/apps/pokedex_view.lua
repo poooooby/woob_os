@@ -528,9 +528,8 @@ return function(K, env, T, st, A, KINDS)
     local e1, e2, e3, e4 = enter(clock, 0.04, 0.32), enter(clock, 0.08, 0.32), enter(clock, 0.12, 0.32),
       enter(clock, 0.16, 0.32)
     K.label(e.numText, tx + (1 - e1) * 6, y + 4, 3.6, C.white, nil, nil, 0.85 * e1)
-    local fs = K.fit(e.name, 7, tw - 6)
-    K.label(e.name, tx + (1 - e1) * 8, y + 8, fs, C.white, nil, nil, e1)
-    if e.sex then sexMark(e.sex, tx + (1 - e1) * 8 + K.width(e.name, fs) + 1.2, y + 9, 5, e1) end
+    local nw = K.nameTitle(e.name, tx + (1 - e1) * 8, y + 8, 7, mv.tint or C.slate, tw - 6, e1)
+    if e.sex then sexMark(e.sex, tx + (1 - e1) * 8 + nw + 1.2, y + 9, 5, e1) end
     -- (the lines under the name a little lower, the chips' three lines apart, as the text grows)
     local g = grown()
     K.label(pg.category, tx + (1 - e2) * 8, y + 16.5 + g * 3, K.fit(pg.category, 4, tw), C.white, nil, nil, 0.9 * e2)
@@ -1194,6 +1193,7 @@ return function(K, env, T, st, A, KINDS)
     local rate = mv.coloured and 8 or 1000
     mv.coloured = true
     if K.accentTo then K.accentTo(t1) end   -- (the accent: where the colour is heading)
+    mv.tint = t1
     mv.r, mv.g, mv.b = approach(mv.r, t1[1] / 255, dt, rate), approach(mv.g, t1[2] / 255, dt, rate),
       approach(mv.b, t1[3] / 255, dt, rate)
     -- (the second light: the second type, else the first's, lighter)

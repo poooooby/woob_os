@@ -494,9 +494,9 @@ return function(K, env, T, A, sumView)
       ty = ty + GMAX_BIG - 1
     end
     local fs = K.fit(card.name, 6, w - 14)
-    local nw = K.boldWidth(card.name, fs)
+    local nw = K.nameTitleW(card.name, 6, w - 14)
     local nx = x + (w - nw) / 2 - (card.gender and 2.5 or 0)
-    K.bold(card.name, nx, ty, fs, ink)
+    K.nameTitle(card.name, nx, ty, 6, not card.egg and card.t1 and TYPE[card.t1] or C.slate, w - 14, 1, not onDark)
     if card.gender and not K.hasSign(card.name) then sexOf(card, nx + nw + 1.2, ty + 0.8, 4.6, onDark) end
     if card.shiny then star(nx - 3.5, ty + 3.2, 2.3 + 0.4 * sin(clock * 5), C.gold) end
     ty = ty + lineH(fs)

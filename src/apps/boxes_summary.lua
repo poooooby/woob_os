@@ -283,9 +283,8 @@ return function(K, env, T, st, A, TABS)
     local fa1 = e1 * K.getFade()
     local v = big and 1.22 or 1
     K.label(R.egg and "" or R.dexText, tx + (1 - e1) * 6, y + 4 * v, 3.6, C.white, nil, nil, 0.85 * fa1)
-    local fs = K.fit(R.name, 7, tw - 8)
-    K.label(R.name, tx + (1 - e1) * 8, y + 8 * v + (big and 1.5 or 0), fs, C.white, nil, nil, fa1)
-    local nx = tx + (1 - e1) * 8 + K.width(R.name, fs) + 1.2
+    local nx = tx + (1 - e1) * 8
+    nx = nx + K.nameTitle(R.name, nx, y + 8 * v + (big and 1.5 or 0), 7, mv.tint or C.slate, tw - 8, fa1) + 1.2
     if R.gender and not K.hasSign(R.name) then sexMark(R.gender, nx, y + 9 * v + (big and 1.5 or 0), 5, fa1) nx = nx + 5 end
     if R.shiny then star(nx + 2.5, y + 11.5 * v + (big and 1.5 or 0), 2.4 + 0.5 * sin(clock * 5), C.gold, fa1) end
     if not R.egg then
@@ -820,6 +819,7 @@ return function(K, env, T, st, A, TABS)
     local rate = mv.coloured and 8 or 1000
     mv.coloured = true
     if K.accentTo then K.accentTo(t1) end   -- (the accent: where the colour is heading)
+    mv.tint = t1
     mv.r, mv.g, mv.b = approach(mv.r, t1[1] / 255, dt, rate), approach(mv.g, t1[2] / 255, dt, rate),
       approach(mv.b, t1[3] / 255, dt, rate)
     local k2 = t2 == t1 and 0.35 or 0

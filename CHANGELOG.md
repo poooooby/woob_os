@@ -26,6 +26,8 @@ All notable changes to this mod are documented here, in
   you touched is marked while its menu is open.
 - **Names in normal spelling:** items, moves, abilities, natures, Pokémon and their descriptions are written "Hyper
   Potion", not "HYPER POTION", on Ruby, Sapphire, Emerald, FireRed and LeafGreen too. Nicknames stay as you typed them.
+- **A Pokémon's name on its big card** is in the lettering of the titles and the battle buttons, outlined in the card's own
+  colour: in the Party, Pokémon Info, the Pokédex, the Hall of Fame, the Ribbons and the GTS. Lists keep their bold names.
 - **One look for money in every theme:** the same Pokédollar sign everywhere, and prices in the colour of the words
   beside them.
 - **HeartGold and SoulSilver themes:** the dialogue boxes, their answers and lists have the gold or steel frame of the

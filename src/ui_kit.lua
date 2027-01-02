@@ -1589,6 +1589,32 @@ return function(deps)
     hold = hold - 1
     return text(s, x, y, size, c, align, w, a)
   end
+  -- (the title face's size against the text's: Retro's and HeartGold's stand taller)
+  local function nameSize(size) return size * (retroOn and 0.87 or shapeOn == "johto" and 0.91 or 1.02) end
+  -- a Pokémon's name on its big card: the title face, outlined in a dark tone of the card's own colour c (a table
+  -- that stays the same: the painted word is kept by it) ; no wider than w ; pale: the card is the theme's paper, not
+  -- its colour -> how wide it is, its outline too. Without that face, bold.
+  function K.nameTitle(s, x, y, size, c, w, a, pale)
+    local lk = K.look()
+    if lk then
+      local fs = lk.fit(s, nameSize(size), w)
+      if lk.word(s, x, y + size * 0.62, fs, pale and lk.onPaper(c, 0.46) or c, nil, nil, nil, a) then return lk.width(s, fs) + 0.5 end
+    end
+    local fs = K.fit(s, size, w - 2)
+    if not pale then
+      hold = hold + 1
+      K.bold(s, x, y + 0.5, fs, BLACK, nil, nil, 0.22 * (a or 1))
+      hold = hold - 1
+    end
+    K.bold(s, x, y, fs, pale and K.UI.ink or WHITE, nil, nil, a)
+    return K.boldWidth(s, fs)
+  end
+  -- (how wide K.nameTitle writes it, to centre it)
+  function K.nameTitleW(s, size, w)
+    local lk = K.look()
+    if lk then return lk.width(s, lk.fit(s, nameSize(size), w)) + 0.5 end
+    return K.boldWidth(s, K.fit(s, size, w - 2))
+  end
   -- a font size that fits s in w units at the text size (smaller only; never under 3.5 units drawn)
   function K.fit(s, size, w)
     local tw = width(s, size)

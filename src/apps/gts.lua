@@ -999,9 +999,8 @@ return function(ctx, env)
     local ox = (1 - e) * 6
     -- (its lines further apart at a bigger text size: the level gx * 2 lower, the types gx * 3)
     local ty = y + max(1.5, (h - (h >= 18 and 17 + gx * 3 or 11 + gx * 2)) / 2)
-    local ns = K.fit(r.name, 4.8, tw - 4)
-    K.label(r.name, tx + ox, ty, ns, C.white, nil, nil, e)
-    if r.shiny then sparkle(tx + ox + K.width(r.name, ns) + 2.5, ty + 2.6, 1.8 + 0.4 * sin(clock * 5), C.goldTop, e) end
+    local nw = K.nameTitle(r.name, tx + ox, ty, 4.8, mv.tint or C.globeA, tw - 4, e)
+    if r.shiny then sparkle(tx + ox + nw + 2.5, ty + 2.6, 1.8 + 0.4 * sin(clock * 5), C.goldTop, e) end
     K.label(levelText(r.level), tx + ox, ty + 6 + gx * 2, 3.6, C.white, nil, nil, 0.9 * e)
     local bh = tall and 6.5 or 5
     if h >= 18 and r.t1 and pillsW(r, 3.2, bh) <= tw then pills(r, tx + ox, ty + 11.5 + gx * 3 + (bh - 5) / 2, bh, 3.2, e, true) end
@@ -1568,6 +1567,7 @@ return function(ctx, env)
     local rate = mv.coloured and 6 or 1000
     mv.coloured = true
     if K.accentTo then K.accentTo(c1) end   -- (the accent: where the colour is heading)
+    mv.tint = c1
     mv.r = K.approach(mv.r, c1[1] / 255, dt, rate)
     mv.g = K.approach(mv.g, c1[2] / 255, dt, rate)
     mv.b = K.approach(mv.b, c1[3] / 255, dt, rate)

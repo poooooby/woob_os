@@ -358,11 +358,10 @@ return function(ctx, env)
     local e1 = K.outCubic((t - 0.04) / 0.32)
     local e2 = K.outCubic((t - 0.1) / 0.32)
     local name = info and info.name or "?"
-    local fs = K.fit(name, 5.4, room)
     -- (the lines apart as the text grows, the pill taller: nothing at 100%)
     local gs = K.textScale() - 1
     local ty = y + max(2, (h - 21 - gs * 11) / 2)
-    K.label(name, tx + (1 - e1) * 8, ty, fs, C.white, nil, nil, e1 * f0)
+    K.nameTitle(name, tx + (1 - e1) * 8, ty, 5.4, mv.tint or C.slate2, room, e1 * f0)
     K.label(r.whereText, tx + (1 - e2) * 8, ty + 7 + gs * 4, K.fit(r.whereText, 3.8, room), C.white, nil, nil,
       0.85 * e2 * f0)
     -- (the count on a gold pill)
@@ -503,6 +502,7 @@ return function(ctx, env)
     if K.accentTo then K.accentTo(c1) end   -- (the accent: where the colour is heading)
     mv.r, mv.g, mv.b = K.approach(mv.r, c1[1] / 255, dt, rate), K.approach(mv.g, c1[2] / 255, dt, rate),
       K.approach(mv.b, c1[3] / 255, dt, rate)
+    mv.tint = c2
     mv.r2, mv.g2, mv.b2 = K.approach(mv.r2, c2[1] / 255, dt, rate), K.approach(mv.g2, c2[2] / 255, dt, rate),
       K.approach(mv.b2, c2[3] / 255, dt, rate)
     K.backdrop(body, clock, mv.r, mv.g, mv.b, mv.r2, mv.g2, mv.b2)

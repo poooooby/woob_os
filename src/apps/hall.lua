@@ -288,8 +288,9 @@ return function(ctx, env)
       local ty = pcy + ps / 2 + 3 + gs * 3
       local fs = K.fit(m.nickname, 6, w - 16)
       local d1 = (1 - e1) * 5
-      K.label(m.nickname, x, ty + d1, fs, C.white, "center", w, e1 * f0)
-      local nx = x + (w + K.width(m.nickname, fs)) / 2 + 1.2
+      local nw = K.nameTitleW(m.nickname, 6, w - 16)
+      K.nameTitle(m.nickname, x + (w - nw) / 2, ty + d1, 6, mv.tint or C.champ, w - 16, e1 * f0)
+      local nx = x + (w + nw) / 2 + 1.2
       if m.gender and m.sameName and not K.hasSign(m.nickname) then sexMark(m.gender, nx, ty + 1 + d1, 5, e1 * f0) nx = nx + 5 end
       if m.shiny then star(nx + 2.5, ty + 3.4 + d1, 2.2 + 0.5 * sin(clock * 5), C.gold, e1 * f0) end
       ty = ty + fs * 1.25 * (1 + gs) + 0.5
@@ -320,8 +321,7 @@ return function(ctx, env)
     local fs = K.fit(m.nickname, 6.4, tw - 8)
     local o1 = (1 - e1) * 8
     local wy = y + max(3, (h - words) / 2)
-    K.label(m.nickname, tx + o1, wy, fs, C.white, nil, nil, e1 * f0)
-    local nx = tx + o1 + K.width(m.nickname, fs) + 1.2
+    local nx = tx + o1 + K.nameTitle(m.nickname, tx + o1, wy, 6.4, mv.tint or C.champ, tw - 8, e1 * f0) + 1.2
     if m.gender and m.sameName and not K.hasSign(m.nickname) then sexMark(m.gender, nx, wy + 1, 5, e1 * f0) nx = nx + 5 end
     if m.shiny then star(nx + 2.5, wy + 3.5, 2.2 + 0.5 * sin(clock * 5), C.gold, e1 * f0) end
     local yy = wy + fs * 1.25 * (1 + gs) + 0.6
@@ -420,6 +420,7 @@ return function(ctx, env)
     local rate = mv.coloured and 8 or 1000
     mv.coloured = true
     if K.accentTo then K.accentTo(t1) end   -- (the accent: where the colour is heading)
+    mv.tint = t1
     mv.r, mv.g, mv.b = K.approach(mv.r, t1[1] / 255, dt, rate), K.approach(mv.g, t1[2] / 255, dt, rate),
       K.approach(mv.b, t1[3] / 255, dt, rate)
     local k2 = t2 == t1 and 0.35 or 0

@@ -4087,6 +4087,11 @@ outlined lettering, a dark tab board; Retro's on a grid of pixels.
 - Paper that is paper (Mail's letter) and a gold that must stay one (Condition's sheen) are drawn under `K.themeHold`.
 - The Casino's lobby, Cage and Prize Vault keep their terminal look; only their buttons are the shared keys.
 
+**A Pokémon's name on its big card** (the owner picked this of two looks): `K.nameTitle(s, x, y, size, c, w, a, pale)` writes it in
+the display face and returns its width, `K.nameTitleW` measures it. `c` is the card's type colour and must stay the same table
+(each view keeps it as `mv.tint`): the eased `mv.r/g/b` would paint a new word every frame. `pale` for a card in the theme's own
+paper. Names in rows stay `K.bold`.
+
 **What's chosen** (the owner picked this of three looks): `K.chosen(b, rad, c, here, kind)` draws it everywhere; never a
 ring or a tint of a window's own.
 - `here`: the cursor is on it. A filled key in c (nil: the screen's colour), darkened by `K.deep` until white reads on it
