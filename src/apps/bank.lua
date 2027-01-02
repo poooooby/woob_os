@@ -480,6 +480,7 @@ return function(ctx, env)
 
   function W.draw(body, clock, portrait)
     local x, y, w, h = body[1], body[2], body[3], body[4]
+    local full = h
     mv.dt = mv.lastT and max(0, min(0.1, clock - mv.lastT)) or 0
     mv.lastT = clock
     mv.openAt = mv.openAt or clock
@@ -489,6 +490,7 @@ return function(ctx, env)
     -- (the room: mint and gold lights drifting over a pale green wash)
     K.backdrop(body, clock, 0.24, 0.8, 0.62, 1, 0.8, 0.36)
     K.scissor(body)
+    h = h - K.footNote(T("bank.savNote"), x + M, y + h, w - M * 2, INK)
     local e, f0
     if not portrait and w >= 200 then
       local lw = floor((w - M * 3) * 0.48)
@@ -525,7 +527,7 @@ return function(ctx, env)
     end
     drawCoins(clock)
     K.scissor(body)
-    if st.toast and not K.toast(st.toast, clock, K.R(x, y, w, h), UI.red, UI.green, UI.hud) then st.toast = nil end
+    if st.toast and not K.toast(st.toast, clock, K.R(x, y, w, full), UI.red, UI.green, UI.hud) then st.toast = nil end
   end
 
   return W

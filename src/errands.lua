@@ -262,11 +262,6 @@ return function(engine, deps)
       local w = tonumber(tostring(k):match("^(%d+):"))
       if w and w < wnd - 1 then d.taken[k] = nil end
     end
-    -- (the first time: a cartridge save, .sav, has no place for who's out)
-    if not d.told and deps.notify then
-      d.told = true
-      pcall(deps.notify, "keepErrand", {})
-    end
     save(d)
     return true, e
   end

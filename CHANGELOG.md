@@ -51,8 +51,8 @@ All notable changes to this mod are documented here, in
 - **A level from a Rare Candy no longer gets lost in the Boxes.** Using one in WoobOS's Party or Bag didn't raise the
   Pokémon's EXP, so in a box, or in an exported .sav, it was a level lower. Those in your Boxes are put right when you open
   them.
-- **A .sav leaves WoobOS's own things behind, and now it says so.** The first time you use the Bank, leave a Pokémon on the
-  GTS or send a team on errands, a notification tells you to take them back before you export a cartridge save.
+- **A .sav leaves WoobOS's own things behind, and now the pages say so.** A line at the bottom of the Bank and the GTS tells
+  you to take your money and your Pokémon back before you export a cartridge save.
 - **HeartGold and SoulSilver: Pokémon from newer games have their own small icon.** With WoobleDex and WoobleSpritePack, a
   Sprigatito showed a Bulbasaur in the START menu, the Party, the Boxes and the other lists.
 - **HeartGold and SoulSilver: the START menu and the title screen name the right place.** In New Bark Town they said

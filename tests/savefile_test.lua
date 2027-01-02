@@ -4,7 +4,7 @@
 -- What a cartridge save (.sav) gets from WoobOS, written and read back by the engine's own exporter: a Pokémon raised by a
 -- Rare Candy keeps its level in a box (src/party.lua, Bx.syncExp); R-Bay's, the Casino's and the GTS's Pokémon have an
 -- origin that exists, hatched, met or an event's (src/origin.lua: PKHeX takes every one); what only WoobOS keeps -- the Bank, a Pokémon on
--- the GTS, a team on errands -- isn't in it, and is said once a save.
+-- the GTS, a team on errands -- isn't in it, and the Bank's and the GTS's pages say so.
 package.path = "./?.lua;./?/init.lua;" .. package.path
 
 local T = require("tests.modkit")
@@ -206,26 +206,37 @@ for day = 0, 40 do
 end
 T.check(events >= 20, "most of them came by (" .. events .. ")")
 
--- ------- said once a save
-local said = {}
-local function told(kind) said[#said + 1] = kind end
-local function keeper()
-  local data = {}
-  return { get = function(_, k) return data[k] end, set = function(_, k, v) data[k] = v end }
+-- ------- the line at the foot of the Bank and of the GTS
+local words = {}
+for _, lang in ipairs({ "en", "de", "es", "fr", "it", "ja", "nb", "pt-br" }) do
+  local L = assert(loadfile("mods/woob_os/lang/" .. lang .. ".lua"))().strings
+  for _, key in ipairs({ "bank.savNote", "gts.savNote" }) do
+    T.check(type(L[key]) == "string" and L[key]:find(".sav", 1, true), key .. " names the .sav (" .. lang .. ")")
+  end
+  if lang == "en" then words.bank, words.gts = L["bank.savNote"], L["gts.savNote"] end
 end
-local Bk = assert(loadfile("mods/woob_os/src/bank.lua"))()(function(n) return require(n) end, { save = keeper(), notify = told, now = function() return 1e9 end })
-s.money = 5000
-T.check(Bk.deposit(s, 1000) and #said == 1 and said[1] == "keepBank", "the first money in the Bank: said")
-T.check(Bk.deposit(s, 1000) and #said == 1, "and not again")
-Bk = assert(loadfile("mods/woob_os/src/bank.lua"))()(function(n) return require(n) end, { save = keeper(), notify = told, now = function() return 1e9 end })
-said = {}
-T.check(Bk.overflow(s, 500) == 500 and said[1] == "bank" and said[2] == "keepBank" and #said == 2, "a full wallet's: after its own notice")
-local Nt = X._test.notify
-local rec = Nt.push("keepBank", {}, true)
-T.check(rec and rec.app == "bank" and rec.text:find(".sav", 1, true), "its words name the .sav (" .. tostring(rec and rec.text) .. ")")
-for _, kind in ipairs({ "keepGts", "keepErrand" }) do
-  rec = Nt.push(kind, {}, true)
-  T.check(rec and rec.text:find(".sav", 1, true), kind .. " too")
+do
+  local K = X._test.kit
+  local note, notes = K.footNote, {}
+  K.footNote = function(text, x, foot, w, c)
+    local h = note(text, x, foot, w, c)
+    notes[#notes + 1] = { text = text, foot = foot, h = h }
+    return h
+  end
+  for _, app in ipairs({ "bank", "gts" }) do
+    for _, upright in ipairs({ false, true }) do
+      local win = X._test.apps.byId(app).window({ session = s, mode = "pc", family = "rse", rows = {}, app = app }, X._test.env)
+      local body = upright and { 0, 14, 130, 240 } or { 0, 14, 300, 130 }
+      notes = {}
+      K.frame(G, upright and { width = 540, height = 1170 } or { width = 1280, height = 720 },
+        { height = 160, minWidth = 200, maxWidth = 300, portraitWidth = 160, portraitHeight = 260, portraitAspect = 0.9 }, clock)
+      local ok, err = pcall(win.draw, body, clock, upright)
+      T.check(ok, app .. " drawn (" .. tostring(err) .. ")")
+      T.check(#notes == 1 and notes[1].text == words[app] and notes[1].foot == body[2] + body[4] and notes[1].h > 4,
+        app .. (upright and ", upright" or "") .. ": the line at its foot")
+    end
+  end
+  K.footNote = note
 end
 
 -- ------- out to a cartridge save and back

@@ -372,11 +372,6 @@ return function(engine, deps)
     elseif fair == 1 then matchAt = now + 3600 + roll(10800)
     elseif fair == 2 then matchAt = roll(10) <= 3 and (now + roll(21600)) or false end
     d.deposit = { mon = mon, species = species, levels = levels, at = now, matchAt = matchAt }
-    -- (the first time: a cartridge save, .sav, has no place for it)
-    if not d.told and deps.notify then
-      d.told = true
-      pcall(deps.notify, "keepGts", {})
-    end
     save(d)
     return true
   end

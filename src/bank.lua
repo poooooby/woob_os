@@ -47,13 +47,6 @@ return function(engine, deps)
     end
   end
 
-  -- (the first time money goes in: a cartridge save, .sav, has no place for it)
-  local function tell(d)
-    if d.told or not deps.notify then return end
-    d.told = true
-    pcall(deps.notify, "keepBank", {})
-  end
-
   function Bk.balance() return data().balance end
   function Bk.log() return data().log end
   local W = deps.wallet
@@ -80,7 +73,6 @@ return function(engine, deps)
     setMoney(s, money(s) - n)
     d.balance = d.balance + n
     note(d, "in", n)
-    tell(d)
     save(d)
     return true, n
   end
@@ -107,9 +99,8 @@ return function(engine, deps)
     if n <= 0 then return 0 end
     d.balance = d.balance + n
     note(d, "over", n)
-    if deps.notify then pcall(deps.notify, "bank", { name = deps.commas and deps.commas(n) or tostring(n), amount = n }) end
-    tell(d)
     save(d)
+    if deps.notify then pcall(deps.notify, "bank", { name = deps.commas and deps.commas(n) or tostring(n), amount = n }) end
     return n
   end
 

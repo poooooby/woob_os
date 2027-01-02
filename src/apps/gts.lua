@@ -1598,7 +1598,7 @@ return function(ctx, env)
     if not covered then
       drawHead(x + M, y + 1, w - M * 2, clock, dt)
       local top = y + headH + 1.5
-      local bodyH = y + h - M - top
+      local bodyH = y + h - M - top - K.footNote(T("gts.savNote"), x + M, y + h, w - M * 2, C.ink)
       if st.tab == "wonder" or st.picking then
         if portrait then
           local ch = min(tall and 98 or 92, bodyH * 0.5)

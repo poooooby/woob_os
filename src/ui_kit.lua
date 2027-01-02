@@ -2411,6 +2411,25 @@ return function(deps)
     end
   end
 
+  -- a quiet line of small words at the foot of a page (`foot`: the page's lower edge), on two rows where it's too
+  -- long for one (upright at a phone's text size: rather two rows than words drawn small) -> the height it took, for
+  -- what's above it to leave
+  function K.footNote(s, x, foot, w, c)
+    local size = 3.5
+    local row = 4.6 * K.textScale()
+    local rows = width(s, size) > w and 2 or 1
+    if rows == 1 then
+      text(s, x, foot - row - 1.2, size, c, "center", w, 0.72)
+    else
+      -- (at the size it's drawn at, or `text` would shrink it back to one row)
+      local was, big = overTS, eff(K.fit(s, size, w * 1.9))
+      overTS = 1
+      text(s, x, foot - row * 2 - 1.2, big, c, "center", w, 0.72)
+      overTS = was
+    end
+    return row * rows + 0.6
+  end
+
   -- a toast pill near the foot of `area` (units): state = { text, bad, t }; -> false once gone
   function K.toast(state, clock, area, badColor, goodColor, ink)
     K.auditLayer()
