@@ -10,7 +10,8 @@
 --   Pt.canGive(s, id, n) / Pt.giveItem(s, id, n) -> true | false ; Pt.itemName(id) ; Pt.itemDesc(id)
 --   Pt.species(dex) -> id | nil ; Pt.dex(sp) ; Pt.name(sp) ; Pt.types(sp) -> { Gen 3 type numbers }
 --   Pt.evolutions(sp) -> { { into, level } } ; Pt.shinyOk (Gen 2 only)
---   Pt.make(sp, level, opts) -> mon   opts: ivs (Gen 3's six 0..31: made into DVs), shiny, ot, otId, traded
+--   Pt.make(sp, level, opts) -> mon   opts: ivs (Gen 3's six 0..31: made into DVs), shiny, ot, otId, traded, asListed (no
+--                                     origin of its kind: an R-Bay bid whose listing doesn't go with it)
 --   Pt.give(s, mon) -> "party" | "pc" | nil (no room)  (the Pokédex marks it seen and caught)
 --   Pt.addExp(s, mon, n) -> levels gained ; Pt.hasMail(mon) ; Pt.isEgg(mon) ; Pt.usable(mon)
 --   Pt.shiny(mon) ; Pt.monName(mon)
@@ -127,7 +128,8 @@ return function(H, Gd, deps)
       local into = e.into or e.species
       local lv = tonumber(e.level)
       local method = tostring(e.method or "")
-      if into then out[#out + 1] = { into = into, level = (method:find("LEVEL") and lv) or nil, method = method } end
+      if into then out[#out + 1] = { into = into, level = ((method:find("LEVEL") or method:find("STAT")) and lv) or nil, method = method,
+                                      raised = method:find("HAPP") ~= nil or nil } end
     end
     return out
   end
@@ -176,11 +178,14 @@ return function(H, Gd, deps)
     local d = Gd.data()
     if not (d and Gd.def(sp)) then return nil end
     level = max(1, min(100, floor(tonumber(level) or 5)))
-    local dvs = opts.dvs or dvsFrom(opts.ivs, opts.shiny)
+    -- (where it's from: src/gb/origin.lua ; an event's has the event's DVs)
+    local Or = not opts.asListed and deps.origin or nil
+    local shiny = opts.shiny and not (Or and not Or.canShine(sp))
+    local dvs = opts.dvs or dvsFrom(Or and Or.ivs(sp) or opts.ivs, shiny)
     local mon
     if gen == 2 then
       local Mon = engine("src.battle.gen2.Mon")
-      local ok, m = pcall(Mon.new, d, sp, level, { dvs = dvs, shiny = opts.shiny and true or nil, happiness = 70 })
+      local ok, m = pcall(Mon.new, d, sp, level, { dvs = dvs, shiny = shiny and true or nil, happiness = 70 })
       mon = ok and m or nil
       if mon and Mon.refreshStats then pcall(Mon.refreshStats, mon, d) end
     else
@@ -201,6 +206,7 @@ return function(H, Gd, deps)
     if opts.ot then
       mon.ot, mon.otName, mon.otId, mon.traded = opts.ot, opts.ot, opts.otId or R(0, 65535), opts.traded ~= false
     end
+    if Or then Or.stamp(mon, sp, opts.ot ~= nil) end
     return mon
   end
 

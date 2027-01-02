@@ -87,6 +87,8 @@ return function(H, Gd, deps)
       if EVO.method then method = EVO.method(method) end
       if method ~= 0 and Gd.def(into) then
         got[#got + 1] = { into = into, method = method, param = param,
+                          -- (as it gains a level: by friendship, Beauty, the time of day, a move, a place)
+                          raised = method <= 3 or method == 15 or method >= 18 and method <= 21 or method >= 24 and method <= 26 or nil,
                           -- (by level: plainly, or by what else it also asks of one -- Attack and Defense, the personality)
                           level = (method == 4 or method >= 8 and method <= 14 or method == 22 or method == 23) and param > 0 and param <= 100 and param or nil }
       end
@@ -135,10 +137,13 @@ return function(H, Gd, deps)
     local s = H.session() or {}
     local tid, sid = tonumber(s.trainerId) or 0, tonumber(s.secretId) or 0
     if opts.ot then tid, sid = (tonumber(opts.otId) or R(0, 65535)) % 65536, tonumber(opts.otSecret) or R(0, 65535) end
-    local pid
-    if opts.shiny then
+    -- (where it's from: src/ds/origin.lua ; none for a kind a cartridge save has no place for)
+    local Or = not opts.asListed and deps.origin or nil
+    local shiny, seed, pid = opts.shiny, opts.seed, nil
+    if Or then pid, seed, shiny = Or.start(sp, level, seed, tid, sid, shiny, nil, opts.ivs) end
+    if not pid and shiny then
       pid = call(Sh and Sh.personality, sid * 65536 + tid, R)
-    else
+    elseif not pid then
       -- (not shiny by chance: what's on show isn't)
       for _ = 1, 8 do
         pid = call(Ident.word, R)
@@ -152,12 +157,13 @@ return function(H, Gd, deps)
       for i, k in ipairs(ORDER) do rec.ivs[i] = max(0, min(31, floor(tonumber(opts.ivs[k]) or rec.ivs[i]))) end
     end
     if opts.ot then rec.ot, rec.otId, rec.otSecret, rec.otGender = opts.ot, tid, sid, opts.otGender or 0 end
-    local mon = call(Ro.mon, cart, rec)
-    if not mon or not pcall(Ro.store, rec, mon) then return nil end
-    rec.pp = rec.pp or {}
     if opts.ot then
       rec.metLocation, rec.metLevel, rec.metDate = 2001, level, os.date("%Y-%m-%d")
     end
+    if Or and id.pid == pid then Or.stamp(rec, seed, s, shiny) end
+    local mon = call(Ro.mon, cart, rec)
+    if not mon or not pcall(Ro.store, rec, mon) then return nil end
+    rec.pp = rec.pp or {}
     return rec
   end
   -- (the player's own has no trainer written on it: a record without one is theirs)

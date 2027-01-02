@@ -38,15 +38,18 @@ return function(under)
       local tid, sid = tonumber(s.trainerId) or 0, tonumber(s.secretId) or 0
       if opts.ot then tid, sid = (tonumber(opts.otId) or R(0, 65535)) % 65536, tonumber(opts.otSecret) or R(0, 65535) end
       -- (its personality for whoever's it is: shiny when asked, else not by chance)
-      local pid = call(I.roll, tid + sid * 65536, d.genderRatio or 0, 2, R(0, 1), opts.shiny and 1 or 0)
+      local function word(shiny, t, x) return call(I.roll, t + x * 65536, d.genderRatio or 0, 2, R(0, 1), shiny and 1 or 0) end
+      -- (where it's from: src/ds/origin.lua ; none for a kind a cartridge save has no place for)
+      local Or = not opts.asListed and deps and deps.origin or nil
+      local shiny, seed, from = opts.shiny, opts.seed, nil
+      if Or then from, seed, shiny = Or.start(sp, level, seed, tid, sid, shiny, word) end
+      local pid = from or word(shiny, tid, sid)
       local mon = pid and call(D.mon, D, sp, level, nil, nil, pid)
       if not mon then return nil end
       call(I.formless, D, mon)
-      mon.shiny = opts.shiny and true or nil
+      mon.shiny = shiny and true or nil
       if type(opts.ivs) == "table" then
         for i, k in ipairs(Pt.ORDER) do mon.ivs[i] = max(0, min(31, floor(tonumber(opts.ivs[k]) or mon.ivs[i]))) end
-        mon.iv = mon.ivs[1]
-        call(Pr().refresh, D, mon)
       end
       mon.ball = opts.ball or 4
       if opts.ot then
@@ -55,6 +58,9 @@ return function(under)
         local t = os.date("*t")
         mon.metOn = { t.year % 100, t.month, t.day }
       end
+      if from then Or.stamp(mon, seed, s) end
+      mon.iv = mon.ivs[1]
+      call(Pr().refresh, D, mon)
       return mon
     end
     function Pt.mark(s, sp, mon)

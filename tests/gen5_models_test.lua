@@ -129,7 +129,7 @@ do
   check("from stage 5 it does", Profile.valid(early, game.field, game.battle))
 end
 local own = Pt.make(495, 7, {})
-check("the first one", Pt.give(p, own) == "party" and own.metLocation == game.field:zone("zone:1").place and own.otName == nil)
+check("the first one", Pt.give(p, own) == "party" and own.metLocation == 16 and own.eggLocation == 60002 and own.otName == nil)
 valid("the first Pokemon")
 local mon = Pt.make(25, 12, { shiny = true })
 check("a shiny made", mon and Pt.shiny(mon) and mon.level == 12 and #mon.moves > 0 and Gd.hp(mon) > 0)
@@ -288,7 +288,9 @@ do
   check("a summary", s and #s.rows == 6 and #s.moves > 0 and s.abilityName ~= "" and s.evTotal == 0 and s.moves[1].ppText:find("%d/%d"))
   check("its stats in the page's order", s.rows[1].iv == 31 and s.rows[4].iv == 3 and s.rows[6].iv == 5)
   for i, r in ipairs(s.rows) do check("a stat " .. i, r.value > 0) end
-  check("in a trade", s.memo == T("sum.trade"), s.memo)
+  check("hatched, and traded", s.memo == T("sum.hatchedAt"):format(Bx.placeName(16)) .. " " .. T("sum.traded"), s.memo)
+  local come = Bx.summary(p, Pt.make(150, 80, {}), T)
+  check("one come over from an older game: in a trade", come.memo == T("sum.trade"), come.memo)
   local mine = Bx.summary(p, own, T)
   check("where one was met", mine.memo:find("Pok") ~= nil or mine.memo:find("%u%l+") ~= nil, mine.memo)
   check("the EXP to the next level", s.expNext and s.expNext > 0 and s.expPct >= 0 and s.expPct <= 1)

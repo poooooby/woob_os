@@ -27,10 +27,11 @@ All notable changes to this mod are documented here, in
 - **WoobPad stays when the Desktop option is off.** That option is for the PC only now, with the 3D Town Map and the
   Pokédex; WoobPad, its banners, WoobOS's phone calls and the daily swarm go by WoobPad's own option. If you play with the
   Desktop off and WoobPad on, you'll see WoobPad again.
-- **Legendary Pokémon on R-Bay and the GTS come at the level they're met at:** Mewtwo, Lugia, Ho-Oh, Kyogre, Groudon and
-  Rayquaza from Lv. 70, and the others from theirs. Raikou, Entei, Suicune and Celebi are the 10th Anniversary's (Lv. 70), Mew
-  is Aura's and Jirachi WISHMKR's, with that trainer's name and ID, so those obey by your Badges. Ruby, Sapphire, Emerald,
-  FireRed and LeafGreen.
+- **Legendary and Mythical Pokémon on R-Bay and the GTS come at the level they're met at,** in every game: Mewtwo from
+  Lv. 70, Articuno, Zapdos and Moltres from 50, and the others from theirs. The ones only events gave away are the event's
+  own, with its trainer's name and ID, so they obey by your Badges, and most of them are never shiny: on Emerald, Mew is
+  Aura's and Jirachi WISHMKR's, on HeartGold, Arceus is TRU's (Lv. 100). On Black and White the older ones have come over
+  with the Poké Transfer.
 - **Names in normal spelling:** items, moves, abilities, natures, Pokémon and their descriptions are written "Hyper
   Potion", not "HYPER POTION", on Ruby, Sapphire, Emerald, FireRed and LeafGreen too. Nicknames stay as you typed them.
 - **A Pokémon's name on its big card** is in the lettering of the titles and the battle buttons, outlined in the card's own
@@ -44,10 +45,10 @@ All notable changes to this mod are documented here, in
   too, and has a Pokédollar sign of its own.
 
 ### Fixed
-- **Pokémon from WoobOS hold up in a cartridge save.** Everyone from R-Bay, the Casino's prizes and the GTS was refused by
+- **Pokémon from WoobOS hold up in a cartridge save.** Most from R-Bay, the Casino's prizes and the GTS were refused by
   PKHeX after exporting a .sav: met at a level and a place where there are none. Now each has a real origin, hatched, met
-  or an event's, legendary, mythical and shiny ones included. New ones only: those you have stay as they are. Ruby,
-  Sapphire, Emerald, FireRed and LeafGreen.
+  or an event's, legendary, mythical and shiny ones included, in all fifteen games. New ones only: those you have, and bids
+  already running, stay as they are.
 - **A level from a Rare Candy no longer gets lost in the Boxes.** Using one in WoobOS's Party or Bag didn't raise the
   Pokémon's EXP, so in a box, or in an exported .sav, it was a level lower. Those in your Boxes are put right when you open
   them.

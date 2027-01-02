@@ -23,7 +23,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/apps/settings.lua` | The Settings window: Language, Wallpaper, Watch (the START row, the banners), Map (the 3D Town Map) |
 | `src/auction.lua` | R-Bay's market: auctions worked out from the save's seed and the clock, eBay proxy bidding, bids / results in `mod.save` |
 | `src/owned.lua` | Which species are in the party or the boxes now (read once a second while a window draws): R-Bay's and the GTS's Poké Ball by a name (`K.haveMark`) |
-| `src/origin.lua` | Gen 3: where a Pokémon WoobOS hands out is from, so PKHeX takes it: hatched, met, wild or an event's, its personality and IVs from one seed of the cartridge's random numbers |
+| `src/origin.lua`, `src/ds/origin.lua`, `src/gb/origin.lua` | Where a Pokémon WoobOS hands out is from, so PKHeX takes it: hatched, met, wild or an event's, with the personality and IVs that go with it. The first is Gen 3's and the numbers the DS games' builds on |
 | `src/apps/auction.lua` | The R-Bay window: Browse \| My Bids, the IVs, the max-bid stepper |
 | `src/gts.lua` | The GTS: strangers and their Pokémon (traded, their OT), the trade rules, Wonder Trade, the deposit and its match, the listings |
 | `src/apps/gts.lua` | The GTS window: Wonder Trade's picker, the globe search and the reveal; the listings; My Deposit |
@@ -452,8 +452,11 @@ The window is a shopfront (`src/apps/mart.lua`):
 ## R-Bay
 
 A legendary lot's IVs go with its personality, so they come from a seed (`Origin.draw`, the lot's `roll`), which a bid
-keeps for the delivery. To check the origins after a change, export a save with them and run it through PKHeX.Core's
-`LegalityAnalysis`; `tests/savefile_test.lua` covers the rules it goes by.
+keeps for the delivery. A bid whose listing doesn't go with its kind's origin (`Au.asListed`: no seed, under the level, a
+shiny one of a kind that never is) is delivered the way it was listed, without one. To check the origins after a change,
+export saves with them and run those through PKHeX.Core's `LegalityAnalysis`, every kind at several levels and with more
+than one seed: some refusals turn up once in a few thousand (`Or.byChance`). `tests/savefile_test.lua` (Gen 3) and
+`tests/origin_test.lua` (the other games) cover the rules it goes by.
 
 `src/auction.lua` stores nothing about an auction. Slot `k` (0-11) runs auction number
 `n = floor((t - EPOCH - k * 900) / 10800)`: three hours each, staggered fifteen minutes apart.

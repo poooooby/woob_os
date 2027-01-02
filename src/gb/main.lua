@@ -375,7 +375,10 @@ return function(mod, loadSibling, optionsRow, fontData)
     local app = NOTIFY_APP[kind] or "auction"
     Nt.push(kind, data, quiet or looking(app))
   end
-  local Port = Gd and makePort and makePort(Host, Gd, { bank = function() return env.bank end,
+  -- (where the Pokémon handed out are from)
+  local makeOrigin = loadSibling(mod, "src/gb/origin.lua")
+  local Origin = Gd and makeOrigin and makeOrigin(Host, Gd) or nil
+  local Port = Gd and makePort and makePort(Host, Gd, { origin = Origin, bank = function() return env.bank end,
                                                          bx = function() return env.bx end }) or nil
   local Play = Gd and makePlay and makePlay(Host, Gd, { placeWord = T and T.place }) or nil
   env.port = Port
@@ -565,7 +568,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     env.bank = makeBank and makeBank(noEngine, { save = mod.save, now = os.time, notify = notify, wallet = wallet,
       commas = T and T.commas }) or nil
     env.auction = makeAuction and makeAuction(noEngine, {
-      save = mod.save, now = os.time, seed = seed, badges = badges, notify = notify, port = Port,
+      save = mod.save, now = os.time, seed = seed, badges = badges, notify = notify, port = Port, origin = Origin,
       soon = function() return (tonumber(Settings and Settings.get("soonMinutes", 10)) or 10) * 60 end,
     }) or nil
     local function hasItem(id) return Gd.item(id) ~= nil end

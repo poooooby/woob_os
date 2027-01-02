@@ -183,24 +183,43 @@ return function(engine, deps)
   local function Pokemon() return engine("src.core.game3.pokemon") end
   -- (the Game Boy games: deps.port, src/gb/port.lua -- their Pokémon, the wallet, delivery)
   local Port = deps.port
+  -- (the least levels raised to where a kind's origin has it: Mewtwo at Lv. 70)
+  local function atLeast(out, minLv)
+    if Or then
+      for _, pool in pairs(out) do
+        for _, e in ipairs(pool) do
+          local lv = Or.level(e.sp)
+          if lv > 0 then minLv[e.sp] = max(minLv[e.sp] or 0, lv) end
+        end
+      end
+    end
+    return minLv
+  end
+  -- (a chain's next step at least as high as the one before it -- the first as it hatches --, a level more where it
+  -- evolves as it gains one)
+  local function grow(pre, raised, minLv)
+    for _ = 1, 2 do
+      for sp, from in pairs(pre) do
+        local lo = max(minLv[from] or 0, Or and Or.level(from) or 0)
+        if lo > 0 then minLv[sp] = max(minLv[sp] or 0, lo + (raised[sp] and 1 or 0)) end
+      end
+    end
+  end
   local function buildPools()
     local P = Pokemon()
     local out, minLv = {}, {}
     for _, t in ipairs(TIERS) do out[t] = {} end
     if Port then
-      local pre, into = {}, {}
+      local pre, into, raised = {}, {}, {}
       for nat = 1, Port.MAX_DEX do
         local sp = Port.species(nat)
         for _, e in ipairs(sp and Port.evolutions(sp) or {}) do
           pre[e.into], into[sp] = sp, true
           if e.level then minLv[e.into] = max(minLv[e.into] or 0, e.level) end
+          if e.raised then raised[e.into] = true end
         end
       end
-      for _ = 1, 2 do
-        for sp, from in pairs(pre) do
-          if minLv[from] then minLv[sp] = max(minLv[sp] or 0, minLv[from]) end
-        end
-      end
+      grow(pre, raised, minLv)
       for nat = 1, Port.MAX_DEX do
         local sp = Port.species(nat)
         if sp and not NEVER[nat] then
@@ -209,7 +228,7 @@ return function(engine, deps)
           pool[#pool + 1] = { sp = sp, name = Port.name(sp) }
         end
       end
-      return out, minLv
+      return out, atLeast(out, minLv)
     end
     if not P then return out, minLv end
     local function add(tier, sp, name)
@@ -262,12 +281,7 @@ return function(engine, deps)
         end
       end
     end
-    -- (a chain's last step at least as high as the one before it)
-    for _ = 1, 2 do
-      for sp, from in pairs(pre) do
-        if minLv[from] then minLv[sp] = max(minLv[sp] or 0, minLv[from] + (raised[sp] and 1 or 0)) end
-      end
-    end
+    grow(pre, raised, minLv)
     -- WoobleDex's species (#387 on), its legends and myths flagged by it
     if okDx and Dx.listSpecies then
       local okL, list = pcall(Dx.listSpecies)
@@ -291,16 +305,7 @@ return function(engine, deps)
         end
       end
     end
-    -- (and where the kind's origin has it: Mewtwo at Lv. 70)
-    if Or then
-      for _, pool in pairs(out) do
-        for _, e in ipairs(pool) do
-          local lv = Or.level(e.sp)
-          if lv > 0 then minLv[e.sp] = max(minLv[e.sp] or 0, lv) end
-        end
-      end
-    end
-    return out, minLv
+    return out, atLeast(out, minLv)
   end
   local minLevel
   local function poolsNow()
@@ -389,6 +394,7 @@ return function(engine, deps)
   local function idsOf(s)
     local P = Pokemon()
     local tid = tonumber(s and (s.trainerId or s.id or s.playerId)) or 12345
+    if Port then return tid % 65536, (tonumber(s and s.secretId) or 0) % 65536 end
     local ok, sid = pcall(P and P.playerSecretId or error, s)
     return tid % 65536, (ok and tonumber(sid) or floor(tid / 65536)) % 65536
   end
@@ -668,10 +674,19 @@ return function(engine, deps)
     return out
   end
 
+  -- (a bid whose listing doesn't go with the origin of its kind: no seed for its IVs, a level it isn't met at, a shiny
+  -- one of a kind that never is. It arrives the way it was listed, without that origin)
+  local function asListed(b)
+    return Or ~= nil and ((tonumber(b.level) or 0) < Or.level(b.sp) or not b.roll and Or.fixed(b.sp)
+                          or b.shiny == true and not Or.canShine(b.sp))
+  end
+  Au.asListed = asListed
+
   -- a won Pokémon to the player: the listed IVs, its stats again, full HP -> where ("party" | "pc") or nil
   local function deliver(s, b)
+    local Or = not asListed(b) and Or or nil
     if Port then
-      local mon = Port.make(b.sp, b.level, { ivs = b.ivs, shiny = b.shiny })
+      local mon = Port.make(b.sp, b.level, { ivs = b.ivs, shiny = b.shiny, seed = b.roll, asListed = Or == nil })
       return mon and Port.give(s, mon) or nil
     end
     local Party = engine("src.core.game3.party")
@@ -679,7 +694,7 @@ return function(engine, deps)
     local ok, code, mon
     -- (the personality its origin has; a shiny one listed: shiny for the player as its OT)
     local tid, sid = idsOf(s)
-    local pid = Or and Or.personality(b.sp, b.roll, tid, sid, b.shiny) or nil
+    local pid = Or and Or.personality(b.sp, b.roll, tid, sid, b.shiny, b.ivs) or nil
     if not pid and b.shiny then
       local R = love and love.math and love.math.random or math.random
       pid = shinyPersonality(tid, sid, R(0, 65535), R(0, 7))

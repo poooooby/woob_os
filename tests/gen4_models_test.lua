@@ -114,7 +114,7 @@ check("a shiny made", mon and Pt.shiny(mon) and mon.level == 12 and #mon.moves >
 check("a plain one", not Pt.shiny(Pt.make(25, 12, {})))
 local st = Pt.make(1, 30, { ot = "Red", otId = 4242, ivs = { hp = 31, atk = 1, def = 2, spa = 3, spd = 4, spe = 5 } })
 check("a stranger's, with its IVs", st.ot == "Red" and st.otId == 4242 and Pt.ivsOf(st).hp == 31 and Pt.ivsOf(st).spa == 3 and Pt.ivsOf(st).spe == 5)
-check("it's strange to the player", st.metLocation == 2001)
+check("it's strange to the player, hatched near the Day Care", st.otId == 4242 and st.eggLocation == 2000 and st.metLocation == 182)
 -- (a save with one of ours in it is one the engine takes)
 local function valid(why)
   local ok, C = pcall(require, "src.core.game4.SaveCheck")
@@ -216,7 +216,7 @@ do
   check("a summary", s and #s.rows == 6 and #s.moves > 0 and s.abilityName ~= "" and s.evTotal == 0)
   check("its stats in the page's order", s.rows[1].iv == 31 and s.rows[4].iv == 3 and s.rows[6].iv == 5)
   for i, r in ipairs(s.rows) do check("a stat " .. i, r.value > 0) end
-  check("in a trade", s.memo == T("sum.trade"), s.memo)
+  check("hatched, and traded", s.memo == T("sum.hatchedAt"):format(Bx.placeName(182)) .. " " .. T("sum.traded"), s.memo)
   local mine = Bx.summary(p, p.party[1], T)
   local origin
   for _, r in ipairs(mine.info) do if r.label == T("sum.origin") then origin = r.value end end

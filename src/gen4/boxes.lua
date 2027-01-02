@@ -695,6 +695,7 @@ return function(H, Gd, Art, deps)
     local where, lv, hatched, traded = SHEET.met(mon)
     if hatched then
       got.memo = where and word(T, "sum.hatchedAt", where) or word(T, "sum.hatched")
+      if not mine then got.memo = got.memo .. " " .. word(T, "sum.traded") end
     elseif mon.fateful then got.memo = word(T, "sum.fateful")
     elseif traded then got.memo = word(T, "sum.trade")
     else

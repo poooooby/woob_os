@@ -14,6 +14,7 @@ local RUNS = {
   { "optscreen", { "" } }, { "casino", { "firered" } }, { "sfx", { "" } }, { "savefile", GEN3 },
   { "call", { "emerald", "ruby", "firered" } },
   { "title", GEN3 }, { "title_gb", GB },
+  { "origin", GB }, { "origin", { "heartgold", "soulsilver", "black", "white" } },
 }
 
 local only = {}

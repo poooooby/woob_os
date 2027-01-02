@@ -8,7 +8,8 @@
 -- All but the first have their personality and IVs out of one number of the game's random numbers, `seed` below: whoever
 -- shows the IVs beforehand (R-Bay) keeps it.
 --
---   Or = origin(engine)
+--   Or = origin(engine [, world])   world: another generation's own table and answers (src/ds/origin.lua): { origins,
+--       national(sp) -> its number there | nil, hatches(sp), fits(n, pid), hatch: the level Eggs hatch at } ; its Or.stamp is its own too
 --   Or.hatches(sp) -> the species, or one of its line, comes out of an Egg (the cartridge's 386 only)
 --   Or.fixed(sp) -> its personality and IVs come from a seed
 --   Or.level(sp) -> the least level it can have (0: any)
@@ -16,7 +17,8 @@
 --   Or.draw(sp, x, tries, tid, sid, shiny) -> a seed (the best IVs of `tries`), the same one for the same x (1 .. 2^31 - 2)
 --   Or.read(sp, seed) -> personality, iv1, iv2 (HP, Attack, Defense ; Speed, Sp. Atk, Sp. Def, five bits each), the OT's gender
 --   Or.ivs(sp, seed, into) -> the six IVs
---   Or.personality(sp, seed, tid, sid, shiny) -> the personality to make it with | nil (not one of the 386)
+--   Or.personality(sp, seed, tid, sid, shiny, ivs) -> the personality to make it with | nil (not one of the 386) ; ivs: the
+--       ones it will have, where they are known already
 --   Or.stamp(mon, seed, roll) -> the same Pokémon with its origin written in. roll: IVs of its own for one that hatches (the
 --       game draws a given one's along with its personality, as no Egg's are)
 --   Or.event(e, x) -> personality, ivs, the OT's gender, for an event's Pokémon e = { dex, id, seeds }
@@ -44,7 +46,7 @@ local function event(level, ot, id, more)
   return e
 end
 local ORIGIN = {
-  [132] = { level = 23, game = FIRERED, at = { [FIRERED] = 114, [LEAFGREEN] = 114 }, wild = "ditto" },
+  [132] = { level = 23, game = FIRERED, at = { [FIRERED] = 114, [LEAFGREEN] = 114 }, wild = "ditto", slot = 4 },
   [144] = kanto(50, 139), [145] = kanto(50, 142), [146] = kanto(50, 175), [150] = kanto(70, 141),
   [151] = event(10, "Aura", 20078, { fateful = true }),
   [201] = { level = 25, game = FIRERED, at = { [FIRERED] = 188, [LEAFGREEN] = 188 }, wild = "unown" },
@@ -60,8 +62,6 @@ local ORIGIN = {
 
 -- the wild slots, out of a hundred (the land's twelve)
 local SLOT_END = { 20, 40, 50, 60, 70, 80, 85, 90, 94, 98, 99, 100 }
--- Ditto's on Route 14 (its fourth)
-local DITTO_SLOT = 4
 -- the Tanoby Ruins' seven chambers (188 on), a letter a slot (A 0 .. Z 25, ! 26, ? 27)
 local CHAMBERS = {
   { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 27 }, { 2, 2, 2, 3, 3, 3, 7, 7, 7, 20, 20, 14 }, { 13, 13, 13, 13, 18, 18, 18, 18, 8, 8, 4, 4 },
@@ -99,9 +99,9 @@ local function calc(e, seed)
     return hi * 65536 + lo, iv1, iv2, gender
   elseif e.wild then
     local slot = slotOf(roll() % 100)
-    if e.wild == "ditto" and slot ~= DITTO_SLOT then return nil end
-    roll()  -- (its level: one only)
-    if e.wild == "ditto" then
+    if e.slot and slot ~= e.slot then return nil end
+    if e.wild ~= "plain" then roll() end  -- (its level: one only)
+    if e.wild ~= "unown" then
       local nature = roll() % 25
       repeat lo, hi = roll(), roll() until (hi * 65536 + lo) % 25 == nature
     else
@@ -111,7 +111,15 @@ local function calc(e, seed)
   else
     lo, hi = roll(), roll()
   end
-  return hi * 65536 + lo, roll() % 32768, roll() % 32768
+  local iv1, iv2 = roll() % 32768, roll() % 32768
+  -- (`first`: after what it holds a letter is drawn, out of as many as may be open -- the first of them, A)
+  if e.first then
+    roll()
+    local n, open = roll(), false
+    for i = 1, #e.first do open = open or n % e.first[i] == 0 end
+    if not open then return nil end
+  end
+  return hi * 65536 + lo, iv1, iv2
 end
 local function sumOf(iv) return iv % 32 + floor(iv / 32) % 32 + floor(iv / 1024) end
 
@@ -153,9 +161,10 @@ local function wildShiny(e, x, tid, sid)
   end
 end
 
-return function(engine)
+return function(engine, world)
   local Or = {}
   local lines
+  local ORIGIN = world and world.origins or ORIGIN
 
   local function breeds(Breeding, sp)
     local groups = Breeding.eggGroups(sp)
@@ -173,6 +182,7 @@ return function(engine)
     return got
   end
   local function national(sp)
+    if world then return world.national(sp) end
     sp = tonumber(sp)
     local P = engine("src.core.game3.pokemon")
     local n = sp and P and P.national and tonumber(P.national(sp))
@@ -188,23 +198,28 @@ return function(engine)
   end
 
   function Or.hatches(sp)
+    if world then return world.hatches(sp) end
     local Breeding = engine("src.core.game3.breeding")
     if not (national(sp) and Breeding) then return false end
     lines = lines or build()
     return lines[Breeding.eggSpecies(tonumber(sp))] == true
   end
-  function Or.fixed(sp) return originOf(sp) ~= nil end
+  function Or.fixed(sp)
+    local e = originOf(sp)
+    return e ~= nil and not e.free
+  end
   function Or.level(sp)
     local e = originOf(sp)
-    return e and e.level or 0
+    if e then return e.level end
+    return national(sp) and (world and world.hatch or HATCH_LEVEL) or 0
   end
   function Or.canShine(sp)
     local e = originOf(sp)
-    return not (e and e.event and not e.shiny)
+    return not (e and (e.event or e.never) and not e.shiny)
   end
 
   local function drawOf(e, x, tries, tid, sid, shiny)
-    if e.event and e.id then tid, sid = e.id, e.sid or 0 end
+    if e.id then tid, sid = e.id, e.sid or 0 end
     x = floor(tonumber(x) or 1) % M
     if x == 0 then x = 1 end
     if shiny and e.wild then return wildShiny(e, x, tid or 0, sid or 0) end
@@ -239,11 +254,11 @@ return function(engine)
     return best
   end
   function Or.draw(sp, x, tries, tid, sid, shiny)
-    local e = originOf(sp)
+    local e = Or.fixed(sp) and originOf(sp)
     return e and drawOf(e, x, tries or 1, tid, sid, shiny) or nil
   end
   function Or.read(sp, seed)
-    local e = originOf(sp)
+    local e = Or.fixed(sp) and originOf(sp)
     if not (e and tonumber(seed)) then return nil end
     return calc(e, seed)
   end
@@ -260,19 +275,42 @@ return function(engine)
   -- a hatched one's personality, by its kind: Nidoran, Volbeat and Illumise are told apart by one bit of it, Wurmple's
   -- two ways by its top half
   local function fits(n, pid)
+    if world then return world.fits(n, pid) end
     if (n >= 29 and n <= 31) or n == 314 then return pid % 65536 < 32768 end
     if (n >= 32 and n <= 34) or n == 313 then return pid % 65536 >= 32768 end
     if n == 266 or n == 267 then return floor(pid / 65536) % 10 <= 4 end
     if n == 268 or n == 269 then return floor(pid / 65536) % 10 > 4 end
     return true
   end
-  function Or.personality(sp, seed, tid, sid, shiny)
+  -- a shiny personality and IVs that go together by chance the way a Gen 3 event's do: the IVs are the top halves of two
+  -- numbers in a row, and half the personality is one of the three before them
+  local function byChance(pid, iv)
+    local one, two = iv.hp + iv.atk * 32 + iv.def * 1024, iv.spe + iv.spa * 32 + iv.spd * 1024
+    local a, b, more = floor(pid / 65536) % 32768, pid % 32768, one * 0x4E6D
+    a, b = floor(a / 8), floor(b / 8)
+    for low = 0, 65535 do
+      if (floor((low * 0x4E6D + 0x6073) / 65536) + low * 0x41C6 + more) % 32768 == two then
+        local lo, hi = low, one
+        for _ = 1, 3 do
+          local x = (lo * 0xEB65 + ((lo * 0xEEB9 + hi * 0xEB65) % 65536) * 65536 + 0x0A3561A1) % U32
+          lo, hi = x % 65536, floor(x / 65536)
+          local top = floor(hi % 32768 / 8)
+          if top == a or top == b then return true end
+        end
+      end
+    end
+    return false
+  end
+  Or.byChance = byChance
+  function Or.personality(sp, seed, tid, sid, shiny, ivs)
     local n = national(sp)
     if not n then return nil end
-    if ORIGIN[n] then return (Or.read(sp, seed)) end
+    if Or.fixed(sp) then return (Or.read(sp, seed)) end
     for _ = 1, shiny and 400000 or 400 do
       local pid = rnd(65535) * 65536 + rnd(65535)
-      if fits(n, pid) and shines(pid, tonumber(tid) or 0, tonumber(sid) or 0) == (shiny == true) then return pid end
+      -- (a shiny one's low half isn't under 256, as the later games' mystery gifts' is)
+      if fits(n, pid) and shines(pid, tonumber(tid) or 0, tonumber(sid) or 0) == (shiny == true)
+        and not (shiny and (pid % 65536 < 256 or ivs and byChance(pid, ivs))) then return pid end
     end
     return nil
   end
@@ -319,7 +357,11 @@ return function(engine)
     end
     if reroll then
       mon.ivs = mon.ivs or {}
-      for _, key in ipairs(IV_KEYS) do mon.ivs[key] = rnd(31) end
+      local star = shines(tonumber(mon.personality) or 0, tonumber(mon.otId) or 0, tonumber(mon.otSecretId) or 0)
+      for _ = 1, 20 do
+        for _, key in ipairs(IV_KEYS) do mon.ivs[key] = rnd(31) end
+        if not (star and byChance(mon.personality, mon.ivs)) then break end
+      end
       restat(mon)
     end
     return mon

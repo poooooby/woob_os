@@ -124,7 +124,10 @@ return function(d)
   local NOTIFY_APP = { gts = "gts", bank = "bank", challenge = "challenges", errand = "errands", swarm = "news",
                        story = "news", cageSoon = "slots", cageGone = "slots" }
   local function notify(kind, data, quiet) d.notify(kind, data, quiet, NOTIFY_APP[kind] or "auction") end
-  local Port = G4.port(Host, Gd, { bank = function() return env.bank end, bx = function() return env.bx end })
+  -- (where the Pokémon handed out are from)
+  local origin, numbers = load("src/ds/origin.lua"), load("src/origin.lua")
+  local Origin = origin and numbers and origin(numbers)(engine, Gd) or nil
+  local Port = G4.port(Host, Gd, { bank = function() return env.bank end, bx = function() return env.bx end, origin = Origin })
   env.port = Port
   local Play = G4.play and G4.play(Host, Gd, { placeWord = placeWord }) or nil
   -- the Pokedex (src/gen4/dex.lua), and its Size tab's trainer
@@ -165,7 +168,7 @@ return function(d)
   env.bank = M4.bank and M4.bank(noEngine, { save = save, now = os.time, notify = notify,
     wallet = { get = Gd.money, set = Gd.setMoney, cap = Gd.MAX_MONEY }, commas = T and T.commas }) or nil
   env.auction = M4.auction and M4.auction(noEngine, {
-    save = save, now = os.time, seed = seed, badges = badges, notify = notify, port = Port,
+    save = save, now = os.time, seed = seed, badges = badges, notify = notify, port = Port, origin = Origin,
     soon = function() return (tonumber(Settings and Settings.get("soonMinutes", 10)) or 10) * 60 end,
   }) or nil
   -- (TMs 01 to 92 are items 328 to 419: Thunder 25, Blizzard 14, Fire Blast 38, Earthquake 26, Hyper Beam 15)
