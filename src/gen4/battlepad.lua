@@ -126,6 +126,7 @@ return function(H, Gd, deps)
         v.dry = v.pp:match("^0/") ~= nil
       end
       if v.t ~= from.type then v.t, v.tn = from.type, shout(tostring(T("type." .. from.type) or "")) end
+      v.class, v.power, v.acc = from.class, from.power, from.acc
       v.n, v.empty, v.k, v.none = from.name, from.off or v.dry, from.eff, from.name == "" or nil
     end
     M.targets = ask.targets

@@ -311,6 +311,37 @@ return function(K, env, deps)
     Wd.draw(s, x, cy + keyDrop, size, V.tone and shade and V.tone(shade) or shade, align, box, w, big, (a or 1) * keyE, ink)
   end
 
+  -- ------- what a move is: its class (0 physical, 1 special, 2 status), its power, its accuracy
+  -- put in words by who reads the moves, never while it's drawn. A class of nil: nothing's said (a power-up's move: its
+  -- strength isn't the one it's made of)
+  function V.tell(v, class, power, acc)
+    power, acc = tonumber(power) or 0, tonumber(acc) or 0
+    v.class = class
+    -- (a power that changes each time, one that can't miss: a dash ; a status move has no power to speak of)
+    v.power = class and class ~= 2 and (power > 1 and ("%d"):format(power) or "—") or nil
+    v.acc = class and (acc > 0 and ("%d%%"):format(acc) or class ~= 2 and "—") or nil
+  end
+  -- drawn up to x, each in a column of its own, so they stand under one another from key to key ; or from x on (`on`), one
+  -- after the other. As many of the three as there's room for, the class the last to go
+  function V.facts(v, x, cy, size, c, room, a, on)
+    local M = Wd.mark
+    if not (v.class and M) then return end
+    local big = size * 1.3
+    local mw = M.size(big)
+    local pw, aw = Wd.width(on and v.power or "100", size), Wd.width(on and v.acc or "100%", size)
+    -- (closer together before one of them goes)
+    local near = room < mw + pw + aw + size * 0.96
+    pw, aw = pw + size * (near and 0.1 or 0.24), aw + size * (near and 0.36 or 0.72)
+    if on and not v.power then pw = 0 end
+    if room < mw + pw + aw then aw = 0 end
+    if room < mw + pw then pw = 0 end
+    if room < mw then return end
+    if not on then x = x - mw - pw - aw end
+    if aw > 0 and v.acc then word(v.acc, x + mw + pw, cy, size, c, "right", aw, nil, false, a) end
+    if pw > 0 and v.power then word(v.power, x + mw, cy, size, c, "right", pw, nil, false, a) end
+    M.draw(v.class, x + mw / 2, cy + keyDrop, big, (a or 1) * keyE)
+  end
+
   -- ------- the party's balls
   local TOP = { ok = { 0.98, 0.20, 0.22 }, hurt = { 1, 0.70, 0.08 }, out = { 0.42, 0.45, 0.53 } }
   local ballPix = {}
@@ -658,10 +689,13 @@ return function(K, env, deps)
         -- (one picked up to go elsewhere stays down)
         button(m, i, x, y, mw, mh, 7, c, "type", v.t, mh * 1.06, 0.80, 0.56, 0.3, nil, m.from == i)
         local a = v.empty and 0.72 or 1
-        word(v.n, x + 5.5, y + mh * (big and 0.40 or low and 0.39 or 0.44), size, c, nil, nil, mw - 9, false, a)
-        local by = y + mh - (big and 8 or low and 4.6 or 5.4)
+        -- (its type over its name, where there's room for three lines ; else its colour and picture say it)
+        local three = mh >= 27
+        word(v.n, x + 5.5, y + mh * (three and 0.47 or low and 0.39 or 0.44), size, c, nil, nil, mw - 9, false, a)
+        local by = y + mh - (big and 7.4 or low and 4.6 or 5.4)
         local pw = Wd.width(v.pp, 6.8)
-        word(v.tn, x + 5.5, by, 6, c, nil, nil, max(20, mw - 15 - pw), false, a)
+        if three or not v.class then word(v.tn, x + 5.5, three and y + (big and 7 or 5.6) or by, three and 5 or 6, c, nil, nil, max(20, mw - 15 - pw), false, a * (three and 0.86 or 1)) end
+        V.facts(v, x + 5.5, by, 6.2, c, mw - 15 - pw, a, true)
         word(v.pp, x, by, 6.8, c, "right", mw - 6, nil, false, a)
         if not m.from then tag(m, v.k, x + mw, y - tagY) end
       else

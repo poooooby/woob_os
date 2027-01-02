@@ -7,11 +7,18 @@
 --   Gm.read(out) -> kind          out.kind "mega" | "z" | "ultra" | "tera" | "dynamax" | nil ; out.on it's picked ;
 --                                 out.type a Tera Type's id ; out.n how many the Pokémon out can choose from
 --   Gm.scene()                    a gimmick's scene plays over the window (A, or a tap, skips either mod's)
+--   Gm.card(battler)              the move menu has power-ups' moves in its own moves' place: Z-Power picked, Dynamax
+--                                 picked or its turns running
+--   Gm.class(st, battler, num, type, power)   a move's class as this battle goes by it: 0 physical, 1 special, 2 status ;
+--                                 nil for a power-up's move in its place (its strength isn't the move's it's made of)
 --   Gm.press() ; Gm.cycle()       R's and L's work -> whether anything changed
 --
 -- WoobleDex (its `Ui.__ndxGimmickUi` hub, src/gimmicks/gen3_ui.lua) speaks for Galar Rising's button too when both are
 -- on; alone, Galar Rising's `exports.dynamaxButton` does. While the panel has the button theirs is neither drawn nor
 -- tapped: WoobleDex's three functions asked first whether it's hosted, Galar Rising's own `host`.
+
+-- (the game's own moves ; past them WoobleDex's, and the power-ups')
+local OWN_MOVES = 354
 
 return function(engine, deps)
   local Gm = {}
@@ -47,11 +54,16 @@ return function(engine, deps)
     end
     return U
   end
-  -- Galar Rising's, WoobleDex away
-  local function galar()
+  local function button()
     local m = deps.other("max_raids")
     local B = m and type(m.exports) == "table" and m.exports.dynamaxButton or nil
-    if not (type(B) == "table" and B.api == 1 and type(B.shown) == "function" and type(B.toggle) == "function") then return nil end
+    if not (type(B) == "table" and (tonumber(B.api) or 0) >= 1 and type(B.shown) == "function" and type(B.toggle) == "function") then return nil end
+    return B
+  end
+  -- Galar Rising's, WoobleDex away
+  local function galar()
+    local B = button()
+    if not B then return nil end
     if not hosted and type(B.host) == "function" then
       hosted = true
       pcall(B.host, hosting)
@@ -106,6 +118,30 @@ return function(engine, deps)
     if ok and yes then return true end
     ok, yes = pcall(galarScene)
     return ok and yes == true
+  end
+  local seen = {}
+  function Gm.card(b)
+    local B = button()
+    if B then
+      for _, name in ipairs({ "active", "picked" }) do
+        local ok, yes = pcall(B[name], b)
+        if ok and yes == true then return true end
+      end
+    end
+    return Gm.read(seen) == "z" and seen.on
+  end
+  -- (its type's class, or its own with WoobleDex's Move Split on)
+  function Gm.class(st, b, num, ty, power)
+    num = tonumber(num) or 0
+    if num > OWN_MOVES and Gm.card(b) then return nil end
+    if (tonumber(power) or 0) <= 0 then return 2 end
+    local m = deps.other("national_dex_gen3")
+    local of = m and type(m.exports) == "table" and m.exports.moveCategory
+    local by = type(of) == "function" and of(num, st) or nil
+    if by then return by == "physical" and 0 or 1 end
+    local Types = engine("src.core.game3.battle.types")
+    local ok, physical = pcall(Types.isPhysical, ty)
+    return ok and physical and 0 or 1
   end
   function Gm.press()
     local U = dex()

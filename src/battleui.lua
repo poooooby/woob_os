@@ -369,6 +369,7 @@ return function(engine, deps)
           if two and deps.pad.effect(st, who, i, def, two) ~= v.eff then v.eff = nil end
           v.effWord = eff == "detailed" and EFFWORD[v.eff] or nil
         end
+        V.tell(v, def and deps.class and deps.class(st, who, mv, v.type, def.power), def and def.power, def and def.accuracy)
         ask.n = i
       end
     end

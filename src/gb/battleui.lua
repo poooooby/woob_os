@@ -525,13 +525,29 @@ return function(H, Gd, deps)
 
   local sig = {}
   -- (one of the moves' own type: Hidden Power's is the Pokémon's)
-  local function effect(b, mon, def, foe, types, eff)
-    if not (def and foe and types) or (tonumber(def.power) or 0) <= 0 or not known(b, foe.species, eff) then return nil end
-    local ty = def.type
+  local function typeOf(b, mon, def)
     if def.effect == "EFFECT_HIDDEN_POWER" and b.battle and b.battle.hiddenPower then
       local _, ht = call(b.battle.hiddenPower, b.battle, mon)
-      ty = ht or ty
+      return ht or def.type
     end
+    return def.type
+  end
+  -- a move's class as this battle goes by it (0 physical, 1 special, 2 status): its type's, or its own with WoobleDex's
+  -- Move Split on
+  local function class(b, mon, id, def)
+    if (tonumber(def.power) or 0) <= 0 then return 2 end
+    local by = deps.class and deps.class(id, gen == 2 and b.battle or b)
+    if not by and gen == 1 then
+      by = def.category or call(engine("src.battle.TypeChart").category, def.type)
+    elseif not by then
+      local chart = Gd.data().type_chart
+      by = call(engine("src.battle.gen2.Damage").isPhysical, typeOf(b, mon, def), chart and chart.types) and "physical" or "special"
+    end
+    return by == "special" and 1 or 0
+  end
+  local function effect(b, mon, def, foe, types, eff)
+    if not (def and foe and types) or (tonumber(def.power) or 0) <= 0 or not known(b, foe.species, eff) then return nil end
+    local ty = typeOf(b, mon, def)
     local k = deps.mult and call(deps.mult, ty, types, b)
     if k and FIXED[def.effect] and (k > 0 or gen == 1) then k = 1 end
     return k
@@ -561,7 +577,8 @@ return function(H, Gd, deps)
       v.none, v.off = false, sig[i + 8]
       v.name = Gd.moveName(mv.id)
       v.type = def and Gd.typeId(def.type) or 0
-      v.eff, v.effWord = nil, nil
+      v.eff, v.effWord, v.class = nil, nil, nil
+      if mode == "moves" and def then V.tell(v, class(b, mon, mv.id, def), def.power, def.accuracy) end
       if v.off then
         v.pp = flat(gen == 1 and call(b.romLine, b, "DisabledText") or call(b.rom, b, "MoveInfoBox.Disabled") or "")
       elseif mode == "mimic" then v.pp = Gd.typeName(def and def.type)

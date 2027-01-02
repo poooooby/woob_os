@@ -138,7 +138,7 @@ return function(mod)
                trainerCard = loadSibling(mod, "src/trainercard.lua"),
                trainerCardWindow = loadSibling(mod, "src/apps/trainercard.lua"),
                battlePad = loadSibling(mod, "src/battlepad.lua"), battleView = loadSibling(mod, "src/apps/battlepad_view.lua"),
-               battleWords = loadSibling(mod, "src/battle_words.lua"), battleGimmicks = loadSibling(mod, "src/battle_gimmicks.lua"),
+               battleWords = loadSibling(mod, "src/battle_words.lua"), classMark = loadSibling(mod, "src/class_mark.lua"), battleGimmicks = loadSibling(mod, "src/battle_gimmicks.lua"),
                battleShaders = loadSibling(mod, "src/battle_shaders.lua"),
                startPad = loadSibling(mod, "src/startpad.lua"), startView = loadSibling(mod, "src/apps/startpad_view.lua"),
                titleMenu = loadSibling(mod, "src/titlemenu.lua"), titleLogo = loadSibling(mod, "src/titlelogo.lua"), titleView = loadSibling(mod, "src/apps/titlemenu_view.lua"),
@@ -1868,18 +1868,20 @@ return function(mod)
     local okB, errB = pcall(function()
       local say = function(fmt, ...) mod.log:warn(fmt, ...) end
       SC.say = say
-      local words = SC.battleWords(Kit, { shaders = SC.battleShaders, log = say,
+      local words = SC.battleWords(Kit, { shaders = SC.battleShaders, log = say, marks = SC.classMark,
         font = function(rel) return fontData(mod, mod.assets:path(rel)) end,
         fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
       local view = SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = say })
       SC.padView, SC.padWords = view, words
+      SC.gimmicks = SC.battleGimmicks and SC.battleGimmicks(engine, { other = SC.other, log = say,
+        hosting = function() return SC.pad ~= nil and SC.pad.hosting() end }) or nil
       SC.pad = SC.battlePad(engine, { ball = SC.ball, K = Kit, T = T, view = view, now = env.now, typeName = env.typeName,
         on = function() return SC.tree.on("touchBattle", false) end,
         eff = SC.moveHints,
         -- (OmniUI's overlay on: it keeps the battle's bar away for its own console, which takes no touches)
         omni = SC.omniOn,
-        gimmicks = SC.battleGimmicks and SC.battleGimmicks(engine, { other = SC.other, log = say,
-          hosting = function() return SC.pad ~= nil and SC.pad.hosting() end }) or nil,
+        gimmicks = SC.gimmicks,
+        class = SC.gimmicks and SC.gimmicks.class,
         asked = function() return SC.asked ~= nil and SC.asked() end,
         gear = SC.kantoGear, save = mod.save, sprite = env.dexSprite, haptic = env.haptic,
         se = function(name, alt) Sh.se(name, alt) end,
@@ -2016,6 +2018,7 @@ return function(mod)
         claim = function(on) local f = part("gen3-hd-sprites", "claimBattleText") if f then f("woob_os", on) end end,
         drop = function() local f = part("gen3-hd-sprites", "boxDrop") return f and f() or 0 end,
         hud = function() return part("national_dex_gen3", "battleHud") end,
+        class = SC.gimmicks and SC.gimmicks.class,
         dynamax = function(b) local f = part("max_raids", "dynamaxShown") if f then return f(b) end return false end })
       mod.hooks:wrap("battle.status_hud_visible", SC.bu.hud, 1100)
       SC.asked = function() return SC.bu.taking() end

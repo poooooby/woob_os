@@ -550,6 +550,8 @@ return function(H, Gd, deps)
       v.over = sig[i + 30]
       v.name, v.type = sig[i + 20] or Gd.moveName(mv.id), v.over or Gd.typeId(move.kind)
       v.pp = "PP " .. (tonumber(mv.pp) or 0) .. "/" .. (tonumber(b.data:pp(mv)) or 0)
+      -- (the game's 0 is a status move, 1 physical, 2 special ; over 100 it never misses)
+      V.tell(v, not sig[i + 20] and ((tonumber(move.category) or 0) + 2) % 3 or nil, move.power, (tonumber(move.accuracy) or 0) <= 100 and move.accuracy or 0)
       if eff ~= "off" then
         -- (over all it may reach: only when it does the same on each)
         local first = true

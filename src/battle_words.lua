@@ -64,6 +64,8 @@ return function(K, deps)
   local inks, nInk = {}, 0
   local fill
   local NONE = {}
+  -- (a move's class among them: src/class_mark.lua)
+  Wd.mark = deps.marks and deps.marks(K, Wd) or nil
 
   local HALO, inksOn = { light = { 255, 255, 255 }, retro = { 250, 250, 252 }, heartGold = { 255, 254, 249 }, white = { 255, 255, 255 } }, {}
   function Wd.onPaper(c, k)

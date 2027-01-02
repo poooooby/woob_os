@@ -90,7 +90,7 @@ For people working on the mod. Players want [README.md](README.md).
 | `src/savepad.lua`, `src/apps/savepad_view.lua` | The touch save screen: the game's SAVE as a page of that sheet |
 | `src/startpad.lua`, `src/apps/startpad_view.lua` | The touch START menu: the game's rows as keys, their order, its presses; its drawing over an instance of the battle panel's buttons |
 | `src/battle_sounds.lua` | A battle's menus with our own sounds, while they're drawn by us |
-| `src/battlepad.lua`, `src/gen4/battlepad.lua`, `src/battle_gimmicks.lua`, `src/apps/battlepad_view.lua`, `src/battle_words.lua`, `src/battle_shaders.lua` | The touch battle panel: when it's up and its presses in the game's menu, its drawing, its lettering, its shaders |
+| `src/battlepad.lua`, `src/gen4/battlepad.lua`, `src/battle_gimmicks.lua`, `src/apps/battlepad_view.lua`, `src/battle_words.lua`, `src/class_mark.lua`, `src/battle_shaders.lua` | The touch battle panel: when it's up and its presses in the game's menu, its drawing, its lettering, a move's class as a mark, its shaders |
 | `src/lastball.lua`, `src/lastball_gen3.lua`, `src/gb/lastball.lua`, `src/gen4/lastball.lua`, `src/gen5/lastball.lua`, `src/apps/lastball_view.lua` | The last Ball again: its rules, each engine's throw, its button by the game's own menu |
 | `src/scenes.lua`, `src/evolve.lua`, `src/caught.lua`, `src/keyboard.lua`, `src/apps/evolution.lua`, `src/apps/caught.lua`, `src/apps/scene_fx.lua` | The staged scenes: an evolution, a first catch's page, the nickname keyboard; their windows and shared effects |
 | `src/trainercard.lua`, `src/apps/trainercard.lua` | The trainer card's takeover and its window (tiers, pages, the turn; the trainer's picture trimmed to its drawn pixels once, `Tc._trimmed`, through a canvas at `dpiscale = 1`: Android is always high-density, and a canvas whose pixels are read back, or that keeps pixel art, must say so (desktop_test lists the few that don't), its scale floored only when that loses under 15%, `Tc.fill`) |
@@ -3796,6 +3796,17 @@ scene out: on Crystal with it there our no goes only to `drawEnemyHud` / `drawPl
   battlepad.lua (`Bp.SPOT`: key to battler), and `Ui.handleInput` is wrapped so the directions go as the keys stand
   (`Bp.aimTo`). A tap on a Pokémon's box picks it too (`m.rect`, the box's place in the window); a key or a box of one that
   can't be picked does nothing.
+- **What a move is, on its key**: `v.class` (0 physical, 1 special, 2 status), `v.power`, `v.acc`, put in words by
+  `V.tell(v, class, power, accuracy)` (in `battlepad_view.lua`, the page's `V.tell` is the same) where the moves are read,
+  and drawn by `V.facts`: in columns at the end of the PP line on the page, one after another under the name on the upright
+  panel. What doesn't fit goes, accuracy first, then power; on the page the room is worked out once for the four, so they
+  all show the same. A dash: a power that changes each time, a move that can't miss. The class is what the battle uses: the
+  move's own on Gen 4 and 5; on Gen 1 to 3 its type's (Gen 1's `move.category` first), or WoobleDex's
+  `exports.moveCategory(move, battle)` with Move Split on. A power-up's move (`Gm.card`: Z-Power picked, Dynamax picked or
+  running; on the DS games a name from `deps.power.move`) says nothing: its strength isn't its base move's, and Gen 3's Max
+  Moves carry a stand-in. Marks: `src/class_mark.lua` (`Wd.mark`), painted once a size, seven dots across in the retro themes.
+- **The match-up's plate** is at the end of the name's line; on keys under 84 units (others beside the moves) it's on the
+  key's top edge, drawn after all four.
 - **Our keys and the engine's pad**: `Sh.padWanted` is no while `Bu.menuUp()`, so "Show Touch Pad" stays off them.
 - Tests: `tests/battleui_test.lua`.
 

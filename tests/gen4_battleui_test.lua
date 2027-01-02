@@ -89,6 +89,7 @@ local Power = load("src/ds/power.lua")({ now = function() return clock end, othe
   battleHud = { api = 1, mark = function(mon) return dex.marks[mon] end, types = function(mon) return dex.types[mon] end } } } end })
 local gone, backWord = false, nil
 local on, cover, tapped = { on = true, eff = "detailed" }, false, {}
+V.tell = load("src/apps/battlepad_view.lua")(K, {}, { words = {} }).tell
 local Bu = load("src/gen4/battleui.lua")(H, Gd, { K = K, T = T, view = V, now = function() return clock end, text = Gd.text,
   on = function() return on.on end, eff = function() return on.eff end, numbers = function() return true end,
   back = function() return backWord end,
@@ -174,6 +175,7 @@ end
 tap(12, b) check("the way on to the next", drew.menu.gim.kind == "tera" and tapped[#tapped] == "ui.option")
 dex.names[1] = { "Z-Test", "FAIRY" } draw(b)
 check("a Z-Move by its own name and type", drew.menu.moves[1].name == "Z-Test" and drew.menu.moves[1].type == 18 and drew.menu.moves[2].name ~= "Z-Test")
+check("and nothing of its strength, the others' as they are", drew.menu.moves[1].class == nil and drew.menu.moves[1].power == nil and drew.menu.moves[2].class ~= nil)
 dex.on = false draw(b) check("not picked: the move again", drew.menu.moves[1].name ~= "Z-Test")
 -- (Galar Rising's Dynamax: among WoobleDex's kinds with both, its own button without)
 do
@@ -245,6 +247,11 @@ b:keypressed("z") draw(b)
 check("the moves", drew.menu and drew.menu.kind == "moves" and drew.menu.n == 4 and tapped[#tapped] == "ui.confirm")
 local v = drew.menu.moves
 check("their names, PP and match-ups", v[1].name == Gd.moveName(33) and v[1].pp:find("^PP %d+/%d+$") and v[1].eff == 0.5 and v[2].eff == 0.5 and v[4].eff == 2 and v[4].effWord == "2×", v[1].name .. " " .. tostring(v[1].eff) .. " " .. tostring(v[4].eff))
+for i = 1, 4 do
+  local mv = b.moves[i]
+  check("what it is: " .. v[i].name, v[i].class == mv.category and v[i].power == (mv.category ~= 2 and (mv.power > 1 and tostring(mv.power) or "—") or nil)
+    and v[i].acc == (mv.accuracy > 0 and mv.accuracy .. "%" or mv.category ~= 2 and "—" or nil), tostring(v[i].class) .. " " .. tostring(v[i].power) .. " " .. tostring(v[i].acc))
+end
 for _ = 1, 4 do b:keypressed("down") end check("never on the game's CANCEL", b.cursor == 3)
 b:keypressed("x") draw(b) check("B: the commands", b.menu == "command" and tapped[#tapped] == "ui.back")
 on.eff = "limited" clock = clock + 1 b.menu, b.cursor = "moves", 1 p.caught["74"], p.seen["74"] = nil, nil draw(b)

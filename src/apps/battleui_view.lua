@@ -590,6 +590,8 @@ return function(K, env, deps)
     if curveD > 0 then keys.bow(row == 1 and -curveD or -0.001, row == rows and curveD or 0, curveX, curveW) end
   end
   local function grow(k) return K.retro() and 0 or k * (K.shape() and 0.35 or 1.1) end
+  -- what a move is, put in words (battlepad_view.lua's)
+  V.tell = keys.tell
   -- (m.dead: a command that can't be had ; m.extras[1..2] with m.nExtras: keys 5 and 6 at the moves' right, by name)
   -- (m.L its page ; m.order: which command each key is, 1 FIGHT 2 the Bag 3 POKéMON 4 RUN, where the game has them in
   -- another order ; m.pics: a key's own picture)
@@ -765,6 +767,12 @@ return function(K, env, deps)
           keys.word(word, x + 2, y + h / 2, 5.4 * f, c, "center", w - 4, w - 5)
         end
       end
+      -- (beside the PP, the same room on each of the four)
+      local room = 0
+      for i = 1, m.n do room = max(room, m.moves[i].none and 0 or Wd.width(m.moves[i].pp, 4.3 * f)) end
+      -- (a square corner lets them nearer the edge)
+      local edge = kw < 84 and 4 or retro and 4.4 or 6
+      room = kw - 20 - edge - min(44, room)
       for o = 1, 5 do
         local i = o == 5 and m.sel or o
         if (o == 5 or i ~= m.sel) and i <= m.n then
@@ -779,15 +787,27 @@ return function(K, env, deps)
           if not v.none then
             -- (the round face's letters are taller: a little further apart)
             local apart = K.shape() == "johto" and 0.55 * f or 0
-            keys.word(v.name, x + 19, y + h / 2 - 1.8 * f - apart, 6.6 * f + 0.4 * k, c, nil, nil, w - 26)
-            keys.word(v.pp, x + 19, y + h / 2 + 4.3 * f + apart, 4.3 * f, c, nil, nil, 44)
-            if v.eff and EFF[v.eff] then
+            -- (how well it does beside its name ; on a narrower key, others beside the moves, smaller and over its edge)
+            local slight = kw < 84
+            local there = v.eff and EFF[v.eff] and true or false
+            local ew, eh = there and (slight and 14 or 17) or 0, slight and 4.6 or 5.4
+            local right, low = x + w - edge, y + h / 2 + 4.3 * f + apart
+            keys.word(v.name, x + 19, y + h / 2 - 1.8 * f - apart, 6.6 * f + 0.4 * k, c, nil, nil, w - 26 - (slight and 0 or ew))
+            keys.word(v.pp, x + 19, low, 4.3 * f, c, nil, nil, 44)
+            keys.facts(v, right, low, 4.3 * f, c, room, a)
+            if there and not slight then
               local drop, clear = keys.key()
-              -- (on a narrower key, others beside the moves: smaller and lower, clear of the name)
-              local slight = kw < 84
-              local ew, eh = slight and 14 or 17, slight and 4.6 or 5.4
-              effMark(v.eff, v.effWord, x + w - ew - (slight and 4 or 6), y + h - eh - (slight and 1.2 or 2) + drop, ew, eh, a * clear)
+              effMark(v.eff, v.effWord, right - ew, y + h / 2 - 1.8 * f - apart - eh / 2 + drop, ew, eh, a * clear)
             end
+          end
+        end
+      end
+      -- (the plates on the narrower keys' edges, over the lit one's)
+      if kw < 84 then
+        for i = 1, m.n do
+          local v = m.moves[i]
+          if v.eff and EFF[v.eff] and not v.none then
+            effMark(v.eff, v.effWord, 6.6 + back + (i - 1) % 2 * (kw + 1.6) + kw - 18, L.y + 1.2 + floor((i - 1) / 2) * (kh + 3), 14, 4.6, a)
           end
         end
       end

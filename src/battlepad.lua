@@ -259,6 +259,7 @@ return function(engine, deps)
         v.tn = shout(deps.typeName and deps.typeName(v.t) or "")
         v.pp = pp .. "/" .. full
         v.empty = pp <= 0
+        if def and V.tell then V.tell(v, deps.class and deps.class(b, who, mv, v.t, def.power), def.power, def.accuracy) end
         v.k = one and effect(b, who, i, def, one) or nil
         if two and effect(b, who, i, def, two) ~= v.k then v.k = nil end
         M.nMoves = i

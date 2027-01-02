@@ -36,7 +36,7 @@ return function(mod, loadSibling, fontData)
   local SC = { notice = part("src/notice.lua"), noticeWindow = part("src/apps/notice.lua"),
                controlsScreen = part("src/controls_screen.lua"), touchKeep = part("src/touchkeep.lua"),
                hintKeys = part("src/hint_keys.lua"), haptics = part("src/haptics.lua"), sfx = part("src/sfx.lua"),
-               battleWords = part("src/battle_words.lua"), battleShaders = part("src/battle_shaders.lua"),
+               battleWords = part("src/battle_words.lua"), classMark = part("src/class_mark.lua"), battleShaders = part("src/battle_shaders.lua"),
                dialogueShaders = part("src/dialogue_shaders.lua"), grounds = part("src/ground_shaders.lua"), look = part("src/look.lua"),
                titleShaders = part("src/title_shaders.lua"), titleMenu = part("src/titlemenu.lua"), titleLogo = part("src/titlelogo.lua"), titleView = part("src/apps/titlemenu_view.lua"),
                startPadView = part("src/apps/startpad_view.lua"), startPad = part("src/startpad.lua"),
@@ -615,7 +615,7 @@ return function(mod, loadSibling, fontData)
   if G4.battleui and SC.battleUiView and SC.battleUiShaders and SC.battleView and SC.battleWords and SC.battleShaders
       and SC.dialogueView and SC.dialogueShaders and env.gd and T then
     local okU, errU = pcall(function()
-      local words = SC.battleWords(Kit, { shaders = SC.battleShaders, log = warn,
+      local words = SC.battleWords(Kit, { shaders = SC.battleShaders, log = warn, marks = SC.classMark,
         font = function(rel) return fontData and fontData(mod, mod.assets:path(rel)) or nil end,
         fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
       local function keys() return SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = warn }) end
@@ -652,7 +652,7 @@ return function(mod, loadSibling, fontData)
   -- eyes, that option on or not
   if SC.bu and G4.battlepad then
     local okP, errP = pcall(function()
-      local words = SC.battleWords(Kit, { shaders = SC.battleShaders, log = warn,
+      local words = SC.battleWords(Kit, { shaders = SC.battleShaders, log = warn, marks = SC.classMark,
         font = function(rel) return fontData and fontData(mod, mod.assets:path(rel)) or nil end,
         fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
       SC.padView = SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = warn })

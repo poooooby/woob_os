@@ -18,6 +18,11 @@ All notable changes to this mod are documented here, in
 - **Dialogue: long lists by touch.** Drag the list or tap its arrows, and leave with the cross. A touch on something for
   sale shows what it is, a second one takes it. With the touch pad off, the last rows and Exit couldn't be reached.
 
+- **Battle UI and Touch Battle: what each move is, on its button.** A small mark for its class (a burst is physical, rings
+  are special, a turning disc is status), its power and its accuracy, on all fifteen games. The class is the one the battle
+  goes by: the move's own on the DS games and with WoobleDex's Move Split, its type's on the older ones. The match-up has
+  moved up beside the move's name.
+
 ### Changed
 - **One look for what's chosen:** the row you're on is a filled key with white words on every screen: the Bag, Party, Boxes,
   Items, Mart, Mail, R-Bay, GTS, Phone, Pokédex, Settings and the rest. With a menu open over it, or on the other side of

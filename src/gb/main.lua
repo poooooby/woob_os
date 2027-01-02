@@ -86,7 +86,7 @@ return function(mod, loadSibling, optionsRow, fontData)
                lastBall = loadSibling(mod, "src/lastball.lua"), lastPort = loadSibling(mod, "src/gb/lastball.lua"),
                lastView = loadSibling(mod, "src/apps/lastball_view.lua"),
                battleUiShaders = loadSibling(mod, "src/battleui_shaders.lua"), battleView = loadSibling(mod, "src/apps/battlepad_view.lua"),
-               battleWords = loadSibling(mod, "src/battle_words.lua"), battleShaders = loadSibling(mod, "src/battle_shaders.lua"),
+               battleWords = loadSibling(mod, "src/battle_words.lua"), classMark = loadSibling(mod, "src/class_mark.lua"), battleShaders = loadSibling(mod, "src/battle_shaders.lua"),
                dialogueView = loadSibling(mod, "src/apps/dialogue_view.lua"), dialogueShaders = loadSibling(mod, "src/dialogue_shaders.lua"), grounds = loadSibling(mod, "src/ground_shaders.lua"), look = loadSibling(mod, "src/look.lua"),
                -- (the title's menu)
                titleMenu = loadSibling(mod, "src/titlemenu.lua"), titleLogo = loadSibling(mod, "src/titlelogo.lua"), titleView = loadSibling(mod, "src/apps/titlemenu_view.lua"),
@@ -1187,7 +1187,7 @@ return function(mod, loadSibling, optionsRow, fontData)
     local okU, errU = pcall(function()
       local function say(fmt, ...) mod.log:warn(fmt, ...) end
       local other = SC.other
-      local words = SC.battleWords(Kit, { shaders = SC.battleShaders, log = say,
+      local words = SC.battleWords(Kit, { shaders = SC.battleShaders, log = say, marks = SC.classMark,
         font = function(rel) return fontData and fontData(mod, mod.assets:path(rel)) or nil end,
         fallback = function(font, px) if Tf then Tf.fallback(font, px, true, true) end end })
       local function keys() return SC.battleView(Kit, env, { words = words, shaders = SC.battleShaders, log = say }) end
@@ -1208,6 +1208,11 @@ return function(mod, loadSibling, optionsRow, fontData)
         moved = function() if SC.bs then SC.bs.moved() end end,
         mult = function(...) if env.party and env.party.mult then return env.party.mult(...) end end,
         omni = env.omniOn,
+        class = function(...)
+          local m = other("national_dex_gen3")
+          local f = m and m.exports and m.exports.moveCategory
+          return f and f(...)
+        end,
         tap = function(btn) if Sh.game() then mod.input:tap(Sh.game(), btn) end end,
         scene = function() return other("papermon_battles") and true or false end,
         uiMap = function()

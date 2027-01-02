@@ -119,6 +119,7 @@ local Power = load("src/ds/power.lua")({ now = function() return clock end, othe
   battleHud = { api = 1, mark = function(mon) return dex.marks[mon] end, types = function(mon) return dex.types[mon] end } } } end })
 local gone, backWord = false, nil
 local on, cover, tapped, sounds = { on = true, eff = "detailed" }, false, {}, {}
+V.tell = load("src/apps/battlepad_view.lua")(K, {}, { words = {} }).tell
 local Bu = load("src/gen5/battleui.lua")(H, Gd, { K = K, T = T, view = V, now = function() return clock end, weigh = Bt.weigh,
   on = function() return on.on end, eff = function() return on.eff end, numbers = function() return true end,
   back = function() return backWord end,
@@ -270,6 +271,11 @@ b:press("a") draw()
 check("the moves", drew.menu and drew.menu.kind == "moves" and drew.menu.n == 4 and tapped[#tapped] == "ui.confirm" and #sounds == 0, b.mode)
 local v = drew.menu.moves
 check("their names, PP and match-ups", v[1].name == Gd.moveName(33) and v[1].pp == "PP 35/35" and v[1].eff == 0.5 and v[2].eff == 4 and v[2].effWord == "4×" and v[3].eff == 2 and v[4].type == 10, v[1].pp .. " " .. tostring(v[1].eff) .. " " .. tostring(v[2].eff) .. " " .. tostring(v[3].eff))
+check("what each is", v[1].class == 0 and v[1].power == "50" and v[1].acc == "100%" and v[4].class == 1, tostring(v[1].class) .. " " .. tostring(v[1].power) .. " " .. tostring(v[4].class))
+for i = 1, 4 do
+  local mv = b:move(b.hero.moves[i].id)
+  check("its class by the game's: " .. v[i].name, v[i].class == (mv.category == 0 and 2 or mv.category - 1) and (v[i].acc == nil or v[i].acc == "—" or v[i].acc == mv.accuracy .. "%"))
+end
 for _ = 1, 4 do b:press("down") end check("no farther than the last", b.cursor == 3)
 on.eff = "limited" clock = clock + 1 p.caught["74"], p.seen["74"] = nil, nil draw()
 check("Limited: not one that's never been met", drew.menu.moves[2].eff == nil)
@@ -300,6 +306,7 @@ end
 tap(12) check("the way on to the next", drew.menu.gim.kind == "tera" and tapped[#tapped] == "ui.option")
 dex.names[1] = { "Z-Test", "FAIRY" } draw()
 check("a Z-Move by its own name and type", drew.menu.moves[1].name == "Z-Test" and drew.menu.moves[1].type == 18 and drew.menu.moves[2].name ~= "Z-Test")
+check("and nothing of its strength", drew.menu.moves[1].class == nil and drew.menu.moves[2].class ~= nil)
 dex.on = false draw() check("not picked: the move again", drew.menu.moves[1].name ~= "Z-Test")
 -- (Galar Rising's Dynamax: among WoobleDex's kinds with both, its own button without)
 do

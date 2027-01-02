@@ -194,6 +194,29 @@ b.phase = GEN == 2 and "moves" or "moveSelect"
 draws(20)
 s = Bu.state()
 T.check(s.panel == "moves" and s.ask.n == 4 and s.ask.moves[1].name == "Ember" and s.ask.moves[1].pp == "PP 25/25", "the moves, their PP")
+do
+  -- (what each is: its class, its power, its accuracy, as the cart has them)
+  local fire = s.ask.moves[1]
+  T.check(fire.class == 1 and fire.power == "40" and fire.acc == "100%", "Ember: special, 40, 100%")
+  for i, mv in ipairs(GEN == 2 and b.battle.player.moves or b.player.mon.moves) do
+    local v, def = s.ask.moves[i], data.moves[mv.id]
+    if (def.power or 0) == 0 then T.check(v.class == 2 and v.power == nil, v.name .. ": a status move, no power")
+    else T.check(v.class ~= 2 and v.power == (def.power > 1 and tostring(def.power) or "—"), v.name .. ": its power") end
+  end
+  -- (WoobleDex's Move Split on: the move's own class)
+  local deps, class0 = Bu.state().deps, nil
+  class0 = deps.class
+  local asked
+  deps.class = function(id, battle) asked = battle ~= nil and id or nil return "physical" end
+  local mv = (GEN == 2 and b.battle.player.moves or b.player.mon.moves)[1]
+  mv.pp = mv.pp - 1
+  draws(2)
+  T.check(fire.class == 0 and asked ~= nil, "Move Split's answer first")
+  deps.class = class0
+  mv.pp = mv.pp + 1
+  draws(2)
+  T.check(fire.class == 1, "and its type's without one")
+end
 T.check(s.ask.moves[1].eff == 0.5 and s.ask.moves[2].eff == 2 and s.ask.moves[4].eff == nil, "how well each does, the ones with no power aside")
 T.check(Bu.grid(function() return "own" end, b) == true and Bu.grid(function() return "own" end, {}) == "own", "two by two for this battle alone")
 tap(2)

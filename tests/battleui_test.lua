@@ -282,6 +282,27 @@ frames(20)
 s = Bu.state()
 T.check(s.panel == "moves" and s.ask.n == 4 and s.ask.moves[1].name == "Ember" and s.ask.moves[1].pp == "PP 10/20", "the moves, their PP")
 T.eq(Ui._mode, "moves", "the moves' mode given back")
+do
+  -- (what each is: its class, its power, its accuracy, as the cart has them)
+  local Moves, Types, P3 = require("src.core.game3.battle.moves"), require("src.core.game3.battle.types"), Bu.state()
+  for i = 1, 4 do
+    local v, def = s.ask.moves[i], Moves.get(Ui._st.player.mon.moves[i])
+    local hits = (tonumber(def.power) or 0) > 0
+    T.eq(v.class, not hits and 2 or Types.isPhysical(v.type) and 0 or 1, v.name .. ": its class")
+    T.eq(v.power, hits and (def.power > 1 and tostring(def.power) or "—") or nil, v.name .. ": its power")
+    T.eq(v.acc, def.accuracy > 0 and def.accuracy .. "%" or hits and "—" or nil, v.name .. ": its accuracy")
+  end
+  local deps, got = P3.deps, {}
+  local class0 = deps.class
+  deps.class = function(_, _, num) got[#got + 1] = num return nil end
+  Ui._st.player.mon.pp[1] = Ui._st.player.mon.pp[1] - 1
+  frames(2)
+  T.check(#got == 4 and s.ask.moves[1].class == nil and s.ask.moves[1].power == nil and s.ask.moves[1].acc == nil, "a power-up's move: nothing it can't tell")
+  deps.class = class0
+  Ui._st.player.mon.pp[1] = Ui._st.player.mon.pp[1] + 1
+  frames(2)
+  T.eq(s.ask.moves[1].class, 1, "Ember again: special")
+end
 tap(2)
 T.eq(Ui._moveIndex, 2, "a tap on a move: the game's cursor there")
 do
@@ -537,9 +558,46 @@ do
       show(box(true))
       T.check((drawn[1][2].halo ~= nil) == dark, th .. (dark and ": dark letters" or ": light ones"))
     end
+    -- (a move's class: three marks unlike each other, drawn once a size, whole dots in the retro themes)
+    do
+      local image0, pic0, drawOf = love.image, G.newImage, G.draw
+      local pics, put = {}, 0
+      love.image = { newImageData = function(n)
+        local d = { n = n, lit = 0, edge = 0, key = {} }
+        function d:mapPixel(f) for y = 0, n - 1 do for x = 0, n - 1 do
+          local r, _, _, a = f(x, y)
+          if a > 0 and r > 0.9 then self.lit = self.lit + 1 self.key[#self.key + 1] = y * n + x elseif a > 0 then self.edge = self.edge + 1 end
+        end end end
+        return d
+      end }
+      G.newImage = function(d) pics[#pics + 1] = d return { setFilter = noop } end
+      G.draw = function() put = put + 1 end
+      local words = { dpi = function() return 1 end, texel = function() return 2 end, snap = function(v) return v end }
+      local mark = dofile("mods/woob_os/src/class_mark.lua")(K, words)
+      K.place(G, 0, 0, 4, 1)
+      for _, th in ipairs({ "light", "retro" }) do
+        K.setTheme(th)
+        local from = #pics
+        for _ = 1, 2 do for c = 0, 2 do mark.draw(c, 10, 10, 6, 1) end end
+        T.eq(#pics - from, 3, th .. ": each painted once")
+        local seen = {}
+        for i = from + 1, #pics do
+          local p = pics[i]
+          T.check(p.lit > 10 and p.edge > 10, th .. ": a mark on a dark edge")
+          seen[table.concat(p.key, " ")] = true
+        end
+        local n = 0 for _ in pairs(seen) do n = n + 1 end
+        T.eq(n, 3, th .. ": none like another")
+      end
+      T.eq(put, 12, "drawn each time")
+      mark.draw(nil, 10, 10, 6, 1)
+      T.eq(put, 12, "no class: nothing")
+      T.eq(mark.size(6), 4.5, "retro: as wide as its dots")
+      love.image, G.newImage, G.draw = image0, pic0, drawOf
+    end
     -- (every theme's boards, with a power-up to pick and two keys beside the moves)
     local moves = {}
-    for i = 1, 4 do moves[i] = { name = "CUT", pp = "30/30", type = 0, eff = 2, effWord = "2x" } end
+    for i = 1, 4 do moves[i] = { name = "CUT", pp = "30/30", type = 0, eff = 2, effWord = "2x", class = (i - 1) % 3, power = i < 3 and "100" or nil, acc = "100%" } end
     local function board(m) at, boxes = {}, {} K.place(G, 0, 0, 3, 1) view.menu(m, 1) end
     local B = { kind = "moves", sel = 1, n = 4, moves = moves, a = 1, nExtras = 2, extras = { "A", "B" }, gim = { kind = "mega", n = 2 }, gimLines = { "MEGA" } }
     local C = { kind = "command", sel = 1, a = 1, labels = { "FIGHT", "BAG", "POKEMON", "RUN" }, ask = { "What?" }, askSize = 9, party = { "ok" } }

@@ -536,6 +536,7 @@ return function(H, Gd, deps)
       v.name = sig[i + 10] or (mv.id and Gd.moveName(mv.id) or Gd.moveName(165))
       v.type = v.over or max(0, tonumber(mv.type) or 0)
       v.pp = mv.key and "PP " .. (tonumber(b.ally.pp[mv.key]) or 0) .. "/" .. (tonumber(mv.maxPP) or 0) or ""
+      V.tell(v, not sig[i + 10] and tonumber(mv.category) or nil, mv.power, mv.accuracy)
       if eff ~= "off" then
         v.eff = against(b, mv, one, eff, v.over)
         if two and against(b, mv, two, eff, v.over) ~= v.eff then v.eff = nil end
